@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-28-cape-vibe-launch",
+    date: "2026-11-28",
+    emoji: "🚀",
+    title: "Cape Vibe: launch a giant steel rocket",
+    body: "A new launch island sits off Vibe Island's south rim, over a steel walkway. Press the red button and watch Big Steel count down, lift off, split in two, and the tower catch the booster with its chopstick arms. Or pick Ride it to Mars and step out on the red planet.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe Island",
+  },
+  {
     id: "2026-11-28-vibe-bowl-concert",
     date: "2026-11-28",
     emoji: "🎸",

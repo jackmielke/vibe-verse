@@ -139,6 +139,23 @@ in the world for everybody, live. All of it is `src/wizard/` plus
 - Device ids are capabilities (undo, editing your fork), so only their
   SHA-256 is stored and the tables are public to read.
 
+## Cape Vibe
+
+A rocket launch island off Vibe Island's south rim, over a steel walkway:
+`src/city/launchSite.ts` plus `src/components/city/LaunchHud.tsx`. Big Steel
+is an original two-stage stainless rocket (no real company's names or marks)
+beside a lattice tower with chopstick arms. The red button on the deck
+launches it (countdown, ignition, liftoff, hot staging, boostback, catch,
+restack, about 70 s); "Ride it to Mars" puts you aboard and lands you on the
+Mars pad, where the first ship stays parked.
+
+- The whole flight is a pure function of the launch clock, so
+  `window.__cityLaunch.seek(t)` is the same as waiting. Under SwiftShader that
+  is the only way to see it; `node scripts/city-launch.mjs <dir>` photographs
+  every phase and checks the ride ends on Mars.
+- The steam cloud is a sprite pool driven by `dt`, so a sandbox frame shows a
+  few puffs where a real frame rate shows a cloud. Do not tune it here.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for

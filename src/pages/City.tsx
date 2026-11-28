@@ -108,6 +108,8 @@ import { buildKartRace, type RaceUi } from "@/city/kartRace";
 import { KartRaceHud } from "@/components/city/KartRaceHud";
 import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
+import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
+import { LaunchHud } from "@/components/city/LaunchHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
 import {
@@ -1188,6 +1190,10 @@ export default function City() {
   const golfActRef = useRef<(() => boolean) | null>(null);
   const [golfUi, setGolfUi] = useState<GolfUi | null>(null);
   const [golfCardOpen, setGolfCardOpen] = useState(false);
+  // Cape Vibe, the rocket launch island off Vibe Island (src/city/launchSite.ts).
+  const launchRef = useRef<LaunchSite | null>(null);
+  const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
+  const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
   // The arcade's live parts the page needs: the high score wall, the prize
   // counter, the ticket count, whether you are inside, and the camera dive.
   const [arcadeBoard, setArcadeBoard] = useState<ArcadeBoard | null>(null);
@@ -2049,6 +2055,21 @@ export default function City() {
     district.boxes.push(...golf.boxes);
     golfRef.current = golf;
     golfActRef.current = () => golf.act(player.position);
+    // Cape Vibe: Big Steel on its pad, across a walkway off the island's
+    // south rim. The ship flies to the Mars pad.
+    const launch = buildLaunchSite({
+      cx: ISLAND_X + 22,
+      cz: ISLAND_Z + 106,
+      top: ISLAND_TOP,
+      bridgeFromZ: ISLAND_Z + 47,
+      mars: new THREE.Vector3(MARS_X + 9, MARS_TOP, MARS_Z + 9),
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+    });
+    scene.add(launch.group);
+    district.boxes.push(...launch.boxes);
+    launchRef.current = launch;
+    launchActRef.current = (ride) => launch.act(player.position, ride);
 
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
@@ -2928,6 +2949,7 @@ export default function City() {
       reg("plaza", "Plaza Spawn", "Plaza", new THREE.Vector3(0, 0, 0), ["spawn", "lobby", "start"]);
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
+      reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -4905,6 +4927,14 @@ export default function City() {
         quit: () => golf.quit(),
         entrance: () => golf.entrance.toArray(),
       };
+      (window as unknown as Record<string, unknown>).__cityLaunch = {
+        state: () => launch.devState(),
+        ui: () => launch.ui(player.position),
+        launch: (ride = false) => launch.act(player.position, ride),
+        seek: (tt: number) => launch.devSeek(tt),
+        free: () => launch.freeCam(),
+        entrance: () => launch.entrance.toArray(),
+      };
       (window as unknown as Record<string, unknown>).__cityRace = {
         ui: () => race.ui(),
         start: (bet = 0) => raceStartRef.current?.(bet),
@@ -5028,8 +5058,10 @@ export default function City() {
         else if (golfRef.current?.act(player.position)) {
           e.preventDefault();
           setGolfCardOpen(false);
-        } else if (questsRef.current?.act()) e.preventDefault();
+        } else if (launchRef.current?.act(player.position)) e.preventDefault();
+        else if (questsRef.current?.act()) e.preventDefault();
       }
+      if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
       if (e.code === "KeyF" && !e.repeat) {
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
         if (ridingBad !== null || nearBadNow !== null) { badRideRef.current?.(); return; }
@@ -8115,6 +8147,26 @@ export default function City() {
             }
           }
         }
+        {
+          // Cape Vibe: aboard the ship, or holding still for the launch camera.
+          const llock = launch.update(dt, { player: player.position });
+          if (llock && !lock) {
+            player.position.copy(llock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = llock.y;
+          }
+          for (const ev of launch.events()) {
+            if (ev.type === "liftoff") toast("🚀 Liftoff!", { description: "Big Steel has cleared the tower at Cape Vibe." });
+            else if (ev.type === "catch") {
+              soundsRef.current?.chime(5);
+              toast("🥢 Caught!", { description: "The tower caught the booster with its chopsticks." });
+            } else if (ev.type === "landed" && ev.riding) {
+              soundsRef.current?.fanfare?.();
+              toast("🔴 Welcome to Mars", { description: "Big Steel touched down on the red planet. Mind the gremlins." });
+            }
+          }
+        }
         // At the helm the camera swings in behind the bow, like a kart's.
         const fy = landmarks.followYaw();
         if (fy !== null) {
@@ -8307,6 +8359,15 @@ export default function City() {
             Math.hypot(pp.x - hq[0], pp.z - hq[2]) < 3.2 && Math.abs(pp.y - hq[1]) < 2.5;
           nearRideButton = ridingBad === null && drivingKartRef.current < 0 && !activeMountRef.current &&
             Math.hypot(pp.x - RIDE_BUTTON[0], pp.z - RIDE_BUTTON[2]) < 2.6 && pp.y < 3;
+          {
+            const lu = launch.ui(pp);
+            setLaunchUi((prev) =>
+              prev && prev.near === lu.near && prev.watching === lu.watching && prev.headline === lu.headline &&
+              prev.caption === lu.caption && prev.cine === lu.cine && prev.riding === lu.riding
+                ? prev
+                : lu,
+            );
+          }
           {
             const gu = golf.ui(pp);
             setGolfUi((prev) =>
@@ -9198,10 +9259,11 @@ export default function City() {
         // Binoculars (and dev shots): the landmarks take the camera.
         {
           const golfShot = golf.cameraShot();
+          const launchShot = launch.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
-          const shot = golfShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -9573,6 +9635,8 @@ export default function City() {
       race.dispose();
       golf.dispose();
       golfRef.current = null;
+      launch.dispose();
+      launchRef.current = null;
       ocean.dispose();
       underwater.dispose();
       splash.dispose();
@@ -10785,6 +10849,7 @@ export default function City() {
           setWornHatId(id);
         }}
       />
+      <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}
         touch={isTouch}
@@ -11676,6 +11741,28 @@ export default function City() {
             >
               ⛳ Play Vibe Links from hole {golfUi.tee.hole}{isTouch ? "" : " (E)"}
             </button>
+          )}
+          {launchUi?.near && (
+            <>
+              <button
+                onClick={(e) => {
+                  launchActRef.current?.(false);
+                  e.currentTarget.blur();
+                }}
+                className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,190,80,0.5)] hover:bg-white/10"
+              >
+                🚀 Launch Big Steel{isTouch ? "" : " (E)"}
+              </button>
+              <button
+                onClick={(e) => {
+                  launchActRef.current?.(true);
+                  e.currentTarget.blur();
+                }}
+                className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-red-400/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,90,60,0.5)] hover:bg-white/10"
+              >
+                🔴 Ride it to Mars
+              </button>
+            </>
           )}
           {nearRaceKiosk && !raceLobby && (
             <button
