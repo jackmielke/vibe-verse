@@ -122,6 +122,8 @@ const makeVader = () => ({
   stomp: 0,
 });
 const STOMP_TIME = 0.8;
+/** Seconds between reinforcement drops. */
+const WAVE_EVERY = 50;
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
@@ -273,7 +275,7 @@ export const StarWarsShooter = ({
     shockwaves: [] as Shockwave[],
     troopers: [] as Trooper[],
     enemyBolts: [] as EnemyBolt[],
-    trooperTimer: 6,
+    trooperTimer: WAVE_EVERY,
     wave: 0,
     /** How open each ceiling hatch is, 0..1, and how long it stays open. */
     hatchOpen: HATCHES.map(() => 0),
@@ -364,7 +366,7 @@ export const StarWarsShooter = ({
     s.shockwaves = [];
     s.troopers = [];
     s.enemyBolts = [];
-    s.trooperTimer = 6;
+    s.trooperTimer = WAVE_EVERY;
     s.wave = 0;
     s.hatchOpen = HATCHES.map(() => 0);
     s.hatchHold = HATCHES.map(() => 0);
@@ -580,18 +582,19 @@ export const StarWarsShooter = ({
         if (v.offset > 0) { v.offset = 0; v.walkDir = -1; }
       }
       // ---- Reinforcements ----
-      // When the arena is clear for a while, Vader stomps, the ceiling
-      // hatches open and the next wave drops in.
-      if (s.troopers.length === 0 && v.stomp <= 0 && v.windup <= 0) {
-        s.trooperTimer -= dt;
-        if (s.trooperTimer <= 0) {
+      // About every 50 seconds Vader stomps, the ceiling hatches open and
+      // the next wave drops in, whether or not the last one is beaten. A
+      // crowded arena holds the drop back until it thins out.
+      s.trooperTimer -= dt;
+      if (s.trooperTimer <= 0 && s.troopers.length < 4 && v.stomp <= 0 && v.windup <= 0) {
+        {
           const w = s.wave < WAVES.length
             ? WAVES[s.wave]
             : (['storm', 'riot', 'death'] as TrooperKind[]).sort(() => Math.random() - 0.5).slice(0, 3);
           s.pendingWave = [...w];
           s.wave += 1;
           v.stomp = STOMP_TIME;
-          s.trooperTimer = 5;
+          s.trooperTimer = WAVE_EVERY;
         }
       }
       if (v.stomp > 0) {
@@ -1470,7 +1473,7 @@ export const StarWarsShooter = ({
             {!isGameOver && !isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">VADER DUEL</h1>
-                <p className="text-base sm:text-lg text-white/80">Blast Vader. Jump the red wave. When he stomps, troopers drop from the ceiling.</p>
+                <p className="text-base sm:text-lg text-white/80">Blast Vader. Jump the red wave. Every 50 seconds he stomps and troopers drop from the ceiling.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
                   <p>⚪ Stormtrooper: 100 HP, walks into range and fires</p>
                   <p>🛡️ Riot Trooper: 175 HP behind a shield. Shoot it from the front to break it and win back 25 HP, then watch out, it charges</p>
