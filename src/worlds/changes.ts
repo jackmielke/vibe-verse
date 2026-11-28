@@ -89,6 +89,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9666825b", iso: "2026-10-03T15:21:23-07:00", subject: "Bot Battle (/bots): X handle -> AI bot -> coached RPS match -> share card -> challenge link" },
   ],
   "boxing": [
+    { sha: "9baa6a67", iso: "2026-11-28T17:26:37+00:00", subject: "Make the Vibe Arcade a neon synthwave hall with a high score wall, tickets and prizes" },
     { sha: "34300b82", iso: "2026-11-27T03:25:04+00:00", subject: "Haymaker: a camera boxing game where the opponent stands in your room" },
   ],
   "cannon-run": [
@@ -98,7 +99,6 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "1da6f4b5", iso: "2026-11-27T04:21:27+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "d71f0449", iso: "2026-11-27T04:21:26+00:00", subject: "Cannon Chase space: starfighter squadrons, ball fighters, Mort's flagship and the old moon" },
     { sha: "c1bb3750", iso: "2026-11-27T03:58:48+00:00", subject: "Cannon Chase: tidy two-player phone HUD, add a zoom out button" },
-    { sha: "4cbb3f55", iso: "2026-11-27T00:53:48+00:00", subject: "Cannon Chase: outer space mode" },
   ],
   "characters": [
     { sha: "991bdec5", iso: "2026-07-09T00:55:22+00:00", subject: "🫂 New arrivals land in the world, near people — not stranded on Vibe Island" },
@@ -110,12 +110,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "21f2476a", iso: "2026-11-28T01:34:08+00:00", subject: "Vibe City: chopper laser topples buildings, no chopper deaths, phone pursuit strip" },
-    { sha: "3602d1c8", iso: "2026-11-27T21:07:50+00:00", subject: "Vibe City: police chopper at five stars, camera mode toggle" },
-    { sha: "8169639f", iso: "2026-11-27T19:09:01+00:00", subject: "Wizard: walk up to him instead of an always-on button" },
-    { sha: "dcc88f57", iso: "2026-11-27T19:07:15+00:00", subject: "Sky Sprint: a Quit / Shoes off button on the sprint chip" },
-    { sha: "e8fa119b", iso: "2026-11-27T18:49:52+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
+    { sha: "3677bdac", iso: "2026-11-28T21:57:24+00:00", subject: "Add Volt Volley: a neon paddle duel for two on one phone" },
+    { sha: "03558e6f", iso: "2026-11-28T19:25:31+00:00", subject: "Add Cape Vibe: a rocket launch island off Vibe Island with Big Steel, a catch tower and a ride to Mars" },
+    { sha: "9fd77270", iso: "2026-11-28T18:57:52+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "4be78cfe", iso: "2026-11-28T18:57:37+00:00", subject: "Add The Vibe Bowl: an open-air concert venue on Vibe City's south-east corner" },
+    { sha: "b5c48517", iso: "2026-11-28T18:51:57+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "beda3521", iso: "2026-11-28T18:51:44+00:00", subject: "Floating coins are Vibey Coins: the chip's face, and they pay into the shared balance" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -201,12 +201,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "3b479f42", iso: "2026-11-22T04:29:14+00:00", subject: "Fog City: a new open-world San Francisco, built from scratch to run fast" },
   ],
   "frisco": [
+    { sha: "beda3521", iso: "2026-11-28T18:51:44+00:00", subject: "Floating coins are Vibey Coins: the chip's face, and they pay into the shared balance" },
     { sha: "07bca5b8", iso: "2026-08-19T05:26:25+00:00", subject: "Towers meet the ground now, and the card art stopped being a rooftop" },
     { sha: "57ae7cce", iso: "2026-08-19T05:18:21+00:00", subject: "Streets that are lit at night, and headlights on the traffic" },
     { sha: "939bb6fb", iso: "2026-08-18T22:49:12+00:00", subject: "Sixteen hundred people who turn corners instead of vanishing" },
     { sha: "a12f0c34", iso: "2026-08-18T22:34:28+00:00", subject: "Twenty-five foot lots, garage doors, and the long way out of a terrace" },
     { sha: "bdf0cd6c", iso: "2026-08-18T22:18:06+00:00", subject: "Chunk the city so it can be frustum-culled" },
-    { sha: "4ab570fe", iso: "2026-08-18T22:07:20+00:00", subject: "Fire escapes, lane markings, and two districts you can start in" },
   ],
   "garden": [
     { sha: "50900813", iso: "2026-08-18T22:28:17+00:00", subject: "Every world now hands its WebGL context back" },
@@ -249,7 +249,6 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "e65cc93f", iso: "2026-08-02T09:25:58+00:00", subject: "Home Alone: the stairs no longer eat the camera" },
   ],
   "hoops": [
-    { sha: "6ac6c26d", iso: "2026-11-28T18:43:08+00:00", subject: "Two players on one phone in every two-player game" },
     { sha: "1dedfa9a", iso: "2026-11-27T18:50:54+00:00", subject: "Vibe Hoops: replays filmed from the floor, and a How to play card" },
     { sha: "9c61a2f9", iso: "2026-11-27T08:09:15+00:00", subject: "Vibe Hoops: three-on-three basketball in the Vibe Dome" },
   ],
@@ -270,12 +269,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ee1f96cf", iso: "2026-08-02T21:05:51+00:00", subject: "Nothing is spawned. It is drawn." },
   ],
   "island": [
+    { sha: "03558e6f", iso: "2026-11-28T19:25:31+00:00", subject: "Add Cape Vibe: a rocket launch island off Vibe Island with Big Steel, a catch tower and a ride to Mars" },
+    { sha: "c0195592", iso: "2026-11-28T18:09:48+00:00", subject: "Calm the Vibe Arcade's front and its plaza into one look" },
+    { sha: "dcb312f8", iso: "2026-11-28T17:29:10+00:00", subject: "Merge remote-tracking branch 'origin/main' into arcade-style" },
+    { sha: "9baa6a67", iso: "2026-11-28T17:26:37+00:00", subject: "Make the Vibe Arcade a neon synthwave hall with a high score wall, tickets and prizes" },
+    { sha: "91080224", iso: "2026-11-28T17:25:19+00:00", subject: "Preview a live city flyover behind the /city character picker" },
     { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
-    { sha: "6e8066dd", iso: "2026-11-27T18:18:03+00:00", subject: "Kart GP: same 400 a day winnings ceiling as Vinnie's races, course shows only during a race" },
-    { sha: "d9ac6b38", iso: "2026-11-27T17:44:55+00:00", subject: "Vibe City: the Vibe Kart GP, three laps of city streets with a stake" },
-    { sha: "8cf84ac8", iso: "2026-11-27T17:24:21+00:00", subject: "Vibe City: the Vibe Arcade, a neon hall you walk in and play the table games" },
-    { sha: "40e969d7", iso: "2026-11-26T21:45:48+00:00", subject: "City: samurai bodyguards you can order by voice or text (behind ?squad)" },
-    { sha: "5e77bee9", iso: "2026-11-26T20:13:19+00:00", subject: "City: police cars explode, 63 s forgiveness, grounded-only knocks, black city-car cruisers, rideable helicopter" },
   ],
   "island-2": [
     { sha: "0779cb94", iso: "2026-07-29T16:57:01+00:00", subject: "Island II: hanging roots, rope bridges, and the White Peak" },
@@ -290,12 +289,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "e6d6df50", iso: "2026-08-06T17:19:43+00:00", subject: "🦇 Four new code-built characters, and the heist stops nagging" },
   ],
   "kart": [
+    { sha: "beda3521", iso: "2026-11-28T18:51:44+00:00", subject: "Floating coins are Vibey Coins: the chip's face, and they pay into the shared balance" },
     { sha: "219751db", iso: "2026-11-28T01:49:50+00:00", subject: "Vibe Kart: Prism Skyway, the rainbow road in the sky above Vibe Summit" },
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
     { sha: "50900813", iso: "2026-08-18T22:28:17+00:00", subject: "Every world now hands its WebGL context back" },
     { sha: "26a8a939", iso: "2026-08-07T16:36:48+00:00", subject: "🏁 One Vibe Kart, and a lobby that starts the race for you" },
     { sha: "10c85339", iso: "2026-08-04T17:48:06+00:00", subject: "Changes" },
-    { sha: "2dd76057", iso: "2026-08-04T17:47:56+00:00", subject: "Changes" },
   ],
   "lobby": [
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
@@ -306,12 +305,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fd40c52a", iso: "2026-06-24T21:05:53+00:00", subject: "Changes" },
   ],
   "magician": [
+    { sha: "8a74e7c5", iso: "2026-11-28T07:45:37+00:00", subject: "Add the Monolith: a daily black slab that warps you to the Beyond" },
     { sha: "40e969d7", iso: "2026-11-26T21:45:48+00:00", subject: "City: samurai bodyguards you can order by voice or text (behind ?squad)" },
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
     { sha: "f59aaba5", iso: "2026-09-28T06:12:27+00:00", subject: "Magician: phones cast spells onto a projector; Vibey remembers you" },
     { sha: "85b66e42", iso: "2026-09-26T19:20:57+00:00", subject: "Magician: film real footage frame by frame; 'stop the rain' stops it" },
     { sha: "5860ef00", iso: "2026-09-26T18:09:58+00:00", subject: "Magician: Zombie Tag in the play menu and by voice; Vibey in front of you" },
-    { sha: "ff4ffb4b", iso: "2026-09-25T17:15:09+00:00", subject: "Oni is Zombie Tag now: green zombies, not horned oni" },
   ],
   "manifesto": [
     { sha: "56590fb9", iso: "2026-08-10T02:02:03+00:00", subject: "The shop window shows the characters instead of naming them" },
@@ -320,12 +319,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f4715e0e", iso: "2026-09-04T09:28:00+00:00", subject: "Mars College: ten weeks in the desert on one wheel, at /mars" },
   ],
   "moon": [
+    { sha: "03558e6f", iso: "2026-11-28T19:25:31+00:00", subject: "Add Cape Vibe: a rocket launch island off Vibe Island with Big Steel, a catch tower and a ride to Mars" },
+    { sha: "c0195592", iso: "2026-11-28T18:09:48+00:00", subject: "Calm the Vibe Arcade's front and its plaza into one look" },
+    { sha: "dcb312f8", iso: "2026-11-28T17:29:10+00:00", subject: "Merge remote-tracking branch 'origin/main' into arcade-style" },
+    { sha: "9baa6a67", iso: "2026-11-28T17:26:37+00:00", subject: "Make the Vibe Arcade a neon synthwave hall with a high score wall, tickets and prizes" },
+    { sha: "91080224", iso: "2026-11-28T17:25:19+00:00", subject: "Preview a live city flyover behind the /city character picker" },
     { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
-    { sha: "6e8066dd", iso: "2026-11-27T18:18:03+00:00", subject: "Kart GP: same 400 a day winnings ceiling as Vinnie's races, course shows only during a race" },
-    { sha: "d9ac6b38", iso: "2026-11-27T17:44:55+00:00", subject: "Vibe City: the Vibe Kart GP, three laps of city streets with a stake" },
-    { sha: "8cf84ac8", iso: "2026-11-27T17:24:21+00:00", subject: "Vibe City: the Vibe Arcade, a neon hall you walk in and play the table games" },
-    { sha: "40e969d7", iso: "2026-11-26T21:45:48+00:00", subject: "City: samurai bodyguards you can order by voice or text (behind ?squad)" },
-    { sha: "5e77bee9", iso: "2026-11-26T20:13:19+00:00", subject: "City: police cars explode, 63 s forgiveness, grounded-only knocks, black city-car cruisers, rideable helicopter" },
   ],
   "mort-maze": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
@@ -413,12 +412,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fe9bd3e8", iso: "2026-08-07T04:14:36+00:00", subject: "🛍️ Vibecoin buys something you keep: cosmetics move onto the ledger" },
   ],
   "ski": [
+    { sha: "03558e6f", iso: "2026-11-28T19:25:31+00:00", subject: "Add Cape Vibe: a rocket launch island off Vibe Island with Big Steel, a catch tower and a ride to Mars" },
+    { sha: "c0195592", iso: "2026-11-28T18:09:48+00:00", subject: "Calm the Vibe Arcade's front and its plaza into one look" },
+    { sha: "dcb312f8", iso: "2026-11-28T17:29:10+00:00", subject: "Merge remote-tracking branch 'origin/main' into arcade-style" },
+    { sha: "9baa6a67", iso: "2026-11-28T17:26:37+00:00", subject: "Make the Vibe Arcade a neon synthwave hall with a high score wall, tickets and prizes" },
+    { sha: "91080224", iso: "2026-11-28T17:25:19+00:00", subject: "Preview a live city flyover behind the /city character picker" },
     { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
-    { sha: "6e8066dd", iso: "2026-11-27T18:18:03+00:00", subject: "Kart GP: same 400 a day winnings ceiling as Vinnie's races, course shows only during a race" },
-    { sha: "d9ac6b38", iso: "2026-11-27T17:44:55+00:00", subject: "Vibe City: the Vibe Kart GP, three laps of city streets with a stake" },
-    { sha: "8cf84ac8", iso: "2026-11-27T17:24:21+00:00", subject: "Vibe City: the Vibe Arcade, a neon hall you walk in and play the table games" },
-    { sha: "40e969d7", iso: "2026-11-26T21:45:48+00:00", subject: "City: samurai bodyguards you can order by voice or text (behind ?squad)" },
-    { sha: "5e77bee9", iso: "2026-11-26T20:13:19+00:00", subject: "City: police cars explode, 63 s forgiveness, grounded-only knocks, black city-car cruisers, rideable helicopter" },
   ],
   "solitaire": [
     { sha: "03961c07", iso: "2026-11-27T04:21:58+00:00", subject: "Solitaire: Klondike and FreeCell, five looks, made for a phone" },
@@ -451,6 +450,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "1a0094c6", iso: "2026-06-15T22:23:49+00:00", subject: "Changes" },
   ],
   "summit": [
+    { sha: "8a74e7c5", iso: "2026-11-28T07:45:37+00:00", subject: "Add the Monolith: a daily black slab that warps you to the Beyond" },
     { sha: "219751db", iso: "2026-11-28T01:49:50+00:00", subject: "Vibe Kart: Prism Skyway, the rainbow road in the sky above Vibe Summit" },
     { sha: "1988a39c", iso: "2026-11-27T17:39:57+00:00", subject: "Vibe Summit: rivals on the Skyway, trees you can hit, birds" },
     { sha: "86ad7815", iso: "2026-11-27T17:25:02+00:00", subject: "Add Vibe Summit: a 5,000 ft mountain with four ways down and a rainbow road" },
@@ -464,6 +464,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9ba14608", iso: "2026-07-29T05:13:04+00:00", subject: "THE TERMINAL — the Vibeverse's front door, at /terminal" },
   ],
   "thalassa": [
+    { sha: "8a74e7c5", iso: "2026-11-28T07:45:37+00:00", subject: "Add the Monolith: a daily black slab that warps you to the Beyond" },
     { sha: "1286e73b", iso: "2026-11-25T18:20:32+00:00", subject: "Add Pegasus flying over Vibe Island; fix typecheck errors" },
     { sha: "f6742350", iso: "2026-10-10T19:58:27+00:00", subject: "Thalassa: a Greek harbour town you can walk, swim and visit in VR" },
   ],
@@ -492,7 +493,6 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "311cf459", iso: "2026-09-30T20:25:55+00:00", subject: "Venus Rising: a palace for the Habsburg season, four moods of light" },
   ],
   "vibe-cup": [
-    { sha: "6ac6c26d", iso: "2026-11-28T18:43:08+00:00", subject: "Two players on one phone in every two-player game" },
     { sha: "619caaa4", iso: "2026-11-27T05:37:16+00:00", subject: "Vibe Cup: the tournament, one player all match, and the Paint Pads" },
     { sha: "951de74d", iso: "2026-11-27T05:17:11+00:00", subject: "Vibe Cup: slides knock over anybody in the way, team-mates too" },
     { sha: "c62f0704", iso: "2026-11-27T05:01:51+00:00", subject: "Vibe Cup: open rooms list, off-screen switching, smarter computer players" },
@@ -501,20 +501,19 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
   ],
   "vibequest": [
     { sha: "cd2ccc88", iso: "2026-11-28T20:12:08+00:00", subject: "Vader Duel: troopers drop about every 50 seconds" },
+    { sha: "be033bd7", iso: "2026-11-28T18:54:56+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6e45ea3e", iso: "2026-11-28T18:53:08+00:00", subject: "Vader Duel: Imperial reinforcements" },
+    { sha: "b5c48517", iso: "2026-11-28T18:51:57+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "beda3521", iso: "2026-11-28T18:51:44+00:00", subject: "Floating coins are Vibey Coins: the chip's face, and they pay into the shared balance" },
     { sha: "6ac6c26d", iso: "2026-11-28T18:43:08+00:00", subject: "Two players on one phone in every two-player game" },
-    { sha: "880f2a72", iso: "2026-11-28T17:46:00+00:00", subject: "VibeQuest: two players on one phone" },
-    { sha: "33edea3f", iso: "2026-11-28T16:40:18+00:00", subject: "VibeQuest Vader Duel: the moving arm replaces the painted one" },
-    { sha: "9cab8456", iso: "2026-11-28T02:01:42+00:00", subject: "VibeQuest Vader Duel: real walk, shot, Force grip and breaking wave" },
-    { sha: "dd259097", iso: "2026-11-28T01:23:19+00:00", subject: "Add VibeQuest: Jack's sky island platformer and boss rush as its own world" },
   ],
   "vibestar": [
+    { sha: "03558e6f", iso: "2026-11-28T19:25:31+00:00", subject: "Add Cape Vibe: a rocket launch island off Vibe Island with Big Steel, a catch tower and a ride to Mars" },
+    { sha: "c0195592", iso: "2026-11-28T18:09:48+00:00", subject: "Calm the Vibe Arcade's front and its plaza into one look" },
+    { sha: "dcb312f8", iso: "2026-11-28T17:29:10+00:00", subject: "Merge remote-tracking branch 'origin/main' into arcade-style" },
+    { sha: "9baa6a67", iso: "2026-11-28T17:26:37+00:00", subject: "Make the Vibe Arcade a neon synthwave hall with a high score wall, tickets and prizes" },
+    { sha: "91080224", iso: "2026-11-28T17:25:19+00:00", subject: "Preview a live city flyover behind the /city character picker" },
     { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
-    { sha: "6e8066dd", iso: "2026-11-27T18:18:03+00:00", subject: "Kart GP: same 400 a day winnings ceiling as Vinnie's races, course shows only during a race" },
-    { sha: "d9ac6b38", iso: "2026-11-27T17:44:55+00:00", subject: "Vibe City: the Vibe Kart GP, three laps of city streets with a stake" },
-    { sha: "8cf84ac8", iso: "2026-11-27T17:24:21+00:00", subject: "Vibe City: the Vibe Arcade, a neon hall you walk in and play the table games" },
-    { sha: "40e969d7", iso: "2026-11-26T21:45:48+00:00", subject: "City: samurai bodyguards you can order by voice or text (behind ?squad)" },
-    { sha: "5e77bee9", iso: "2026-11-26T20:13:19+00:00", subject: "City: police cars explode, 63 s forgiveness, grounded-only knocks, black city-car cruisers, rideable helicopter" },
   ],
   "vibeverse": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
@@ -531,6 +530,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "e2e95682", iso: "2026-05-18T03:22:24+00:00", subject: "Changes" },
     { sha: "e24af186", iso: "2026-05-14T04:26:51+00:00", subject: "Changes" },
     { sha: "2cffbb45", iso: "2026-05-14T01:31:28+00:00", subject: "Changes" },
+  ],
+  "volley": [
+    { sha: "3677bdac", iso: "2026-11-28T21:57:24+00:00", subject: "Add Volt Volley: a neon paddle duel for two on one phone" },
   ],
   "world-builder": [
     { sha: "e2a757a5", iso: "2026-06-16T22:42:01+00:00", subject: "Changes" },
