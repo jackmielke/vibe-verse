@@ -45,6 +45,7 @@ const ORDER: string[] = [
   "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
   "hoops",               // new: three-on-three in the Vibe Dome, solo, couch or online
   "vibequest",           // new: the 2D platformer and boss rush from Jack's own VibeQuest
+  "volley",              // new: neon paddle duel, two people on one phone
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
   "vibe-cup",            // new: five-a-side arcade soccer, solo, couch or online
@@ -536,6 +537,24 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: true,
     chromeless: true,
     backdrop: "#bfe9ff",
+  },
+  {
+    key: "volley",
+    route: "/volt-volley",
+    aliases: ["/volley", "/paddle", "/paddles", "/paddle-duel"],
+    name: "Volt Volley",
+    emoji: "🏓",
+    kind: "game",
+    blurb:
+      "A neon paddle duel made for two people and one phone. Lay it flat between you, each slide a finger along your own end, and knock the ball back and forth. Hit it off the edge of your paddle to angle it, swipe as you hit to bend it with spin, and hang on when a long rally goes into OVERDRIVE. Or play the computer on easy, normal or hard. First to 5, 7 or 11.",
+    status: "Playable on phone (two players at once, multitouch) and desktop, vs computer",
+    accent: "#ff3fd1",
+    featured: true,
+    source: "src/volley",
+    nav: true,
+    passport: false, // the passport panel is full (60 rows)
+    chromeless: true,
+    backdrop: "#07031a",
   },
   {
     key: "pool",

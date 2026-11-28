@@ -45,7 +45,7 @@ const which = (process.argv[3] ?? stations.map((s) => s.key).join(",")).split(",
 for (const key of which) {
   const s = stations.find((x) => x.key === key);
   // Stand a step west of it, on the open floor.
-  const dx = s.key.match(/mortmaze|boxing|2048|hoops/) ? -0.6 : -1.8;
+  const dx = s.key.match(/mortmaze|boxing|2048|coil|volley|hoops/) ? -0.6 : -1.8;
   await page.evaluate(([x, z]) => window.__cityWarp(x, 0.3, z), [s.at[0] + dx, s.at[2]]);
   await page.waitForTimeout(2500);
   const near = await page.evaluate(() => window.__cityArcade.near());

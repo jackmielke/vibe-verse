@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-28-volt-volley",
+    date: "2026-11-28",
+    emoji: "🏓",
+    title: "Volt Volley: a paddle duel for two on one phone",
+    body: "Lay your phone flat between you and a friend, each slide a finger along your own end, and knock a glowing ball back and forth. Angle it off the edge of your paddle, swipe as you hit to bend it, and survive when the rally goes into OVERDRIVE. You can play the computer too, and there is a cabinet for it in the Vibe Arcade.",
+    tag: "new",
+    route: "/volt-volley",
+    world: "Volt Volley",
+  },
+  {
     id: "2026-11-28-cape-vibe-launch",
     date: "2026-11-28",
     emoji: "🚀",

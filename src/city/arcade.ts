@@ -108,6 +108,7 @@ const DOOR_H = 4.6;
 const ART_KEY: Record<string, string> = {
   pool: "pool", hoops: "hoops", vibecup: "vibe-cup", solitaire: "solitaire",
   mortmaze: "mort-maze", boxing: "boxing", "2048": "2048", coil: "coil",
+  volley: "volley",
 };
 
 function canvasTex(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
@@ -1009,6 +1010,7 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
   cabinet("boxing", "Haymaker Boxing", "🥊", "/boxing", "#ff3fd1", cz - 0.9);
   cabinet("2048", "2048", "🔢", "/2048", "#ffe14d", cz + 0.9);
   cabinet("coil", "COIL", "🐍", "/coil", "#7cff6b", cz + 2.7);
+  cabinet("volley", "Volt Volley", "🏓", "/volt-volley", "#38e8ff", cz + 4.5);
 
   // ---- The high score wall -------------------------------------------------
   const boardCanvas = document.createElement("canvas");

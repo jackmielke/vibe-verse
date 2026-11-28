@@ -132,6 +132,7 @@ const Coil = lazy(() => import("./pages/Coil.tsx"));
 const Twenty48 = lazy(() => import("./pages/Twenty48.tsx"));
 const Solitaire = lazy(() => import("./pages/Solitaire.tsx"));
 const Pool = lazy(() => import("./pages/Pool.tsx"));
+const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
 const VibeCup = lazy(() => import("./pages/VibeCup.tsx"));
@@ -573,6 +574,10 @@ const App = () => (
           {/* VIBEQUEST: Jack's 2D platformer and boss rush, ported from its own Lovable project. */}
           {["/vibequest", "/vibe-quest", "/quest"].map((path) => (
             <Route key={path} path={path} element={<VibeQuest />} />
+          ))}
+          {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
+          {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
+            <Route key={path} path={path} element={<VoltVolley />} />
           ))}
           {/* 8-BALL CLUB: pool with real spin. The computer, pass and play, or a friend by link. */}
           {["/pool", "/8-ball", "/8ball", "/eight-ball", "/billiards"].map((path) => (
