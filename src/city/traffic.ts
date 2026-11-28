@@ -477,6 +477,12 @@ export interface Traffic {
   loseControl(near: { x: number; z: number } | null): number;
   /** How much has gone wrong so far. For harnesses. */
   stats(): { explosions: number; skids: number; wrecks: number; carCrashes: number; wallCrashes: number };
+  /**
+   * Close one street (a parade), or reopen with null. `axis` is the axis cars
+   * on it travel along (1 = east-west, lane is a z), `at` the street's
+   * centreline coordinate. Unknown streets are ignored.
+   */
+  closeStreet(street: { axis: 0 | 1; at: number } | null): void;
   dispose(): void;
 }
 
@@ -796,7 +802,14 @@ export function buildTraffic(opts: {
    * change on the same beat does not read as a network, it reads as a fault.
    */
   const phaseOf = (i: number, j: number) => ((i * 7 + j * 13) % 9) * (CYCLE / 9);
+  /**
+   * A street closed for the Vibe Day Parade (`closeStreet`): its own cars are
+   * moved to the next street over, and every junction on it holds the cross
+   * streets at red for as long as it is closed.
+   */
+  let closed: { axis: 0 | 1; index: number } | null = null;
   const greenAxis = (clock: number, i: number, j: number): 0 | 1 | -1 => {
+    if (closed && (closed.axis === 0 ? i : j) === closed.index) return closed.axis;
     const t = (clock + phaseOf(i, j)) % CYCLE;
     if (t < CYCLE / 2 - AMBER) return 0;
     if (t < CYCLE / 2) return -1;
@@ -1153,6 +1166,12 @@ export function buildTraffic(opts: {
       // A driven car is nobody's business but its driver's: `drive()` writes
       // its transform and its box stays collapsed.
       if (car.driven) continue;
+      // The parade has this street: take the next one over.
+      if (closed && !car.hit && car.axis === closed.axis && car.laneIndex === closed.index) {
+        const to = closed.index > 0 ? closed.index - 1 : closed.index + 1;
+        car.laneIndex = to;
+        car.lane = centrelines[to] + (car.axis === 0 ? -car.dir : car.dir) * (street * 0.22);
+      }
 
       /**
        * Airborne after a hit: free physics, not lane physics.
@@ -1514,6 +1533,11 @@ export function buildTraffic(opts: {
     group,
     update,
     nearestRidable,
+    closeStreet(st) {
+      if (!st) { closed = null; return; }
+      const index = centrelines.findIndex((c) => Math.abs(c - st.at) < 0.5);
+      closed = index < 0 ? null : { axis: st.axis, index };
+    },
 
     claim(id) {
       const car = cars[id];

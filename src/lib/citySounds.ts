@@ -25,6 +25,11 @@ export interface CitySounds {
   moo(): void;
   /** A turkey's gobble, for the Thanksgiving mount. */
   gobble(): void;
+  /**
+   * The Vibe Day Parade's marching band, every frame: `level` 0..1 is how
+   * close the nearest band is. Silent and free at 0.
+   */
+  band(level: number): void;
   /** Thunder, for GOD MODE storms: a crack, then a long rolling tail. */
   thunder(): void;
   /**
@@ -121,6 +126,82 @@ export function createCitySounds(): CitySounds | null {
     osc.stop(t0 + dur + 0.05);
   };
 
+  // ---- The parade band: an original march, synthesised -------------------
+  // Sixteenth notes at 116 bpm; 64 steps is four bars that loop.
+  const BAND_STEP = 60 / 116 / 4;
+  let bandGain: GainNode | null = null;
+  let bandNext = 0;
+  let bandStep = 0;
+  // Melody in scale degrees of B-flat major (0 = Bb4), -1 = rest, per eighth note.
+  const TUNE = [0, -1, 2, 4, 4, -1, 2, 0, 3, -1, 3, 5, 4, -1, -1, -1, 4, -1, 5, 7, 7, 6, 5, 4, 3, 2, 1, 2, 0, -1, -1, -1];
+  const BB = 466.16;
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11, 12, 14];
+  const BASS = [0, 7, 5, 7, 0, 7, 4, 7];
+  const hit = (when: number, freq: number, dur: number, type: OscillatorType, vol: number, cutoff: number) => {
+    if (!bandGain) return;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = cutoff;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vol, when + 0.015);
+    g.gain.setTargetAtTime(vol * 0.6, when + 0.05, 0.08);
+    g.gain.setTargetAtTime(0, when + dur, 0.04);
+    o.connect(f).connect(g).connect(bandGain);
+    o.start(when);
+    o.stop(when + dur + 0.3);
+  };
+  const drum = (when: number, snare: boolean, vol: number) => {
+    if (!bandGain) return;
+    if (snare) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.frequency.value = 2200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.12);
+      src.connect(f).connect(g).connect(bandGain);
+      src.start(when, Math.random());
+      src.stop(when + 0.14);
+    } else {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(110, when);
+      o.frequency.exponentialRampToValueAtTime(45, when + 0.18);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.25);
+      o.connect(g).connect(bandGain);
+      o.start(when);
+      o.stop(when + 0.3);
+    }
+  };
+  const playBandStep = (step: number, when: number) => {
+    const s16 = step % 16;
+    // Bass drum on the beat, snare on two and four with a roll into the bar.
+    if (s16 % 4 === 0) drum(when, false, 0.9);
+    if (s16 === 4 || s16 === 12) drum(when, true, 0.55);
+    else if (s16 >= 13 || s16 % 2 === 1) drum(when, true, 0.12);
+    // Tuba on the beat, oom-pah.
+    if (s16 % 4 === 0) {
+      const b = BASS[(Math.floor(step / 4)) % BASS.length];
+      hit(when, (BB / 4) * Math.pow(2, b / 12), BAND_STEP * 1.6, "sawtooth", 0.22, 500);
+    }
+    // Brass melody on eighth notes.
+    if (step % 2 === 0) {
+      const n = TUNE[(step / 2) % TUNE.length];
+      if (n >= 0) {
+        const semis = MAJOR[n] ?? 0;
+        hit(when, (BB / 2) * Math.pow(2, semis / 12), BAND_STEP * 1.8, "square", 0.08, 1800);
+        hit(when, BB * Math.pow(2, semis / 12), BAND_STEP * 1.8, "sawtooth", 0.05, 2600);
+      }
+    }
+  };
+
   return {
     update(thrusting, speed, airborne) {
       const t = ctx.currentTime;
@@ -184,6 +265,27 @@ export function createCitySounds(): CitySounds | null {
     },
     gobble() {
       gobbleSound(ctx, master, 0.35);
+    },
+    band(level) {
+      const t = ctx.currentTime;
+      if (level <= 0.01) {
+        if (bandGain) bandGain.gain.setTargetAtTime(0, t, 0.3);
+        bandNext = 0;
+        return;
+      }
+      if (!bandGain) {
+        bandGain = ctx.createGain();
+        bandGain.gain.value = 0;
+        bandGain.connect(master);
+      }
+      bandGain.gain.setTargetAtTime(Math.min(1, level) * 0.5, t, 0.3);
+      // Schedule half a second ahead; a slow frame just means a longer reach.
+      if (bandNext < t) bandNext = t + 0.05;
+      while (bandNext < t + 0.5) {
+        playBandStep(bandStep, bandNext);
+        bandStep = (bandStep + 1) % 64;
+        bandNext += BAND_STEP;
+      }
     },
     moo() {
       const t = ctx.currentTime;

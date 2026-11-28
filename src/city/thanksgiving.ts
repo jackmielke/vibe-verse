@@ -1,10 +1,11 @@
 /**
  * Thanksgiving on Vibe Island: harvest dressing, falling leaves and a parade.
  *
- * On by itself from the 20th of November to the end of the month, and a
- * button in the world controls turns it off (remembered per device, the way
- * Cannon Chase does it). `?thanksgiving` forces it on and `?thanksgiving=off`
- * forces it off, for screenshots either way.
+ * On by itself from the 20th of November to the end of the month. Since
+ * 2026-11-28 it is one of the holidays in God mode's Holiday section (see
+ * `holiday.ts`, which decides which one is on), next to Christmas and the
+ * Vibe Day Parade (`parade.ts`). `?thanksgiving` / `?thanksgiving=off` still
+ * work, for screenshots either way.
  *
  * Everything here is decoration: nothing collides, so a hay bale can never
  * trap a kart or a spawn. The one thing with gameplay, the giant turkey you

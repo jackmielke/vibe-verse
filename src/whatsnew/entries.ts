@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-28-vibe-day-parade",
+    date: "2026-11-28",
+    emoji: "🎈",
+    title: "Christmas comes to Vibe City, and the Vibe Day Parade",
+    body: "Open God mode and pick a holiday: Thanksgiving or Christmas, with snow on the rooftops, twinkling lights, decorated trees and candy canes. Then switch on the Parade and giant balloons, floats and two marching bands head down the street beside the town plaza, between crowds behind the barriers.",
+    tag: "event",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-28-volt-volley",
     date: "2026-11-28",
     emoji: "🏓",

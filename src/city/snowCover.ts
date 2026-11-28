@@ -31,8 +31,11 @@ export interface SnowCover {
   readonly uniform: { value: number };
   /** Make a material accumulate snow. Idempotent, and safe on shared materials. */
   patch(material: THREE.Material | THREE.Material[] | null | undefined): void;
-  /** Drive it: lays down while `snowing`, melts off when not. */
-  update(dt: number, snowing: boolean): void;
+  /**
+   * Drive it: lays down while `snowing`, melts off when not. `max` caps how
+   * deep it settles (Christmas keeps a light cover without a blizzard).
+   */
+  update(dt: number, snowing: boolean, max?: number): void;
   /** Current coverage, for anything that wants to react to it. */
   depth(): number;
 }
@@ -137,9 +140,10 @@ export function createSnowCover(): SnowCover {
       if (Array.isArray(material)) material.forEach(patchOne);
       else patchOne(material);
     },
-    update(dt, snowing) {
-      const rate = snowing ? dt / LAY_TIME : -dt / MELT_TIME;
-      uniform.value = Math.max(0, Math.min(1, uniform.value + rate));
+    update(dt, snowing, max = 1) {
+      const target = snowing ? Math.min(1, max) : 0;
+      const v = uniform.value;
+      uniform.value = v < target ? Math.min(target, v + dt / LAY_TIME) : Math.max(target, v - dt / MELT_TIME);
     },
     depth: () => uniform.value,
   };

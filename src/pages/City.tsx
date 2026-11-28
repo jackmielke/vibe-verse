@@ -75,7 +75,10 @@ import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmar
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
 import { QuestHud } from "@/city/quests/QuestHud";
-import { buildThanksgiving, thanksgivingOn, TURKEY_REST } from "@/city/thanksgiving";
+import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
+import { HOLIDAYS, HOLIDAY_ORDER, loadHoliday, loadParade, saveHoliday, saveParade, type Holiday } from "@/city/holiday";
+import { buildChristmas } from "@/city/christmas";
+import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
 import { CAM_MODES, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
 import { buildTurkey } from "@/city/turkey";
 import {
@@ -1103,10 +1106,13 @@ export default function City() {
   // Thanksgiving dress-up: on by itself in Thanksgiving week, unless switched
   // off (per device). See src/city/thanksgiving.ts.
   // The world-controls toggle for it made way for the camera mode (Nov 27);
-  // `?thanksgiving=off` still turns it off.
-  const [thanksOn] = useState<boolean>(() => thanksgivingOn());
-  const thanksRef = useRef(thanksOn);
-  const setThanksRef = useRef<((on: boolean) => void) | null>(null);
+  // since Nov 28 it is one of the holidays in God mode's Holiday section,
+  // with Christmas and the Vibe Day Parade. See src/city/holiday.ts.
+  const [holiday, setHoliday] = useState<Holiday>(() => loadHoliday());
+  const [parade, setParade] = useState<boolean>(() => loadParade());
+  const thanksRef = useRef(holiday === "thanksgiving");
+  const holidayRef = useRef<{ holiday: Holiday; parade: boolean }>({ holiday, parade });
+  const setHolidayRef = useRef<((h: Holiday, parade: boolean) => void) | null>(null);
   const loadPilotRef = useRef<((name: string) => void) | null>(null);
   // Avatar portal holo preview — when the player is near the avatar
   // portal we mount a holographic clone of the previewed character
@@ -2607,13 +2613,26 @@ export default function City() {
       balloon: buildTurkey(new THREE.Vector3(0, 2.5, 0), 0),
     });
     scene.add(thanks.group);
-    const applyThanks = (on: boolean) => {
+    // Christmas, and the Vibe Day Parade down the street past the town plaza.
+    const christmas = buildChristmas({ island: new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), lowDetail: smallScreen });
+    scene.add(christmas.group);
+    const paradeWorld = buildParade({ lowDetail: smallScreen });
+    scene.add(paradeWorld.group);
+    const paradeEar = new THREE.Vector3();
+    const applyHoliday = (h: Holiday, paradeOn: boolean) => {
+      holidayRef.current = { holiday: h, parade: paradeOn };
+      const on = h === "thanksgiving";
       thanksRef.current = on;
       thanks.setOn(on);
       turkey.group.visible = on || activeMountRef.current === "turkey";
+      christmas.setOn(h === "christmas");
+      const marching = paradeOn && h !== "off";
+      paradeWorld.setTheme(h);
+      paradeWorld.setOn(marching);
+      district.traffic.closeStreet(marching ? { axis: 1, at: PARADE_ROUTE.z } : null);
     };
-    applyThanks(thanksRef.current);
-    setThanksRef.current = applyThanks;
+    applyHoliday(holidayRef.current.holiday, holidayRef.current.parade);
+    setHolidayRef.current = applyHoliday;
     /** The mounts you can get on right now: the turkey only while it is out. */
     /*
      * The helicopter: on a helipad at the corner of the plaza, down in the
@@ -4610,6 +4629,21 @@ export default function City() {
       (window as unknown as Record<string, unknown>).__citySnow = (depth: number) => {
         setWeatherRef.current?.(depth > 0 ? "snow" : "clear");
         snowCover.uniform.value = Math.max(0, Math.min(1, depth));
+      };
+      /**
+       * The holidays and the Vibe Day Parade. The parade runs off the wall
+       * clock, so `seekTo` moves the whole procession rather than waiting for
+       * it: `seekTo("balloon", 2)` puts the third balloon level with the plaza.
+       */
+      (window as unknown as Record<string, unknown>).__cityHoliday = {
+        set: (h: Holiday, p: boolean) => {
+          setHoliday(h);
+          setParade(p);
+          setHolidayRef.current?.(h, p);
+        },
+        state: () => ({ ...holidayRef.current, snow: snowCover.depth() }),
+        units: () => paradeWorld.units(),
+        seekTo: (kind: UnitKind, n: number, x?: number, hold?: boolean) => paradeWorld.seekTo(kind, n, x, hold),
       };
       /**
        * Equip a hat and, optionally, hold a dance — the pair a harness needs to
@@ -7988,6 +8022,9 @@ export default function City() {
       heli.update(dt, now);
       if (turkey.group.visible) turkey.update(dt, now);
       thanks.update(dt, now, camera);
+      christmas.update(dt, now, camera);
+      paradeWorld.update(dt, Date.now(), camera);
+      soundsRef.current?.band(paradeWorld.bandLevel(camera.getWorldPosition(paradeEar)));
       if (!activeMountRef.current && enteredRef.current && vel.y <= 0 && drivingKartRef.current < 0 && !riding && !swinging && ridingBad === null) {
         for (const [kind, creature] of mountsInReach()) {
           const bp=creature.body.position;
@@ -8930,7 +8967,9 @@ export default function City() {
       ocean.update(now * 0.001, scene.fog as THREE.Fog | null);
       splash.update(dt);
       // Lays down while it is snowing, melts off when it stops.
-      snowCover.update(dt, weatherRef.current?.get() === "snow");
+      // Christmas lays a light cover of its own when it is not snowing.
+      if (weatherRef.current?.get() === "snow") snowCover.update(dt, true);
+      else snowCover.update(dt, holidayRef.current.holiday === "christmas", 0.55);
       agentResidents.update(dt, pos);
       rosterBoard.update(dt);
       /* Peers first, then the floor: its regulars join in for a remote player
@@ -9577,7 +9616,7 @@ export default function City() {
       mountActionRef.current=null; activeMountRef.current=null; skyTagRef.current=false;
       squadApi?.dispose();
       setSquad(null);
-      pegasus.dispose(); dragon.dispose(); turkey.dispose(); thanks.dispose(); setThanksRef.current = null;
+      pegasus.dispose(); dragon.dispose(); turkey.dispose(); thanks.dispose(); christmas.dispose(); paradeWorld.dispose(); district.traffic.closeStreet(null); setHolidayRef.current = null;
       danceFloor.dispose();
       club.dispose();
       stairPad.geometry.dispose();
@@ -10284,17 +10323,17 @@ export default function City() {
                   e.currentTarget.blur();
                 }}
                 className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
-                title="God mode — change the weather"
+                title="God mode: change the weather, the holiday and the parade"
                 data-testid="god-mode"
               >
                 {weatherKind === "clear"
-                  ? "⚡ God mode"
+                  ? `⚡ God mode${holiday === "christmas" ? " 🎄" : holiday === "thanksgiving" ? " 🦃" : ""}${parade && holiday !== "off" ? "🎈" : ""}`
                   : `${WEATHERS.find((w) => w.kind === weatherKind)?.emoji} ${
                       WEATHERS.find((w) => w.kind === weatherKind)?.label
                     }`}
               </button>
               {godPanelOpen && (
-                <div className="glass-panel absolute right-0 top-11 z-20 flex flex-col gap-1 rounded-2xl p-2">
+                <div className="glass-panel absolute right-0 top-11 z-20 flex max-h-[70vh] flex-col gap-1 overflow-y-auto rounded-2xl p-2">
                   <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
                     God mode
                   </div>
@@ -10317,6 +10356,53 @@ export default function City() {
                       {w.label}
                     </button>
                   ))}
+                  {/* Holidays live here rather than as their own pill: Jack
+                      does not want the top row any longer (Nov 28). */}
+                  <div className="mt-1 border-t border-border/40 px-2 pb-1 pt-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                    Holiday
+                  </div>
+                  {HOLIDAY_ORDER.map((h) => (
+                    <button
+                      key={h}
+                      onClick={(e) => {
+                        setHoliday(h);
+                        saveHoliday(h);
+                        setHolidayRef.current?.(h, parade);
+                        e.currentTarget.blur();
+                      }}
+                      data-testid={`holiday-${h}`}
+                      className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                        holiday === h ? "bg-primary/25 text-primary" : "hover:bg-muted/50"
+                      }`}
+                    >
+                      <span>{h === "off" ? "🚫" : HOLIDAYS[h].emoji}</span>
+                      {h === "off" ? "Off" : HOLIDAYS[h].label}
+                    </button>
+                  ))}
+                  <button
+                    onClick={(e) => {
+                      const next = !parade;
+                      setParade(next);
+                      saveParade(next);
+                      setHolidayRef.current?.(holiday, next);
+                      if (next && holiday !== "off") {
+                        setGodPanelOpen(false);
+                        toast("🎈 The Vibe Day Parade is on", {
+                          description: "Balloons, floats and a marching band down the street on the north side of the town plaza. Fly down to Vibe City to watch.",
+                        });
+                      }
+                      e.currentTarget.blur();
+                    }}
+                    disabled={holiday === "off"}
+                    data-testid="parade-toggle"
+                    title={holiday === "off" ? "Pick Thanksgiving or Christmas first" : "The Vibe Day Parade, down the street by the town plaza"}
+                    className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                      holiday === "off" ? "opacity-40" : parade ? "bg-primary/25 text-primary" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <span>🎈</span>
+                    {parade && holiday !== "off" ? "Parade: on" : "Parade: off"}
+                  </button>
                 </div>
               )}
             </div>
