@@ -106,6 +106,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-11-29-graffiti",
+    date: "2026-11-29",
+    emoji: "🎨",
+    title: "Graffiti on any wall",
+    body: "Walk up to any wall in Vibe City and a Tag this wall button appears (or press N). Pick your words, a colour and a style (Bubble, Wild, Drippy or Stencil) and spray. Spray again and the next piece goes up beside the last one. Your tags stay where you left them next time you visit. Only you can see them.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-laser-guns",
     date: "2026-11-29",
     emoji: "🌠",
