@@ -81,6 +81,8 @@ export interface Arcade {
   /** Just inside the door, for "take me to the arcade". */
   entrance: THREE.Vector3;
   music: ArcadeMusic;
+  /** The shell and roof, for `snowCover.patch`. The room inside stays dry. */
+  snowMaterials: THREE.Material[];
   /** Inside the hall, where the chase camera must come in close. */
   contains(p: THREE.Vector3): boolean;
   /** The station within reach of the player, or null. */
@@ -1318,6 +1320,7 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
     stations,
     entrance,
     music,
+    snowMaterials: [shell, roofM],
     contains: inside,
     nearest(p) {
       if (p.y > 2.5 || p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) return null;

@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-snow-everywhere",
+    date: "2026-11-29",
+    emoji: "❄️",
+    title: "Snow settles on all of Vibe World",
+    body: "When it snows, or at Christmas, the snow now settles on Vibe Island, the Vibe Arcade and Warehouse 13 rooftops, the police station, the Vibe Bowl, the Vibe Gate Bridge and Cape Vibe, not only on the city streets. The putting greens at Vibe Links stay clear so you can still play, and the monster truck has moved out from under the town Christmas tree.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-glitch-guard",
     date: "2026-11-29",
     emoji: "🛡️",

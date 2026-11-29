@@ -2147,6 +2147,14 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // Snow settles on the hand-built places too, not only the generated
+    // district: in a December snowfall the arcade, Warehouse 13, the police
+    // station, the Vibe Bowl, the bridge, the island, Vibe Links and Cape Vibe
+    // used to stay bare while the street beside them went white.
+    for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
+    // The arcade and the two hideouts are rooms you walk into, so only their
+    // outsides take snow.
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials]);
 
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
@@ -2854,8 +2862,9 @@ export default function City() {
     });
     vehicle("kart", 10, 0, 20, Math.PI * 0.75, buildKart("#ff6b6b"));
     vehicle("kart", ISLAND_X + SITE.karts.x, ISLAND_TOP, ISLAND_Z + SITE.karts.z, 2.4, buildKart("#46e88c"));
-    // The monster truck, on the plaza, nose to the street.
-    vehicle("monster", -7, 0, 8, 0, buildMonsterTruck());
+    // The monster truck, on the plaza, nose to the street. Not at (-7, 8):
+    // that is under the Christmas town tree, which swallowed it whole.
+    vehicle("monster", -1, 0, 14, 0, buildMonsterTruck());
     /*
      * The Comet. Somewhere different every visit, under a gold beam; `?comet`
      * parks it on the plaza for a demo or a harness.

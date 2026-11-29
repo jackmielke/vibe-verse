@@ -208,6 +208,9 @@ export function buildMiniGolf(opts: { cx: number; cz: number; top: number; lowDe
   const red = mat(new THREE.MeshStandardMaterial({ color: 0xe8384f, roughness: 0.5 }));
   const pink = mat(new THREE.MeshStandardMaterial({ color: 0xff5fc8, roughness: 0.4, emissive: 0x551040 }));
   const rope = mat(new THREE.MeshStandardMaterial({ color: 0xe4d2a8, roughness: 0.9 }));
+  // The greens, cups, flagsticks and ball stay clear of snow: a white green
+  // with a white ball on it is unplayable. The islet's grass round them snows.
+  for (const m of [green, white, dark]) m.userData.noSnow = true;
 
   // ---- The islet -----------------------------------------------------------
   {
@@ -366,7 +369,7 @@ export function buildMiniGolf(opts: { cx: number; cz: number; top: number; lowDe
     const flag = mesh(new THREE.PlaneGeometry(0.6, 0.42), mat(new THREE.MeshStandardMaterial({ map: flagT, side: THREE.DoubleSide })), hl.cupW.x + 0.31, cupY + 1.38, hl.cupW.y);
     void flag;
     // Tee mat.
-    mesh(new THREE.BoxGeometry(1, 0.02, 1), mat(new THREE.MeshStandardMaterial({ color: 0x1b5e2e })), hl.teeW.x, top + LIFT + hl.h(hl.teeW.x, hl.teeW.y) + 0.01, hl.teeW.y);
+    mesh(new THREE.BoxGeometry(1, 0.02, 1), mat(new THREE.MeshStandardMaterial({ color: 0x1b5e2e, userData: { noSnow: true } })), hl.teeW.x, top + LIFT + hl.h(hl.teeW.x, hl.teeW.y) + 0.01, hl.teeW.y);
     // Sign at the tee.
     const signT = canvasTex(512, 320, (x) => {
       x.fillStyle = "#fff8e8";
