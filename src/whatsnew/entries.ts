@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-city-photo-mode",
+    date: "2026-11-29",
+    emoji: "📸",
+    title: "Photo Mode in Vibe City",
+    body: "Press P, or 📸 Photo under More, and every button disappears so it is just you and the city. Pick a look (Golden hour, Noir, Dreamy, Vapor, Old film), drop it in a Polaroid, a Greetings from Vibe City postcard or a widescreen frame with the place and date on it, and save or share the shot.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-opera-house-alive",
     date: "2026-11-29",
     emoji: "🎭",

@@ -531,3 +531,26 @@ body.vibe-cinema-seated [data-city-canvas],
 body.vibe-cinema-seated [data-cinema-keep] {
   visibility: visible;
 }
+
+/* Vibe City Photo Mode: the world and the photo bar, nothing else. Same
+   visibility trick as the cinema seat above. See src/components/city/PhotoMode.tsx. */
+body.vibe-photo-mode {
+  visibility: hidden;
+}
+body.vibe-photo-mode [data-city-canvas],
+body.vibe-photo-mode [data-photo-keep] {
+  visibility: visible;
+}
+@keyframes vibe-photo-flash {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
+}
+.vibe-photo-flash {
+  animation: vibe-photo-flash 0.26s ease-out forwards;
+}
+.vibe-photo-chips {
+  scrollbar-width: none;
+}
+.vibe-photo-chips::-webkit-scrollbar {
+  display: none;
+}
