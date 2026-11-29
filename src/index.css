@@ -517,4 +517,6 @@ html.vb-docked #root {
   right: var(--vb-dock, 380px);
   transform: translateZ(0);
   overflow: hidden;
+  /* eases narrower as the sidebar glides in, and back as it leaves */
+  transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1);
 }
