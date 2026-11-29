@@ -110,6 +110,21 @@ export function bombFuse(r: number): number {
   return BOMB_MAX_FUSE * r * r;
 }
 
+/**
+ * A match being played in the city (Vibe Royale, `src/city/royale/`). While
+ * one is set the police stand down, health does not grow back, and the guns
+ * and pineapples in hand are what you found in the match, not what you
+ * bought. The arena owns everybody else who can be shot.
+ */
+export interface MayhemArena {
+  /** Everybody you could hit right now: bots and other players. */
+  targets(out: Array<{ id: string; x: number; y: number; z: number }>): void;
+  /** One of your rounds hit `id` for `dmg`. */
+  hit(id: string, dmg: number, kind: GunKind): void;
+  /** One of your pineapples went off here. */
+  blast(x: number, z: number, r: number): void;
+}
+
 export interface MayhemHud {
   stars: number;
   /** Whole seconds until the police forgive you, while you are wanted. */
@@ -294,6 +309,20 @@ export interface Mayhem {
   setMortal(on: boolean): void;
   /** For harnesses: hurt the player as a police round would. */
   hurtPlayer(dmg: number): void;
+  /** Health back, up to 100 ("Can die" mode or a match). */
+  heal(hp: number): void;
+  /** Your health now, 0 to 100. */
+  hp(): number;
+  /**
+   * Start or end a match (`null` ends it). Starting one empties your hands:
+   * what you carry comes from `loot` until it ends, and then everything you
+   * bought is back.
+   */
+  setArena(a: MayhemArena | null): void;
+  /** Found in a match: a gun (goes into your hand) or `pineapples` more bombs. */
+  loot(kind: GunKind | null, pineapples?: number): void;
+  /** A gunshot sound, for somebody else's gun. */
+  sfx(kind: GunKind): void;
   give(kind: GunKind): void;
   /** For harnesses: leave a puddle here. */
   puddleAt(x: number, z: number): void;
@@ -900,6 +929,15 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   };
   let gun: GunKind | null = owned.has("rifle") ? "rifle" : null;
   let hasBombs = false;
+  // ---- A match (see MayhemArena) ----
+  let arena: MayhemArena | null = null;
+  /** In a match, the guns you have found; `owned` waits for you outside. */
+  const found = new Set<GunKind>();
+  let before: { gun: GunKind | null; bombs: number } | null = null;
+  const extTargets: Array<{ id: string; x: number; y: number; z: number }> = [];
+  /** Do you have this gun to hand, in or out of a match. */
+  const have = (k: GunKind) => (arena ? found.has(k) : owned.has(k));
+  const bombsOk = () => (arena ? true : hasBombs);
   /** False until the first setBought, so what you already own at load is not "new". */
   let boughtSeen = false;
   let bombsInHand = BOMB_PACK;
@@ -1165,12 +1203,12 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       forgiveIn: starsFor(heat) > 0 ? Math.max(0, Math.ceil(FORGIVE_AFTER - quiet)) : null,
       cops: cops.filter((c) => c.dead === 0).length,
       gun: gun ?? (gunnerNow ? GUNNER_GUN : null),
-      owned: ALL_GUNS.filter((k) => owned.has(k)),
+      owned: ALL_GUNS.filter((k) => have(k)),
       bads: bads.length,
-      bombs: hasBombs ? bombsInHand : null,
+      bombs: arena ? bombsInHand : hasBombs ? bombsInHand : null,
       atStall,
       chopper: chopper?.hud()?.hp ?? null,
-      hp: mortal ? Math.round(playerHp) : null,
+      hp: mortal || arena ? Math.round(playerHp) : null,
     };
     const key = JSON.stringify(h);
     if (key !== lastHud) {
@@ -1180,6 +1218,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   };
 
   const crime = (amount: number) => {
+    if (arena) return;
     heat = Math.min(MAX_STARS, heat + amount);
     quiet = 0;
   };
@@ -1634,7 +1673,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   // ---- Shooting ----------------------------------------------------------
   let shotCool = 0;
-  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper"; ref: number }> = [];
+  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper" | "ext"; ref: number }> = [];
 
   // ---- The police chopper, at five stars: see `chopper.ts` -------------
   /**
@@ -1670,7 +1709,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   let downs = 0;
   let copShots = 0;
   const hurtMe = (dmg: number) => {
-    if (!mortal || dmg <= 0) return;
+    if ((!mortal && !arena) || dmg <= 0) return;
     playerHp -= dmg;
     hpQuiet = 0;
     if (playerHp <= 0) {
@@ -1977,6 +2016,13 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       const hc = chopper.aimPoint();
       if (hc) cands.push({ x: hc.x, z: hc.z, weight: 0.5, kind: "chopper", ref: 0 });
     }
+    if (arena) {
+      extTargets.length = 0;
+      arena.targets(extTargets);
+      extTargets.forEach((t, i) => {
+        if (Math.abs(t.y - oy) < 6) cands.push({ x: t.x, z: t.z, weight: 0.6, kind: "ext", ref: i });
+      });
+    }
     for (const t of smash.standing(ox, oz, Math.min(spec.range, 40), "tree")) {
       cands.push({ x: t.x, z: t.z, weight: 0, kind: "tree", ref: -1 });
     }
@@ -1990,7 +2036,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       len = Math.hypot(t.x - ox, t.z - oz);
       ax = (t.x - ox) / len;
       az = (t.z - oz) / len;
-      ty = t.kind === "tree" ? 2.6 : t.kind === "chopper" ? (chopper.aimPoint()?.y ?? 0.9) : 0.9;
+      ty = t.kind === "tree" ? 2.6 : t.kind === "chopper" ? (chopper.aimPoint()?.y ?? 0.9)
+        : t.kind === "ext" ? extTargets[t.ref].y + 1.1 : 0.9;
     }
     // Walk the line; the first wall stops the round.
     let end = len;
@@ -2053,6 +2100,9 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         hurtCop(c, spec.damage);
         crime(spec.soak ? 0.05 : 0.3);
         if (!spec.soak && kind !== "paint") crashFx.sparks(ex, 1, ez, -ax, -az, 8);
+      } else if (t.kind === "ext") {
+        arena?.hit(extTargets[t.ref].id, spec.damage, kind);
+        if (!spec.soak && kind !== "paint") crashFx.sparks(ex, ey, ez, -ax, -az, 8);
       } else if (t.kind === "chopper") {
         if (chopper.hurt(spec.damage)) opts.onChopper?.("down");
         crime(0.1);
@@ -2232,10 +2282,10 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   const throwBomb = () => {
     const ctx = lastCtx;
-    if (!ctx || !hasBombs || bombsInHand <= 0 || throwCool > 0 || bombs.length >= MAX_BOMBS) return;
+    if (!ctx || !bombsOk() || bombsInHand <= 0 || throwCool > 0 || bombs.length >= MAX_BOMBS) return;
     throwCool = 0.45;
     bombsInHand--;
-    if (regrow <= 0) regrow = BOMB_REGROW;
+    if (regrow <= 0 && !arena) regrow = BOMB_REGROW;
     const d = ctx.driving;
     const yaw = d ? d.yaw : ctx.yaw;
     const fx = Math.sin(yaw);
@@ -2277,6 +2327,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
     traffic.blast(b.x, b.z, 5, 9);
     smash.blast(b.x, b.z, 4, 9);
     opts.onBlast(b.x, b.z, 4);
+    arena?.blast(b.x, b.z, 5.5);
     opts.boom?.(b.x, b.z);
     const st = b.stuck;
     if (st?.kind === "cop") hurtCop(st.cop, BOMB_POP);
@@ -2439,7 +2490,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       const order: Array<GunKind | null> = [null, "glock", "water", "paint", "blaster", "rifle"];
       for (let i = 1; i <= order.length; i++) {
         const next = order[(order.indexOf(gun) + i) % order.length];
-        if (next === null || owned.has(next)) {
+        if (next === null || have(next)) {
           gun = next;
           break;
         }
@@ -2485,7 +2536,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
       // Pineapples.
       throwCool = Math.max(0, throwCool - dt);
-      if (hasBombs && bombsInHand < BOMB_PACK) {
+      if (hasBombs && !arena && bombsInHand < BOMB_PACK) {
         regrow -= dt;
         if (regrow <= 0) {
           bombsInHand++;
@@ -2712,7 +2763,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
       // Fire.
       fireCool -= dt;
-      if (mortal) {
+      if (mortal && !arena) {
         hpQuiet += dt;
         if (hpQuiet > 5 && playerHp < 100) playerHp = Math.min(100, playerHp + dt * 14);
       }
@@ -2798,6 +2849,42 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
     hurtPlayer(dmg) {
       hurtMe(dmg);
     },
+    heal(n) {
+      playerHp = Math.min(100, playerHp + n);
+      hud();
+    },
+    hp: () => playerHp,
+    setArena(a) {
+      if (a && !arena) {
+        before = { gun, bombs: bombsInHand };
+        found.clear();
+        gun = null;
+        bombsInHand = 0;
+        heat = 0;
+        quiet = 0;
+      } else if (!a && arena && before) {
+        gun = before.gun && owned.has(before.gun) ? before.gun : null;
+        bombsInHand = before.bombs;
+        before = null;
+        found.clear();
+      }
+      arena = a;
+      playerHp = 100;
+      hpQuiet = 99;
+      hud();
+    },
+    loot(kind, pineapples = 0) {
+      if (!arena) return;
+      if (kind) {
+        found.add(kind);
+        gun = kind;
+      }
+      if (pineapples > 0) bombsInHand = Math.min(9, bombsInHand + pineapples);
+      hud();
+    },
+    sfx(kind) {
+      bang(kind);
+    },
     hurtChopper(dmg) {
       if (chopper.hurt(dmg)) opts.onChopper?.("down");
     },
@@ -2846,7 +2933,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       hud();
     },
     select(kind) {
-      if (kind !== null && !owned.has(kind)) return;
+      if (kind !== null && !have(kind)) return;
       gun = kind;
       hud();
     },
@@ -2862,8 +2949,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         } else owned.delete(k);
       }
       boughtSeen = true;
-      if (fresh) gun = fresh;
-      if (gun && !owned.has(gun)) gun = null;
+      if (fresh && !arena) gun = fresh;
+      if (gun && !have(gun)) gun = null;
       const had = hasBombs;
       hasBombs = ids.includes("pineapple");
       if (hasBombs && !had) bombsInHand = BOMB_PACK;

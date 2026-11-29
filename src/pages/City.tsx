@@ -97,6 +97,9 @@ import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/sno
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
 import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
+import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
+import { CHUTE_FALL } from "@/city/royale/rules";
+import { RoyaleHud } from "@/components/city/RoyaleHud";
 import { buildGift, type Gift } from "@/city/gifts";
 import { createStamps, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
@@ -1290,6 +1293,10 @@ export default function City() {
   const jetActRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
   const [snowHud, setSnowHud] = useState<SnowHud | null>(null);
+  /** Vibe Royale, the battle royale. See src/city/royale. */
+  const royaleRef = useRef<Royale | null>(null);
+  const [royaleHud, setRoyaleHud] = useState<RoyaleHudState | null>(null);
+  const [royaleCardHidden, setRoyaleCardHidden] = useState(false);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
   const snowPlayRef = useRef<SnowPlay | null>(null);
   const snowThrowRef = useRef<(() => void) | null>(null);
@@ -3739,7 +3746,10 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      onPlay: (ev, from) => snowPlay.onPlay(ev, from),
+      onPlay: (ev, from) => {
+        if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
+        else snowPlay.onPlay(ev, from);
+      },
     });
     mpRef.current = mp;
     // Tell multiplayer who we are so DMs can find us by user id.
@@ -5768,6 +5778,9 @@ export default function City() {
         const a = Math.random() * Math.PI * 2;
         if (!activeMountRef.current) bowlOver(Math.cos(a), Math.sin(a), 10);
         soundsRef.current?.thud?.(1);
+        // Out of a Vibe Royale match: the match shows where you placed, and
+        // you stay where you fell to watch the rest.
+        if (royaleRef.current?.down()) return;
         setDownFx(Date.now());
         window.setTimeout(() => {
           if (drivingKartRef.current >= 0 || activeMountRef.current || ridingBad !== null) return;
@@ -5814,6 +5827,47 @@ export default function City() {
     mayhem.setMortal(canDieRef.current);
     mayhem.setBought(ownedWeapons(getWardrobeState().owned));
     (window as unknown as Record<string, unknown>).__cityMayhem = mayhem;
+
+    // ---- Vibe Royale: the battle royale. See src/city/royale/royale.ts ----
+    const royale = createRoyale({
+      scene,
+      mayhem,
+      mp: () => mpRef.current,
+      blocked: () => blockedAt,
+      pitch: BLOCK + STREET,
+      half: (GRID * (BLOCK + STREET)) / 2,
+      lowDetail: smallScreen,
+      name: () => localStorage.getItem("city.playerName") ?? "pilot",
+      drop: (x, y, z) => {
+        if (drivingKartRef.current >= 0) exitKartRef.current?.();
+        if (activeMountRef.current) mountActionRef.current?.(null);
+        ridingBad = null;
+        gunner = false;
+        player.position.set(x, y, z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = y;
+        camSnap = true;
+      },
+      sound: (k) => {
+        const s = soundsRef.current;
+        if (k === "win") s?.fanfare?.();
+        else if (k === "go") s?.chime?.(5);
+        else if (k === "loot") s?.chime?.(3);
+        else if (k === "kill") s?.chime?.(6);
+        else if (k === "tick") s?.chime?.(1);
+        else if (k === "down") s?.thud?.(1);
+      },
+      say: (text, detail) => toast(text, detail ? { description: detail } : undefined),
+      onInvite: (by, startsIn) => {
+        toast(`🪂 ${by} opened Vibe Royale`, {
+          description: `A battle royale across the city. Drops in ${startsIn} s.`,
+          action: { label: "Join", onClick: () => royaleRef.current?.join() },
+        });
+      },
+    });
+    royaleRef.current = royale;
+    (window as unknown as Record<string, unknown>).__cityRoyale = royale;
 
     // ---- Samurai bodyguards: see `src/city/bodyguards.ts` -----------------
     // Ordered about by the squad HUD, typed words and, when somebody presses
@@ -6709,8 +6763,17 @@ export default function City() {
     let nearGiftNow = false;
     let lastSnowKey = "";
     let lastFerryKey = "";
+    let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
       if (enteredRef.current) stampCheck();
+      {
+        const r = royaleRef.current?.hud() ?? null;
+        const key = r ? JSON.stringify(r) : "";
+        if (key !== lastRoyaleKey) {
+          lastRoyaleKey = key;
+          setRoyaleHud(r && (r.phase !== "off" || r.invite) ? r : null);
+        }
+      }
       const h = snowPlay.hud();
       const key = JSON.stringify(h);
       if (key !== lastSnowKey) {
@@ -8259,6 +8322,11 @@ export default function City() {
           vel.y += THRUST * dt;
           onGround = false;
         }
+        // Vibe Royale's chute: a gentle fall, and no fall damage at the end.
+        if (royaleRef.current?.chute()) {
+          if (vel.y < -CHUTE_FALL) vel.y = -CHUTE_FALL;
+          peakY = pos.y;
+        }
       }
       // Parkour jump: edge-trigger when grounded (or within coyote window).
       if (wantsJump && !prevJetInput && !swimming) {
@@ -9124,6 +9192,7 @@ export default function City() {
             riding: ridingBad,
             gunner: ridingBad !== null && gunner,
           });
+          royale.update(dt, { me: player.position, grounded: onGround, driving: !!dk });
           if (ridingBad !== null) {
             const s = mayhem.seat(ridingBad);
             if (s && gunner) {
@@ -10538,6 +10607,8 @@ export default function City() {
       shopsRef.current?.dispose();
       shopsRef.current = null;
       shopBuyRef.current = null;
+      royaleRef.current?.dispose();
+      royaleRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", onTypeEgg);
@@ -11241,6 +11312,21 @@ export default function City() {
               data-testid="can-die-toggle"
             >
               {canDie ? "💀 Can die: on" : "😇 Can die: off"}
+            </button>
+            <button
+              onClick={(e) => {
+                const r = royaleRef.current;
+                if (!r) return;
+                setRoyaleCardHidden(false);
+                if (royaleHud && royaleHud.phase !== "off" && royaleHud.phase !== "done" && royaleHud.phase !== "out") r.leave();
+                else r.join();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${royaleHud && royaleHud.phase !== "off" ? "text-violet-300" : ""} ${deskMoreCls}`}
+              title="Vibe Royale: drop into the city with everybody online (bots fill in), loot crates, stay in the zone, be the last one standing"
+              data-testid="royale-toggle"
+            >
+              {royaleHud && royaleHud.phase === "lobby" ? "🪂 Leave lobby" : royaleHud && (royaleHud.phase === "fight" || royaleHud.phase === "drop") ? "🪂 Quit match" : "🪂 Battle Royale"}
             </button>
             {/* GOD MODE — summon weather. Opens a little palette rather
                 than cycling, so you can go straight to the storm. */}
@@ -12364,7 +12450,7 @@ export default function City() {
       )}
 
       {/* THE GETAWAY: bounty chip while the kart is loose — dismissible. */}
-      {entered && heistChaseOn && !heistChipDismissed && !gameHud && !onPowderPeak && !rebelHud?.active && (
+      {entered && heistChaseOn && !heistChipDismissed && !gameHud && !onPowderPeak && !rebelHud?.active && (!royaleHud || royaleHud.phase === "off") && (
         <div className="fixed top-28 md:top-[9.5rem] left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full pl-4 pr-1.5 py-1.5 text-xs border border-rose-400/40 shadow-[0_0_24px_rgba(244,63,94,0.35)] flex items-center gap-2 animate-fade-in">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-70 animate-ping" />
@@ -12406,6 +12492,23 @@ export default function City() {
           </span>
           <span className="tabular-nums text-foreground/80 w-6 text-right">{mayhemHud.hp}</span>
         </div>
+      )}
+      {entered && royaleHud && (
+        <RoyaleHud
+          hud={royaleHud}
+          half={(GRID * (BLOCK + STREET)) / 2}
+          isTouch={isTouch}
+          cardHidden={royaleCardHidden}
+          onJoin={() => {
+            setRoyaleCardHidden(false);
+            royaleRef.current?.join();
+          }}
+          onLeave={() => royaleRef.current?.leave()}
+          onClose={() => {
+            if (royaleHud.phase === "out") setRoyaleCardHidden(true);
+            else royaleRef.current?.leave();
+          }}
+        />
       )}
       {/* Wiped out in "Can die" mode. */}
       {entered && downFx > 0 && (
