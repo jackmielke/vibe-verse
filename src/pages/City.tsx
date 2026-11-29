@@ -2176,6 +2176,17 @@ export default function City() {
         else snd.chime(n ?? 3);
       },
       wearHat: (id) => questHatRef.current?.(id),
+      arm: () => {
+        const m = mayhemRef.current;
+        if (!m) return false;
+        const d = m.debug();
+        if (d.owned.length) {
+          if (!d.gun) m.select(d.owned.includes("paint") ? "paint" : d.owned[0]);
+          return false;
+        }
+        m.give("paint");
+        return true;
+      },
     }, { pitch: BLOCK + STREET, lowDetail: smallScreen });
     scene.add(quests.group);
     // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
@@ -5859,7 +5870,11 @@ export default function City() {
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
       stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
-      extraTargets: () => storyRef.current?.targets() ?? [],
+      extraTargets: () => {
+        const st = storyRef.current?.targets() ?? [];
+        const rk = questsRef.current?.targets() ?? [];
+        return rk.length ? [...st, ...rk] : st;
+      },
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
         if (i >= 0) {
@@ -8351,7 +8366,7 @@ export default function City() {
       const atSeaLevel =
         pos.y < Math.max(seaTop, 0) + 0.6 && (pos.y > -40 || inTrench);
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding();
+        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.

@@ -83,6 +83,11 @@ export interface QuestHost {
   sound(s: Sound, n?: number): void;
   /** Put a quest hat on (or take it off). */
   wearHat(id: string | null): void;
+  /**
+   * Make sure the player has something to shoot with: a loaner paintball
+   * marker if they own no gun (put in hand either way). True if one was lent.
+   */
+  arm?(): boolean;
 }
 
 export const dist2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);

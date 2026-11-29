@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-rock-break",
+    date: "2026-11-29",
+    emoji: "🟠",
+    title: "Break Lucky Lou out of The Rock",
+    body: "The Rock is guarded now. Take the Vibe Ferry out, talk to Lucky Lou in his cage, then find three keys while searchlights sweep the yard and guards with water guns try to soak you. Splat them with paintball, free Lou, and outrun the guard boat back to the city pier.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-big-chill-episodes",
     date: "2026-11-29",
     emoji: "🎬",
