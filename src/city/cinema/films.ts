@@ -255,7 +255,7 @@ export const FILMS: Film[] = [
     key: "six-flag-war-part13",
     shelf: "feature",
     title: "The Six-Flag War, Part 13",
-    blurb: "Part Thirteen: Book One heads for its end.",
+    blurb: "Part Thirteen: The Great Storm. Grey Sails pirates attack and all seven flags fight them off together.",
     src: "/films/six-flag-war-part13.mp4",
     poster: "/films/six-flag-war-part13.jpg",
     runtime: 127.2,
