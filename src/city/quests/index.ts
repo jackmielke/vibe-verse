@@ -14,6 +14,7 @@ import { buildGrannyQuest } from "./granny";
 import { buildFishing, type FishingUi } from "./fishing";
 import { buildRacing, type RaceUi } from "./racing";
 import { buildSprint, type SprintUi } from "./parkour";
+import { buildRivetQuest } from "./rivet";
 import { QUEST_HATS, earnedQuestHats, wornQuestHat } from "./hats";
 
 export type { QuestCtx, QuestHost, QuestStep } from "./common";
@@ -56,7 +57,7 @@ export interface Quests {
   dispose(): void;
 }
 
-export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
+export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: boolean }): Quests {
   const group = new THREE.Group();
   group.name = "quests";
 
@@ -71,10 +72,12 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
   const racing = buildRacing(host);
   // The Empire State stands on cell (3, 2) of the 9x9 district.
   const sprint = buildSprint(host, { cx: (3 - 4) * opts.pitch, cz: (2 - 4) * opts.pitch });
-  group.add(granny.group, fishing.group, racing.group, sprint.group);
+  // Rivet and the saucer at Atomic Acres, cell (3, 4), west of the plaza.
+  const rivet = buildRivetQuest(host, { lowDetail: opts.lowDetail });
+  group.add(granny.group, fishing.group, racing.group, sprint.group, rivet.group);
 
   type Owner = { dialog(): Dialog | null; choose(id: string): void; closeDialog(): void };
-  const owners: Owner[] = [granny, fishing, racing, sprint];
+  const owners: Owner[] = [granny, fishing, racing, sprint, rivet];
 
   let prompt: Prompt | null = null;
   let tracker: QuestUi["tracker"] = null;
@@ -90,11 +93,12 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
       const step = fishing.update(c);
       racing.update(c);
       const climb = sprint.update(c);
+      const beam = rivet.update(c);
       // The nearest prompt wins; an active quest's own prompt (strike!) is at distance 0.
-      const ps = [granny.prompt(c), fishing.prompt(c), racing.prompt(c), sprint.prompt(c)].filter((p): p is Prompt => !!p);
+      const ps = [granny.prompt(c), fishing.prompt(c), racing.prompt(c), sprint.prompt(c), rivet.prompt(c)].filter((p): p is Prompt => !!p);
       ps.sort((a, b) => a.dist - b.dist);
       prompt = ps[0] ?? null;
-      const tr = granny.tracker(c);
+      const tr = granny.tracker(c) ?? rivet.tracker(c);
       if (tr) {
         let arrow: number | undefined;
         if (tr.target) {
@@ -105,7 +109,7 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
         }
         tracker = { emoji: tr.emoji, text: tr.text, sub: tr.sub, arrow };
       } else tracker = null;
-      return step ?? climb;
+      return beam ?? step ?? climb;
     },
     act() {
       // An open dialog takes E as its first option.
@@ -153,6 +157,7 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
       const f = fishing.log();
       const r = racing.log();
       const sp = sprint.log();
+      const rv = rivet.log();
       const earned = earnedQuestHats();
       return {
         quests: [
@@ -165,17 +170,19 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
           },
           { title: r.title, status: r.status, at: [racing.at.x + 3, 0.3, racing.at.z - 2] },
           { title: sp.title, status: sp.status, at: [sprint.at.x, 0.3, sprint.at.z + 2.5] },
+          { title: rv.title, status: rv.status, at: [rivet.at.x + 2.5, 0.3, rivet.at.z], extra: rv.extra },
         ],
         hats: QUEST_HATS.map((h) => ({ id: h.id, name: h.name, emoji: h.emoji, earned: earned.includes(h.id) })),
         worn: wornQuestHat(),
       };
     },
-    dev: () => ({ granny: granny.dev(), fishing: (op?: string) => fishing.dev(op), racing: (op?: string) => racing.dev(op), sprint: (op?: string) => sprint.dev(op), last: lastCtx?.player.toArray() }),
+    dev: () => ({ granny: granny.dev(), fishing: (op?: string) => fishing.dev(op), racing: (op?: string) => racing.dev(op), sprint: (op?: string) => sprint.dev(op), rivet: (op?: string) => rivet.dev(op), last: lastCtx?.player.toArray() }),
     dispose() {
       granny.dispose();
       fishing.dispose();
       racing.dispose();
       sprint.dispose();
+      rivet.dispose();
     },
   };
 }

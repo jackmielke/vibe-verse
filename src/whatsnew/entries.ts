@@ -48,6 +48,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "atomic-acres-rivet",
+    date: "2026-11-29",
+    emoji: "🤖",
+    title: "Meet Rivet at Atomic Acres",
+    body: "A flying saucer has parked on the block just west of the plaza in Vibe City, minded by Rivet, a very polite 1950s robot. Pay him 10 coins to replicate a retro curio, find the saucer's five lost power cells for a Bubble Space Helmet, then ride the tractor beam.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-penguin-legion-eggs",
     date: "2026-11-29",
     emoji: "🛡️",

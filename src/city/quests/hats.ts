@@ -143,6 +143,22 @@ function visor() {
   return g;
 }
 
+/** Rivet's thank-you: a glass space bubble with a chrome collar and an antenna. */
+function bubbleHelmet() {
+  const g = new THREE.Group();
+  const glass = new THREE.MeshStandardMaterial({ color: "#cfeffd", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false });
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.4, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), glass);
+  bubble.position.y = -0.22;
+  bubble.renderOrder = 2;
+  g.add(bubble);
+  const chrome = m("#e6ebf0", { metalness: 0.45, roughness: 0.25 });
+  add(g, new THREE.TorusGeometry(0.3, 0.035, 8, 30), chrome, 0, -0.36, 0).rotation.x = Math.PI / 2;
+  add(g, new THREE.CylinderGeometry(0.008, 0.008, 0.28, 6), chrome, 0.12, 0.27, 0);
+  add(g, new THREE.SphereGeometry(0.035, 10, 8), m("#ff4d6d", { emissive: "#ff4d6d", emissiveIntensity: 1.4 }), 0.12, 0.42, 0);
+  add(g, new THREE.TorusGeometry(0.4, 0.012, 6, 30), m("#7fd1b9", { metalness: 0.3, roughness: 0.35 }), 0, -0.1, 0).rotation.x = Math.PI / 2;
+  return g;
+}
+
 export const QUEST_HATS: QuestHat[] = [
   { id: "fedora", name: "Mabel's Feathered Fedora", emoji: "🪶", build: fedora },
   { id: "captain", name: "Captain's Cap", emoji: "⚓", build: captain },
@@ -151,7 +167,12 @@ export const QUEST_HATS: QuestHat[] = [
   { id: "visor", name: "Arcade Visor", emoji: "🕶️", build: visor },
   { id: "propeller", name: "Propeller Beanie", emoji: "🧢", build: propeller },
   { id: "neon-crown", name: "Neon Crown", emoji: "👑", build: neonCrown },
+  // Rivet's thank-you at Atomic Acres (src/city/quests/rivet.ts).
+  { id: "bubble-helmet", name: "Bubble Space Helmet", emoji: "🫧", build: bubbleHelmet },
 ];
+
+/** Hats that are not Granny's: the arcade's prizes and Rivet's helmet. */
+export const NOT_GRANNY_HAT_IDS = ["visor", "propeller", "neon-crown", "bubble-helmet"];
 
 /** The hats won at the Vibe Arcade's prize counter rather than from Granny. */
 export const ARCADE_HAT_IDS = ["visor", "propeller", "neon-crown"];
