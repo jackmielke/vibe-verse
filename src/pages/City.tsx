@@ -108,6 +108,7 @@ const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "ri
 import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
+import { buildCinema, CINEMA_RESERVE, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -438,6 +439,7 @@ const DIRECT_SPAWNS = new Set([
   "hub",
   "club",
   "concert",
+  "cinema",
   "moon",
   "mars",
   "tjs",
@@ -581,6 +583,7 @@ export default function City() {
   const moonSpawnRef = useRef<(() => void) | null>(null);
   const clubSpawnRef = useRef<(() => void) | null>(null);
   const concertSpawnRef = useRef<(() => void) | null>(null);
+  const cinemaSpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
   // Mars minigame: hunt down all the gremlins. The 3D scene owns the
@@ -1108,6 +1111,11 @@ export default function City() {
   const concertExternalRef = useRef<((on: boolean) => void) | null>(null);
   /** Dancers within earshot, including you — mirrored out for the HUD. */
   const [danceCrowd, setDanceCrowd] = useState(0);
+  // The Vibe Cinema (src/city/cinema): what is on, and the seat.
+  const [cinemaUi, setCinemaUi] = useState<CinemaUi | null>(null);
+  const cinemaSeatRef = useRef<(() => void) | null>(null);
+  const cinemaCanSitRef = useRef(false);
+  const cinemaUnmuteRef = useRef<(() => void) | null>(null);
   const ensureAudio = useCallback(() => {
     if (!soundsRef.current) soundsRef.current = createCitySounds();
     if (!musicRef.current) musicRef.current = createCityMusic();
@@ -1961,7 +1969,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2092,6 +2100,12 @@ export default function City() {
     concertMusicRef.current = concert.music;
     concertSoloRef.current = () => concert.solo();
     concertExternalRef.current = (on) => concert.setExternal(on);
+    // The Vibe Cinema, on the south-east corner block (8,8), next door.
+    const cinema = buildCinema({ lowDetail: smallScreen });
+    scene.add(cinema.group);
+    district.boxes.push(...cinema.boxes);
+    cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
+    cinemaUnmuteRef.current = () => cinema.unmute();
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -3114,6 +3128,7 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
+      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
       reg("jerry", "Jerry the Mayor", "Cardboard Island", island.jerry, ["jerry", "mayor", "snail", "ben"]);
@@ -4653,6 +4668,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && cinemaCanSitRef.current) {
+        cinemaSeatRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && arcadeStationRef.current && !cabinetOpenRef.current) {
         openCabinet(arcadeStationRef.current);
         return;
@@ -5156,6 +5175,13 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityCinema = {
+        ui: () => cinema.ui(),
+        debug: () => cinema.debug(),
+        sit: () => cinema.toggleSeat(player.position),
+        spawn: () => cinemaSpawnRef.current?.(),
+        entrance: () => cinema.entrance.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityArcade = {
         stations: () => arcade.stations.map((s) => ({ key: s.key, route: s.route, at: s.at.toArray() })),
@@ -6702,6 +6728,13 @@ export default function City() {
     // /city?spawn=concert drops visitors in the Vibe Bowl's back aisle, facing the stage.
     concertSpawnRef.current = () => {
       player.position.copy(concert.entrance).add(new THREE.Vector3(4, 0, 0));
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=cinema drops visitors halfway up the Vibe Cinema's seats, facing the screen.
+    cinemaSpawnRef.current = () => {
+      player.position.copy(cinema.spawn);
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
@@ -8479,6 +8512,7 @@ export default function City() {
         const tmLen = Math.hypot(tmL.x, tmL.y);
         arcade.update(dt, now, player.position);
         concert.update(dt, player.position);
+        cinema.update(dt, player.position, mutedRef.current);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -8704,7 +8738,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position);
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position);
           weather.group.visible = !indoors;
           christmas.setIndoors(indoors);
         }
@@ -8832,6 +8866,18 @@ export default function City() {
             if (staged !== onConcertStageRef.current) {
               onConcertStageRef.current = staged;
               setOnConcertStage(staged);
+            }
+            {
+              const cu = cinema.ui();
+              cinemaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (cu.canSit || cu.seated);
+              const show = cu.inside ? cu : null;
+              setCinemaUi((prev) =>
+                prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
+                  prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
+                  Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
+                  ? prev
+                  : show,
+              );
             }
             const inHall = arcade.contains(pp);
             if (inHall !== inArcadeHallRef.current) {
@@ -9651,7 +9697,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -9703,7 +9749,7 @@ export default function City() {
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
-          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot() ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10082,6 +10128,10 @@ export default function City() {
       concertSoloRef.current = null;
       concertExternalRef.current = null;
       concert.dispose();
+      cinemaSeatRef.current = null;
+      cinemaUnmuteRef.current = null;
+      cinemaCanSitRef.current = false;
+      cinema.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;
@@ -10235,6 +10285,7 @@ export default function City() {
       else if (spawn === "moon") moonSpawnRef.current?.();
       else if (spawn === "club") clubSpawnRef.current?.();
       else if (spawn === "concert") concertSpawnRef.current?.();
+      else if (spawn === "cinema") cinemaSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");
@@ -12405,6 +12456,51 @@ export default function City() {
             >
               🏁 Race the Vibe Kart GP{isTouch ? "" : " (E)"}
             </button>
+          )}
+          {cinemaUi && (
+            <div className="flex flex-col items-center gap-2">
+              <div
+                data-cinema-now
+                className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-amber-300/50 backdrop-blur-md shadow-[0_0_24px_rgba(255,180,80,0.35)]"
+                style={{ background: "rgba(30,6,12,0.6)" }}
+              >
+                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
+                  🎬 Vibe Cinema · {cinemaUi.intermission ? "Next up" : "Now showing"}
+                </div>
+                <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
+                <div className="text-[11px] text-white/70 tabular-nums">
+                  {cinemaUi.intermission
+                    ? `Starts in ${Math.floor(Math.ceil(cinemaUi.nextIn) / 60)}:${String(Math.ceil(cinemaUi.nextIn) % 60).padStart(2, "0")}`
+                    : `${Math.floor(cinemaUi.at / 60)}:${String(Math.floor(cinemaUi.at) % 60).padStart(2, "0")} / ${Math.floor(cinemaUi.runtime / 60)}:${String(Math.floor(cinemaUi.runtime) % 60).padStart(2, "0")}`}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                {cinemaUi.needsTap && (
+                  <button
+                    onClick={(e) => {
+                      cinemaUnmuteRef.current?.();
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-4 py-2 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                  >
+                    🔊 Tap for sound
+                  </button>
+                )}
+                {(cinemaUi.canSit || cinemaUi.seated) && (
+                  <button
+                    onClick={(e) => {
+                      cinemaSeatRef.current?.();
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,180,80,0.45)] hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                  >
+                    {cinemaUi.seated ? "🚶 Stand up" : "🍿 Take a seat"}{isTouch ? "" : " (E)"}
+                  </button>
+                )}
+              </div>
+            </div>
           )}
           {concertNow && (
             <ConcertHud
