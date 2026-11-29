@@ -115,16 +115,25 @@ export function createSnowballs(): Snowballs {
     update(dt, groundAt, hit) {
       for (const b of balls) {
         if (b.dead) continue;
-        b.age += dt;
-        const t = b.age;
-        b.x = b.ox + b.vx * t;
-        b.y = b.oy + b.vy * t - 0.5 * SNOW_GRAVITY * t * t;
-        b.z = b.oz + b.vz * t;
-        if (hit(b)) {
+        // Small steps, so a slow frame cannot carry a ball clean through a
+        // car or a penguin (at 20 fps a ball moves a metre a frame).
+        const n = Math.min(12, Math.max(1, Math.ceil(dt / 0.02)));
+        let struck = false;
+        for (let k = 0; k < n && !struck; k++) {
+          b.age += dt / n;
+          const t = b.age;
+          b.x = b.ox + b.vx * t;
+          b.y = b.oy + b.vy * t - 0.5 * SNOW_GRAVITY * t * t;
+          b.z = b.oz + b.vz * t;
+          struck = hit(b);
+          if (!struck && k < n - 1 && b.y <= groundAt(b.x, b.z, b.y) + BALL_R) break;
+        }
+        if (struck) {
           b.dead = true;
           puff(b.x, b.y, b.z, 0.8);
           continue;
         }
+        const t = b.age;
         if (b.y <= groundAt(b.x, b.z, b.y) + BALL_R || t > BALL_LIFE) {
           b.dead = true;
           puff(b.x, Math.max(b.y, groundAt(b.x, b.z, b.y) + 0.1), b.z, 0.6);

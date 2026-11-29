@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-snowball-aim",
+    date: "2026-11-29",
+    emoji: "🎯",
+    title: "Snowballs that find their mark",
+    body: "Press Z or the snowball button and your throw lobs at the nearest thing in front of you: a friend, a penguin, a local or a passing car. Penguins flop and the rest of the huddle scatters, locals shout back, and drivers hit the brakes. It is only snow, so the police never mind.",
+    tag: "update",
+    route: "/city?holiday=christmas",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-vibe-cinema",
     date: "2026-11-29",
     emoji: "🎬",

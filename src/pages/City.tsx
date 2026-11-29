@@ -351,6 +351,9 @@ const ZIP_MAX_SPEED = 22; // the cable gets faster the longer you hold on
 const THRUST = 50; // jetpack accel (net climb = THRUST - GRAVITY)
 
 // Talkable NPCs: the island icons plus the five Palace housemates.
+/** What a local says when your snowball lands on them. */
+const SNOWBALL_REPLIES = ["Hey! Oh, it is ON.", "Brrr! Right down my collar.", "Nice arm. Now run.", "Ha! Missed me. Wait, no.", "My good coat!", "Snowball fight! Finally!"];
+
 type NpcKey = "vibey" | "jerry" | "kage" | "ember" | "miso" | "pixel" | "shuri";
 const MIN_CAM_DIST = 4.5;
 const MAX_CAM_DIST = 750; // pinch all the way out to a god view
@@ -2221,6 +2224,46 @@ export default function City() {
       },
       sound: (k) => {
         if (k === "honk") soundsRef.current?.chime?.(2);
+      },
+      // Cars, locals and walls take snowballs too. None of it is a crime:
+      // nothing here calls mayhem.crime, so the police never care.
+      world: {
+        aim(out) {
+          for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
+          for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
+            if (c.wreck || c.crushed || c.hit) continue;
+            const v = c.speed * c.dir;
+            out.push({ x: c.x, y: c.y + 0.9, z: c.z, vx: c.axis === 1 ? v : 0, vz: c.axis === 0 ? v : 0 });
+          }
+        },
+        hit(b, mine) {
+          // A car: a thump, and the driver brakes for a moment.
+          if (b.y < 4) {
+            const id = district.traffic.carAt(b.x, b.z, b.y, 0.15);
+            if (id >= 0) {
+              if (mine) {
+                district.traffic.soak(id, 1.2);
+                soundsRef.current?.thud?.(0.3);
+              }
+              return true;
+            }
+          }
+          // A local: they say something about it.
+          for (const f of folk.where()) {
+            const dx = b.x - f.x;
+            const dz = b.z - f.z;
+            const dy = b.y - f.y;
+            if (dx * dx + dz * dz < 0.5 * 0.5 && dy > 0 && dy < 1.9) {
+              if (mine) folk.say(f.id, SNOWBALL_REPLIES[Math.floor(Math.random() * SNOWBALL_REPLIES.length)]);
+              return true;
+            }
+          }
+          // Walls, kiosks, palaces: anything solid it flies into.
+          for (const w of boxes) {
+            if (b.y > w.base && b.y < w.height - 0.05 && b.x > w.minX && b.x < w.maxX && b.z > w.minZ && b.z < w.maxZ) return true;
+          }
+          return false;
+        },
       },
     });
     snowPlayRef.current = snowPlay;
