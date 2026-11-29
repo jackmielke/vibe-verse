@@ -1,0 +1,35 @@
+// The Vibe Arcade's Game Wall: photograph it, open the list, play one game from it.
+import { chromium } from "playwright";
+import { existsSync, mkdirSync } from "node:fs";
+const OUT = process.argv[2] ?? "/tmp/city-gamewall";
+mkdirSync(OUT, { recursive: true });
+const exe = "/opt/pw-browsers/chromium";
+const browser = await chromium.launch({ ...(existsSync(exe) ? { executablePath: exe } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 625 } });
+page.setDefaultTimeout(240000);
+const errors = [];
+page.on("pageerror", (e) => errors.push(`${e}`));
+await page.route("**/functions/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }));
+await page.goto(`http://127.0.0.1:5184/city?spawn=hub`, { waitUntil: "domcontentloaded", timeout: 300000 });
+await page.waitForFunction(() => !!window.__cityCrash && !!window.__cityArcade, null, { timeout: 300000, polling: 1000 });
+await page.waitForTimeout(8000);
+const st = await page.evaluate(() => window.__cityArcade.stations().find((s) => s.key === "gamewall"));
+console.log("station", JSON.stringify(st));
+await page.evaluate(() => window.__cityCrash.render(true));
+for (let i = 0; i < 3; i++) { await page.evaluate(([x, z]) => window.__cityWarp(x, 0.3, z - 1.5), [st.at[0], st.at[2]]); await page.waitForTimeout(600); }
+await page.evaluate(() => window.__cityCam(4.5, 0.05, Math.PI));
+await page.waitForTimeout(6000);
+console.log("near", await page.evaluate(() => window.__cityArcade.near()));
+await page.screenshot({ path: `${OUT}/wall.png` });
+await page.evaluate(() => window.__cityArcade.open("gamewall"));
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${OUT}/list.png` });
+await page.fill('input[placeholder="Find a game"]', "drop");
+await page.waitForTimeout(800);
+await page.locator("button:has-text('Drop Zero')").first().click();
+await page.waitForTimeout(20000);
+const frame = await page.evaluate(() => document.querySelector("iframe")?.src ?? null);
+console.log("frame", frame);
+await page.screenshot({ path: `${OUT}/playing.png` });
+console.log("errors", errors.slice(0, 5));
+await browser.close();
