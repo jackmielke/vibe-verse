@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-vibe-gallery",
+    date: "2026-11-29",
+    emoji: "🖼️",
+    title: "The Vibe Gallery opens across from the cinema",
+    body: "Walk into a new art gallery in Vibe City, right across the street from Vibe Cinema, hung with art made with AI, starting with the Penguin Legion. Stand in front of any piece and press E or tap to look closer.",
+    tag: "new",
+    route: "/city?spawn=gallery",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-cinema-library",
     date: "2026-11-29",
     emoji: "🎞️",
