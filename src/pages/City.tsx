@@ -84,6 +84,7 @@ import { buildTurkey } from "@/city/turkey";
 import {
   buildOcean,
   beachHeightAt,
+  bedHeight,
   seaSurfaceAt,
   waterDepthAt,
   OCEAN_DAY,
@@ -92,6 +93,11 @@ import {
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
+import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
+import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
+import { MiniShopPanel } from "@/components/city/MiniShopPanel";
+import { createGraffiti, type Graffiti, type GraffitiPrefs } from "@/city/graffiti";
+import { GraffitiPanel } from "@/components/city/GraffitiPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
 import { buildGift, type Gift } from "@/city/gifts";
 import { createStamps, type StampId } from "@/city/stamps";
@@ -108,6 +114,7 @@ const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "ri
 import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
+import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
@@ -121,6 +128,8 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
+import { buildAngelJets, type AngelJets, type JetUi } from "@/city/jets";
+import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
 import {
@@ -445,6 +454,7 @@ const DIRECT_SPAWNS = new Set([
   "concert",
   "cinema",
   "opera",
+  "gallery",
   "moon",
   "mars",
   "tjs",
@@ -590,6 +600,7 @@ export default function City() {
   const concertSpawnRef = useRef<(() => void) | null>(null);
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
+  const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
   // Mars minigame: hunt down all the gremlins. The 3D scene owns the
@@ -1281,6 +1292,11 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  // The Vibe Angels stunt jets and Angel Field (src/city/jets).
+  const jetsRef = useRef<AngelJets | null>(null);
+  const [jetUi, setJetUi] = useState<JetUi | null>(null);
+  const jetBrakeRef = useRef(false);
+  const jetActRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
   const [snowHud, setSnowHud] = useState<SnowHud | null>(null);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
@@ -1289,6 +1305,24 @@ export default function City() {
   const giftRef = useRef<Gift | null>(null);
   const openGiftRef = useRef<(() => void) | null>(null);
   const [nearGift, setNearGift] = useState(false);
+  /** Mini shops (src/city/shops.ts) and the Penguin War they sell eggs for. */
+  const shopsRef = useRef<MiniShops | null>(null);
+  const warRef = useRef<PenguinWar | null>(null);
+  const [nearMini, setNearMini] = useState<ShopDef | null>(null);
+  const [miniOpen, setMiniOpen] = useState<ShopDef | null>(null);
+  const shopBuyRef = useRef<((item: ShopItem) => boolean) | null>(null);
+  const closeMini = useCallback(() => setMiniOpen(null), []);
+  /** Graffiti (src/city/graffiti.ts): a wall in front of you, and the tag picker. */
+  const graffitiRef = useRef<Graffiti | null>(null);
+  const [wallAhead, setWallAhead] = useState(false);
+  const [graffitiOpen, setGraffitiOpen] = useState(false);
+  const [graffitiCount, setGraffitiCount] = useState(0);
+  const sprayRef = useRef<((p?: GraffitiPrefs) => boolean) | null>(null);
+  const closeGraffiti = useCallback((p: GraffitiPrefs) => {
+    graffitiRef.current?.setPrefs(p);
+    setGraffitiOpen(false);
+  }, []);
+  const [shopHud, setShopHud] = useState<{ speed: number; jump: number; war: number[] } | null>(null);
   const [stampsOpen, setStampsOpen] = useState(false);
   const [stampsGot, setStampsGot] = useState<StampId[]>([]);
   const touchSnowRef = useRef(false);
@@ -2014,7 +2048,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2159,6 +2193,10 @@ export default function City() {
     district.boxes.push(...opera.boxes);
     opera.setMuted(mutedRef.current);
     operaSeatRef.current = () => opera.toggleSeat(player.position);
+    // The Vibe Gallery, across the street from the cinema's doors (7,8).
+    const gallery = buildGallery({ lowDetail: smallScreen });
+    scene.add(gallery.group);
+    district.boxes.push(...gallery.boxes);
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -2241,6 +2279,21 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // The Vibe Angels: four jets flying their show over the city, and two
+    // more on Angel Field, the airstrip off the south shore, for you.
+    const angelJets = buildAngelJets({
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+      floor: (x, z, y) => collision.supportAt(x, z, y).height,
+      blocked: (x, z, y) => collision.isBlocked(x, z, y),
+      wet: (x, z) => bedHeight(x, z) < -0.2,
+    });
+    scene.add(angelJets.group);
+    district.boxes.push(...angelJets.boxes);
+    jetsRef.current = angelJets;
+    jetActRef.current = () => drivingKartRef.current < 0 && angelJets.act(player.position);
+    // Set when you eject: a chute, so the fall is a float and not a splat.
+    let jetChute = false;
     // Snow settles on the hand-built places too, not only the generated
     // district: in a December snowfall the arcade, Warehouse 13, the police
     // station, the Vibe Bowl, the bridge, the island, Vibe Links and Cape Vibe
@@ -2248,7 +2301,18 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...opera.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials]);
+
+    // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
+    // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
+    // in the city and follow you when there is nobody to fight.
+    const war = createPenguinWar({
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      blocked: (x, z, y) => blockedAt(x, z, y),
+      onEvent: (text) => toast(text),
+    });
+    scene.add(war.group);
+    warRef.current = war;
 
     // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
     // See src/city/snow/snowPlay.ts. Built before collision exists, so the
@@ -2279,6 +2343,7 @@ export default function City() {
       // nothing here calls mayhem.crime, so the police never care.
       world: {
         aim(out) {
+          war.aim(out);
           for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
           for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
             if (c.wreck || c.crushed || c.hit) continue;
@@ -2287,6 +2352,8 @@ export default function City() {
           }
         },
         hit(b, mine) {
+          // A war penguin: three of these and it is out cold.
+          if (war.hit(b)) return true;
           // A car: a thump, and the driver brakes for a moment.
           if (b.y < 4) {
             const id = district.traffic.carAt(b.x, b.z, b.y, 0.15);
@@ -2317,6 +2384,32 @@ export default function City() {
       },
     });
     snowPlayRef.current = snowPlay;
+
+    // ---- Mini shops: the booths that looked open now are ---------------
+    // The marina's harbour shack, the Eiffel crêpe cart, the ferry kiosk and
+    // the Penguin Shop by the cinema. The crêpe cart stands at the Eiffel
+    // Tower's (EF - 12.5, EF - 9.5) turned 45 degrees; you stand at its front.
+    {
+      const pitch = BLOCK + STREET;
+      const efX = pitch / 2;
+      const efZ = (2 * pitch + 3 * pitch) / 2;
+      const shops = createMiniShops({
+        boxes: district.boxes,
+        lowDetail: smallScreen,
+        shops: shopDefs({
+          marinaZ: 60,
+          crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
+          ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
+        }),
+      });
+      scene.add(shops.group);
+      shopsRef.current = shops;
+    }
+
+    // ---- Graffiti: spray your tag on any wall --------------------------
+    const graffiti = createGraffiti({ boxes: district.boxes, playerName: () => localStorage.getItem("city.playerName") ?? "" });
+    scene.add(graffiti.group);
+    graffitiRef.current = graffiti;
 
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
@@ -3220,7 +3313,9 @@ export default function City() {
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
+      reg("angel-field", "Angel Field (Vibe Angels jets)", "Vibe City", angelJets.entrance.clone(), ["angel field", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "airplane", "airport", "airfield", "runway", "air show", "airshow", "fly"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
+      reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -5271,6 +5366,14 @@ export default function City() {
         quit: () => golf.quit(),
         entrance: () => golf.entrance.toArray(),
       };
+      (window as unknown as Record<string, unknown>).__cityJets = {
+        ...angelJets.dev,
+        ui: () => angelJets.ui(player.position),
+        act: () => angelJets.act(player.position),
+        smoke: () => angelJets.toggleSmoke(),
+        entrance: () => angelJets.entrance.toArray(),
+        brake: (on: boolean) => { jetBrakeRef.current = on; },
+      };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
         ui: () => launch.ui(player.position),
@@ -5297,6 +5400,15 @@ export default function City() {
           vel.set(0, 0, 0);
           camYaw = yaw;
         },
+      };
+      (window as unknown as Record<string, unknown>).__cityGallery = {
+        near: () => gallery.near()?.key ?? null,
+        hang: () => gallery.hang(),
+        look: (key?: string) => gallery.look(key),
+        close: () => gallery.close(),
+        open: () => gallery.isOpen(),
+        spawn: () => gallerySpawnRef.current?.(),
+        entrance: () => gallery.entrance.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityCinema = {
         ui: () => cinema.ui(),
@@ -5396,6 +5508,17 @@ export default function City() {
     const onToggleView = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      // N: spray your tag on the wall in front of you. The first time, pick it.
+      if (e.code === "KeyN" && !e.repeat && enteredRef.current && graffitiRef.current) {
+        let picked = false;
+        try {
+          picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
+        } catch {
+          /* private window */
+        }
+        if (!picked) setGraffitiOpen(true);
+        else sprayRef.current?.();
+      }
       if (e.code === "KeyV") {
         vrFirstPerson = !vrFirstPerson;
       }
@@ -5417,12 +5540,17 @@ export default function City() {
       // E: the landmarks' elevators and binoculars.
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (landmarksRef.current?.act()) e.preventDefault();
+        if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
+        else if (landmarksRef.current?.act()) e.preventDefault();
         else if (golfRef.current?.act(player.position)) {
           e.preventDefault();
           setGolfCardOpen(false);
         } else if (launchRef.current?.act(player.position)) e.preventDefault();
-        else if (giftRef.current?.near(player.position)) {
+        else if (shopsRef.current?.near(player.position)) {
+          e.preventDefault();
+          const s = shopsRef.current.near(player.position);
+          setMiniOpen((cur) => (cur ? null : s));
+        } else if (giftRef.current?.near(player.position)) {
           e.preventDefault();
           openGiftRef.current?.();
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
@@ -5431,6 +5559,11 @@ export default function City() {
         } else if (questsRef.current?.act()) e.preventDefault();
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
+      // Space in a jet is the smoke.
+      if (e.code === "Space" && !e.repeat && jetsRef.current?.flying()) {
+        e.preventDefault();
+        jetsRef.current.toggleSmoke();
+      }
       if (e.code === "KeyF" && !e.repeat) {
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
         if (ridingBad !== null || nearBadNow !== null) { badRideRef.current?.(); return; }
@@ -6515,6 +6648,80 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
+    // Graffiti: spray where you are facing, in the colours you picked.
+    sprayRef.current = (prefs) => {
+      const hit = graffiti.wallAhead(player.position, modelYaw);
+      if (!hit) return false;
+      graffiti.spray(hit, prefs ?? graffiti.prefs());
+      setGraffitiCount(graffiti.count());
+      soundsRef.current?.thud?.(0.1);
+      return true;
+    };
+    setGraffitiCount(graffiti.count());
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has("shoptest")) {
+      (window as unknown as Record<string, unknown>).__cityGraffiti = {
+        ahead: () => graffiti.wallAhead(player.position, modelYaw),
+        face: (yaw: number) => {
+          modelYaw = yaw;
+        },
+        spray: (p?: GraffitiPrefs) => sprayRef.current?.(p) ?? false,
+        count: () => graffiti.count(),
+      };
+    }
+    // Buying at a mini shop: the page owns the ✦, the shop owns the effect.
+    shopBuyRef.current = (item) => {
+      const shops = shopsRef.current;
+      if (!shops) return false;
+      if (vibeBalanceRef.current < item.price) {
+        toast(`Not enough ✦ for ${item.name}`, { description: `It costs ${item.price} ✦. Stars, quests and gifts all pay out.` });
+        return false;
+      }
+      const e = item.effect;
+      if (e.kind === "egg") {
+        const n = e.count ?? 1;
+        let laid = 0;
+        for (let i = 0; i < n; i++) {
+          // -1 is a pack of the three colours, -2 the Legion against the Militia.
+          const f = e.faction >= 0 ? e.faction : e.faction === -2 ? LEGION + (i % 2) : i % 3;
+          if (war.hatch(f, player.position, modelYaw + (n > 1 ? (i - (n - 1) / 2) * 0.5 : 0))) laid++;
+        }
+        if (!laid) {
+          toast("The city is full of penguins", { description: "Knock a few out first, then buy more." });
+          return false;
+        }
+      } else shops.use(item);
+      vibeBalanceRef.current -= item.price;
+      setVibeBalanceTick((k) => k + 1);
+      persistVibeBalanceRef.current?.();
+      soundsRef.current?.chime?.(1);
+      toast.success(`${item.emoji} ${item.name}`, { description: item.blurb });
+      return true;
+    };
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has("shoptest")) {
+      (window as unknown as Record<string, unknown>).__cityShops = {
+        list: () => shopsRef.current?.shops.map((s) => ({ id: s.id, at: [s.at.x, s.at.y, s.at.z], items: s.items.map((i) => i.id) })),
+        near: () => shopsRef.current?.near(player.position)?.id ?? null,
+        warp: (id: string) => {
+          const s = shopsRef.current?.shops.find((x) => x.id === id);
+          if (!s) return false;
+          player.position.set(s.at.x, s.at.y + 1.2, s.at.z - 1.2);
+          vel.set(0, 0, 0);
+          return true;
+        },
+        buy: (shop: string, item: string) => {
+          const it = shopsRef.current?.shops.find((x) => x.id === shop)?.items.find((i) => i.id === item);
+          return it ? shopBuyRef.current?.(it) ?? false : false;
+        },
+        hatchAt: (f: number, x: number, z: number) => war.hatch(f, new THREE.Vector3(x, 0, z), 0),
+        war: () => ({ count: war.count(), kos: war.kos() }),
+        settle: (secs: number) => war.settle(secs, player.position),
+        boosts: () => shopsRef.current?.boosts(),
+        give: (n: number) => {
+          vibeBalanceRef.current += n;
+          setVibeBalanceTick((k) => k + 1);
+        },
+      };
+    }
     openGiftRef.current = () => {
       const prize = gift.open();
       if (!prize) return;
@@ -6560,7 +6767,29 @@ export default function City() {
         nearGiftNow = ng;
         setNearGift(ng);
       }
+      const ns = shopsRef.current?.near(p) ?? null;
+      if (ns !== nearShopNow) {
+        nearShopNow = ns;
+        setNearMini(ns);
+        // Walking off closes the counter.
+        if (!ns) setMiniOpen(null);
+      }
+      const wall = drivingKartRef.current < 0 && !activeMountRef.current && !!graffiti.wallAhead(p, modelYaw);
+      if (wall !== wallNow) {
+        wallNow = wall;
+        setWallAhead(wall);
+      }
+      const bo = shopsRef.current?.boosts() ?? { speed: 0, jump: 0 };
+      const wc = war.count();
+      const sk = `${bo.speed}|${bo.jump}|${wc.join(",")}`;
+      if (sk !== lastShopKey) {
+        lastShopKey = sk;
+        setShopHud(bo.speed || bo.jump || wc.some((n) => n > 0) ? { ...bo, war: wc } : null);
+      }
     };
+    let wallNow = false;
+    let nearShopNow: ShopDef | null = null;
+    let lastShopKey = "";
     let nearGiftNow = false;
     let lastSnowKey = "";
     let lastFerryKey = "";
@@ -6868,6 +7097,13 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = Math.PI;
+    };
+    // /city?spawn=gallery drops visitors in the Vibe Gallery, facing the Penguin Legion.
+    gallerySpawnRef.current = () => {
+      player.position.copy(gallery.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = gallery.spawnYaw;
     };
     moonSpawnRef.current = () => {
       player.position.copy(moonWorld.spawn);
@@ -7578,7 +7814,7 @@ export default function City() {
       const matchCap = landmarksRef.current?.speedCap() ?? null;
       const targetSpeed = Math.min(
         onGround
-          ? running ? RUN_SPEED : WALK_SPEED
+          ? (running ? RUN_SPEED : WALK_SPEED) * (shopsRef.current?.speedMul() ?? 1)
           : running ? FLY_RUN_SPEED : FLY_SPEED,
         // On the pitch in a Vibe Commons Cup match you run at a footballer's
         // pace, not a superhero's: 16 m/s crosses the pitch in a second and a half.
@@ -8118,7 +8354,7 @@ export default function City() {
       // Parkour jump: edge-trigger when grounded (or within coyote window).
       if (wantsJump && !prevJetInput && !swimming) {
         if (onGround || coyoteTimer > 0) {
-          vel.y = JUMP_VELOCITY;
+          vel.y = JUMP_VELOCITY * (shopsRef.current?.jumpMul() ?? 1);
           onGround = false;
           coyoteTimer = 0;
           wallJumpUsed = false;
@@ -8648,6 +8884,7 @@ export default function City() {
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
+        gallery.update(dt, player.position);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -8743,6 +8980,56 @@ export default function City() {
             } else if (ev.type === "landed" && ev.riding) {
               soundsRef.current?.fanfare?.();
               toast("🔴 Welcome to Mars", { description: "Big Steel touched down on the red planet. Mind the gremlins." });
+            }
+          }
+        }
+        {
+          // The Vibe Angels: in a jet, your feet ride along in the cockpit.
+          const tmJ = touchMoveRef.current;
+          const stick = Math.hypot(tmJ.x, tmJ.y) > 0.12;
+          const jlock = angelJets.update(dt, {
+            player: player.position,
+            camera,
+            input: {
+              pitch: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) + (stick ? -tmJ.y : 0),
+              roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
+              burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
+              brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
+            },
+          });
+          if (jlock) {
+            player.position.copy(jlock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = jlock.y;
+          }
+          for (const ev of angelJets.events()) {
+            if (ev.type === "board") toast("✈️ Vibe Angel, cleared for takeoff", { description: isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out." });
+            else if (ev.type === "liftoff") soundsRef.current?.chime(3);
+            else if (ev.type === "touchdown") toast("🛬 Touchdown at Angel Field", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
+            else if (ev.type === "crash") {
+              crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
+              crashFx.kick(0.7);
+              soundsRef.current?.thud?.(1);
+              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: "The ground crew has you back at Angel Field with a fresh jet." });
+            } else if (ev.type === "exit" && ev.airborne) {
+              toast("🪂 Ejected!", { description: "Chute's open. The jet flew itself home to Angel Field." });
+            }
+          }
+          const out = angelJets.exitPoint();
+          if (out) {
+            player.position.copy(out.pos);
+            vel.copy(out.vel);
+            onGround = out.vel.lengthSq() === 0;
+            peakY = out.pos.y;
+            jetChute = out.vel.lengthSq() > 0;
+            camSnap = true;
+          }
+          if (jetChute) {
+            if (onGround) jetChute = false;
+            else {
+              vel.y = Math.max(vel.y, -7);
+              peakY = player.position.y;
             }
           }
         }
@@ -8873,7 +9160,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position);
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position);
           weather.group.visible = !indoors;
           christmas.setIndoors(indoors);
         }
@@ -8891,6 +9178,8 @@ export default function City() {
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
           if (touchSnowRef.current) snowThrowRef.current?.();
+          shopsRef.current?.update(dt, player.position, modelYaw);
+          war.update(dt, player.position);
           folk.update(dt, player.position);
           {
             const n = folk.near();
@@ -8951,6 +9240,15 @@ export default function City() {
             Math.hypot(pp.x - hq[0], pp.z - hq[2]) < 3.2 && Math.abs(pp.y - hq[1]) < 2.5;
           nearRideButton = ridingBad === null && drivingKartRef.current < 0 && !activeMountRef.current &&
             Math.hypot(pp.x - RIDE_BUTTON[0], pp.z - RIDE_BUTTON[2]) < 2.6 && pp.y < 3;
+          {
+            const ju = angelJets.ui(pp);
+            setJetUi((prev) =>
+              prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
+              Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner
+                ? prev
+                : ju,
+            );
+          }
           {
             const lu = launch.ui(pp);
             setLaunchUi((prev) =>
@@ -9844,7 +10142,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -9893,6 +10191,7 @@ export default function City() {
         {
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot();
+          const jetShot = angelJets.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -9902,11 +10201,14 @@ export default function City() {
             : null;
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
-          const shot = devS ?? golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
+            // A jet's camera leans into the bank; everything else is upright.
+            if (shot === jetShot && jetShot) camera.up.copy(jetShot.up);
             camera.lookAt(shot.look);
+            camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
             if (!golfShot && !dev?.player) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
@@ -10289,11 +10591,15 @@ export default function City() {
       operaSeatRef.current = null;
       operaCanSitRef.current = false;
       opera.dispose();
+      gallerySpawnRef.current = null;
+      gallery.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;
       launch.dispose();
       launchRef.current = null;
+      angelJets.dispose();
+      jetsRef.current = null;
       ocean.dispose();
       underwater.dispose();
       splash.dispose();
@@ -10337,6 +10643,14 @@ export default function City() {
       window.clearInterval(snowTimer);
       snowPlay.dispose();
       snowPlayRef.current = null;
+      war.dispose();
+      warRef.current = null;
+      graffiti.dispose();
+      graffitiRef.current = null;
+      sprayRef.current = null;
+      shopsRef.current?.dispose();
+      shopsRef.current = null;
+      shopBuyRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", onTypeEgg);
@@ -10444,6 +10758,7 @@ export default function City() {
       else if (spawn === "concert") concertSpawnRef.current?.();
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
+      else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");
@@ -11723,6 +12038,13 @@ export default function City() {
         }}
       />
       <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
+      <JetHud
+        ui={jetUi}
+        touch={isTouch}
+        onSmoke={() => jetsRef.current?.toggleSmoke()}
+        onExit={() => jetsRef.current?.act(new THREE.Vector3())}
+        onBrake={(on) => { jetBrakeRef.current = on; }}
+      />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}
         touch={isTouch}
@@ -11739,6 +12061,44 @@ export default function City() {
       />
       {!IOS_APP && <RockPaperScissors open={rpsOpen} onClose={() => setRpsOpen(false)} />}
       {!IOS_APP && <RpsDevHook onOpen={() => setRpsOpen(true)} />}
+      {graffitiOpen && graffitiRef.current && (
+        <GraffitiPanel
+          prefs={graffitiRef.current.prefs()}
+          canSpray={wallAhead}
+          count={graffitiCount}
+          onSpray={(p) => {
+            graffitiRef.current?.setPrefs(p);
+            sprayRef.current?.(p);
+            setGraffitiOpen(false);
+          }}
+          onUndo={() => {
+            graffitiRef.current?.undo();
+            setGraffitiCount(graffitiRef.current?.count() ?? 0);
+          }}
+          onClose={closeGraffiti}
+        />
+      )}
+      {miniOpen && (
+        <MiniShopPanel
+          shop={miniOpen}
+          balance={vibeBalanceRef.current}
+          onBuy={(it) => {
+            shopBuyRef.current?.(it);
+          }}
+          onClose={closeMini}
+        />
+      )}
+      {shopHud && !miniOpen && (
+        <div className="pointer-events-none fixed left-1/2 top-[118px] z-30 flex -translate-x-1/2 gap-2 text-xs text-white">
+          {shopHud.speed > 0 && <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">⚡ Fast {shopHud.speed}s</span>}
+          {shopHud.jump > 0 && <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">🦘 Bouncy {shopHud.jump}s</span>}
+          {shopHud.war.some((n) => n > 0) && (
+            <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">
+              🐧 {shopHud.war.map((n, i) => (n > 0 ? `${WAR_SIDES[i].emoji}${n}` : "")).filter(Boolean).join(" ")}
+            </span>
+          )}
+        </div>
+      )}
       <PhotoGalleryModal
         open={galleryOpen}
         photos={galleryPhotos}
@@ -12639,6 +12999,47 @@ export default function City() {
               ✨ Open Vibe Maker
             </button>
           )}
+          {wallAhead && !graffitiOpen && !miniOpen && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={(e) => {
+                  let picked = false;
+                  try {
+                    picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
+                  } catch {
+                    /* private window */
+                  }
+                  if (picked) sprayRef.current?.();
+                  else setGraffitiOpen(true);
+                  e.currentTarget.blur();
+                }}
+                className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-pink-400/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,61,127,0.45)] hover:bg-white/10"
+              >
+                🎨 Tag this wall{isTouch ? "" : " (N)"}
+              </button>
+              <button
+                onClick={(e) => {
+                  setGraffitiOpen(true);
+                  e.currentTarget.blur();
+                }}
+                aria-label="Change your tag"
+                className="glass-panel rounded-full px-3 py-2.5 text-sm text-white hover:bg-white/10"
+              >
+                ✏️
+              </button>
+            </div>
+          )}
+          {nearMini && !miniOpen && (
+            <button
+              onClick={(e) => {
+                setMiniOpen(nearMini);
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,200,60,0.5)] hover:bg-white/10"
+            >
+              🛍️ Shop at the {nearMini.name}{isTouch ? "" : " (E)"}
+            </button>
+          )}
           {nearGift && (
             <button
               onClick={(e) => {
@@ -12684,6 +13085,17 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-emerald-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(110,231,160,0.5)] hover:bg-white/10"
             >
               ⛳ Play Vibe Links from hole {golfUi.tee.hole}{isTouch ? "" : " (E)"}
+            </button>
+          )}
+          {jetUi?.near && (
+            <button
+              onClick={(e) => {
+                jetActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
+            >
+              ✈️ Fly a Vibe Angel{isTouch ? "" : " (E)"}
             </button>
           )}
           {launchUi?.near && (
