@@ -12,14 +12,16 @@
  *  - Sunset is a day look. The sun drops to six degrees over the sea, the
  *    light goes amber, the horizon burns orange into a violet zenith, and the
  *    shadows run the length of a block.
- *  - Aurora is a night look. Curtains of green and violet light hang over
- *    the north sky and ripple, and the night picks up a little of their
- *    colour. They follow the camera, like the sky dome, so they are always
- *    on the horizon and never somewhere you can fly into.
+ *  - Aurora is a night look. Layered curtains of green and violet light
+ *    hang over the north sky and fold slowly, the night picks up a little of
+ *    their colour, and the sea reflects them. They are a volume marched per
+ *    pixel (src/city/aurora.ts) and follow the camera like the sky dome, so
+ *    they stay in the sky and are never somewhere you can fly into.
  *
  * Pure presentation: nothing here touches collision or gameplay.
  */
 import * as THREE from "three";
+import { createAurora } from "./aurora";
 
 export type SkyLook = "day" | "sunset" | "night" | "aurora";
 
@@ -52,6 +54,12 @@ export interface SkyTargets {
   sun: THREE.DirectionalLight;
   moon: THREE.Mesh;
   moonMat: THREE.MeshBasicMaterial;
+  /** Renders the aurora's reflection panorama for the sea. */
+  renderer?: THREE.WebGLRenderer;
+  /** The sea samples the aurora along its reflected ray. */
+  setOceanAurora?: (tex: THREE.Texture | null, amount: number) => void;
+  /** Glitch Guard tier key at start. */
+  quality?: string;
   skyUniforms: {
     uZenith: { value: THREE.Color };
     uHorizon: { value: THREE.Color };
@@ -68,6 +76,8 @@ export interface CitySky {
   apply(look: SkyLook): void;
   get(): SkyLook;
   update(dt: number, camera: THREE.Vector3): void;
+  /** Follow a Glitch Guard tier (the aurora's step count). */
+  setQuality(tier: string): void;
   /** Skip the fade, for screenshots. */
   snap(): void;
   dispose(): void;
@@ -85,96 +95,11 @@ export function createCitySky(t: SkyTargets): CitySky {
   group.name = "city-sky";
   let look: SkyLook = "night";
 
-  // ---- Aurora curtains ------------------------------------------------------
-  const auroraUniforms = { uTime: { value: 0 }, uStrength: { value: 0 } };
-  const auroraMat = new THREE.ShaderMaterial({
-    uniforms: auroraUniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    fog: false,
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      attribute float aSeed;
-      varying vec2 vUv;
-      varying float vSeed;
-      void main() {
-        vUv = uv;
-        vSeed = aSeed;
-        vec3 p = position;
-        // Slow folds along the curtain, so it billows rather than slides.
-        float f = sin(uv.x * 9.0 + uTime * 0.11 + aSeed * 6.0) * 0.6
-                + sin(uv.x * 23.0 - uTime * 0.07 + aSeed * 3.0) * 0.25;
-        p += normal * f * 70.0;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uStrength;
-      varying vec2 vUv;
-      varying float vSeed;
-      float hash(float n) { return fract(sin(n) * 43758.5453); }
-      float noise(float x) {
-        float i = floor(x);
-        float f = fract(x);
-        return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f));
-      }
-      void main() {
-        float x = vUv.x * 120.0 + vSeed * 40.0;
-        // Vertical rays: thin bright streaks that drift and breathe.
-        float rays = noise(x + uTime * 0.35) * 0.65 + noise(x * 2.7 - uTime * 0.6) * 0.35;
-        rays = pow(rays, 2.2) * 1.6 + 0.12;
-        float v = vUv.y;
-        // A sharp lower hem, a long fade upward.
-        float body = smoothstep(0.0, 0.07, v) * pow(1.0 - v, 1.6);
-        float ends = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-        float pulse = 0.75 + 0.25 * sin(uTime * 0.23 + vSeed * 5.0 + vUv.x * 4.0);
-        vec3 green = vec3(0.18, 1.0, 0.55);
-        vec3 teal = vec3(0.1, 0.75, 0.9);
-        vec3 violet = vec3(0.75, 0.3, 1.0);
-        vec3 col = mix(green, teal, smoothstep(0.1, 0.45, v) * 0.5);
-        col = mix(col, violet, smoothstep(0.35, 0.9, v));
-        float a = body * ends * rays * pulse * uStrength * 1.7;
-        gl_FragColor = vec4(col * a, 1.0);
-      }
-    `,
-  });
-  const auroraGeos: THREE.BufferGeometry[] = [];
-  const aurora = new THREE.Group();
-  aurora.name = "aurora";
-  const bands: Array<{ yaw: number; dist: number; base: number; tall: number; wide: number }> = [
-    { yaw: -0.15, dist: 1500, base: 210, tall: 520, wide: 1900 },
-    { yaw: 0.45, dist: 1700, base: 280, tall: 600, wide: 1600 },
-    { yaw: -0.75, dist: 1350, base: 180, tall: 420, wide: 1300 },
-    { yaw: 0.05, dist: 1100, base: 330, tall: 380, wide: 1100 },
-  ];
-  bands.forEach((b, i) => {
-    // A shallow arc, so the curtain wraps the horizon instead of being a wall.
-    const g = new THREE.PlaneGeometry(b.wide, b.tall, 96, 1);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k);
-      const bend = (x / b.wide) * 2;
-      pos.setZ(k, bend * bend * 260);
-    }
-    g.computeVertexNormals();
-    const seeds = new Float32Array(pos.count).fill(i * 1.37 + 0.2);
-    g.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-    auroraGeos.push(g);
-    const m = new THREE.Mesh(g, auroraMat);
-    // North is -z. Face the curtain back toward the city.
-    const dx = Math.sin(b.yaw) * b.dist;
-    const dz = -Math.cos(b.yaw) * b.dist;
-    m.position.set(dx, b.base + b.tall / 2, dz);
-    m.rotation.y = -b.yaw;
-    m.frustumCulled = false;
-    m.renderOrder = -900;
-    aurora.add(m);
-  });
-  aurora.visible = false;
-  group.add(aurora);
+  // ---- Aurora ------------------------------------------------------------
+  // A ray-marched volume, not planes: see src/city/aurora.ts.
+  const aurora = createAurora();
+  aurora.setQuality(t.quality ?? "high");
+  group.add(aurora.mesh);
 
   // ---- Sunset glow on the sea horizon ----------------------------------------
   // The sky dome's scatter term is broad and weak by design; a sunset also
@@ -211,7 +136,6 @@ export function createCitySky(t: SkyTargets): CitySky {
   const apply = (next: SkyLook) => {
     look = next;
     const { skyUniforms: u } = t;
-    aurora.visible = look === "aurora";
     glow.visible = look === "sunset";
     if (look === "sunset") {
       u.uZenith.value.set("#34407a");
@@ -262,22 +186,19 @@ export function createCitySky(t: SkyTargets): CitySky {
     update(dt, cam) {
       time += dt;
       strength += ((look === "aurora" ? 1 : 0) - strength) * Math.min(1, dt * 1.2);
-      auroraUniforms.uTime.value = time;
-      auroraUniforms.uStrength.value = strength;
-      if (look === "aurora" && strength < 0.02) aurora.visible = true;
-      aurora.position.set(cam.x, 0, cam.z);
+      aurora.update(dt, cam, strength, t.renderer);
+      t.setOceanAurora?.(strength > 0.002 ? aurora.reflection : null, strength * 0.95);
       if (glow.visible) {
         glow.position.set(cam.x + SUNSET_DIR.x * 2000, 40 + SUNSET_DIR.y * 2000 * 0.5, cam.z + SUNSET_DIR.z * 2000);
         glow.lookAt(cam.x, glow.position.y, cam.z);
       }
     },
+    setQuality: (tier) => aurora.setQuality(tier),
     snap() {
       strength = look === "aurora" ? 1 : 0;
-      auroraUniforms.uStrength.value = strength;
     },
     dispose() {
-      auroraGeos.forEach((g) => g.dispose());
-      auroraMat.dispose();
+      aurora.dispose();
       glow.geometry.dispose();
       glowMat.dispose();
       glowTex.dispose();

@@ -100,6 +100,9 @@ import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { createGraffiti, type Graffiti, type GraffitiPrefs } from "@/city/graffiti";
 import { GraffitiPanel } from "@/components/city/GraffitiPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
+import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
+import { CHUTE_FALL } from "@/city/royale/rules";
+import { RoyaleHud } from "@/components/city/RoyaleHud";
 import { buildGift, type Gift } from "@/city/gifts";
 import { createStamps, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
@@ -113,11 +116,13 @@ import { createMayhem, GUNS, type GunKind, type Mayhem, type MayhemHud } from "@
 /** The weapon bar's order, and what the 1 to 5 keys count along. */
 const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "rifle"];
 import { buildHideouts } from "@/city/hideouts";
-import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
+import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@/city/arcade";
+import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
+import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
 import { fetchBoard, localBoard, type Board as ArcadeBoard } from "@/arcade/board";
@@ -453,6 +458,7 @@ const DIRECT_SPAWNS = new Set([
   "club",
   "concert",
   "cinema",
+  "opera",
   "gallery",
   "moon",
   "mars",
@@ -598,6 +604,7 @@ export default function City() {
   const clubSpawnRef = useRef<(() => void) | null>(null);
   const concertSpawnRef = useRef<(() => void) | null>(null);
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
+  const operaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
@@ -1133,6 +1140,10 @@ export default function City() {
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
   const cinemaPickRef = useRef<((key: string | null) => void) | null>(null);
   const [cinemaLibrary, setCinemaLibrary] = useState(false);
+  // The Vibe Opera House (src/city/opera): what the orchestra is playing, and the seat.
+  const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
+  const operaSeatRef = useRef<(() => void) | null>(null);
+  const operaCanSitRef = useRef(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -1294,6 +1305,10 @@ export default function City() {
   const jetTenderRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
   const [snowHud, setSnowHud] = useState<SnowHud | null>(null);
+  /** Vibe Royale, the battle royale. See src/city/royale. */
+  const royaleRef = useRef<Royale | null>(null);
+  const [royaleHud, setRoyaleHud] = useState<RoyaleHudState | null>(null);
+  const [royaleCardHidden, setRoyaleCardHidden] = useState(false);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
   const snowPlayRef = useRef<SnowPlay | null>(null);
   const snowThrowRef = useRef<(() => void) | null>(null);
@@ -1327,6 +1342,8 @@ export default function City() {
   // counter, the ticket count, whether you are inside, and the camera dive.
   const [arcadeBoard, setArcadeBoard] = useState<ArcadeBoard | null>(null);
   const [prizeOpen, setPrizeOpen] = useState(false);
+  /** The arcade's Game Wall: every other game in the Vibe Verse. */
+  const [gameWallOpen, setGameWallOpen] = useState(false);
   const [inArcadeHall, setInArcadeHall] = useState(false);
   const inArcadeHallRef = useRef(false);
   const [ticketCount, setTicketCount] = useState(0);
@@ -1359,6 +1376,10 @@ export default function City() {
     if (st.kind === "prizes") {
       setWornHatId(wornQuestHat());
       setPrizeOpen(true);
+      return;
+    }
+    if (st.kind === "games") {
+      setGameWallOpen(true);
       return;
     }
     const game = { key: st.key, title: st.title, emoji: st.emoji, route: st.route, accent: st.accent };
@@ -2183,6 +2204,13 @@ export default function City() {
     cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
     cinemaUnmuteRef.current = () => cinema.unmute();
     cinemaPickRef.current = (key) => cinema.pick(key);
+    // The Vibe Opera House, out on the water off the south shore at the end
+    // of the avenue at x = -60.
+    const opera = buildOperaHouse({ lowDetail: smallScreen });
+    scene.add(opera.group);
+    district.boxes.push(...opera.boxes);
+    opera.setMuted(mutedRef.current);
+    operaSeatRef.current = () => opera.toggleSeat(player.position);
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -2306,7 +2334,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3324,6 +3352,7 @@ export default function City() {
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
       reg("jerry", "Jerry the Mayor", "Cardboard Island", island.jerry, ["jerry", "mayor", "snail", "ben"]);
@@ -3777,7 +3806,10 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      onPlay: (ev, from) => snowPlay.onPlay(ev, from),
+      onPlay: (ev, from) => {
+        if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
+        else snowPlay.onPlay(ev, from);
+      },
     });
     mpRef.current = mp;
     // Tell multiplayer who we are so DMs can find us by user id.
@@ -4118,8 +4150,16 @@ export default function City() {
     let baseFogNear = 90;
     let baseFogFar = 520;
     // Sunset and Aurora ride on top of plain day and plain night.
-    const citySky = createCitySky({ scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, moon, moonMat, skyUniforms, setOcean: (p) => ocean.setPalette(p) });
+    const citySky = createCitySky({
+      scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, moon, moonMat, skyUniforms,
+      setOcean: (p) => ocean.setPalette(p),
+      renderer,
+      setOceanAurora: (tex, a) => ocean.setAurora(tex, a),
+      quality: glitchGuard.tier.key,
+    });
     scene.add(citySky.group);
+    // The aurora's step count follows the frame budget.
+    const offSkyGuard = glitchGuard.onChange((tier) => citySky.setQuality(tier.key));
     const applyMode = (day: boolean) => {
       const sky = day ? "#7ec0ee" : "#05080d";
       (scene.background as THREE.Color).set(sky);
@@ -4863,6 +4903,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && operaCanSitRef.current) {
+        operaSeatRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && cinemaCanSitRef.current) {
         cinemaSeatRef.current?.();
         return;
@@ -5393,6 +5437,17 @@ export default function City() {
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
       };
+      (window as unknown as Record<string, unknown>).__cityOpera = {
+        ui: () => opera.ui(),
+        sit: () => opera.toggleSeat(player.position),
+        spawn: () => operaSpawnRef.current?.(),
+        entrance: () => opera.entrance.toArray(),
+        goto: (x: number, y: number, z: number, yaw = Math.PI) => {
+          player.position.set(x, y, z);
+          vel.set(0, 0, 0);
+          camYaw = yaw;
+        },
+      };
       (window as unknown as Record<string, unknown>).__cityGallery = {
         near: () => gallery.near()?.key ?? null,
         hang: () => gallery.hang(),
@@ -5819,6 +5874,9 @@ export default function City() {
         const a = Math.random() * Math.PI * 2;
         if (!activeMountRef.current) bowlOver(Math.cos(a), Math.sin(a), 10);
         soundsRef.current?.thud?.(1);
+        // Out of a Vibe Royale match: the match shows where you placed, and
+        // you stay where you fell to watch the rest.
+        if (royaleRef.current?.down()) return;
         setDownFx(Date.now());
         window.setTimeout(() => {
           if (drivingKartRef.current >= 0 || activeMountRef.current || ridingBad !== null) return;
@@ -5865,6 +5923,47 @@ export default function City() {
     mayhem.setMortal(canDieRef.current);
     mayhem.setBought(ownedWeapons(getWardrobeState().owned));
     (window as unknown as Record<string, unknown>).__cityMayhem = mayhem;
+
+    // ---- Vibe Royale: the battle royale. See src/city/royale/royale.ts ----
+    const royale = createRoyale({
+      scene,
+      mayhem,
+      mp: () => mpRef.current,
+      blocked: () => blockedAt,
+      pitch: BLOCK + STREET,
+      half: (GRID * (BLOCK + STREET)) / 2,
+      lowDetail: smallScreen,
+      name: () => localStorage.getItem("city.playerName") ?? "pilot",
+      drop: (x, y, z) => {
+        if (drivingKartRef.current >= 0) exitKartRef.current?.();
+        if (activeMountRef.current) mountActionRef.current?.(null);
+        ridingBad = null;
+        gunner = false;
+        player.position.set(x, y, z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = y;
+        camSnap = true;
+      },
+      sound: (k) => {
+        const s = soundsRef.current;
+        if (k === "win") s?.fanfare?.();
+        else if (k === "go") s?.chime?.(5);
+        else if (k === "loot") s?.chime?.(3);
+        else if (k === "kill") s?.chime?.(6);
+        else if (k === "tick") s?.chime?.(1);
+        else if (k === "down") s?.thud?.(1);
+      },
+      say: (text, detail) => toast(text, detail ? { description: detail } : undefined),
+      onInvite: (by, startsIn) => {
+        toast(`🪂 ${by} opened Vibe Royale`, {
+          description: `A battle royale across the city. Drops in ${startsIn} s.`,
+          action: { label: "Join", onClick: () => royaleRef.current?.join() },
+        });
+      },
+    });
+    royaleRef.current = royale;
+    (window as unknown as Record<string, unknown>).__cityRoyale = royale;
 
     // ---- Samurai bodyguards: see `src/city/bodyguards.ts` -----------------
     // Ordered about by the squad HUD, typed words and, when somebody presses
@@ -6786,8 +6885,17 @@ export default function City() {
     let nearGiftNow = false;
     let lastSnowKey = "";
     let lastFerryKey = "";
+    let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
       if (enteredRef.current) stampCheck();
+      {
+        const r = royaleRef.current?.hud() ?? null;
+        const key = r ? JSON.stringify(r) : "";
+        if (key !== lastRoyaleKey) {
+          lastRoyaleKey = key;
+          setRoyaleHud(r && (r.phase !== "off" || r.invite) ? r : null);
+        }
+      }
       const h = snowPlay.hud();
       const key = JSON.stringify(h);
       if (key !== lastSnowKey) {
@@ -7083,6 +7191,13 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=opera: the back of the Concert Hall, facing the orchestra.
+    operaSpawnRef.current = () => {
+      player.position.copy(opera.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = Math.PI;
     };
     // /city?spawn=gallery drops visitors in the Vibe Gallery, facing the Penguin Legion.
     gallerySpawnRef.current = () => {
@@ -8336,6 +8451,11 @@ export default function City() {
           vel.y += THRUST * dt;
           onGround = false;
         }
+        // Vibe Royale's chute: a gentle fall, and no fall damage at the end.
+        if (royaleRef.current?.chute()) {
+          if (vel.y < -CHUTE_FALL) vel.y = -CHUTE_FALL;
+          peakY = pos.y;
+        }
       }
       // Parkour jump: edge-trigger when grounded (or within coyote window).
       if (wantsJump && !prevJetInput && !swimming) {
@@ -8866,6 +8986,11 @@ export default function City() {
         arcade.update(dt, now, player.position);
         concert.update(dt, player.position);
         cinema.update(dt, player.position, mutedRef.current);
+        opera.update(dt, player.position, {
+          muted: mutedRef.current || cinemaSeatedRef.current,
+          night: !isDayLook(citySky.get()),
+          christmas: holidayRef.current.holiday === "christmas",
+        });
         gallery.update(dt, player.position);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
@@ -9144,7 +9269,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || gallery.contains(player.position);
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position);
           weather.group.visible = !indoors;
           christmas.setIndoors(indoors);
         }
@@ -9204,6 +9329,7 @@ export default function City() {
             riding: ridingBad,
             gunner: ridingBad !== null && gunner,
           });
+          royale.update(dt, { me: player.position, grounded: onGround, driving: !!dk });
           if (ridingBad !== null) {
             const s = mayhem.seat(ridingBad);
             if (s && gunner) {
@@ -9294,6 +9420,17 @@ export default function City() {
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
                   prev.key === show.key && prev.picked === show.picked &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
+                  ? prev
+                  : show,
+              );
+            }
+            {
+              const ou = opera.ui();
+              operaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (ou.canSit || ou.seated);
+              const show = ou.inside ? ou : null;
+              setOperaUi((prev) =>
+                prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
+                  prev.applause === show.applause && prev.needsTap === show.needsTap && Math.floor(prev.at) === Math.floor(show.at))
                   ? prev
                   : show,
               );
@@ -10116,7 +10253,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || gallery.contains(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10175,7 +10312,7 @@ export default function City() {
             : null;
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
-          const shot = devS ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10536,6 +10673,7 @@ export default function City() {
       folk.dispose();
       folkRef.current = null;
       wetStreets.dispose();
+      offSkyGuard();
       citySky.dispose();
       landmarksRef.current = null;
       quests.dispose();
@@ -10562,6 +10700,9 @@ export default function City() {
       cinemaPickRef.current = null;
       cinemaCanSitRef.current = false;
       cinema.dispose();
+      operaSeatRef.current = null;
+      operaCanSitRef.current = false;
+      opera.dispose();
       gallerySpawnRef.current = null;
       gallery.dispose();
       race.dispose();
@@ -10622,6 +10763,8 @@ export default function City() {
       shopsRef.current?.dispose();
       shopsRef.current = null;
       shopBuyRef.current = null;
+      royaleRef.current?.dispose();
+      royaleRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", onTypeEgg);
@@ -10728,6 +10871,7 @@ export default function City() {
       else if (spawn === "club") clubSpawnRef.current?.();
       else if (spawn === "concert") concertSpawnRef.current?.();
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
+      else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
@@ -11325,6 +11469,21 @@ export default function City() {
               data-testid="can-die-toggle"
             >
               {canDie ? "💀 Can die: on" : "😇 Can die: off"}
+            </button>
+            <button
+              onClick={(e) => {
+                const r = royaleRef.current;
+                if (!r) return;
+                setRoyaleCardHidden(false);
+                if (royaleHud && royaleHud.phase !== "off" && royaleHud.phase !== "done" && royaleHud.phase !== "out") r.leave();
+                else r.join();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${royaleHud && royaleHud.phase !== "off" ? "text-violet-300" : ""} ${deskMoreCls}`}
+              title="Vibe Royale: drop into the city with everybody online (bots fill in), loot crates, stay in the zone, be the last one standing"
+              data-testid="royale-toggle"
+            >
+              {royaleHud && royaleHud.phase === "lobby" ? "🪂 Leave lobby" : royaleHud && (royaleHud.phase === "fight" || royaleHud.phase === "drop") ? "🪂 Quit match" : "🪂 Battle Royale"}
             </button>
             {/* GOD MODE — summon weather. Opens a little palette rather
                 than cycling, so you can go straight to the storm. */}
@@ -11988,6 +12147,17 @@ export default function City() {
       )}
 
       <ArcadeModal open={arcadeOpen} onClose={() => setArcadeOpen(false)} />
+      {gameWallOpen && (
+        <GameWallPanel
+          games={gameWallList()}
+          onClose={() => setGameWallOpen(false)}
+          onPick={(g) => {
+            setGameWallOpen(false);
+            cabinetOpenRef.current = true;
+            setCabinetGame({ key: g.key, title: g.name, emoji: g.emoji, route: g.route, accent: g.accent });
+          }}
+        />
+      )}
       <ArcadeCabinet game={cabinetGame} onClose={closeCabinet} board={arcadeBoard} onBoardChanged={refreshArcadeBoard} />
       {inArcadeHall && !cabinetGame && !prizeOpen && (
         <div
@@ -12465,7 +12635,7 @@ export default function City() {
       )}
 
       {/* THE GETAWAY: bounty chip while the kart is loose — dismissible. */}
-      {entered && heistChaseOn && !heistChipDismissed && !gameHud && !onPowderPeak && !rebelHud?.active && (
+      {entered && heistChaseOn && !heistChipDismissed && !gameHud && !onPowderPeak && !rebelHud?.active && (!royaleHud || royaleHud.phase === "off") && (
         <div className="fixed top-28 md:top-[9.5rem] left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full pl-4 pr-1.5 py-1.5 text-xs border border-rose-400/40 shadow-[0_0_24px_rgba(244,63,94,0.35)] flex items-center gap-2 animate-fade-in">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-70 animate-ping" />
@@ -12507,6 +12677,23 @@ export default function City() {
           </span>
           <span className="tabular-nums text-foreground/80 w-6 text-right">{mayhemHud.hp}</span>
         </div>
+      )}
+      {entered && royaleHud && (
+        <RoyaleHud
+          hud={royaleHud}
+          half={(GRID * (BLOCK + STREET)) / 2}
+          isTouch={isTouch}
+          cardHidden={royaleCardHidden}
+          onJoin={() => {
+            setRoyaleCardHidden(false);
+            royaleRef.current?.join();
+          }}
+          onLeave={() => royaleRef.current?.leave()}
+          onClose={() => {
+            if (royaleHud.phase === "out") setRoyaleCardHidden(true);
+            else royaleRef.current?.leave();
+          }}
+        />
       )}
       {/* Wiped out in "Can die" mode. */}
       {entered && downFx > 0 && (
@@ -13168,6 +13355,40 @@ export default function City() {
               </div>
             </div>
           )}
+          {operaUi && (
+            <div className="flex flex-col items-center gap-2">
+              <div
+                data-opera-now
+                className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-rose-200/50 backdrop-blur-md shadow-[0_0_24px_rgba(255,200,180,0.3)]"
+                style={{ background: "rgba(40,18,14,0.6)" }}
+              >
+                <div className="text-[10px] uppercase tracking-[0.2em] text-rose-100/90">
+                  🎻 Vibe Opera House · {operaUi.applause ? "Next up" : "Now playing"}
+                </div>
+                <div className="text-sm font-semibold">
+                  {operaUi.applause ? operaUi.next : operaUi.title}
+                  <span className="font-normal text-white/70"> · {operaUi.applause ? operaUi.nextComposer : operaUi.composer}</span>
+                </div>
+                <div className="text-[11px] text-white/70 tabular-nums">
+                  {operaUi.applause
+                    ? `👏 Starts in ${Math.ceil(operaUi.at)}s`
+                    : `${Math.floor(operaUi.at / 60)}:${String(Math.floor(operaUi.at) % 60).padStart(2, "0")} / ${Math.floor(operaUi.length / 60)}:${String(Math.floor(operaUi.length) % 60).padStart(2, "0")}`}
+                </div>
+              </div>
+              {(operaUi.canSit || operaUi.seated) && (
+                <button
+                  onClick={(e) => {
+                    operaSeatRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-rose-200/70 backdrop-blur-md hover:bg-white/10"
+                  style={{ background: "rgba(40,18,14,0.55)" }}
+                >
+                  {operaUi.seated ? "🚶 Stand up" : "💺 Take a seat"}{isTouch ? "" : " (E)"}
+                </button>
+              )}
+            </div>
+          )}
           {concertNow && (
             <ConcertHud
               now={concertNow}
@@ -13177,7 +13398,7 @@ export default function City() {
               onExternal={(on) => concertExternalRef.current?.(on)}
             />
           )}
-          {arcadeStation && !cabinetGame && !prizeOpen && (
+          {arcadeStation && !cabinetGame && !prizeOpen && !gameWallOpen && (
             <button
               onClick={(e) => {
                 openCabinet(arcadeStation);
@@ -13186,7 +13407,7 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 backdrop-blur-md transition-colors hover:bg-white/10"
               style={{ borderColor: arcadeStation.accent, boxShadow: `0 0 24px ${arcadeStation.accent}88`, background: "rgba(10,6,24,0.55)" }}
             >
-              {arcadeStation.emoji} {arcadeStation.kind === "prizes" ? `Prize Counter, ${ticketCount} tickets` : `Play ${arcadeStation.title}`}{isTouch ? "" : " (E)"}
+              {arcadeStation.emoji} {arcadeStation.kind === "prizes" ? `Prize Counter, ${ticketCount} tickets` : arcadeStation.kind === "games" ? "Every game in the Vibe Verse" : `Play ${arcadeStation.title}`}{isTouch ? "" : " (E)"}
             </button>
           )}
           {nearArcade && !arcadeOpen && (

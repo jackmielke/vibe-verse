@@ -15,33 +15,37 @@ export interface Artwork {
   key: string;
   src: string;
   title: string;
-  /** Who made it, or what made it. */
+  /**
+   * Who made it, and with what: the plaque and the closer look both show
+   * it. Give credit where it is due (Jack and Kai each built different
+   * things), and leave it general when nobody is sure.
+   */
   by: string;
   /** One line for the plaque and the closer look. */
   note?: string;
 }
 
 export const ART: Artwork[] = [
-  // The Penguin Legion, from Jack.
-  { key: "penguin-legion-clash", src: "/gallery/penguin-legion-clash.jpg", title: "The Penguin Legion: Clash", by: "Jack, with AI", note: "Red shields meet round ones in the dust." },
-  { key: "penguin-legion-charge", src: "/gallery/penguin-legion-charge.jpg", title: "The Penguin Legion: Charge", by: "Jack, with AI", note: "Spears up, nobody blinks." },
-  { key: "penguin-legion-skirmish", src: "/gallery/penguin-legion-skirmish.jpg", title: "The Penguin Legion: Skirmish", by: "Jack, with AI", note: "Banners high on both sides." },
-  { key: "penguin-legion-scouts", src: "/gallery/penguin-legion-scouts.jpg", title: "The Penguin Legion: Scouts", by: "Jack, with AI", note: "The first contact, before the rest arrive." },
-  { key: "penguin-legion-guard", src: "/gallery/penguin-legion-guard.jpg", title: "The Penguin Legion: Honour Guard", by: "Jack, with AI", note: "Three of the red cohort, standing to attention." },
+  // The Penguin Legion, by Kai Mielke with ChatGPT.
+  { key: "penguin-legion-clash", src: "/gallery/penguin-legion-clash.jpg", title: "The Penguin Legion: Clash", by: "Kai Mielke, with ChatGPT", note: "Red shields meet round ones in the dust." },
+  { key: "penguin-legion-charge", src: "/gallery/penguin-legion-charge.jpg", title: "The Penguin Legion: Charge", by: "Kai Mielke, with ChatGPT", note: "Spears up, nobody blinks." },
+  { key: "penguin-legion-skirmish", src: "/gallery/penguin-legion-skirmish.jpg", title: "The Penguin Legion: Skirmish", by: "Kai Mielke, with ChatGPT", note: "Banners high on both sides." },
+  { key: "penguin-legion-scouts", src: "/gallery/penguin-legion-scouts.jpg", title: "The Penguin Legion: Scouts", by: "Kai Mielke, with ChatGPT", note: "The first contact, before the rest arrive." },
+  { key: "penguin-legion-guard", src: "/gallery/penguin-legion-guard.jpg", title: "The Penguin Legion: Honour Guard", by: "Kai Mielke, with ChatGPT", note: "Three of the red cohort, standing to attention." },
   // The Vibe Verse itself: every world in these frames was built by AI.
-  { key: "sunset-over-vibe-city", src: "/gallery/sunset-over-vibe-city.jpg", title: "Sunset over Vibe City", by: "The Vibe Verse, built with AI", note: "The floating rock, from the plaza." },
-  { key: "vibe-gate-at-dusk", src: "/gallery/vibe-gate-at-dusk.jpg", title: "Vibe Gate at Dusk", by: "The Vibe Verse, built with AI", note: "The bridge to The Rock as the sun goes." },
-  { key: "wet-night-street", src: "/gallery/wet-night-street.jpg", title: "Wet Night Street", by: "The Vibe Verse, built with AI", note: "Neon on rain, a few blocks from here." },
-  { key: "vibe-city-from-above", src: "/gallery/vibe-city-from-above.jpg", title: "Vibe City from Above", by: "The Vibe Verse, built with AI", note: "The whole island city in one look." },
-  { key: "cape-vibe", src: "/gallery/cape-vibe.jpg", title: "Cape Vibe", by: "The Vibe Verse, built with AI", note: "Big Steel on its pad off Vibe Island." },
-  { key: "big-steel-liftoff", src: "/gallery/big-steel-liftoff.jpg", title: "Big Steel, Liftoff", by: "The Vibe Verse, built with AI", note: "Clear of the tower, on its way to Mars." },
-  { key: "the-beyond", src: "/gallery/the-beyond.jpg", title: "The Beyond", by: "The Vibe Verse, built with AI", note: "Where the Monolith takes you." },
-  { key: "the-warp", src: "/gallery/the-warp.jpg", title: "The Warp", by: "The Vibe Verse, built with AI", note: "The trip in between." },
-  { key: "monolith-in-thalassa", src: "/gallery/monolith-in-thalassa.jpg", title: "Monolith in Thalassa", by: "The Vibe Verse, built with AI", note: "A black slab among the cypresses." },
-  { key: "the-marina", src: "/gallery/the-marina.jpg", title: "The Marina", by: "The Vibe Verse, built with AI", note: "Sailboats and a long pier." },
-  { key: "prism-skyway", src: "/gallery/prism-skyway.jpg", title: "Prism Skyway", by: "The Vibe Verse, built with AI", note: "The rainbow road off Vibe Summit." },
-  { key: "aurora-run", src: "/gallery/aurora-run.jpg", title: "Aurora Run", by: "The Vibe Verse, built with AI", note: "Cannon Chase, under the northern lights." },
-  { key: "thalassa", src: "/gallery/thalassa.jpg", title: "Thalassa", by: "The Vibe Verse, built with AI", note: "An island town on a warm sea." },
+  { key: "sunset-over-vibe-city", src: "/gallery/sunset-over-vibe-city.jpg", title: "Sunset over Vibe City", by: "From the Vibe Verse, built with AI", note: "The floating rock, from the plaza." },
+  { key: "vibe-gate-at-dusk", src: "/gallery/vibe-gate-at-dusk.jpg", title: "Vibe Gate at Dusk", by: "From the Vibe Verse, built with AI", note: "The bridge to The Rock as the sun goes." },
+  { key: "wet-night-street", src: "/gallery/wet-night-street.jpg", title: "Wet Night Street", by: "From the Vibe Verse, built with AI", note: "Neon on rain, a few blocks from here." },
+  { key: "vibe-city-from-above", src: "/gallery/vibe-city-from-above.jpg", title: "Vibe City from Above", by: "From the Vibe Verse, built with AI", note: "The whole island city in one look." },
+  { key: "cape-vibe", src: "/gallery/cape-vibe.jpg", title: "Cape Vibe", by: "From the Vibe Verse, built with AI", note: "Big Steel on its pad off Vibe Island." },
+  { key: "big-steel-liftoff", src: "/gallery/big-steel-liftoff.jpg", title: "Big Steel, Liftoff", by: "From the Vibe Verse, built with AI", note: "Clear of the tower, on its way to Mars." },
+  { key: "the-beyond", src: "/gallery/the-beyond.jpg", title: "The Beyond", by: "From the Vibe Verse, built with AI", note: "Where the Monolith takes you." },
+  { key: "the-warp", src: "/gallery/the-warp.jpg", title: "The Warp", by: "From the Vibe Verse, built with AI", note: "The trip in between." },
+  { key: "monolith-in-thalassa", src: "/gallery/monolith-in-thalassa.jpg", title: "Monolith in Thalassa", by: "From the Vibe Verse, built with AI", note: "A black slab among the cypresses." },
+  { key: "the-marina", src: "/gallery/the-marina.jpg", title: "The Marina", by: "From the Vibe Verse, built with AI", note: "Sailboats and a long pier." },
+  { key: "prism-skyway", src: "/gallery/prism-skyway.jpg", title: "Prism Skyway", by: "From the Vibe Verse, built with AI", note: "The rainbow road off Vibe Summit." },
+  { key: "aurora-run", src: "/gallery/aurora-run.jpg", title: "Aurora Run", by: "From the Vibe Verse, built with AI", note: "Cannon Chase, under the northern lights." },
+  { key: "thalassa", src: "/gallery/thalassa.jpg", title: "Thalassa", by: "From the Vibe Verse, built with AI", note: "An island town on a warm sea." },
 ];
 
 /**

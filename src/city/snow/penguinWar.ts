@@ -13,7 +13,7 @@
  * and one snowball pool, so a twenty-penguin brawl is a handful of draw
  * calls.
  *
- * Sides 3 and 4 are the two armies from Jack's Penguin Legion paintings in
+ * Sides 3 and 4 are the two armies from Kai Mielke's Penguin Legion paintings in
  * the Vibe Gallery: the Red Legion (sword, tall red shield) and the Brown
  * Militia (spear, round shield), drawn by ./army.ts. They do not throw:
  * they march up and fight hand to hand, and they fight everybody, the

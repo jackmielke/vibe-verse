@@ -97,7 +97,9 @@ export function ArcadeCabinet({
     const watch = window.setInterval(() => {
       try {
         const path = frameRef.current?.contentWindow?.location.pathname;
-        if (path && path !== "blank" && path !== game.route && !path.startsWith(game.route + "/")) close();
+        // A route can carry a query (/drop-zero?mode=classic): compare the path only.
+        const own = game.route.split("?")[0];
+        if (path && path !== "blank" && path !== own && !path.startsWith(own + "/")) close();
       } catch {
         /* cross-origin: leave it be */
       }
@@ -134,7 +136,8 @@ export function ArcadeCabinet({
   }, [game, close]);
 
   if (!game) return null;
-  const src = `${game.route}?embed=1&from=arcade`;
+  const [routePath, routeQuery] = game.route.split("?");
+  const src = `${routePath}?${routeQuery ? `${routeQuery}&` : ""}embed=1&from=arcade`;
   const g = arcadeGame(game.key);
   const canSign = !!result && (result.rank !== null || result.today) && !result.signed;
   const sign = async () => {
