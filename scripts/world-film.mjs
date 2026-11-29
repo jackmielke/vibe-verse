@@ -33,7 +33,10 @@ import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { PLANS, DEFAULTS } from "./film/plans.mjs";
+// FILM_PLANS=scripts/film/trailer.mjs swaps in another plan book (the trailer's shot list).
+const { PLANS, DEFAULTS } = await import(
+  process.env.FILM_PLANS ? new URL(`file://${resolve(process.env.FILM_PLANS)}`).href : "./film/plans.mjs"
+);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -114,6 +117,8 @@ async function film(key) {
   // `--big` films at 960x540 for picking card art from the kept frames
   // (use with --keep and --out so the card clip is not replaced).
   if (args.includes("--big") && !plan.crop) Object.assign(plan, { viewport: [960, 540], width: 960, outWidth: 960 });
+  // `--hd` films at 1280x720 for trailers; a plan's own `hd: false` opts out.
+  if (args.includes("--hd") && !plan.crop && plan.hd !== false) Object.assign(plan, { viewport: [1280, 720], width: 1280, outWidth: 1280, crf: 18 });
   const scratch = join(tmpdir(), `world-film-${key}`);
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });

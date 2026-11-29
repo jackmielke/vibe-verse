@@ -4788,6 +4788,15 @@ export default function City() {
      * the avatar's back at nine metres instead of the view that was asked for.
      */
     let camSnap = false;
+    /**
+     * Dev-only cinematic camera for filming (`scripts/film/`): a function of
+     * seconds on the page clock that returns where the camera is and what it
+     * looks at. Null for visitors; the hook that sets it is behind DEV.
+     */
+    let devShot: null | ((t: number) => { eye: number[]; look: number[]; fov?: number; fog?: number; player?: boolean }) = null;
+    const devEye = new THREE.Vector3();
+    let devNear = 0;
+    const devLook = new THREE.Vector3();
 
     /**
      * Dev-only: pose the orbit camera from a script.
@@ -4825,6 +4834,10 @@ export default function City() {
        * anchors in `cardboardIsland.ts` are all local offsets, so this takes
        * the same numbers you would read there.
        */
+      (window as unknown as Record<string, unknown>).__cityShot = (f: typeof devShot) => {
+        arrivalStart = 0;
+        devShot = typeof f === "function" ? f : null;
+      };
       (window as unknown as Record<string, unknown>).__cityGoto = (
         x: number,
         z: number,
@@ -9792,13 +9805,19 @@ export default function City() {
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
-          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const dev = devShot ? devShot(now * 0.001) : null;
+          const devS = dev
+            ? { eye: devEye.fromArray(dev.eye), look: devLook.fromArray(dev.look), fov: dev.fov ?? 50, label: "", fade: 0 }
+            : null;
+          if (dev) flyActive = true;
+          devNear = dev ? (dev.fog ?? 0.5) : 0;
+          const shot = devS ?? golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
             camera.lookAt(shot.look);
             // On the green you can see yourself holding the putter.
-            if (!golfShot) modelHolder.visible = false;
+            if (!golfShot && !dev?.player) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -9887,7 +9906,7 @@ export default function City() {
          * tight behind them. `polygonOffset` on the pavement in district.ts is
          * the other half, and that one is resolution-independent.
          */
-        const wantNear = flyActive ? 4 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
+        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
         if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
           camera.near = wantNear;
           camera.updateProjectionMatrix();
