@@ -28,9 +28,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
-import { HALLS, LIBRARY, PROGRAMMES, LIBRARIES, floorOf, reelAt, showingAt, type Film, type Floor, type Showing } from "./films";
+import { HALLS, LIBRARY, PROGRAMMES, LIBRARIES, floorOf, playlistAt, reelAt, showingAt, type Film, type Floor, type Showing } from "./films";
 
-export { FILMS, LIBRARY, LIBRARIES, PROGRAMMES, SHELVES, HALLS, KAI, floorOf, type Film, type Floor, type Shelf } from "./films";
+export { FILMS, LIBRARY, LIBRARIES, PROGRAMMES, SHELVES, HALLS, KAI, SAGA, floorOf, type Film, type Floor, type Shelf } from "./films";
 
 /** Cell (8,8) of the 9×9 district: world (160, 160). */
 export const CINEMA_AT: [number, number] = [160, 160];
@@ -1238,9 +1238,21 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   }
 
   // ---- The projector -------------------------------------------------------
+  // Two decks: the one on screen, and a spare that threads the next part of a
+  // marathon before it is due, so one part runs into the next with no gap.
+  // `video`, `videoTex` and `loadedSrc` always describe the deck on screen.
+  interface Deck { el: HTMLVideoElement; tex: THREE.VideoTexture | null; src: string; startAt: number }
+  const decks: Deck[] = [];
+  let cur = 0;
   let video: HTMLVideoElement | null = null;
   let videoTex: THREE.VideoTexture | null = null;
   let loadedSrc = "";
+  const syncDeck = () => {
+    const d = decks[cur];
+    video = d?.el ?? null;
+    videoTex = d?.tex ?? null;
+    loadedSrc = d?.src ?? "";
+  };
   let needsTap = false;
   let mutedNow = false;
   const posterImgs = new Map<string, HTMLImageElement>();
@@ -1267,26 +1279,54 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     }
   };
   const credit = (f: Film) => (f.by ? `A film by ${f.by}` : "");
-  const thread = (src: string) => {
-    if (!video) {
-      video = document.createElement("video");
-      video.playsInline = true;
-      video.setAttribute("playsinline", "");
-      video.preload = "auto";
-      video.crossOrigin = "anonymous";
-      video.addEventListener("loadeddata", () => {
-        if (!video) return;
-        if (!videoTex) {
-          videoTex = tex(new THREE.VideoTexture(video));
-          videoTex.colorSpace = THREE.SRGBColorSpace;
-        }
-      });
-    }
-    if (loadedSrc !== src) {
-      loadedSrc = src;
-      video.src = src;
-      video.load();
-    }
+  const makeDeck = (): Deck => {
+    const el = document.createElement("video");
+    el.playsInline = true;
+    el.setAttribute("playsinline", "");
+    el.preload = "auto";
+    el.crossOrigin = "anonymous";
+    const d: Deck = { el, tex: null, src: "", startAt: 0 };
+    el.addEventListener("loadedmetadata", () => {
+      if (d.startAt > 0) {
+        try { el.currentTime = d.startAt; } catch { /* not seekable yet */ }
+      }
+    });
+    el.addEventListener("loadeddata", () => {
+      if (!d.tex) {
+        d.tex = tex(new THREE.VideoTexture(el));
+        d.tex.colorSpace = THREE.SRGBColorSpace;
+      }
+      syncDeck();
+    });
+    return d;
+  };
+  const loadDeck = (d: Deck, src: string, at: number) => {
+    d.src = src;
+    d.startAt = at;
+    d.el.src = src;
+    d.el.load();
+  };
+  /** Put `src` on screen: from the spare deck if it is already threaded there. */
+  const thread = (src: string, at = 0) => {
+    if (!decks.length) decks.push(makeDeck(), makeDeck());
+    const a = decks[cur];
+    if (a.src === src) return;
+    const b = decks[1 - cur];
+    if (b.src === src) {
+      a.el.pause();
+      cur = 1 - cur;
+    } else loadDeck(a, src, at);
+    syncDeck();
+  };
+  /** Thread `src` on the spare deck, silent and paused, ready at `at`. */
+  const preload = (src: string, at: number) => {
+    if (!decks.length || !src) return;
+    if (decks[cur].src === src) return;
+    const b = decks[1 - cur];
+    if (b.src === src) return;
+    b.el.muted = true;
+    b.el.pause();
+    loadDeck(b, src, at);
   };
   const tryPlay = () => {
     const v = video;
@@ -1399,7 +1439,10 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
         inAuditorium: inAud,
         seated,
         canSit: inAud && !seated,
-        title: showing.film.title,
+        title: (() => {
+          const m = !showing.intermission ? playlistAt(showing.film, showing.at) : null;
+          return m ? `${showing.film.title} · now ${m.part.title.replace(/^The Six-Flag War,?\s*/, "")}` : showing.film.title;
+        })(),
         blurb: showing.film.blurb,
         at: showing.at,
         runtime: showing.film.runtime,
@@ -1457,13 +1500,22 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
         const active = inside && f === floor;
         // A reel plays one world's loop at a time, after a title card.
         const moment = showing.intermission ? null : reelAt(showing.film, showing.at);
-        const filmSrc = moment ? moment.src : showing.film.src;
-        const filmAt = moment ? moment.at : showing.at;
-        const nextSrc = showing.next.reel ? (reelAt(showing.next, 0)?.src ?? showing.next.src) : showing.next.src;
+        // A marathon plays its parts back to back; a part may start partway
+        // into a file it shares with the part before it.
+        const part = showing.intermission ? null : playlistAt(showing.film, showing.at);
+        const piece = part ? part.part : showing.film;
+        const filmSrc = moment ? moment.src : piece.src;
+        const filmAt = moment ? moment.at : part ? part.fileAt : (piece.offset ?? 0) + showing.at;
+        const startOf = (x: Film) => (x.reel ? reelAt(x, 0)?.src ?? x.src : x.playlist ? x.playlist[0].src : x.src);
+        const nextFilm = showing.next.playlist ? showing.next.playlist[0] : showing.next;
+        const nextSrc = startOf(showing.next);
         // The projector serves the screen on your floor; outside, Screen 1.
         if (dist < WAKE_DIST && (active || (!inside && f === 1))) {
           // Thread the next film during the intermission so it starts on time.
-          thread(showing.intermission ? nextSrc : filmSrc);
+          thread(showing.intermission ? nextSrc : filmSrc, showing.intermission ? (nextFilm.offset ?? 0) : filmAt);
+          // Near the end of a marathon's part, thread the next part on the spare deck.
+          const after = part ? showing.film.playlist![part.index + 1] : undefined;
+          if (active && part && after && part.part.runtime - part.at < 20) preload(after.src, after.offset ?? 0);
         }
         const v = active ? video : null;
         if (v) v.loop = !!moment;
@@ -1482,7 +1534,8 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
           if (v && !v.paused) v.pause();
         } else if (!rolling) {
           posterImg(showing.film);
-          showCard(hall, "NOW SHOWING", showing.film.title, active ? "Threading the projector..." : showing.film.blurb, credit(showing.film), posterImgs.get(showing.film.key) ?? null);
+          posterImg(piece);
+          showCard(hall, "NOW SHOWING", piece.title, active ? "Threading the projector..." : piece.blurb, credit(piece), posterImgs.get(piece.key) ?? null);
         }
 
         if (v && !showing.intermission && !moment?.card && loadedSrc === filmSrc) {
@@ -1496,8 +1549,8 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
                 try { v.currentTime = want; } catch { /* not seekable yet */ }
               }
             }
-          } else if (v.readyState >= 1 && Math.abs(v.currentTime - showing.at) > 1.5) {
-            try { v.currentTime = showing.at; } catch { /* not seekable yet */ }
+          } else if (v.readyState >= 1 && Math.abs(v.currentTime - filmAt) > 1.5) {
+            try { v.currentTime = filmAt; } catch { /* not seekable yet */ }
           }
           if (!needsTap) v.muted = muted;
           v.volume = inAud ? 1 : 0.3;
@@ -1543,12 +1596,13 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
       }
     },
     dispose() {
-      if (video) {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-        video = null;
+      for (const d of decks) {
+        d.el.pause();
+        d.el.removeAttribute("src");
+        d.el.load();
       }
+      decks.length = 0;
+      video = null;
       for (const r of regulars) {
         group.remove(r.avatar.group);
         r.avatar.dispose();

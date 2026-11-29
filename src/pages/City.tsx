@@ -122,6 +122,7 @@ import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@
 import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
+import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
 import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
@@ -2069,7 +2070,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, RETRO_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2265,6 +2266,10 @@ export default function City() {
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
+    // The Vibe Physics Center, a courtyard of physicists to learn from (7,6).
+    const physics = buildPhysicsCenter();
+    scene.add(physics.group);
+    district.boxes.push(...physics.boxes);
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -3401,6 +3406,7 @@ export default function City() {
       reg("vvs-daybreak", "VVS Daybreak (the Vibe Angels' carrier)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
+      reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -5520,13 +5526,6 @@ export default function City() {
           camYaw = yaw;
         },
         where: () => player.position.toArray(),
-        probe: (o: number[], d: number[]) => {
-          const rc = new THREE.Raycaster(new THREE.Vector3(o[0], o[1], o[2]), new THREE.Vector3(d[0], d[1], d[2]).normalize());
-          const g = scene.getObjectByName("vibe-cinema")!; return rc.intersectObjects(g.children.filter((c) => c.type !== "Sprite" && c.type !== "Group"), false).slice(0, 4).map((h) => {
-            const m = (h.object as THREE.Mesh).material as THREE.MeshStandardMaterial;
-            return { d: +h.distance.toFixed(2), name: h.object.name, type: h.object.type, color: m?.color?.getHexString?.(), parent: h.object.parent?.name, pos: h.object.position.toArray().map((v) => +v.toFixed(2)) };
-          });
-        },
       };
       (window as unknown as Record<string, unknown>).__cityArcade = {
         stations: () => arcade.stations.map((s) => ({ key: s.key, route: s.route, at: s.at.toArray() })),
@@ -9065,6 +9064,7 @@ export default function City() {
           christmas: holidayRef.current.holiday === "christmas",
         });
         gallery.update(dt, player.position);
+        physics.update(dt, player.position);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -10792,6 +10792,7 @@ export default function City() {
       opera.dispose();
       gallerySpawnRef.current = null;
       gallery.dispose();
+      physics.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;

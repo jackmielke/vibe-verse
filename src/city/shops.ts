@@ -21,6 +21,7 @@ export type ShopEffect =
   | { kind: "speed"; secs: number }
   | { kind: "jump"; secs: number }
   | { kind: "balloon"; color: number }
+  | { kind: "popcorn"; secs: number; boost?: "speed" | "jump" }
   | { kind: "egg"; faction: number; count?: number };
 
 export interface ShopItem {
@@ -45,6 +46,9 @@ export interface ShopDef {
 
 const SPEED = (secs = 30): ShopEffect => ({ kind: "speed", secs });
 const JUMP = (secs = 30): ShopEffect => ({ kind: "jump", secs });
+
+/** The Vibe Cinema's concession stand, in front of its counter (see city/cinema). */
+export const CINEMA_CONCESSIONS_AT = { x: 150.5, z: 149.9 };
 
 /** Where the Penguin Shop stands: the paved forecourt west of the Vibe Cinema. */
 export const PENGUIN_SHOP_AT = { x: 141, z: 176 };
@@ -91,6 +95,20 @@ export function shopDefs(o: { marinaZ: number; crepeAt: THREE.Vector3; ferryBoot
       ],
     },
     {
+      id: "concessions",
+      name: "Vibe Cinema Concessions",
+      emoji: "🍿",
+      hello: "Popcorn's hot, the butter's real and the film's about to start.",
+      at: new THREE.Vector3(CINEMA_CONCESSIONS_AT.x, 0, CINEMA_CONCESSIONS_AT.z),
+      reach: 2.6,
+      items: [
+        { id: "popcorn", name: "Buttered Popcorn", emoji: "🍿", price: 5, blurb: "A striped bucket of the good stuff to carry into the film. Lasts about ten minutes of munching.", effect: { kind: "popcorn", secs: 600 } },
+        { id: "popcorn-big", name: "Jumbo Popcorn", emoji: "🍿", price: 9, blurb: "The bucket that lasts the whole Six-Flag War marathon, about forty minutes.", effect: { kind: "popcorn", secs: 2400 } },
+        { id: "cinema-soda", name: "Fizzy Soda", emoji: "🥤", price: 4, blurb: "So many bubbles you bounce: jump higher for 30 seconds.", effect: JUMP() },
+        { id: "cinema-candy", name: "Sour Candy", emoji: "🍬", price: 4, blurb: "Pucker up and run faster for 30 seconds.", effect: SPEED() },
+      ],
+    },
+    {
       id: "penguins",
       name: "Penguin Shop",
       emoji: "🐧",
@@ -120,6 +138,8 @@ export interface MiniShops {
   use(item: ShopItem): void;
   speedMul(): number;
   jumpMul(): number;
+  /** Seconds of popcorn left in your bucket (0: no bucket). */
+  popcorn(): number;
   /** Seconds left on each boost, for the HUD. */
   boosts(): { speed: number; jump: number };
   update(dt: number, me: THREE.Vector3, yaw: number): void;
@@ -228,7 +248,7 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
   })();
   const tagMat = keep(new THREE.SpriteMaterial({ map: tagTex, depthWrite: false }));
   // Over the Penguin Shop the tag floats above the roof penguin, clear of the sign.
-  const tagY = (s: ShopDef) => s.at.y + (s.id === "penguins" ? 6.7 : 3.4);
+  const tagY = (s: ShopDef) => s.at.y + (s.id === "penguins" ? 6.7 : s.id === "concessions" ? 2.9 : 3.4);
   const tags = o.shops.map((s) => {
     const t = new THREE.Sprite(tagMat);
     t.scale.setScalar(0.9);
@@ -259,6 +279,36 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
     balloons.push({ mesh, line, ph: Math.random() * 6, p: new THREE.Vector3(NaN, 0, 0) });
   };
 
+  // ---- Popcorn: a striped bucket you carry in your left hand until it is gone.
+  const popcorn = (() => {
+    const g = new THREE.Group();
+    const stripes = document.createElement("canvas");
+    stripes.width = 128;
+    stripes.height = 32;
+    const x = stripes.getContext("2d")!;
+    for (let i = 0; i < 8; i++) {
+      x.fillStyle = i % 2 ? "#ffffff" : "#d61f2c";
+      x.fillRect(i * 16, 0, 16, 32);
+    }
+    const st = keep(new THREE.CanvasTexture(stripes));
+    st.colorSpace = THREE.SRGBColorSpace;
+    const bucket = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.17, 0.12, 0.32, 16, 1, true)), keep(new THREE.MeshStandardMaterial({ map: st, roughness: 0.6, side: THREE.DoubleSide })));
+    g.add(bucket);
+    const corn = keep(new THREE.MeshStandardMaterial({ color: 0xffe08a, roughness: 0.9, emissive: 0x3a2a08 }));
+    const kernel = keep(new THREE.IcosahedronGeometry(0.06, 0));
+    for (let i = 0; i < 14; i++) {
+      const k = new THREE.Mesh(kernel, corn);
+      const a = (i / 14) * Math.PI * 2 * 2.3;
+      const r = (i % 3) * 0.055;
+      k.position.set(Math.cos(a) * r, 0.17 + (i % 4) * 0.03, Math.sin(a) * r);
+      g.add(k);
+    }
+    g.visible = false;
+    group.add(g);
+    return g;
+  })();
+  let popcornT = 0;
+
   let speedT = 0;
   let jumpT = 0;
   let t = 0;
@@ -277,7 +327,9 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
       if (e.kind === "speed") speedT = Math.max(speedT, 0) + e.secs;
       else if (e.kind === "jump") jumpT = Math.max(jumpT, 0) + e.secs;
       else if (e.kind === "balloon") addBalloon(e.color);
+      else if (e.kind === "popcorn") popcornT = Math.max(popcornT, 0) + e.secs;
     },
+    popcorn: () => Math.max(0, Math.ceil(popcornT)),
     speedMul: () => (speedT > 0 ? 1.4 : 1),
     jumpMul: () => (jumpT > 0 ? 1.45 : 1),
     boosts: () => ({ speed: Math.max(0, Math.ceil(speedT)), jump: Math.max(0, Math.ceil(jumpT)) }),
@@ -285,6 +337,15 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
       t += dt;
       speedT = Math.max(0, speedT - dt);
       jumpT = Math.max(0, jumpT - dt);
+      popcornT = Math.max(0, popcornT - dt);
+      // The bucket rides in your left hand and slowly empties.
+      popcorn.visible = popcornT > 0;
+      if (popcorn.visible) {
+        popcorn.position.set(me.x - Math.cos(yaw) * 0.42 + Math.sin(yaw) * 0.12, me.y + 0.95, me.z + Math.sin(yaw) * 0.42 + Math.cos(yaw) * 0.12);
+        popcorn.rotation.y = yaw;
+        const full = Math.min(1, popcornT / 120);
+        for (let i = 1; i < popcorn.children.length; i++) popcorn.children[i].visible = i <= Math.ceil(full * (popcorn.children.length - 1));
+      }
       tags.forEach((g, i) => {
         const s = o.shops[i];
         const d = Math.hypot(me.x - s.at.x, me.z - s.at.z);

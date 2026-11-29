@@ -56,6 +56,10 @@ export interface Film {
   shelf?: Shelf;
   /** Who made it, shown on the library card and the screen between films. */
   by?: string;
+  /** Seconds into `src` where this film starts (two parts sharing one file). */
+  offset?: number;
+  /** Set for a marathon: the films it plays back to back, with no breaks. */
+  playlist?: Film[];
 }
 
 /**
@@ -183,21 +187,45 @@ export const FILMS: Film[] = [
     key: "six-flag-war",
     shelf: "saga",
     by: KAI,
-    title: "The Six-Flag War, Parts 1 and 2",
-    blurb: "Another completely made-up history: two lumpy continents, six nations, one very long staring contest.",
+    title: "The Six-Flag War, Part 1",
+    blurb: "Another completely made-up history: two lumpy continents, six nations, three goats and one very long staring contest.",
     src: "/films/six-flag-war.mp4",
     poster: "/films/six-flag-war.jpg",
-    runtime: 181.1,
+    runtime: 112.2,
   },
   {
-    key: "six-flag-war-parts3-4",
+    // Parts 1 and 2 are one file; Part 2 starts at its title card.
+    key: "six-flag-war-part2",
     shelf: "saga",
     by: KAI,
-    title: "The Six-Flag War, Parts 3 and 4",
-    blurb: "The saga goes on: Part Three, The Bill, and Part Four.",
+    title: "The Six-Flag War, Part 2",
+    blurb: "Part Two: Afterwards. Not even a goat.",
+    src: "/films/six-flag-war.mp4",
+    offset: 112.2,
+    poster: "/films/six-flag-war-part2.jpg",
+    runtime: 68.9,
+  },
+  {
+    key: "six-flag-war-part3",
+    shelf: "saga",
+    by: KAI,
+    title: "The Six-Flag War, Part 3",
+    blurb: "Part Three: The Bill. Somebody has to pay for all those boats.",
     src: "/films/six-flag-war-parts3-4.mp4",
-    poster: "/films/six-flag-war-parts3-4.jpg",
-    runtime: 174.6,
+    poster: "/films/six-flag-war-part3.jpg",
+    runtime: 93.2,
+  },
+  {
+    // Parts 3 and 4 are one file; Part 4 starts at its title card.
+    key: "six-flag-war-part4",
+    shelf: "saga",
+    by: KAI,
+    title: "The Six-Flag War, Part 4",
+    blurb: "Part Four: a brand new island, six fleets, and the Treaty of Everyone.",
+    src: "/films/six-flag-war-parts3-4.mp4",
+    offset: 93.2,
+    poster: "/films/six-flag-war-part4.jpg",
+    runtime: 81.4,
   },
   {
     key: "six-flag-war-part5",
@@ -270,6 +298,42 @@ export const FILMS: Film[] = [
     runtime: 86.1,
   },
   {
+    key: "six-flag-war-part12",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 12",
+    blurb: "Part Twelve: The Goat Court.",
+    src: "/films/six-flag-war-part12.mp4",
+    poster: "/films/six-flag-war-part12.jpg",
+    runtime: 88.3,
+  },
+  {
+    key: "six-flag-war-part13",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 13",
+    blurb: "Part Thirteen: The Great Storm. Grey Sails pirates attack and all seven flags fight them off together.",
+    src: "/films/six-flag-war-part13.mp4",
+    poster: "/films/six-flag-war-part13.jpg",
+    runtime: 127.2,
+  },
+  {
+    key: "six-flag-war-part14",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 14",
+    blurb: "Part Fourteen: The Hero's Last Voyage, the end of Book One.",
+    src: "/films/six-flag-war-part14.mp4",
+    poster: "/films/six-flag-war-part14.jpg",
+    runtime: 124.5,
+  },
+  {
+    key: "six-flag-war-part15",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 15",
+    blurb: "Part Fifteen: Captain Pip, the start of Book Two.",
+    src: "/films/six-flag-war-part15.mp4",
+    poster: "/films/six-flag-war-part15.jpg",
+    runtime: 117.0,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
@@ -338,6 +402,63 @@ export const FILMS: Film[] = [
 ];
 
 /**
+ * The flag wars are Kai's, however they were added: any six- or four-flag
+ * entry is credited to him and shelved on Screen 1, so a new part dropped in
+ * above lands downstairs without anybody having to remember.
+ */
+const partOf = (key: string): number | null => {
+  if (key === "six-flag-war") return 1;
+  const m = /^six-flag-war-part(\d+)$/.exec(key);
+  return m ? Number(m[1]) : null;
+};
+for (const f of FILMS) {
+  if (/^(six|four)-flag-war/.test(f.key)) {
+    f.by ??= KAI;
+    if (f.shelf === "feature" || !f.shelf) f.shelf = f.key.startsWith("six") ? "saga" : "kai";
+  }
+}
+/** Every part of the Six-Flag War, in order. */
+export const SAGA_PARTS: Film[] = FILMS.filter((f) => partOf(f.key) !== null).sort((a, b) => partOf(a.key)! - partOf(b.key)!);
+
+/** The whole Six-Flag War as one film: every part back to back, no breaks. */
+export const SAGA: Film = {
+  key: "six-flag-war-saga",
+  shelf: "saga",
+  by: KAI,
+  title: `The Six-Flag War, Parts 1 to ${SAGA_PARTS.length}`,
+  blurb: `The whole saga so far, every part back to back with no breaks. About ${Math.round(SAGA_PARTS.reduce((t, f) => t + f.runtime, 0) / 60)} minutes: get the jumbo popcorn.`,
+  src: SAGA_PARTS[0]?.src ?? "",
+  poster: SAGA_PARTS[0]?.poster ?? "",
+  runtime: SAGA_PARTS.reduce((t, f) => t + f.runtime, 0),
+  playlist: SAGA_PARTS,
+};
+
+export interface PlaylistMoment {
+  part: Film;
+  index: number;
+  /** Seconds into the part. */
+  at: number;
+  /** Where that is in the part's file. */
+  fileAt: number;
+}
+
+/** Which part of a marathon is on at `at` seconds into it. Pure. */
+export function playlistAt(film: Film, at: number): PlaylistMoment | null {
+  const parts = film.playlist;
+  if (!parts || parts.length === 0) return null;
+  let t = Math.max(0, at);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (t < p.runtime || i === parts.length - 1) {
+      const a = Math.min(t, p.runtime);
+      return { part: p, index: i, at: a, fileAt: (p.offset ?? 0) + a };
+    }
+    t -= p.runtime;
+  }
+  return null;
+}
+
+/**
  * Shorts: every world with a filmed card loop, as a one-scene reel. They are
  * in the library to pick, not in the programme, which would take all night.
  */
@@ -352,15 +473,16 @@ export const SHORTS: Film[] = Object.keys(FILMED)
   .filter((f) => f.src);
 
 /** Everything there is to watch: the programme, then the shorts. */
-export const LIBRARY: Film[] = [...FILMS, ...SHORTS];
+export const LIBRARY: Film[] = [SAGA, ...FILMS, ...SHORTS];
 
 /**
- * Each floor's programme, in order. Downstairs opens with the flag wars in
- * order (Four-Flag first, then the Six-Flag saga part by part); upstairs runs
- * the rest of the programme as it stands above.
+ * Each floor's programme, in order. Downstairs runs the flag wars (the
+ * Six-Flag War as one marathon, no intermissions between parts); upstairs
+ * runs the rest of the programme as it stands above.
  */
 export const PROGRAMMES: Record<Floor, Film[]> = {
-  1: FILMS.filter((f) => floorOf(f) === 1),
+  // Downstairs: The Four-Flag War, then the whole Six-Flag War straight through.
+  1: [...FILMS.filter((f) => floorOf(f) === 1 && partOf(f.key) === null), SAGA],
   2: FILMS.filter((f) => floorOf(f) === 2),
 };
 export const LIBRARIES: Record<Floor, Film[]> = {

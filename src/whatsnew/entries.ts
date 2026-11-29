@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-cinema-two-floors",
+    date: "2026-11-29",
+    emoji: "🍿",
+    title: "The Vibe Cinema has two floors now",
+    body: "Downstairs is the Kai Mielke Theater, showing The Six-Flag War and everything else Kai made, including a marathon of the whole saga back to back with no breaks. Climb the grand staircase for the Grand Balcony and every other film, and grab popcorn, soda or candy at the concession stand.",
+    tag: "update",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-big-chill-episodes",
     date: "2026-11-29",
     emoji: "🎬",
