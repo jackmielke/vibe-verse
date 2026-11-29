@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-six-flag-saga",
+    date: "2026-11-29",
+    emoji: "🎬",
+    title: "The whole Six-Flag War at the Vibe Cinema",
+    body: "All six parts of The Six-Flag War are now showing at the Vibe Cinema on Vibe City's south-east corner, in order, right after The Four-Flag War. Pick any part from the film library to watch it from the start.",
+    tag: "update",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "city-vibe-gallery",
     date: "2026-11-29",
     emoji: "🖼️",
