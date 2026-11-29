@@ -110,6 +110,7 @@ import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
+import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
 import { fetchBoard, localBoard, type Board as ArcadeBoard } from "@/arcade/board";
@@ -443,6 +444,7 @@ const DIRECT_SPAWNS = new Set([
   "club",
   "concert",
   "cinema",
+  "opera",
   "moon",
   "mars",
   "tjs",
@@ -587,6 +589,7 @@ export default function City() {
   const clubSpawnRef = useRef<(() => void) | null>(null);
   const concertSpawnRef = useRef<(() => void) | null>(null);
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
+  const operaSpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
   // Mars minigame: hunt down all the gremlins. The 3D scene owns the
@@ -1121,6 +1124,10 @@ export default function City() {
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
   const cinemaPickRef = useRef<((key: string | null) => void) | null>(null);
   const [cinemaLibrary, setCinemaLibrary] = useState(false);
+  // The Vibe Opera House (src/city/opera): what the orchestra is playing, and the seat.
+  const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
+  const operaSeatRef = useRef<(() => void) | null>(null);
+  const operaCanSitRef = useRef(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2145,6 +2152,13 @@ export default function City() {
     cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
     cinemaUnmuteRef.current = () => cinema.unmute();
     cinemaPickRef.current = (key) => cinema.pick(key);
+    // The Vibe Opera House, out on the water off the south shore at the end
+    // of the avenue at x = -60.
+    const opera = buildOperaHouse({ lowDetail: smallScreen });
+    scene.add(opera.group);
+    district.boxes.push(...opera.boxes);
+    opera.setMuted(mutedRef.current);
+    operaSeatRef.current = () => opera.toggleSeat(player.position);
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -2234,7 +2248,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...opera.snowMaterials]);
 
     // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
     // See src/city/snow/snowPlay.ts. Built before collision exists, so the
@@ -3208,6 +3222,7 @@ export default function City() {
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
       reg("jerry", "Jerry the Mayor", "Cardboard Island", island.jerry, ["jerry", "mayor", "snail", "ben"]);
@@ -4747,6 +4762,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && operaCanSitRef.current) {
+        operaSeatRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && cinemaCanSitRef.current) {
         cinemaSeatRef.current?.();
         return;
@@ -5267,6 +5286,17 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityOpera = {
+        ui: () => opera.ui(),
+        sit: () => opera.toggleSeat(player.position),
+        spawn: () => operaSpawnRef.current?.(),
+        entrance: () => opera.entrance.toArray(),
+        goto: (x: number, y: number, z: number, yaw = Math.PI) => {
+          player.position.set(x, y, z);
+          vel.set(0, 0, 0);
+          camYaw = yaw;
+        },
       };
       (window as unknown as Record<string, unknown>).__cityCinema = {
         ui: () => cinema.ui(),
@@ -6831,6 +6861,13 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=opera: the back of the Concert Hall, facing the orchestra.
+    operaSpawnRef.current = () => {
+      player.position.copy(opera.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = Math.PI;
     };
     moonSpawnRef.current = () => {
       player.position.copy(moonWorld.spawn);
@@ -8606,6 +8643,11 @@ export default function City() {
         arcade.update(dt, now, player.position);
         concert.update(dt, player.position);
         cinema.update(dt, player.position, mutedRef.current);
+        opera.update(dt, player.position, {
+          muted: mutedRef.current || cinemaSeatedRef.current,
+          night: !isDayLook(citySky.get()),
+          christmas: holidayRef.current.holiday === "christmas",
+        });
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -8831,7 +8873,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position);
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position);
           weather.group.visible = !indoors;
           christmas.setIndoors(indoors);
         }
@@ -8969,6 +9011,17 @@ export default function City() {
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
                   prev.key === show.key && prev.picked === show.picked &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
+                  ? prev
+                  : show,
+              );
+            }
+            {
+              const ou = opera.ui();
+              operaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (ou.canSit || ou.seated);
+              const show = ou.inside ? ou : null;
+              setOperaUi((prev) =>
+                prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
+                  prev.applause === show.applause && prev.needsTap === show.needsTap && Math.floor(prev.at) === Math.floor(show.at))
                   ? prev
                   : show,
               );
@@ -9791,7 +9844,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -9849,7 +9902,7 @@ export default function City() {
             : null;
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
-          const shot = devS ?? golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10233,6 +10286,9 @@ export default function City() {
       cinemaPickRef.current = null;
       cinemaCanSitRef.current = false;
       cinema.dispose();
+      operaSeatRef.current = null;
+      operaCanSitRef.current = false;
+      opera.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;
@@ -10387,6 +10443,7 @@ export default function City() {
       else if (spawn === "club") clubSpawnRef.current?.();
       else if (spawn === "concert") concertSpawnRef.current?.();
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
+      else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");
@@ -12716,6 +12773,40 @@ export default function City() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {operaUi && (
+            <div className="flex flex-col items-center gap-2">
+              <div
+                data-opera-now
+                className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-rose-200/50 backdrop-blur-md shadow-[0_0_24px_rgba(255,200,180,0.3)]"
+                style={{ background: "rgba(40,18,14,0.6)" }}
+              >
+                <div className="text-[10px] uppercase tracking-[0.2em] text-rose-100/90">
+                  🎻 Vibe Opera House · {operaUi.applause ? "Next up" : "Now playing"}
+                </div>
+                <div className="text-sm font-semibold">
+                  {operaUi.applause ? operaUi.next : operaUi.title}
+                  <span className="font-normal text-white/70"> · {operaUi.applause ? operaUi.nextComposer : operaUi.composer}</span>
+                </div>
+                <div className="text-[11px] text-white/70 tabular-nums">
+                  {operaUi.applause
+                    ? `👏 Starts in ${Math.ceil(operaUi.at)}s`
+                    : `${Math.floor(operaUi.at / 60)}:${String(Math.floor(operaUi.at) % 60).padStart(2, "0")} / ${Math.floor(operaUi.length / 60)}:${String(Math.floor(operaUi.length) % 60).padStart(2, "0")}`}
+                </div>
+              </div>
+              {(operaUi.canSit || operaUi.seated) && (
+                <button
+                  onClick={(e) => {
+                    operaSeatRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-rose-200/70 backdrop-blur-md hover:bg-white/10"
+                  style={{ background: "rgba(40,18,14,0.55)" }}
+                >
+                  {operaUi.seated ? "🚶 Stand up" : "💺 Take a seat"}{isTouch ? "" : " (E)"}
+                </button>
+              )}
             </div>
           )}
           {concertNow && (

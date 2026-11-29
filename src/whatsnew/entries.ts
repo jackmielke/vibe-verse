@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-vibe-opera-house",
+    date: "2026-11-29",
+    emoji: "🎻",
+    title: "The Vibe Opera House opens on the harbour",
+    body: "White sails on a pink granite point, out over the water off Vibe City's south shore. Walk the causeway from the end of the avenue, climb the grand steps and go in through the glass: an orchestra is playing Beethoven, Pachelbel and Mozart, and everyone in the hall hears the same bar. Take a seat with E. At night the sails light up in slow colours, and in December they go red and green and the players wear Santa hats.",
+    tag: "new",
+    route: "/city?spawn=opera",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-cinema-library",
     date: "2026-11-29",
     emoji: "🎞️",
