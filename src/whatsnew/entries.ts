@@ -48,6 +48,15 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-penguin-legion-eggs",
+    date: "2026-11-29",
+    emoji: "🛡️",
+    title: "The Penguin Legion hatches at the Penguin Shop",
+    body: "The two armies from the Penguin Legion paintings in the Vibe Gallery are now spawn eggs at the Penguin Shop by Vibe Cinema. Red Legion penguins chop with swords behind tall red shields, Brown Militia penguins jab with long spears, and they fight hand to hand anywhere in the city. Grab the Legion vs Militia pack to watch three of each go at it.",
+    tag: "new",
+    route: "/city?spawn=cinema",
+  },
+  {
     id: "2026-11-29-vibe-angels",
     date: "2026-11-29",
     emoji: "✈️",

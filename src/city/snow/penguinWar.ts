@@ -12,13 +12,34 @@
  * Everything draws through one shared flock (InstancedMesh per body part)
  * and one snowball pool, so a twenty-penguin brawl is a handful of draw
  * calls.
+ *
+ * Sides 3 and 4 are the two armies from Jack's Penguin Legion paintings in
+ * the Vibe Gallery: the Red Legion (sword, tall red shield) and the Brown
+ * Militia (spear, round shield), drawn by ./army.ts. They do not throw:
+ * they march up and fight hand to hand, and they fight everybody, the
+ * colours included. Snowballs still knock them down.
  */
 import * as THREE from "three";
 import { aimAt, createSnowballs, type Ball } from "./snowballs";
 import { blankPose, createFlock, type PenguinPose } from "./penguins";
 import { FACTIONS } from "./factions";
+import { createArmy, type WarriorPose } from "./army";
 
-const MAX = 24;
+/** Every side in the war: the three colours, then the two armies. */
+export const WAR_SIDES: ReadonlyArray<{ name: string; emoji: string; color: number; melee?: "legion" | "militia" }> = [
+  ...FACTIONS.map((f) => ({ name: f.name, emoji: f.emoji, color: f.color })),
+  { name: "Red Legion", emoji: "🛡️", color: 0xd0182c, melee: "legion" },
+  { name: "Brown Militia", emoji: "🔱", color: 0x8a5a30, melee: "militia" },
+];
+export const LEGION = 3;
+export const MILITIA = 4;
+/** Hand-to-hand: reach (m), swing cooldown (s), walking pace. */
+const MELEE = {
+  legion: { reach: 1.2, cool: 0.8, walk: 3.0, hp: 4 },
+  militia: { reach: 1.8, cool: 0.8, walk: 3.4, hp: 4 },
+};
+
+const MAX = 30;
 const HP = 3;
 const SIGHT = 45;
 const RANGE = 11;
@@ -41,6 +62,10 @@ interface Warrior {
   down: number;
   walk: number;
   phase: number;
+  /** 0..1 through a sword chop or a spear thrust (the armies only). */
+  swing: number;
+  hitDone: boolean;
+  flinch: number;
   /** A spot near you to stand at, so a crowd of pets does not stack. */
   ox: number;
   oz: number;
@@ -56,6 +81,8 @@ export interface PenguinWar {
   /** Living penguins, for the snowball auto-aim. */
   aim(out: Array<{ x: number; y: number; z: number }>): void;
   count(): number[];
+  /** Run the fight for `seconds` in 1/30 s steps (for scripts under SwiftShader). */
+  settle(seconds: number, me: THREE.Vector3): void;
   /** Knocked out this visit, per faction. */
   kos(): number[];
   dispose(): void;
@@ -82,9 +109,14 @@ export function createPenguinWar(o: {
   eggs.frustumCulled = false;
   group.add(eggs);
 
+  const armies = { legion: createArmy("legion", MAX), militia: createArmy("militia", MAX) };
+  group.add(armies.legion.group, armies.militia.group);
+  const blankW = (): WarriorPose => ({ x: 0, y: 0, z: 0, yaw: 0, walk: 0, phase: 0, down: 0, attack: 0, flinch: 0, cheer: 0, scale: 1 });
+  const armyPoses = { legion: Array.from({ length: MAX }, blankW), militia: Array.from({ length: MAX }, blankW) };
+
   const list: Warrior[] = [];
   const poses: PenguinPose[] = Array.from({ length: MAX }, () => blankPose());
-  const ko = [0, 0, 0];
+  const ko = WAR_SIDES.map(() => 0);
   let nextId = 1;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -141,7 +173,11 @@ export function createPenguinWar(o: {
       w.st = 2;
       w.t = 1.6;
       ko[w.f]++;
-      o.onEvent?.(`${FACTIONS[w.f].emoji} A ${FACTIONS[w.f].name} penguin is out cold!`);
+      o.onEvent?.(`${WAR_SIDES[w.f].emoji} A ${WAR_SIDES[w.f].name} penguin is out cold!`);
+    } else if (WAR_SIDES[w.f].melee) {
+      // Armour: a hit staggers rather than floors.
+      w.flinch = 1;
+      w.cool = Math.max(w.cool, 0.5);
     } else {
       w.down = 1;
       w.cool = Math.max(w.cool, 1.1);
@@ -158,7 +194,8 @@ export function createPenguinWar(o: {
       const z = at.z + Math.cos(a) * 2.2;
       const ang = (k * 2.4) % (Math.PI * 2);
       list.push({
-        id: nextId++, f, x, z, y: ground(x, z, at.y), yaw: yaw + Math.PI, hp: HP, st: 0, t: 1.4,
+        id: nextId++, f, x, z, y: ground(x, z, at.y), yaw: yaw + Math.PI, hp: WAR_SIDES[f]?.melee ? MELEE[WAR_SIDES[f].melee!].hp : HP, st: 0, t: 1.4,
+        swing: 0, hitDone: false, flinch: 0,
         cool: 1 + Math.random(), throwT: 0, down: 0, walk: 0, phase: Math.random() * 6,
         ox: Math.cos(ang) * (2 + (k % 3)), oz: Math.sin(ang) * (2 + (k % 3)),
       });
@@ -173,7 +210,7 @@ export function createPenguinWar(o: {
           if (w.t <= 0) {
             w.st = 1;
             balls.puff(w.x, w.y + 0.5, w.z, 1);
-            o.onEvent?.(`🐣 A ${FACTIONS[w.f].name} penguin hatched!`);
+            o.onEvent?.(`🐣 A ${WAR_SIDES[w.f].name} penguin hatched!`);
           }
           continue;
         }
@@ -191,7 +228,37 @@ export function createPenguinWar(o: {
         w.down += (0 - w.down) * Math.min(1, dt * 3);
         if (w.down > 0.3) continue;
         const foe = nearestEnemy(w);
-        if (foe) {
+        const melee = WAR_SIDES[w.f].melee;
+        w.flinch = Math.max(0, w.flinch - dt * 4);
+        if (melee) {
+          const mm = MELEE[melee];
+          if (w.swing > 0) {
+            w.swing += dt / 0.45;
+            // The blow lands halfway through the swing.
+            if (!w.hitDone && w.swing >= 0.5) {
+              w.hitDone = true;
+              if (foe && Math.hypot(foe.x - w.x, foe.z - w.z) < mm.reach + 0.4) knock(foe, foe.x - w.x, foe.z - w.z);
+            }
+            if (w.swing >= 1) w.swing = 0;
+          }
+          if (foe) {
+            const d = Math.hypot(foe.x - w.x, foe.z - w.z);
+            if (d > mm.reach) step(w, foe.x, foe.z, mm.walk, dt);
+            else {
+              w.walk = Math.max(0, w.walk - dt * 3);
+              w.yaw = Math.atan2(foe.x - w.x, foe.z - w.z);
+              if (w.cool <= 0 && w.swing === 0) {
+                w.swing = 0.001;
+                w.hitDone = false;
+                w.cool = mm.cool * (0.85 + Math.random() * 0.3);
+              }
+            }
+          } else {
+            const dMe = Math.hypot(me.x - w.x, me.z - w.z);
+            if (dMe < 70 && Math.abs(me.y - w.y) < 10) step(w, me.x + w.ox, me.z + w.oz, dMe > 12 ? WALK * 1.8 : WALK, dt);
+            else w.walk = Math.max(0, w.walk - dt * 3);
+          }
+        } else if (foe) {
           const d = Math.hypot(foe.x - w.x, foe.z - w.z);
           if (d > RANGE * 0.8) step(w, foe.x, foe.z, WALK * 1.15, dt);
           else {
@@ -234,14 +301,22 @@ export function createPenguinWar(o: {
       // Draw.
       let n = 0;
       let ne = 0;
+      const na = { legion: 0, militia: 0 };
       for (const w of list) {
         if (w.st === 0) {
           const wob = Math.sin((1.4 - w.t) * 30) * (0.25 - w.t * 0.15);
           q.setFromEuler(e.set(0, 0, wob));
           m4.compose(v.set(w.x, w.y + 0.4, w.z), q, s.set(1, 1, 1));
           eggs.setMatrixAt(ne, m4);
-          eggs.setColorAt(ne, col.setHex(FACTIONS[w.f].color).lerp(new THREE.Color(0xffffff), 0.45));
+          eggs.setColorAt(ne, col.setHex(WAR_SIDES[w.f].color).lerp(new THREE.Color(0xffffff), 0.45));
           ne++;
+          continue;
+        }
+        const melee = WAR_SIDES[w.f].melee;
+        if (melee) {
+          const a = armyPoses[melee][na[melee]++];
+          a.x = w.x; a.y = w.y; a.z = w.z; a.yaw = w.yaw; a.walk = w.walk; a.phase = w.phase;
+          a.down = w.st === 2 ? w.down : 0; a.attack = w.swing; a.flinch = w.flinch; a.cheer = 0; a.scale = 0.9;
           continue;
         }
         const p = poses[n++];
@@ -253,7 +328,7 @@ export function createPenguinWar(o: {
         p.phase = w.phase;
         p.down = w.down;
         p.throwT = w.throwT;
-        p.color = FACTIONS[w.f].color;
+        p.color = WAR_SIDES[w.f].color;
         p.crown = false;
         p.scale = 0.85;
       }
@@ -261,6 +336,8 @@ export function createPenguinWar(o: {
       eggs.instanceMatrix.needsUpdate = true;
       if (eggs.instanceColor) eggs.instanceColor.needsUpdate = true;
       flock.draw(poses, n);
+      armies.legion.draw(armyPoses.legion, na.legion);
+      armies.militia.draw(armyPoses.militia, na.militia);
     },
     hit(b) {
       for (const w of list) {
@@ -279,13 +356,18 @@ export function createPenguinWar(o: {
       for (const w of list) if (w.st === 1) out.push({ x: w.x, y: w.y + 0.5, z: w.z });
     },
     count() {
-      const c = [0, 0, 0];
+      const c = WAR_SIDES.map(() => 0);
       for (const w of list) if (w.st !== 2) c[w.f]++;
       return c;
     },
     kos: () => [...ko],
+    settle(seconds, me) {
+      for (let i = 0; i < Math.ceil(seconds * 30); i++) api.update(1 / 30, me);
+    },
     dispose() {
       flock.dispose();
+      armies.legion.dispose();
+      armies.militia.dispose();
       balls.dispose();
       eggGeo.dispose();
       eggMat.dispose();

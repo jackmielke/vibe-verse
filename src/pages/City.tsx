@@ -94,8 +94,7 @@ import {
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
-import { createPenguinWar, type PenguinWar } from "@/city/snow/penguinWar";
-import { FACTIONS } from "@/city/snow/factions";
+import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
 import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
@@ -6608,7 +6607,8 @@ export default function City() {
         const n = e.count ?? 1;
         let laid = 0;
         for (let i = 0; i < n; i++) {
-          const f = e.faction >= 0 ? e.faction : i % 3;
+          // -1 is a pack of the three colours, -2 the Legion against the Militia.
+          const f = e.faction >= 0 ? e.faction : e.faction === -2 ? LEGION + (i % 2) : i % 3;
           if (war.hatch(f, player.position, modelYaw + (n > 1 ? (i - (n - 1) / 2) * 0.5 : 0))) laid++;
         }
         if (!laid) {
@@ -6640,6 +6640,7 @@ export default function City() {
         },
         hatchAt: (f: number, x: number, z: number) => war.hatch(f, new THREE.Vector3(x, 0, z), 0),
         war: () => ({ count: war.count(), kos: war.kos() }),
+        settle: (secs: number) => war.settle(secs, player.position),
         boosts: () => shopsRef.current?.boosts(),
         give: (n: number) => {
           vibeBalanceRef.current += n;
@@ -11966,7 +11967,7 @@ export default function City() {
           {shopHud.jump > 0 && <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">🦘 Bouncy {shopHud.jump}s</span>}
           {shopHud.war.some((n) => n > 0) && (
             <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">
-              🐧 {shopHud.war.map((n, i) => (n > 0 ? `${FACTIONS[i].emoji}${n}` : "")).filter(Boolean).join(" ")}
+              🐧 {shopHud.war.map((n, i) => (n > 0 ? `${WAR_SIDES[i].emoji}${n}` : "")).filter(Boolean).join(" ")}
             </span>
           )}
         </div>
