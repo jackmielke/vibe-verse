@@ -21,9 +21,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
-import { FILMS, showingAt, type Film, type Showing } from "./films";
+import { FILMS, LIBRARY, reelAt, showingAt, type Film, type Showing } from "./films";
 
-export { FILMS, type Film } from "./films";
+export { FILMS, LIBRARY, SHELVES, type Film, type Shelf } from "./films";
 
 /** Cell (8,8) of the 9×9 district: world (160, 160). */
 export const CINEMA_AT: [number, number] = [160, 160];
@@ -58,6 +58,9 @@ const SCREEN_X = X1 - T - 0.08;
 const SCREEN_W = 16;
 const SCREEN_H = 9;
 const SCREEN_Y = 6.1;
+/** The best seat in the house, where the seated camera sits. */
+const BEST_X = 160.6;
+const BEST_Y = 4.2;
 /** How near before the projector is threaded (the video starts loading). */
 const WAKE_DIST = 60;
 
@@ -75,6 +78,10 @@ export interface CinemaUi {
   nextIn: number;
   /** The browser refused sound until a tap. */
   needsTap: boolean;
+  /** The film on screen, by key. */
+  key: string;
+  /** True while a film you picked from the library is playing (just for you). */
+  picked: boolean;
 }
 
 export interface Cinema {
@@ -90,7 +97,13 @@ export interface Cinema {
   /** Sit where you stand (in the auditorium), or stand back up. */
   toggleSeat(p: THREE.Vector3): void;
   /** While seated, the seat's-eye view of the screen; otherwise null. */
-  cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  cameraShot(aspect?: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  /**
+   * Play a film from the library from the top, on this screen only (the
+   * programme is the shared wall clock; a pick is a private screening). Null
+   * goes back to the programme, which a pick also does when it ends.
+   */
+  pick(key: string | null): void;
   /** Turn the sound on from a click, for browsers that blocked it. */
   unmute(): void;
   ui(): CinemaUi;
@@ -226,9 +239,10 @@ const mmss = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}): Cinema {
+export function buildCinema(opts: { lowDetail?: boolean; films?: Film[]; library?: Film[] } = {}): Cinema {
   const low = !!opts.lowDetail;
   const films = opts.films ?? FILMS;
+  const library = opts.library ?? (opts.films ? films : LIBRARY);
   const group = new THREE.Group();
   group.name = "vibe-cinema";
   const boxes: WorldBox[] = [];
@@ -557,7 +571,7 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
   let needsTap = false;
   let mutedNow = false;
   const posterImgs = new Map<string, HTMLImageElement>();
-  const posterImg = (f: Film) => {
+  const posterImg = (f: { key: string; poster: string }) => {
     let img = posterImgs.get(f.key);
     if (!img) {
       img = new Image();
@@ -619,6 +633,17 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
   let seated = false;
   const seatAt = new THREE.Vector3();
   let showing: Showing = showingAt(Date.now() / 1000, films);
+  let picked: { film: Film; start: number } | null = null;
+  const nowShowing = (): Showing => {
+    if (picked) {
+      const at = Date.now() / 1000 - picked.start;
+      if (at < picked.film.runtime + 1) {
+        return { film: picked.film, index: -1, at: Math.max(0, at), intermission: false, next: picked.film, nextIn: 0 };
+      }
+      picked = null;
+    }
+    return showingAt(Date.now() / 1000, films);
+  };
   let inside = false;
   let inAud = false;
   let bulbClock = 0;
@@ -649,18 +674,29 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         if (video.paused) tryPlay();
       }
     },
-    cameraShot() {
+    cameraShot(aspect = 16 / 9) {
       if (!seated) return null;
-      // From the seat you are on (or the middle of the house if you sat in
-      // an aisle), eyes at head height, looking at the middle of the screen.
-      const z = THREE.MathUtils.clamp(seatAt.z, SEAT_Z0 + 0.5, SEAT_Z1 - 0.5);
-      const x = THREE.MathUtils.clamp(seatAt.x, LX + T + 0.6, FRONT_X - 0.4);
-      const eye = new THREE.Vector3(x - 0.2, Math.max(seatAt.y, 0) + 1.15, z);
-      const look = new THREE.Vector3(SCREEN_X, SCREEN_Y - 0.4, CZ + (z - CZ) * 0.25);
-      const dist = SCREEN_X - x;
-      // Wide enough to take in the whole screen from the front rows.
-      const fov = THREE.MathUtils.clamp((2 * Math.atan((SCREEN_H * 0.62) / dist) * 180) / Math.PI, 42, 70);
-      return { eye, look, fov };
+      // Wherever you sat, the view is from the best seat in the house: dead
+      // centre, a third of the way back, eyes a little under the middle of
+      // the picture, so the whole screen is framed with a sliver of curtain
+      // either side, on a wide laptop and a portrait phone alike.
+      const eye = new THREE.Vector3(BEST_X, BEST_Y, CZ);
+      const look = new THREE.Vector3(SCREEN_X, SCREEN_Y - 0.15, CZ);
+      const dist = SCREEN_X - BEST_X;
+      const fitH = 2 * Math.atan((SCREEN_H * 1.12) / 2 / dist);
+      const fitW = 2 * Math.atan((SCREEN_W * 1.08) / 2 / dist / Math.max(0.3, aspect));
+      const fov = (Math.max(fitH, fitW) * 180) / Math.PI;
+      return { eye, look, fov: Math.min(fov, 100) };
+    },
+    pick(key) {
+      const f = key ? library.find((x) => x.key === key) : undefined;
+      picked = f ? { film: f, start: Date.now() / 1000 } : null;
+      showing = nowShowing();
+      // Picking is a click: the moment to ask for sound.
+      if (video && video.muted && !mutedNow) {
+        video.muted = false;
+        needsTap = false;
+      }
     },
     unmute() {
       needsTap = false;
@@ -683,6 +719,8 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         next: showing.next.title,
         nextIn: showing.nextIn,
         needsTap: needsTap && inside,
+        key: showing.film.key,
+        picked: !!picked,
       };
     },
     debug() {
@@ -709,15 +747,29 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         bulbs[i].material = (Math.floor(i / 2) + step) % 3 === 0 ? bulbOff : bulbOn;
       }
 
-      showing = showingAt(Date.now() / 1000, films);
+      showing = nowShowing();
+      // A reel plays one world's loop at a time, after a title card.
+      const moment = showing.intermission ? null : reelAt(showing.film, showing.at);
+      const filmSrc = moment ? moment.src : showing.film.src;
+      const filmAt = moment ? moment.at : showing.at;
+      const nextSrc = showing.next.reel ? (reelAt(showing.next, 0)?.src ?? showing.next.src) : showing.next.src;
       const dist = Math.hypot(player.x - CX, player.z - CZ);
       if (dist < WAKE_DIST) {
         // Thread the next film during the intermission so it starts on time.
-        thread(showing.intermission ? showing.next.src : showing.film.src);
+        thread(showing.intermission ? nextSrc : filmSrc);
       }
       const v = video;
-      const rolling = !showing.intermission && v !== null && loadedSrc === showing.film.src && v.readyState >= 2 && videoTex !== null;
-      if (showing.intermission) {
+      if (v) v.loop = !!moment;
+      const rolling = !showing.intermission && !moment?.card && v !== null && loadedSrc === filmSrc && v.readyState >= 2 && videoTex !== null;
+      if (moment?.card) {
+        const s = moment.scene;
+        posterImg({ key: `scene:${s.clip}`, poster: moment.poster });
+        showCard(showing.film.title.toUpperCase(), s.title, s.line, posterImgs.get(`scene:${s.clip}`) ?? null);
+        if (v && !v.paused) v.pause();
+        if (v && v.readyState >= 1 && loadedSrc === filmSrc && v.currentTime > 0.05) {
+          try { v.currentTime = 0; } catch { /* not seekable yet */ }
+        }
+      } else if (showing.intermission) {
         posterImg(showing.next);
         showCard("NEXT UP", showing.next.title, `Starts in ${mmss(showing.nextIn)}`, posterImgs.get(showing.next.key) ?? null);
         if (v && !v.paused) v.pause();
@@ -726,9 +778,19 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         showCard("NOW SHOWING", showing.film.title, inside ? "Threading the projector..." : showing.film.blurb, posterImgs.get(showing.film.key) ?? null);
       }
 
-      if (v && !showing.intermission && loadedSrc === showing.film.src) {
+      if (v && !showing.intermission && !moment?.card && loadedSrc === filmSrc) {
         if (inside) {
-          if (v.readyState >= 1 && Math.abs(v.currentTime - showing.at) > 1.5) {
+          if (moment) {
+            // The loop is a few seconds long: keep it in step, wrapping round.
+            const d = v.duration;
+            if (v.readyState >= 1 && Number.isFinite(d) && d > 0) {
+              const want = filmAt % d;
+              const off = Math.abs(v.currentTime - want);
+              if (Math.min(off, d - off) > 0.6) {
+                try { v.currentTime = want; } catch { /* not seekable yet */ }
+              }
+            }
+          } else if (v.readyState >= 1 && Math.abs(v.currentTime - showing.at) > 1.5) {
             try { v.currentTime = showing.at; } catch { /* not seekable yet */ }
           }
           if (!needsTap) v.muted = muted;

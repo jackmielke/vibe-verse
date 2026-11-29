@@ -2,7 +2,7 @@
  * The weapons shelf: Vibe City's guns and pineapple bombs.
  *
  * Same till as the hats (`buyCosmetic("weapon", id)`), same inventory, so a
- * Glock bought on /shop is in your hand in Vibe City, and one bought at the
+ * Comet Ray bought on /shop is in your hand in Vibe City, and one bought at the
  * Vibe Arms stall in town shows up as owned here. Nothing to equip: a gun you
  * buy goes straight into your hand in the city, sits on the weapon bar, and
  * never runs out.

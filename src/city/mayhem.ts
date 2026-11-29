@@ -27,10 +27,11 @@
  *
  * ## Guns
  *
- * A rifle, hidden on a rooftop, is the one free find: walk over it. Everything
+ * The Star Lance, a laser carbine hidden on a rooftop, is the one free find: walk over it. Everything
  * else is bought with Vibey Coins at Vibe Arms (the stall on the plaza) or the
  * Vibe Shop on the island, and lives in `vibe_inventory` like a hat does: the
- * Glock 19, the Super Soaker (almost no damage, but it slows whatever it hits
+ * Comet Ray (a laser pistol; its id is still `glock` because that is the
+ * inventory key people already own), the Super Soaker (almost no damage, but it slows whatever it hits
  * to a crawl), the Nova Blaster (fires as fast as you hold it) and pineapple
  * bombs, which stick to whatever they hit and hurt it until they pop. None of
  * them run out. R fires, G switches, X throws a pineapple. Aim is assisted: the shot goes
@@ -72,8 +73,10 @@ export interface GunSpec {
 }
 
 export const GUNS: Record<GunKind, GunSpec> = {
-  rifle: { label: "Rifle", emoji: "🎯", interval: 0.11, damage: 24, range: 95, ignite: 0.3, tracer: 0xffe29a, thick: 1 },
-  glock: { label: "Glock 19", emoji: "🔫", interval: 0.24, damage: 17, range: 50, ignite: 0.06, tracer: 0xffe29a, thick: 1 },
+  // No real-world firearms in Vibe City (Jack, Nov 29): the rifle and the
+  // pistol are space lasers now. Ids stay, because they are inventory keys.
+  rifle: { label: "Star Lance", emoji: "🎯", interval: 0.11, damage: 24, range: 95, ignite: 0.3, tracer: 0x7dff6a, thick: 1.6 },
+  glock: { label: "Comet Ray", emoji: "🌠", interval: 0.24, damage: 17, range: 50, ignite: 0.06, tracer: 0x4ff0ff, thick: 1.7 },
   water: { label: "Super Soaker", emoji: "💦", interval: 0.07, damage: 1.5, range: 32, ignite: 0, soak: 4, tracer: 0x6fd0ff, thick: 2.6 },
   paint: { label: "Paintball Marker", emoji: "🎨", interval: 0.17, damage: 5, range: 60, ignite: 0, tracer: 0xff4fd8, thick: 1.8 },
   blaster: { label: "Nova Blaster", emoji: "☄️", interval: 0.06, damage: 14, range: 90, ignite: 0.2, tracer: 0xff4a3a, thick: 2 },
@@ -105,6 +108,21 @@ const MAX_PUDDLES = 8;
  */
 export function bombFuse(r: number): number {
   return BOMB_MAX_FUSE * r * r;
+}
+
+/**
+ * A match being played in the city (Vibe Royale, `src/city/royale/`). While
+ * one is set the police stand down, health does not grow back, and the guns
+ * and pineapples in hand are what you found in the match, not what you
+ * bought. The arena owns everybody else who can be shot.
+ */
+export interface MayhemArena {
+  /** Everybody you could hit right now: bots and other players. */
+  targets(out: Array<{ id: string; x: number; y: number; z: number }>): void;
+  /** One of your rounds hit `id` for `dmg`. */
+  hit(id: string, dmg: number, kind: GunKind): void;
+  /** One of your pineapples went off here. */
+  blast(x: number, z: number, r: number): void;
 }
 
 export interface MayhemHud {
@@ -219,6 +237,11 @@ export interface MayhemOpts {
   boom?(x: number, z: number): void;
   /** A bad guy's car went up. */
   onBadDown?(left: number): void;
+  /**
+   * More things a round can hit (Story Mode's targets). Read once a shot;
+   * `hit` is told which gun did it. They add no heat.
+   */
+  extraTargets?: () => Array<{ x: number; y?: number; z: number; hit(kind: GunKind): void }>;
   /** The bad guys' roof pad, if the city built one: [x, y, z]. */
   hideout?: [number, number, number];
   /** Where a summoned bad guy starts, behind the wheel: [x, z, yaw]. Inside
@@ -291,6 +314,20 @@ export interface Mayhem {
   setMortal(on: boolean): void;
   /** For harnesses: hurt the player as a police round would. */
   hurtPlayer(dmg: number): void;
+  /** Health back, up to 100 ("Can die" mode or a match). */
+  heal(hp: number): void;
+  /** Your health now, 0 to 100. */
+  hp(): number;
+  /**
+   * Start or end a match (`null` ends it). Starting one empties your hands:
+   * what you carry comes from `loot` until it ends, and then everything you
+   * bought is back.
+   */
+  setArena(a: MayhemArena | null): void;
+  /** Found in a match: a gun (goes into your hand) or `pineapples` more bombs. */
+  loot(kind: GunKind | null, pineapples?: number): void;
+  /** A gunshot sound, for somebody else's gun. */
+  sfx(kind: GunKind): void;
   give(kind: GunKind): void;
   /** For harnesses: leave a puddle here. */
   puddleAt(x: number, z: number): void;
@@ -350,36 +387,60 @@ const COP_ACCEL = 15;
 
 // ---- Little models -------------------------------------------------------
 
+/**
+ * The Star Lance: an original laser carbine. Pale hull, a green power cell
+ * you can see into, a ribbed barrel and a glowing green emitter.
+ */
 function buildRifle(): THREE.Group {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.45, metalness: 0.7 });
-  const wood = new THREE.MeshStandardMaterial({ color: 0x3b3f2a, roughness: 0.8 });
+  const hull = new THREE.MeshStandardMaterial({ color: 0xd9dde3, roughness: 0.35, metalness: 0.3 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1d2128, roughness: 0.45, metalness: 0.6 });
+  const cell = new THREE.MeshStandardMaterial({ color: 0x5cff7a, emissive: 0x2bd94a, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x9dff8a });
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     g.add(m);
     return m;
   };
-  add(new THREE.BoxGeometry(0.07, 0.1, 0.5), metal, 0, 0, 0.05); // receiver
-  add(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8).rotateX(Math.PI / 2), metal, 0, 0.02, 0.5); // barrel
-  add(new THREE.BoxGeometry(0.06, 0.12, 0.3), wood, 0, -0.02, -0.33); // stock
-  add(new THREE.BoxGeometry(0.05, 0.18, 0.08), metal, 0, -0.12, 0.1).rotation.x = 0.25; // magazine
-  add(new THREE.BoxGeometry(0.04, 0.12, 0.05), wood, 0, -0.09, -0.08).rotation.x = -0.3; // grip
-  add(new THREE.BoxGeometry(0.03, 0.05, 0.16), metal, 0, 0.08, 0.06); // sight rail
+  add(new THREE.BoxGeometry(0.08, 0.11, 0.46), hull, 0, 0, 0.04); // body
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 10).rotateX(Math.PI / 2), cell, 0, 0.08, 0.02); // power cell
+  add(new THREE.CylinderGeometry(0.022, 0.026, 0.4, 10).rotateX(Math.PI / 2), dark, 0, 0.02, 0.46); // barrel
+  for (const z of [0.34, 0.42, 0.5]) add(new THREE.TorusGeometry(0.032, 0.008, 6, 14), dark, 0, 0.02, z);
+  add(new THREE.CylinderGeometry(0.045, 0.024, 0.06, 12).rotateX(Math.PI / 2), dark, 0, 0.02, 0.68); // flared emitter
+  add(new THREE.SphereGeometry(0.022, 8, 6), glow, 0, 0.02, 0.71);
+  add(new THREE.BoxGeometry(0.06, 0.1, 0.26), hull, 0, -0.01, -0.3); // stock
+  add(new THREE.BoxGeometry(0.045, 0.12, 0.05), dark, 0, -0.1, -0.06).rotation.x = -0.3; // grip
+  add(new THREE.BoxGeometry(0.03, 0.04, 0.14), dark, 0, 0.1, 0.12); // scope
   return g;
 }
 
+/**
+ * The Comet Ray: an original laser pistol with a retro space-opera feel.
+ * Gunmetal body, copper rings, a see-through blue power cell on top and a
+ * flared emitter that glows cyan.
+ */
 function buildGlock(): THREE.Group {
   const g = new THREE.Group();
-  const slide = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.4, metalness: 0.6 });
-  const frame = new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.85 });
-  const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.2), slide);
-  s.position.set(0, 0.03, 0.05);
-  g.add(s);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), frame);
-  grip.position.set(0, -0.05, -0.02);
-  grip.rotation.x = -0.25;
-  g.add(grip);
+  const body = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.35, metalness: 0.7 });
+  const copper = new THREE.MeshStandardMaterial({ color: 0xd08a4a, roughness: 0.3, metalness: 0.85 });
+  const cell = new THREE.MeshStandardMaterial({ color: 0x5fe8ff, emissive: 0x1fb8e0, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x9ff6ff });
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  add(new THREE.CylinderGeometry(0.035, 0.03, 0.22, 12).rotateX(Math.PI / 2), body, 0, 0.03, 0.06); // barrel body
+  for (const z of [0.0, 0.07, 0.14]) add(new THREE.TorusGeometry(0.036, 0.008, 6, 14), copper, 0, 0.03, z);
+  add(new THREE.CylinderGeometry(0.05, 0.028, 0.05, 12).rotateX(Math.PI / 2), copper, 0, 0.03, 0.19); // flared emitter
+  add(new THREE.SphereGeometry(0.02, 8, 6), glow, 0, 0.03, 0.215);
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 8).rotateX(Math.PI / 2), cell, 0, 0.08, 0.02); // power cell
+  add(new THREE.SphereGeometry(0.03, 10, 8), body, 0, 0.03, -0.06); // round back
+  const grip = add(new THREE.BoxGeometry(0.04, 0.12, 0.055), body, 0, -0.05, -0.04);
+  grip.rotation.x = -0.3;
+  add(new THREE.BoxGeometry(0.008, 0.05, 0.04), copper, 0, 0.065, -0.07); // fin
   return g;
 }
 
@@ -873,6 +934,15 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   };
   let gun: GunKind | null = owned.has("rifle") ? "rifle" : null;
   let hasBombs = false;
+  // ---- A match (see MayhemArena) ----
+  let arena: MayhemArena | null = null;
+  /** In a match, the guns you have found; `owned` waits for you outside. */
+  const found = new Set<GunKind>();
+  let before: { gun: GunKind | null; bombs: number } | null = null;
+  const extTargets: Array<{ id: string; x: number; y: number; z: number }> = [];
+  /** Do you have this gun to hand, in or out of a match. */
+  const have = (k: GunKind) => (arena ? found.has(k) : owned.has(k));
+  const bombsOk = () => (arena ? true : hasBombs);
   /** False until the first setBought, so what you already own at load is not "new". */
   let boughtSeen = false;
   let bombsInHand = BOMB_PACK;
@@ -968,7 +1038,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       buildHideout(hideoutAt);
       lairAt = [hideoutAt[0], hq.maxZ + 6, 0];
     }
-    // Vibe Arms goes where the free Glock used to lie.
+    // Vibe Arms goes where the free pistol used to lie.
     for (const s of opts.stallSpots) {
       if (!blocked(s[0], s[2], s[1] + 0.8) && !blocked(s[0] + 1.6, s[2], s[1] + 0.8) && !blocked(s[0] - 1.6, s[2], s[1] + 0.8)) {
         stallAt = [s[0], s[1], s[2]];
@@ -992,8 +1062,12 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
     color: 0xffe29a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const tracerMats: Record<GunKind, THREE.MeshBasicMaterial> = {
-    rifle: tracerMat,
-    glock: tracerMat,
+    rifle: new THREE.MeshBasicMaterial({
+      color: GUNS.rifle.tracer, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
+    glock: new THREE.MeshBasicMaterial({
+      color: GUNS.glock.tracer, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
+    }),
     water: new THREE.MeshBasicMaterial({ color: GUNS.water.tracer, transparent: true, opacity: 0.7, depthWrite: false }),
     paint: new THREE.MeshBasicMaterial({ color: GUNS.paint.tracer, transparent: true, opacity: 0.95, depthWrite: false }),
     blaster: new THREE.MeshBasicMaterial({
@@ -1035,6 +1109,21 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   const bang = (kind: GunKind) => {
     const a = audio();
     if (!a || !noise) return;
+    if (kind === "glock" || kind === "rifle") {
+      // Zap: the Comet Ray chirps high and quick, the Star Lance hums lower.
+      const ray = kind === "glock";
+      const o = a.createOscillator();
+      o.type = ray ? "square" : "sawtooth";
+      o.frequency.setValueAtTime(ray ? 2400 : 1100, a.currentTime);
+      o.frequency.exponentialRampToValueAtTime(ray ? 520 : 200, a.currentTime + (ray ? 0.1 : 0.16));
+      const g = a.createGain();
+      g.gain.setValueAtTime(ray ? 0.06 : 0.08, a.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + (ray ? 0.12 : 0.18));
+      o.connect(g).connect(a.destination);
+      o.start();
+      o.stop(a.currentTime + 0.2);
+      return;
+    }
     if (kind === "blaster") {
       // Pew: a saw that falls an octave and a half in a tenth of a second.
       const o = a.createOscillator();
@@ -1119,12 +1208,12 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       forgiveIn: starsFor(heat) > 0 ? Math.max(0, Math.ceil(FORGIVE_AFTER - quiet)) : null,
       cops: cops.filter((c) => c.dead === 0).length,
       gun: gun ?? (gunnerNow ? GUNNER_GUN : null),
-      owned: ALL_GUNS.filter((k) => owned.has(k)),
+      owned: ALL_GUNS.filter((k) => have(k)),
       bads: bads.length,
-      bombs: hasBombs ? bombsInHand : null,
+      bombs: arena ? bombsInHand : hasBombs ? bombsInHand : null,
       atStall,
       chopper: chopper?.hud()?.hp ?? null,
-      hp: mortal ? Math.round(playerHp) : null,
+      hp: mortal || arena ? Math.round(playerHp) : null,
     };
     const key = JSON.stringify(h);
     if (key !== lastHud) {
@@ -1134,6 +1223,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   };
 
   const crime = (amount: number) => {
+    if (arena) return;
     heat = Math.min(MAX_STARS, heat + amount);
     quiet = 0;
   };
@@ -1588,7 +1678,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   // ---- Shooting ----------------------------------------------------------
   let shotCool = 0;
-  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper"; ref: number }> = [];
+  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper" | "ext" | "extra"; ref: number }> = [];
 
   // ---- The police chopper, at five stars: see `chopper.ts` -------------
   /**
@@ -1624,7 +1714,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   let downs = 0;
   let copShots = 0;
   const hurtMe = (dmg: number) => {
-    if (!mortal || dmg <= 0) return;
+    if ((!mortal && !arena) || dmg <= 0) return;
     playerHp -= dmg;
     hpQuiet = 0;
     if (playerHp <= 0) {
@@ -1931,6 +2021,15 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       const hc = chopper.aimPoint();
       if (hc) cands.push({ x: hc.x, z: hc.z, weight: 0.5, kind: "chopper", ref: 0 });
     }
+    if (arena) {
+      extTargets.length = 0;
+      arena.targets(extTargets);
+      extTargets.forEach((t, i) => {
+        if (Math.abs(t.y - oy) < 6) cands.push({ x: t.x, z: t.z, weight: 0.6, kind: "ext", ref: i });
+      });
+    }
+    const extra = opts.extraTargets?.() ?? [];
+    extra.forEach((t, i) => cands.push({ x: t.x, z: t.z, weight: 0.45, kind: "extra", ref: i }));
     for (const t of smash.standing(ox, oz, Math.min(spec.range, 40), "tree")) {
       cands.push({ x: t.x, z: t.z, weight: 0, kind: "tree", ref: -1 });
     }
@@ -1944,7 +2043,9 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       len = Math.hypot(t.x - ox, t.z - oz);
       ax = (t.x - ox) / len;
       az = (t.z - oz) / len;
-      ty = t.kind === "tree" ? 2.6 : t.kind === "chopper" ? (chopper.aimPoint()?.y ?? 0.9) : 0.9;
+      ty = t.kind === "tree" ? 2.6 : t.kind === "chopper" ? (chopper.aimPoint()?.y ?? 0.9)
+        : t.kind === "ext" ? extTargets[t.ref].y + 1.1
+        : t.kind === "extra" ? (extra[t.ref]?.y ?? 0) + 1.1 : 0.9;
     }
     // Walk the line; the first wall stops the round.
     let end = len;
@@ -2007,9 +2108,14 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         hurtCop(c, spec.damage);
         crime(spec.soak ? 0.05 : 0.3);
         if (!spec.soak && kind !== "paint") crashFx.sparks(ex, 1, ez, -ax, -az, 8);
+      } else if (t.kind === "ext") {
+        arena?.hit(extTargets[t.ref].id, spec.damage, kind);
+        if (!spec.soak && kind !== "paint") crashFx.sparks(ex, ey, ez, -ax, -az, 8);
       } else if (t.kind === "chopper") {
         if (chopper.hurt(spec.damage)) opts.onChopper?.("down");
         crime(0.1);
+      } else if (t.kind === "extra") {
+        extra[t.ref]?.hit(kind);
       } else if (t.kind === "bad") {
         hurtBad(bads[t.ref], spec.damage);
         if (kind !== "paint") crashFx.sparks(ex, 0.9, ez, -ax, -az, 8);
@@ -2186,10 +2292,10 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   const throwBomb = () => {
     const ctx = lastCtx;
-    if (!ctx || !hasBombs || bombsInHand <= 0 || throwCool > 0 || bombs.length >= MAX_BOMBS) return;
+    if (!ctx || !bombsOk() || bombsInHand <= 0 || throwCool > 0 || bombs.length >= MAX_BOMBS) return;
     throwCool = 0.45;
     bombsInHand--;
-    if (regrow <= 0) regrow = BOMB_REGROW;
+    if (regrow <= 0 && !arena) regrow = BOMB_REGROW;
     const d = ctx.driving;
     const yaw = d ? d.yaw : ctx.yaw;
     const fx = Math.sin(yaw);
@@ -2231,6 +2337,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
     traffic.blast(b.x, b.z, 5, 9);
     smash.blast(b.x, b.z, 4, 9);
     opts.onBlast(b.x, b.z, 4);
+    arena?.blast(b.x, b.z, 5.5);
     opts.boom?.(b.x, b.z);
     const st = b.stuck;
     if (st?.kind === "cop") hurtCop(st.cop, BOMB_POP);
@@ -2393,7 +2500,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       const order: Array<GunKind | null> = [null, "glock", "water", "paint", "blaster", "rifle"];
       for (let i = 1; i <= order.length; i++) {
         const next = order[(order.indexOf(gun) + i) % order.length];
-        if (next === null || owned.has(next)) {
+        if (next === null || have(next)) {
           gun = next;
           break;
         }
@@ -2439,7 +2546,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
       // Pineapples.
       throwCool = Math.max(0, throwCool - dt);
-      if (hasBombs && bombsInHand < BOMB_PACK) {
+      if (hasBombs && !arena && bombsInHand < BOMB_PACK) {
         regrow -= dt;
         if (regrow <= 0) {
           bombsInHand++;
@@ -2473,7 +2580,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       for (const t of tracers) {
         if (!t.mesh.visible) continue;
         t.t += dt;
-        if (t.t > (t.mesh.material === tracerMats.blaster ? 0.09 : 0.06)) t.mesh.visible = false;
+        if (t.t > (t.mesh.material === tracerMats.blaster || t.mesh.material === tracerMats.glock || t.mesh.material === tracerMats.rifle ? 0.09 : 0.06)) t.mesh.visible = false;
       }
       flashT += dt;
       flash.visible = flashT < 0.05;
@@ -2666,7 +2773,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
       // Fire.
       fireCool -= dt;
-      if (mortal) {
+      if (mortal && !arena) {
         hpQuiet += dt;
         if (hpQuiet > 5 && playerHp < 100) playerHp = Math.min(100, playerHp + dt * 14);
       }
@@ -2752,6 +2859,42 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
     hurtPlayer(dmg) {
       hurtMe(dmg);
     },
+    heal(n) {
+      playerHp = Math.min(100, playerHp + n);
+      hud();
+    },
+    hp: () => playerHp,
+    setArena(a) {
+      if (a && !arena) {
+        before = { gun, bombs: bombsInHand };
+        found.clear();
+        gun = null;
+        bombsInHand = 0;
+        heat = 0;
+        quiet = 0;
+      } else if (!a && arena && before) {
+        gun = before.gun && owned.has(before.gun) ? before.gun : null;
+        bombsInHand = before.bombs;
+        before = null;
+        found.clear();
+      }
+      arena = a;
+      playerHp = 100;
+      hpQuiet = 99;
+      hud();
+    },
+    loot(kind, pineapples = 0) {
+      if (!arena) return;
+      if (kind) {
+        found.add(kind);
+        gun = kind;
+      }
+      if (pineapples > 0) bombsInHand = Math.min(9, bombsInHand + pineapples);
+      hud();
+    },
+    sfx(kind) {
+      bang(kind);
+    },
     hurtChopper(dmg) {
       if (chopper.hurt(dmg)) opts.onChopper?.("down");
     },
@@ -2800,7 +2943,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       hud();
     },
     select(kind) {
-      if (kind !== null && !owned.has(kind)) return;
+      if (kind !== null && !have(kind)) return;
       gun = kind;
       hud();
     },
@@ -2816,8 +2959,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         } else owned.delete(k);
       }
       boughtSeen = true;
-      if (fresh) gun = fresh;
-      if (gun && !owned.has(gun)) gun = null;
+      if (fresh && !arena) gun = fresh;
+      if (gun && !have(gun)) gun = null;
       const had = hasBombs;
       hasBombs = ids.includes("pineapple");
       if (hasBombs && !had) bombsInHand = BOMB_PACK;
@@ -2861,6 +3004,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       tracerMats.water.dispose();
       tracerMats.blaster.dispose();
       tracerMats.paint.dispose();
+      tracerMats.rifle.dispose();
+      tracerMats.glock.dispose();
       while (splats.length) removeSplat(0);
       splatGeo.dispose();
       splatTex.dispose();

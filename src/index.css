@@ -520,3 +520,14 @@ html.vb-docked #root {
   /* eases narrower as the sidebar glides in, and back as it leaves */
   transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Vibe City: seated in the Vibe Cinema, nothing but the film and the Stand up
+   button. Visibility (not display) so a kept button deep inside a hidden
+   panel can still show itself; hidden boxes also stop taking clicks. */
+body.vibe-cinema-seated {
+  visibility: hidden;
+}
+body.vibe-cinema-seated [data-city-canvas],
+body.vibe-cinema-seated [data-cinema-keep] {
+  visibility: visible;
+}

@@ -1,5 +1,12 @@
 // Multiplayer Boss Rush Engine - Co-op boss fight with Sloopy the slimeball (drawn in sloopyDraw.ts)
-import { drawSloopy, drawSlimeBomb, drawPuddle, drawGooOnFeet, drawSlimeWheel } from './sloopyDraw';
+import { drawSloopy, drawSlimeBomb, drawPuddle, drawGooOnFeet, drawSlimeWheel, drawSquishSplat } from './sloopyDraw';
+
+/** The little slimeball he leaves behind in phase 3. It only hops and rolls. */
+interface LittleSlime {
+  x: number; y: number; width: number; height: number;
+  vx: number; vy: number; hp: number; maxHp: number;
+  mode: 'hop' | 'roll'; t: number; spin: number; flash: number; onGround: boolean;
+}
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
@@ -149,6 +156,15 @@ interface GoopyBoss {
    * wheel is short enough to jump over (see WHEEL_D).
    */
   roll: { state: 'none' | 'curl' | 'roll' | 'uncurl'; t: number; dir: number; x: number; spin: number };
+  /**
+   * Phase 3 (Jack, Nov 29 2026): he spits out a little slimeball, jumps up
+   * through the ceiling, and you have AWAY_TIME to beat the little one.
+   * spit: spitting it out; leap: going up; away: off screen; warn: his shadow
+   * shows where he lands; then he drops (normal landing, can squash you).
+   * dizzy: you beat the little one in time, so he lands dazed.
+   */
+  away: { state: 'none' | 'spit' | 'leap' | 'away' | 'warn'; t: number; won: boolean; targetX: number };
+  dizzy: number;
   punchCooldown: number;
   isTransforming: boolean;
   transformTimer: number;
@@ -210,6 +226,7 @@ export class MultiplayerBossRushEngine {
   private gameStarted = false;
   /** Sticky slime left where a slime bomb popped (phase 2+). */
   private puddles: { x: number; w: number; life: number; max: number }[] = [];
+  private littles: LittleSlime[] = [];
   private knockout: KnockoutState = {
     active: false,
     timer: 0,
@@ -243,6 +260,11 @@ export class MultiplayerBossRushEngine {
   private readonly WHEEL_SPEED = 430;
   private readonly WHEEL_SPEED_ENRAGED = 520;
   private readonly CURL_TIME = 0.7;
+  /** Phase 3: seconds you get to beat the little slimeball, and its health in hits. */
+  private readonly AWAY_TIME = 10;
+  private readonly LITTLE_HITS = 12;
+  private readonly WARN_TIME = 1.1;
+  private readonly DIZZY_TIME = 2.5;
   private readonly UNCURL_TIME = 0.35;
   private readonly GROUND_Y = 450;
 
@@ -323,6 +345,8 @@ export class MultiplayerBossRushEngine {
         isWindingUp: false,
       },
       roll: { state: 'none', t: 0, dir: 1, x: 0, spin: 0 },
+      away: { state: 'none', t: 0, won: false, targetX: 0 },
+      dizzy: 0,
       punchCooldown: this.difficultySettings.bossPunchCooldownBase,
       isTransforming: false,
       transformTimer: 0,
@@ -399,6 +423,7 @@ export class MultiplayerBossRushEngine {
     this.particles = [];
     this.miniGoopies = [];
     this.puddles = [];
+    this.littles = [];
     this.gameStarted = false;
     this.knockout = {
       active: false,
@@ -419,12 +444,16 @@ export class MultiplayerBossRushEngine {
     (window as unknown as { __sloopy?: unknown }).__sloopy = this.hook = {
       state: () => ({
         phase: this.boss.phase, hp: this.boss.health, roll: this.boss.roll.state, rollX: Math.round(this.boss.roll.x),
-        bossX: Math.round(this.boss.x), puddles: this.puddles.length, bombs: this.miniGoopies.length,
+        bossX: Math.round(this.boss.x), bossY: Math.round(this.boss.y), puddles: this.puddles.length, bombs: this.miniGoopies.length,
+        away: this.boss.away.state, awayT: +this.boss.away.t.toFixed(1), dizzy: +this.boss.dizzy.toFixed(1), enraged: this.boss.enraged,
+        littles: this.littles.map(l => ({ x: Math.round(l.x), hp: l.hp, mode: l.mode })),
         p1: { x: Math.round(this.player1.x), y: Math.round(this.player1.y), lives: this.player1.lives, stuck: +this.player1.stuck.toFixed(2), squashed: +this.player1.squashed.toFixed(2) },
         p2: { x: Math.round(this.player2.x), y: Math.round(this.player2.y), lives: this.player2.lives, stuck: +this.player2.stuck.toFixed(2), squashed: +this.player2.squashed.toFixed(2) },
       }),
       roll: () => this.startRoll(),
       bomb: () => this.shootMiniGoopy(),
+      away: () => this.startAway(),
+      hitLittle: (n: number) => { for (const l of this.littles) l.hp -= n * this.difficultySettings.playerDamage; },
       hp: (fraction: number) => { this.boss.health = this.boss.maxHealth * fraction; },
       heal: () => { this.player1.lives = this.player2.lives = 9; this.player1.isDead = this.player2.isDead = false; },
       place: (n: 1 | 2, x: number) => { const pl = n === 1 ? this.player1 : this.player2; pl.x = x; },
@@ -638,7 +667,7 @@ export class MultiplayerBossRushEngine {
       const mid = player.x + player.width / 2;
       if (this.puddles.some(pd => Math.abs(mid - pd.x) < pd.w / 2)) {
         player.stuck = this.STUCK_TIME;
-        this.playSound(90, 0.25, 'sine');
+        this.playSquish(0.6);
       }
     }
 
@@ -704,6 +733,13 @@ export class MultiplayerBossRushEngine {
       }
     }
 
+    this.updateLittles(deltaTime);
+    if (this.updateAway(deltaTime)) return;
+    if (this.boss.dizzy > 0) {
+      this.boss.dizzy -= deltaTime;
+      if (this.boss.dizzy > 0 && !this.boss.isJumping) return;
+    }
+
     // Jumping AI
     this.boss.jumpCooldown -= deltaTime;
     this.boss.punchCooldown -= deltaTime;
@@ -713,13 +749,11 @@ export class MultiplayerBossRushEngine {
     if (!this.boss.isJumping && !this.boss.isSquashing && this.boss.roll.state === 'none') {
       // Try to attack if cooldown is ready
       if (this.boss.punchCooldown <= 0) {
-        if (this.boss.phase === 2 || (this.boss.phase >= 3 && Math.random() < 0.6)) {
-          // Phase 2+: slime bombs that leave sticky puddles
-          this.shootMiniGoopy();
-        } else {
-          // Phase 1 (and sometimes when enraged): the Rolling Charge
-          this.startRoll();
-        }
+        // Jack, Nov 29 2026: one attack per phase. Phase 1 rolls, phase 2
+        // throws goo bombs, phase 3 (enraged) does neither: he jumps and squashes.
+        if (this.boss.phase === 1) this.startRoll();
+        else if (this.boss.phase === 2) this.shootMiniGoopy();
+        else if (this.boss.enraged && this.littles.length === 0) this.startAway();
       }
       
       // Jump if not rolling and cooldown ready
@@ -822,6 +856,7 @@ export class MultiplayerBossRushEngine {
     this.boss.fistPunch.active = false;
     this.boss.fistPunch.isWindingUp = false;
     this.boss.roll.state = 'none';
+    this.boss.away.state = 'none';
     
     // Play dramatic sound
     this.playSound(100, 0.5, 'sawtooth');
@@ -915,6 +950,127 @@ export class MultiplayerBossRushEngine {
     }
   }
 
+  private startAway() {
+    this.boss.away = { state: 'spit', t: 0.8, won: false, targetX: 0 };
+    this.boss.velocityX = 0;
+    this.playSound(180, 0.4, 'sawtooth');
+  }
+
+  /** Runs the phase 3 cycle. True while it owns the boss (skip the normal AI). */
+  private updateAway(dt: number): boolean {
+    const a = this.boss.away;
+    if (a.state === 'none') return false;
+    a.t -= dt;
+    const b = this.boss;
+    if (a.state === 'spit') {
+      // swelling up, then the little one pops out of his mouth
+      b.scaleX = 1 + Math.sin((0.8 - a.t) * 18) * 0.08;
+      b.scaleY = 1 - Math.sin((0.8 - a.t) * 18) * 0.08;
+      if (a.t <= 0) {
+        const mid = b.x + b.width / 2;
+        const toward = [this.player1, this.player2].find(pl => !pl.isDead);
+        const dir = toward ? Math.sign(toward.x - mid) || 1 : 1;
+        const hp = this.difficultySettings.playerDamage * this.LITTLE_HITS;
+        this.littles.push({ x: mid - 22, y: b.y + b.height * 0.5, width: 44, height: 44, vx: dir * 200, vy: -420,
+          hp, maxHp: hp, mode: 'hop', t: 0.6, spin: 0, flash: 0, onGround: false });
+        this.playSquish(0.8);
+        b.scaleX = 1; b.scaleY = 1;
+        a.state = 'leap'; a.t = 0;
+      }
+      return true;
+    }
+    if (a.state === 'leap') {
+      // straight up through the ceiling
+      b.y -= 1100 * dt;
+      b.scaleX = 0.85; b.scaleY = 1.2;
+      if (b.y + b.height < -60) { a.state = 'away'; a.t = this.AWAY_TIME; b.scaleX = 1; b.scaleY = 1; }
+      return true;
+    }
+    if (a.state === 'away') {
+      if (this.littles.length === 0) { a.won = true; a.t = 0; }
+      if (a.t <= 0) {
+        // pick where he lands: on one of you
+        const targets = [this.player1, this.player2].filter(pl => !pl.isDead);
+        const tgt = targets[Math.floor(Math.random() * targets.length)];
+        const cx = tgt ? tgt.x + tgt.width / 2 : this.canvas.width / 2;
+        a.targetX = Math.max(0, Math.min(this.canvas.width - b.width, cx - b.width / 2));
+        a.state = 'warn'; a.t = this.WARN_TIME;
+      }
+      return true;
+    }
+    if (a.state === 'warn' && a.t <= 0) {
+      // he comes crashing down; the normal landing squashes whoever is under him
+      b.x = a.targetX; b.y = -b.height - 20;
+      b.velocityX = 0; b.velocityY = 500;
+      b.isJumping = true;
+      // the little one, if it is still about, jumps back into him
+      this.littles = [];
+      if (a.won) b.dizzy = this.DIZZY_TIME;
+      b.punchCooldown = a.won ? this.DIZZY_TIME + 1.5 : 1.5;
+      b.jumpCooldown = a.won ? this.DIZZY_TIME + 0.5 : 0.8;
+      a.state = 'none';
+      return false;
+    }
+    return a.state === 'warn';
+  }
+
+  private updateLittles(dt: number) {
+    for (const l of this.littles) {
+      if (l.flash > 0) l.flash -= dt;
+      l.t -= dt;
+      l.vy += this.GRAVITY * dt;
+      l.x += l.vx * dt; l.y += l.vy * dt;
+      if (l.x < 0) { l.x = 0; l.vx = Math.abs(l.vx); }
+      if (l.x + l.width > this.canvas.width) { l.x = this.canvas.width - l.width; l.vx = -Math.abs(l.vx); }
+      l.onGround = l.y + l.height >= this.GROUND_Y;
+      if (l.onGround) { l.y = this.GROUND_Y - l.height; l.vy = 0; }
+      if (l.mode === 'roll') {
+        l.spin += l.vx * dt / (l.width / 2);
+        if (Math.random() < 0.3) this.particles.push({ x: l.x + l.width / 2, y: this.GROUND_Y - 3, velocityX: -l.vx * 0.3, velocityY: -60 - Math.random() * 60, life: 0.3, maxLife: 0.3, color: '#8fe04a', size: 2 + Math.random() * 3 });
+      } else if (l.onGround) {
+        l.vx *= 0.85;
+      }
+      if (l.t <= 0 && l.onGround) {
+        // all it does is hop and roll, at whichever of you is nearer
+        const targets = [this.player1, this.player2].filter(pl => !pl.isDead);
+        const mid = l.x + l.width / 2;
+        const tgt = targets.sort((p, q) => Math.abs(p.x - mid) - Math.abs(q.x - mid))[0];
+        const dir = tgt ? Math.sign(tgt.x + tgt.width / 2 - mid) || 1 : 1;
+        if (l.mode === 'hop' && Math.random() < 0.45) {
+          l.mode = 'roll'; l.vx = dir * 340; l.t = 1.4;
+        } else {
+          l.mode = 'hop'; l.vy = -560; l.vx = dir * (150 + Math.random() * 90); l.t = 0.35;
+          this.playSound(420, 0.08, 'sine');
+        }
+      }
+      // touching it hurts
+      for (const pl of [this.player1, this.player2]) {
+        if (pl.isDead || pl.isInvulnerable) continue;
+        const box = { x: l.x + 6, y: l.y + 6, width: l.width - 12, height: l.height - 8 };
+        if (this.rectIntersect(this.getPlayerHitbox(pl), box)) this.playerHit(pl);
+      }
+    }
+    // shots
+    for (const p of this.projectiles) {
+      if (!p.active || !p.isPlayerProjectile) continue;
+      for (const l of this.littles) {
+        if (l.hp > 0 && this.rectIntersect(p, l)) {
+          p.active = false;
+          l.hp -= this.difficultySettings.playerDamage; l.flash = 0.1;
+          this.score += Math.floor(5 * this.difficultySettings.scoreMultiplier);
+          this.config.onScoreUpdate(this.score);
+          this.playSound(500, 0.08, 'triangle');
+          if (l.hp <= 0) {
+            this.playSquish(1);
+            for (let i = 0; i < 16; i++) this.particles.push({ x: l.x + l.width / 2, y: l.y + l.height / 2, velocityX: (Math.random() - 0.5) * 320, velocityY: -Math.random() * 280, life: 0.6, maxLife: 0.6, color: Math.random() > 0.5 ? '#8fe04a' : '#d8ff9a', size: 4 + Math.random() * 5 });
+          }
+          break;
+        }
+      }
+    }
+    this.littles = this.littles.filter(l => l.hp > 0);
+  }
+
   private wheelD() { return this.boss.enraged ? this.WHEEL_D_ENRAGED : this.WHEEL_D; }
 
   private startRoll() {
@@ -965,6 +1121,7 @@ export class MultiplayerBossRushEngine {
 
   /** What hurts you to touch: the wheel while rolling, his whole body otherwise. */
   private bossHurtBox() {
+    if (this.boss.away.state !== 'none') return { x: -9999, y: -9999, width: 0, height: 0 };
     const r = this.boss.roll;
     if (r.state === 'roll' || r.state === 'curl') {
       const d = this.wheelD();
@@ -1061,33 +1218,64 @@ export class MultiplayerBossRushEngine {
     this.projectiles = this.projectiles.filter(p => p.active);
   }
 
+  /**
+   * Slime bombs (Jack, Nov 29 2026): phase 2 only, always a pair, lobbed
+   * toward both of you. They never hurt:
+   * they splat, squish flat and leave a puddle that sticks you to the floor.
+   */
   private shootMiniGoopy() {
-    // Shoot mini Goopy at a random player
     const targets: Player[] = [];
     if (!this.player1.isDead) targets.push(this.player1);
     if (!this.player2.isDead) targets.push(this.player2);
-    
     if (targets.length === 0) return;
-    
-    const target = targets[Math.floor(Math.random() * targets.length)];
-    const direction = target.x < this.boss.x + this.boss.width / 2 ? -1 : 1;
-    
-    this.miniGoopies.push({
-      x: this.boss.x + this.boss.width / 2 - 25,
-      y: this.boss.y + this.boss.height / 2 - 25,
-      width: 50,
-      height: 50,
-      velocityX: direction * 250,
-      velocityY: -100,
-      active: true,
-      fuseTimer: 1.2, // Explodes after 1.2 seconds
-      isExploding: false,
-      explosionTimer: 0.4,
-    });
-    
-    // Cooldown for next attack
-    this.boss.punchCooldown = this.difficultySettings.bossPunchCooldownBase * 0.5;
+
+    const count = 2;
+    const mid = this.boss.x + this.boss.width / 2;
+    for (let i = 0; i < count; i++) {
+      // alternate between the two of you (or both at the one left standing)
+      const target = targets[i % targets.length];
+      const dx = target.x + target.width / 2 - mid;
+      const dir = Math.sign(dx) || (i % 2 ? 1 : -1);
+      // land near the target, the second of each pair a little short or long
+      const reach = Math.abs(dx) * (i < 2 ? 1 : 0.6) + (i % 2 ? 60 : -40);
+      const flight = 1.0;
+      this.miniGoopies.push({
+        x: mid - 25,
+        y: this.boss.y + this.boss.height / 2 - 25,
+        width: 50,
+        height: 50,
+        velocityX: dir * Math.max(80, Math.min(520, reach / flight)),
+        velocityY: -260 - i * 40,
+        active: true,
+        fuseTimer: 1.2 + i * 0.12,
+        isExploding: false,
+        explosionTimer: 0.5,
+      });
+    }
+
+    this.boss.punchCooldown = this.difficultySettings.bossPunchCooldownBase * 0.7;
     this.playSound(250, 0.2, 'sine');
+  }
+
+  /** A wet squelch: a noise burst through a falling filter over a sagging low note. */
+  private playSquish(loud = 1) {
+    const ac = this.audioContext;
+    if (!ac) return;
+    const t = ac.currentTime;
+    const len = Math.floor(ac.sampleRate * 0.35);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const noise = ac.createBufferSource(); noise.buffer = buf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
+    bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(180, t + 0.3);
+    const ng = ac.createGain(); ng.gain.setValueAtTime(0.35 * loud, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    noise.connect(bp); bp.connect(ng); ng.connect(ac.destination);
+    const osc = ac.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(260, t); osc.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    const og = ac.createGain(); og.gain.setValueAtTime(0.18 * loud, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    osc.connect(og); og.connect(ac.destination);
+    noise.start(t); noise.stop(t + 0.36); osc.start(t); osc.stop(t + 0.3);
   }
 
   private updateMiniGoopies(deltaTime: number) {
@@ -1126,48 +1314,33 @@ export class MultiplayerBossRushEngine {
         // Count down fuse
         mg.fuseTimer -= deltaTime;
         if (mg.fuseTimer <= 0) {
-          // EXPLODE!
+          // SPLAT! No damage, just goo
           mg.isExploding = true;
-          mg.explosionTimer = 0.4;
-          // and leaves a sticky puddle on the floor below
-          this.puddles.push({ x: Math.max(40, Math.min(this.canvas.width - 40, mg.x + mg.width / 2)), w: this.PUDDLE_W, life: this.PUDDLE_LIFE, max: this.PUDDLE_LIFE });
-          this.playSound(120, 0.4, 'sawtooth');
-          
-          // Explosion particles
-          for (let i = 0; i < 20; i++) {
-            const angle = (i / 20) * Math.PI * 2;
+          mg.explosionTimer = 0.5;
+          const cx = Math.max(40, Math.min(this.canvas.width - 40, mg.x + mg.width / 2));
+          this.puddles.push({ x: cx, w: this.PUDDLE_W, life: this.PUDDLE_LIFE, max: this.PUDDLE_LIFE });
+          this.playSquish();
+          for (let i = 0; i < 18; i++) {
+            const angle = -Math.PI * (0.05 + 0.9 * i / 17);
             this.particles.push({
               x: mg.x + mg.width / 2,
-              y: mg.y + mg.height / 2,
-              velocityX: Math.cos(angle) * (150 + Math.random() * 100),
-              velocityY: Math.sin(angle) * (150 + Math.random() * 100),
+              y: mg.y + mg.height * 0.8,
+              velocityX: Math.cos(angle) * (120 + Math.random() * 120),
+              velocityY: Math.sin(angle) * (120 + Math.random() * 140),
               life: 0.5,
               maxLife: 0.5,
               color: Math.random() > 0.5 ? '#8fe04a' : '#4fb02a',
-              size: 6 + Math.random() * 6,
+              size: 5 + Math.random() * 6,
             });
           }
-          
-          // Check if explosion hits players
-          const explosionRadius = 80;
-          const explosionCenterX = mg.x + mg.width / 2;
-          const explosionCenterY = mg.y + mg.height / 2;
-          
-          const checkExplosionHit = (player: Player) => {
-            if (player.isDead || player.isInvulnerable) return;
-            const playerCenterX = player.x + player.width / 2;
-            const playerCenterY = player.y + player.height / 2;
-            const dist = Math.sqrt(
-              Math.pow(playerCenterX - explosionCenterX, 2) +
-              Math.pow(playerCenterY - explosionCenterY, 2)
-            );
-            if (dist < explosionRadius) {
-              this.playerHit(player);
+          // anybody it splats right next to is stuck at once
+          for (const player of [this.player1, this.player2]) {
+            if (player.isDead || player.squashed > 0) continue;
+            const pcx = player.x + player.width / 2;
+            if (Math.abs(pcx - cx) < 70 && player.y + player.height > this.GROUND_Y - 90) {
+              player.stuck = this.STUCK_TIME; player.stuckImmune = 0;
             }
-          };
-          
-          checkExplosionHit(this.player1);
-          checkExplosionHit(this.player2);
+          }
         }
       }
     }
@@ -1546,6 +1719,7 @@ export class MultiplayerBossRushEngine {
 
     // Mini Goopies
     this.renderMiniGoopies();
+    this.renderPhase3();
 
     // UI
     this.renderUI();
@@ -1868,6 +2042,64 @@ export class MultiplayerBossRushEngine {
     }
   }
 
+  private renderPhase3() {
+    const ctx = this.ctx;
+    const now = performance.now() / 1000;
+    // the little slimeball
+    for (const l of this.littles) {
+      ctx.save();
+      if (l.flash > 0) ctx.globalAlpha = 0.6;
+      if (l.mode === 'roll' && l.onGround) {
+        drawSlimeWheel(ctx, l.x + l.width / 2, this.GROUND_Y, l.width, l.spin, now, false, Math.sign(l.vx));
+      } else {
+        const sq = l.onGround ? 0.85 : 1.1;
+        drawSloopy(ctx, l.x, l.y + l.height * (1 - 1 / sq) * 0.5, l.width, l.height / sq * (l.onGround ? 1 : 0.95),
+          { t: now * 1.5, enraged: false, transforming: false, dying: false, windup: 0, look: Math.sign(l.vx) });
+      }
+      ctx.restore();
+      // its health
+      const w = 44, bx = l.x + l.width / 2 - w / 2, by = l.y - 12;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, by - 1, w + 2, 6);
+      ctx.fillStyle = '#8fe04a'; ctx.fillRect(bx, by, w * Math.max(0, l.hp / l.maxHp), 4);
+    }
+    const a = this.boss.away;
+    if (a.state === 'away' || a.state === 'warn') {
+      // how long until he comes back down
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#1a0a24';
+      const msg = a.state === 'warn' ? 'HE IS COMING DOWN!' : this.littles.length ? `Beat the little slimeball! ${Math.ceil(a.t)}` : 'Got it!';
+      ctx.fillStyle = a.state === 'warn' ? '#ff6bd0' : '#d8ff9a';
+      ctx.strokeText(msg, this.canvas.width / 2, 92); ctx.fillText(msg, this.canvas.width / 2, 92);
+      // a drip hanging from the ceiling where he went
+      ctx.restore();
+    }
+    if (a.state === 'warn') {
+      // his shadow grows where he will land
+      const k = 1 - a.t / this.WARN_TIME;
+      const cx = a.targetX + this.boss.width / 2;
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${0.25 + k * 0.35})`;
+      ctx.beginPath(); ctx.ellipse(cx, this.GROUND_Y + 2, this.boss.width * (0.3 + 0.35 * k), 10 * (0.5 + k * 0.5), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(255,107,208,${0.5 + 0.5 * Math.sin(now * 20)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(cx, this.GROUND_Y + 2, this.boss.width * 0.65, 16, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (this.boss.dizzy > 0 && !this.boss.isJumping) {
+      // dazed: stars round his head
+      ctx.save();
+      for (let i = 0; i < 4; i++) {
+        const ang = now * 4 + i * Math.PI / 2;
+        const sx = this.boss.x + this.boss.width / 2 + Math.cos(ang) * this.boss.width * 0.45;
+        const sy = this.boss.y - 6 + Math.sin(ang) * 10;
+        ctx.fillStyle = '#ffe35a';
+        this.drawStar(ctx, sx, sy, 5, 9, 4);
+      }
+      ctx.restore();
+    }
+  }
+
   private renderMiniGoopies() {
     const ctx = this.ctx;
     
@@ -1877,33 +2109,9 @@ export class MultiplayerBossRushEngine {
       ctx.save();
       
       if (mg.isExploding) {
-        // Draw explosion
-        const progress = 1 - (mg.explosionTimer / 0.4);
-        const explosionSize = 80 + progress * 60;
-        
-        ctx.globalAlpha = 1 - progress;
-        
-        // Outer explosion ring
-        const gradient = ctx.createRadialGradient(
-          mg.x + mg.width / 2, mg.y + mg.height / 2, 0,
-          mg.x + mg.width / 2, mg.y + mg.height / 2, explosionSize
-        );
-        gradient.addColorStop(0, '#f6ffd8');
-        gradient.addColorStop(0.3, '#b6f05a');
-        gradient.addColorStop(0.6, '#4fb02a');
-        gradient.addColorStop(1, 'rgba(60, 160, 30, 0)');
-        
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.arc(mg.x + mg.width / 2, mg.y + mg.height / 2, explosionSize, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Inner flash
-        ctx.fillStyle = '#FFFFFF';
-        ctx.globalAlpha = (1 - progress) * 0.8;
-        ctx.beginPath();
-        ctx.arc(mg.x + mg.width / 2, mg.y + mg.height / 2, explosionSize * 0.3, 0, Math.PI * 2);
-        ctx.fill();
+        // Splat: squash flat with a wobble and melt into the floor
+        const k = Math.min(1, 1 - mg.explosionTimer / 0.5);
+        drawSquishSplat(ctx, mg.x + mg.width / 2, mg.y + mg.height / 2, this.GROUND_Y, mg.width * 0.42, k);
       } else {
         // Draw mini Goopy (bouncing around before exploding)
         const wobble = Math.sin(performance.now() * 0.02) * 3;

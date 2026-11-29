@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { CRUISE, GEAR, idleInput, parked, stepJet, type FlightWorld } from "@/city/jets/flight";
+import { CIRCUIT, diamondAt, leaderAt } from "@/city/jets/show";
+
+const runway = { minX: 2, maxX: 38, minZ: 200, maxZ: 440, top: 1.8 };
+const open: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runways: [runway] };
+
+const fly = (s: ReturnType<typeof parked>, input: Partial<ReturnType<typeof idleInput>>, seconds: number, world = open) => {
+  const outs: string[] = [];
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    const o = stepJet(s, { ...idleInput(), ...input }, world, 1 / 60);
+    if (o !== "ok") outs.push(o);
+    if (o === "crash" || o === "splash") break;
+  }
+  return outs;
+};
+
+describe("Vibe Angels flight", () => {
+  it("rolls down the runway and lifts off when you pull up", () => {
+    const s = parked(20, 208, 1.8, 0);
+    const outs = fly(s, { pitch: 1 }, 3.5);
+    expect(outs).toContain("liftoff");
+    expect(s.rolling).toBe(false);
+    expect(s.pos.y).toBeGreaterThan(1.8 + GEAR + 5);
+  });
+
+  it("takes off by itself at the end of the runway, for a phone with nobody on the stick", () => {
+    const s = parked(20, 208, 1.8, 0);
+    const outs = fly(s, {}, 12);
+    expect(outs[0]).toBe("liftoff");
+    expect(outs).not.toContain("splash");
+  });
+
+  it("holds altitude in level flight and keeps cruise speed", () => {
+    const s = parked(0, 0, 0, 0);
+    s.rolling = false;
+    s.pos.set(0, 150, 0);
+    s.speed = CRUISE;
+    fly(s, {}, 5);
+    expect(Math.abs(s.pos.y - 150)).toBeLessThan(3);
+    expect(Math.abs(s.speed - CRUISE)).toBeLessThan(3);
+  });
+
+  it("turns when banked, and levels its wings when you let go", () => {
+    const s = parked(0, 0, 0, 0);
+    s.rolling = false;
+    s.pos.set(0, 200, 0);
+    s.speed = CRUISE;
+    fly(s, { roll: 1 }, 0.5);
+    const fwd0 = new THREE.Vector3(0, 0, 1).applyQuaternion(s.q);
+    fly(s, {}, 4);
+    const fwd1 = new THREE.Vector3(0, 0, 1).applyQuaternion(s.q);
+    expect(fwd0.angleTo(fwd1)).toBeGreaterThan(0.2);
+    const left = new THREE.Vector3(1, 0, 0).applyQuaternion(s.q);
+    expect(Math.abs(left.y)).toBeLessThan(0.1);
+  });
+
+  it("can fly a whole loop without hitting the sea", () => {
+    const s = parked(0, 0, 0, 0);
+    s.rolling = false;
+    s.pos.set(0, 200, 0);
+    s.speed = 80;
+    const outs = fly(s, { pitch: 1, burner: 1 }, 5);
+    expect(outs).not.toContain("splash");
+    expect(s.pos.y).toBeGreaterThan(100);
+  });
+
+  it("crashes into a building and splashes into the sea", () => {
+    const s = parked(0, 0, 0, 0);
+    s.rolling = false;
+    s.pos.set(0, 30, 0);
+    s.speed = CRUISE;
+    const wall: FlightWorld = { ...open, blocked: (_x, z) => z > 40 };
+    expect(fly(s, {}, 3, wall)).toContain("crash");
+    const t = parked(0, 0, 0, 0);
+    t.rolling = false;
+    t.pos.set(0, 30, 0);
+    t.speed = CRUISE;
+    expect(fly(t, { pitch: -1 }, 5)).toContain("splash");
+  });
+
+  it("touches down on the runway when it comes in gently", () => {
+    const s = parked(20, 0, 0, 0);
+    s.rolling = false;
+    s.pos.set(20, 1.8 + GEAR + 0.5, 260);
+    s.speed = 40;
+    s.q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.05));
+    const outs = fly(s, { brake: 1 }, 1);
+    expect(outs[0]).toBe("touchdown");
+    expect(s.rolling).toBe(true);
+  });
+});
+
+describe("the Diamond's show", () => {
+  it("is a continuous circuit, high above the city", () => {
+    let prev = leaderAt(0).pos.clone();
+    for (let d = 1; d <= CIRCUIT + 1; d += 1) {
+      const p = leaderAt(d).pos;
+      expect(p.distanceTo(prev)).toBeLessThan(3);
+      expect(p.y).toBeGreaterThan(150);
+      prev = p.clone();
+    }
+  });
+
+  it("keeps the wingmen apart", () => {
+    for (let d = 0; d < CIRCUIT; d += 37) {
+      const ps = [0, 1, 2, 3].map((i) => diamondAt(d, i).pos.clone());
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) expect(ps[a].distanceTo(ps[b])).toBeGreaterThan(6);
+    }
+  });
+
+  it("stays clear of Vibe Island", () => {
+    for (let d = 0; d < CIRCUIT; d += 2) {
+      const p = leaderAt(d).pos;
+      expect(Math.hypot(p.x - 330, p.z + 30)).toBeGreaterThan(80);
+    }
+  });
+});
+
+describe("the carrier schedule", () => {
+  it("flies about a fifth of the time and is parked the rest", async () => {
+    const { showLength, showCycle } = await import("@/city/jets/show");
+    expect(showLength()).toBeGreaterThan(60);
+    expect(showLength() / showCycle()).toBeCloseTo(0.2, 1);
+  });
+
+  it("moves smoothly from the deck, through the show, and back aboard", async () => {
+    const { showLength, squadronAt, CARRIER } = await import("@/city/jets/show");
+    const len = showLength();
+    for (let i = 0; i < 4; i++) {
+      let prev = squadronAt(0, i).pos.clone();
+      let aloftLow = Infinity;
+      for (let t = 0.05; t <= len + 1; t += 0.05) {
+        const p = squadronAt(t, i);
+        // Never faster than about 70 m/s between samples.
+        expect(p.pos.distanceTo(prev)).toBeLessThan(3.6);
+        if (p.aloft && Math.abs(p.pos.x - CARRIER.x) > 40) aloftLow = Math.min(aloftLow, p.pos.y);
+        prev = p.pos.clone();
+      }
+      // Away from the carrier the jets stay up out of the water and the city.
+      expect(aloftLow).toBeGreaterThan(40);
+      // And they end parked where they started.
+      expect(squadronAt(len + 5, i).pos.distanceTo(squadronAt(0, i).pos)).toBeLessThan(0.01);
+    }
+  });
+});

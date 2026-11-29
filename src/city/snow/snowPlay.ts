@@ -24,6 +24,8 @@ import { createSled } from "./sled";
 
 export { FACTIONS };
 
+const PENGUIN_LINES = ["🐧 Bonk! Right on the beak.", "🐧 Honk! It flops on its belly.", "🐧 Direct hit! The penguins scatter.", "🐧 Splat! That penguin is not amused."];
+
 export interface SnowHud {
   /** Snowballs are available here and now. */
   canThrow: boolean;
@@ -86,6 +88,17 @@ export function createSnowPlay(o: {
   /** Places the Christmas penguins potter about: centre, radius, ground. */
   wander: Array<{ x: number; z: number; r: number; y: number }>;
   sound?: (kind: "throw" | "splat" | "honk") => void;
+  /**
+   * The rest of the city, for snowballs: things worth aiming at (cars,
+   * locals) and what a ball strikes (cars, locals, walls). Optional so the
+   * snow can stand alone in a test.
+   */
+  world?: {
+    /** `vx`/`vz` is how it is moving, so the throw can lead it. */
+    aim(out: Array<{ x: number; y: number; z: number; vx?: number; vz?: number }>): void;
+    /** True stops the ball (it splats). `mine` is whether you threw it. */
+    hit(b: Ball, mine: boolean): boolean;
+  };
 }): SnowPlay {
   const group = new THREE.Group();
   group.name = "snow-play";
@@ -106,7 +119,7 @@ export function createSnowPlay(o: {
   group.add(sled.group);
 
   // ---- Wandering penguins (Christmas / snow) -------------------------------------
-  interface Wanderer { home: number; x: number; z: number; yaw: number; gx: number; gz: number; t: number; walk: number; phase: number; down: number; downT: number; slide: number; color: number }
+  interface Wanderer { home: number; x: number; z: number; yaw: number; gx: number; gz: number; t: number; walk: number; phase: number; down: number; downT: number; slide: number; color: number; flee: number }
   const WCOLS = [0xe23b3b, 0x2fb35a, 0xf2c230, 0x3fa4ff, 0xffffff, 0xff7ad9];
   const wanderers: Wanderer[] = [];
   o.wander.forEach((w, h) => {
@@ -114,7 +127,7 @@ export function createSnowPlay(o: {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * w.r;
-      wanderers.push({ home: h, x: w.x + Math.cos(a) * r, z: w.z + Math.sin(a) * r, yaw: a, gx: w.x, gz: w.z, t: Math.random() * 4, walk: 0, phase: Math.random() * 6, down: 0, downT: 0, slide: 0, color: WCOLS[(i + h * 2) % WCOLS.length] });
+      wanderers.push({ home: h, x: w.x + Math.cos(a) * r, z: w.z + Math.sin(a) * r, yaw: a, gx: w.x, gz: w.z, t: Math.random() * 4, walk: 0, phase: Math.random() * 6, down: 0, downT: 0, slide: 0, flee: 0, color: WCOLS[(i + h * 2) % WCOLS.length] });
     }
   });
   const total = factions.poses.length + wanderers.length;
@@ -187,7 +200,59 @@ export function createSnowPlay(o: {
     if (what === "penguin") o.sound?.("honk");
   };
 
+  /**
+   * Auto-aim: the nearest thing worth hitting in front of you (the way the
+   * camera looks, give or take 75 degrees, within 30 m), weighted so
+   * something dead ahead beats something slightly closer off to the side.
+   * Players on another team (or anybody, if you have none), penguins that
+   * are not yours, and whatever the city offers: cars and locals.
+   */
+  const aimPts: Array<{ x: number; y: number; z: number; vx?: number; vz?: number }> = [];
+  const aimDest = new THREE.Vector3();
+  const pickTarget = (origin: THREE.Vector3, dir: THREE.Vector3): THREE.Vector3 | null => {
+    aimPts.length = 0;
+    o.mp()?.forEachPeer((id, _l, x, y, z) => {
+      const m = members.get(id);
+      if (myTeam >= 0 && m && m.f === myTeam) return;
+      aimPts.push({ x, y: y + 1.1, z });
+    });
+    if (Math.hypot(origin.x - ISLE.x, origin.z - ISLE.z) < ISLE.r + 40) factions.aimTargets(myTeam, aimPts);
+    if (lastSnowy) {
+      wanderers.forEach((w) => {
+        if (w.downT <= 0) aimPts.push({ x: w.x, y: o.wander[w.home].y + 0.5, z: w.z });
+      });
+    }
+    o.world?.aim(aimPts);
+    const fl = Math.hypot(dir.x, dir.z) || 1;
+    const fx = dir.x / fl;
+    const fz = dir.z / fl;
+    let best = Infinity;
+    let found = false;
+    for (const t of aimPts) {
+      const dx = t.x - origin.x;
+      const dz = t.z - origin.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.8 || d > 30 || Math.abs(t.y - origin.y) > 14) continue;
+      const cos = (dx * fx + dz * fz) / d;
+      if (cos < 0.26) continue;
+      const score = d * (1 + (1 - cos) * 2.5);
+      if (score < best) {
+        best = score;
+        // Lead a moving target by roughly the flight time.
+        const lead = d / (SPEED * 0.9);
+        aimDest.set(t.x + (t.vx ?? 0) * lead, t.y, t.z + (t.vz ?? 0) * lead);
+        found = true;
+      }
+    }
+    return found ? aimDest : null;
+  };
+
   const throwFrom = (origin: THREE.Vector3, dir: THREE.Vector3) => {
+    const target = pickTarget(origin, dir);
+    if (target) {
+      const v = aimAt(origin, target, SPEED);
+      if (v) return launch(origin, v);
+    }
     const yaw = Math.atan2(dir.x, dir.z);
     const pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)) + 0.32, -0.2, 1.1);
     return launch(origin, throwVelocity(yaw, pitch, SPEED));
@@ -306,15 +371,17 @@ export function createSnowPlay(o: {
           const dz = w.gz - w.z;
           const d = Math.hypot(dx, dz);
           if (d > 0.5) {
-            w.x += (dx / d) * 1.4 * dt;
-            w.z += (dz / d) * 1.4 * dt;
+            const sp = w.flee > 0 ? 3.6 : 1.4;
+            w.x += (dx / d) * sp * dt;
+            w.z += (dz / d) * sp * dt;
             let dy = Math.atan2(dx, dz) - w.yaw;
             dy = Math.atan2(Math.sin(dy), Math.cos(dy));
             w.yaw += dy * Math.min(1, dt * 5);
             w.walk = Math.min(1, w.walk + dt * 3);
           } else w.walk = Math.max(0, w.walk - dt * 3);
         }
-        w.phase += dt * (5 + w.walk * 5) * Math.max(0.15, w.walk);
+        if (w.flee > 0) w.flee -= dt;
+        w.phase += dt * (5 + w.walk * 5 + (w.flee > 0 ? 6 : 0)) * Math.max(0.15, w.walk);
         pose.x = w.x;
         pose.z = w.z;
         pose.y = home.y;
@@ -474,6 +541,8 @@ export function createSnowPlay(o: {
     },
   };
 
+  /** For scripts: what your balls have struck this visit. */
+  const strikes = { world: 0, penguin: 0 };
   /** What did ball `b` just hit? True stops it. */
   function hit(b: Ball, mePos: THREE.Vector3): boolean {
     const mine = b.owner === "me";
@@ -492,7 +561,24 @@ export function createSnowPlay(o: {
         w.downT = 2.6;
         w.yaw = Math.atan2(b.vx, b.vz);
         w.slide = 3;
-        if (mine) o.sound?.("honk");
+        // Everybody else nearby scatters, away from the splat.
+        for (const n of wanderers) {
+          if (n === w || n.downT > 0) continue;
+          const ax = n.x - w.x;
+          const az = n.z - w.z;
+          const d = Math.hypot(ax, az);
+          if (d > 6) continue;
+          const k = 5 / (d || 1);
+          n.gx = n.x + ax * k;
+          n.gz = n.z + az * k;
+          n.t = 2.5;
+          n.flee = 1.6;
+        }
+        if (mine) {
+          strikes.penguin++;
+          o.sound?.("honk");
+          say(PENGUIN_LINES[Math.floor(Math.random() * PENGUIN_LINES.length)]);
+        }
         return true;
       }
     }
@@ -524,6 +610,11 @@ export function createSnowPlay(o: {
       });
       if (struck) return true;
     }
+    // Cars, locals and walls.
+    if (o.world?.hit(b, mine)) {
+      if (mine) strikes.world++;
+      return true;
+    }
     return false;
   }
 
@@ -545,6 +636,14 @@ export function createSnowPlay(o: {
       const v = aimAt(from, new THREE.Vector3(x, y, z), SPEED);
       if (v) launch(from, v.clone());
       return !!v;
+    },
+    /** Throw exactly as the button does, looking along (dx, dz). */
+    fire: (dx: number, dz: number) => !!throwFrom(new THREE.Vector3(me.x + dx * 0.5, me.y + 1.55, me.z + dz * 0.5), new THREE.Vector3(dx, 0, dz)),
+    strikes: () => ({ ...strikes }),
+    /** What the auto-aim would pick, looking along (dx, dz). */
+    aim: (dx: number, dz: number) => {
+      const t = pickTarget(new THREE.Vector3(me.x, me.y + 1.55, me.z), new THREE.Vector3(dx, 0, dz));
+      return t ? { x: t.x, y: t.y, z: t.z } : null;
     },
     palace: (i: number) => factions.palaceAt(i),
     gate: (i: number) => factions.gateAt(i),

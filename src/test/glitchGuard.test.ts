@@ -10,19 +10,25 @@ describe("Glitch Guard decisions", () => {
     expect(decide(w, 12)).toBe(1);
   });
 
-  it("steps down when the frame rate sags under 40", () => {
-    expect(decide(summarize(frames(30, 80)), 0)).toBe(-1);
+  it("steps down when the frame rate sags under 35", () => {
+    expect(decide(summarize(frames(32, 80)), 0)).toBe(-1);
+    expect(decide(summarize(frames(26, 100)), 0)).toBe(0);
   });
 
   it("steps down on a run of freezes even when the average looks fine", () => {
-    const s = [...frames(16, 140), 180, 16, 16, 220, 16, 150];
+    const s = [...frames(16, 140), 180, 16, 16, 220, 16, 260, 16, 200, 16, 170];
     const w = summarize(s);
     expect(w.mean).toBeLessThan(25);
-    expect(w.hitches).toBe(3);
+    expect(w.hitches).toBe(5);
     expect(decide(w, 0)).toBe(-1);
   });
 
-  it("never judges a window shorter than a second and a half", () => {
+  it("shrugs off one or two loading hitches", () => {
+    const w = summarize([...frames(16.7, 140), 400, 16, 300]);
+    expect(decide(w, 0)).toBe(0);
+  });
+
+  it("never judges a window shorter than two seconds", () => {
     expect(decide(summarize(frames(60, 10)), 0)).toBe(0);
   });
 
@@ -46,6 +52,12 @@ describe("the size cull", () => {
 });
 
 describe("tiers", () => {
+  it("keep full resolution and a live shadow until Low", () => {
+    expect(TIERS[0].dpr).toBe(2);
+    expect(TIERS[1].dpr).toBe(2);
+    expect(TIERS.slice(0, 3).every((t) => t.shadowEvery === 1)).toBe(true);
+    expect(Math.min(...TIERS.map((t) => t.dpr))).toBeGreaterThanOrEqual(1);
+  });
   it("get cheaper on every lever as they go down", () => {
     for (let i = 1; i < TIERS.length; i++) {
       const a = TIERS[i - 1];

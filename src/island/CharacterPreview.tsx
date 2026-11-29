@@ -47,6 +47,7 @@ function visibleMeshBounds(object: THREE.Object3D): THREE.Box3 {
 function PreviewModel({
   character,
   spinning,
+  sway,
   pose,
   hat,
   stickers,
@@ -54,6 +55,7 @@ function PreviewModel({
 }: {
   character: CharacterOption;
   spinning: boolean;
+  sway?: boolean;
   pose: PoseId;
   hat?: string | null;
   stickers?: Sticker[];
@@ -221,8 +223,14 @@ function PreviewModel({
       // `spinning` is the caller forcing a turntable; a pose can also ask for
       // one, and idle does, because a still character facing front hides
       // every cape in the roster.
-      const rate = spinning ? 0.6 : p.spin;
-      if (rate) groupRef.current.rotation.y += step * rate;
+      if (sway) {
+        // Standing, not on a turntable: a slow look a little to each side,
+        // enough to show the profile without ever turning their back.
+        groupRef.current.rotation.y = Math.sin(poseT.current * 0.45) * 0.32;
+      } else {
+        const rate = spinning ? 0.6 : p.spin;
+        if (rate) groupRef.current.rotation.y += step * rate;
+      }
     }
   });
 
@@ -245,12 +253,15 @@ function CameraRig({ targetY, distance }: { targetY: number; distance: number })
 export function CharacterPreview({
   character,
   spinning = true,
+  sway = false,
   pose = DEFAULT_POSE,
   hat,
   stickers,
 }: {
   character: CharacterOption;
   spinning?: boolean;
+  /** Stand facing front with a gentle side-to-side look instead of spinning. */
+  sway?: boolean;
   pose?: PoseId;
   /** Hat id from `HAT_CATALOG`, or null/"none" for bare-headed. */
   hat?: string | null;
@@ -305,6 +316,7 @@ export function CharacterPreview({
         <PreviewModel
           character={character}
           spinning={spinning}
+          sway={sway}
           pose={pose}
           hat={hat}
           stickers={stickers}

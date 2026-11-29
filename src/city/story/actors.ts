@@ -1,0 +1,489 @@
+/**
+ * Story Mode's cast, built in code.
+ *
+ * Everybody the story needs that the city does not already have: Vibey (the
+ * same GLB the plaza uses, with a procedural stand-in until it loads), Chief
+ * Brightwater, Mad Mort and Lunatic Linda (Cannon Chase's own models), the
+ * Orange Crew in their jumpsuits, the three penguin generals, a crowd of
+ * extra penguins and the three crystals of the Frost Crown.
+ *
+ * An actor is placed and posed by whoever is running the scene (a cutscene,
+ * a mission step); the stage only animates what it is told: an idle bob, a
+ * walk cycle while it moves, a talk bounce while its line is up, a cheer.
+ */
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { buildMort } from "@/cannonrun/models";
+import { blankPose, createFlock, type PenguinPose } from "@/city/snow/penguins";
+import { CHARACTERS } from "@/lib/characters";
+import { loadCharacterRig, type CharacterRig } from "@/lib/characterRig";
+import type { CastId } from "./cast";
+
+export type Mood = "idle" | "talk" | "cheer" | "flop" | "run" | "point";
+
+export interface Actor {
+  id: CastId | string;
+  root: THREE.Object3D;
+  /** Height of the head, for camera framing. */
+  head: number;
+  visible: boolean;
+  mood: Mood;
+  place(x: number, y: number, z: number, yaw?: number): void;
+  /** Ease toward this spot at `speed` m/s; the walk cycle runs while it moves. */
+  walkTo(x: number, z: number, speed?: number): void;
+  face(x: number, z: number): void;
+  readonly pos: THREE.Vector3;
+}
+
+interface Limbs {
+  armL?: THREE.Object3D;
+  armR?: THREE.Object3D;
+  legL?: THREE.Object3D;
+  legR?: THREE.Object3D;
+  head?: THREE.Object3D;
+}
+
+const mat = (c: number, r = 0.8, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: r, ...extra });
+
+function part(g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  g.add(mesh);
+  return mesh;
+}
+
+/** A simple person: legs and arms hang from pivots so they can swing. Feet at 0, facing +z. */
+function person(o: { suit: number; skin?: number; shoes?: number; big?: number; hat?: (head: THREE.Group) => void; extra?: (root: THREE.Group) => void }): { root: THREE.Group; limbs: Limbs } {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  body.scale.setScalar(o.big ?? 1);
+  root.add(body);
+  const suit = mat(o.suit, 0.75);
+  const skin = mat(o.skin ?? 0xd9a77e);
+  const shoe = mat(o.shoes ?? 0x1b1a19);
+  const leg = (sx: number) => {
+    const p = new THREE.Group();
+    p.position.set(sx * 0.13, 0.72, 0);
+    part(p, new THREE.BoxGeometry(0.18, 0.66, 0.22), suit, 0, -0.33, 0);
+    part(p, new THREE.BoxGeometry(0.2, 0.1, 0.3), shoe, 0, -0.67, 0.04);
+    body.add(p);
+    return p;
+  };
+  const arm = (sx: number) => {
+    const p = new THREE.Group();
+    p.position.set(sx * 0.33, 1.36, 0);
+    part(p, new THREE.BoxGeometry(0.14, 0.5, 0.16), suit, 0, -0.25, 0);
+    part(p, new THREE.SphereGeometry(0.075, 10, 8), skin, 0, -0.55, 0);
+    body.add(p);
+    return p;
+  };
+  const legL = leg(1);
+  const legR = leg(-1);
+  part(body, new THREE.BoxGeometry(0.52, 0.7, 0.3), suit, 0, 1.05, 0);
+  const armL = arm(1);
+  const armR = arm(-1);
+  const head = new THREE.Group();
+  head.position.set(0, 1.58, 0);
+  body.add(head);
+  part(head, new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 0, 0);
+  const eye = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  for (const sx of [-0.07, 0.07]) part(head, new THREE.SphereGeometry(0.028, 8, 6), eye, sx, 0.03, 0.18);
+  o.hat?.(head);
+  o.extra?.(body);
+  return { root, limbs: { armL, armR, legL, legR, head } };
+}
+
+function chiefBody() {
+  return person({
+    suit: 0x1d2c4f,
+    skin: 0xa8714f,
+    hat: (h) => {
+      const cap = mat(0x14203a, 0.6);
+      part(h, new THREE.CylinderGeometry(0.22, 0.22, 0.12, 18), cap, 0, 0.15, 0);
+      const brim = part(h, new THREE.BoxGeometry(0.34, 0.03, 0.18), mat(0x0c1324, 0.5), 0, 0.1, 0.15);
+      brim.rotation.x = 0.15;
+      part(h, new THREE.BoxGeometry(0.08, 0.08, 0.02), mat(0xffd24a, 0.3, { metalness: 0.7, emissive: 0x332200 }), 0, 0.17, 0.22);
+    },
+    extra: (b) => {
+      // Badge, belt and a tie: reads as police from across the plaza.
+      part(b, new THREE.BoxGeometry(0.08, 0.1, 0.02), mat(0xffd24a, 0.3, { metalness: 0.7, emissive: 0x332200 }), 0.13, 1.25, 0.16);
+      part(b, new THREE.BoxGeometry(0.54, 0.07, 0.32), mat(0x0a0a0a, 0.5), 0, 0.74, 0);
+      part(b, new THREE.BoxGeometry(0.06, 0.3, 0.02), mat(0x0a0a0a, 0.5), 0, 1.2, 0.16);
+    },
+  });
+}
+
+/** The Orange Crew: jumpsuits, and a hat each so they read apart. */
+function crewBody(n: number) {
+  const hats: Array<(h: THREE.Group) => void> = [
+    // Hubcap Hank: black beanie.
+    (h) => part(h, new THREE.SphereGeometry(0.21, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0x141414), 0, 0.03, 0),
+    // Rusty Ray: bald, shades.
+    (h) => part(h, new THREE.BoxGeometry(0.3, 0.06, 0.04), mat(0x050505, 0.2), 0, 0.04, 0.19),
+    // Plain crew: orange cap.
+    (h) => {
+      part(h, new THREE.SphereGeometry(0.21, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), mat(0xd25400), 0, 0.04, 0);
+      part(h, new THREE.BoxGeometry(0.26, 0.03, 0.16), mat(0xd25400), 0, 0.08, 0.16);
+    },
+  ];
+  return person({ suit: 0xff7a1a, big: n === 1 ? 1.18 : 1, hat: hats[Math.min(n, 2)] });
+}
+
+/** A stand-in Vibey (hovering box with a screen face) until the GLB arrives. */
+function vibeyBody(): { root: THREE.Group; limbs: Limbs } {
+  const root = new THREE.Group();
+  const holder = new THREE.Group();
+  holder.position.y = 0.8;
+  root.add(holder);
+  const stand = new THREE.Group();
+  holder.add(stand);
+  part(stand, new THREE.BoxGeometry(0.7, 0.6, 0.55), mat(0xf4f6fb, 0.35), 0, 0.5, 0);
+  const face = part(stand, new THREE.PlaneGeometry(0.5, 0.34), new THREE.MeshBasicMaterial({ color: 0x0d1b2a }), 0, 0.52, 0.28);
+  face.castShadow = false;
+  for (const sx of [-0.11, 0.11]) {
+    const e = part(face, new THREE.CircleGeometry(0.05, 14), new THREE.MeshBasicMaterial({ color: 0x2dd4a8, toneMapped: false }), sx, 0.02, 0.001);
+    e.castShadow = false;
+  }
+  new GLTFLoader().load(
+    "/models/vibey.glb",
+    (gltf) => {
+      const model = gltf.scene;
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      model.scale.setScalar(1.5 / Math.max(size.x, size.y, size.z, 0.001));
+      model.updateMatrixWorld(true);
+      const scaled = new THREE.Box3().setFromObject(model);
+      model.position.y = -scaled.min.y;
+      model.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = true;
+      });
+      holder.remove(stand);
+      holder.add(model);
+    },
+    undefined,
+    () => {
+      /* keep the stand-in */
+    },
+  );
+  return { root, limbs: { head: holder } };
+}
+
+function mortBody(linda: boolean): { root: THREE.Group; limbs: Limbs } {
+  const m = buildMort(linda);
+  return { root: m.root, limbs: { armL: m.armL, armR: m.armR, legL: m.legL, legR: m.legR, head: m.head } };
+}
+
+/**
+ * The Vibe Squad: roster characters (`src/lib/characters.ts`), loaded with the
+ * shared rig so they walk and idle exactly as they do when a player picks
+ * them. Half of them are built in code (empty url) and appear at once.
+ */
+export const SQUAD: Record<string, { char: string; height: number }> = {
+  pip: { char: "pip", height: 1.1 },
+  scrap: { char: "scrap", height: 1.3 },
+  ovoid: { char: "ovoid", height: 1.4 },
+  toadstool: { char: "toadstool", height: 1.0 },
+  cow: { char: "Cow", height: 1.7 },
+  pug: { char: "Pug", height: 0.9 },
+  wizard: { char: "Wizard", height: 1.8 },
+  bones: { char: "Pirate_Skeleton_Headless", height: 1.6 },
+  dusty: { char: "Cowboy_Male", height: 1.8 },
+};
+
+function rigBody(char: string, height: number): { root: THREE.Group; limbs: Limbs; rig: () => CharacterRig | null } {
+  const root = new THREE.Group();
+  let rig: CharacterRig | null = null;
+  const spec = CHARACTERS.find((c) => c.id === char);
+  if (spec) {
+    loadCharacterRig({ url: spec.url, id: spec.id }, { height })
+      .then((r) => {
+        rig = r;
+        root.add(r.object);
+      })
+      .catch(() => {
+        /* leave the slot empty rather than break the scene */
+      });
+  }
+  return { root, limbs: {}, rig: () => rig };
+}
+
+/** The three crystals of the Frost Crown. */
+export const CRYSTAL_COLORS = { ice: 0x6fc8ff, aurora: 0xb36bff, ember: 0xff7a2e } as const;
+export type CrystalId = keyof typeof CRYSTAL_COLORS;
+
+function crystalBody(c: CrystalId): THREE.Group {
+  const g = new THREE.Group();
+  const m = new THREE.MeshStandardMaterial({ color: CRYSTAL_COLORS[c], emissive: CRYSTAL_COLORS[c], emissiveIntensity: 1.6, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92 });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), m);
+  gem.scale.set(1, 1.6, 1);
+  gem.position.y = 1.2;
+  g.add(gem);
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ color: CRYSTAL_COLORS[c], transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTex() }),
+  );
+  halo.scale.setScalar(2.6);
+  halo.position.y = 1.2;
+  g.add(halo);
+  return g;
+}
+
+let halo: THREE.Texture | null = null;
+function haloTex(): THREE.Texture {
+  if (halo) return halo;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const x = c.getContext("2d")!;
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(0.4, "rgba(255,255,255,0.35)");
+  gr.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 64, 64);
+  halo = new THREE.CanvasTexture(c);
+  return halo;
+}
+
+/** Penguin generals and a crowd, drawn by one instanced flock. */
+const GENERAL_COLORS: Record<string, number> = { frostbeak: 0x3fa4ff, shimmer: 0xb36bff, cinder: 0xff7a2e };
+const CROWD = 18;
+
+export interface Stage {
+  group: THREE.Group;
+  actor(id: string): Actor | null;
+  /** Every actor hidden and stood still. */
+  clear(): void;
+  update(t: number, dt: number): void;
+  /** A crowd penguin: index 0..CROWD-1. */
+  crowd(i: number): Actor;
+  readonly crowdSize: number;
+  dispose(): void;
+}
+
+export function createStage(): Stage {
+  const group = new THREE.Group();
+  group.name = "story-stage";
+  const actors = new Map<string, Actor & { tick(t: number, dt: number): void }>();
+  const flock = createFlock(3 + CROWD);
+  group.add(flock.group);
+  const poses: PenguinPose[] = [];
+  for (let i = 0; i < 3 + CROWD; i++) poses.push(blankPose());
+
+  const make = (id: string, body: { root: THREE.Object3D; limbs: Limbs; rig?: () => CharacterRig | null }, head: number, hover = false) => {
+    const { root, limbs } = body;
+    root.visible = false;
+    group.add(root);
+    const pos = new THREE.Vector3();
+    const goal = new THREE.Vector3();
+    let walking = false;
+    let speed = 2;
+    let phase = 0;
+    let yaw = 0;
+    const a: Actor & { tick(t: number, dt: number): void } = {
+      id,
+      root,
+      head,
+      get visible() {
+        return root.visible;
+      },
+      set visible(v: boolean) {
+        root.visible = v;
+      },
+      mood: "idle",
+      pos,
+      place(x, y, z, yw) {
+        pos.set(x, y, z);
+        goal.set(x, y, z);
+        walking = false;
+        if (yw !== undefined) yaw = yw;
+        root.rotation.y = yaw;
+        root.position.copy(pos);
+        root.visible = true;
+      },
+      walkTo(x, z, s = 2) {
+        goal.set(x, pos.y, z);
+        speed = s;
+        walking = true;
+        root.visible = true;
+      },
+      face(x, z) {
+        yaw = Math.atan2(x - pos.x, z - pos.z);
+      },
+      tick(t, dt) {
+        if (!root.visible) return;
+        let moving = 0;
+        if (walking) {
+          const dx = goal.x - pos.x;
+          const dz = goal.z - pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 0.05) walking = false;
+          else {
+            const step = Math.min(d, speed * dt);
+            pos.x += (dx / d) * step;
+            pos.z += (dz / d) * step;
+            yaw = Math.atan2(dx, dz);
+            moving = Math.min(1, speed / 2);
+            phase += step * 3.2;
+          }
+        }
+        // Turn smoothly toward yaw.
+        let dy = yaw - root.rotation.y;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        root.rotation.y += dy * Math.min(1, dt * 8);
+        const rg = body.rig?.();
+        if (rg) {
+          rg.setLocomotion(moving ? 1 : a.mood === "talk" ? 0.15 : 0);
+          rg.update(dt);
+        }
+        const swing = moving ? Math.sin(phase) * 0.7 : 0;
+        const m = a.mood;
+        if (limbs.legL) limbs.legL.rotation.x = swing;
+        if (limbs.legR) limbs.legR.rotation.x = -swing;
+        const talk = m === "talk" ? Math.sin(t * 9) * 0.25 : 0;
+        if (limbs.armL) limbs.armL.rotation.x = m === "cheer" ? -2.8 + Math.sin(t * 10) * 0.3 : -swing * 0.8 + talk * 0.6;
+        if (limbs.armR)
+          limbs.armR.rotation.x =
+            m === "cheer" ? -2.8 + Math.sin(t * 10 + 1) * 0.3 : m === "point" ? -1.5 : m === "talk" ? -0.5 + talk : swing * 0.8;
+        if (limbs.head && !hover) {
+          limbs.head.rotation.x = m === "talk" ? Math.sin(t * 7) * 0.08 : 0;
+          limbs.head.rotation.y = m === "talk" ? Math.sin(t * 2.3) * 0.15 : 0;
+        }
+        if (hover && limbs.head) {
+          limbs.head.position.y = 0.8 + Math.sin(t * 1.7) * 0.15 + (m === "cheer" ? Math.abs(Math.sin(t * 6)) * 0.5 : 0);
+          limbs.head.rotation.y = m === "talk" ? Math.sin(t * 3) * 0.25 : m === "cheer" ? t * 6 : Math.sin(t * 0.6) * 0.2;
+        }
+        root.rotation.z = m === "flop" ? Math.min(Math.PI / 2, root.rotation.z + dt * 6) : 0;
+        root.position.set(pos.x, pos.y + (m === "cheer" && !hover ? Math.abs(Math.sin(t * 8)) * 0.12 : 0), pos.z);
+      },
+    };
+    actors.set(id, a);
+    return a;
+  };
+
+  make("vibey", vibeyBody(), 1.8, true);
+  make("chief", chiefBody(), 1.6);
+  make("mort", mortBody(false), 1.85);
+  make("linda", mortBody(true), 1.85);
+  make("hank", crewBody(0), 1.6);
+  make("ray", crewBody(1), 1.9);
+  for (let i = 0; i < 5; i++) make(`crew${i}`, crewBody(2), 1.6);
+  for (const [id, sq] of Object.entries(SQUAD)) make(id, rigBody(sq.char, sq.height), sq.height);
+  for (const c of Object.keys(CRYSTAL_COLORS) as CrystalId[]) make(`crystal:${c}`, { root: crystalBody(c), limbs: {} }, 1.2);
+
+  // Penguins live in the flock; an Actor wraps each pose.
+  const penguin = (id: string, i: number, color: number, crown: boolean, scale: number) => {
+    const p = poses[i];
+    p.color = color;
+    p.crown = crown;
+    p.scale = scale;
+    const pos = new THREE.Vector3(0, -999, 0);
+    const goal = new THREE.Vector3();
+    let walking = false;
+    let speed = 1.2;
+    let on = false;
+    const holder = new THREE.Object3D();
+    const a: Actor & { tick(t: number, dt: number): void } = {
+      id,
+      root: holder,
+      head: 1.1 * scale,
+      get visible() {
+        return on;
+      },
+      set visible(v: boolean) {
+        on = v;
+      },
+      mood: "idle",
+      pos,
+      place(x, y, z, yw) {
+        pos.set(x, y, z);
+        goal.copy(pos);
+        walking = false;
+        if (yw !== undefined) p.yaw = yw;
+        on = true;
+      },
+      walkTo(x, z, s = 1.2) {
+        goal.set(x, pos.y, z);
+        speed = s;
+        walking = true;
+        on = true;
+      },
+      face(x, z) {
+        p.yaw = Math.atan2(x - pos.x, z - pos.z);
+      },
+      tick(t, dt) {
+        if (!on) {
+          p.y = -999;
+          return;
+        }
+        let walk = 0;
+        if (walking) {
+          const dx = goal.x - pos.x;
+          const dz = goal.z - pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 0.05) walking = false;
+          else {
+            const step = Math.min(d, speed * dt);
+            pos.x += (dx / d) * step;
+            pos.z += (dz / d) * step;
+            p.yaw = Math.atan2(dx, dz);
+            walk = 1;
+            p.phase += step * 6;
+          }
+        }
+        const m = a.mood;
+        if (m === "talk") {
+          walk = Math.max(walk, 0.35);
+          p.phase += dt * 5;
+        }
+        p.walk = walk;
+        p.down = m === "flop" ? Math.min(1, p.down + dt * 4) : Math.max(0, p.down - dt * 3);
+        p.throwT = m === "point" ? (t * 0.8) % 1 : 0;
+        p.x = pos.x;
+        p.z = pos.z;
+        p.y = pos.y + (m === "cheer" ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0);
+      },
+    };
+    actors.set(id, a);
+    return a;
+  };
+  penguin("frostbeak", 0, GENERAL_COLORS.frostbeak, true, 1.7);
+  penguin("shimmer", 1, GENERAL_COLORS.shimmer, true, 1.6);
+  penguin("cinder", 2, GENERAL_COLORS.cinder, true, 1.5);
+  const crowdActors: Actor[] = [];
+  const crowdCols = [0x3fa4ff, 0xb36bff, 0xff7a2e];
+  for (let i = 0; i < CROWD; i++) crowdActors.push(penguin(`penguin${i}`, 3 + i, crowdCols[i % 3], false, 0.95 + ((i * 37) % 10) / 40));
+
+  return {
+    group,
+    actor: (id) => actors.get(id) ?? null,
+    crowd: (i) => crowdActors[i % CROWD],
+    crowdSize: CROWD,
+    clear() {
+      for (const a of actors.values()) {
+        a.visible = false;
+        a.mood = "idle";
+        a.root.rotation.z = 0;
+      }
+    },
+    update(t, dt) {
+      for (const a of actors.values()) a.tick(t, dt);
+      flock.draw(poses);
+    },
+    dispose() {
+      flock.dispose();
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.geometry?.dispose();
+          const mt = m.material as THREE.Material | THREE.Material[];
+          if (Array.isArray(mt)) mt.forEach((x) => x.dispose());
+          else mt?.dispose();
+        }
+      });
+    },
+  };
+}

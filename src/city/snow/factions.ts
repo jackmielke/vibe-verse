@@ -115,6 +115,8 @@ export interface Factions {
   onIsland(p: THREE.Vector3): boolean;
   /** For scripts: knock a palace's hp. */
   damage(i: number, n: number): void;
+  /** Standing penguins not on team `f`, for the snowball auto-aim. */
+  aimTargets(f: number, out: Array<{ x: number; y: number; z: number }>): void;
   dispose(): void;
 }
 
@@ -576,6 +578,9 @@ export function createFactions(o: { boxes: WorldBox[]; balls: Snowballs; lowDeta
         pos.needsUpdate = true;
         p.flag.position.y = KEEP_H + 3.6 + 1.8 * Math.max(0, p.hp / HP_MAX);
       });
+    },
+    aimTargets(f, out) {
+      for (const p of pengs) if (p.st === 0 && p.f !== f) out.push({ x: p.x, y: ISLE.top + 0.55, z: p.z });
     },
     hitTest(b, credit, auth) {
       if (Math.hypot(b.x - ISLE.x, b.z - ISLE.z) > ISLE.r + 8) return false;
