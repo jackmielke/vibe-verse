@@ -1281,6 +1281,85 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
     }
   }
 
+  // ---- The big disco ball over the dance floor -----------------------------
+  // A faceted ball, every facet its own flat colour (vertex colours, one
+  // unlit material), hung on a chain over the DJ's floor. It spins, bobs on
+  // the beat, twinkles with additive glints and throws a ring of coloured
+  // spots that sweep the tiles. No real light, like everything else in here.
+  const disco = new THREE.Group();
+  const discoFacets: { geo: THREE.BufferGeometry; base: Float32Array; hot: number[] } = { geo: new THREE.BufferGeometry(), base: new Float32Array(0), hot: [] };
+  const discoGlints: THREE.SpriteMaterial[] = [];
+  const discoSpots = new THREE.Group();
+  const discoSpotMats: THREE.MeshBasicMaterial[] = [];
+  const DISCO_X = x1 - 6;
+  const DISCO_Z = z1 - 3.4;
+  const DISCO_Y = 5.4;
+  {
+    const geo = new THREE.IcosahedronGeometry(0.85, low ? 2 : 3).toNonIndexed();
+    geos.push(geo);
+    const n = geo.attributes.position.count;
+    const colors = new Float32Array(n * 3);
+    let s = 23;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const tints = [0xffffff, 0xff8fe0, 0x8ff4ff, 0xfff08a, 0xc9a8ff].map((c) => new THREE.Color(c));
+    const col = new THREE.Color();
+    const hot: number[] = [];
+    for (let f = 0; f < n / 3; f++) {
+      const r = rnd();
+      if (r > 0.9) {
+        col.copy(tints[Math.floor(rnd() * tints.length)]);
+        hot.push(f);
+      } else col.setHSL(0.68, 0.12, 0.3 + rnd() * 0.45);
+      for (let v = 0; v < 3; v++) col.toArray(colors, (f * 3 + v) * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    discoFacets.geo = geo;
+    discoFacets.base = colors.slice();
+    discoFacets.hot = hot;
+    const ball = new THREE.Mesh(geo, mat(new THREE.MeshBasicMaterial({ vertexColors: true })));
+    disco.add(ball);
+    // A silver cap and the chain up to the ceiling.
+    cyl(chrome, 0.12, 0.14, DISCO_X, DISCO_Y + 0.9, DISCO_Z, 12);
+    solid(chrome, DISCO_X - 0.02, DISCO_X + 0.02, DISCO_Z - 0.02, DISCO_Z + 0.02, DISCO_Y + 0.95, H - 0.4, false);
+    // Glints that wink on and off around the ball.
+    const glintN = low ? 4 : 9;
+    for (let i = 0; i < glintN; i++) {
+      const gm = mat(new THREE.SpriteMaterial({ map: blob, color: [0xffffff, 0xff8fe0, 0x8ff4ff][i % 3], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      discoGlints.push(gm);
+      const g = new THREE.Sprite(gm);
+      const a = (i / glintN) * Math.PI * 2;
+      const e = ((i * 37) % 11) / 11 - 0.5;
+      g.position.set(Math.cos(a) * 0.9, e * 1.3, Math.sin(a) * 0.9);
+      g.scale.set(0.7, 0.7, 1);
+      g.renderOrder = 5;
+      disco.add(g);
+    }
+    const halo2 = new THREE.Sprite(mat(new THREE.SpriteMaterial({ map: blob, color: 0xc9a8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+    halo2.scale.set(3.4, 3.4, 1);
+    disco.add(halo2);
+    disco.position.set(DISCO_X, DISCO_Y, DISCO_Z);
+    group.add(disco);
+    // Spots on the floor around the dance floor, turning with the ball.
+    const dGeo = new THREE.PlaneGeometry(0.42, 0.42);
+    geos.push(dGeo);
+    const cols = [0xffffff, 0xff3fd1, 0x38e8ff, 0xffe14d, 0xa66bff];
+    const N = low ? 10 : 24;
+    for (let i = 0; i < N; i++) {
+      const m = additive(cols[i % cols.length], blob, 0.6);
+      onFloor(m);
+      discoSpotMats.push(m);
+      const sp = new THREE.Mesh(dGeo, m);
+      sp.rotation.x = -Math.PI / 2;
+      const a = (i / N) * Math.PI * 2 + (i % 3) * 0.4;
+      const r = 1.2 + (i % 4) * 0.9;
+      sp.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      sp.renderOrder = 1;
+      discoSpots.add(sp);
+    }
+    discoSpots.position.set(DISCO_X, 0.1, DISCO_Z);
+    group.add(discoSpots);
+  }
+
   // ---- The regulars --------------------------------------------------------
   interface Regular { avatar: Avatar; base: THREE.Vector3; yaw: number; dance: boolean; emotes: string[]; next: number }
   const regulars: Regular[] = [];
@@ -1516,6 +1595,27 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
       for (const h of hazeMats) h.opacity = 0.05 + 0.03 * glow;
       ballGroup.rotation.y += dt * 0.6;
       spots.rotation.y -= dt * 0.35;
+      // The big disco ball: spins, bobs on the beat, its bright facets and
+      // glints flash in turn, and its spots sweep the dance floor.
+      disco.rotation.y += dt * (0.8 + 0.6 * pulse);
+      disco.position.y = DISCO_Y + Math.sin(beat * Math.PI * 0.5) * 0.06;
+      {
+        const c = discoFacets.geo.attributes.color as THREE.BufferAttribute;
+        const arr = c.array as Float32Array;
+        const b0 = discoFacets.base;
+        const st = Math.floor(beat * 2);
+        for (const [k, f] of discoFacets.hot.entries()) {
+          const lit = (k + st) % 4 === 0 ? 1.0 : 0.45;
+          for (let v = 0; v < 9; v++) arr[f * 9 + v] = b0[f * 9 + v] * lit;
+        }
+        c.needsUpdate = true;
+      }
+      for (const [i, g] of discoGlints.entries()) {
+        const w = Math.sin(t * 3.1 + i * 1.9);
+        g.opacity = w > 0.7 ? (w - 0.7) / 0.3 * (0.5 + 0.5 * pulse) : 0;
+      }
+      discoSpots.rotation.y += dt * 0.5;
+      for (const [i, m] of discoSpotMats.entries()) m.opacity = 0.3 + 0.4 * (((i + Math.floor(beat)) % 2 === 0) ? pulse : 0.3);
       dancefloor.forEach((m, i) => {
         const on = (i * 7 + Math.floor(beat)) % 5;
         m.color.copy(danceCols[on]).multiplyScalar(0.35 + 0.55 * pulse * (((i + Math.floor(beat)) % 3) === 0 ? 1 : 0.4));
