@@ -25,7 +25,8 @@ const BOLT_SPEED = 780;
 const BOLT_COOLDOWN = 0.22;
 const VADER_W = 340;
 const VADER_H = 460;
-const VADER_MAX_HP = 20;
+/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG, so 12 hits. */
+const VADER_MAX_HP = 300;
 const SHOCKWAVE_H = 50;
 const SHOCKWAVE_SPEED = 300;
 const ATTACK_INTERVAL = 2.4;
@@ -438,7 +439,7 @@ export const StarWarsShooter = ({
         // Hit the boss
         if (b.alive && b.x > vaderHitLeft && b.x < vaderHitRight && b.y > vaderScreenY + 60 && b.y < vaderScreenY + VADER_H - 80) {
           b.alive = false;
-          s.vader.hp -= 1;
+          s.vader.hp -= PLAYER_BOLT_DMG;
           s.vader.hitFlash = 0.3;
           sparks(b.x, b.y, b.vx, '#ffd27a', 14);
           s.shake = Math.max(s.shake, 0.12);
@@ -1043,7 +1044,7 @@ export const StarWarsShooter = ({
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('THE METAL MECHANIC', hbX + hbW, hbY - 6);
+      ctx.fillText(`THE METAL MECHANIC  ${Math.max(0, Math.ceil(s.vader.hp))} HP`, hbX + hbW, hbY - 6);
       ctx.textAlign = 'left';
 
       s.rafId = requestAnimationFrame(step);
