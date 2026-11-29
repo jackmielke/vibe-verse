@@ -1,5 +1,5 @@
-// Multiplayer Boss Rush Engine - Co-op boss fight with Goopy Le Grande
-import miniGoopySprite from '@/assets/vibequest/mini-goopy.webp';
+// Multiplayer Boss Rush Engine - Co-op boss fight with Sloopy the slimeball (drawn in sloopyDraw.ts)
+import { drawSloopy, drawSlimeBomb, drawPuddle, drawGooOnFeet, drawSlimeWheel } from './sloopyDraw';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
@@ -102,6 +102,12 @@ interface Player {
   invulnerabilityTimer: number;
   lives: number;
   isDead: boolean;
+  /** Seconds left stuck in a slime puddle: no walking, no jumping, still shooting. */
+  stuck: number;
+  /** After pulling free, a moment before a puddle can grab you again. */
+  stuckImmune: number;
+  /** Seconds left squashed flat after Sloopy landed on you. */
+  squashed: number;
 }
 
 interface FistPunch {
@@ -137,6 +143,12 @@ interface GoopyBoss {
   scaleX: number;
   scaleY: number;
   fistPunch: FistPunch;
+  /**
+   * The Rolling Charge (Jack, Nov 29 2026), his phase 1 attack in place of a
+   * punch: he curls into a wheel, rolls across the floor and uncurls. The
+   * wheel is short enough to jump over (see WHEEL_D).
+   */
+  roll: { state: 'none' | 'curl' | 'roll' | 'uncurl'; t: number; dir: number; x: number; spin: number };
   punchCooldown: number;
   isTransforming: boolean;
   transformTimer: number;
@@ -196,7 +208,8 @@ export class MultiplayerBossRushEngine {
   private miniGoopies: MiniGoopy[] = [];
   private score = 0;
   private gameStarted = false;
-  private miniGoopyImage: HTMLImageElement | null = null;
+  /** Sticky slime left where a slime bomb popped (phase 2+). */
+  private puddles: { x: number; w: number; life: number; max: number }[] = [];
   private knockout: KnockoutState = {
     active: false,
     timer: 0,
@@ -213,6 +226,24 @@ export class MultiplayerBossRushEngine {
   private readonly MOVE_SPEED = 350;
   private readonly SHOOT_COOLDOWN = 0.18;
   private readonly PROJECTILE_SPEED = 550;
+  /** How long a slime puddle holds you, and how long a puddle lasts. */
+  private readonly STUCK_TIME = 1.5;
+  private readonly PUDDLE_LIFE = 6;
+  private readonly PUDDLE_W = 130;
+  /** Flat as a pancake after he lands on you. */
+  private readonly SQUASH_TIME = 1.0;
+  /**
+   * The wheel. A jump peaks at 700^2 / (2 * 1500) = 163 px and keeps your feet
+   * above 70 px for 0.7 s; at 430 px/s the wheel plus you (120 px) pass in
+   * 0.28 s, so a jump timed anywhere in the middle of that clears it. The
+   * enraged wheel (90 px, 520 px/s) leaves a 0.6 s window for 0.27 s.
+   */
+  private readonly WHEEL_D = 70;
+  private readonly WHEEL_D_ENRAGED = 90;
+  private readonly WHEEL_SPEED = 430;
+  private readonly WHEEL_SPEED_ENRAGED = 520;
+  private readonly CURL_TIME = 0.7;
+  private readonly UNCURL_TIME = 0.35;
   private readonly GROUND_Y = 450;
 
   constructor(canvas: HTMLCanvasElement, config: MultiplayerBossRushConfig) {
@@ -251,6 +282,9 @@ export class MultiplayerBossRushEngine {
       invulnerabilityTimer: 0,
       lives: this.difficultySettings.playerLives,
       isDead: false,
+      stuck: 0,
+      stuckImmune: 0,
+      squashed: 0,
     };
   }
 
@@ -288,6 +322,7 @@ export class MultiplayerBossRushEngine {
         windupTimer: 0,
         isWindingUp: false,
       },
+      roll: { state: 'none', t: 0, dir: 1, x: 0, spin: 0 },
       punchCooldown: this.difficultySettings.bossPunchCooldownBase,
       isTransforming: false,
       transformTimer: 0,
@@ -363,6 +398,7 @@ export class MultiplayerBossRushEngine {
     this.projectiles = [];
     this.particles = [];
     this.miniGoopies = [];
+    this.puddles = [];
     this.gameStarted = false;
     this.knockout = {
       active: false,
@@ -375,12 +411,29 @@ export class MultiplayerBossRushEngine {
     };
     this.config.onBossHealthUpdate(this.boss.health, this.boss.maxHealth);
     
-    // Load mini goopy image
-    this.miniGoopyImage = new Image();
-    this.miniGoopyImage.src = miniGoopySprite;
+  }
+
+  /** Test hook for scripts: window.__sloopy (state, roll, bomb, hp, players). */
+  private hook: unknown = null;
+  private exposeHook() {
+    (window as unknown as { __sloopy?: unknown }).__sloopy = this.hook = {
+      state: () => ({
+        phase: this.boss.phase, hp: this.boss.health, roll: this.boss.roll.state, rollX: Math.round(this.boss.roll.x),
+        bossX: Math.round(this.boss.x), puddles: this.puddles.length, bombs: this.miniGoopies.length,
+        p1: { x: Math.round(this.player1.x), y: Math.round(this.player1.y), lives: this.player1.lives, stuck: +this.player1.stuck.toFixed(2), squashed: +this.player1.squashed.toFixed(2) },
+        p2: { x: Math.round(this.player2.x), y: Math.round(this.player2.y), lives: this.player2.lives, stuck: +this.player2.stuck.toFixed(2), squashed: +this.player2.squashed.toFixed(2) },
+      }),
+      roll: () => this.startRoll(),
+      bomb: () => this.shootMiniGoopy(),
+      hp: (fraction: number) => { this.boss.health = this.boss.maxHealth * fraction; },
+      heal: () => { this.player1.lives = this.player2.lives = 9; this.player1.isDead = this.player2.isDead = false; },
+      place: (n: 1 | 2, x: number) => { const pl = n === 1 ? this.player1 : this.player2; pl.x = x; },
+      puddle: (x: number) => this.puddles.push({ x, w: this.PUDDLE_W, life: this.PUDDLE_LIFE, max: this.PUDDLE_LIFE }),
+    };
   }
 
   start() {
+    this.exposeHook();
     this.gameStarted = true;
     this.lastTime = performance.now();
     this.gameLoop(this.lastTime);
@@ -388,6 +441,8 @@ export class MultiplayerBossRushEngine {
 
   /** Unmount: stop the loop, drop window listeners, release the audio context. */
   dispose() {
+    const w = window as unknown as { __sloopy?: unknown };
+    if (this.hook && w.__sloopy === this.hook) delete w.__sloopy;
     this.stop();
     this.teardown.abort();
     this.audioContext?.close().catch(() => {});
@@ -411,6 +466,8 @@ export class MultiplayerBossRushEngine {
     const deltaTime = Math.min((currentTime - this.lastTime) / 1000, 0.05);
     this.lastTime = currentTime;
 
+    // the hook always points at the engine that is actually running
+    if ((window as unknown as { __sloopy?: unknown }).__sloopy !== this.hook || !this.hook) this.exposeHook();
     this.update(deltaTime);
     this.render();
 
@@ -445,7 +502,13 @@ export class MultiplayerBossRushEngine {
 
   private handleInput(deltaTime: number) {
     // Player 1: WASD + Space to shoot, S to duck
-    if (!this.player1.isDead) {
+    if (!this.player1.isDead && (this.player1.stuck > 0 || this.player1.squashed > 0)) {
+      this.player1.velocityX = 0;
+      this.player1.isDucking = false;
+      if (this.player1.squashed <= 0 && this.keys['KeyA']) this.player1.direction = 'left';
+      if (this.player1.squashed <= 0 && this.keys['KeyD']) this.player1.direction = 'right';
+    }
+    if (!this.player1.isDead && this.player1.squashed <= 0 && this.player1.stuck <= 0) {
       if (this.keys['KeyA']) {
         this.player1.velocityX = -this.MOVE_SPEED;
         this.player1.direction = 'left';
@@ -471,7 +534,13 @@ export class MultiplayerBossRushEngine {
     }
 
     // Player 2: Arrow keys + Enter to shoot, Down to duck
-    if (!this.player2.isDead) {
+    if (!this.player2.isDead && (this.player2.stuck > 0 || this.player2.squashed > 0)) {
+      this.player2.velocityX = 0;
+      this.player2.isDucking = false;
+      if (this.player2.squashed <= 0 && this.keys['ArrowLeft']) this.player2.direction = 'left';
+      if (this.player2.squashed <= 0 && this.keys['ArrowRight']) this.player2.direction = 'right';
+    }
+    if (!this.player2.isDead && this.player2.squashed <= 0 && this.player2.stuck <= 0) {
       if (this.keys['ArrowLeft']) {
         this.player2.velocityX = -this.MOVE_SPEED;
         this.player2.direction = 'left';
@@ -493,6 +562,14 @@ export class MultiplayerBossRushEngine {
       if (this.keys['Enter'] && this.player2.shootCooldown <= 0) {
         this.shoot(this.player2);
         this.player2.shootCooldown = this.SHOOT_COOLDOWN;
+      }
+    }
+
+    // stuck in goo you can still shoot (squashed flat you cannot)
+    for (const [pl, key] of [[this.player1, 'Space'], [this.player2, 'Enter']] as const) {
+      if (!pl.isDead && pl.stuck > 0 && pl.squashed <= 0 && this.keys[key] && pl.shootCooldown <= 0) {
+        this.shoot(pl);
+        pl.shootCooldown = this.SHOOT_COOLDOWN;
       }
     }
 
@@ -551,6 +628,18 @@ export class MultiplayerBossRushEngine {
     if (player.x < 0) player.x = 0;
     if (player.x + player.width > this.canvas.width) {
       player.x = this.canvas.width - player.width;
+    }
+
+    if (player.stuck > 0) { player.stuck -= deltaTime; if (player.stuck <= 0) player.stuckImmune = 0.8; }
+    else if (player.stuckImmune > 0) player.stuckImmune -= deltaTime;
+    if (player.squashed > 0) player.squashed -= deltaTime;
+    // a puddle grabs your feet when you are standing in it
+    if (player.stuck <= 0 && player.stuckImmune <= 0 && !player.isJumping) {
+      const mid = player.x + player.width / 2;
+      if (this.puddles.some(pd => Math.abs(mid - pd.x) < pd.w / 2)) {
+        player.stuck = this.STUCK_TIME;
+        this.playSound(90, 0.25, 'sine');
+      }
     }
 
     // Invulnerability
@@ -620,31 +709,31 @@ export class MultiplayerBossRushEngine {
     this.boss.punchCooldown -= deltaTime;
 
     // Decide to punch/shoot or jump
-    if (!this.boss.isJumping && !this.boss.isSquashing && !this.boss.fistPunch.active && !this.boss.fistPunch.isWindingUp) {
+    this.updateRoll(deltaTime);
+    if (!this.boss.isJumping && !this.boss.isSquashing && this.boss.roll.state === 'none') {
       // Try to attack if cooldown is ready
       if (this.boss.punchCooldown <= 0) {
-        if (this.boss.phase >= 2) {
-          // Phase 2+: Shoot mini Goopy instead of fist punch
+        if (this.boss.phase === 2 || (this.boss.phase >= 3 && Math.random() < 0.6)) {
+          // Phase 2+: slime bombs that leave sticky puddles
           this.shootMiniGoopy();
         } else {
-          // Phase 1: Normal fist punch
-          const nearbyPlayer = this.findNearbyPlayer();
-          if (nearbyPlayer) {
-            this.startFistPunch(nearbyPlayer);
-          }
+          // Phase 1 (and sometimes when enraged): the Rolling Charge
+          this.startRoll();
         }
       }
       
-      // Jump if not punching and cooldown ready
-      if (this.boss.jumpCooldown <= 0 && !this.boss.fistPunch.isWindingUp) {
+      // Jump if not rolling and cooldown ready
+      if (this.boss.jumpCooldown <= 0 && this.boss.roll.state === 'none') {
         // Pick a target - aim for a player or random spot
-        const targets: { x: number }[] = [];
+        const targets: { x: number; width: number }[] = [];
         if (!this.player1.isDead) targets.push(this.player1);
         if (!this.player2.isDead) targets.push(this.player2);
         
         if (targets.length > 0) {
           const target = targets[Math.floor(Math.random() * targets.length)];
-          this.boss.targetX = target.x + (Math.random() - 0.5) * 100;
+          // from phase 2 he aims right on top of you, to squash you
+          const spread = this.boss.phase >= 2 ? 20 : 100;
+          this.boss.targetX = target.x + target.width / 2 - this.boss.width / 2 + (Math.random() - 0.5) * spread;
         } else {
           this.boss.targetX = Math.random() * (this.canvas.width - this.boss.width);
         }
@@ -691,6 +780,22 @@ export class MultiplayerBossRushEngine {
         this.playBounceSound();
         this.config.onSfx?.('squashLand');
 
+        // Landing on somebody squashes them flat
+        for (const pl of [this.player1, this.player2]) {
+          if (pl.isDead || pl.squashed > 0) continue;
+          const under = pl.x + pl.width > this.boss.x + this.boss.width * 0.12 && pl.x < this.boss.x + this.boss.width * 0.88;
+          if (under && pl.y + pl.height >= this.GROUND_Y - 30) {
+            pl.squashed = this.SQUASH_TIME;
+            pl.stuck = 0;
+            if (!pl.isInvulnerable) this.playerHit(pl);
+            pl.velocityX = 0; pl.velocityY = 0;
+            // pushed out from under him so he is not sitting on you
+            pl.x = pl.x + pl.width / 2 < this.boss.x + this.boss.width / 2 ? this.boss.x - pl.width * 0.6 : this.boss.x + this.boss.width - pl.width * 0.4;
+            pl.x = Math.max(0, Math.min(this.canvas.width - pl.width, pl.x));
+            this.playSound(70, 0.35, 'square');
+          }
+        }
+
         // Impact particles
         for (let i = 0; i < 10; i++) {
           this.particles.push({
@@ -700,7 +805,7 @@ export class MultiplayerBossRushEngine {
             velocityY: -Math.random() * 150,
             life: 0.4,
             maxLife: 0.4,
-            color: '#4A90D9',
+            color: '#8fe04a',
             size: 5 + Math.random() * 5,
           });
         }
@@ -716,6 +821,7 @@ export class MultiplayerBossRushEngine {
     this.boss.velocityY = 0;
     this.boss.fistPunch.active = false;
     this.boss.fistPunch.isWindingUp = false;
+    this.boss.roll.state = 'none';
     
     // Play dramatic sound
     this.playSound(100, 0.5, 'sawtooth');
@@ -807,6 +913,64 @@ export class MultiplayerBossRushEngine {
       // Big sound
       this.playSound(60, 0.6, 'square');
     }
+  }
+
+  private wheelD() { return this.boss.enraged ? this.WHEEL_D_ENRAGED : this.WHEEL_D; }
+
+  private startRoll() {
+    const targets = [this.player1, this.player2].filter(pl => !pl.isDead);
+    if (targets.length === 0) return;
+    const target = targets[Math.floor(Math.random() * targets.length)];
+    const mid = this.boss.x + this.boss.width / 2;
+    let dir = target.x + target.width / 2 < mid ? -1 : 1;
+    // too close to the wall that way: roll the other way
+    if ((dir < 0 && mid < 140) || (dir > 0 && mid > this.canvas.width - 140)) dir = -dir;
+    this.boss.roll = { state: 'curl', t: this.CURL_TIME, dir, x: mid, spin: 0 };
+    this.playSound(220, 0.3, 'sawtooth');
+    this.config.onSfx?.('punchWindup');
+  }
+
+  private updateRoll(dt: number) {
+    const r = this.boss.roll;
+    if (r.state === 'none') return;
+    const d = this.wheelD();
+    r.t -= dt;
+    if (r.state === 'curl') {
+      r.spin -= r.dir * dt * 3;
+      if (r.t <= 0) { r.state = 'roll'; this.config.onSfx?.('punchHit'); }
+    } else if (r.state === 'roll') {
+      const v = (this.boss.enraged ? this.WHEEL_SPEED_ENRAGED : this.WHEEL_SPEED) * this.difficultySettings.bossSpeedMultiplier;
+      r.x += r.dir * v * dt;
+      r.spin += r.dir * v * dt / (d / 2);
+      // goo flicked up off the floor
+      if (Math.random() < 0.5) {
+        this.particles.push({ x: r.x - r.dir * d * 0.4, y: this.GROUND_Y - 4, velocityX: -r.dir * (60 + Math.random() * 80), velocityY: -80 - Math.random() * 120,
+          life: 0.4, maxLife: 0.4, color: this.boss.enraged ? '#a63bd6' : '#8fe04a', size: 3 + Math.random() * 4 });
+      }
+      const lo = d / 2, hi = this.canvas.width - d / 2;
+      if (r.x <= lo || r.x >= hi) {
+        r.x = Math.max(lo, Math.min(hi, r.x));
+        r.state = 'uncurl'; r.t = this.UNCURL_TIME;
+        this.playBounceSound();
+        const enragedCooldownMultiplier = this.boss.enraged ? 0.5 : 1;
+        this.boss.punchCooldown = (this.difficultySettings.bossPunchCooldownBase - this.boss.phase * 0.4) * enragedCooldownMultiplier;
+        this.boss.jumpCooldown = Math.max(this.boss.jumpCooldown, 0.4);
+      }
+    } else if (r.state === 'uncurl' && r.t <= 0) {
+      r.state = 'none';
+    }
+    // his body follows the wheel, kept on screen
+    this.boss.x = Math.max(0, Math.min(this.canvas.width - this.boss.width, r.x - this.boss.width / 2));
+  }
+
+  /** What hurts you to touch: the wheel while rolling, his whole body otherwise. */
+  private bossHurtBox() {
+    const r = this.boss.roll;
+    if (r.state === 'roll' || r.state === 'curl') {
+      const d = this.wheelD();
+      return { x: r.x - d / 2 + 6, y: this.GROUND_Y - d + 6, width: d - 12, height: d - 6 };
+    }
+    return this.boss;
   }
 
   private findNearbyPlayer(): Player | null {
@@ -965,6 +1129,8 @@ export class MultiplayerBossRushEngine {
           // EXPLODE!
           mg.isExploding = true;
           mg.explosionTimer = 0.4;
+          // and leaves a sticky puddle on the floor below
+          this.puddles.push({ x: Math.max(40, Math.min(this.canvas.width - 40, mg.x + mg.width / 2)), w: this.PUDDLE_W, life: this.PUDDLE_LIFE, max: this.PUDDLE_LIFE });
           this.playSound(120, 0.4, 'sawtooth');
           
           // Explosion particles
@@ -977,7 +1143,7 @@ export class MultiplayerBossRushEngine {
               velocityY: Math.sin(angle) * (150 + Math.random() * 100),
               life: 0.5,
               maxLife: 0.5,
-              color: Math.random() > 0.5 ? '#FF4444' : '#FF8800',
+              color: Math.random() > 0.5 ? '#8fe04a' : '#4fb02a',
               size: 6 + Math.random() * 6,
             });
           }
@@ -1007,6 +1173,8 @@ export class MultiplayerBossRushEngine {
     }
     
     this.miniGoopies = this.miniGoopies.filter(mg => mg.active);
+    for (const pd of this.puddles) pd.life -= deltaTime;
+    this.puddles = this.puddles.filter(pd => pd.life > 0);
   }
 
   private updateParticles(deltaTime: number) {
@@ -1025,7 +1193,7 @@ export class MultiplayerBossRushEngine {
     for (const p of this.projectiles) {
       if (!p.active || !p.isPlayerProjectile) continue;
 
-      if (this.rectIntersect(p, this.boss)) {
+      if (this.rectIntersect(p, this.bossHurtBox())) {
         p.active = false;
         this.boss.health -= this.difficultySettings.playerDamage;
         this.boss.hitFlash = 0.1;
@@ -1043,7 +1211,7 @@ export class MultiplayerBossRushEngine {
             velocityY: (Math.random() - 0.5) * 150,
             life: 0.3,
             maxLife: 0.3,
-            color: '#4A90D9',
+            color: '#8fe04a',
             size: 4 + Math.random() * 4,
           });
         }
@@ -1054,7 +1222,7 @@ export class MultiplayerBossRushEngine {
     const checkPlayerBossCollision = (player: Player) => {
       if (player.isDead || player.isInvulnerable) return;
 
-      if (this.rectIntersect(this.getPlayerHitbox(player), this.boss)) {
+      if (this.rectIntersect(this.getPlayerHitbox(player), this.bossHurtBox())) {
         this.playerHit(player);
       }
     };
@@ -1108,9 +1276,11 @@ export class MultiplayerBossRushEngine {
     this.config.onSfx?.('playerHit');
     this.playSound(200, 0.3, 'sawtooth');
 
-    // Knockback
-    player.velocityY = -400;
-    player.velocityX = player.x < this.boss.x ? -300 : 300;
+    // Knockback, unless the goo holds you to the floor
+    if (player.stuck <= 0 && player.squashed <= 0) {
+      player.velocityY = -400;
+      player.velocityX = player.x < this.boss.x ? -300 : 300;
+    }
 
     if (player.lives <= 0) {
       player.isDead = true;
@@ -1352,6 +1522,9 @@ export class MultiplayerBossRushEngine {
       this.renderBoss();
     }
 
+    // Sticky slime puddles
+    for (const pd of this.puddles) drawPuddle(this.ctx, pd.x, this.GROUND_Y, pd.w, pd.life / pd.max, performance.now() / 1000);
+
     // Players
     this.renderPlayer(this.player1, '#FFD700');
     this.renderPlayer(this.player2, '#00FFFF');
@@ -1538,118 +1711,62 @@ export class MultiplayerBossRushEngine {
     // Enraged color overlay
     const isEnragedOrTransforming = boss.enraged || boss.isTransforming;
     
-    const img = this.images['goopy'];
-    if (img) {
-      // Draw base image
-      ctx.drawImage(img, boss.x, boss.y, boss.width, boss.height);
-      
-      // Apply red tint for enraged mode
-      if (isEnragedOrTransforming) {
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = boss.isTransforming 
-          ? `rgba(255, ${Math.floor(100 + Math.sin(performance.now() * 0.01) * 50)}, 0, 0.5)`
-          : 'rgba(255, 50, 50, 0.4)';
-        ctx.fillRect(boss.x, boss.y, boss.width, boss.height);
-        ctx.globalCompositeOperation = 'source-over';
+    const r = boss.roll;
+    const now = performance.now() / 1000;
+    if (r.state === 'roll' || r.state === 'curl' || r.state === 'uncurl') {
+      // curling up: the body shrinks into the wheel; uncurling: back out
+      const d = this.wheelD();
+      const k = r.state === 'curl' ? Math.min(1, 1 - r.t / this.CURL_TIME) : r.state === 'uncurl' ? Math.max(0, r.t / this.UNCURL_TIME) : 1;
+      if (k < 1) {
+        ctx.save();
+        ctx.globalAlpha *= 1 - k;
+        drawSloopy(ctx, boss.x, boss.y + boss.height * k * 0.4, boss.width, boss.height * (1 - k * 0.4),
+          { t: now, enraged: boss.enraged, transforming: boss.isTransforming, dying: false, windup: k, look: r.dir });
+        ctx.restore();
+      }
+      if (k > 0) {
+        ctx.save();
+        ctx.globalAlpha *= Math.min(1, k * 1.5);
+        drawSlimeWheel(ctx, r.x, this.GROUND_Y, d * (0.7 + 0.3 * k), r.spin, now, boss.enraged, r.state === 'roll' ? r.dir : 0);
+        ctx.restore();
       }
     } else {
-      // Fallback: draw slime circle (blue or red based on enraged)
-      const baseColor = isEnragedOrTransforming ? '#CC2200' : '#4A90D9';
-      ctx.fillStyle = baseColor;
-      ctx.beginPath();
-      ctx.ellipse(
-        boss.x + boss.width / 2,
-        boss.y + boss.height / 2,
-        boss.width / 2,
-        boss.height / 2,
-        0, 0, Math.PI * 2
-      );
-      ctx.fill();
-
-      // Face - show dizzy expression during death
-      if (boss.isDying) {
-        // Dizzy spiral eyes
-        ctx.strokeStyle = 'white';
-        ctx.lineWidth = 3;
-        
-        // Left spiral eye
-        ctx.beginPath();
-        for (let i = 0; i < 3; i++) {
-          const angle = i * Math.PI * 0.7 + performance.now() * 0.01;
-          const radius = 5 + i * 4;
-          ctx.arc(boss.x + boss.width * 0.35, boss.y + boss.height * 0.4, radius, angle, angle + Math.PI);
-        }
-        ctx.stroke();
-        
-        // Right spiral eye
-        ctx.beginPath();
-        for (let i = 0; i < 3; i++) {
-          const angle = -i * Math.PI * 0.7 - performance.now() * 0.01;
-          const radius = 5 + i * 4;
-          ctx.arc(boss.x + boss.width * 0.65, boss.y + boss.height * 0.4, radius, angle, angle + Math.PI);
-        }
-        ctx.stroke();
-        
-        // Wavy dizzy mouth
-        ctx.strokeStyle = '#2a5080';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        const mouthY = boss.y + boss.height * 0.6;
-        const mouthStartX = boss.x + boss.width * 0.35;
-        ctx.moveTo(mouthStartX, mouthY);
-        for (let i = 0; i <= 10; i++) {
-          const x = mouthStartX + (i / 10) * boss.width * 0.3;
-          const y = mouthY + Math.sin(i * 1.5 + performance.now() * 0.01) * 5;
-          ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      } else {
-        // Normal face
-        ctx.fillStyle = 'white';
-        ctx.beginPath();
-        ctx.ellipse(boss.x + boss.width * 0.35, boss.y + boss.height * 0.4, 15, 18, 0, 0, Math.PI * 2);
-        ctx.ellipse(boss.x + boss.width * 0.65, boss.y + boss.height * 0.4, 15, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pupils
-        ctx.fillStyle = 'black';
-        ctx.beginPath();
-        ctx.ellipse(boss.x + boss.width * 0.35, boss.y + boss.height * 0.42, 8, 10, 0, 0, Math.PI * 2);
-        ctx.ellipse(boss.x + boss.width * 0.65, boss.y + boss.height * 0.42, 8, 10, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Smile
-        ctx.strokeStyle = '#2a5080';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(boss.x + boss.width / 2, boss.y + boss.height * 0.55, 25, 0.1, Math.PI - 0.1);
-        ctx.stroke();
-      }
-
-      // Nose
-      ctx.fillStyle = '#c44';
-      ctx.beginPath();
-      ctx.ellipse(boss.x + boss.width / 2, boss.y + boss.height * 0.5, 6, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const mid = boss.x + boss.width / 2;
+      const targets = [this.player1, this.player2].filter(pl => !pl.isDead);
+      const look = targets.length ? Math.sign(targets[0].x - mid) : 0;
+      drawSloopy(ctx, boss.x, boss.y, boss.width, boss.height,
+        { t: now, enraged: boss.enraged, transforming: boss.isTransforming, dying: boss.isDying, windup: 0, look });
     }
-
     ctx.restore();
 
     // Don't render fist punch or name during death
     if (boss.isDying) return;
 
-    // Render fist punch
-    this.renderFistPunch();
+    // Warning before he rolls
+    if (boss.roll.state === 'curl') {
+      ctx.save();
+      ctx.globalAlpha = 0.6 + Math.sin(performance.now() * 0.02) * 0.3;
+      ctx.fillStyle = '#ffdf3a';
+      const wx = boss.roll.x + boss.roll.dir * (boss.width / 2 + 50);
+      const wy = this.GROUND_Y - 40;
+      ctx.beginPath();
+      ctx.moveTo(wx - boss.roll.dir * 30, wy - 20); ctx.lineTo(wx + boss.roll.dir * 30, wy); ctx.lineTo(wx - boss.roll.dir * 30, wy + 20);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#1a1a1a'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('JUMP!', wx, wy - 28);
+      ctx.restore();
+    }
 
     // Boss name with enraged indicator
     ctx.fillStyle = boss.enraged ? '#FF4444' : 'white';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center';
-    const bossName = boss.enraged ? '💀 GOOPY LE GRANDE 💀' : '🫧 GOOPY LE GRANDE 🫧';
-    ctx.fillText(bossName, boss.x + boss.width / 2, boss.y - 10);
+    const bossName = boss.enraged ? '😡 SLOOPY 😡' : '🟢 SLOOPY 🟢';
+    const nameY = boss.roll.state === 'roll' ? this.GROUND_Y - this.wheelD() - 12 : boss.y - 10;
+    ctx.fillText(bossName, boss.x + boss.width / 2, nameY);
     
     // Enraged visual effect - pulsing aura
-    if (boss.enraged && !boss.isTransforming) {
+    if (boss.enraged && !boss.isTransforming && boss.roll.state === 'none') {
       ctx.save();
       ctx.globalAlpha = 0.2 + Math.sin(performance.now() * 0.005) * 0.1;
       ctx.strokeStyle = '#FF0000';
@@ -1771,10 +1888,10 @@ export class MultiplayerBossRushEngine {
           mg.x + mg.width / 2, mg.y + mg.height / 2, 0,
           mg.x + mg.width / 2, mg.y + mg.height / 2, explosionSize
         );
-        gradient.addColorStop(0, '#FFFF00');
-        gradient.addColorStop(0.3, '#FF8800');
-        gradient.addColorStop(0.6, '#FF4444');
-        gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');
+        gradient.addColorStop(0, '#f6ffd8');
+        gradient.addColorStop(0.3, '#b6f05a');
+        gradient.addColorStop(0.6, '#4fb02a');
+        gradient.addColorStop(1, 'rgba(60, 160, 30, 0)');
         
         ctx.fillStyle = gradient;
         ctx.beginPath();
@@ -1794,41 +1911,7 @@ export class MultiplayerBossRushEngine {
         
         ctx.globalAlpha = fuseFlash;
         
-        // Try to draw image first
-        if (this.miniGoopyImage && this.miniGoopyImage.complete) {
-          ctx.drawImage(
-            this.miniGoopyImage,
-            mg.x + wobble,
-            mg.y,
-            mg.width,
-            mg.height
-          );
-        } else {
-          // Fallback: draw blue slime circle
-          ctx.fillStyle = '#4A90D9';
-          ctx.beginPath();
-          ctx.ellipse(
-            mg.x + mg.width / 2 + wobble,
-            mg.y + mg.height / 2,
-            mg.width / 2,
-            mg.height / 2,
-            0, 0, Math.PI * 2
-          );
-          ctx.fill();
-          
-          // Face
-          ctx.fillStyle = 'white';
-          ctx.beginPath();
-          ctx.arc(mg.x + mg.width * 0.35 + wobble, mg.y + mg.height * 0.4, 6, 0, Math.PI * 2);
-          ctx.arc(mg.x + mg.width * 0.65 + wobble, mg.y + mg.height * 0.4, 6, 0, Math.PI * 2);
-          ctx.fill();
-          
-          ctx.fillStyle = 'black';
-          ctx.beginPath();
-          ctx.arc(mg.x + mg.width * 0.35 + wobble, mg.y + mg.height * 0.42, 3, 0, Math.PI * 2);
-          ctx.arc(mg.x + mg.width * 0.65 + wobble, mg.y + mg.height * 0.42, 3, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        drawSlimeBomb(ctx, mg.x + mg.width / 2 + wobble, mg.y + mg.height / 2, mg.width * 0.42, performance.now() / 1000, mg.fuseTimer < 0.6 ? 1 - mg.fuseTimer / 0.6 : 0);
         
         // Fuse warning glow when about to explode
         if (mg.fuseTimer < 0.6) {
@@ -1863,11 +1946,12 @@ export class MultiplayerBossRushEngine {
 
     const img = this.images[`player${player.id}`];
     
-    // Ducking squish effect
-    const drawWidth = player.isDucking ? player.width * 1.2 : player.width;
-    const drawHeight = player.isDucking ? player.height * 0.5 : player.height;
-    const drawY = player.isDucking ? player.y + player.height * 0.5 : player.y;
-    const drawX = player.isDucking ? player.x - (drawWidth - player.width) / 2 : player.x;
+    // Ducking squish effect, or flat as a pancake after he lands on you
+    const flat = player.squashed > 0;
+    const drawWidth = flat ? player.width * 1.8 : player.isDucking ? player.width * 1.2 : player.width;
+    const drawHeight = flat ? player.height * 0.22 : player.isDucking ? player.height * 0.5 : player.height;
+    const drawY = flat ? player.y + player.height * 0.78 : player.isDucking ? player.y + player.height * 0.5 : player.y;
+    const drawX = (flat || player.isDucking) ? player.x - (drawWidth - player.width) / 2 : player.x;
     
     if (img) {
       ctx.save();
@@ -1886,6 +1970,12 @@ export class MultiplayerBossRushEngine {
     }
 
     ctx.globalAlpha = 1;
+
+    if (player.stuck > 0 || player.squashed > 0) {
+      drawGooOnFeet(ctx, drawX, this.GROUND_Y, drawWidth, performance.now() / 1000);
+      ctx.fillStyle = '#d8ff9a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(player.squashed > 0 ? 'SQUASHED!' : 'STUCK!', player.x + player.width / 2, player.y - 18);
+    }
 
     // Player indicator
     ctx.fillStyle = accentColor;
@@ -1907,7 +1997,7 @@ export class MultiplayerBossRushEngine {
     ctx.fillRect(barX, barY, barWidth, barHeight);
 
     const healthPercent = Math.max(0, this.boss.health / this.boss.maxHealth);
-    ctx.fillStyle = healthPercent > 0.3 ? '#4A90D9' : '#ff4444';
+    ctx.fillStyle = healthPercent > 0.3 ? '#7ad83a' : '#ff4444';
     ctx.fillRect(barX, barY, barWidth * healthPercent, barHeight);
 
     ctx.strokeStyle = '#fff';
@@ -1917,7 +2007,7 @@ export class MultiplayerBossRushEngine {
     ctx.fillStyle = 'white';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`GOOPY LE GRANDE - Phase ${this.boss.phase}`, this.canvas.width / 2, barY + barHeight + 20);
+    ctx.fillText(`SLOOPY - Phase ${this.boss.phase}`, this.canvas.width / 2, barY + barHeight + 20);
 
     // Player 1 lives (left)
     ctx.textAlign = 'left';

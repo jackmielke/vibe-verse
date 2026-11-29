@@ -5,7 +5,6 @@ import { Character } from '@/vibequest/useCharacters';
 import { TwoPlayerTouchPad, TouchControlsGuide, RotateHint, useIsTouch, usePortrait } from '@/vibequest/components/TwoPlayerTouchPad';
 import { toast } from 'sonner';
 import landingBackground from '@/assets/vibequest/landing-background.webp';
-import goopySprite from '@/assets/vibequest/goopy-le-grande.webp';
 import projectileSprite from '@/assets/vibequest/projectile.webp';
 
 interface MultiplayerBossRushProps {
@@ -103,8 +102,8 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
     console.log("Loading sound effects (sequential to avoid rate limits)...");
     
     const sfxPrompts = [
-      { key: 'punchWindup', prompt: "cartoon fist windup whoosh sound, anticipation buildup, vintage 1930s style", duration: 1 },
-      { key: 'punchHit', prompt: "cartoon punch impact hit sound, slapstick comedy, vintage rubber hose animation", duration: 0.5 },
+      { key: 'punchWindup', prompt: "cartoon slime curling up into a ball, squelchy stretch windup, rubbery anticipation", duration: 1 },
+      { key: 'punchHit', prompt: "cartoon slime ball rolling off fast, wet squelchy whoosh, slapstick", duration: 0.5 },
       { key: 'squashLand', prompt: "cartoon blob squash landing thud, jelly bounce splat sound, rubbery impact", duration: 0.8 },
       { key: 'playerHit', prompt: "cartoon character hurt yelp sound, vintage animation pain sound effect", duration: 0.5 },
     ];
@@ -210,6 +209,13 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
     };
   }, []);
 
+  // The audio callbacks change identity whenever music or sound loads (or fails
+  // to). The engine must not be rebuilt for that: a rebuilt engine is never
+  // started, so a fight that began before the music arrived froze, and a music
+  // fetch that failed rebuilt it in a loop. So the engine reads them from here.
+  const audio = useRef({ loadBossMusic, loadSoundEffects, stopMusic, playSfx });
+  audio.current = { loadBossMusic, loadSoundEffects, stopMusic, playSfx };
+
   useEffect(() => {
     if (!canvasRef.current || !selectedDifficulty) return;
 
@@ -221,14 +227,14 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
       },
       onGameOver: () => {
         setIsGameOver(true);
-        stopMusic();
+        audio.current.stopMusic();
       },
       onVictory: () => {
         setIsVictory(true);
-        stopMusic();
+        audio.current.stopMusic();
       },
       onBossHealthUpdate: (current, max) => setBossHealth({ current, max }),
-      onSfx: playSfx,
+      onSfx: (name) => audio.current.playSfx(name),
       difficulty: selectedDifficulty,
     });
 
@@ -239,15 +245,14 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
         await Promise.all([
           engine.loadImage(player1Character.image_url, 'player1'),
           engine.loadImage(player2Character.image_url, 'player2'),
-          engine.loadImage(goopySprite, 'goopy'),
           engine.loadImage(projectileSprite, 'projectile'),
         ]);
         await engine.init();
         setIsReady(true);
         
         // Start loading music and SFX in background
-        loadBossMusic();
-        loadSoundEffects();
+        audio.current.loadBossMusic();
+        audio.current.loadSoundEffects();
       } catch (error) {
         console.error('Failed to load assets:', error);
         await engine.init();
@@ -259,9 +264,9 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
 
     return () => {
       engine.dispose();
-      stopMusic();
+      audio.current.stopMusic();
     };
-  }, [player1Character, player2Character, selectedDifficulty, loadBossMusic, loadSoundEffects, stopMusic, playSfx]);
+  }, [player1Character, player2Character, selectedDifficulty]);
 
   const handleStart = useCallback(() => {
     setIsStarted(true);
@@ -316,7 +321,7 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
         <div className="m-auto bg-black/85 backdrop-blur-xl rounded-3xl p-4 md:p-8 text-center space-y-4 md:space-y-8 max-w-3xl border border-white/10">
           <div className="space-y-2">
             <h1 className="text-3xl md:text-5xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent animate-pulse">
-              🫧 GOOPY LE GRANDE 🫧
+              🟢 SLOOPY 🟢
             </h1>
             <p className="text-xl text-white/80">Choose Your Challenge</p>
           </div>
@@ -410,13 +415,13 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
               <>
                 <h1 className="text-3xl md:text-5xl font-bold text-red-500">GAME OVER</h1>
                 <p className="text-2xl text-white">Score: {score}</p>
-                <p className="text-lg text-white/70">Goopy Le Grande wins!</p>
+                <p className="text-lg text-white/70">Sloopy wins!</p>
               </>
             )}
             {isVictory && (
               <>
                 <h1 className="text-3xl md:text-5xl font-bold text-yellow-400">VICTORY!</h1>
-                <p className="text-2xl text-white">Goopy Le Grande defeated!</p>
+                <p className="text-2xl text-white">Sloopy is a puddle!</p>
                 <p className="text-xl text-white">Final Score: {score}</p>
                 {selectedDifficulty === 'hard' && (
                   <p className="text-sm text-red-400 font-bold">🏆 HARD MODE CHAMPION! 🏆</p>
@@ -425,7 +430,7 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
             )}
             {!isGameOver && !isVictory && (
               <>
-                <h1 className="text-3xl md:text-5xl font-bold text-blue-400">🫧 GOOPY LE GRANDE 🫧</h1>
+                <h1 className="text-3xl md:text-5xl font-bold text-blue-400">🟢 SLOOPY 🟢</h1>
                 <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r ${difficultyInfo.bgColor}`}>
                   <span className="text-2xl">{difficultyInfo.emoji}</span>
                   <span className={`font-bold ${difficultyInfo.color}`}>{difficultyInfo.name} MODE</span>
@@ -451,7 +456,7 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
                   </div>
                 </div>
                 )}
-                <p className="text-sm text-white/60 mt-2">💡 Duck to dodge Goopy's fist punch!</p>
+                <p className="text-sm text-white/60 mt-2">💡 Jump over Sloopy when he rolls, and stay out of his sticky slime puddles!</p>
                 
                 {/* Audio loading indicator */}
                 <div className="mt-4 space-y-1">

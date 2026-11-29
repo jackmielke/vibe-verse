@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-sloopy",
+    date: "2026-11-29",
+    emoji: "🟢",
+    title: "VibeQuest: Co-op Sloopy",
+    body: "The two player slime fight has a new boss. Sloopy curls up into a wheel and rolls across the floor, so jump over him. Later in the fight he throws slime bombs that leave sticky puddles to glue you to the floor, and he tries to land right on top of you and squash you flat.",
+    tag: "update",
+    route: "/vibequest",
+    world: "VibeQuest",
+  },
+  {
     id: "2026-11-29-plaza-rink",
     date: "2026-11-29",
     emoji: "⛸️",
@@ -189,7 +199,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-11-28",
     emoji: "📱",
     title: "VibeQuest: two players on one phone",
-    body: "2P Fighter, Co-op Goopy and Co-op Cagney now play with two people on one phone. Turn it sideways and each player gets their own buttons on their side of the screen: move, jump and shoot, plus dash and shield in the Fighter and duck against Goopy.",
+    body: "2P Fighter, Co-op Sloopy and Co-op Cagney now play with two people on one phone. Turn it sideways and each player gets their own buttons on their side of the screen: move, jump and shoot, plus dash and shield in the Fighter and duck in the slime fight.",
     tag: "update",
     route: "/vibequest",
     world: "VibeQuest",

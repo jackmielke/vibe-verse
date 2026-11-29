@@ -297,7 +297,7 @@ function VibeQuestScreens() {
       );
     }
 
-    // Multiplayer Boss Rush (Co-op vs Goopy)
+    // Multiplayer Boss Rush (Co-op vs Sloopy)
     if (selectedMode === 'multiplayer-boss-rush' && multiplayerPlayers) {
       return (
         <>
@@ -305,7 +305,7 @@ function VibeQuestScreens() {
             onHome={goHome}
             showCharacterButton={true}
             onChangeCharacter={changeCharacter}
-            currentScreen="Co-op Goopy"
+            currentScreen="Co-op Sloopy"
           />
           <MultiplayerBossRush
             player1Character={multiplayerPlayers.player1}
