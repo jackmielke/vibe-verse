@@ -2,6 +2,8 @@
  * The Vibe Gallery: a white-cube art gallery on Vibe City's south block
  * (cell 7,8), across the street from the Vibe Cinema's marquee.
  *
+ * The north strip of the block is the Penguin Shop (src/city/penguinWar).
+ *
  * Walk in through the door on the east side (it faces the cinema's), and
  * AI-made art hangs on every wall and on both faces of a freestanding wall
  * down the middle: eighteen frames, each with a picture light and a plaque.
@@ -29,9 +31,10 @@ export const GALLERY_AT: [number, number] = [120, 160];
 export const GALLERY_RESERVE = { gx: 7, gz: 8, ground: "pave" as const, trees: false };
 
 const CX = GALLERY_AT[0];
-const CZ = GALLERY_AT[1];
+/** The room sits to the south of its block: the north strip is the Penguin Shop's. */
+const CZ = GALLERY_AT[1] + 2;
 const HX = 13;
-const HZ = 13;
+const HZ = 11;
 const H = 8;
 const T = 0.4;
 const DOOR = 2.4; // half width
@@ -64,10 +67,10 @@ interface Slot {
 const SLOTS: Slot[] = [
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z0 + T, yaw: 0 })),
   ...[CX - 3.5, CX + 3.5].map((x) => ({ x, z: CZ - PT / 2, yaw: Math.PI })),
-  ...[CZ - 9, CZ - 3, CZ + 3, CZ + 9].map((z) => ({ x: X0 + T, z, yaw: Math.PI / 2 })),
+  ...[CZ - 7.8, CZ - 2.6, CZ + 2.6, CZ + 7.8].map((z) => ({ x: X0 + T, z, yaw: Math.PI / 2 })),
   ...[CX - 3.5, CX + 3.5].map((x) => ({ x, z: CZ + PT / 2, yaw: 0 })),
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z1 - T, yaw: Math.PI })),
-  ...[CZ - 8.5, CZ + 8.5].map((z) => ({ x: X1 - T, z, yaw: -Math.PI / 2 })),
+  ...[CZ - 7, CZ + 7].map((z) => ({ x: X1 - T, z, yaw: -Math.PI / 2 })),
 ];
 export const GALLERY_SLOTS = SLOTS.length;
 
@@ -272,7 +275,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
   {
     const c = plane(ceilM, X1 - X0 - 2 * T, Z1 - Z0 - 2 * T, CX, H - 0.01, CZ, 0);
     c.rotation.x = Math.PI / 2;
-    for (const z of [CZ - 7, CZ, CZ + 7]) {
+    for (const z of [CZ - 6, CZ, CZ + 6]) {
       const s = plane(skylight, X1 - X0 - 6, 1.2, CX, H - 0.03, z, 0);
       s.rotation.x = Math.PI / 2;
     }
@@ -287,7 +290,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
   solid(wall, PX0, PX1, CZ - PT / 2, CZ + PT / 2, 0, PH);
   solid(darkTrim, PX0 - 0.02, PX1 + 0.02, CZ - PT / 2 - 0.02, CZ + PT / 2 + 0.02, 0, 0.18, false);
   // Two benches each side of it, for sitting and looking.
-  for (const z of [CZ - 6.5, CZ + 6.5]) {
+  for (const z of [CZ - 5.5, CZ + 5.5]) {
     for (const x of [CX - 4, CX + 4]) {
       solid(benchTop, x - 1.8, x + 1.8, z - 0.45, z + 0.45, 0.38, 0.5);
       solid(darkTrim, x - 1.6, x - 1.4, z - 0.35, z + 0.35, 0, 0.38, false);
@@ -363,7 +366,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
   });
   // The first piece and the first of the rest, big on the street front either
   // side of the door, so you can see what is on from the cinema's steps.
-  for (const [idx, z] of [[0, CZ - 7.6], [Math.min(5, pieces.length - 1), CZ + 7.6]] as const) {
+  for (const [idx, z] of [[0, CZ - 6.6], [Math.min(5, pieces.length - 1), CZ + 6.6]] as const) {
     const h = pieces[idx];
     if (!h) continue;
     const pic = plane(h.picMat, 1, 1, X1 + 0.1, 4.0, z, Math.PI / 2);
@@ -522,7 +525,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
     group,
     boxes,
     entrance: new THREE.Vector3(X1 - 2.5, 0, CZ),
-    spawn: new THREE.Vector3(CX + 2, 0.1, CZ - 4.5),
+    spawn: new THREE.Vector3(CX + 2, 0.1, CZ - 4),
     spawnYaw: 0,
     snowMaterials,
     contains: containsP,

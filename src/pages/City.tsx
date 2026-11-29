@@ -109,6 +109,7 @@ import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
+import { buildPenguinWar, type ArmyKind } from "@/city/penguinWar";
 import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
@@ -2152,6 +2153,15 @@ export default function City() {
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
+    // The Penguin Shop on the gallery block's north side, and the penguin
+    // battles its spawn eggs start anywhere in the city.
+    const penguinWar = buildPenguinWar({
+      boxes: district.boxes,
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      lowDetail: smallScreen,
+    });
+    scene.add(penguinWar.group);
+    district.boxes.push(...penguinWar.boxes);
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -3214,6 +3224,7 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
+      reg("penguin-shop", "Penguin Shop", "Vibe City", penguinWar.entrance.clone(), ["penguin shop", "penguins", "penguin", "spawn eggs", "eggs", "penguin eggs", "penguin war", "penguin army"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -5284,6 +5295,18 @@ export default function City() {
         open: () => gallery.isOpen(),
         spawn: () => gallerySpawnRef.current?.(),
         entrance: () => gallery.entrance.toArray(),
+      };
+      (window as unknown as Record<string, unknown>).__cityPenguins = {
+        eggs: () => penguinWar.eggs(),
+        take: (kind: ArmyKind, n = 1) => penguinWar.take(kind, n),
+        throw: (kind: ArmyKind) => penguinWar.throwEgg(kind, player.position, camYaw),
+        hatch: (kind: ArmyKind, x: number, z: number, n = 3) => penguinWar.hatch(kind, x, Math.max(0, supportHeightAt(x, z, 50)), z, n),
+        counts: () => penguinWar.counts(),
+        settle: (s: number) => penguinWar.settle(s),
+        clear: () => penguinWar.clear(),
+        shop: () => penguinWar.openShop(),
+        near: () => penguinWar.near(),
+        entrance: () => penguinWar.entrance.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityCinema = {
         ui: () => cinema.ui(),
@@ -8631,6 +8654,7 @@ export default function City() {
         concert.update(dt, player.position);
         cinema.update(dt, player.position, mutedRef.current);
         gallery.update(dt, player.position);
+        penguinWar.update(dt, player.position, camYaw, mutedRef.current);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -10260,6 +10284,7 @@ export default function City() {
       cinema.dispose();
       gallerySpawnRef.current = null;
       gallery.dispose();
+      penguinWar.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;
