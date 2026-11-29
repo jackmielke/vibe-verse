@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CRUISE, GEAR, idleInput, parked, stepJet, type FlightWorld } from "@/city/jets/flight";
-import { CIRCUIT, diamondAt, leaderAt } from "@/city/jets/show";
+import { CARRIER, CIRCUIT, diamondAt, leaderAt } from "@/city/jets/show";
+import { freshLine, JET_TYPES, KINDS, refill, RESPAWN_S, rollKind } from "@/city/jets/fleet";
 
 const runway = { minX: 2, maxX: 38, minZ: 200, maxZ: 440, top: 1.8 };
 const open: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runways: [runway] };
@@ -143,5 +144,58 @@ describe("the carrier schedule", () => {
       // And they end parked where they started.
       expect(squadronAt(len + 5, i).pos.distanceTo(squadronAt(0, i).pos)).toBeLessThan(0.01);
     }
+  });
+});
+
+describe("the carrier's flight line", () => {
+  // The take-off run on the Daybreak: lane x = 207, from the stern to the bow.
+  const deck = { minX: CARRIER.x - CARRIER.half, maxX: CARRIER.x + CARRIER.half, minZ: CARRIER.bow + 45, maxZ: CARRIER.stern, top: CARRIER.top };
+  const sea: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runways: [deck] };
+
+  for (const kind of KINDS) {
+    it(`gets the ${JET_TYPES[kind].name} off the deck with nobody on the stick, and it holds cruise`, () => {
+      const t = JET_TYPES[kind];
+      const s = parked(CARRIER.playerLane, CARRIER.stern - 12, CARRIER.top, Math.PI);
+      const outs: string[] = [];
+      for (let i = 0; i < 60 * 14; i++) {
+        const o = stepJet(s, idleInput(), sea, 1 / 60, t.spec);
+        if (o !== "ok") outs.push(o);
+        if (o === "crash" || o === "splash") break;
+      }
+      expect(outs[0]).toBe("liftoff");
+      expect(outs).not.toContain("splash");
+      expect(Math.abs(s.speed - t.spec.cruise)).toBeLessThan(t.spec.cruise * 0.2);
+    });
+  }
+
+  it("the Lancer and the Starwing are faster than the Vibe Angel, the Skylark slower", () => {
+    expect(JET_TYPES.lancer.spec.burner).toBeGreaterThan(JET_TYPES.angel.spec.burner);
+    expect(JET_TYPES.starwing.spec.burner).toBeGreaterThan(JET_TYPES.angel.spec.burner);
+    expect(JET_TYPES.skylark.spec.cruise).toBeLessThan(JET_TYPES.angel.spec.cruise);
+  });
+
+  it("rolls rarities in about the right proportions", () => {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 20000; i++) {
+      const k = rollKind(rand());
+      n[k] = (n[k] ?? 0) + 1;
+    }
+    expect(n.angel / 20000).toBeGreaterThan(0.38);
+    expect(n.starwing / 20000).toBeLessThan(0.1);
+    expect(n.golden / 20000).toBeLessThan(0.04);
+    expect(n.golden).toBeGreaterThan(0);
+  });
+
+  it("starts a line with a Vibe Angel, never two Legendaries, and refills a lost spot only after the wait", () => {
+    const line = freshLine(4, () => 0.999);
+    expect(line[0].kind).toBe("angel");
+    expect(line.filter((s) => s.kind === "golden").length).toBeLessThanOrEqual(1);
+    line[2] = { kind: line[2].kind, readyAt: 1000 + RESPAWN_S * 1000 };
+    expect(refill(line, 1000 + 60_000, () => 0.1)).toEqual([]);
+    expect(line[2].readyAt).toBeGreaterThan(0);
+    expect(refill(line, 1000 + RESPAWN_S * 1000 + 1, () => 0.1)).toEqual([2]);
+    expect(line[2].readyAt).toBe(0);
   });
 });

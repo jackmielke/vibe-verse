@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-flight-line",
+    date: "2026-11-29",
+    emoji: "🛩️",
+    title: "Four kinds of plane on the carrier",
+    body: "The VVS Daybreak got a refit and a flight line. The carrier is now the only home of the jets (the old runway by the city is gone). Take the tender from the little jetty at the end of the south shore street and it drops you right by four gold rings, each with a plane on it: the blue and gold Vibe Angel, the Skylark propeller stunt plane, the Lancer interceptor (the fastest thing on the deck) and, if you are lucky, the rare Starwing star fighter or the legendary Golden Angel. Crash one and its ring stays empty for four minutes while the crew brings up a replacement, so fly carefully.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-big-chill-episodes",
     date: "2026-11-29",
     emoji: "🎬",

@@ -135,7 +135,7 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
-import { buildAngelJets, type AngelJets, type JetUi } from "@/city/jets";
+import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
 import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
@@ -2346,7 +2346,7 @@ export default function City() {
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
     // The Vibe Angels: four jets flying their show over the city, and two
-    // more on Angel Field, the airstrip off the south shore, for you.
+    // more on the carrier for you, reached by the tender from the south shore.
     const angelJets = buildAngelJets({
       lowDetail: smallScreen,
       muted: () => mutedRef.current,
@@ -2368,8 +2368,8 @@ export default function City() {
       player.position.copy(to);
       vel.set(0, 0, 0);
       camSnap = true;
-      toast(toCarrier ? "⛴️ Welcome aboard the VVS Daybreak" : "⛴️ Back at Angel Field", {
-        description: toCarrier ? "The Vibe Angels live here. Two jets at the stern are yours to fly." : "The tender dropped you at the runway.",
+      toast(toCarrier ? "⛴️ Welcome aboard the VVS Daybreak" : "⛴️ Back on shore", {
+        description: toCarrier ? "Your jets are parked by the island, on the gold rings. Walk up to one and press E." : "The tender dropped you at the jetty at the end of the street.",
       });
       return true;
     };
@@ -3395,8 +3395,8 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
-      reg("angel-field", "Angel Field (Vibe Angels jets)", "Vibe City", angelJets.entrance.clone(), ["angel field", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "airplane", "airport", "airfield", "runway", "air show", "airshow", "fly"]);
-      reg("vvs-daybreak", "VVS Daybreak (the Vibe Angels' carrier)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy"]);
+      reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
+      reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
@@ -9162,18 +9162,25 @@ export default function City() {
             peakY = jlock.y;
           }
           for (const ev of angelJets.events()) {
-            if (ev.type === "board") toast("✈️ Vibe Angel, cleared for takeoff", { description: isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out." });
-            else if (ev.type === "liftoff") soundsRef.current?.chime(3);
-            else if (ev.type === "touchdown") toast("🛬 Touchdown at Angel Field", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
-            else if (ev.type === "crash") {
+            if (ev.type === "board") {
+              const t = JET_TYPES[ev.kind];
+              toast(`✈️ ${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
+            } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
+            else if (ev.type === "touchdown") {
+              const onShip = player.position.z > 500;
+              toast(onShip ? "🛬 Trapped on the Daybreak!" : "🛬 Touchdown", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
+            } else if (ev.type === "crash") {
               crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
               crashFx.kick(0.7);
               soundsRef.current?.thud?.(1);
-              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: "The ground crew has you back at Angel Field with a fresh jet." });
+              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.` });
             } else if (ev.type === "show" && ev.on) {
               toast("✈️ The Vibe Angels are launching!", { description: "The Diamond is taking off from the carrier south of the city. Look up." });
             } else if (ev.type === "exit" && ev.airborne) {
-              toast("🪂 Ejected!", { description: "Chute's open. The jet flew itself home to Angel Field." });
+              toast("🪂 Ejected!", { description: "Chute's open. The jet is lost, and its spot on the carrier stays empty for a few minutes." });
+            } else if (ev.type === "restock" && player.position.z > 500) {
+              const t = JET_TYPES[ev.kind];
+              toast(`🛠️ A ${t.name} is up on the flight line`, { description: `${t.rarity}. The ground crew just brought it up from the hangar.` });
             }
           }
           const out = angelJets.exitPoint();
@@ -9416,7 +9423,8 @@ export default function City() {
             setJetUi((prev) =>
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
-              prev.tender === ju.tender && prev.showOn === ju.showOn
+              prev.tender === ju.tender && prev.showOn === ju.showOn &&
+              prev.nearJet?.name === ju.nearJet?.name && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
                 ? prev
                 : ju,
             );
@@ -13318,8 +13326,15 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
             >
-              ✈️ Fly a Vibe Angel{isTouch ? "" : " (E)"}
+              ✈️ Fly the {jetUi.nearJet?.name ?? "jet"}
+              {jetUi.nearJet && jetUi.nearJet.rarity !== "Common" ? ` (${jetUi.nearJet.rarity})` : ""}
+              {isTouch ? "" : " (E)"}
             </button>
+          )}
+          {jetUi?.restockIn != null && !jetUi.near && (
+            <div className="glass-panel pointer-events-none rounded-full px-5 py-2.5 text-sm text-white/90 border-2 border-white/30 backdrop-blur-md">
+              🛠️ Replacement jet in {Math.floor(jetUi.restockIn / 60)}:{String(jetUi.restockIn % 60).padStart(2, "0")}
+            </div>
           )}
           {jetUi?.tender && !jetUi.near && (
             <button
@@ -13329,7 +13344,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-sky-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(120,190,255,0.5)] hover:bg-white/10"
             >
-              ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to Angel Field"}{isTouch ? "" : " (E)"}
+              ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to shore"}{isTouch ? "" : " (E)"}
             </button>
           )}
           {launchUi?.near && (
