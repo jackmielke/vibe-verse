@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "cinema-big-chill-episodes",
+    date: "2026-11-29",
+    emoji: "🎬",
+    title: "The Big Chill is showing at the Vibe Cinema",
+    body: "All three Story Mode episodes of Chapter 1 are on the big screen in Vibe City, filmed right inside the city: Lights Out, Cold Shoulder and Mort's Big Night. There is a trailer too, and Pull Up a Box, a short film about where the Vibe Verse came from.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-story-ch1",
     date: "2026-11-29",
     emoji: "📖",
