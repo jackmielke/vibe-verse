@@ -25,7 +25,7 @@ const BOLT_SPEED = 780;
 const BOLT_COOLDOWN = 0.22;
 const VADER_W = 340;
 const VADER_H = 460;
-/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG, so 12 hits. */
+/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG, so 15 hits. */
 const VADER_MAX_HP = 300;
 const SHOCKWAVE_H = 50;
 const SHOCKWAVE_SPEED = 300;
@@ -52,7 +52,18 @@ const TROOPER_SPEC: Record<TrooperKind, {
   horse: { hp: 150, shield: 0, speed: 130, fastSpeed: 130, range: 62, fireEvery: 1.6, damage: 20, w: 92, h: 104, score: 80 },
 };
 const PLAYER_MAX_HP = 100;
-const PLAYER_BOLT_DMG = 25;
+const PLAYER_BOLT_DMG = 20;
+/**
+ * His wave of fire burns his own knights too (Jack, Nov 29 2026). Every knight
+ * it rolls over catches fire and takes BURN_DMG over BURN_TIME seconds, to the
+ * knight himself: it goes round a shield (the shield takes WAVE_SHIELD_DMG),
+ * and on a horse it is the rider who burns.
+ */
+const BURN_DMG = 5;
+const BURN_TIME = 2;
+const WAVE_SHIELD_DMG = 10;
+/** After knights land he waits this long before his next fire attack. */
+const LANDING_GRACE = 2;
 const SHOCKWAVE_DMG = 34;
 const SHIELD_BREAK_HEAL = 25;
 const CEILING_Y = 34;
@@ -77,9 +88,11 @@ interface Trooper {
   /** Sword slash or lance thrust: wind-up and swing, 0..1. */
   strike: number; struck: boolean;
   shieldFlash: number;
+  /** Seconds of burning left. */
+  burn: number;
 }
 interface EnemyBolt { x: number; y: number; vx: number; alive: boolean; dmg: number }
-interface Shockwave { x: number; y: number; w: number; h: number; hitCooldown: number; age: number; seed: number }
+interface Shockwave { x: number; y: number; w: number; h: number; hitCooldown: number; age: number; seed: number; burned: Trooper[] }
 
 /** One spark, puff, foam fleck or ember. Everything that flies and fades. */
 interface Particle {
@@ -128,7 +141,7 @@ const STOMP_TIME = 1.1;
 /** The Metal Mechanic is drawn at full size in metalDraw.ts and shrunk to fit here. */
 const BOSS_SCALE = 0.8;
 /** Seconds between reinforcement drops. */
-const WAVE_EVERY = 20;
+const WAVE_EVERY = 13;
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
@@ -396,6 +409,16 @@ export const StarWarsShooter = ({
         p.walkPhase += (k - p.walkPhase) * Math.min(1, dt * 12);
       }
 
+      const knightDown = (tr: Trooper) => {
+        const sp = TROOPER_SPEC[tr.kind];
+        s.score += sp.score; setScore(s.score);
+        for (let i = 0; i < 14; i++) {
+          emit({ x: tr.x + sp.w / 2, y: tr.y - sp.h * Math.random(), vx: (Math.random() - 0.5) * 260, vy: -100 - Math.random() * 200,
+            life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2, g: 1000, drag: 0.8,
+            color: tr.kind === 'horse' ? '#6b4428' : tr.kind === 'sword' ? '#9aa3ad' : '#3f6b35', glow: false });
+        }
+      };
+
       // ---- Bolts ----
       for (const b of s.bolts) {
         b.x += b.vx * dt;
@@ -425,14 +448,7 @@ export const StarWarsShooter = ({
             } else {
               tr.hp -= PLAYER_BOLT_DMG; tr.hitFlash = 0.2;
               sparks(b.x, b.y, b.vx, '#d4ff7a', 10);
-              if (tr.hp <= 0) {
-                s.score += sp.score; setScore(s.score);
-                for (let i = 0; i < 14; i++) {
-                  emit({ x: tr.x + sp.w / 2, y: tr.y - sp.h * Math.random(), vx: (Math.random() - 0.5) * 260, vy: -100 - Math.random() * 200,
-                    life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2, g: 1000, drag: 0.8,
-                    color: tr.kind === 'horse' ? '#6b4428' : tr.kind === 'sword' ? '#9aa3ad' : '#3f6b35', glow: false });
-                }
-              }
+              if (tr.hp <= 0) knightDown(tr);
             }
           }
         }
@@ -467,7 +483,7 @@ export const StarWarsShooter = ({
         if (v.offset > 0) { v.offset = 0; v.walkDir = -1; }
       }
       // ---- Reinforcements ----
-      // Every 20 seconds he stomps, the ceiling hatches open and
+      // Every 13 seconds he stomps, the ceiling hatches open and
       // the next wave drops in, whether or not the last one is beaten. A
       // crowded arena holds the drop back until it thins out.
       s.trooperTimer -= dt;
@@ -509,7 +525,7 @@ export const StarWarsShooter = ({
               kind, x: HATCHES[k] - sp.w / 2, y: CEILING_Y - 10 - n * 30, vy: 0,
               hp: sp.hp, maxHp: sp.hp, shield: sp.shield, state: 'drop', landT: 0,
               shootTimer: 0.6 + Math.random() * 0.6, phase: 0, dir: 1, hitFlash: 0,
-              strike: 0, struck: false, shieldFlash: 0,
+              strike: 0, struck: false, shieldFlash: 0, burn: 0,
             });
           });
           s.pendingWave = [];
@@ -523,12 +539,27 @@ export const StarWarsShooter = ({
         const sp = TROOPER_SPEC[tr.kind];
         if (tr.hitFlash > 0) tr.hitFlash -= dt;
         if (tr.shieldFlash > 0) tr.shieldFlash -= dt;
+        if (tr.burn > 0 && tr.hp > 0) {
+          const step = Math.min(dt, tr.burn);
+          tr.burn -= dt;
+          tr.hp -= BURN_DMG / BURN_TIME * step;
+          // flames licking up the knight (the rider, on a horse)
+          const top = tr.kind === 'horse' ? 0.55 : 0.1;
+          if (Math.random() < dt * 30) {
+            emit({ x: tr.x + sp.w * (tr.kind === 'horse' ? 0.35 + Math.random() * 0.3 : 0.2 + Math.random() * 0.6),
+              y: tr.y - sp.h * (top + Math.random() * 0.45), vx: (Math.random() - 0.5) * 30, vy: -60 - Math.random() * 60,
+              life: 0.35 + Math.random() * 0.3, size: 3 + Math.random() * 3, g: -120, drag: 0.5,
+              color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
+          }
+          if (tr.hp <= 0) knightDown(tr);
+        }
         if (tr.state === 'drop') {
           // a hatch only opens once the stomp has landed, so they fall through it
           tr.vy += GRAVITY * 0.8 * dt;
           tr.y += tr.vy * dt;
           if (tr.y >= GROUND_Y) {
             tr.y = GROUND_Y; tr.vy = 0; tr.state = 'land'; tr.landT = 0.6;
+            if (s.vader.windup <= 0) s.vader.attackTimer = Math.max(s.vader.attackTimer, LANDING_GRACE);
             dust(tr.x + sp.w / 2, GROUND_Y, 10, 50, 80);
             s.shake = Math.max(s.shake, 0.08);
           }
@@ -614,6 +645,7 @@ export const StarWarsShooter = ({
             hitCooldown: 0,
             age: 0,
             seed: Math.random() * 10,
+            burned: [],
           });
           v.attackTimer = ATTACK_INTERVAL;
           v.recoil = 1;
@@ -659,6 +691,19 @@ export const StarWarsShooter = ({
           emit({ x: sw.x - 4, y: GROUND_Y - 1, vx: -SHOCKWAVE_SPEED * (0.6 + Math.random() * 0.6), vy: -40 - Math.random() * 160,
             life: 0.3 + Math.random() * 0.3, size: 1 + Math.random() * 1.6, g: 1100, drag: 0.5,
             color: Math.random() < 0.5 ? '#ffb070' : '#ff6a1a', glow: true });
+        }
+        // Burn the knights it rolls over, once per wave
+        for (const tr of s.troopers) {
+          if (tr.hp <= 0 || tr.state === 'drop' || sw.burned.includes(tr)) continue;
+          const tw = TROOPER_SPEC[tr.kind].w;
+          if (tr.x < sw.x + sw.w && tr.x + tw > sw.x) {
+            sw.burned.push(tr);
+            tr.burn = BURN_TIME;
+            // and the shield is scorched
+            if (tr.shield > 0) {
+              tr.shield = Math.max(0, tr.shield - WAVE_SHIELD_DMG); tr.shieldFlash = 0.15;
+            }
+          }
         }
         // Collide with player
         if (
@@ -1056,7 +1101,7 @@ export const StarWarsShooter = ({
       state: () => ({
         hp: s.player.hp, stun: s.player.stun, wave: s.wave, vaderHp: s.vader.hp, stomp: s.vader.stomp,
         hatches: [...s.hatchOpen],
-        troopers: s.troopers.map(tr => ({ kind: tr.kind, state: tr.state, hp: tr.hp, shield: tr.shield, x: Math.round(tr.x), y: Math.round(tr.y) })),
+        troopers: s.troopers.map(tr => ({ kind: tr.kind, state: tr.state, hp: Math.round(tr.hp), shield: tr.shield, burn: +tr.burn.toFixed(1), x: Math.round(tr.x), y: Math.round(tr.y) })),
       }),
       wave: (n: number) => { s.wave = n; s.troopers = []; s.trooperTimer = 0; },
       heal: () => { s.player.hp = PLAYER_MAX_HP; },
@@ -1122,7 +1167,7 @@ export const StarWarsShooter = ({
             {!isGameOver && !isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
-                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 20 seconds he stomps and knights drop from the ceiling.</p>
+                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
                   <p>🏹 Bowman: 50 HP, walks into range and fires arrows</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
