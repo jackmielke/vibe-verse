@@ -105,6 +105,32 @@ back from the runner: `list` polls the GitHub API and updates rows.
   after the fence check, so the agent never touches it, two builds can never
   conflict over it, and an undo takes the entry out with the change.
 
+## Glitch Guard (Vibe City's frame budget)
+
+`src/city/glitchGuard.ts` keeps /city smooth when you look at a lot. It was
+written against 4,100 to 5,400 draw calls, 4 million triangles, 31 live point
+lights and 3,000 shadow casters a frame. Four things to know before adding to
+the city:
+
+- **Point lights are budgeted.** Only the nearest few (8 in Auto, 3 to 12 by
+  tier) are on layer 0; the rest are parked off it, never `visible = false`.
+  The count is fixed because it is part of every shader's key: a light count
+  that changes recompiles all ~260 programs, which is the worst freeze there
+  is. A new PointLight is fine, it simply competes for a slot.
+- **Tiny things are not drawn.** `Frustum.prototype.intersectsObject` is
+  wrapped while the city renders and only then, so a mesh under about a pixel
+  on screen (more on low tiers, and more again for the shadow pass) is
+  skipped. Plain meshes only, never instanced, points or lines; raycasts are
+  untouched. `userData.alwaysDraw = true` opts a mesh out.
+- **The sun's shadow redraws on a cadence** (`shadowMap.autoUpdate` is off),
+  every frame on High, every 2nd to 6th below.
+- **Auto never steps under a test browser** (`navigator.webdriver`), or every
+  capture would come out at the bottom tier; `?guardauto` turns it on,
+  `?quality=high|balanced|low|lowest` pins a tier. `node scripts/city-census.mjs`
+  prints the frame's cost per group, `node scripts/city-guard.mjs <dir> <tier>`
+  writes cull on/off pairs, `node scripts/city-flicker-sweep.mjs <dir>` runs
+  the z-fighting probe over the newer areas.
+
 ## The Wizard
 
 A Mage on a rune circle on Vibe Island's lawn, north-west of the plaza (walk within 6 m

@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-glitch-guard",
+    date: "2026-11-29",
+    emoji: "🛡️",
+    title: "Vibe City runs much smoother: meet the Glitch Guard",
+    body: "Looking across the whole city used to stutter. Now it draws about half as much, skips things too small to see, and the Glitch Guard watches your frame rate and quietly adjusts the picture when things get busy. Want to pick for yourself? Open God mode and choose Auto, High, Balanced, Low or Lowest.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-28-vibe-day-parade",
     date: "2026-11-28",
     emoji: "🎈",

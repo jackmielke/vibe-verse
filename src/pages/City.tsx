@@ -227,6 +227,7 @@ import { buildBay } from "@/city/bay";
 import { createFolk, type Folk } from "@/city/folk";
 import type { FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
+import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
 const WhatsNewSheet = lazy(() => import("@/whatsnew/WhatsNewSheet"));
@@ -707,6 +708,11 @@ export default function City() {
    * (no dragging needed), or first person. Per device.
    */
   const [camMode, setCamMode] = useState<CamMode>(() => loadCamMode());
+  /** Glitch Guard: Auto, or a tier the player pinned. See `src/city/glitchGuard.ts`. */
+  const [guardMode, setGuardMode] = useState<GuardMode>(() => loadGuardMode());
+  const [guardTier, setGuardTier] = useState<string>("");
+  const [guardStats, setGuardStats] = useState<ReturnType<GlitchGuard["stats"]> | null>(null);
+  const glitchGuardRef = useRef<GlitchGuard | null>(null);
   const camModeRef = useRef<CamMode>(camMode);
   camModeRef.current = camMode;
   const mayhemCycleRef = useRef<(() => void) | null>(null);
@@ -1025,6 +1031,14 @@ export default function City() {
   // is yours to summon.
   const [weatherKind, setWeatherKind] = useState<WeatherKind>("clear");
   const [godPanelOpen, setGodPanelOpen] = useState(false);
+  // Glitch Guard readout, only while the panel that shows it is open.
+  useEffect(() => {
+    if (!godPanelOpen) return;
+    const read = () => setGuardStats(glitchGuardRef.current?.stats() ?? null);
+    read();
+    const t = window.setInterval(read, 1000);
+    return () => window.clearInterval(t);
+  }, [godPanelOpen]);
   const weatherRef = useRef<WeatherSystem | null>(null);
   const setWeatherRef = useRef<((k: WeatherKind) => void) | null>(null);
   const dayModeRef = useRef(false);
@@ -1836,6 +1850,63 @@ export default function City() {
     // world matrix, and a stale target is a shadow that lags the sun.
     moonlight.target.position.set(0, 0, 0);
     scene.add(moonlight.target);
+    /**
+     * Glitch Guard. Built before everything else so the first frame is already
+     * inside its budget: the nearest point lights only, a cadence on the sun's
+     * shadow, no draw calls for things smaller than a pixel or two, and a
+     * resolution that follows the frame rate. Phones start a tier down.
+     */
+    const glitchGuard = createGlitchGuard({
+      renderer,
+      scene,
+      camera,
+      sun: moonlight,
+      mode: loadGuardMode(),
+      autoStart: smallScreen ? "balanced" : "high",
+    });
+    glitchGuardRef.current = glitchGuard;
+    setGuardTier(glitchGuard.tier.key);
+    let guardToasted = false;
+    const offGuard = glitchGuard.onChange((tier, why) => {
+      setGuardTier(tier.key);
+      if (why === "auto" && !guardToasted) {
+        guardToasted = true;
+        toast(`🛡️ Glitch Guard: ${tier.label}`, {
+          description: "It caught some lag and smoothed things out. Pick a setting yourself under God mode.",
+        });
+      }
+    });
+    if (import.meta.env.DEV || new URLSearchParams(window.location.search).has("debug")) {
+      /**
+       * `shot(false)` renders the same frame with the guard's size cull off,
+       * which is the before/after for "did it hide anything you could see".
+       */
+      (window as unknown as Record<string, unknown>).__cityGuard = {
+        stats: () => glitchGuard.stats(),
+        setMode: (m: GuardMode) => glitchGuard.setMode(m),
+        shot: (guarded = true) => {
+          if (guarded) glitchGuard.begin(camera, canvas.clientHeight);
+          renderer.shadowMap.needsUpdate = true;
+          renderer.render(scene, camera);
+          if (guarded) glitchGuard.end();
+          return canvas.toDataURL("image/jpeg", 0.85);
+        },
+      };
+    }
+    const guardWarm = [3000, 15000].map((ms) => window.setTimeout(() => glitchGuard.warm(), ms));
+    /*
+     * A phone that runs out of GPU memory loses the WebGL context, and the
+     * world freezes or goes black. three already asks for it back (it calls
+     * preventDefault on the loss); what was missing is not walking straight
+     * back into the same wall, so the guard drops to its bottom tier first.
+     */
+    const onContextLost = () => {
+      glitchGuard.panic();
+      toast("🛡️ Glitch Guard: Lowest", {
+        description: "Your device ran out of graphics memory, so the city is drawing lighter to keep going.",
+      });
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     const plazaGlow = new THREE.PointLight(0x2dd4a8, 60, 90, 1.6);
     plazaGlow.position.set(0, 10, 0);
     scene.add(plazaGlow);
@@ -2632,7 +2703,11 @@ export default function City() {
       district.traffic.closeStreet(marching ? { axis: 1, at: PARADE_ROUTE.z } : null);
     };
     applyHoliday(holidayRef.current.holiday, holidayRef.current.parade);
-    setHolidayRef.current = applyHoliday;
+    setHolidayRef.current = (h: Holiday, p: boolean) => {
+      applyHoliday(h, p);
+      // Lights, balloons and snow bring materials nobody has compiled yet.
+      window.setTimeout(() => glitchGuard.warm(), 400);
+    };
     /** The mounts you can get on right now: the turkey only while it is out. */
     /*
      * The helicopter: on a helipad at the corner of the plaza, down in the
@@ -6569,6 +6644,7 @@ export default function City() {
           bossAt: [number, number, number];
         };
         snapshot: (near?: number) => string;
+        census: () => unknown;
         camPose: () => {
           near: number; dist: number; pitch: number; yaw: number;
           x: number; y: number; z: number; px: number; py: number; pz: number;
@@ -6698,6 +6774,79 @@ export default function City() {
        * with nothing else in the world having moved, since both renders happen
        * inside one synchronous call. See `scripts/city-flicker.mjs`.
        */
+      /**
+       * What one frame actually costs: draw calls, triangles, live shader
+       * programs, lights, shadow casters, and which top-level groups own the
+       * visible meshes. "Glitchy when you look at a lot" is a budget problem
+       * before it is anything else, and this is the budget.
+       */
+      census: () => {
+        renderer.info.autoReset = false;
+        renderer.info.reset();
+        glitchGuard.begin(camera, canvas.clientHeight);
+        renderer.shadowMap.needsUpdate = false;
+        renderer.render(scene, camera);
+        glitchGuard.end();
+        const viewCalls = renderer.info.render.calls;
+        renderer.info.reset();
+        glitchGuard.begin(camera, canvas.clientHeight);
+        renderer.shadowMap.needsUpdate = true;
+        renderer.render(scene, camera);
+        glitchGuard.end();
+        const info = {
+          viewCalls,
+          calls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          programs: renderer.info.programs?.length ?? 0,
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures,
+        };
+        renderer.info.autoReset = true;
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(
+          new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+        );
+        const groups: Record<string, { meshes: number; inView: number; tris: number; casters: number; transparent: number }> = {};
+        let point = 0, spot = 0, pointVisible = 0, casters = 0, meshes = 0;
+        const sph = new THREE.Sphere();
+        const heavy: Array<[string, number, number]> = [];
+        const pathOf = (o: THREE.Object3D) => {
+          const parts: string[] = [];
+          for (let p: THREE.Object3D | null = o; p && p !== scene; p = p.parent) parts.unshift(p.name || p.type);
+          return parts.slice(0, 4).join("/");
+        };
+        scene.children.forEach((top, i) => {
+          const key = `${i}:${top.name || top.type}`;
+          const g = (groups[key] = { meshes: 0, inView: 0, tris: 0, casters: 0, transparent: 0 });
+          top.traverseVisible((o) => {
+            if ((o as THREE.PointLight).isPointLight) { point++; if ((o as THREE.PointLight).intensity > 0) pointVisible++; }
+            if ((o as THREE.SpotLight).isSpotLight) spot++;
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            meshes++;
+            g.meshes++;
+            if (m.castShadow) { casters++; g.casters++; }
+            const mat = m.material as THREE.Material;
+            if (mat && !Array.isArray(mat) && mat.transparent) g.transparent++;
+            const geo = m.geometry;
+            if (!geo.boundingSphere) geo.computeBoundingSphere();
+            sph.copy(geo.boundingSphere!).applyMatrix4(m.matrixWorld);
+            if (m.frustumCulled === false || frustum.intersectsSphere(sph)) {
+              g.inView++;
+              const idx = geo.index ? geo.index.count : (geo.attributes.position?.count ?? 0);
+              const inst = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1;
+              const t = Math.round((idx / 3) * inst);
+              g.tris += t;
+              if (t > 20000) heavy.push([pathOf(m) + ` @${sph.center.x.toFixed(0)},${sph.center.y.toFixed(0)},${sph.center.z.toFixed(0)} ${(m.material as THREE.Material).type}${(m as THREE.SkinnedMesh).isSkinnedMesh ? " skinned" : ""} ${m.geometry.name || ""}`, t, +sph.radius.toFixed(1)]);
+            }
+          });
+        });
+        const top = Object.entries(groups)
+          .filter(([, g]) => g.meshes > 0)
+          .sort((a, b) => b[1].inView - a[1].inView)
+          .slice(0, 40);
+        heavy.sort((a, b) => b[1] - a[1]);
+        return { guard: glitchGuard.stats(), info, point, pointVisible, spot, casters, meshes, pixelRatio: renderer.getPixelRatio(), top, heavy: heavy.slice(0, 20) };
+      },
       snapshot: (near?: number) => {
         const prev = camera.near;
         if (near !== undefined) {
@@ -6811,8 +6960,10 @@ export default function City() {
       // Phones: the flyover is a backdrop, so draw it at 1x until Enter.
       if (smallScreen && flyActive !== flyDprDropped) {
         flyDprDropped = flyActive;
-        renderer.setPixelRatio(flyActive ? 1 : Math.min(window.devicePixelRatio, 2));
+        glitchGuard.setDprCap(flyActive ? 1 : Infinity);
       }
+      glitchGuard.setPaused(cabinetOpenRef.current || renderer.xr.isPresenting);
+      glitchGuard.sample(now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       // At a Vibe Arcade cabinet the game in the frame gets the whole GPU;
@@ -9585,7 +9736,11 @@ export default function City() {
         );
       }
 
-      if (!devSkipRender) renderer.render(scene, camera);
+      if (!devSkipRender) {
+        glitchGuard.begin(camera, canvas.clientHeight);
+        renderer.render(scene, camera);
+        glitchGuard.end();
+      }
       if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
     };
     renderer.setAnimationLoop(tick);
@@ -9601,6 +9756,12 @@ export default function City() {
 
     return () => {
       renderer.setAnimationLoop(null);
+      guardWarm.forEach((t) => window.clearTimeout(t));
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      offGuard();
+      glitchGuard.dispose();
+      glitchGuardRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityGuard;
       disposeVR();
       applyModeRef.current = null;
       loadPilotRef.current = null;
@@ -10403,6 +10564,40 @@ export default function City() {
                     <span>🎈</span>
                     {parade && holiday !== "off" ? "Parade: on" : "Parade: off"}
                   </button>
+                  {/* Glitch Guard: graphics quality, here rather than on the
+                      top row for the same reason as the holidays. */}
+                  <div className="mt-1 border-t border-border/40 px-2 pb-1 pt-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                    Glitch Guard
+                  </div>
+                  {GUARD_MODES.map((g) => (
+                    <button
+                      key={g.mode}
+                      onClick={(e) => {
+                        setGuardMode(g.mode);
+                        saveGuardMode(g.mode);
+                        glitchGuardRef.current?.setMode(g.mode);
+                        e.currentTarget.blur();
+                      }}
+                      data-testid={`quality-${g.mode}`}
+                      title={g.hint}
+                      className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                        guardMode === g.mode ? "bg-primary/25 text-primary" : "hover:bg-muted/50"
+                      }`}
+                    >
+                      <span>{g.emoji}</span>
+                      {g.label}
+                      {g.mode === "auto" && guardMode === "auto" && guardTier && (
+                        <span className="text-[10px] text-muted-foreground">
+                          now {GUARD_MODES.find((m) => m.mode === guardTier)?.label}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                  {guardStats && (
+                    <div className="px-3 pb-1 text-[10px] text-muted-foreground" data-testid="quality-stats">
+                      {guardStats.fps} fps · {guardStats.lightsLive} lights · {guardStats.culled} tiny things skipped
+                    </div>
+                  )}
                 </div>
               )}
             </div>

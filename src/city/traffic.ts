@@ -595,9 +595,17 @@ export function buildTraffic(opts: {
   const centrelines: number[] = [];
   for (let g = 1; g < grid; g++) centrelines.push((g - centre - 0.5) * pitch);
 
+  /*
+   * The fleet is a hundred and sixty-odd cars, all drawn every frame and all
+   * cast into the sun's shadow, so its detail is a triangle budget for the
+   * whole district rather than a look for one car: at 0.75 it was 1.4 million
+   * triangles, a third of everything on screen (`scripts/city-census.mjs`).
+   * 0.5 rounds the tyres and arches a little less and halves that. One-off
+   * cars from `buildCityCar` keep the full `CAR_QUALITY`.
+   */
   const quality: ModelQuality = lowDetail
-    ? { ...CAR_QUALITY, detail: 0.6, castShadows: false }
-    : CAR_QUALITY;
+    ? { ...CAR_QUALITY, detail: 0.42, castShadows: false }
+    : { ...CAR_QUALITY, detail: 0.5 };
 
   // -- the fleet, decided before anything is built --------------------------
   // Each model needs its instance count up front, and a car needs to know
