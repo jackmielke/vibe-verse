@@ -1,0 +1,10 @@
+{
+  "id": "2026-11-28-1807-bb8cd0f7",
+  "date": "2026-11-28",
+  "emoji": "🛠️",
+  "title": "Zipline: speeds up as you ride, sparks and a pulley wheel",
+  "body": "The zipline now starts gentle and gets faster the longer you hang on, up to more than twice the old speed. You also get a little pulley wheel over the cable and a spray of sparks that grows with your speed.",
+  "tag": "update",
+  "world": "Vibe Island",
+  "route": "/city"
+}

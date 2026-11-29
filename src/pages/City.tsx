@@ -345,7 +345,8 @@ const NINJA_PORTAL_CITY = { x: -40, y: 0, z: -54 };
 
 // Movement feel — the canonical constants live in worldPhysics so
 // every world (City, Island Explorer, …) shares the exact same body.
-const ZIP_SPEED = 10; // zipline glide, m/s
+const ZIP_SPEED = 10; // zipline glide, m/s (start speed)
+const ZIP_MAX_SPEED = 22; // the cable gets faster the longer you hold on
 const THRUST = 50; // jetpack accel (net climb = THRUST - GRAVITY)
 
 // Talkable NPCs: the island icons plus the five Palace housemates.
@@ -4557,7 +4558,26 @@ export default function City() {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 8), metal);
       bar.rotation.z = Math.PI / 2;
       zipHandle.add(stem, bar);
+      // Trolley: a little pulley wheel clamped over the cable.
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 16), metal);
+      wheel.position.y = 0.95;
+      wheel.rotation.y = Math.PI / 2;
+      zipHandle.add(wheel);
     }
+    // Sparks thrown off the cable while you ride.
+    const ZS = 40;
+    const zsPos = new Float32Array(ZS * 3).fill(-9999);
+    const zsVel = new Float32Array(ZS * 3);
+    const zsLife = new Float32Array(ZS);
+    const zsGeo = new THREE.BufferGeometry();
+    zsGeo.setAttribute("position", new THREE.BufferAttribute(zsPos, 3));
+    const zsPts = new THREE.Points(
+      zsGeo,
+      new THREE.PointsMaterial({ color: "#ffd27a", size: 0.18, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    zsPts.frustumCulled = false;
+    scene.add(zsPts);
+    let zsNext = 0;
     zipHandle.position.y = 2.3;
     zipHandle.visible = false;
     player.add(zipHandle);
@@ -6218,6 +6238,7 @@ export default function City() {
     let lastTime = performance.now();
     let riding = false; // on the zipline
     let zipAngle = 0;
+    let zipSpeed = ZIP_SPEED;
     let swinging = false; // on the swing
     /** The bad guy whose roof you are on, by id. See `mayhem.ts`. */
     let ridingBad: number | null = null;
@@ -6312,6 +6333,7 @@ export default function City() {
         return;
       }
       zipAngle = Math.atan2(player.position.z - zip.z, player.position.x - zip.x);
+      zipSpeed = ZIP_SPEED;
       riding = true;
       onGround = false;
     };
@@ -7470,14 +7492,29 @@ export default function City() {
         // The cable owns your position: glide the loop around the
         // island. Firing the jetpack (or the Let go button) releases
         // you with the cable's momentum.
-        zipAngle += (ZIP_SPEED / zip.radius) * dt;
+        zipSpeed = Math.min(ZIP_MAX_SPEED, zipSpeed + 1.6 * dt);
+        zipAngle += (zipSpeed / zip.radius) * dt;
         pos.set(
           zip.x + Math.cos(zipAngle) * zip.radius,
           zip.y - 2.2,
           zip.z + Math.sin(zipAngle) * zip.radius,
         );
-        vel.set(-Math.sin(zipAngle), 0, Math.cos(zipAngle)).multiplyScalar(ZIP_SPEED);
+        vel.set(-Math.sin(zipAngle), 0, Math.cos(zipAngle)).multiplyScalar(zipSpeed);
         onGround = false;
+        {
+          // Spit a spark or two off the wheel, faster the faster you go.
+          const n = Math.random() < zipSpeed / 14 ? 1 : 0;
+          for (let k = 0; k < n; k++) {
+            const i = zsNext++ % ZS;
+            zsPos[i * 3] = pos.x;
+            zsPos[i * 3 + 1] = pos.y + 2.2;
+            zsPos[i * 3 + 2] = pos.z;
+            zsVel[i * 3] = (Math.random() - 0.5) * 3 + Math.sin(zipAngle) * zipSpeed * 0.3;
+            zsVel[i * 3 + 1] = Math.random() * 2;
+            zsVel[i * 3 + 2] = (Math.random() - 0.5) * 3 - Math.cos(zipAngle) * zipSpeed * 0.3;
+            zsLife[i] = 0.6;
+          }
+        }
         if (thrusting) riding = false;
       } else if (drivingKartRef.current >= 0) {
         // ---- Driving a vibe kart (V1 arcade physics) ----------------
@@ -9424,6 +9461,20 @@ export default function City() {
       // Easter-egg dressings: the zipline handle, the rainbow jetpack,
       // and plaza disco while "vibe" mode lasts.
       zipHandle.visible = riding;
+      {
+        let live = false;
+        for (let i = 0; i < ZS; i++) {
+          if (zsLife[i] <= 0) continue;
+          live = true;
+          zsLife[i] -= dt;
+          zsVel[i * 3 + 1] -= 9 * dt;
+          zsPos[i * 3] += zsVel[i * 3] * dt;
+          zsPos[i * 3 + 1] += zsVel[i * 3 + 1] * dt;
+          zsPos[i * 3 + 2] += zsVel[i * 3 + 2] * dt;
+          if (zsLife[i] <= 0) zsPos[i * 3 + 1] = -9999;
+        }
+        if (live) zsGeo.attributes.position.needsUpdate = true;
+      }
       if (rainbowOn) {
         const hue = (now * 0.0004) % 1;
         (particles.material as THREE.PointsMaterial).color.setHSL(hue, 0.9, 0.62);
