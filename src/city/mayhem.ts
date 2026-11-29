@@ -237,6 +237,11 @@ export interface MayhemOpts {
   boom?(x: number, z: number): void;
   /** A bad guy's car went up. */
   onBadDown?(left: number): void;
+  /**
+   * More things a round can hit (Story Mode's targets). Read once a shot;
+   * `hit` is told which gun did it. They add no heat.
+   */
+  extraTargets?: () => Array<{ x: number; y?: number; z: number; hit(kind: GunKind): void }>;
   /** The bad guys' roof pad, if the city built one: [x, y, z]. */
   hideout?: [number, number, number];
   /** Where a summoned bad guy starts, behind the wheel: [x, z, yaw]. Inside
@@ -1673,7 +1678,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   // ---- Shooting ----------------------------------------------------------
   let shotCool = 0;
-  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper" | "ext"; ref: number }> = [];
+  const cands: Array<{ x: number; z: number; weight: number; kind: "cop" | "car" | "tree" | "bad" | "chopper" | "ext" | "extra"; ref: number }> = [];
 
   // ---- The police chopper, at five stars: see `chopper.ts` -------------
   /**
@@ -2023,6 +2028,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         if (Math.abs(t.y - oy) < 6) cands.push({ x: t.x, z: t.z, weight: 0.6, kind: "ext", ref: i });
       });
     }
+    const extra = opts.extraTargets?.() ?? [];
+    extra.forEach((t, i) => cands.push({ x: t.x, z: t.z, weight: 0.45, kind: "extra", ref: i }));
     for (const t of smash.standing(ox, oz, Math.min(spec.range, 40), "tree")) {
       cands.push({ x: t.x, z: t.z, weight: 0, kind: "tree", ref: -1 });
     }
@@ -2037,7 +2044,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       ax = (t.x - ox) / len;
       az = (t.z - oz) / len;
       ty = t.kind === "tree" ? 2.6 : t.kind === "chopper" ? (chopper.aimPoint()?.y ?? 0.9)
-        : t.kind === "ext" ? extTargets[t.ref].y + 1.1 : 0.9;
+        : t.kind === "ext" ? extTargets[t.ref].y + 1.1
+        : t.kind === "extra" ? (extra[t.ref]?.y ?? 0) + 1.1 : 0.9;
     }
     // Walk the line; the first wall stops the round.
     let end = len;
@@ -2106,6 +2114,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       } else if (t.kind === "chopper") {
         if (chopper.hurt(spec.damage)) opts.onChopper?.("down");
         crime(0.1);
+      } else if (t.kind === "extra") {
+        extra[t.ref]?.hit(kind);
       } else if (t.kind === "bad") {
         hurtBad(bads[t.ref], spec.damage);
         if (kind !== "paint") crashFx.sparks(ex, 0.9, ez, -ax, -az, 8);

@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-story-ch1",
+    date: "2026-11-29",
+    emoji: "📖",
+    title: "Story Mode, Chapter 1: The Big Chill",
+    body: "The Glow over Vibe City has gone dark and the three penguin nations blame each other. Tap 📖 Story in Vibe City for six missions with cutscenes: ask the locals, calm the generals, paint Mort's crew, chase a getaway car and catch Mad Mort before he blasts off.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-aurora-curtains",
     date: "2026-11-29",
     emoji: "🌌",

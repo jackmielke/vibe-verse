@@ -76,6 +76,8 @@ import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
 import { RETRO_AT, RETRO_BOXES, RETRO_RESERVE } from "@/city/quests/rivet";
 import { QuestHud } from "@/city/quests/QuestHud";
+import { createStory, type Story } from "@/city/story";
+import { StoryHud } from "@/city/story/StoryHud";
 import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
 import { HOLIDAYS, HOLIDAY_ORDER, loadHoliday, loadParade, saveHoliday, saveParade, type Holiday } from "@/city/holiday";
 import { buildChristmas } from "@/city/christmas";
@@ -1097,6 +1099,7 @@ export default function City() {
   const landmarksRef = useRef<Landmarks | null>(null);
   /** Side quests: Granny's pets, fishing, street races, the Sky Sprint. See src/city/quests. */
   const questsRef = useRef<Quests | null>(null);
+  const storyRef = useRef<Story | null>(null);
   const questHatRef = useRef<((id: string | null) => void) | null>(null);
   const questWarpRef = useRef<((at: [number, number, number]) => void) | null>(null);
   // The Wizard (src/wizard): wishes become things, shared live through Supabase.
@@ -2177,6 +2180,51 @@ export default function City() {
     // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
     district.boxes.push(...RETRO_BOXES);
     questsRef.current = quests;
+    // Story Mode (src/city/story): the campaign. Idle until started from 📖 Story.
+    const story = createStory({
+      toast: (title, description) => toast(title, { description }),
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      sound: (s) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (s === "fanfare") snd.fanfare();
+        else if (s === "thud") snd.thud(0.8);
+        else if (s === "coin") snd.chime(5);
+        else if (s === "splash") snd.splash(0.4, 0.5);
+        else if (s === "countdown") snd.chime(2);
+        else if (s === "go") snd.chime(8);
+        else snd.chime(3);
+      },
+      warp: (x, y, z) => {
+        arrivalStart = 0;
+        player.position.set(x, y, z);
+        vel.set(0, 0, 0);
+        camSnap = true;
+      },
+      sky: (look) => {
+        skyLookRef.current = look;
+        setSkyLook(look);
+        const day = isDayLook(look);
+        setDayMode(day);
+        dayModeRef.current = day;
+        applyMode(day);
+        citySky.snap();
+      },
+      currentSky: () => skyLookRef.current,
+      folk: { where: () => folk.where(), engage: (id) => folk.engage(id) },
+      mayhem: () => mayhem,
+      launch: (t) => {
+        launch.devSeek(t);
+        launch.freeCam();
+      },
+    });
+    scene.add(story.group);
+    storyRef.current = story;
     const hideouts = buildHideouts();
     scene.add(hideouts.group);
     district.boxes.push(...hideouts.boxes);
@@ -5463,6 +5511,7 @@ export default function City() {
         onStage: () => concert.onStage(player.position),
         solo: () => concert.solo(),
       };
+      (window as unknown as Record<string, unknown>).__cityStory = { ...story.dev, ui: () => story.ui(), menu: () => story.menu() };
       (window as unknown as Record<string, unknown>).__cityQuests = {
         ui: () => quests.ui(),
         log: () => quests.log(),
@@ -5569,7 +5618,8 @@ export default function City() {
       // E: the landmarks' elevators and binoculars.
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
+        if (storyRef.current?.act()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (landmarksRef.current?.act()) e.preventDefault();
         else if (golfRef.current?.act(player.position)) {
           e.preventDefault();
@@ -5790,6 +5840,7 @@ export default function City() {
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
       stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
+      extraTargets: () => storyRef.current?.targets() ?? [],
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
         if (i >= 0) {
@@ -9130,6 +9181,16 @@ export default function City() {
         }
       }
 
+      // ---- Story Mode: a cutscene holds the player where the scene began --
+      {
+        const st = story.update({ t: now / 1000, dt, player: player.position, camYaw, driving: drivingKartRef.current >= 0 });
+        if (st?.lock) {
+          player.position.copy(st.lock);
+          vel.set(0, 0, 0);
+          onGround = true;
+        }
+      }
+
       // ---- Side quests: Granny's pets, fishing, races, the Sky Sprint -----
       // Same contract as the landmarks: a quest that holds the player returns
       // where their feet go. See src/city/quests/index.ts.
@@ -10289,7 +10350,8 @@ export default function City() {
             : null;
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
-          const shot = devS ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const storyShot = devS ? null : story.cameraShot();
+          const shot = devS ?? storyShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10298,7 +10360,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -10654,6 +10716,9 @@ export default function City() {
       citySky.dispose();
       landmarksRef.current = null;
       quests.dispose();
+      story.dispose();
+      storyRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityStory;
       questsRef.current = null;
       window.removeEventListener("keyup", onQuestKeyUp);
       delete (window as unknown as Record<string, unknown>).__cityQuests;
@@ -12992,6 +13057,7 @@ export default function City() {
             </div>
           )}
           <LandmarkHud system={landmarksRef} compact={isTouch} />
+          <StoryHud system={storyRef} compact={isTouch} />
           <QuestHud
             system={questsRef}
             compact={isTouch}
