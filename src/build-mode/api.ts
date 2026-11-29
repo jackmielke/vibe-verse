@@ -6,6 +6,7 @@
  * This file only says what somebody asked for and reads back how it went.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { worldByRoute } from "@/worlds/registry";
 
 export type BuildMode = "fast" | "smart";
 
@@ -41,21 +42,41 @@ export interface Build {
   step?: string | null;
 }
 
-/** The worlds build mode can change, and the routes that count as each. */
+/**
+ * The fences build mode works inside. `verse` is everywhere a player can
+ * stand: the app's code and static files, never the database, functions, CI
+ * or build mode itself (the workflow enforces that). `island` is the old,
+ * tighter fence; it stays so retries and undos of its builds still work.
+ */
 export const BUILD_SCOPES = {
-  island: {
-    name: "Vibe Island",
-    routes: ["/city", "/live", "/world"],
-  },
+  verse: { name: "the Vibe Verse" },
+  island: { name: "Vibe Island" },
 } as const;
 
 export type BuildScope = keyof typeof BUILD_SCOPES;
 
+/** Pages where a launcher would only be in the way. */
+const NO_BUILD = [/^\/auth\//, /^\/admin/, /^\/beyond/];
+
 export function scopeForPath(pathname: string): BuildScope | null {
-  for (const [key, s] of Object.entries(BUILD_SCOPES)) {
-    if ((s.routes as readonly string[]).includes(pathname)) return key as BuildScope;
+  return NO_BUILD.some((r) => r.test(pathname)) ? null : "verse";
+}
+
+/**
+ * Where somebody is standing, in words for them and in words for the agent.
+ * The route is sent as "/kart (Vibe Kart; code: src/kart + ...)": the
+ * workflow reads the world's name out of the brackets for What's New.
+ */
+export function whereAmI(pathname: string, search = ""): { label: string; route: string } {
+  const w = worldByRoute(pathname);
+  if (!w) {
+    const label = pathname === "/" ? "the front page" : pathname;
+    return { label, route: `${pathname}${search} (${label})`.slice(0, 300) };
   }
-  return null;
+  return {
+    label: w.name,
+    route: `${pathname}${search} (${w.name}; code: ${w.source})`.slice(0, 300),
+  };
 }
 
 export const LIVE_STATUSES: BuildStatus[] = ["queued", "running"];
@@ -80,7 +101,18 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
 }
 
 export const buildStatus = () =>
-  call<{ admin: boolean; configured: boolean; repo: string }>("status");
+  call<{ admin: boolean; builder?: boolean; configured: boolean; repo: string }>("status");
+
+export interface Builder {
+  user_id: string;
+  email: string | null;
+  name: string | null;
+  created_at: string;
+}
+
+export const listBuilders = () => call<{ builders: Builder[] }>("builders");
+export const addBuilder = (email: string) => call<{ builder: Builder }>("addBuilder", { email });
+export const removeBuilder = (user_id: string) => call<Record<string, never>>("removeBuilder", { user_id });
 
 export const createBuild = (input: {
   prompt: string;

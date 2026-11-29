@@ -99,6 +99,15 @@ jobs:
               echo 'paths=^(src/pages/City\.tsx|src/components/city/|src/city/|src/test/)' >> "$GITHUB_OUTPUT"
               echo 'files=src/pages/City.tsx, src/components/city/, src/city/, and new or updated tests in src/test/' >> "$GITHUB_OUTPUT"
               ;;
+            verse)
+              # Anywhere a player can stand: the app's own code and its static
+              # files. Never the database, edge functions, CI, dependencies,
+              # the sign-in client, build mode itself or the public SDK.
+              echo 'name=the Vibe Verse (any world, the page they were on is below)' >> "$GITHUB_OUTPUT"
+              echo 'paths=^(src/|public/)' >> "$GITHUB_OUTPUT"
+              echo 'deny=^(src/integrations/|src/build-mode/|src/whatsnew/auto/|public/vibeverse\.js$)' >> "$GITHUB_OUTPUT"
+              echo 'files=src/ and public/, except src/integrations/, src/build-mode/ and public/vibeverse.js. Never supabase/, .github/, package.json or lockfiles' >> "$GITHUB_OUTPUT"
+              ;;
             *)
               echo "Unknown scope: $BUILD_SCOPE"; exit 1 ;;
           esac
@@ -180,6 +189,9 @@ jobs:
             echo "- Ignore the parts of CLAUDE.md about pushing to main, smoke tests and browsers; there is no browser here."
             echo "- Before you finish, run npm run typecheck and fix every error you caused."
             echo "- Never print, read or write secrets or .env files."
+            echo "- Never touch the database: no migrations, no SQL, no Supabase calls that write. Data is out of bounds."
+            echo "- Never delete an existing file, world or feature. Add and change; do not remove what others built."
+            echo "- \"Here\", \"this\" and \"the world\" mean the page they were on (below). Its code is listed with it; start there."
             echo "- Last of all, write the commit message to the file $RUNNER_TEMP/commit-message.txt (outside the repo):"
             echo "  a first line under 70 characters saying what changed, a blank line, then two or three plain"
             echo "  sentences a player would understand. No markdown, no em dashes."
@@ -218,6 +230,7 @@ jobs:
         id: diff
         env:
           FENCE: ${{ steps.fence.outputs.paths }}
+          DENY: ${{ steps.fence.outputs.deny }}
         run: |
           git add -A
           CHANGED="$(git diff --cached --name-only)"
@@ -232,6 +245,25 @@ jobs:
             echo "::error::Changed files outside this world's fence:"
             echo "$OUTSIDE"
             exit 1
+          fi
+          if [ -n "$DENY" ]; then
+            BLOCKED="$(echo "$CHANGED" | grep -E "$DENY" || true)"
+            if [ -n "$BLOCKED" ]; then
+              echo "::error::Changed files build mode may never touch:"
+              echo "$BLOCKED"
+              exit 1
+            fi
+          fi
+          # Nothing that is already in the Vibe Verse may be deleted by a
+          # prompt. An undo is a revert of a build, so it may take back files
+          # that build added.
+          if [ -z "$REVERT_SHA" ]; then
+            GONE="$(git diff --cached --name-only --diff-filter=D)"
+            if [ -n "$GONE" ]; then
+              echo "::error::Build mode may not delete existing files:"
+              echo "$GONE"
+              exit 1
+            fi
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
@@ -273,11 +305,14 @@ jobs:
             BODY="$(tail -n +2 "$RUNNER_TEMP/message.txt" | sed '/./,$!d' | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//' | cut -c1-400)"
             case "$BUILD_SCOPE" in
               island) WORLD="Vibe Island" ;;
+              # The panel sends "/kart (Vibe Kart; code: ...)", so the world
+              # is the name in front of the first semicolon.
+              verse) WORLD="$(printf '%s' "${BUILD_ROUTE:-}" | sed -n 's/^[^(]*(\([^;)]*\).*/\1/p')" ;;
               *) WORLD="" ;;
             esac
             mkdir -p src/whatsnew/auto
             jq -n --arg id "$ENTRY_ID" --arg date "$DAY" --arg title "$SUBJECT" --arg body "$BODY" \
-              --arg world "$WORLD" --arg route "${BUILD_ROUTE:-}" \
+              --arg world "$WORLD" --arg route "${BUILD_ROUTE%% (*}" \
               '{id: $id, date: $date, emoji: "🛠️", title: $title, body: $body, tag: "update"}
                + (if $world != "" then {world: $world} else {} end)
                + (if $route != "" then {route: $route} else {} end)' \

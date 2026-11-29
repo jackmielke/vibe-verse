@@ -1,0 +1,76 @@
+/* The build launcher: a sparkle that opens into "Ask Vibey". Plain CSS so
+   it runs the same over every world's canvas. */
+.vbl {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+}
+.vbl-pill {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  max-width: 42px;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 12, 30, 0.62);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: #f4f2ff;
+  font: 600 13px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  transition: max-width 0.3s ease, background 0.15s ease;
+}
+.vbl:hover .vbl-pill,
+.vbl-pill:focus-visible,
+.vbl[data-s="build"] .vbl-pill,
+.vbl[data-s="live"] .vbl-pill { max-width: 240px; }
+.vbl-pill:hover { background: rgba(14, 12, 30, 0.8); }
+.vbl-pill:focus-visible { outline: 2px solid #5ef2c2; outline-offset: 3px; }
+.vbl-ic { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
+.vbl-spark { width: 17px; height: 17px; }
+.vbl-ring { position: absolute; inset: 2px; width: 36px; height: 36px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.3s; }
+.vbl[data-s="build"] .vbl-ring { opacity: 1; }
+.vbl[data-s="build"] .vbl-arc { animation: vbl-spin 1.6s linear infinite; }
+.vbl[data-s="live"] .vbl-pill { border-color: rgba(94, 242, 194, 0.6); }
+.vbl[data-s="live"] .vbl-spark { color: #5ef2c2; }
+.vbl-label { white-space: nowrap; padding: 0 16px 0 2px; }
+.vbl-hide {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(14, 12, 30, 0.9);
+  color: rgba(255, 255, 255, 0.75);
+  font: 500 13px/1 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.vbl:hover .vbl-hide, .vbl-hide:focus-visible { opacity: 1; }
+@keyframes vbl-spin {
+  from { stroke-dashoffset: 107; }
+  50% { stroke-dashoffset: 30; }
+  to { stroke-dashoffset: -107; }
+}
+
+/* Phones: worlds keep their jump and fire buttons in the bottom corners, so
+   the sparkle sits on the right edge, higher up, and stays a circle (the
+   ring still shows a build). The hide button is always there: no hover. */
+@media (pointer: coarse) and (max-width: 900px) {
+  .vbl { bottom: auto; top: 42%; right: calc(10px + env(safe-area-inset-right, 0px)); }
+  .vbl .vbl-pill { max-width: 42px !important; }
+  .vbl-hide { opacity: 0.8; width: 18px; height: 18px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vbl-arc { animation: none !important; stroke-dashoffset: 40; }
+  .vbl-pill { transition: none; }
+}

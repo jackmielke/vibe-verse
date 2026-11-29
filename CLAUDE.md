@@ -84,21 +84,32 @@ route. That is not hypothetical; it went out that way once.
 
 ## Build mode
 
-Admins standing on Vibe Island (`/city`) get a small **✦ Build** pill
-(Ctrl/Cmd+Shift+B). A prompt goes to `supabase/functions/vibe-build`, which
-checks `has_role` admin, files a `vibe_builds` row and dispatches
-`.github/workflows/build-mode.yml`. There Claude Code (Fast is Sonnet, Smart
-is Opus) edits a `build/<id>` branch; the diff must stay inside the scope's
-paths (for `island`: `src/pages/City.tsx`, `src/components/city/`,
-`src/city/`, `src/test/`) and pass typecheck and build, then it pushes to
-`main`, or waits for **Ship it** when "Ship to main" is off. Nothing writes
-back from the runner: `list` polls the GitHub API and updates rows.
+Builders (admins, plus anybody an admin adds in the panel's **Builders** tab,
+stored in `vibe_builders`) see a sparkle in the bottom right of every page
+(`src/build-mode/BuildModeLauncher.tsx`, Ctrl/Cmd+Shift+B; on phones it sits
+on the right edge, higher up, clear of jump and fire buttons). It opens to
+"Ask Vibey" on hover, and while a build runs it stays open with a progress
+ring. A prompt goes to `supabase/functions/vibe-build`, which checks the
+caller is a builder, files a `vibe_builds` row and dispatches
+`.github/workflows/build-mode.yml` with the page they were on, written as
+`/kart (Vibe Kart; code: src/kart + ...)` from the registry (`whereAmI`).
+There Claude Code (Fast is Sonnet, Smart is Opus) edits a `build/<id>`
+branch. The default scope is `verse`: anything under `src/` and `public/`
+except `src/integrations/`, `src/build-mode/`, `src/whatsnew/auto/` and
+`public/vibeverse.js`, and **no build may delete an existing file** (undo
+excepted). Database, functions, CI and dependencies are outside every fence
+on purpose. "Everyone" pushes to `main` once typecheck and build pass; "Just
+me" waits on its branch for **Ship it**. Builders who are not admins bill the
+console key, get ten builds a day, and can only steer their own builds.
+Nothing writes back from the runner: `list` polls the GitHub API.
 
 - Secrets: `BUILD_GITHUB_TOKEN` (Supabase function secret, fine-grained, this
   repo, Actions + Contents read/write) and `CLAUDE_CODE_OAUTH_TOKEN` or
   `ANTHROPIC_API_KEY` (GitHub Actions secret). Neither is ever in the bundle.
-- A new world is a new scope: one entry in `BUILD_SCOPES` (`src/build-mode/api.ts`),
-  one in `SCOPES` in the function, and one `case` in the workflow's fence step.
+- A new world needs nothing: `verse` covers it. A new, tighter fence is one
+  entry in `BUILD_SCOPES` (`src/build-mode/api.ts`), one in `SCOPES` in the
+  function, and one `case` in the workflow's fence step (`island` is the
+  example; it stays so old builds can be retried and undone).
 - Edge function and migration changes are outside every fence on purpose.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message

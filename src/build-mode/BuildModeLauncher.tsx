@@ -1,44 +1,118 @@
 /**
- * The way into Build mode: a small pill at the top of a world that build mode
- * covers, shown only to admins. The panel itself is lazy, so everybody else
- * pays for one RPC (and only when signed in) and not one byte of UI.
+ * The way into Build mode: a sparkle in a small glass circle in the bottom
+ * right of every page, for builders (admins, plus anybody an admin added to
+ * the builders list). It slides open to "Ask Vibey" on hover, and stays open
+ * with a progress ring while a build runs, then says when it is live.
  *
- * The admin check here is a courtesy. The lock is in `vibe-build`, which asks
- * `has_role` again before it does anything.
+ * The panel itself is lazy, so everybody else pays for one function call
+ * (and only when signed in) and not one byte of UI. The check here is a
+ * courtesy; the lock is in `vibe-build`, which asks again every time.
  */
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 
-import { scopeForPath } from "./api";
+import { LIVE_STATUSES, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
+import "./launcher.css";
 
 const BuildModePanel = lazy(() => import("./BuildModePanel"));
+
+/** Hidden for this tab; Ctrl/Cmd+Shift+B still opens it. */
+const HIDE_KEY = "vibe.buildMode.launcherHidden";
+
+export type LauncherState = "idle" | "build" | "live";
+
+function launcherState(builds: Build[], since: number): LauncherState {
+  if (builds.some((b) => LIVE_STATUSES.includes(b.status))) return "build";
+  if (builds.some((b) => b.status === "shipped" && Date.parse(b.updated_at) > since)) return "live";
+  return "idle";
+}
+
+const LABEL: Record<LauncherState, string> = {
+  idle: "Ask Vibey",
+  build: "Building your idea",
+  live: "It's live! Take a look",
+};
+
+/**
+ * A sparkle in a glass circle. While a build runs a violet ring travels
+ * round it; the pill slides open to say what is going on.
+ */
+function Sparkle() {
+  return (
+    <span className="vbl-ic" aria-hidden>
+      <svg className="vbl-ring" viewBox="0 0 36 36">
+        <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
+        <circle className="vbl-arc" cx="18" cy="18" r="17" fill="none" stroke="#8b7bff" strokeWidth="2" strokeLinecap="round" strokeDasharray="107" />
+      </svg>
+      <svg className="vbl-spark" viewBox="0 0 16 16">
+        <path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
 
 export default function BuildModeLauncher() {
   const { pathname } = useLocation();
   const { user } = useVibeIdentity();
   const scope = scopeForPath(pathname);
-  const [admin, setAdmin] = useState(false);
+  const devForce =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).has("buildmode");
+  const [builder, setBuilder] = useState(false);
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return sessionStorage.getItem(HIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  // Dev only: `?buildmode=build` or `=live` shows that state for a capture.
+  const [state, setState] = useState<LauncherState>(() => {
+    const v = devForce ? new URLSearchParams(window.location.search).get("buildmode") : null;
+    return v === "build" || v === "live" ? v : "idle";
+  });
+  const [since] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!user || !scope) return;
+    if (!user) {
+      setBuilder(false);
+      return;
+    }
     let cancelled = false;
-    supabase
-      .rpc("has_role", { _user_id: user.id, _role: "admin" })
-      .then(({ data }) => {
-        if (!cancelled) setAdmin(!!data);
-      });
+    buildStatus()
+      .then((s) => !cancelled && setBuilder(!!(s.builder ?? s.admin)))
+      .catch(() => !cancelled && setBuilder(false));
     return () => {
       cancelled = true;
     };
-  }, [user, scope]);
+  }, [user]);
 
-  // B with a modifier toggles it, so it can be opened mid-flight.
+  const allowed = (builder || devForce) && !!scope;
+
+  // While the panel is shut, keep an eye on the latest builds (anybody's:
+  // the verse changing is worth a glance) so the sparkle
+  // can say "building" and "done". Slow when nothing is happening.
+  const peek = useCallback(async () => {
+    try {
+      const { builds } = await listBuilds(3);
+      setState(launcherState(builds, since));
+    } catch {
+      /* the pill just stays idle */
+    }
+  }, [since]);
   useEffect(() => {
-    if ((!admin && !(import.meta.env.DEV && window.location.search.includes("buildmode"))) || !scope) return;
+    if (!allowed || open || devForce) return;
+    void peek();
+    const t = window.setInterval(() => void peek(), state === "build" ? 15000 : 60000);
+    return () => window.clearInterval(t);
+  }, [allowed, open, devForce, peek, state]);
+
+  // Ctrl/Cmd+Shift+B toggles it, so it can be opened mid-flight.
+  useEffect(() => {
+    if (!allowed) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
@@ -48,28 +122,53 @@ export default function BuildModeLauncher() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [admin, scope]);
+  }, [allowed]);
 
-  // Dev only: `?buildmode` shows the panel without an admin session, so a
-  // headless browser can look at its layout. Stripped from production builds.
-  const devForce = import.meta.env.DEV && new URLSearchParams(window.location.search).has("buildmode");
-  if (!scope || ((!user || !admin) && !devForce)) return null;
+  if (!allowed || !scope) return null;
+
+  const hide = () => {
+    setHidden(true);
+    try {
+      sessionStorage.setItem(HIDE_KEY, "1");
+    } catch {
+      /* a preference */
+    }
+  };
 
   return (
     <>
-      {!open && (
-        <button
-          type="button"
-          onClick={() => {
-            if (document.pointerLockElement) document.exitPointerLock();
-            setOpen(true);
-          }}
-          title="Build mode (Ctrl/Cmd+Shift+B)"
-          className="fixed left-1/2 top-2 z-[9998] -translate-x-1/2 rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-medium text-white/85 backdrop-blur hover:bg-black/75"
-        >
-          ✦ Build
-        </button>
-      )}
+      {!open &&
+        !hidden &&
+        createPortal(
+          <div className="vbl" data-s={state}>
+            <button
+              type="button"
+              className="vbl-pill"
+              onClick={() => {
+                if (document.pointerLockElement) document.exitPointerLock();
+                if (state === "live") setState("idle");
+                setOpen(true);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              title="Ask Vibey to change this world (Ctrl/Cmd+Shift+B)"
+              aria-label={LABEL[state]}
+            >
+              <Sparkle />
+              <span className="vbl-label">{LABEL[state]}</span>
+            </button>
+            <button
+              type="button"
+              className="vbl-hide"
+              onClick={hide}
+              onPointerDown={(e) => e.stopPropagation()}
+              aria-label="Hide Vibey for now"
+              title="Hide for now (Ctrl/Cmd+Shift+B still opens it)"
+            >
+              ×
+            </button>
+          </div>,
+          document.body,
+        )}
       {open && (
         <Suspense fallback={null}>
           <BuildModePanel scope={scope} onClose={() => setOpen(false)} />

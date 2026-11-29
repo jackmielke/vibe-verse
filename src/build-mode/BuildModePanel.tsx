@@ -14,7 +14,11 @@ import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
 import {
-  BUILD_SCOPES,
+  addBuilder,
+  listBuilders,
+  removeBuilder,
+  whereAmI,
+  type Builder,
   LIVE_STATUSES,
   buildStatus,
   createBuild,
@@ -61,7 +65,7 @@ const TAB_KEY = "vibe.buildMode.tab";
 /** What's New entries already shown inside build mode, by id. */
 const NEWS_KEY = "vibe.buildMode.newsSeen";
 
-type PanelTab = "history" | "news";
+type PanelTab = "history" | "news" | "builders";
 
 /**
  * What's New entries this device has not seen in build mode yet. Kept apart
@@ -190,6 +194,8 @@ export default function BuildModePanel({
   }, [docked]);
   const [builds, setBuilds] = useState<Build[]>([]);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [admin, setAdmin] = useState(false);
+  const here = whereAmI(location.pathname, location.search);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -225,7 +231,10 @@ export default function BuildModePanel({
 
   useEffect(() => {
     buildStatus()
-      .then((s) => setConfigured(s.configured))
+      .then((s) => {
+        setConfigured(s.configured);
+        setAdmin(s.admin);
+      })
       .catch((e) => setError((e as Error).message));
     void refresh();
     textRef.current?.focus();
@@ -247,9 +256,9 @@ export default function BuildModePanel({
         prompt: text,
         mode,
         ship,
-        billing,
+        billing: admin ? billing : "api",
         scope,
-        route: location.pathname + location.search,
+        route: here.route,
       });
       setBuilds((bs) => [build, ...bs]);
       setPrompt("");
@@ -419,6 +428,38 @@ export default function BuildModePanel({
     </span>
   );
 
+  /**
+   * Who sees it. Everyone ships to main once the checks pass. Just me builds
+   * on its own branch and waits there until you press Ship it, so nobody
+   * else sees it unless you decide they should.
+   */
+  const setAudience = (everyone: boolean) => {
+    setShip(everyone);
+    writePref(SHIP_KEY, String(everyone));
+  };
+  const audience = (
+    <div className="grid grid-cols-2 rounded-md bg-white/[0.06] p-0.5 text-xs" role="radiogroup" aria-label="Who sees it">
+      {([false, true] as const).map((everyone) => (
+        <button
+          key={String(everyone)}
+          type="button"
+          role="radio"
+          aria-checked={ship === everyone}
+          onClick={() => setAudience(everyone)}
+          className={`rounded py-1.5 font-semibold ${
+            ship === everyone
+              ? everyone
+                ? "bg-emerald-300 text-black"
+                : "bg-white text-black"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          {everyone ? "Everyone" : "Just me"}
+        </button>
+      ))}
+    </div>
+  );
+
   const layoutButtons = (
     <div className="flex items-center gap-0.5">
       <button
@@ -454,7 +495,7 @@ export default function BuildModePanel({
       >
         <div className="flex items-center justify-between">
           <div className="text-xs font-semibold text-white/80">
-            ✦ Build <span className="font-normal text-white/40">· {BUILD_SCOPES[scope].name}</span>
+            Ask Vibey <span className="font-normal text-white/40">· {here.label}</span>
           </div>
           {layoutButtons}
         </div>
@@ -462,6 +503,7 @@ export default function BuildModePanel({
           <div className="rounded-md bg-amber-400/15 px-2 py-1.5 text-[11px] text-amber-100">Not switched on yet.</div>
         )}
         {promptBox(2)}
+        {audience}
         <div className="flex items-center gap-2">
           {speed}
           <button
@@ -471,7 +513,7 @@ export default function BuildModePanel({
             className="flex-1 rounded-md bg-white py-1.5 text-xs font-semibold text-black disabled:opacity-40"
             title={ship ? "Lands on main once typecheck and build pass" : "Waits on its branch for Ship it"}
           >
-            {sending ? "Sending…" : ship ? "Build & ship" : "Build"}
+            {sending ? "Sending…" : ship ? "Build for everyone" : "Build for me"}
           </button>
         </div>
         {notes}
@@ -525,8 +567,8 @@ export default function BuildModePanel({
     >
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div>
-          <div className="text-sm font-semibold">✦ Build mode</div>
-          <div className="text-xs text-white/50">Changes {BUILD_SCOPES[scope].name} only</div>
+          <div className="text-sm font-semibold">Ask Vibey</div>
+          <div className="text-xs text-white/50">You are in {here.label}</div>
         </div>
         {layoutButtons}
       </div>
@@ -539,22 +581,10 @@ export default function BuildModePanel({
         )}
         {promptBox(4)}
 
-        <div className="flex items-center justify-between gap-2">
-          {speed}
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-white/70">
-            <input
-              type="checkbox"
-              checked={ship}
-              onChange={(e) => {
-                setShip(e.target.checked);
-                writePref(SHIP_KEY, String(e.target.checked));
-              }}
-              className="accent-emerald-400"
-            />
-            Ship to main
-          </label>
-        </div>
+        {audience}
+        <div className="flex items-center justify-between gap-2">{speed}</div>
 
+        {admin && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-white/50">Pays with</span>
           <div className="flex rounded-md border border-white/15 p-0.5" role="radiogroup" aria-label="Pays with">
@@ -576,6 +606,7 @@ export default function BuildModePanel({
             ))}
           </div>
         </div>
+        )}
 
         <button
           type="button"
@@ -583,12 +614,13 @@ export default function BuildModePanel({
           disabled={sending || prompt.trim().length < 3}
           className="w-full rounded-md bg-white py-2 text-sm font-semibold text-black disabled:opacity-40"
         >
-          {sending ? "Sending…" : ship ? "Build and ship" : "Build on a branch"}
+          {sending ? "Sending…" : ship ? "Build it for everyone" : "Build it just for me"}
         </button>
         <p className="text-[11px] leading-snug text-white/40">
           {ship
-            ? "Lands on main once typecheck and build pass, then the site redeploys."
-            : "Waits on its own branch until you press Ship it."}{" "}
+            ? "Goes live for everybody once the checks pass, and shows up in What's New."
+            : "Builds on its own branch and waits. Nobody else sees it until you press Ship it."}{" "}
+          Vibey can never touch the database or delete what is already here, and every change can be undone.{" "}
           {canListen ? "Tap the mic and just say it, or Ctrl/Cmd+Enter to send." : "Ctrl/Cmd+Enter sends."}
         </p>
         {notes}
@@ -599,6 +631,7 @@ export default function BuildModePanel({
           [
             ["history", "History", total > 0 ? String(total) : ""],
             ["news", "✨ What's New", ""],
+            ...(admin ? ([["builders", "Builders", ""]] as const) : []),
           ] as const
         ).map(([t, label, count]) => (
           <button
@@ -623,7 +656,11 @@ export default function BuildModePanel({
         ))}
       </div>
 
-      {tab === "news" ? (
+      {tab === "builders" && admin ? (
+        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+          <BuildersTab />
+        </div>
+      ) : tab === "news" ? (
         <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
           <WhatsNewList compact fresh={news} onNavigate={onClose} />
         </div>
@@ -742,5 +779,98 @@ export default function BuildModePanel({
       )}
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Admins only: who else may ask Vibey to build. A builder can build anywhere
+ * in the verse and steer their own builds; only admins change this list, and
+ * the function checks that again.
+ */
+function BuildersTab() {
+  const [list, setList] = useState<Builder[] | null>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    listBuilders()
+      .then((r) => setList(r.builders))
+      .catch((e) => setErr((e as Error).message));
+  }, []);
+  useEffect(load, [load]);
+
+  const add = async () => {
+    if (!email.trim() || busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await addBuilder(email.trim());
+      setEmail("");
+      load();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[11px] leading-snug text-white/50">
+        Builders can ask Vibey for changes in any world, up to ten a day, paid from the console key. They can never
+        touch the database or delete what is already here. They need to have signed in once first.
+      </p>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+      >
+        <input
+          id="vb-builder-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          placeholder="cousin@example.com"
+          className="min-w-0 flex-1 rounded-md border border-white/15 bg-black/40 px-2.5 py-1.5 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={busy || !email.trim()}
+          className="rounded-md bg-white px-3 text-xs font-semibold text-black disabled:opacity-40"
+        >
+          {busy ? "Adding…" : "Add"}
+        </button>
+      </form>
+      {err && <div className="rounded-md bg-rose-500/15 px-3 py-2 text-xs text-rose-100">{err}</div>}
+      {list === null && !err && <div className="text-xs text-white/40">Loading…</div>}
+      {list?.length === 0 && <div className="text-xs text-white/40">Only admins can build so far.</div>}
+      {list?.map((b) => (
+        <div key={b.user_id} className="flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm">{b.name ?? b.email}</div>
+            {b.name && <div className="truncate text-[11px] text-white/40">{b.email}</div>}
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!window.confirm(`Stop ${b.name ?? b.email} from building?`)) return;
+              try {
+                await removeBuilder(b.user_id);
+                load();
+              } catch (e) {
+                setErr((e as Error).message);
+              }
+            }}
+            className="rounded px-2 py-1 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }

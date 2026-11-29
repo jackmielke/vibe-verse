@@ -1,7 +1,8 @@
 // vibe-build: the server half of Build mode.
 //
 // Somebody standing in a world types "make the zipline twice as fast". This
-// function checks they are an admin, files a row in `vibe_builds`, and
+// function checks they are a builder (an admin, or somebody an admin added to
+// `vibe_builders`), files a row in `vibe_builds`, and
 // dispatches `.github/workflows/build-mode.yml`, where a Claude Code agent
 // makes the change on a branch, fenced into that world's files, and ships it
 // to main once typecheck and build pass.
@@ -10,8 +11,12 @@
 // unfinished runs are doing and updates the rows, so the runner needs no
 // Supabase key and this function needs no webhook.
 //
-// Actions (all admin only):
-//   status   {}                                   -> { admin, configured }
+// Actions (builders; a builder who is not an admin may only act on their own
+// builds, and only admins manage the builders list):
+//   status   {}                                   -> { admin, builder, configured }  (anyone signed in)
+//   builders {}                                   -> { builders }           (admin)
+//   addBuilder    { email }                       -> { builder }            (admin)
+//   removeBuilder { user_id }                     -> {}                     (admin)
 //   create   { prompt, mode, ship, billing, route, scope } -> { build }
 //   list     { limit? }                           -> { builds }  (refreshes live ones)
 //   ship     { id }                               -> merge a held branch into main
@@ -28,8 +33,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
 const WORKFLOW = "build-mode.yml";
-const SCOPES = new Set(["island"]);
+const SCOPES = new Set(["island", "verse"]);
 const DAILY_LIMIT = 30;
+/** A builder who is not an admin spends somebody else's credits. */
+const BUILDER_DAILY_LIMIT = 10;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -59,6 +66,7 @@ interface Build {
   run_url: string | null;
   summary: string | null;
   head_sha: string | null;
+  requested_by?: string | null;
   requester_name: string | null;
   created_at: string;
   updated_at: string;
@@ -205,16 +213,61 @@ async function onMain(sha: string): Promise<boolean> {
 // Who is asking
 // ---------------------------------------------------------------------------
 
-async function mustBeAdmin(supabase: Supa, req: Request) {
+type Who = { id: string; name: string; admin: boolean; builder: boolean };
+
+async function whoIs(supabase: Supa, req: Request): Promise<Who> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data } = await supabase.auth.getUser(token);
   const user = data?.user;
   if (!user) throw new Error("Sign in first.");
   const { data: admin } = await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" });
-  if (!admin) throw new Error("Build mode is for admins.");
+  let builder = !!admin;
+  if (!builder) {
+    const { data: b } = await supabase.from("vibe_builders").select("user_id")
+      .eq("user_id", user.id).maybeSingle();
+    builder = !!b;
+  }
   const { data: row } = await supabase.from("users").select("name")
     .eq("auth_user_id", user.id).maybeSingle();
-  return { id: user.id, name: (row?.name as string | null) ?? user.email?.split("@")[0] ?? "admin" };
+  return {
+    id: user.id,
+    name: (row?.name as string | null) ?? user.email?.split("@")[0] ?? "builder",
+    admin: !!admin,
+    builder,
+  };
+}
+
+/** A builder may steer their own builds; admins may steer anybody's. */
+function mine(who: Who, build: Build) {
+  if (!who.admin && build.requested_by !== who.id) {
+    throw new Error("Only the person who asked for that build (or an admin) can do that.");
+  }
+}
+
+async function builders(supabase: Supa) {
+  const { data, error } = await supabase.from("vibe_builders")
+    .select("user_id, email, name, created_at").order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return { builders: data ?? [] };
+}
+
+async function addBuilder(supabase: Supa, who: Who, body: Record<string, unknown>) {
+  const email = String(body.email ?? "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("That does not look like an email address.");
+  const { data: u } = await supabase.from("users").select("auth_user_id, name")
+    .ilike("email", email).not("auth_user_id", "is", null).limit(1).maybeSingle();
+  if (!u?.auth_user_id) throw new Error("Nobody has signed in with that email yet. Ask them to sign in once, then add them.");
+  const { data, error } = await supabase.from("vibe_builders").upsert({
+    user_id: u.auth_user_id, email, name: u.name ?? null, added_by: who.id,
+  }).select("user_id, email, name, created_at").single();
+  if (error) throw new Error(error.message);
+  return { builder: data };
+}
+
+async function removeBuilder(supabase: Supa, body: Record<string, unknown>) {
+  const { error } = await supabase.from("vibe_builders").delete().eq("user_id", String(body.user_id ?? ""));
+  if (error) throw new Error(error.message);
+  return {};
 }
 
 // ---------------------------------------------------------------------------
@@ -223,7 +276,7 @@ async function mustBeAdmin(supabase: Supa, req: Request) {
 
 async function create(
   supabase: Supa,
-  who: { id: string; name: string },
+  who: Who,
   body: Record<string, unknown>,
   revertSha = "",
 ) {
@@ -234,13 +287,15 @@ async function create(
   if (!SCOPES.has(scope)) throw new Error(`Build mode does not cover "${scope}" yet.`);
   const mode = body.mode === "smart" ? "smart" : "fast";
   const ship = body.ship !== false;
-  const billing = body.billing === "plan" ? "plan" : "api";
+  // Only an admin chooses who pays; everybody else bills the console key.
+  const billing = who.admin && body.billing === "plan" ? "plan" : "api";
   const route = typeof body.route === "string" ? body.route.slice(0, 300) : null;
 
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { count } = await supabase.from("vibe_builds").select("id", { count: "exact", head: true })
     .eq("requested_by", who.id).gte("created_at", since);
-  if ((count ?? 0) >= DAILY_LIMIT) throw new Error(`That is ${DAILY_LIMIT} builds today. Tomorrow.`);
+  const cap = who.admin ? DAILY_LIMIT : BUILDER_DAILY_LIMIT;
+  if ((count ?? 0) >= cap) throw new Error(`That is ${cap} builds today. Tomorrow.`);
 
   const id = crypto.randomUUID();
   const branch = `build/${id.slice(0, 8)}`;
@@ -294,8 +349,9 @@ async function load(supabase: Supa, id: unknown): Promise<Build> {
   return data as Build;
 }
 
-async function ship(supabase: Supa, body: Record<string, unknown>) {
+async function ship(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const build = await load(supabase, body.id);
+  mine(who, build);
   if (build.status !== "ready") throw new Error(`That build is ${build.status}, not waiting to ship.`);
   const r = await gh(`/repos/${REPO}/merges`, {
     method: "POST",
@@ -313,8 +369,9 @@ async function ship(supabase: Supa, body: Record<string, unknown>) {
   return { build: data };
 }
 
-async function discard(supabase: Supa, body: Record<string, unknown>) {
+async function discard(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const build = await load(supabase, body.id);
+  mine(who, build);
   if (build.status !== "ready") throw new Error(`That build is ${build.status}; only a waiting one can be thrown away.`);
   await gh(`/repos/${REPO}/git/refs/heads/${build.branch}`, { method: "DELETE" });
   const { data } = await supabase.from("vibe_builds")
@@ -323,8 +380,9 @@ async function discard(supabase: Supa, body: Record<string, unknown>) {
   return { build: data };
 }
 
-async function cancel(supabase: Supa, body: Record<string, unknown>) {
+async function cancel(supabase: Supa, who: Who, body: Record<string, unknown>) {
   let build = await load(supabase, body.id);
+  mine(who, build);
   if (!LIVE.has(build.status)) throw new Error(`That build is already ${build.status}.`);
   if (!build.run_id) build = await refresh(supabase, build);
   if (!build.run_id) throw new Error("GitHub has not started it yet. Try again in a few seconds.");
@@ -336,8 +394,9 @@ async function cancel(supabase: Supa, body: Record<string, unknown>) {
   return { build: data };
 }
 
-async function retry(supabase: Supa, who: { id: string; name: string }, body: Record<string, unknown>) {
+async function retry(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const old = await load(supabase, body.id);
+  mine(who, old);
   const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : old.prompt;
   return await create(supabase, who, {
     prompt, mode: body.mode ?? old.mode, ship: body.ship ?? old.ship,
@@ -345,8 +404,9 @@ async function retry(supabase: Supa, who: { id: string; name: string }, body: Re
   });
 }
 
-async function undo(supabase: Supa, who: { id: string; name: string }, body: Record<string, unknown>) {
+async function undo(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const old = await load(supabase, body.id);
+  mine(who, old);
   if (old.status !== "shipped" || !old.head_sha) throw new Error("Only a build that shipped can be undone.");
   return await create(supabase, who, {
     prompt: `Undo: ${old.prompt}`.slice(0, 4000), mode: "fast", ship: true,
@@ -362,15 +422,24 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const who = await mustBeAdmin(supabase, req);
+    const who = await whoIs(supabase, req);
     const action = String(body.action ?? "list");
     let data: unknown;
-    if (action === "status") data = { admin: true, configured: !!ghToken(), repo: REPO };
+    if (action === "status") {
+      return reply({ ok: true, data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO } });
+    }
+    if (!who.builder) throw new Error("Build mode is for builders. Ask Jack to add you.");
+    if (["builders", "addBuilder", "removeBuilder"].includes(action) && !who.admin) {
+      throw new Error("Only admins can change who builds.");
+    }
+    if (action === "builders") data = await builders(supabase);
+    else if (action === "addBuilder") data = await addBuilder(supabase, who, body);
+    else if (action === "removeBuilder") data = await removeBuilder(supabase, body);
     else if (action === "create") data = await create(supabase, who, body);
     else if (action === "list") data = await list(supabase, body);
-    else if (action === "ship") data = await ship(supabase, body);
-    else if (action === "discard") data = await discard(supabase, body);
-    else if (action === "cancel") data = await cancel(supabase, body);
+    else if (action === "ship") data = await ship(supabase, who, body);
+    else if (action === "discard") data = await discard(supabase, who, body);
+    else if (action === "cancel") data = await cancel(supabase, who, body);
     else if (action === "retry") data = await retry(supabase, who, body);
     else if (action === "undo") data = await undo(supabase, who, body);
     else throw new Error(`Unknown action ${action}`);
