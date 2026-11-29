@@ -1,0 +1,71 @@
+import type { JetUi } from "@/city/jets";
+
+/**
+ * JetHud: the instruments while you fly a Vibe Angel. Airspeed, altitude,
+ * smoke and burner at the bottom centre, between the stick and the jump
+ * button (which is the afterburner while you fly); on a phone, Smoke, Brake
+ * and Get out as a row of buttons above them.
+ */
+export function JetHud({
+  ui,
+  touch,
+  onSmoke,
+  onExit,
+  onBrake,
+}: {
+  ui: JetUi | null;
+  touch: boolean;
+  onSmoke: () => void;
+  onExit: () => void;
+  onBrake: (on: boolean) => void;
+}) {
+  if (!ui || !ui.flying) return null;
+  const btn =
+    "pointer-events-auto rounded-full border-2 bg-black/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md active:scale-95";
+  return (
+    <>
+      <div className="pointer-events-none fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center text-white" data-jet-hud>
+        {touch && (
+          <div className="mb-2 flex gap-2">
+            <button className={`${btn} border-white/60`} onClick={(e) => { onSmoke(); e.currentTarget.blur(); }}>
+              💨 Smoke
+            </button>
+            <button
+              className={`${btn} border-sky-300/70`}
+              onPointerDown={() => onBrake(true)}
+              onPointerUp={() => onBrake(false)}
+              onPointerCancel={() => onBrake(false)}
+              onPointerLeave={() => onBrake(false)}
+            >
+              🛑 Brake
+            </button>
+            <button className={`${btn} border-red-400/70`} onClick={(e) => { onExit(); e.currentTarget.blur(); }}>
+              {ui.rolling ? "🚶 Get out" : "🪂 Eject"}
+            </button>
+          </div>
+        )}
+        <div className="flex items-center gap-4 rounded-2xl border border-amber-300/60 bg-[#0d1f52]/70 px-5 py-2 font-mono backdrop-blur-md">
+          <div className="text-center">
+            <div className="text-2xl font-black leading-none text-amber-200">{ui.speed}</div>
+            <div className="text-[10px] tracking-widest text-white/70">KNOTS</div>
+          </div>
+          <div className="h-8 w-px bg-white/25" />
+          <div className="text-center">
+            <div className="text-2xl font-black leading-none">{Math.max(0, ui.alt)}</div>
+            <div className="text-[10px] tracking-widest text-white/70">FEET</div>
+          </div>
+          <div className="h-8 w-px bg-white/25" />
+          <div className="text-[11px] leading-tight">
+            <div className={ui.smoke ? "text-white" : "text-white/40"}>{ui.smoke ? "● SMOKE ON" : "○ SMOKE OFF"}</div>
+            <div className={ui.burner ? "text-orange-300" : "text-white/40"}>{ui.burner ? "● BURNER" : ui.rolling ? "○ ON THE DECK" : "○ CRUISE"}</div>
+          </div>
+        </div>
+        {!touch && (
+          <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
+            W climb · S dive · A/D bank · Shift burner · Space smoke · Q brake · E {ui.rolling ? "climb out" : "eject"}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

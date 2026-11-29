@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-vibe-angels",
+    date: "2026-11-29",
+    emoji: "✈️",
+    title: "The Vibe Angels are flying over Vibe City",
+    body: "Four blue and gold stunt jets now fly a show over the city all day, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-cinema-quiet-seats",
     date: "2026-11-29",
     emoji: "🍿",

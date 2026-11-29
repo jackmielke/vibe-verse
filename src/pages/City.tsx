@@ -84,6 +84,7 @@ import { buildTurkey } from "@/city/turkey";
 import {
   buildOcean,
   beachHeightAt,
+  bedHeight,
   seaSurfaceAt,
   waterDepthAt,
   OCEAN_DAY,
@@ -120,6 +121,8 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
+import { buildAngelJets, type AngelJets, type JetUi } from "@/city/jets";
+import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
 import {
@@ -1260,6 +1263,11 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  // The Vibe Angels stunt jets and Angel Field (src/city/jets).
+  const jetsRef = useRef<AngelJets | null>(null);
+  const [jetUi, setJetUi] = useState<JetUi | null>(null);
+  const jetBrakeRef = useRef(false);
+  const jetActRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
   const [snowHud, setSnowHud] = useState<SnowHud | null>(null);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
@@ -2212,6 +2220,21 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // The Vibe Angels: four jets flying their show over the city, and two
+    // more on Angel Field, the airstrip off the south shore, for you.
+    const angelJets = buildAngelJets({
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+      floor: (x, z, y) => collision.supportAt(x, z, y).height,
+      blocked: (x, z, y) => collision.isBlocked(x, z, y),
+      wet: (x, z) => bedHeight(x, z) < -0.2,
+    });
+    scene.add(angelJets.group);
+    district.boxes.push(...angelJets.boxes);
+    jetsRef.current = angelJets;
+    jetActRef.current = () => drivingKartRef.current < 0 && angelJets.act(player.position);
+    // Set when you eject: a chute, so the fall is a float and not a splat.
+    let jetChute = false;
     // Snow settles on the hand-built places too, not only the generated
     // district: in a December snowfall the arcade, Warehouse 13, the police
     // station, the Vibe Bowl, the bridge, the island, Vibe Links and Cape Vibe
@@ -3191,6 +3214,7 @@ export default function City() {
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
+      reg("angel-field", "Angel Field (Vibe Angels jets)", "Vibe City", angelJets.entrance.clone(), ["angel field", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "airplane", "airport", "airfield", "runway", "air show", "airshow", "fly"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -5237,6 +5261,14 @@ export default function City() {
         quit: () => golf.quit(),
         entrance: () => golf.entrance.toArray(),
       };
+      (window as unknown as Record<string, unknown>).__cityJets = {
+        ...angelJets.dev,
+        ui: () => angelJets.ui(player.position),
+        act: () => angelJets.act(player.position),
+        smoke: () => angelJets.toggleSmoke(),
+        entrance: () => angelJets.entrance.toArray(),
+        brake: (on: boolean) => { jetBrakeRef.current = on; },
+      };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
         ui: () => launch.ui(player.position),
@@ -5371,7 +5403,8 @@ export default function City() {
       // E: the landmarks' elevators and binoculars.
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (landmarksRef.current?.act()) e.preventDefault();
+        if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
+        else if (landmarksRef.current?.act()) e.preventDefault();
         else if (golfRef.current?.act(player.position)) {
           e.preventDefault();
           setGolfCardOpen(false);
@@ -5385,6 +5418,11 @@ export default function City() {
         } else if (questsRef.current?.act()) e.preventDefault();
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
+      // Space in a jet is the smoke.
+      if (e.code === "Space" && !e.repeat && jetsRef.current?.flying()) {
+        e.preventDefault();
+        jetsRef.current.toggleSmoke();
+      }
       if (e.code === "KeyF" && !e.repeat) {
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
         if (ridingBad !== null || nearBadNow !== null) { badRideRef.current?.(); return; }
@@ -8688,6 +8726,56 @@ export default function City() {
             }
           }
         }
+        {
+          // The Vibe Angels: in a jet, your feet ride along in the cockpit.
+          const tmJ = touchMoveRef.current;
+          const stick = Math.hypot(tmJ.x, tmJ.y) > 0.12;
+          const jlock = angelJets.update(dt, {
+            player: player.position,
+            camera,
+            input: {
+              pitch: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) + (stick ? -tmJ.y : 0),
+              roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
+              burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
+              brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
+            },
+          });
+          if (jlock) {
+            player.position.copy(jlock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = jlock.y;
+          }
+          for (const ev of angelJets.events()) {
+            if (ev.type === "board") toast("✈️ Vibe Angel, cleared for takeoff", { description: isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out." });
+            else if (ev.type === "liftoff") soundsRef.current?.chime(3);
+            else if (ev.type === "touchdown") toast("🛬 Touchdown at Angel Field", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
+            else if (ev.type === "crash") {
+              crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
+              crashFx.kick(0.7);
+              soundsRef.current?.thud?.(1);
+              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: "The ground crew has you back at Angel Field with a fresh jet." });
+            } else if (ev.type === "exit" && ev.airborne) {
+              toast("🪂 Ejected!", { description: "Chute's open. The jet flew itself home to Angel Field." });
+            }
+          }
+          const out = angelJets.exitPoint();
+          if (out) {
+            player.position.copy(out.pos);
+            vel.copy(out.vel);
+            onGround = out.vel.lengthSq() === 0;
+            peakY = out.pos.y;
+            jetChute = out.vel.lengthSq() > 0;
+            camSnap = true;
+          }
+          if (jetChute) {
+            if (onGround) jetChute = false;
+            else {
+              vel.y = Math.max(vel.y, -7);
+              peakY = player.position.y;
+            }
+          }
+        }
         // At the helm the camera swings in behind the bow, like a kart's.
         const fy = landmarks.followYaw();
         if (fy !== null) {
@@ -8893,6 +8981,15 @@ export default function City() {
             Math.hypot(pp.x - hq[0], pp.z - hq[2]) < 3.2 && Math.abs(pp.y - hq[1]) < 2.5;
           nearRideButton = ridingBad === null && drivingKartRef.current < 0 && !activeMountRef.current &&
             Math.hypot(pp.x - RIDE_BUTTON[0], pp.z - RIDE_BUTTON[2]) < 2.6 && pp.y < 3;
+          {
+            const ju = angelJets.ui(pp);
+            setJetUi((prev) =>
+              prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
+              Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner
+                ? prev
+                : ju,
+            );
+          }
           {
             const lu = launch.ui(pp);
             setLaunchUi((prev) =>
@@ -9823,6 +9920,7 @@ export default function City() {
         {
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot();
+          const jetShot = angelJets.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -9832,11 +9930,14 @@ export default function City() {
             : null;
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
-          const shot = devS ?? golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
+            // A jet's camera leans into the bank; everything else is upright.
+            if (shot === jetShot && jetShot) camera.up.copy(jetShot.up);
             camera.lookAt(shot.look);
+            camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
             if (!golfShot && !dev?.player) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
@@ -10220,6 +10321,8 @@ export default function City() {
       golfRef.current = null;
       launch.dispose();
       launchRef.current = null;
+      angelJets.dispose();
+      jetsRef.current = null;
       ocean.dispose();
       underwater.dispose();
       splash.dispose();
@@ -11559,6 +11662,13 @@ export default function City() {
         }}
       />
       <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
+      <JetHud
+        ui={jetUi}
+        touch={isTouch}
+        onSmoke={() => jetsRef.current?.toggleSmoke()}
+        onExit={() => jetsRef.current?.act(new THREE.Vector3())}
+        onBrake={(on) => { jetBrakeRef.current = on; }}
+      />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}
         touch={isTouch}
@@ -12520,6 +12630,17 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-emerald-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(110,231,160,0.5)] hover:bg-white/10"
             >
               ⛳ Play Vibe Links from hole {golfUi.tee.hole}{isTouch ? "" : " (E)"}
+            </button>
+          )}
+          {jetUi?.near && (
+            <button
+              onClick={(e) => {
+                jetActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
+            >
+              ✈️ Fly a Vibe Angel{isTouch ? "" : " (E)"}
             </button>
           )}
           {launchUi?.near && (
