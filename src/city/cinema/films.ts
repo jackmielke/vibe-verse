@@ -234,6 +234,15 @@ export const FILMS: Film[] = [
     runtime: 85.6,
   },
   {
+    key: "six-flag-war-part11",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 11",
+    blurb: "Part Eleven: The Goat Who Wasn't.",
+    src: "/films/six-flag-war-part11.mp4",
+    poster: "/films/six-flag-war-part11.jpg",
+    runtime: 86.1,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
