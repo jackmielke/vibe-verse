@@ -500,10 +500,10 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
-    { sha: "516159d9", iso: "2026-11-29T00:06:01+00:00", subject: "Vader Duel: troopers drop every 20 seconds" },
-    { sha: "cd2ccc88", iso: "2026-11-28T20:12:08+00:00", subject: "Vader Duel: troopers drop about every 50 seconds" },
+    { sha: "516159d9", iso: "2026-11-29T00:06:01+00:00", subject: "Boss duel: knights drop every 20 seconds" },
+    { sha: "cd2ccc88", iso: "2026-11-28T20:12:08+00:00", subject: "Boss duel: knights drop about every 50 seconds" },
     { sha: "be033bd7", iso: "2026-11-28T18:54:56+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "6e45ea3e", iso: "2026-11-28T18:53:08+00:00", subject: "Vader Duel: Imperial reinforcements" },
+    { sha: "6e45ea3e", iso: "2026-11-28T18:53:08+00:00", subject: "Boss duel: reinforcements drop from the ceiling" },
     { sha: "b5c48517", iso: "2026-11-28T18:51:57+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "beda3521", iso: "2026-11-28T18:51:44+00:00", subject: "Floating coins are Vibey Coins: the chip's face, and they pay into the shared balance" },
     { sha: "6ac6c26d", iso: "2026-11-28T18:43:08+00:00", subject: "Two players on one phone in every two-player game" },

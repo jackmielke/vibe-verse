@@ -355,7 +355,7 @@ function VibeQuestScreens() {
       );
     }
 
-    // Star Wars Vader Duel (single player, standalone)
+    // Metal Mechanics boss duel (single player, standalone)
     if (selectedMode === 'star-wars-shooter' && selectedCharacter) {
       return (
         <>
@@ -363,7 +363,7 @@ function VibeQuestScreens() {
             onHome={goHome}
             showCharacterButton={true}
             onChangeCharacter={changeCharacter}
-            currentScreen="Vader Duel"
+            currentScreen="Metal Mechanics"
           />
           <StarWarsShooter
             selectedCharacter={selectedCharacter}

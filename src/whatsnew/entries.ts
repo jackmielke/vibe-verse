@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-28-metal-mechanics",
+    date: "2026-11-28",
+    emoji: "🔥",
+    title: "VibeQuest: Metal Mechanics",
+    body: "The boss duel has a new boss. The Metal Mechanic is a giant iron man with three burning gouges down his face and a wrench the size of a door. He walks on his own two legs, lifts a boot and stomps to call knights down from the ceiling every 20 seconds, and sends a wave of fire rolling at you from a fireball in his fist. Bowmen have 50 HP, Sword and Shield Knights 75, and Horse Knights ride you down with a lance.",
+    tag: "update",
+    route: "/vibequest",
+    world: "VibeQuest",
+  },
+  {
     id: "2026-11-29-whats-new-in-place",
     date: "2026-11-29",
     emoji: "✨",
@@ -100,8 +110,8 @@ export const ENTRIES: WhatsNewEntry[] = [
     id: "2026-11-28-vader-duel-reinforcements",
     date: "2026-11-28",
     emoji: "🪖",
-    title: "Vader Duel: Imperial reinforcements",
-    body: "About every 20 seconds Vader stomps, the ceiling hatches open and troopers drop in. Stormtroopers walk into range and shoot, Riot Troopers creep in behind a shield that breaks your guard (break it to win back 25 HP, then run), and Death Troopers take 300 HP to put down. You now have a health bar instead of three lives.",
+    title: "Metal Mechanics: knights drop in",
+    body: "Every 20 seconds the Metal Mechanic stomps, the ceiling hatches open and knights drop in. Bowmen walk into range and fire arrows, Sword and Shield Knights creep in behind a shield and slash hard enough to break your guard (break the shield to win back 25 HP, then run), and Horse Knights ride you down with a lance. You now have a health bar instead of three lives.",
     tag: "update",
     route: "/vibequest",
     world: "VibeQuest",
@@ -185,8 +195,8 @@ export const ENTRIES: WhatsNewEntry[] = [
     id: "vibequest-vader-duel-polish",
     date: "2026-11-28",
     emoji: "⚔️",
-    title: "The Vader Duel got a glow up",
-    body: "In VibeQuest's Vader Duel your hero now runs, leans and lands with a bounce, every shot kicks with a muzzle flash and sparks, the dark lord reaches out and closes his fist before slamming the floor, and the red wave breaks and foams like a real one. Jump it.",
+    title: "VibeQuest's boss duel got a glow up",
+    body: "In VibeQuest's boss duel your hero now runs, leans and lands with a bounce, and every shot kicks with a muzzle flash and sparks. Jump the wave when it comes.",
     tag: "update",
     route: "/vibequest",
     world: "VibeQuest",

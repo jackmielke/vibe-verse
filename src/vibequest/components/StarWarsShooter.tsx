@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Character } from '@/vibequest/useCharacters';
 import { TouchGamepad, TouchState } from '@/vibequest/components/TouchGamepad';
-import vaderSprite from '@/assets/vibequest/boss-vader.webp';
+import {
+  drawMetalMan, drawMechArm, drawFireOrb, drawFireWave, drawFootKnight, drawHorseKnight, drawArrow, legDrop,
+} from '@/vibequest/components/metalDraw';
 
 interface StarWarsShooterProps {
   selectedCharacter: Character;
@@ -31,22 +33,22 @@ const WINDUP_TIME = 0.85;
 
 interface Bolt { x: number; y: number; vx: number; alive: boolean }
 /**
- * Imperial reinforcements. Vader stomps, the ceiling opens and they drop in.
- * Numbers are Jack's spec (Nov 28 2026), all in one table so they are easy
- * to tune: Ferdi (the player) has PLAYER_MAX_HP and every player bolt does
+ * Knights. The Metal Mechanic stomps, the ceiling opens and they drop in.
+ * Numbers are Jack's (Nov 28 2026), all in one table so they are easy to
+ * tune: Ferdi (the player) has PLAYER_MAX_HP and every player bolt does
  * PLAYER_BOLT_DMG.
  */
-type TrooperKind = 'storm' | 'riot' | 'death';
+type TrooperKind = 'bow' | 'sword' | 'horse';
 const TROOPER_SPEC: Record<TrooperKind, {
   hp: number; shield: number; speed: number; fastSpeed: number; range: number;
   fireEvery: number; damage: number; w: number; h: number; score: number;
 }> = {
-  // walks in until in range, stops and fires; walks again if you leave range
-  storm: { hp: 100, shield: 0, speed: 90, fastSpeed: 90, range: 260, fireEvery: 1.6, damage: 10, w: 40, h: 74, score: 25 },
-  // creeps in behind the shield, bashes up close; runs and melees once the shield is gone
-  riot: { hp: 175, shield: 100, speed: 42, fastSpeed: 185, range: 52, fireEvery: 1.3, damage: 30, w: 46, h: 76, score: 50 },
-  // a blaster only, but it takes a lot to put down
-  death: { hp: 300, shield: 0, speed: 90, fastSpeed: 90, range: 320, fireEvery: 1.25, damage: 20, w: 42, h: 80, score: 80 },
+  // Bowman: walks in until in range, stops and looses arrows
+  bow: { hp: 50, shield: 0, speed: 90, fastSpeed: 90, range: 280, fireEvery: 1.7, damage: 10, w: 40, h: 74, score: 25 },
+  // Sword and shield: creeps in behind the shield and slashes up close; charges once the shield is gone
+  sword: { hp: 75, shield: 50, speed: 42, fastSpeed: 185, range: 52, fireEvery: 1.3, damage: 30, w: 46, h: 76, score: 50 },
+  // Horse knight: rides you down and runs you through with a lance
+  horse: { hp: 150, shield: 0, speed: 130, fastSpeed: 130, range: 62, fireEvery: 1.6, damage: 20, w: 92, h: 104, score: 80 },
 };
 const PLAYER_MAX_HP = 100;
 const PLAYER_BOLT_DMG = 25;
@@ -57,10 +59,10 @@ const CEILING_Y = 34;
 const HATCHES = [150, 290, 430, 560];
 /** The waves, in order; after the last one it keeps sending the last two mixed. */
 const WAVES: TrooperKind[][] = [
-  ['storm', 'storm'],
-  ['storm', 'riot'],
-  ['riot', 'death'],
-  ['storm', 'riot', 'death'],
+  ['bow', 'bow'],
+  ['bow', 'sword'],
+  ['sword', 'horse'],
+  ['bow', 'sword', 'horse'],
 ];
 
 interface Trooper {
@@ -71,14 +73,14 @@ interface Trooper {
   state: 'drop' | 'land' | 'active';
   landT: number;
   shootTimer: number; phase: number; dir: number; hitFlash: number;
-  /** Riot shield bash: wind-up and swing, 0..1. */
+  /** Sword slash or lance thrust: wind-up and swing, 0..1. */
   strike: number; struck: boolean;
   shieldFlash: number;
 }
-interface EnemyBolt { x: number; y: number; vx: number; alive: boolean; dmg: number; death?: boolean }
+interface EnemyBolt { x: number; y: number; vx: number; alive: boolean; dmg: number }
 interface Shockwave { x: number; y: number; w: number; h: number; hitCooldown: number; age: number; seed: number }
 
-/** One spark, puff, foam fleck or Force mote. Everything that flies and fades. */
+/** One spark, puff, foam fleck or ember. Everything that flies and fades. */
 interface Particle {
   x: number; y: number; vx: number; vy: number;
   life: number; max: number; size: number;
@@ -91,7 +93,7 @@ interface Particle {
   glow: boolean;
   /** Grows as it fades (dust, mist) instead of shrinking (sparks). */
   grow?: boolean;
-  /** Pulled toward a point each frame (Force motes into Vader's palm). */
+  /** Pulled toward a point each frame (embers into his palm). */
   pull?: { x: number; y: number; k: number };
 }
 
@@ -108,7 +110,7 @@ const makePlayer = () => ({
   dustTimer: 0,
   /** Ferdi's health. */
   hp: PLAYER_MAX_HP,
-  /** Guard broken by a riot shield: knocked back, cannot shoot. */
+  /** Guard broken by a sword knight: knocked back, cannot shoot. */
   stun: 0,
   /** Green flash after a heal. */
   healFlash: 0,
@@ -116,12 +118,14 @@ const makePlayer = () => ({
 
 const makeVader = () => ({
   hp: VADER_MAX_HP, attackTimer: 1.5, windup: 0, handRaise: 0, hitFlash: 0, recoil: 0, offset: 0, walkDir: -1, walkPhase: 0,
-  /** Where the glove is on screen, written by the renderer, read by the Force motes. */
+  /** Where the glove is on screen, written by the renderer, read by the embers. */
   handX: 0, handY: 0,
-  /** Stomp that calls reinforcements: counts down from STOMP_TIME. */
+  /** Stomp that calls the knights in: counts down from STOMP_TIME. */
   stomp: 0,
 });
-const STOMP_TIME = 0.8;
+const STOMP_TIME = 1.1;
+/** The Metal Mechanic is drawn at full size in metalDraw.ts and shrunk to fit here. */
+const BOSS_SCALE = 0.8;
 /** Seconds between reinforcement drops. */
 const WAVE_EVERY = 20;
 
@@ -132,124 +136,6 @@ const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2,
 /** Cheap deterministic wobble for the wave's surface. */
 const ripple = (u: number, t: number, seed: number) =>
   Math.sin(u * 17 - t * 11 + seed) * 0.5 + Math.sin(u * 31 + t * 7 + seed * 2.3) * 0.3 + Math.sin(u * 53 - t * 19) * 0.2;
-
-/**
- * Vader's attack arm, drawn with two-bone IK so the elbow bends like an elbow.
- * Coordinates are the body's local space with the shoulder at the origin and
- * Vader facing -x (toward the player). `curl` is 0 for an open, spread hand
- * and 1 for a clenched Force grip; `tremor` shakes the fingers.
- */
-function drawVaderArm(
-  ctx: CanvasRenderingContext2D,
-  hx: number, hy: number,
-  L1: number, L2: number,
-  curl: number, tremor: number, t: number,
-) {
-  let d = Math.hypot(hx, hy);
-  const maxD = L1 + L2 - 0.5;
-  if (d > maxD) { hx *= maxD / d; hy *= maxD / d; d = maxD; }
-  if (d < 1) d = 1;
-  const a = Math.atan2(hy, hx);
-  const cosB = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-  // Elbow points down and back, away from the player.
-  const upper = a + Math.acos(cosB) * (hx < 0 ? -1 : 1);
-  const ex = Math.cos(upper) * L1, ey = Math.sin(upper) * L1;
-  const fore = Math.atan2(hy - ey, hx - ex);
-
-  const limb = (x0: number, y0: number, ang: number, len: number, w0: number, w1: number) => {
-    ctx.save();
-    ctx.translate(x0, y0);
-    ctx.rotate(ang);
-    const g = ctx.createLinearGradient(0, -w0, 0, w0);
-    g.addColorStop(0, '#3a3a46');
-    g.addColorStop(0.35, '#15151b');
-    g.addColorStop(1, '#050507');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(0, -w0);
-    ctx.quadraticCurveTo(len * 0.5, -w0 * 1.08, len, -w1);
-    ctx.lineTo(len, w1);
-    ctx.quadraticCurveTo(len * 0.5, w0 * 1.02, 0, w0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(110,110,135,0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    // red rim light from the glow behind him, along the underside
-    ctx.strokeStyle = 'rgba(255,50,40,0.55)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(len * 0.05, w0 * 0.92);
-    ctx.quadraticCurveTo(len * 0.5, w0 * 0.98, len * 0.95, w1 * 0.92);
-    ctx.stroke();
-    // leather sheen along the top
-    ctx.strokeStyle = 'rgba(160,160,190,0.28)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(len * 0.1, -w0 * 0.7);
-    ctx.quadraticCurveTo(len * 0.5, -w0 * 0.85, len * 0.9, -w1 * 0.7);
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  // shoulder armour
-  ctx.fillStyle = '#0a0a0e';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 26, 22, upper, 0, Math.PI * 2);
-  ctx.fill();
-  limb(0, 0, upper, L1, 21, 18);
-  limb(ex, ey, fore, L2, 18, 14);
-  // elbow joint
-  ctx.fillStyle = '#101016';
-  ctx.strokeStyle = 'rgba(110,110,135,0.55)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(ex, ey, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-  // gauntlet cuff and glove
-  ctx.save();
-  ctx.translate(hx, hy);
-  ctx.rotate(fore);
-  ctx.scale(1.35, 1.35);
-  ctx.shadowColor = 'rgba(255,40,30,0.8)';
-  ctx.shadowBlur = 6;
-  ctx.fillStyle = '#1c1c24';
-  ctx.beginPath(); ctx.roundRect(-16, -14, 16, 28, 5); ctx.fill();
-  ctx.strokeStyle = 'rgba(200,200,220,0.25)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(-13, -12); ctx.lineTo(-13, 12); ctx.stroke();
-  // palm
-  ctx.fillStyle = '#0c0c10';
-  ctx.beginPath(); ctx.ellipse(8, 0, 13, 12, 0, 0, Math.PI * 2); ctx.fill();
-  // four fingers, fanned when open, curled to a claw when gripping
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const spread = (i - 1.5) * (0.32 - curl * 0.18);
-    const shake = Math.sin(t * 47 + i * 1.7) * tremor * 0.12;
-    const segs = [11 - Math.abs(i - 1.5) * 1.2, 8, 6];
-    let x = 16, y = (i - 1.5) * 5.5, ang = spread + shake;
-    ctx.strokeStyle = '#0c0c10';
-    for (let k = 0; k < 3; k++) {
-      const nx = x + Math.cos(ang) * segs[k], ny = y + Math.sin(ang) * segs[k];
-      ctx.lineWidth = 6.5 - k * 1.2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-      x = nx; y = ny;
-      ang += curl * 0.85 * (i < 2 ? 1 : 1) + shake;
-    }
-    // knuckle glint
-    ctx.fillStyle = 'rgba(180,180,210,0.25)';
-    ctx.beginPath(); ctx.arc(16, (i - 1.5) * 5.5, 1.6, 0, Math.PI * 2); ctx.fill();
-  }
-  // thumb
-  ctx.strokeStyle = '#0c0c10';
-  ctx.lineWidth = 6;
-  const ta = -1.1 + curl * 0.9;
-  ctx.beginPath();
-  ctx.moveTo(6, -9);
-  ctx.lineTo(6 + Math.cos(ta) * 10, -9 + Math.sin(ta) * 10);
-  ctx.lineTo(6 + Math.cos(ta) * 10 + Math.cos(ta + 0.6 + curl * 0.6) * 8, -9 + Math.sin(ta) * 10 + Math.sin(ta + 0.6 + curl * 0.6) * 8);
-  ctx.stroke();
-  ctx.restore();
-  return { ex, ey, fore };
-}
 
 export const StarWarsShooter = ({
   selectedCharacter,
@@ -295,7 +181,6 @@ export const StarWarsShooter = ({
     keys: {} as Record<string, boolean>,
     touch: { left: false, right: false, jump: false, shoot: false } as TouchState,
     playerImg: null as HTMLImageElement | null,
-    vaderImg: null as HTMLImageElement | null,
     running: false,
     rafId: 0 as number,
     lastT: 0,
@@ -327,11 +212,10 @@ export const StarWarsShooter = ({
         img.onerror = rej;
         img.src = src;
       });
-    Promise.all([load(selectedCharacter.image_url), load(vaderSprite)])
-      .then(([p, v]) => {
+    load(selectedCharacter.image_url)
+      .then((p) => {
         if (cancelled) return;
         stateRef.current.playerImg = p;
-        stateRef.current.vaderImg = v;
         setIsReady(true);
       })
       .catch(() => setIsReady(true));
@@ -520,13 +404,13 @@ export const StarWarsShooter = ({
           if (!b.alive || tr.hp <= 0 || tr.state === 'drop') continue;
           if (b.x > tr.x && b.x < tr.x + sp.w && b.y > tr.y - sp.h && b.y < tr.y) {
             b.alive = false;
-            // the riot shield takes anything that comes at its face
+            // the shield takes anything that comes at its face
             if (tr.shield > 0 && Math.sign(b.vx) === -tr.dir) {
               tr.shield -= PLAYER_BOLT_DMG; tr.shieldFlash = 0.15;
               sparks(b.x, b.y, b.vx, '#9fd8ff', 8);
               if (tr.shield <= 0) {
                 tr.shield = 0;
-                // shield shattered: Ferdi gets some health back, the trooper gets angry
+                // shield shattered: Ferdi gets some health back, the knight gets angry
                 p.hp = Math.min(PLAYER_MAX_HP, p.hp + SHIELD_BREAK_HEAL);
                 p.healFlash = 0.6;
                 s.score += 15; setScore(s.score);
@@ -545,13 +429,13 @@ export const StarWarsShooter = ({
                 for (let i = 0; i < 14; i++) {
                   emit({ x: tr.x + sp.w / 2, y: tr.y - sp.h * Math.random(), vx: (Math.random() - 0.5) * 260, vy: -100 - Math.random() * 200,
                     life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2, g: 1000, drag: 0.8,
-                    color: tr.kind === 'death' ? '#1c1c1c' : tr.kind === 'riot' ? '#4a5568' : '#f2f2f2', glow: false });
+                    color: tr.kind === 'horse' ? '#6b4428' : tr.kind === 'sword' ? '#9aa3ad' : '#3f6b35', glow: false });
                 }
               }
             }
           }
         }
-        // Hit Vader
+        // Hit the boss
         if (b.alive && b.x > vaderHitLeft && b.x < vaderHitRight && b.y > vaderScreenY + 60 && b.y < vaderScreenY + VADER_H - 80) {
           b.alive = false;
           s.vader.hp -= 1;
@@ -570,7 +454,7 @@ export const StarWarsShooter = ({
       }
       s.bolts = s.bolts.filter(b => b.alive);
 
-      // ---- Vader logic ----
+      // ---- Boss logic ----
       const v = s.vader;
       if (v.hitFlash > 0) v.hitFlash -= dt;
       if (v.recoil > 0) v.recoil = Math.max(0, v.recoil - dt * 2.5);
@@ -582,7 +466,7 @@ export const StarWarsShooter = ({
         if (v.offset > 0) { v.offset = 0; v.walkDir = -1; }
       }
       // ---- Reinforcements ----
-      // About every 20 seconds Vader stomps, the ceiling hatches open and
+      // Every 20 seconds he stomps, the ceiling hatches open and
       // the next wave drops in, whether or not the last one is beaten. A
       // crowded arena holds the drop back until it thins out.
       s.trooperTimer -= dt;
@@ -590,7 +474,7 @@ export const StarWarsShooter = ({
         {
           const w = s.wave < WAVES.length
             ? WAVES[s.wave]
-            : (['storm', 'riot', 'death'] as TrooperKind[]).sort(() => Math.random() - 0.5).slice(0, 3);
+            : (['bow', 'sword', 'horse'] as TrooperKind[]).sort(() => Math.random() - 0.5).slice(0, 3);
           s.pendingWave = [...w];
           s.wave += 1;
           v.stomp = STOMP_TIME;
@@ -603,10 +487,10 @@ export const StarWarsShooter = ({
         // the foot comes down two thirds of the way through
         if (before > STOMP_TIME * 0.35 && v.stomp <= STOMP_TIME * 0.35) {
           s.shake = Math.max(s.shake, 0.5);
-          dust(vaderScreenX + VADER_W * 0.25, GROUND_Y, 18, 120, 140);
+          dust(vaderScreenX + VADER_W * 0.1, GROUND_Y, 18, 120, 140);
           for (let i = 0; i < 18; i++) {
             const a = -Math.PI * (0.1 + Math.random() * 0.8);
-            emit({ x: vaderScreenX + VADER_W * 0.25, y: GROUND_Y - 2, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300,
+            emit({ x: vaderScreenX + VADER_W * 0.1, y: GROUND_Y - 2, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300,
               life: 0.4 + Math.random() * 0.4, size: 1.5 + Math.random() * 2, g: 1200, drag: 1, color: '#6a4a4a', glow: false });
           }
           // grit shaken loose from the ceiling all along the arena
@@ -614,7 +498,7 @@ export const StarWarsShooter = ({
             emit({ x: Math.random() * (CANVAS_W - 200), y: CEILING_Y + 2, vx: (Math.random() - 0.5) * 20, vy: 30 + Math.random() * 80,
               life: 0.8 + Math.random() * 0.6, size: 1 + Math.random() * 1.5, g: 600, drag: 0.3, color: '#7a6a70', glow: false });
           }
-          // open a hatch for each trooper, and drop them through
+          // open a hatch for each knight, and drop them through
           const free = HATCHES.map((_, k) => k).sort(() => Math.random() - 0.5);
           s.pendingWave.forEach((kind, n) => {
             const k = free[n % free.length];
@@ -659,15 +543,16 @@ export const StarWarsShooter = ({
         if (tr.strike <= 0) tr.dir = dist >= 0 ? 1 : -1;
         const shielded = tr.shield > 0;
         const speed = shielded ? sp.speed : sp.fastSpeed;
-        const reach = sp.range + (tr.kind === 'riot' ? PLAYER_W / 2 : 0);
+        const melee = tr.kind !== 'bow';
+        const reach = sp.range + (melee ? PLAYER_W / 2 : 0);
         if (Math.abs(dist) > reach && tr.strike <= 0) {
           tr.x += tr.dir * speed * dt;
-          tr.phase += dt * (speed > 120 ? 16 : speed < 60 ? 5 : 9);
+          tr.phase += dt * (tr.kind === 'horse' ? 12 : speed > 120 ? 16 : speed < 60 ? 5 : 9);
         } else tr.phase *= 0.9;
         tr.x = Math.max(0, Math.min(CANVAS_W - VADER_W * 0.4 - sp.w, tr.x));
         tr.shootTimer -= dt;
-        if (tr.kind === 'riot') {
-          // close-range bash: a short wind-up, then the swing
+        if (melee) {
+          // close-range slash or lance thrust: a short wind-up, then the swing
           if (tr.strike > 0) {
             tr.strike += dt / 0.55;
             if (!tr.struck && tr.strike > 0.6) {
@@ -675,7 +560,7 @@ export const StarWarsShooter = ({
               if (Math.abs(dist) < reach + 14 && p.y + PLAYER_H > GROUND_Y - sp.h) {
                 if (hurt(sp.damage, 0.9)) {
                   // the bash breaks your guard: knocked back, gun down for a moment
-                  p.vx = tr.dir * 520; p.vy = -260; p.onGround = false; p.stun = 0.7;
+                  p.vx = tr.dir * 520; p.vy = -260; p.onGround = false; p.stun = tr.kind === 'sword' ? 0.7 : 0.35;
                   sparks(p.x + PLAYER_W / 2, p.y + PLAYER_H * 0.5, -tr.dir, '#9fd8ff', 12);
                   s.shake = Math.max(s.shake, 0.25);
                 }
@@ -688,7 +573,7 @@ export const StarWarsShooter = ({
           }
         } else if (Math.abs(dist) <= reach + 4 && tr.shootTimer <= 0) {
           tr.shootTimer = sp.fireEvery * (0.85 + Math.random() * 0.3);
-          s.enemyBolts.push({ x: tr.x + (tr.dir > 0 ? sp.w : 0), y: GROUND_Y - sp.h * 0.6, vx: (tr.kind === 'death' ? 520 : 430) * tr.dir, alive: true, dmg: sp.damage, death: tr.kind === 'death' });
+          s.enemyBolts.push({ x: tr.x + (tr.dir > 0 ? sp.w : 0), y: GROUND_Y - sp.h * 0.66, vx: 470 * tr.dir, alive: true, dmg: sp.damage });
         }
       }
       s.troopers = s.troopers.filter(tr => tr.hp > 0);
@@ -697,7 +582,7 @@ export const StarWarsShooter = ({
         if (eb.x < -40 || eb.x > CANVAS_W + 40) eb.alive = false;
         if (eb.alive && eb.x > p.x && eb.x < p.x + PLAYER_W && eb.y > p.y && eb.y < p.y + PLAYER_H) {
           if (p.invuln <= 0) {
-            sparks(eb.x, eb.y, eb.vx, '#ff5a5a', 8);
+            sparks(eb.x, eb.y, eb.vx, '#d9c08a', 8);
             eb.alive = false;
             hurt(eb.dmg, 0.3);
           }
@@ -707,14 +592,14 @@ export const StarWarsShooter = ({
       if (v.windup > 0) {
         v.windup -= dt;
         v.handRaise = Math.min(1, v.handRaise + dt * 2.2);
-        // the dark side gathering: motes drawn in from all round toward the glove
+        // heat gathering: embers drawn in from all round toward the glove
         if (v.handX && Math.random() < 0.9) {
           for (let i = 0; i < 2; i++) {
             const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 90;
             emit({ x: v.handX + Math.cos(a) * r, y: v.handY + Math.sin(a) * r,
               vx: -Math.sin(a) * 60, vy: Math.cos(a) * 60,
               life: 0.45, size: 1.5 + Math.random() * 2, drag: 1.5,
-              color: Math.random() < 0.3 ? '#ffd0d0' : '#ff2a2a', glow: true,
+              color: Math.random() < 0.3 ? '#ffe2a0' : '#ff7a1a', glow: true,
               pull: { x: v.handX, y: v.handY, k: 18 } });
           }
         }
@@ -738,7 +623,7 @@ export const StarWarsShooter = ({
             const sp = 120 + Math.random() * 380;
             emit({ x: vaderScreenX + 20, y: GROUND_Y - 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
               life: 0.4 + Math.random() * 0.5, size: 1.5 + Math.random() * 2.5, g: 1200, drag: 1,
-              color: Math.random() < 0.5 ? '#5a3a3a' : '#ff5a4a', glow: Math.random() < 0.4 });
+              color: Math.random() < 0.5 ? '#4a3a30' : '#ffa040', glow: Math.random() < 0.4 });
           }
           dust(vaderScreenX + 20, GROUND_Y, 12, 90, 120);
         }
@@ -754,38 +639,25 @@ export const StarWarsShooter = ({
         sw.age += dt;
         if (sw.hitCooldown > 0) sw.hitCooldown -= dt;
         const grow = easeOut(clamp01(sw.age / 0.35));
-        const WH = sw.h * 1.3 * grow;
-        // whitewater pouring off the lip and down the face, carried along with it
-        for (let i = 0; i < 3; i++) {
-          emit({ x: sw.x - WH * (0.35 + Math.random() * 0.2), y: GROUND_Y - WH * (0.45 + Math.random() * 0.15),
-            vx: -SHOCKWAVE_SPEED + (Math.random() - 0.5) * 60, vy: 20 + Math.random() * 60,
-            life: 0.25 + Math.random() * 0.2, size: 1.5 + Math.random() * 2.5, g: 700, drag: 0.5,
-            color: 'rgba(255,232,226,0.85)', glow: false });
+        const WH = sw.h * 1.6 * grow;
+        // embers thrown up off the flames, drifting back as it rolls on
+        for (let i = 0; i < 2; i++) {
+          emit({ x: sw.x + Math.random() * WH * 0.8, y: GROUND_Y - WH * (0.3 + Math.random() * 0.6),
+            vx: -SHOCKWAVE_SPEED * 0.5 + Math.random() * 120, vy: -60 - Math.random() * 120,
+            life: 0.4 + Math.random() * 0.4, size: 1 + Math.random() * 1.8, g: -140, drag: 1.2,
+            color: Math.random() < 0.4 ? '#ffe08a' : '#ff7a1a', glow: true });
         }
-        // spray torn off the crest by its own speed, blowing back over the top
-        if (Math.random() < 0.7) {
-          emit({ x: sw.x + WH * 0.3 + (Math.random() - 0.5) * 16, y: GROUND_Y - WH,
-            vx: -SHOCKWAVE_SPEED + 90 + Math.random() * 160, vy: -70 - Math.random() * 120,
-            life: 0.35 + Math.random() * 0.3, size: 1 + Math.random() * 1.6, g: 500, drag: 1.5,
-            color: 'rgba(255,190,180,0.9)', glow: true });
+        // smoke rolling up behind it
+        if (Math.random() < 0.5) {
+          emit({ x: sw.x + sw.w * (0.5 + Math.random() * 0.8), y: GROUND_Y - WH * 0.6,
+            vx: -40 + Math.random() * 30, vy: -40 - Math.random() * 30, life: 0.8 + Math.random() * 0.5,
+            size: 6 + Math.random() * 6, g: -30, drag: 1, color: 'rgba(60,50,45,0.35)', glow: false, grow: true });
         }
-        // churned mist rolling at the foot
-        if (Math.random() < 0.6) {
-          emit({ x: sw.x - WH * 0.2 + Math.random() * WH * 0.4, y: GROUND_Y - Math.random() * 8,
-            vx: -SHOCKWAVE_SPEED * 0.9, vy: -15 - Math.random() * 25, life: 0.4 + Math.random() * 0.3,
-            size: 3.5 + Math.random() * 3.5, g: -20, drag: 1, color: 'rgba(255,215,210,0.22)', glow: false, grow: true });
-        }
-        // grit and sparks scraped off the floor at the front
+        // sparks scraped off the floor at the front
         if (Math.random() < 0.8) {
           emit({ x: sw.x - 4, y: GROUND_Y - 1, vx: -SHOCKWAVE_SPEED * (0.6 + Math.random() * 0.6), vy: -40 - Math.random() * 160,
             life: 0.3 + Math.random() * 0.3, size: 1 + Math.random() * 1.6, g: 1100, drag: 0.5,
-            color: Math.random() < 0.5 ? '#ffb070' : '#7a4040', glow: Math.random() < 0.5 });
-        }
-        // a low mist left lying behind it
-        if (Math.random() < 0.5) {
-          emit({ x: sw.x + sw.w * (0.4 + Math.random() * 0.8), y: GROUND_Y - Math.random() * 10,
-            vx: -40 + Math.random() * 30, vy: -10 - Math.random() * 20, life: 0.7 + Math.random() * 0.5,
-            size: 6 + Math.random() * 6, g: -10, drag: 1.5, color: 'rgba(255,70,60,0.18)', glow: false, grow: true });
+            color: Math.random() < 0.5 ? '#ffb070' : '#ff6a1a', glow: true });
         }
         // Collide with player
         if (
@@ -868,14 +740,14 @@ export const StarWarsShooter = ({
       ctx.fillStyle = 'rgba(255, 60, 60, 0.35)';
       ctx.fillRect(0, GROUND_Y - 1, CANVAS_W, 2);
 
-      // Red ground glow under Vader
+      // Furnace glow on the floor under the Metal Mechanic
       const glowPulse = 1 + Math.sin(t * 3) * 0.15;
       const rg = ctx.createRadialGradient(
         vaderScreenX + VADER_W * 0.3, GROUND_Y, 0,
         vaderScreenX + VADER_W * 0.3, GROUND_Y, VADER_W * 0.7 * glowPulse,
       );
-      rg.addColorStop(0, 'rgba(255,40,40,0.5)');
-      rg.addColorStop(1, 'rgba(255,40,40,0)');
+      rg.addColorStop(0, 'rgba(255,110,30,0.4)');
+      rg.addColorStop(1, 'rgba(255,110,30,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.arc(vaderScreenX + VADER_W * 0.3, GROUND_Y, VADER_W * 0.7 * glowPulse, 0, Math.PI * 2);
@@ -913,50 +785,57 @@ export const StarWarsShooter = ({
         }
       }
 
-      // Vader
-      if (s.vaderImg) {
+      // The Metal Mechanic, drawn in parts: legs, pelvis, chest, head and two arms.
+      {
         ctx.save();
         if (v.hitFlash > 0) ctx.globalAlpha = 0.5 + Math.sin(t * 30) * 0.5;
-        ctx.shadowColor = 'rgba(255,30,30,0.9)';
-        ctx.shadowBlur = 28;
-        // Breathing + sway, lean back on wind-up, lunge forward on release
-        const breathe = Math.sin(t * 2.2);
-        const sx = 1 + breathe * 0.015;
-        const sy = 1 - breathe * 0.02 + v.handRaise * 0.04;
-        const lean = -v.handRaise * 0.06 + v.recoil * 0.1 + Math.sin(t * 1.3) * 0.015;
-        const shake = v.windup > 0 ? (Math.random() - 0.5) * 4 * v.handRaise : 0;
-        const pivotX = vaderScreenX + VADER_W / 2;
-        const pivotY = vaderScreenY + VADER_H;
         const walking = v.windup <= 0 && v.recoil <= 0 && v.stomp <= 0;
-        // the stomp: rise onto one leg, then slam down and sink a little
         const st = v.stomp > 0 ? 1 - v.stomp / STOMP_TIME : -1;
-        const stompY = st < 0 ? 0 : st < 0.65 ? -easeOut(st / 0.65) * 22 : 10 * (1 - (st - 0.65) / 0.35);
-        const stepBob = (walking ? -Math.abs(Math.sin(v.walkPhase)) * 10 : 0) + stompY;
-        const stepTilt = walking ? Math.sin(v.walkPhase) * 0.035 : 0;
-        ctx.translate(pivotX + shake - v.recoil * 18, pivotY + v.recoil * 6 + stepBob);
-        ctx.rotate(lean + stepTilt);
-        ctx.scale(sx, sy);
-        // Body twists toward the attack
-        ctx.save();
-        ctx.translate(0, -VADER_H * 0.5);
-        ctx.rotate(-v.handRaise * 0.08 + v.recoil * 0.12);
-        ctx.drawImage(s.vaderImg, -VADER_W / 2, -VADER_H * 0.5, VADER_W, VADER_H);
-        ctx.restore();
-        // Attack arm. Two joints, solved each frame from where the hand should be:
-        // hanging and swinging with his stride, then reaching out toward the
-        // player and slowly closing into a Force grip, then driven down,
-        // palm open, into the floor to send the wave.
+        const ph = v.walkPhase;
+        // legs: standing with the front foot forward, a stride when walking
+        let tF = 0.1, kF = -0.06, tB = -0.14, kB = -0.1, toeF = 0;
+        if (walking) {
+          tF = 0.08 + Math.sin(ph) * 0.3; kF = -0.06 - Math.max(0, Math.cos(ph)) * 0.65;
+          tB = -0.12 - Math.sin(ph) * 0.3; kB = -0.08 - Math.max(0, -Math.cos(ph)) * 0.65;
+        }
+        // the stomp: knee up high, hold, slam the boot down, sink into it
+        let dip = 0, lift = 0;
+        if (st >= 0) {
+          lift = st < 0.45 ? easeOut(st / 0.45) : st < 0.55 ? 1 : st < 0.65 ? 1 - Math.pow((st - 0.55) / 0.1, 2) : 0;
+          tF = 0.1 + lift * 1.0; kF = -0.06 - lift * 1.35; toeF = lift * 0.25;
+          tB = -0.14 - lift * 0.06; kB = -0.1 - lift * 0.12;
+          dip = st >= 0.65 ? Math.sin(((st - 0.65) / 0.35) * Math.PI) * 16 : 0;
+        }
+        // the lower foot stands on the floor; the body rides on top of it
+        const hip = Math.max(legDrop(tF, kF), legDrop(tB, kB)) - dip;
+        const lunge = v.recoil > 0 ? (v.recoil > 0.8 ? 1 : v.recoil / 0.8) : 0;
+        const lean = v.handRaise * 0.07 - lunge * 0.13 + lift * 0.05 + Math.sin(t * 1.3) * 0.012 + (walking ? Math.sin(ph * 2) * 0.015 : 0);
+        const fury = clamp01(v.handRaise + lunge);
+        const shake = v.windup > 0 ? (Math.random() - 0.5) * 4 * v.handRaise : 0;
+        ctx.shadowColor = `rgba(255,110,30,${0.35 + fury * 0.5})`;
+        ctx.shadowBlur = 14 + fury * 16;
+        // he stands just inside the right edge, drawn at BOSS_SCALE so his head clears the ceiling
+        ctx.translate(vaderScreenX + VADER_W * 0.26 + shake - lunge * 16, GROUND_Y + 6);
+        ctx.scale(BOSS_SCALE, BOSS_SCALE);
+        // contact shadow
+        ctx.save(); ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(0, 0, 120, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         ctx.shadowBlur = 0;
-        // The painted arm is erased from boss-vader.webp; this one hangs from the same shoulder.
-        const shX = -VADER_W * 0.16, shY = -VADER_H * 0.68;
+        drawMetalMan(ctx, {
+          t, tF, kF, tB, kB, toeF, hip, lean,
+          nod: v.handRaise * 0.1 - lunge * 0.1 + (walking ? Math.sin(ph * 2) * 0.03 : 0) + (st > 0.62 && st < 0.8 ? -0.12 : 0),
+          swing: walking ? Math.sin(ph) : 0, fury, breathe: Math.sin(t * 2.2),
+        });
+        // Attack arm, solved each frame from where the hand should be: hanging
+        // and swinging with his stride, reaching out and closing round a
+        // fireball, then driven down into the floor to send the wave.
         const L1 = VADER_H * 0.17, L2 = VADER_H * 0.16, reach = L1 + L2;
-        const swing = walking ? Math.sin(v.walkPhase) : 0;
+        const swing = walking ? -Math.sin(v.walkPhase) : 0;
         const rest = { x: -14 + swing * 16, y: reach * 0.9 };
         const grip = { x: -reach * 0.86, y: -reach * 0.28 };
         const slam = { x: -reach * 0.8, y: reach * 0.62 };
         let hx: number, hy: number, curl: number;
         if (v.recoil > 0) {
-          // 1 -> 0: the first fifth is the strike itself, then the arm recovers
           const k = v.recoil > 0.8 ? easeOut((1 - v.recoil) / 0.2) : 1;
           const back = v.recoil > 0.8 ? 0 : easeInOut(1 - v.recoil / 0.8);
           const sx2 = grip.x + (slam.x - grip.x) * k, sy2 = grip.y + (slam.y - grip.y) * k;
@@ -966,294 +845,65 @@ export const StarWarsShooter = ({
           const r = easeInOut(v.handRaise);
           hx = rest.x + (grip.x - rest.x) * r;
           hy = rest.y + (grip.y - rest.y) * r;
-          // the fingers lag the arm, closing in the last stretch of the reach
-          curl = 0.2 + clamp01((v.handRaise - 0.35) / 0.65) * 0.7;
+          curl = 0.2 + clamp01((v.handRaise - 0.35) / 0.65) * 0.55;
         }
         const tremor = v.windup > 0 ? v.handRaise : 0;
         hx += Math.sin(t * 38) * tremor * 2;
         hy += Math.cos(t * 33) * tremor * 2;
-        ctx.save();
-        ctx.translate(shX, shY);
-        const arm = drawVaderArm(ctx, hx, hy, L1, L2, curl, tremor, t);
-        // the glove's on-screen position, for the motes to fly to
-        ctx.save();
+        const arm = drawMechArm(ctx, hx, hy, L1, L2, curl, tremor, t);
+        // the palm's on-screen position, for the embers and the fireball
         ctx.translate(hx, hy);
         ctx.rotate(arm.fore);
-        ctx.translate(14, 0);
+        ctx.translate(18, 0);
         const m = ctx.getTransform();
         v.handX = m.e; v.handY = m.f;
-        // Force glow in the palm, growing with the grip
-        if (v.handRaise > 0.02 || v.recoil > 0.8) {
-          const power = v.recoil > 0.8 ? 1 : v.handRaise;
-          const orbR = 10 + power * 26 + Math.sin(t * 22) * 2;
-          ctx.globalCompositeOperation = 'lighter';
-          const og = ctx.createRadialGradient(0, 0, 0, 0, 0, orbR);
-          og.addColorStop(0, 'rgba(255,220,220,0.75)');
-          og.addColorStop(0.3, 'rgba(255,50,40,0.45)');
-          og.addColorStop(1, 'rgba(255,0,0,0)');
-          ctx.fillStyle = og;
-          ctx.beginPath(); ctx.arc(0, 0, orbR, 0, Math.PI * 2); ctx.fill();
-          // forked crackle, new every frame, reaching out from the fingers
-          ctx.lineCap = 'round';
-          const forks = 1 + Math.round(power * 2);
-          for (let i = 0; i < forks; i++) {
-            let a = (Math.random() - 0.5) * 2.4 + (i % 2 ? Math.PI : 0) * 0.3;
-            let px = 10, py = 0;
-            ctx.beginPath(); ctx.moveTo(px, py);
-            const segs = 5 + Math.floor(Math.random() * 3);
-            for (let k2 = 0; k2 < segs; k2++) {
-              a += (Math.random() - 0.5) * 1.1;
-              const st = (orbR * 1.4) / segs;
-              px += Math.cos(a) * st; py += Math.sin(a) * st;
-              ctx.lineTo(px, py);
-            }
-            ctx.globalAlpha = power * (0.5 + Math.random() * 0.5);
-            ctx.strokeStyle = 'rgba(255,90,80,0.9)'; ctx.lineWidth = 3; ctx.stroke();
-            ctx.strokeStyle = 'rgba(255,235,235,0.95)'; ctx.lineWidth = 1; ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = 'source-over';
-        }
         ctx.restore();
-        ctx.restore();
-        ctx.restore();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#111';
-        ctx.fillRect(vaderScreenX, vaderScreenY, VADER_W, VADER_H);
+        if (v.handRaise > 0.02 || v.recoil > 0.8) drawFireOrb(ctx, v.handX, v.handY, v.recoil > 0.8 ? 1 : v.handRaise, t);
       }
+
 
       // Hand raise orb + telegraph line
       if (v.handRaise > 0.02) {
         ctx.save();
         ctx.globalAlpha = 0.3 + Math.sin(t * 18) * 0.2;
-        ctx.fillStyle = '#ff2222';
+        ctx.fillStyle = '#ff7a1a';
         ctx.fillRect(0, GROUND_Y - 4, CANVAS_W, 4);
         ctx.restore();
       }
 
-      // Shockwaves: a breaking wave of red energy. The hitbox is still the
-      // plain sw.x..sw.x+w box; this is only how it looks. It moves left, so
-      // a steep hollow face leads, the lip pitches forward over it, whitewater
-      // pours down the front, and a long swell trails off behind.
+      // Waves of fire. The hitbox is still the plain sw.x..sw.x+w box.
       for (const sw of s.shockwaves) {
         const grow = easeOut(clamp01(sw.age / 0.35));
-        const H = sw.h * 1.3 * grow;
-        if (H < 2) continue;
-        const front = sw.x, base = GROUND_Y, len = sw.w + 110;
-        const crestX = front + H * 0.38, crestY = base - H;
-        const breathe = Math.sin(sw.age * 9 + sw.seed) * 0.04;
-        const lipX = front - H * (0.5 + breathe), lipY = base - H * (0.52 - breathe * 0.5);
-        // the swell behind the crest
-        const N = 28;
-        const back: { x: number; y: number }[] = [];
-        for (let i = 0; i <= N; i++) {
-          const u = i / N;
-          const x = crestX + u * (front + len - crestX);
-          const fall = Math.exp(-Math.pow(u / 0.5, 2)) * (1 - u * 0.15);
-          back.push({ x, y: base - H * fall * (1 + ripple(u, t, sw.seed) * 0.05 * u) });
-        }
-        ctx.save();
-        // light thrown on the floor
-        const fg = ctx.createRadialGradient(crestX, base, 0, crestX, base, len * 0.75);
-        fg.addColorStop(0, 'rgba(255,40,30,0.4)');
-        fg.addColorStop(1, 'rgba(255,40,30,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.arc(crestX, base, len * 0.75, Math.PI, Math.PI * 2); ctx.fill();
-        // its reflection in the floor
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = '#ff2a20';
-        ctx.beginPath();
-        ctx.moveTo(front, base);
-        for (const q of back) ctx.lineTo(q.x, base + (base - q.y) * 0.25);
-        ctx.lineTo(crestX, base + H * 0.25);
-        ctx.closePath();
-        ctx.fill();
-        ctx.globalAlpha = 1;
-
-        // body
-        const body = ctx.createLinearGradient(0, crestY, 0, base);
-        body.addColorStop(0, '#ff7a64');
-        body.addColorStop(0.18, '#f0281e');
-        body.addColorStop(0.6, '#9a0a0e');
-        body.addColorStop(1, '#3c0006');
-        ctx.fillStyle = body;
-        ctx.shadowColor = 'rgba(255,40,30,0.85)';
-        ctx.shadowBlur = 16;
-        ctx.beginPath();
-        ctx.moveTo(front, base);
-        // the hollow, concave face climbing to the crest
-        ctx.bezierCurveTo(front + H * 0.05, base - H * 0.55, crestX - H * 0.3, crestY + H * 0.04, crestX, crestY);
-        for (const q of back) ctx.lineTo(q.x, q.y);
-        ctx.lineTo(front + len, base);
-        ctx.closePath();
-        ctx.fill();
-        // the lip, thrown forward from the crest and curling down
-        ctx.beginPath();
-        ctx.moveTo(crestX + H * 0.05, crestY + H * 0.02);
-        ctx.bezierCurveTo(crestX - H * 0.35, crestY - H * 0.16, lipX + H * 0.05, crestY + H * 0.02, lipX, lipY);
-        ctx.quadraticCurveTo(lipX + H * 0.28, crestY + H * 0.3, crestX - H * 0.08, crestY + H * 0.2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.shadowBlur = 0;
-
-        // the barrel under the lip, dark and deep
-        const tx = front + H * 0.02, ty = base - H * 0.4;
-        const tube = ctx.createRadialGradient(tx, ty, 1, tx, ty, H * 0.42);
-        tube.addColorStop(0, 'rgba(25,0,2,0.9)');
-        tube.addColorStop(0.6, 'rgba(70,0,6,0.5)');
-        tube.addColorStop(1, 'rgba(90,0,8,0)');
-        ctx.fillStyle = tube;
-        ctx.beginPath(); ctx.ellipse(tx, ty, H * 0.36, H * 0.34, 0, 0, Math.PI * 2); ctx.fill();
-
-        ctx.globalCompositeOperation = 'lighter';
-        // backlight: the thin water near the crest glows
-        const bl = ctx.createRadialGradient(crestX + H * 0.15, crestY + H * 0.2, 0, crestX + H * 0.15, crestY + H * 0.2, H * 0.9);
-        bl.addColorStop(0, 'rgba(255,140,110,0.35)');
-        bl.addColorStop(1, 'rgba(255,60,40,0)');
-        ctx.fillStyle = bl;
-        ctx.beginPath(); ctx.arc(crestX + H * 0.15, crestY + H * 0.2, H * 0.9, 0, Math.PI * 2); ctx.fill();
-        // rim along the lip and the top of the swell
-        ctx.strokeStyle = 'rgba(255,215,205,0.8)';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(lipX, lipY);
-        ctx.bezierCurveTo(lipX + H * 0.05, crestY + H * 0.02, crestX - H * 0.35, crestY - H * 0.16, crestX + H * 0.05, crestY + H * 0.02);
-        for (let i = 1; i < N * 0.55; i++) ctx.lineTo(back[i].x, back[i].y + 1);
-        ctx.stroke();
-        // swell lines sliding back along the slope
-        ctx.strokeStyle = 'rgba(255,150,130,0.25)';
-        ctx.lineWidth = 1.4;
-        for (let k = 0; k < 4; k++) {
-          const ph = ((sw.age * 0.9 + k / 4) % 1);
-          const i0 = Math.floor(ph * N * 0.8) + 1;
-          if (i0 + 4 > N) continue;
-          ctx.globalAlpha = Math.sin(ph * Math.PI);
-          ctx.beginPath();
-          ctx.moveTo(back[i0].x, back[i0].y + 6);
-          for (let i = i0 + 1; i < i0 + 5; i++) ctx.lineTo(back[i].x, back[i].y + 6 + (i - i0) * 1.5);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
-        // whitewater: a churning foam mane along the lip and boiling at the foot
-        for (let k = 0; k < 9; k++) {
-          const f = k / 8;
-          const fx = lipX + (crestX - lipX) * f * 0.9 + Math.sin(t * 14 + k * 2.1 + sw.seed) * 1.5;
-          const fy = lipY + (crestY - lipY) * Math.sin(f * Math.PI / 2) - 1 + Math.cos(t * 17 + k) * 1.2;
-          ctx.fillStyle = `rgba(255,${228 - k * 6},${222 - k * 8},${0.85 - f * 0.4})`;
-          ctx.beginPath(); ctx.arc(fx, fy, 3.2 - f * 1.4 + Math.sin(k * 1.9 + t * 9) * 0.8, 0, Math.PI * 2); ctx.fill();
-        }
-        for (let k = 0; k < 7; k++) {
-          const fx = front - H * 0.15 + k * H * 0.08 + Math.sin(t * 11 + k * 1.3 + sw.seed) * 3;
-          const fy = base - 3 - Math.abs(Math.sin(t * 8 + k * 2.2)) * H * 0.18;
-          ctx.fillStyle = 'rgba(255,225,218,0.55)';
-          ctx.beginPath(); ctx.arc(fx, fy, 2.5 + Math.abs(Math.sin(k * 3.1 + t * 6)) * 3, 0, Math.PI * 2); ctx.fill();
-        }
-        // scorched streak left on the floor
-        const wake = ctx.createLinearGradient(front, 0, front + len + 80, 0);
-        wake.addColorStop(0, 'rgba(255,140,120,0.7)');
-        wake.addColorStop(1, 'rgba(255,60,40,0)');
-        ctx.fillStyle = wake;
-        ctx.fillRect(front, base - 1.5, len + 80, 3);
-        ctx.restore();
+        drawFireWave(ctx, sw.x, GROUND_Y, sw.w, sw.h * 1.6 * grow, t, sw.seed);
       }
 
-      // Imperial troopers: three kinds, one figure drawn in code each
+      // Knights: a bowman, a knight with sword and shield, and one on horseback
       for (const tr of s.troopers) {
         const sp = TROOPER_SPEC[tr.kind];
         ctx.save();
-        const running = tr.kind === 'riot' && tr.shield <= 0;
-        const swing = Math.sin(tr.phase) * (running ? 0.85 : 0.5);
-        const bob = tr.state === 'active' ? -Math.abs(Math.sin(tr.phase)) * (running ? 5 : 3) : 0;
-        // landing: crouch on touchdown, then stand up into the fight
+        const running = (tr.kind === 'sword' && tr.shield <= 0) || (tr.kind === 'horse' && tr.state === 'active' && tr.phase > 0.01 && tr.strike <= 0);
+        const bob = tr.state === 'active' && tr.kind !== 'horse' ? -Math.abs(Math.sin(tr.phase)) * (running ? 5 : 3) : 0;
         const crouch = tr.state === 'land' ? easeOut(clamp01(tr.landT / 0.6)) : 0;
         const falling = tr.state === 'drop';
         if (tr.hitFlash > 0) ctx.globalAlpha = 0.55;
-        // contact shadow, shrinking with height while they fall
         const air = clamp01((GROUND_Y - tr.y) / 400);
         ctx.fillStyle = `rgba(0,0,0,${0.4 * (1 - air)})`;
         ctx.beginPath(); ctx.ellipse(tr.x + sp.w / 2, GROUND_Y + 2, sp.w * 0.45 * (1 - air * 0.6), 4, 0, 0, Math.PI * 2); ctx.fill();
         ctx.translate(tr.x + sp.w / 2, tr.y + bob);
         ctx.scale(tr.dir * (1 + crouch * 0.12), 1 - crouch * 0.22);
-        const lean = running ? 0.18 : tr.strike > 0 ? (tr.strike < 0.6 ? -0.15 : 0.22) : 0;
-        ctx.rotate(lean);
-        const armour = tr.kind === 'death' ? '#18191c' : tr.kind === 'riot' ? '#e9ecef' : '#f2f2f2';
-        const trim = tr.kind === 'death' ? '#3a3d44' : '#1a1a1a';
-        const scale = sp.h / 74;
-        ctx.scale(scale, scale);
-        ctx.fillStyle = armour; ctx.strokeStyle = tr.kind === 'death' ? '#000' : '#111'; ctx.lineWidth = 2;
-        // legs: tucked while falling, apart in a crouch, striding otherwise
-        for (const sgn of [1, -1]) {
-          ctx.save(); ctx.translate(sgn * 6, -30);
-          ctx.rotate(falling ? sgn * 0.25 : crouch > 0 ? sgn * 0.35 * crouch : swing * sgn);
-          ctx.beginPath(); ctx.roundRect(-5, 0, 10, 30, 4); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = trim; ctx.fillRect(-5, 26, 12, 4); ctx.fillStyle = armour;
-          ctx.restore();
-        }
-        // torso
-        ctx.beginPath(); ctx.roundRect(-14, -58, 28, 30, 6); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = trim; ctx.fillRect(-14, -34, 28, 4);
-        if (tr.kind === 'riot') {
-          // blue riot stripes on the chest and shoulders
-          ctx.fillStyle = '#3b6ea8'; ctx.fillRect(-14, -52, 28, 4); ctx.fillRect(-16, -58, 8, 5);
-        }
-        if (tr.kind === 'death') {
-          ctx.fillStyle = '#2b2e35'; ctx.fillRect(-10, -54, 20, 3); ctx.fillRect(-10, -47, 20, 3);
-        }
-        // arms
-        if (falling) {
-          ctx.fillStyle = armour;
-          for (const sgn of [1, -1]) { ctx.beginPath(); ctx.roundRect(sgn > 0 ? 8 : -16, -66, 8, 16, 3); ctx.fill(); ctx.stroke(); }
-        } else if (tr.kind === 'riot') {
-          // baton arm swings over on a bash
-          const sw2 = tr.strike > 0 ? (tr.strike < 0.6 ? -1.6 * (tr.strike / 0.6) : -1.6 + 2.6 * ((tr.strike - 0.6) / 0.4)) : -0.3;
-          ctx.save(); ctx.translate(-6, -54); ctx.rotate(sw2);
-          ctx.fillStyle = armour; ctx.beginPath(); ctx.roundRect(-4, 0, 8, 20, 3); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#222'; ctx.fillRect(-2, 18, 4, 18);
-          ctx.restore();
-        } else {
-          ctx.fillStyle = armour;
-          ctx.beginPath(); ctx.roundRect(4, -52, 20, 8, 3); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = tr.kind === 'death' ? '#0a0a0a' : '#1a1a1a'; ctx.fillRect(18, -54, tr.kind === 'death' ? 22 : 16, 6);
-        }
-        // helmet
-        ctx.fillStyle = tr.kind === 'death' ? '#202227' : '#f7f7f7';
-        ctx.beginPath(); ctx.arc(0, -68, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        if (tr.kind === 'death') {
-          // visor and the green lights down the side of the helmet
-          ctx.fillStyle = '#05060a'; ctx.beginPath(); ctx.ellipse(5, -70, 6, 3.4, -0.2, 0, Math.PI * 2); ctx.fill();
-          ctx.save(); ctx.shadowColor = '#5dff8a'; ctx.shadowBlur = 8; ctx.fillStyle = '#7dffa0';
-          ctx.fillRect(9, -66, 2, 2); ctx.fillRect(9, -62, 2, 2); ctx.fillRect(7, -58, 2, 2);
-          ctx.restore();
-        } else {
-          ctx.fillStyle = '#111';
-          ctx.beginPath(); ctx.ellipse(5, -70, 5, 3, -0.2, 0, Math.PI * 2); ctx.fill();
-          ctx.fillRect(2, -62, 9, 2);
-          if (tr.kind === 'riot') { ctx.fillStyle = 'rgba(160,200,255,0.5)'; ctx.fillRect(-2, -78, 16, 6); }
-        }
-        // the riot shield, held out front; it cracks as it takes hits
-        if (tr.kind === 'riot' && tr.shield > 0) {
-          const push = tr.strike > 0.6 ? 10 * Math.sin(((tr.strike - 0.6) / 0.4) * Math.PI) : 0;
-          ctx.save(); ctx.translate(16 + push, -40);
-          ctx.fillStyle = tr.shieldFlash > 0 ? 'rgba(210,235,255,0.75)' : 'rgba(150,190,230,0.42)';
-          ctx.strokeStyle = '#2a3a4a'; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.roundRect(-4, -36, 10, 74, 3); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#1d2a38'; ctx.fillRect(-4, -8, 10, 6);
-          const cracks = Math.floor((1 - tr.shield / sp.shield) * 4);
-          ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
-          for (let c = 0; c < cracks; c++) {
-            ctx.beginPath(); ctx.moveTo(-3, -28 + c * 18); ctx.lineTo(3, -22 + c * 18); ctx.lineTo(0, -16 + c * 18); ctx.stroke();
-          }
-          ctx.restore();
-        }
+        const pose = {
+          kind: tr.kind, t, phase: tr.phase, running, falling, crouch, strike: tr.strike,
+          draw: tr.kind === 'bow' && tr.state === 'active' ? clamp01(1 - tr.shootTimer / 0.6) : 0,
+          shield: tr.shield, shieldMax: sp.shield, shieldFlash: tr.shieldFlash,
+        };
+        if (tr.kind === 'horse') drawHorseKnight(ctx, pose);
+        else { const k = sp.h / 74; ctx.scale(k, k); drawFootKnight(ctx, pose); }
         ctx.restore();
         // health (and shield) over their heads once they are on the ground
         if (!falling) {
           const bw = 40, bx = tr.x + sp.w / 2 - bw / 2, byy = tr.y - sp.h - 18;
           ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, byy - 1, bw + 2, 6);
-          ctx.fillStyle = tr.kind === 'death' ? '#7dffa0' : '#ef4444';
+          ctx.fillStyle = '#ef4444';
           ctx.fillRect(bx, byy, bw * Math.max(0, tr.hp) / tr.maxHp, 4);
           if (sp.shield > 0 && tr.shield > 0) {
             ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, byy - 7, bw + 2, 5);
@@ -1261,13 +911,7 @@ export const StarWarsShooter = ({
           }
         }
       }
-      for (const eb of s.enemyBolts) {
-        ctx.save();
-        ctx.shadowColor = '#ff3030'; ctx.shadowBlur = eb.death ? 18 : 12;
-        ctx.fillStyle = '#ff4a4a'; ctx.fillRect(eb.x - (eb.death ? 14 : 10), eb.y - (eb.death ? 3 : 2), eb.death ? 28 : 20, eb.death ? 6 : 4);
-        ctx.fillStyle = '#fff'; ctx.fillRect(eb.x - 4, eb.y - 1, 8, 2);
-        ctx.restore();
-      }
+      for (const eb of s.enemyBolts) drawArrow(ctx, eb.x, eb.y, Math.sign(eb.vx));
 
       // Player: one still sprite, animated by how it is held. Feet stay on
       // the ground; the body bobs twice a stride, leans into the run, squashes
@@ -1381,7 +1025,7 @@ export const StarWarsShooter = ({
         if (p.healFlash > 0) { ctx.fillStyle = '#b6ff7a'; ctx.fillText(`+${SHIELD_BREAK_HEAL} HP`, hx + 110, hy + hh + 20); }
       }
 
-      // Vader HP bar top-right
+      // Boss HP bar top-right
       const hbW = 260, hbH = 12, hbX = CANVAS_W - hbW - 20, hbY = 20;
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(hbX - 4, hbY - 4, hbW + 8, hbH + 8);
@@ -1395,7 +1039,7 @@ export const StarWarsShooter = ({
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('DARTH VADER', hbX + hbW, hbY - 6);
+      ctx.fillText('THE METAL MECHANIC', hbX + hbW, hbY - 6);
       ctx.textAlign = 'left';
 
       s.rafId = requestAnimationFrame(step);
@@ -1403,7 +1047,7 @@ export const StarWarsShooter = ({
 
     s.rafId = requestAnimationFrame(step);
     // For scripts: read the fight, and call a given wave in now.
-    (window as unknown as { __vaderDuel?: unknown }).__vaderDuel = {
+    (window as unknown as { __metalDuel?: unknown }).__metalDuel = {
       state: () => ({
         hp: s.player.hp, stun: s.player.stun, wave: s.wave, vaderHp: s.vader.hp, stomp: s.vader.stomp,
         hatches: [...s.hatchOpen],
@@ -1416,7 +1060,7 @@ export const StarWarsShooter = ({
     return () => {
       s.running = false;
       cancelAnimationFrame(s.rafId);
-      delete (window as unknown as { __vaderDuel?: unknown }).__vaderDuel;
+      delete (window as unknown as { __metalDuel?: unknown }).__metalDuel;
     };
   }, [isStarted]);
 
@@ -1459,36 +1103,36 @@ export const StarWarsShooter = ({
             {isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-yellow-300">⚔️ VICTORY ⚔️</h1>
-                <p className="text-xl sm:text-2xl text-white">Vader is defeated!</p>
+                <p className="text-xl sm:text-2xl text-white">The Metal Mechanic is scrap!</p>
                 <p className="text-lg text-white/80">Score: {score}</p>
               </>
             )}
             {isGameOver && !isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-red-500">GAME OVER</h1>
-                <p className="text-xl sm:text-2xl text-white">The Sith prevails…</p>
+                <p className="text-xl sm:text-2xl text-white">The Metal Mechanic wins this one…</p>
                 <p className="text-lg text-white/80">Score: {score}</p>
               </>
             )}
             {!isGameOver && !isVictory && (
               <>
-                <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">VADER DUEL</h1>
-                <p className="text-base sm:text-lg text-white/80">Blast Vader. Jump the red wave. Every 20 seconds he stomps and troopers drop from the ceiling.</p>
+                <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
+                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 20 seconds he stomps and knights drop from the ceiling.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
-                  <p>⚪ Stormtrooper: 100 HP, walks into range and fires</p>
-                  <p>🛡️ Riot Trooper: 175 HP behind a shield. Shoot it from the front to break it and win back 25 HP, then watch out, it charges</p>
-                  <p>⚫ Death Trooper: 300 HP, hits harder</p>
+                  <p>🏹 Bowman: 50 HP, walks into range and fires arrows</p>
+                  <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
+                  <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
                 </div>
                 {isTouch ? (
                   <div className="text-left text-white/70 text-sm space-y-1">
                     <p>◀ ▶ D-pad to move</p>
-                    <p>🟢 JUMP to leap over shockwaves</p>
+                    <p>🟢 JUMP to leap over the fire</p>
                     <p>💥 Red button to fire blaster</p>
                   </div>
                 ) : (
                   <div className="text-left text-white/70 text-sm space-y-1">
                     <p>🎮 Arrow keys / A D to move</p>
-                    <p>⬆️ Space / W / Up to jump</p>
+                    <p>⬆️ Space / W / Up to jump the fire</p>
                     <p>💥 X / Z / Ctrl to fire blaster</p>
                   </div>
                 )}
@@ -1500,7 +1144,7 @@ export const StarWarsShooter = ({
                 disabled={!isReady}
                 className="px-6 sm:px-8 py-3 sm:py-4 bg-red-700 hover:bg-red-600 disabled:bg-gray-600 text-white font-bold rounded-xl text-lg sm:text-xl transition-colors"
               >
-                {!isReady ? 'Loading…' : isGameOver || isVictory ? 'Try Again' : 'START DUEL'}
+                {!isReady ? 'Loading…' : isGameOver || isVictory ? 'Try Again' : 'START'}
               </button>
               <button
                 onClick={handleBack}
