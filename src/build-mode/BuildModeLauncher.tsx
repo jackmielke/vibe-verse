@@ -19,8 +19,16 @@ import "./launcher.css";
 
 const BuildModePanel = lazy(() => import("./BuildModePanel"));
 
-/** Hidden for this tab; Ctrl/Cmd+Shift+B still opens it. */
-const HIDE_KEY = "vibe.buildMode.launcherHidden";
+/**
+ * There used to be a × that hid the sparkle for the tab, and nobody who
+ * clicked it (by accident, mostly) knew how to get it back. It is gone, and
+ * this clears what it left behind.
+ */
+try {
+  sessionStorage.removeItem("vibe.buildMode.launcherHidden");
+} catch {
+  /* private mode */
+}
 
 export type LauncherState = "idle" | "build" | "live";
 
@@ -62,13 +70,6 @@ export default function BuildModeLauncher() {
     import.meta.env.DEV && new URLSearchParams(window.location.search).has("buildmode");
   const [builder, setBuilder] = useState(false);
   const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return sessionStorage.getItem(HIDE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
   // Dev only: `?buildmode=build` or `=live` shows that state for a capture.
   const [state, setState] = useState<LauncherState>(() => {
     const v = devForce ? new URLSearchParams(window.location.search).get("buildmode") : null;
@@ -135,19 +136,9 @@ export default function BuildModeLauncher() {
 
   if (!allowed || !scope) return null;
 
-  const hide = () => {
-    setHidden(true);
-    try {
-      sessionStorage.setItem(HIDE_KEY, "1");
-    } catch {
-      /* a preference */
-    }
-  };
-
   return (
     <>
       {!open &&
-        !hidden &&
         createPortal(
           <div className="vbl" data-s={state} data-peek={peeking ? "" : undefined}>
             <button
@@ -164,16 +155,6 @@ export default function BuildModeLauncher() {
             >
               <Sparkle />
               <span className="vbl-label">{LABEL[state]}</span>
-            </button>
-            <button
-              type="button"
-              className="vbl-hide"
-              onClick={hide}
-              onPointerDown={(e) => e.stopPropagation()}
-              aria-label="Hide Vibey for now"
-              title="Hide for now (Ctrl/Cmd+Shift+B still opens it)"
-            >
-              ×
             </button>
           </div>,
           document.body,
