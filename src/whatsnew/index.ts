@@ -138,3 +138,29 @@ export function useUnseenCount(): number {
   }, []);
   return n;
 }
+
+/* ------------------------------------------------------------ open in place */
+
+const OPEN = "vibe:whatsnew-open";
+
+/** Open What's New as a sheet over whatever page you are on. */
+export function openWhatsNew(): void {
+  window.dispatchEvent(new Event(OPEN));
+}
+
+/**
+ * onClick for any link to /whats-new: opens the sheet instead of leaving the
+ * page, so nobody is thrown out of a world to read the changelog. A modified
+ * or middle click still opens the full page in a new tab, as a link should.
+ */
+export function openWhatsNewInPlace(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number; preventDefault: () => void }): void {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  openWhatsNew();
+}
+
+/** Calls `fn` whenever something asks for the sheet. */
+export function onOpenWhatsNew(fn: () => void): () => void {
+  window.addEventListener(OPEN, fn);
+  return () => window.removeEventListener(OPEN, fn);
+}

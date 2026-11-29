@@ -38,6 +38,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-whats-new-in-place",
+    date: "2026-11-29",
+    emoji: "✨",
+    title: "What's New opens right where you are",
+    body: "Tap ✨ New in the top corner and the latest updates slide up over whatever you are doing, so you never have to leave a world to see what changed.",
+    tag: "update",
+  },
+  {
     id: "2026-11-28-vibe-day-parade",
     date: "2026-11-28",
     emoji: "🎈",

@@ -180,8 +180,10 @@ violet rim, in every host that passes `avatar`. This device only.
 
 `/whats-new` is the player-facing changelog, reachable from the ✨ New chip in
 the top bar, the WHAT'S NEW box on the front page (and a link in the Sky and
-Postcard looks), and ✨ New in Vibe Island's world controls, which opens it as
-a sheet so nobody is thrown out of the world. The badge counts entries this
+Postcard looks), and ✨ New in Vibe Island's world controls. Every one of them
+opens it as a sheet over the page you are on (`openWhatsNewInPlace` on the
+link, answered by `WhatsNewHost` in App), so nobody is thrown out of a world;
+a modified or middle click still opens the full page. The badge counts entries this
 device has not opened yet. **When you ship something a player would notice,
 add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
