@@ -500,6 +500,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "66884bac", iso: "2026-11-29T00:24:32+00:00", subject: "VibeQuest: Vader Duel becomes Metal Mechanics" },
     { sha: "516159d9", iso: "2026-11-29T00:06:01+00:00", subject: "Boss duel: knights drop every 20 seconds" },
     { sha: "cd2ccc88", iso: "2026-11-28T20:12:08+00:00", subject: "Boss duel: knights drop about every 50 seconds" },
     { sha: "be033bd7", iso: "2026-11-28T18:54:56+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
