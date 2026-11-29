@@ -74,6 +74,7 @@ import { buildDistrict } from "@/city/district";
 import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmarks";
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
+import { RETRO_AT, RETRO_BOXES, RETRO_RESERVE } from "@/city/quests/rivet";
 import { QuestHud } from "@/city/quests/QuestHud";
 import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
 import { HOLIDAYS, HOLIDAY_ORDER, loadHoliday, loadParade, saveHoliday, saveParade, type Holiday } from "@/city/holiday";
@@ -2007,7 +2008,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, RETRO_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2116,8 +2117,10 @@ export default function City() {
         else snd.chime(n ?? 3);
       },
       wearHat: (id) => questHatRef.current?.(id),
-    }, { pitch: BLOCK + STREET });
+    }, { pitch: BLOCK + STREET, lowDetail: smallScreen });
     scene.add(quests.group);
+    // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
+    district.boxes.push(...RETRO_BOXES);
     questsRef.current = quests;
     const hideouts = buildHideouts();
     scene.add(hideouts.group);
@@ -3206,6 +3209,7 @@ export default function City() {
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
+      reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
