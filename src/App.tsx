@@ -132,6 +132,7 @@ const HomeAlone = lazy(() => import("./pages/HomeAlone.tsx"));
 const BlobWorld = lazy(() => import("./pages/Blob.tsx"));
 const Coil = lazy(() => import("./pages/Coil.tsx"));
 const Twenty48 = lazy(() => import("./pages/Twenty48.tsx"));
+const FlagWar = lazy(() => import("./pages/FlagWar.tsx"));
 const Solitaire = lazy(() => import("./pages/Solitaire.tsx"));
 const Pool = lazy(() => import("./pages/Pool.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
@@ -604,6 +605,9 @@ const App = () => (
           ))}
           {/* NEON 2048 — the sliding-tile game in BLOB's colours. Swipe on a
               phone, arrows on a desktop, and the 2048 tile is virus green. */}
+          {["/flag-war", "/flagwar", "/flags"].map((path) => (
+            <Route key={path} path={path} element={<FlagWar />} />
+          ))}
           {["/2048", "/twenty48", "/merge"].map((path) => (
             <Route key={path} path={path} element={<Twenty48 />} />
           ))}

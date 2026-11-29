@@ -44,6 +44,7 @@ const ORDER: string[] = [
   "kart",                // …and the racer it runs on, one tap from the front page
   "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
   "hoops",               // new: three-on-three in the Vibe Dome, solo, couch or online
+  "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "vibequest",           // new: the 2D platformer and boss rush from Jack's own VibeQuest
   "volley",              // new: neon paddle duel, two people on one phone
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
@@ -591,6 +592,23 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: true,
     chromeless: true,
     backdrop: "#1d6b42",
+  },
+  {
+    key: "flag-war",
+    route: "/flag-war",
+    aliases: ["/flagwar", "/flags"],
+    name: "Flag War",
+    emoji: "🚩",
+    kind: "game",
+    blurb:
+      "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
+    status: "Playable on phone and desktop, vs five computer nations",
+    accent: "#ffd23f",
+    featured: true,
+    source: "src/flagwar",
+    nav: true,
+    chromeless: true,
+    backdrop: "#3d7fc6",
   },
   {
     key: "2048",

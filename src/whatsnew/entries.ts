@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-flag-war",
+    date: "2026-11-29",
+    emoji: "🚩",
+    title: "Flag War: a new island strategy game",
+    body: "Pick one of six nations and fight for an archipelago of squiggly islands. Drag plan arrows from your islands, press GO, and every nation moves at once, just like the Six-Flag War films. Open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Meadows grow troops, dunes and crystal flats pay gold, peaks and marshes are hard to take.",
+    tag: "new",
+    route: "/flag-war",
+    world: "Flag War",
+  },
+  {
     id: "2026-11-29-paint-studio",
     date: "2026-11-29",
     emoji: "🎨",

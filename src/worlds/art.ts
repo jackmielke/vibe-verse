@@ -55,6 +55,7 @@ import chronicleArt from "@/assets/worlds/chronicle.jpg";
 import blobArt from "@/assets/worlds/blob.jpg";
 import coilArt from "@/assets/worlds/coil.jpg";
 import twenty48Art from "@/assets/worlds/2048.jpg";
+import flagWarArt from "@/assets/worlds/flag-war.jpg";
 import mortMazeArt from "@/assets/worlds/mort-maze.jpg";
 import solitaireArt from "@/assets/worlds/solitaire.jpg";
 import poolArt from "@/assets/worlds/pool.jpg";
@@ -115,6 +116,7 @@ export const WORLD_ART: Record<string, string> = {
   blob: blobArt,
   coil: coilArt,
   "2048": twenty48Art,
+  "flag-war": flagWarArt,
   "mort-maze": mortMazeArt,
   solitaire: solitaireArt,
   pool: poolArt,
