@@ -60,7 +60,8 @@ export function buildQuests(host: QuestHost, opts: { pitch: number }): Quests {
   const group = new THREE.Group();
   group.name = "quests";
 
-  const GRANNY = new THREE.Vector3(10.5, 0, 5);
+  // East edge of the plaza, beside the rink rather than on it.
+  const GRANNY = new THREE.Vector3(12.6, 0, -3.2);
   const granny = buildGrannyQuest(host, { at: GRANNY, face: Math.atan2(-GRANNY.x, -GRANNY.z) });
   const fishing = buildFishing(host, {
     spot: new THREE.Vector3(-222, 1.5, 60.9),

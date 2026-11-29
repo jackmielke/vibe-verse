@@ -31,6 +31,8 @@ export interface Hideouts {
   /** Outside surfaces only (roofs, walls, trim), for `snowCover.patch`. Floors
    *  and furniture stay out: snow indoors reads as a bug, not as weather. */
   snowMaterials: THREE.Material[];
+  /** Under either roof: weather and flakes stay outside. */
+  contains(p: THREE.Vector3): boolean;
   dispose(): void;
 }
 
@@ -142,6 +144,7 @@ const rideButton: [number, number, number] = [WAREHOUSE_AT[0] - 9, 1.06, WAREHOU
 
 export function buildHideouts(): Hideouts {
   const snowMaterials: THREE.Material[] = [];
+  const rooms: Array<[number, number, number, number, number]> = [];
   const group = new THREE.Group();
   group.name = "hideouts";
   const boxes: WorldBox[] = [];
@@ -209,6 +212,7 @@ export function buildHideouts(): Hideouts {
     const z1 = cz + hz;
     const door = 4;
     const doorH = 6;
+    rooms.push([x0, x1, z0, z1, H - 0.5]);
     // Floor slab, flush with the pavement so nothing trips on it.
     solid(floor, x0, x1, z0, z1, 0, 0.03, false);
     // Walls: north, south, east whole, west with the door left out.
@@ -374,6 +378,7 @@ export function buildHideouts(): Hideouts {
     const z1 = pz + hz;
     const door = 3.2;
     const doorH = 4.4;
+    rooms.push([x0, x1, z0, z1, H - 0.5]);
     solid(floor, x0, x1, z0, z1, 0, 0.03, false);
     solid(white, x0, x1, z1 - T, z1, 0, H);
     solid(white, x0, x1, z0, z0 + T, 0, H);
@@ -420,6 +425,7 @@ export function buildHideouts(): Hideouts {
     garage: [px + 12.5, pz, Math.PI / 2],
     parked: [[px + 12.2, pz - 6.5, Math.PI], [px + 12.2, pz + 6.5, 0]],
     snowMaterials,
+    contains: (p) => rooms.some(([a, b, c, d, h]) => p.x > a && p.x < b && p.z > c && p.z < d && p.y < h),
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());

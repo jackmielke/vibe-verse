@@ -53,7 +53,7 @@ export function ConcertHud(props: {
   const card = (
     <div
       data-concert-now
-      className="fixed left-1/2 -translate-x-1/2 top-[4.25rem] z-30 pointer-events-auto w-[min(92vw,360px)] rounded-2xl border border-fuchsia-300/40 bg-[rgba(10,6,24,0.72)] backdrop-blur-md text-white shadow-[0_0_28px_rgba(155,92,255,0.45)]"
+      className="fixed left-1/2 -translate-x-1/2 top-[4.25rem] md:top-[7.25rem] z-30 pointer-events-auto w-[min(92vw,360px)] rounded-2xl border border-fuchsia-300/40 bg-[rgba(10,6,24,0.72)] backdrop-blur-md text-white shadow-[0_0_28px_rgba(155,92,255,0.45)]"
     >
       <div className="flex items-center gap-3 px-3.5 py-2.5">
         <div className="text-2xl leading-none">{pick ? "🎧" : now.inBreak ? "👏" : "🎤"}</div>

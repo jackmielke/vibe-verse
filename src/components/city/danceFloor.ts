@@ -61,6 +61,12 @@ export interface DanceFloor {
   update(dt: number, playerPos: THREE.Vector3, dancersNearby: number): number;
   /** True while `pos` is over the panels. */
   contains(pos: THREE.Vector3): boolean;
+  /**
+   * Christmas: the floor freezes into an ice rink. Pale blue panels that still
+   * pulse on the beat, white boards instead of the neon kerb; the page makes
+   * the footing slide.
+   */
+  setIce(on: boolean): void;
   dispose(): void;
 }
 
@@ -111,6 +117,8 @@ const BAR_COLORS = [
   new THREE.Color("#ff6aa8"),
 ];
 const DARK = new THREE.Color("#120a24");
+const ICE = new THREE.Color("#a9d8f2");
+const ICE_GLINT = [new THREE.Color("#e8f8ff"), new THREE.Color("#c9ecff"), new THREE.Color("#d6e4ff"), new THREE.Color("#f0f6ff")];
 
 export function createDanceFloor(opts: DanceFloorOpts): DanceFloor {
   const tiles = opts.tiles ?? 7;
@@ -162,6 +170,32 @@ export function createDanceFloor(opts: DanceFloorOpts): DanceFloor {
     bar.position.set(dx, 0.06, dz);
     group.add(bar);
   }
+
+  // Rink boards, shown instead of the kerb while the floor is ice. A gap on
+  // the west side (toward the plaza's centre) is the way on.
+  const boards = new THREE.Group();
+  const boardMat = trackM(new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.5 }));
+  const capMat = trackM(new THREE.MeshStandardMaterial({ color: 0x2c6cf0, roughness: 0.4 }));
+  const gap = TILE * 1.2;
+  const board = (x: number, z: number, w: number, d: number) => {
+    const b = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.7, d)), boardMat);
+    b.position.set(x, 0.35, z);
+    boards.add(b);
+    const c = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.04, 0.08, d + 0.04)), capMat);
+    c.position.set(x, 0.74, z);
+    boards.add(c);
+  };
+  const L = half * 2 + 0.5;
+  board(0, half + 0.25, L, 0.14);
+  board(0, -half - 0.25, L, 0.14);
+  board(half + 0.25, 0, 0.14, L);
+  const side = (L - gap) / 2;
+  board(-half - 0.25, -(gap / 2 + side / 2), 0.14, side);
+  board(-half - 0.25, gap / 2 + side / 2, 0.14, side);
+  boards.visible = false;
+  group.add(boards);
+  const kerbs = group.children.filter((c) => (c as THREE.Mesh).material === kerbMat);
+  let ice = false;
 
   // ---- The regulars -------------------------------------------------------
   /* Four people who already live here. Placed around the edge and facing in,
@@ -247,12 +281,13 @@ export function createDanceFloor(opts: DanceFloorOpts): DanceFloor {
        checkerboard flipping on every beat and a ring leaving the centre on
        each one, decaying so the brightest instant IS the beat. */
     const heat = busy ? 1 : 0.22;
-    const tint = BAR_COLORS[bar % BAR_COLORS.length];
+    const tint = ice ? ICE_GLINT[bar % ICE_GLINT.length] : BAR_COLORS[bar % BAR_COLORS.length];
+    const base = ice ? ICE : DARK;
     for (let i = 0; i < tiles; i++) {
       for (let j = 0; j < tiles; j++) {
         const idx = i * tiles + j;
-        const lit = panelBrightness(i, j, panelDist[idx], b, heat);
-        color.copy(DARK).lerp(tint, Math.min(1, lit));
+        const lit = panelBrightness(i, j, panelDist[idx], b, heat) * (ice ? 0.7 : 1);
+        color.copy(base).lerp(tint, Math.min(1, lit));
         panels.setColorAt(idx, color);
       }
     }
@@ -269,6 +304,12 @@ export function createDanceFloor(opts: DanceFloorOpts): DanceFloor {
         Math.abs(pos.x - group.position.x) < half &&
         Math.abs(pos.z - group.position.z) < half
       );
+    },
+    setIce(on) {
+      if (on === ice) return;
+      ice = on;
+      boards.visible = on;
+      for (const k of kerbs) k.visible = !on;
     },
     dispose() {
       unregisterPOI("city-dance-floor");

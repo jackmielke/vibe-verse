@@ -53,6 +53,7 @@ const VIEWS = {
   // Standing inside a building with the camera high and steep frames its roof.
   plaza: [2, 0.2, 2, [30, 0.45, 0.8]],
   plazaTop: [0, 0.2, 0, [55, 1.4, 0]],
+  rink: [2, 0.2, 2, [26, 0.6, 0.9]],
   arcade: [40, 0.2, 0, [46, 1.15, 0.4]],
   warehouse: [80, 0.2, 0, [50, 1.15, 0.4]],
   police: [-80, 0.2, 0, [50, 1.15, -0.4]],

@@ -59,9 +59,10 @@ export const FOLK: FolkDef[] = [
       "My secret is the mustard. And the relish. And I sing to the buns.",
     ],
     routine: [
-      { to: [9, 9], wait: 14, emote: "🌭" },
-      { to: [11, 6], wait: 4 },
-      { to: [9, 9], wait: 18, emote: "🎵" },
+      // By the rink's way in, on its west side.
+      { to: [2.6, 9.5], wait: 14, emote: "🌭" },
+      { to: [2.2, 6.4], wait: 4 },
+      { to: [2.6, 9.5], wait: 18, emote: "🎵" },
     ],
   },
   {

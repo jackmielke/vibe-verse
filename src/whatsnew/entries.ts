@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-plaza-rink",
+    date: "2026-11-29",
+    emoji: "⛸️",
+    title: "A Christmas ice rink on the plaza, and tidier buttons",
+    body: "At Christmas the plaza dance floor freezes into an ice rink, and you slide when you skate on it. The dance floor now sits properly inside the plaza instead of spilling onto the road. On a computer the buttons fit on one row, with the rest under More, and the arcade, Warehouse 13 and the police station have Christmas lights and trees. No more snow falling indoors.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-snow-everywhere",
     date: "2026-11-29",
     emoji: "❄️",

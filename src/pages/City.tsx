@@ -791,6 +791,13 @@ export default function City() {
   // ⋯ button so the 3D view isn't buried under HUD pills. md+ shows it
   // inline like before.
   const [hudMenuOpen, setHudMenuOpen] = useState(false);
+  /**
+   * Desktop keeps the everyday buttons in one row (sound, sky, God mode,
+   * emote, character, island, chat) and folds the rest behind "More". Phones
+   * already fold everything into the ⋯ menu, so they see all of them there.
+   */
+  const [deskMore, setDeskMore] = useState(false);
+  const deskMoreCls = deskMore ? "" : "md:hidden";
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const whatsNewUnseen = useUnseenCount();
   const [chatOpen, setChatOpen] = useState(false);
@@ -2864,7 +2871,7 @@ export default function City() {
     vehicle("kart", ISLAND_X + SITE.karts.x, ISLAND_TOP, ISLAND_Z + SITE.karts.z, 2.4, buildKart("#46e88c"));
     // The monster truck, on the plaza, nose to the street. Not at (-7, 8):
     // that is under the Christmas town tree, which swallowed it whole.
-    vehicle("monster", -1, 0, 14, 0, buildMonsterTruck());
+    vehicle("monster", -1.5, 0, 10.5, 0, buildMonsterTruck());
     /*
      * The Comet. Somewhere different every visit, under a gold beam; `?comet`
      * parks it on the plaza for a demo or a harness.
@@ -3381,8 +3388,11 @@ export default function City() {
        left to chance: the music's layers are gated on a headcount, and an
        empty city means nobody ever hears past the first one. */
     const danceFloor = createDanceFloor({
-      center: { x: 15, y: 0, z: 4 },
-      tiles: 7,
+      // Inside the plaza's south-east quarter (the plaza is 28 m square),
+      // clear of the spawn ring (r 5.4). It used to sit at x 15 with seven
+      // tiles, half of it out over the street to the arcade.
+      center: { x: 8.25, y: 0, z: 8.25 },
+      tiles: 6,
     });
     scene.add(danceFloor.group);
 
@@ -3416,9 +3426,9 @@ export default function City() {
     const stairMat = new THREE.MeshBasicMaterial({ map: stairTex, transparent: true, toneMapped: false });
     const stairPad = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32), stairMat);
     stairPad.rotation.x = -Math.PI / 2;
-    stairPad.position.set(22.5, 0.06, 4);
+    stairPad.position.set(11, 0.06, 1.2);
     scene.add(stairPad);
-    const STAIR = new THREE.Vector3(22.5, 0, 4);
+    const STAIR = new THREE.Vector3(11, 0, 1.2);
     /* Both doors need a cooldown, or standing on the arrival pad after a
        teleport immediately satisfies the other door's test and you bounce
        between the two worlds several times a second. The transcendence portal
@@ -7554,11 +7564,15 @@ export default function City() {
           now < superBounceUntil && intent.lengthSq() < 0.01
             ? 1 - Math.pow(0.7, dt)
             : 1 - Math.pow(0.05, dt);
+        // The Christmas rink: you skate, you do not walk.
+        const onIce = onGround && holidayRef.current.holiday === "christmas" && danceFloor.contains(pos);
         const k = swimming
           ? 1 - Math.pow(0.06, dt) // water: firmer than air, softer than tarmac
-          : onGround
-            ? 1 - Math.pow(0.0001, dt)
-            : airK;
+          : onIce
+            ? 1 - Math.pow(0.3, dt)
+            : onGround
+              ? 1 - Math.pow(0.0001, dt)
+              : airK;
         const speedNow = swimming ? (running ? SWIM_SPRINT : SWIM_SPEED) : targetSpeed;
         vel.x += (intent.x * speedNow - vel.x) * k;
         vel.z += (intent.z * speedNow - vel.z) * k;
@@ -8490,6 +8504,12 @@ export default function City() {
         }
         weather.update(dt, player.position);
         {
+          // Under a roof the flakes and the rain stay outside.
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position);
+          weather.group.visible = !indoors;
+          christmas.setIndoors(indoors);
+        }
+        {
           const wk = weather.get();
           wetStreets.update(dt, wk === "rain" || wk === "storm");
           neon.setWet(wetStreets.wetness());
@@ -9141,6 +9161,7 @@ export default function City() {
       const peerDancers = mp.countDancersNear(pos.x, pos.z, 34);
       // Returns how many of its regulars are dancing, which the music below
       // counts alongside the real people.
+      danceFloor.setIce(holidayRef.current.holiday === "christmas");
       const floorDancers = danceFloor.update(dt, pos, (danceId ? 1 : 0) + peerDancers);
 
       // ---- THE BASEMENT: the room, and its two doors --------------------
@@ -10455,7 +10476,7 @@ export default function City() {
                 saveCamMode(next);
                 e.currentTarget.blur();
               }}
-              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "default" ? "" : "text-sky-300"}`}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "default" ? "" : "text-sky-300"} ${deskMoreCls}`}
               title="Camera: Default (drag to look), Chase (follows where you face) or First person"
               data-testid="camera-mode-toggle"
             >
@@ -10478,7 +10499,7 @@ export default function City() {
                 });
                 e.currentTarget.blur();
               }}
-              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${canDie ? "text-rose-300" : ""}`}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${canDie ? "text-rose-300" : ""} ${deskMoreCls}`}
               title="Can die: off means nothing can take you down. On, cops and the chopper can wipe you out, and you respawn at the police station"
               data-testid="can-die-toggle"
             >
@@ -10634,7 +10655,7 @@ export default function City() {
                 setStickerOpen((v) => !v);
                 e.currentTarget.blur();
               }}
-              className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
             >
               ✨ Stickers
             </button>
@@ -10658,7 +10679,7 @@ export default function City() {
                 }
                 e.currentTarget.blur();
               }}
-              className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
               title={
                 equippedJetpack === "none"
                   ? "Put your jetpack back on"
@@ -10672,7 +10693,7 @@ export default function City() {
                 setFallDamageEnabled((v) => !v);
                 e.currentTarget.blur();
               }}
-              className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
               title={fallDamageEnabled ? "Turn fall damage off" : "Turn fall damage on"}
             >
               {fallDamageEnabled ? "💥 Splat" : "🛟 Safe"}
@@ -10721,7 +10742,7 @@ export default function City() {
                   if (document.pointerLockElement) document.exitPointerLock();
                   e.currentTarget.blur();
                 }}
-                className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+                className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
                 title="Talk to the Wizard (Y)"
               >
                 🧙 Wizard
@@ -10734,7 +10755,7 @@ export default function City() {
                 if (document.pointerLockElement) document.exitPointerLock();
                 e.currentTarget.blur();
               }}
-              className="relative glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+              className={`relative glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${"md:hidden"}`}
               title="What's New: every update, with dates"
             >
               ✨ New
@@ -10743,6 +10764,18 @@ export default function City() {
                   {whatsNewUnseen}
                 </span>
               )}
+            </button>
+            <button
+              onClick={(e) => {
+                setDeskMore((v) => !v);
+                e.currentTarget.blur();
+              }}
+              className="hidden md:inline-block glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
+              title={deskMore ? "Fewer buttons" : "Camera, Can die, Stickers, jetpack, fall damage and the Wizard"}
+              aria-expanded={deskMore}
+              data-testid="hud-more"
+            >
+              {deskMore ? "✕ Less" : "⋯ More"}
             </button>
             {whatsNewOpen && (
               <Suspense fallback={null}>
@@ -11123,7 +11156,7 @@ export default function City() {
       <ArcadeCabinet game={cabinetGame} onClose={closeCabinet} board={arcadeBoard} onBoardChanged={refreshArcadeBoard} />
       {inArcadeHall && !cabinetGame && !prizeOpen && (
         <div
-          className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+64px)] z-[40] -translate-x-1/2 rounded-full border-2 border-[#ff3fd1] bg-[#0b0620]/80 px-4 py-1 font-mono text-sm font-black text-white shadow-[0_0_18px_#ff3fd188]"
+          className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+64px)] md:top-[calc(env(safe-area-inset-top)+118px)] z-[40] -translate-x-1/2 rounded-full border-2 border-[#ff3fd1] bg-[#0b0620]/80 px-4 py-1 font-mono text-sm font-black text-white shadow-[0_0_18px_#ff3fd188]"
           data-arcade-tickets
         >
           🎟️ {ticketCount} <span className="font-sans text-[11px] font-semibold text-white/60">tickets</span>
@@ -11553,7 +11586,7 @@ export default function City() {
 
       {/* THE GETAWAY: bounty chip while the kart is loose — dismissible. */}
       {entered && heistChaseOn && !heistChipDismissed && !gameHud && !onPowderPeak && !rebelHud?.active && (
-        <div className="fixed top-28 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full pl-4 pr-1.5 py-1.5 text-xs border border-rose-400/40 shadow-[0_0_24px_rgba(244,63,94,0.35)] flex items-center gap-2 animate-fade-in">
+        <div className="fixed top-28 md:top-[9.5rem] left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full pl-4 pr-1.5 py-1.5 text-xs border border-rose-400/40 shadow-[0_0_24px_rgba(244,63,94,0.35)] flex items-center gap-2 animate-fade-in">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-70 animate-ping" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-400" />

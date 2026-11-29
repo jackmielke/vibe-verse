@@ -18,6 +18,8 @@ import * as THREE from "three";
 export interface Christmas {
   group: THREE.Group;
   setOn(on: boolean): void;
+  /** Under a roof: no flakes. */
+  setIndoors(v: boolean): void;
   update(dt: number, now: number, camera: THREE.Camera): void;
   dispose(): void;
 }
@@ -266,6 +268,30 @@ export function buildChristmas(opts: {
       strand(new THREE.Vector3(x, 5.2, -20 + side * 6.3), new THREE.Vector3(x + 10, 5.2, -20 + side * 6.3), 12, 0.7);
     }
   }
+  // The hand-built venues get dressed too: lights round each roof and a
+  // pair of trees by the door, so Christmas does not stop at the plaza.
+  // Footprints match arcade.ts (ARCADE_AT, 12.5 square, 8.5 tall) and
+  // hideouts.ts (warehouse 12 x 11, 12 tall; station 10 x 9, 9 tall).
+  const roofLights = (cx: number, cz: number, hx: number, hz: number, y: number) => {
+    const c = [
+      new THREE.Vector3(cx - hx, y, cz - hz), new THREE.Vector3(cx + hx, y, cz - hz),
+      new THREE.Vector3(cx + hx, y, cz + hz), new THREE.Vector3(cx - hx, y, cz + hz),
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = c[i], b = c[(i + 1) % 4];
+      const n = Math.max(6, Math.round(a.distanceTo(b) / 1.6));
+      strand(a, b, n, 0.25);
+    }
+  };
+  roofLights(40, 0, 12.6, 12.6, 8.6); // Vibe Arcade
+  roofLights(80, 0, 12.1, 11.1, 12.1); // Warehouse 13
+  roofLights(-80, 0, 10.1, 9.1, 9.1); // police station
+  for (const dz of [-6, 6]) {
+    tree(4.5, town, 40 - 15, dz); // either side of the arcade door
+    tree(4.5, town, 80 + 14.5, dz); // the warehouse's quiet east side
+    tree(4.5, town, -80 - 12.5, dz); // the station's west side, clear of the garage
+  }
+
   // Candy canes round the plaza's edge.
   for (let i = 0; i < 14; i++) {
     const t = (i / 13) * 24 - 12;
@@ -315,6 +341,7 @@ export function buildChristmas(opts: {
   const wrap = (v: number, c: number) => (v - c > BOX ? v - BOX * 2 : v - c < -BOX ? v + BOX * 2 : v);
 
   let on = false;
+  let indoors = false;
   group.visible = false;
   let twinkleClock = 0;
   return {
@@ -322,6 +349,9 @@ export function buildChristmas(opts: {
     setOn(v) {
       on = v;
       group.visible = v;
+    },
+    setIndoors(v) {
+      indoors = v;
     },
     update(dt, now, camera) {
       if (!on) return;
@@ -340,7 +370,7 @@ export function buildChristmas(opts: {
       camera.getWorldPosition(camPos);
       const nearIsland = Math.hypot(camPos.x - opts.island.x, camPos.z - opts.island.z) < 150 && camPos.y > opts.island.y - 40 && camPos.y < opts.island.y + 90;
       const inTown = camPos.y < 100 && Math.abs(camPos.x) < 260 && Math.abs(camPos.z) < 260;
-      flakes.visible = nearIsland || inTown;
+      flakes.visible = (nearIsland || inTown) && !indoors;
       if (!flakes.visible) return;
       const floorY = nearIsland ? opts.island.y : 0;
       if (!seeded || floorY !== lastFloor) {
