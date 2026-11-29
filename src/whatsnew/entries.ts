@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-paint-studio",
+    date: "2026-11-29",
+    emoji: "🎨",
+    title: "Graffiti is now a paint studio",
+    body: "Take the spray can out with N or 🎨 Paint, walk up to any wall and draw your own piece: spray, marker, drips, stamps and bubble letters in any colour. Each piece costs 20 coins and twelve can be up at once, and every design is kept in My designs so you can change it or spray it again. The old free name tags have been scrubbed off.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-opera-house-alive",
     date: "2026-11-29",
     emoji: "🎭",

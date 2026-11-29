@@ -99,8 +99,8 @@ import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPla
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
 import { MiniShopPanel } from "@/components/city/MiniShopPanel";
-import { createGraffiti, type Graffiti, type GraffitiPrefs } from "@/city/graffiti";
-import { GraffitiPanel } from "@/components/city/GraffitiPanel";
+import { createGraffiti, MAX_PIECES, PAINT_PRICE, paintTag, type Graffiti, type PaintArt, type WallHit } from "@/city/graffiti";
+import { PaintStudio } from "@/components/city/PaintStudio";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
 import { CHUTE_FALL } from "@/city/royale/rules";
@@ -1326,15 +1326,31 @@ export default function City() {
   const [miniOpen, setMiniOpen] = useState<ShopDef | null>(null);
   const shopBuyRef = useRef<((item: ShopItem) => boolean) | null>(null);
   const closeMini = useCallback(() => setMiniOpen(null), []);
-  /** Graffiti (src/city/graffiti.ts): a wall in front of you, and the tag picker. */
+  /**
+   * Graffiti (src/city/graffiti.ts): the spray can, the wall in front of you
+   * and the paint studio. The "Paint this wall" pill only shows with the can
+   * out, so walking past buildings is quiet again.
+   */
   const graffitiRef = useRef<Graffiti | null>(null);
   const [wallAhead, setWallAhead] = useState(false);
-  const [graffitiOpen, setGraffitiOpen] = useState(false);
+  const [canOut, setCanOutState] = useState(false);
+  const canOutRef = useRef(false);
+  const setCanOut = useCallback((v: boolean) => {
+    canOutRef.current = v;
+    setCanOutState(v);
+    if (!v) setWallAhead(false);
+  }, []);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const studioOpenRef = useRef(false);
+  /** The wall you were facing when the studio opened: that is where it goes. */
+  const studioHitRef = useRef<WallHit | null>(null);
   const [graffitiCount, setGraffitiCount] = useState(0);
-  const sprayRef = useRef<((p?: GraffitiPrefs) => boolean) | null>(null);
-  const closeGraffiti = useCallback((p: GraffitiPrefs) => {
-    graffitiRef.current?.setPrefs(p);
-    setGraffitiOpen(false);
+  /** Open the studio on the wall ahead, if there is one. */
+  const openStudioRef = useRef<(() => boolean) | null>(null);
+  const placePaintRef = useRef<((art: PaintArt, width: number) => boolean) | null>(null);
+  const closeStudio = useCallback(() => {
+    studioOpenRef.current = false;
+    setStudioOpen(false);
   }, []);
   const [shopHud, setShopHud] = useState<{ speed: number; jump: number; war: number[] } | null>(null);
   const [stampsOpen, setStampsOpen] = useState(false);
@@ -2493,7 +2509,7 @@ export default function City() {
     }
 
     // ---- Graffiti: spray your tag on any wall --------------------------
-    const graffiti = createGraffiti({ boxes: district.boxes, playerName: () => localStorage.getItem("city.playerName") ?? "" });
+    const graffiti = createGraffiti({ boxes: district.boxes });
     scene.add(graffiti.group);
     graffitiRef.current = graffiti;
 
@@ -5613,16 +5629,15 @@ export default function City() {
     const onToggleView = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-      // N: spray your tag on the wall in front of you. The first time, pick it.
-      if (e.code === "KeyN" && !e.repeat && enteredRef.current && graffitiRef.current) {
-        let picked = false;
-        try {
-          picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
-        } catch {
-          /* private window */
+      // N: paint the wall in front of you, or take the spray can out / put it away.
+      if (e.code === "KeyN" && !e.repeat && enteredRef.current && graffitiRef.current && !studioOpenRef.current) {
+        if (!openStudioRef.current?.()) {
+          const next = !canOutRef.current;
+          setCanOut(next);
+          toast(next ? "🎨 Spray can out" : "Spray can away", {
+            description: next ? `Walk up to any wall and press N to paint it. ${PAINT_PRICE} ✦ a piece.` : undefined,
+          });
         }
-        if (!picked) setGraffitiOpen(true);
-        else sprayRef.current?.();
       }
       if (e.code === "KeyV") {
         vrFirstPerson = !vrFirstPerson;
@@ -6800,13 +6815,33 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
-    // Graffiti: spray where you are facing, in the colours you picked.
-    sprayRef.current = (prefs) => {
+    // Graffiti: open the studio on the wall ahead, and pay for a piece.
+    openStudioRef.current = () => {
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return false;
       const hit = graffiti.wallAhead(player.position, modelYaw);
       if (!hit) return false;
-      graffiti.spray(hit, prefs ?? graffiti.prefs());
+      studioHitRef.current = hit;
+      if (!canOutRef.current) setCanOut(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+      studioOpenRef.current = true;
+      setStudioOpen(true);
+      return true;
+    };
+    placePaintRef.current = (art, width) => {
+      const hit = studioHitRef.current ?? graffiti.wallAhead(player.position, modelYaw);
+      if (!hit) return false;
+      if (vibeBalanceRef.current < PAINT_PRICE) {
+        toast(`A piece costs ${PAINT_PRICE} ✦`, { description: "Stars, quests, coins and gifts all pay out." });
+        return false;
+      }
+      vibeBalanceRef.current -= PAINT_PRICE;
+      setVibeBalanceTick((k) => k + 1);
+      persistVibeBalanceRef.current?.();
+      const over = graffiti.place(hit, art, width);
       setGraffitiCount(graffiti.count());
-      soundsRef.current?.thud?.(0.1);
+      toast.success(`🎨 Sprayed it · −${PAINT_PRICE} ✦`, {
+        description: over ? `Your oldest piece got painted over. ${MAX_PIECES} can be up at once.` : `${graffiti.count()} of ${MAX_PIECES} pieces up.`,
+      });
       return true;
     };
     setGraffitiCount(graffiti.count());
@@ -6816,7 +6851,22 @@ export default function City() {
         face: (yaw: number) => {
           modelYaw = yaw;
         },
-        spray: (p?: GraffitiPrefs) => sprayRef.current?.(p) ?? false,
+        /** Open the studio on the wall ahead. */
+        studio: () => openStudioRef.current?.() ?? false,
+        /** Spray a lettering piece (pays like a player would). */
+        spray: (p?: { text?: string; color?: string; style?: "bubble" | "wild" | "drip" | "stencil"; width?: number }) => {
+          const c = document.createElement("canvas");
+          c.width = 768;
+          c.height = 384;
+          paintTag(c, { text: p?.text ?? "VIBE", color: p?.color ?? "#ff3d7f", style: p?.style ?? "bubble", seed: 7 });
+          studioHitRef.current = null;
+          return placePaintRef.current?.({ id: `t${Date.now()}${Math.random()}`, url: c.toDataURL("image/png"), aspect: 2 }, p?.width ?? 2.2) ?? false;
+        },
+        balance: () => vibeBalanceRef.current,
+        canOut: (v?: boolean) => {
+          if (v !== undefined) setCanOut(v);
+          return canOutRef.current;
+        },
         count: () => graffiti.count(),
       };
     }
@@ -6926,7 +6976,7 @@ export default function City() {
         // Walking off closes the counter.
         if (!ns) setMiniOpen(null);
       }
-      const wall = drivingKartRef.current < 0 && !activeMountRef.current && !!graffiti.wallAhead(p, modelYaw);
+      const wall = canOutRef.current && drivingKartRef.current < 0 && !activeMountRef.current && !!graffiti.wallAhead(p, modelYaw);
       if (wall !== wallNow) {
         wallNow = wall;
         setWallAhead(wall);
@@ -9359,6 +9409,7 @@ export default function City() {
           });
           if (touchSnowRef.current) snowThrowRef.current?.();
           shopsRef.current?.update(dt, player.position, modelYaw);
+          graffiti.update(dt);
           war.update(dt, player.position);
           folk.update(dt, player.position);
           {
@@ -10835,7 +10886,8 @@ export default function City() {
       warRef.current = null;
       graffiti.dispose();
       graffitiRef.current = null;
-      sprayRef.current = null;
+      openStudioRef.current = null;
+      placePaintRef.current = null;
       shopsRef.current?.dispose();
       shopsRef.current = null;
       shopBuyRef.current = null;
@@ -11823,6 +11875,22 @@ export default function City() {
             </button>
             <button
               onClick={(e) => {
+                if (!openStudioRef.current?.()) {
+                  const next = !canOutRef.current;
+                  setCanOut(next);
+                  if (next) toast("🎨 Spray can out", { description: `Walk up to any wall to paint it. ${PAINT_PRICE} ✦ a piece.` });
+                }
+                setHudMenuOpen(false);
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${canOut ? "ring-1 ring-pink-400" : ""} ${deskMoreCls}`}
+              title="Spray can: paint your own pieces on the walls (N)"
+              data-testid="hud-paint"
+            >
+              🎨 Paint
+            </button>
+            <button
+              onClick={(e) => {
                 setStampsOpen(true);
                 setHudMenuOpen(false);
                 if (document.pointerLockElement) document.exitPointerLock();
@@ -12277,21 +12345,24 @@ export default function City() {
       />
       {!IOS_APP && <RockPaperScissors open={rpsOpen} onClose={() => setRpsOpen(false)} />}
       {!IOS_APP && <RpsDevHook onOpen={() => setRpsOpen(true)} />}
-      {graffitiOpen && graffitiRef.current && (
-        <GraffitiPanel
-          prefs={graffitiRef.current.prefs()}
-          canSpray={wallAhead}
-          count={graffitiCount}
-          onSpray={(p) => {
-            graffitiRef.current?.setPrefs(p);
-            sprayRef.current?.(p);
-            setGraffitiOpen(false);
+      {studioOpen && graffitiRef.current && (
+        <PaintStudio
+          balance={vibeBalanceRef.current}
+          piecesUp={graffitiCount}
+          canSpray={!!studioHitRef.current}
+          playerName={localStorage.getItem("city.playerName") ?? ""}
+          onSpray={(art, w) => {
+            if (placePaintRef.current?.(art, w)) closeStudio();
           }}
-          onUndo={() => {
+          onUndoWall={() => {
             graffitiRef.current?.undo();
             setGraffitiCount(graffitiRef.current?.count() ?? 0);
           }}
-          onClose={closeGraffiti}
+          onClearWalls={() => {
+            graffitiRef.current?.clear();
+            setGraffitiCount(0);
+          }}
+          onClose={closeStudio}
         />
       )}
       {miniOpen && (
@@ -13233,33 +13304,32 @@ export default function City() {
               ✨ Open Vibe Maker
             </button>
           )}
-          {wallAhead && !graffitiOpen && !miniOpen && (
+          {canOut && !studioOpen && !miniOpen && (
             <div className="flex items-center gap-1">
+              {wallAhead ? (
+                <button
+                  onClick={(e) => {
+                    openStudioRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-pink-400/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,61,127,0.45)] hover:bg-white/10"
+                  data-testid="paint-wall"
+                >
+                  🎨 Paint this wall{isTouch ? "" : " (N)"}
+                </button>
+              ) : (
+                <div className="glass-panel rounded-full px-4 py-2 text-xs text-white/80">🎨 Spray can out. Walk up to a wall.</div>
+              )}
               <button
                 onClick={(e) => {
-                  let picked = false;
-                  try {
-                    picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
-                  } catch {
-                    /* private window */
-                  }
-                  if (picked) sprayRef.current?.();
-                  else setGraffitiOpen(true);
+                  setCanOut(false);
                   e.currentTarget.blur();
                 }}
-                className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-pink-400/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,61,127,0.45)] hover:bg-white/10"
-              >
-                🎨 Tag this wall{isTouch ? "" : " (N)"}
-              </button>
-              <button
-                onClick={(e) => {
-                  setGraffitiOpen(true);
-                  e.currentTarget.blur();
-                }}
-                aria-label="Change your tag"
+                aria-label="Put the spray can away"
+                title="Put the spray can away"
                 className="glass-panel rounded-full px-3 py-2.5 text-sm text-white hover:bg-white/10"
               >
-                ✏️
+                ✕
               </button>
             </div>
           )}
