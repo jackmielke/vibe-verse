@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-aurora-curtains",
+    date: "2026-11-29",
+    emoji: "🌌",
+    title: "A real aurora over Vibe City",
+    body: "The northern lights are now deep, layered curtains that fold and drift across the north sky, with a pink hem, green glow and violet tops. Fly over the city and the near curtains slide past the far ones, and the bay reflects the whole show.",
+    tag: "update",
+    route: "/city?sky=aurora",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-six-flag-saga",
     date: "2026-11-29",
     emoji: "🎬",

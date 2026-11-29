@@ -4057,8 +4057,16 @@ export default function City() {
     let baseFogNear = 90;
     let baseFogFar = 520;
     // Sunset and Aurora ride on top of plain day and plain night.
-    const citySky = createCitySky({ scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, moon, moonMat, skyUniforms, setOcean: (p) => ocean.setPalette(p) });
+    const citySky = createCitySky({
+      scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, moon, moonMat, skyUniforms,
+      setOcean: (p) => ocean.setPalette(p),
+      renderer,
+      setOceanAurora: (tex, a) => ocean.setAurora(tex, a),
+      quality: glitchGuard.tier.key,
+    });
     scene.add(citySky.group);
+    // The aurora's step count follows the frame budget.
+    const offSkyGuard = glitchGuard.onChange((tier) => citySky.setQuality(tier.key));
     const applyMode = (day: boolean) => {
       const sky = day ? "#7ec0ee" : "#05080d";
       (scene.background as THREE.Color).set(sky);
@@ -10353,6 +10361,7 @@ export default function City() {
       folk.dispose();
       folkRef.current = null;
       wetStreets.dispose();
+      offSkyGuard();
       citySky.dispose();
       landmarksRef.current = null;
       quests.dispose();

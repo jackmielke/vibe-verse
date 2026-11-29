@@ -38,6 +38,14 @@
  * block in sand.
  */
 import * as THREE from "three";
+import { AURORA_PANO_ELEV } from "./aurora";
+
+/** Bound to the aurora sampler whenever there is no aurora. */
+const BLACK_TEX = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+  t.needsUpdate = true;
+  return t;
+})();
 
 /** Half-width of the city plate. Must match GRID * (BLOCK + STREET) / 2. */
 export const CITY_HALF = 180;
@@ -459,6 +467,8 @@ export interface Ocean {
   /** Drive the animation. `fog` is copied in each frame so weather carries. */
   update(timeSec: number, fog: THREE.Fog | null): void;
   setPalette(p: OceanPalette): void;
+  /** Mirror the aurora's panorama in the water; null turns it off. */
+  setAurora(tex: THREE.Texture | null, amount: number): void;
   /** Sun lighting for the sand, so the beach reacts to day/night with the city. */
   setSandTint(color: THREE.ColorRepresentation): void;
   /**
@@ -773,6 +783,10 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
     uFogNear: { value: 170 },
     uFogFar: { value: 1100 },
     uDetail: { value: lowDetail ? 0.55 : 1 },
+    // The aurora's panorama, mirrored in the sea. Black and off until the
+    // Aurora sky hands one over (src/city/aurora.ts).
+    uAuroraTex: { value: BLACK_TEX as THREE.Texture },
+    uAuroraAmt: { value: 0 },
     // Shared objects, not copies: day/night and the weather system mutate
     // these in place and the sea follows without anyone wiring it up.
     uZenith: skyUniforms.uZenith,
@@ -855,6 +869,8 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       uniform float uFogNear;
       uniform float uFogFar;
       uniform float uDetail;
+      uniform sampler2D uAuroraTex;
+      uniform float uAuroraAmt;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying float vFold;
@@ -921,6 +937,19 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         vec3 R = reflect(-V, n);
         R.y = abs(R.y) * 0.62 + 0.14;
         vec3 refl = skyColor(R) * 0.94;
+        // The aurora, along the honest reflected ray rather than the lifted
+        // one above: it sits low over the horizon, which is exactly where a
+        // grazing reflection looks. The swell's normals smear it into the
+        // long vertical streaks a lit sky makes on moving water.
+        if (uAuroraAmt > 0.001) {
+          // Far out, a pixel averages many facets: lean the normal toward
+          // flat there, or the fine chop turns the mirror into moire.
+          vec3 nA = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(30.0, 420.0, vCamDist) * 0.85));
+          vec3 Ra = reflect(-V, nA);
+          float el = asin(clamp(abs(Ra.y), 0.0, 1.0)) / ${AURORA_PANO_ELEV.toFixed(4)};
+          vec2 auv = vec2(atan(Ra.z, Ra.x) * 0.15915494 + 0.5, min(el, 1.0));
+          refl += texture2D(uAuroraTex, auv).rgb * uAuroraAmt * (1.0 - smoothstep(0.8, 1.0, el));
+        }
         // Distance widens the effective normal distribution — a pixel a
         // kilometre out averages hundreds of wave facets — so the far sea
         // never reaches the mirror reflectance its mean normal implies. Only
@@ -1082,6 +1111,10 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       uniforms.uFoam.value.set(pal.foam);
       uniforms.uCityGlow.value.set(pal.cityGlow);
       uniforms.uSunStrength.value = pal.sunStrength;
+    },
+    setAurora(tex, amount) {
+      uniforms.uAuroraTex.value = tex ?? BLACK_TEX;
+      uniforms.uAuroraAmt.value = tex ? amount : 0;
     },
     setSandTint(color) {
       sandMat.color.set(color);
