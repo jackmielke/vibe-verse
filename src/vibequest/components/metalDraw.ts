@@ -241,26 +241,56 @@ export function drawMechArm(
   ctx.beginPath(); ctx.ellipse(8, 0, 13, 12, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const spread = (i - 1.5) * (0.32 - curl * 0.18);
-    const shake = Math.sin(t * 47 + i * 1.7) * tremor * 0.12;
-    const segs = [11 - Math.abs(i - 1.5) * 1.2, 8, 6];
-    let x = 16, y = (i - 1.5) * 5.5, ang = spread + shake;
-    for (let k = 0; k < 3; k++) {
-      const nx = x + Math.cos(ang) * segs[k], ny = y + Math.sin(ang) * segs[k];
-      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 7.5 - k * 1.2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-      ctx.strokeStyle = '#8d96a1'; ctx.lineWidth = 4.5 - k * 1.1;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-      x = nx; y = ny;
-      ang += curl * 0.85 + shake;
+  if (curl >= 0.6) {
+    // a clenched iron fist: four folded fingers, knuckles forward, the thumb
+    // locked across them. `curl` past 0.6 only squeezes it tighter.
+    const sq = (curl - 0.6) / 0.4;
+    const shakeY = Math.sin(t * 47) * tremor * 1.2;
+    ctx.save(); ctx.translate(0, shakeY);
+    plate(ctx, 6, -15, 22 - sq * 2, 30, 6, false);
+    for (let i = 0; i < 4; i++) {
+      const y = -11.5 + i * 7.6;
+      const kx = 27 - sq * 2 - Math.abs(i - 1.2) * 0.8;
+      // folded finger: a fat rounded segment curled back under the palm
+      ctx.fillStyle = steel(ctx, kx - 8, y - 4, kx + 6, y + 4, false);
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(kx, y, 7, 4.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // the knuckle stud
+      ctx.fillStyle = '#c8cfd6';
+      ctx.beginPath(); ctx.arc(kx + 3.5, y - 1, 1.5, 0, Math.PI * 2); ctx.fill();
+      // fingertip tucked back toward the palm
+      ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(kx - 6, y + 3.2); ctx.lineTo(kx - 1, y + 3.2); ctx.stroke();
     }
+    // thumb wrapped over the first two fingers
+    const tx0 = 8, ty0 = -14, tx1 = 22 - sq * 2, ty1 = -4 + sq * 1.5;
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 8.5;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.quadraticCurveTo(18, -17, tx1, ty1); ctx.stroke();
+    ctx.strokeStyle = '#8d96a1'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.quadraticCurveTo(18, -17, tx1, ty1); ctx.stroke();
+    ctx.restore();
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const spread = (i - 1.5) * (0.32 - curl * 0.26);
+      const shake = Math.sin(t * 47 + i * 1.7) * tremor * 0.12;
+      const segs = [11 - Math.abs(i - 1.5) * 1.2, 8, 6];
+      let x = 16, y = (i - 1.5) * 5.5, ang = spread + shake;
+      for (let k = 0; k < 3; k++) {
+        const nx = x + Math.cos(ang) * segs[k], ny = y + Math.sin(ang) * segs[k];
+        ctx.strokeStyle = OUTLINE; ctx.lineWidth = 7.5 - k * 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+        ctx.strokeStyle = '#8d96a1'; ctx.lineWidth = 4.5 - k * 1.1;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+        x = nx; y = ny;
+        ang += curl * 1.05 + shake;
+      }
+    }
+    const ta = -1.1 + curl * 1.5;
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(6, -9); ctx.lineTo(6 + Math.cos(ta) * 11, -9 + Math.sin(ta) * 11); ctx.stroke();
+    ctx.strokeStyle = '#8d96a1'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(6, -9); ctx.lineTo(6 + Math.cos(ta) * 11, -9 + Math.sin(ta) * 11); ctx.stroke();
   }
-  const ta = -1.1 + curl * 0.9;
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.moveTo(6, -9); ctx.lineTo(6 + Math.cos(ta) * 11, -9 + Math.sin(ta) * 11); ctx.stroke();
-  ctx.strokeStyle = '#8d96a1'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(6, -9); ctx.lineTo(6 + Math.cos(ta) * 11, -9 + Math.sin(ta) * 11); ctx.stroke();
   ctx.restore();
   return { ex, ey, fore };
 }
@@ -381,14 +411,6 @@ export function drawMetalMan(ctx: Ctx, P: MetalPose) {
   ctx.beginPath(); ctx.arc(61 + puff * 18, -212 - puff * 60, 8 + puff * 16, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // shoulder pauldron over the attack arm
-  ctx.save();
-  ctx.translate(SHOULDER.x, SHOULDER.y);
-  ctx.fillStyle = steel(ctx, -34, -30, 30, 24, false);
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(0, -6, 36, 28, -0.2, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); ctx.fill(); ctx.stroke();
-  rivet(ctx, -16, -18); rivet(ctx, 2, -24); rivet(ctx, 18, -18);
-  ctx.restore();
   // head on a short neck
   ctx.save();
   ctx.translate(-4, -190);
@@ -398,6 +420,22 @@ export function drawMetalMan(ctx: Ctx, P: MetalPose) {
   ctx.restore();
 
   ctx.translate(SHOULDER.x, SHOULDER.y);
+}
+
+/**
+ * The shoulder plate the attack arm hangs from, drawn after the arm so the
+ * top of the arm sits inside it. Call with the context at the shoulder.
+ */
+export function drawPauldron(ctx: Ctx) {
+  ctx.fillStyle = steel(ctx, -38, -34, 34, 30, false);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(0, -4, 38, 32, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // the rim where the arm goes in, a darker band round the bottom
+  ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(0, -4, 31, 25, -0.25, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, -4, 30, 24, -0.25, Math.PI * 1.15, Math.PI * 1.7); ctx.stroke();
+  rivet(ctx, -18, -20); rivet(ctx, 2, -28); rivet(ctx, 20, -18); rivet(ctx, -24, 4);
 }
 
 /** A bucket-shaped iron head with a jutting jaw and three burning gouges down the face. */

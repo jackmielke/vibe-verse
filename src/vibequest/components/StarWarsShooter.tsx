@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Character } from '@/vibequest/useCharacters';
 import { TouchGamepad, TouchState } from '@/vibequest/components/TouchGamepad';
 import {
-  drawMetalMan, drawMechArm, drawFireOrb, drawFireWave, drawFootKnight, drawHorseKnight, drawArrow, legDrop,
+  drawMetalMan, drawMechArm, drawPauldron, drawFireOrb, drawFireWave, drawFootKnight, drawHorseKnight, drawArrow, legDrop,
 } from '@/vibequest/components/metalDraw';
 
 interface StarWarsShooterProps {
@@ -840,17 +840,21 @@ export const StarWarsShooter = ({
           const back = v.recoil > 0.8 ? 0 : easeInOut(1 - v.recoil / 0.8);
           const sx2 = grip.x + (slam.x - grip.x) * k, sy2 = grip.y + (slam.y - grip.y) * k;
           hx = sx2 + (rest.x - sx2) * back; hy = sy2 + (rest.y - sy2) * back;
-          curl = 0.15 * back;
+          // the fist stays clenched through the slam and the recovery
+          curl = 0.85 + 0.15 * (1 - back);
         } else {
           const r = easeInOut(v.handRaise);
           hx = rest.x + (grip.x - rest.x) * r;
           hy = rest.y + (grip.y - rest.y) * r;
-          curl = 0.2 + clamp01((v.handRaise - 0.35) / 0.65) * 0.55;
+          // a clenched fist at rest, squeezing tighter round the fire as it charges
+          curl = 0.8 + clamp01((v.handRaise - 0.2) / 0.8) * 0.2;
         }
         const tremor = v.windup > 0 ? v.handRaise : 0;
         hx += Math.sin(t * 38) * tremor * 2;
         hy += Math.cos(t * 33) * tremor * 2;
         const arm = drawMechArm(ctx, hx, hy, L1, L2, curl, tremor, t);
+        // the shoulder plate goes on last, so the arm comes out of it
+        drawPauldron(ctx);
         // the palm's on-screen position, for the embers and the fireball
         ctx.translate(hx, hy);
         ctx.rotate(arm.fore);
