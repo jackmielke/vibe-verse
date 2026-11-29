@@ -35,32 +35,77 @@
 .vbl-pill:hover { background: rgba(14, 12, 30, 0.8); }
 .vbl-pill:focus-visible { outline: 2px solid #5ef2c2; outline-offset: 3px; }
 .vbl-ic { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
-/* The sparkle sits on a violet disc so it reads over any world, dark or
-   bright: a dark glass circle alone vanished over night scenes. */
+.vbl-ring { position: absolute; inset: 2px; width: 36px; height: 36px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.3s; }
+.vbl[data-s="build"] .vbl-ring { opacity: 1; }
+.vbl[data-s="build"] .vbl-arc { animation: vbl-spin 1.6s linear infinite; }
+.vbl[data-s="live"] .vbl-pill { border-color: rgba(94, 242, 194, 0.6); }
+.vbl-label { white-space: nowrap; padding: 0 16px 0 2px; }
+/* ---- Vibey's looks (looks.tsx). Each is a glyph on a disc; each moves its
+   own way while a build runs, and every one glows mint when it goes live. ---- */
 .vbl-ic::before {
   content: "";
   position: absolute;
   inset: 5px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #a99cff, #6d5cf6 70%);
-  box-shadow: 0 0 14px rgba(139, 123, 255, 0.75);
+  transition: box-shadow 0.4s, background 0.4s;
 }
-.vbl-spark { position: relative; color: #fff; }
-.vbl-spark { width: 17px; height: 17px; }
-.vbl-ring { position: absolute; inset: 2px; width: 36px; height: 36px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.3s; }
-.vbl[data-s="build"] .vbl-ring { opacity: 1; }
-.vbl[data-s="build"] .vbl-arc { animation: vbl-spin 1.6s linear infinite; }
-.vbl[data-s="live"] .vbl-pill { border-color: rgba(94, 242, 194, 0.6); }
-.vbl[data-s="live"] .vbl-ic::before { background: radial-gradient(circle at 35% 30%, #9ff7da, #2fcf9c 70%); box-shadow: 0 0 14px rgba(94, 242, 194, 0.75); }
-.vbl-label { white-space: nowrap; padding: 0 16px 0 2px; }
-/* A little life: the sparkle turns as you reach for it, and spins slowly
-   while a build runs; going live it pops. */
-.vbl-spark { transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.vbl:hover .vbl-spark { transform: rotate(90deg) scale(1.12); }
-.vbl[data-s="build"] .vbl-spark { animation: vbl-turn 3s linear infinite; }
+.vbl-glyph { position: relative; width: 24px; height: 24px; overflow: visible; transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.vbl:hover .vbl-glyph { transform: rotate(-8deg) scale(1.1); }
+.vbl[data-s="live"] .vbl-ic::before { box-shadow: 0 0 0 2px #5ef2c2, 0 0 16px rgba(94, 242, 194, 0.75) !important; }
 .vbl[data-s="live"] .vbl-ic { animation: vbl-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
-@keyframes vbl-turn { to { transform: rotate(360deg); } }
+.vbl-eye { transform-box: fill-box; transform-origin: center; animation: vbl-blink 4.5s infinite; }
+
+.vbl-ic[data-look="halo"]::before { background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18), 0 0 22px rgba(255, 255, 255, 0.7); }
+.vbl-ic[data-look="halo"] .vbl-glyph { width: 22px; height: 22px; }
+.vbl[data-s="build"] .vbl-ic[data-look="halo"]::before { animation: vbl-breathe 1.2s ease-in-out infinite; }
+.vbl[data-s="build"] .vbl-ic[data-look="halo"] .vbl-glyph { animation: vbl-turn 2.4s linear infinite; }
+
+.vbl-ic[data-look="star"]::before { background: #1d1a4a; box-shadow: 0 0 12px rgba(255, 216, 74, 0.35); }
+.vbl[data-s="build"] .vbl-ic[data-look="star"] .vbl-glyph { animation: vbl-bob 0.9s ease-in-out infinite; }
+.vbl[data-s="build"] .vbl-ic[data-look="star"] .vbl-eyes { animation: vbl-look 1.6s ease-in-out infinite; }
+
+.vbl-ic[data-look="wave"]::before { background: #111; border: 1px solid rgba(255, 255, 255, 0.25); }
+.vbl-wv { transform-box: fill-box; transform-origin: center; }
+.vbl[data-s="build"] .vbl-wv { animation: vbl-wv 0.7s ease-in-out infinite; }
+.vbl:hover .vbl-ic[data-look="wave"] .vbl-glyph { transform: scale(1.1); }
+
+.vbl-ic[data-look="terminal"]::before { background: #0b0b0b; border: 1px solid rgba(94, 242, 194, 0.5); border-radius: 9px; }
+.vbl-cur { animation: vbl-cursor 1.1s steps(2) infinite; }
+.vbl[data-s="build"] .vbl-cur { animation-duration: 0.45s; }
+
+.vbl-ic[data-look="bulb"]::before { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); }
+.vbl-glass { fill: rgba(255, 255, 255, 0.04); stroke: #f4f2ff; transition: fill 0.4s, stroke 0.4s; }
+.vbl-fil { stroke: #f4f2ff; transition: stroke 0.4s; }
+.vbl-rays { opacity: 0; transition: opacity 0.4s; }
+.vbl[data-s="build"] .vbl-glass { fill: rgba(255, 199, 94, 0.35); stroke: #ffd88a; animation: vbl-glow 1.4s ease-in-out infinite; }
+.vbl[data-s="build"] .vbl-fil { stroke: #fff3c4; }
+.vbl[data-s="build"] .vbl-rays { opacity: 1; animation: vbl-glow 1.4s ease-in-out infinite; }
+.vbl[data-s="live"] .vbl-glass { fill: rgba(94, 242, 194, 0.4); stroke: #9ff7da; }
+.vbl[data-s="live"] .vbl-rays { opacity: 1; }
+
+.vbl-ic[data-look="robot"]::before { background: radial-gradient(circle at 35% 30%, #a99cff, #5a49e6 75%); box-shadow: 0 0 14px rgba(139, 123, 255, 0.6); }
+.vbl-happy { opacity: 0; }
+.vbl[data-s="build"] .vbl-ic[data-look="robot"] .vbl-eyes { animation: vbl-look 2.4s ease-in-out infinite; }
+.vbl[data-s="build"] .vbl-ant { animation: vbl-ant 0.8s steps(2) infinite; }
+.vbl[data-s="live"] .vbl-ic[data-look="robot"] .vbl-eyes { opacity: 0; }
+.vbl[data-s="live"] .vbl-happy { opacity: 1; }
+.vbl:hover .vbl-ic[data-look="robot"] .vbl-glyph { animation: vbl-hop 0.5s ease; }
+
+/* The same faces, small, in the sidebar's look picker. */
+.vbl-mini { position: relative; width: 32px; height: 32px; display: grid; place-items: center; }
+.vbl-mini.vbl-ic::before { inset: 0; }
+
 @keyframes vbl-pop { 40% { transform: scale(1.25); } }
+@keyframes vbl-turn { to { transform: rotate(360deg); } }
+@keyframes vbl-breathe { 50% { transform: scale(1.12); } }
+@keyframes vbl-bob { 50% { transform: translateY(-2.5px); } }
+@keyframes vbl-look { 30% { transform: translateX(-1.6px); } 70% { transform: translateX(1.6px); } }
+@keyframes vbl-wv { 50% { transform: scaleY(0.35); } }
+@keyframes vbl-cursor { 50% { opacity: 0; } }
+@keyframes vbl-glow { 50% { opacity: 0.55; } }
+@keyframes vbl-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes vbl-ant { 50% { fill: #ffc75e; } }
+@keyframes vbl-hop { 40% { transform: translateY(-4px) rotate(-6deg); } }
 @keyframes vbl-in { from { opacity: 0; transform: scale(0.6); } }
 
 /* The sidebar glides in from the right and fades up; leaving, it slips back
@@ -91,5 +136,5 @@
 @media (prefers-reduced-motion: reduce) {
   .vbl-arc { animation: none !important; stroke-dashoffset: 40; }
   .vbl-pill { transition: none; }
-  .vbl, .vbl-spark, .vbl-ic, .vbp-in, .vbp-out, .vbm-in, .vbm-out { animation: none !important; }
+  .vbl, .vbl-glyph, .vbl-ic, .vbl-ic::before, .vbl-eye, .vbl-eyes, .vbl-wv, .vbl-cur, .vbl-glass, .vbl-rays, .vbl-ant, .vbp-in, .vbp-out, .vbm-in, .vbm-out { animation: none !important; }
 }

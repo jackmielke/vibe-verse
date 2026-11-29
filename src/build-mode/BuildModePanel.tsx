@@ -34,6 +34,7 @@ import {
   type BuildScope,
 } from "./api";
 import { dictationSupported, say, useDictation } from "./voice";
+import { LOOKS, LookGlyph, setLook, useLook } from "./looks";
 import WhatsNewList from "@/whatsnew/WhatsNewList";
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
@@ -132,6 +133,7 @@ export default function BuildModePanel({
   onClose: () => void;
 }) {
   const location = useLocation();
+  const look = useLook();
   /**
    * Leaving plays the exit (the sidebar glides out, the world widens back)
    * before the panel unmounts, so closing is as smooth as opening.
@@ -605,6 +607,28 @@ export default function BuildModePanel({
 
         {audience}
         <div className="flex items-center justify-between gap-2">{speed}</div>
+
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="text-white/50">Vibey looks like</span>
+          <div className="flex gap-1" role="radiogroup" aria-label="How Vibey looks">
+            {LOOKS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={look === l.id}
+                aria-label={l.name}
+                title={l.name}
+                onClick={() => setLook(l.id)}
+                className={`rounded-lg p-0.5 ${look === l.id ? "ring-2 ring-white/80" : "opacity-70 hover:opacity-100"}`}
+              >
+                <span className="vbl-ic vbl-mini" data-look={l.id}>
+                  <LookGlyph look={l.id} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
 
         {admin && (
         <div className="flex items-center justify-between gap-2 text-xs">

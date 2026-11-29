@@ -15,6 +15,7 @@ import { useLocation } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 
 import { LIVE_STATUSES, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
+import { LookGlyph, useLook, type Look } from "./looks";
 import "./launcher.css";
 
 const BuildModePanel = lazy(() => import("./BuildModePanel"));
@@ -45,19 +46,18 @@ const LABEL: Record<LauncherState, string> = {
 };
 
 /**
- * A sparkle in a glass circle. While a build runs a violet ring travels
- * round it; the pill slides open to say what is going on.
+ * Vibey's face in the corner, in whichever look this device picked. While a
+ * build runs an amber ring travels round it; the pill slides open to say
+ * what is going on.
  */
-function Sparkle() {
+function Face({ look }: { look: Look }) {
   return (
-    <span className="vbl-ic" aria-hidden>
+    <span className="vbl-ic" data-look={look} aria-hidden>
       <svg className="vbl-ring" viewBox="0 0 36 36">
         <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
-        <circle className="vbl-arc" cx="18" cy="18" r="17" fill="none" stroke="#8b7bff" strokeWidth="2" strokeLinecap="round" strokeDasharray="107" />
+        <circle className="vbl-arc" cx="18" cy="18" r="17" fill="none" stroke="#ffc75e" strokeWidth="2" strokeLinecap="round" strokeDasharray="107" />
       </svg>
-      <svg className="vbl-spark" viewBox="0 0 16 16">
-        <path d="M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z" fill="currentColor" />
-      </svg>
+      <LookGlyph look={look} />
     </span>
   );
 }
@@ -65,6 +65,7 @@ function Sparkle() {
 export default function BuildModeLauncher() {
   const { pathname } = useLocation();
   const { user } = useVibeIdentity();
+  const look = useLook();
   const scope = scopeForPath(pathname);
   const devForce =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has("buildmode");
@@ -153,7 +154,7 @@ export default function BuildModeLauncher() {
               title="Ask Vibey to change this world (Ctrl/Cmd+Shift+B)"
               aria-label={LABEL[state]}
             >
-              <Sparkle />
+              <Face look={look} />
               <span className="vbl-label">{LABEL[state]}</span>
             </button>
           </div>,

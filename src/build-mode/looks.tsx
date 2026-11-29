@@ -1,0 +1,140 @@
+/**
+ * The faces Ask Vibey can wear in the corner. Jack picked these six from the
+ * 35 in the design playground (Nov 29); each is an SVG on a disc drawn by
+ * launcher.css, which also gives each its own motion while a build runs and
+ * a mint glow when it goes live. The pick is per device.
+ */
+import { useEffect, useState } from "react";
+
+export const LOOKS = [
+  { id: "halo", name: "Halo" },
+  { id: "star", name: "Star buddy" },
+  { id: "wave", name: "Waveform" },
+  { id: "terminal", name: "Terminal" },
+  { id: "bulb", name: "Light bulb" },
+  { id: "robot", name: "Vibey robot" },
+] as const;
+export type Look = (typeof LOOKS)[number]["id"];
+
+const KEY = "vibe.buildMode.look";
+const EVENT = "vibe-build-look";
+
+function read(): Look {
+  try {
+    const v = localStorage.getItem(KEY);
+    if (LOOKS.some((l) => l.id === v)) return v as Look;
+  } catch {
+    /* private mode */
+  }
+  return "halo";
+}
+
+export function setLook(look: Look) {
+  try {
+    localStorage.setItem(KEY, look);
+  } catch {
+    /* a preference */
+  }
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: look }));
+}
+
+/** The current look, kept in step between the launcher and the panel. */
+export function useLook(): Look {
+  const [look, set] = useState<Look>(read);
+  useEffect(() => {
+    const on = () => set(read());
+    window.addEventListener(EVENT, on);
+    window.addEventListener("storage", on);
+    return () => {
+      window.removeEventListener(EVENT, on);
+      window.removeEventListener("storage", on);
+    };
+  }, []);
+  return look;
+}
+
+const SPARK = "M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.2-.4 4.5-1.8 5-5z";
+
+/** The glyph inside the disc, 24 units square. */
+export function LookGlyph({ look }: { look: Look }) {
+  switch (look) {
+    case "halo":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          <path transform="translate(4 4)" d={SPARK} fill="#6d5cf6" />
+        </svg>
+      );
+    case "star":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          <path
+            d="M12 3.8l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.7 5.4-.7z"
+            fill="#ffd84a"
+            stroke="#ffd84a"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+          <g className="vbl-eyes">
+            <circle className="vbl-eye" cx="10.2" cy="11.6" r="1.3" fill="#3a2a00" />
+            <circle className="vbl-eye" cx="13.8" cy="11.6" r="1.3" fill="#3a2a00" />
+          </g>
+          <path className="vbl-smile" d="M10.4 13.6q1.6 1.4 3.2 0" fill="none" stroke="#3a2a00" strokeWidth="1" strokeLinecap="round" />
+        </svg>
+      );
+    case "wave":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          {[
+            [6, 6],
+            [9.5, 10],
+            [13, 8],
+            [16.5, 4],
+          ].map(([x, h], i) => (
+            <rect
+              key={x}
+              className="vbl-wv"
+              style={{ animationDelay: `${i * -0.18}s` }}
+              x={x}
+              y={12 - h / 2}
+              width="2.2"
+              height={h}
+              rx="1.1"
+              fill="#fff"
+            />
+          ))}
+        </svg>
+      );
+    case "terminal":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          <path d="M6.5 8.5l3.5 3.5-3.5 3.5" stroke="#5ef2c2" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <rect className="vbl-cur" x="11.5" y="14.5" width="6" height="2" rx="1" fill="#5ef2c2" />
+        </svg>
+      );
+    case "bulb":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24" fill="none" strokeWidth="1.5" strokeLinecap="round">
+          <g className="vbl-rays" stroke="#ffd88a">
+            <path d="M12 1.2v1.6M4.4 4.4l1.1 1.1M19.6 4.4l-1.1 1.1M2 11h1.6M20.4 11H22" />
+          </g>
+          <path className="vbl-glass" d="M12 4.5a5.6 5.6 0 0 0-3.3 10.1c.6.5.9 1.1.9 1.8v.6h4.8v-.6c0-.7.3-1.3.9-1.8A5.6 5.6 0 0 0 12 4.5z" />
+          <path className="vbl-fil" d="M10.4 17V13l1.6-1.6 1.6 1.6V17" />
+          <path className="vbl-fil" d="M10 19.5h4M10.6 21.5h2.8" />
+        </svg>
+      );
+    case "robot":
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          <line x1="12" y1="2.5" x2="12" y2="5.5" stroke="#efeaff" strokeWidth="1.4" />
+          <circle className="vbl-ant" cx="12" cy="2.4" r="1.6" fill="#5ef2c2" />
+          <rect x="4" y="5.5" width="16" height="13.5" rx="5" fill="#efeaff" />
+          <rect x="6" y="8" width="12" height="8" rx="3.5" fill="#1b1840" />
+          <g className="vbl-eyes">
+            <rect className="vbl-eye" x="8.2" y="10" width="2.4" height="3.6" rx="1.2" fill="#7ef0d0" />
+            <rect className="vbl-eye" x="13.4" y="10" width="2.4" height="3.6" rx="1.2" fill="#7ef0d0" />
+          </g>
+          <path className="vbl-happy" d="M8 12.6q1.4-1.8 2.8 0M13.2 12.6q1.4-1.8 2.8 0" fill="none" stroke="#7ef0d0" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}
