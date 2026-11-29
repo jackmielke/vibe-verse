@@ -91,6 +91,12 @@ import {
 } from "@/city/ocean";
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
+import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
+import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
+import { buildGift, type Gift } from "@/city/gifts";
+import { createStamps, type StampId } from "@/city/stamps";
+import { StampBook } from "@/components/city/StampBook";
+import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
 import { createCarSink } from "@/city/carSink";
 import { createCrashFx } from "@/city/crashFx";
@@ -339,7 +345,8 @@ const NINJA_PORTAL_CITY = { x: -40, y: 0, z: -54 };
 
 // Movement feel — the canonical constants live in worldPhysics so
 // every world (City, Island Explorer, …) shares the exact same body.
-const ZIP_SPEED = 10; // zipline glide, m/s
+const ZIP_SPEED = 10; // zipline glide, m/s (start speed)
+const ZIP_MAX_SPEED = 22; // the cable gets faster the longer you hold on
 const THRUST = 50; // jetpack accel (net climb = THRUST - GRAVITY)
 
 // Talkable NPCs: the island icons plus the five Palace housemates.
@@ -1221,6 +1228,19 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
+  const [snowHud, setSnowHud] = useState<SnowHud | null>(null);
+  const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
+  const snowPlayRef = useRef<SnowPlay | null>(null);
+  const snowThrowRef = useRef<(() => void) | null>(null);
+  const giftRef = useRef<Gift | null>(null);
+  const openGiftRef = useRef<(() => void) | null>(null);
+  const [nearGift, setNearGift] = useState(false);
+  const [stampsOpen, setStampsOpen] = useState(false);
+  const [stampsGot, setStampsGot] = useState<StampId[]>([]);
+  const touchSnowRef = useRef(false);
+  /** A frosty flash on screen when a snowball gets you. */
+  const [splatAt, setSplatAt] = useState(0);
   // The arcade's live parts the page needs: the high score wall, the prize
   // counter, the ticket count, whether you are inside, and the camera dive.
   const [arcadeBoard, setArcadeBoard] = useState<ArcadeBoard | null>(null);
@@ -2163,6 +2183,34 @@ export default function City() {
     // outsides take snow.
     snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials]);
 
+    // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
+    // See src/city/snow/snowPlay.ts. Built before collision exists, so the
+    // ball's ground test reaches for it lazily.
+    const snowPlay = createSnowPlay({
+      scene,
+      boxes: district.boxes,
+      lowDetail: smallScreen,
+      mp: () => mpRef.current,
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      wander: [
+        { x: 0, z: 0, r: 11, y: 0 },
+        { x: ISLAND_X - 14, z: ISLAND_Z + 10, r: 12, y: ISLAND_TOP },
+      ],
+      onSplat: (_by, dir) => {
+        if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+        vel.x += dir.x * 3.2;
+        vel.z += dir.z * 3.2;
+        vel.y = Math.max(vel.y, 2.2);
+        onGround = false;
+        setSplatAt(performance.now());
+        soundsRef.current?.thud?.(0.35);
+      },
+      sound: (k) => {
+        if (k === "honk") soundsRef.current?.chime?.(2);
+      },
+    });
+    snowPlayRef.current = snowPlay;
+
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
     // plaza. Walk up → tune-in prompt → the retro deck opens (and the
@@ -2702,6 +2750,10 @@ export default function City() {
     // Christmas, and the Vibe Day Parade down the street past the town plaza.
     const christmas = buildChristmas({ island: new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), lowDetail: smallScreen });
     scene.add(christmas.group);
+    // A gift under the plaza tree, one a day. See src/city/gifts.ts.
+    const gift = buildGift({ x: -6.6, z: 6.6 });
+    scene.add(gift.group);
+    giftRef.current = gift;
     const paradeWorld = buildParade({ lowDetail: smallScreen });
     scene.add(paradeWorld.group);
     const paradeEar = new THREE.Vector3();
@@ -2712,6 +2764,7 @@ export default function City() {
       thanks.setOn(on);
       turkey.group.visible = on || activeMountRef.current === "turkey";
       christmas.setOn(h === "christmas");
+      gift.setOn(h === "christmas");
       const marching = paradeOn && h !== "off";
       paradeWorld.setTheme(h);
       paradeWorld.setOn(marching);
@@ -3513,6 +3566,8 @@ export default function City() {
       },
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
+      // Snowballs and Penguin Factions.
+      onPlay: (ev, from) => snowPlay.onPlay(ev, from),
     });
     mpRef.current = mp;
     // Tell multiplayer who we are so DMs can find us by user id.
@@ -4503,7 +4558,26 @@ export default function City() {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 8), metal);
       bar.rotation.z = Math.PI / 2;
       zipHandle.add(stem, bar);
+      // Trolley: a little pulley wheel clamped over the cable.
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 16), metal);
+      wheel.position.y = 0.95;
+      wheel.rotation.y = Math.PI / 2;
+      zipHandle.add(wheel);
     }
+    // Sparks thrown off the cable while you ride.
+    const ZS = 40;
+    const zsPos = new Float32Array(ZS * 3).fill(-9999);
+    const zsVel = new Float32Array(ZS * 3);
+    const zsLife = new Float32Array(ZS);
+    const zsGeo = new THREE.BufferGeometry();
+    zsGeo.setAttribute("position", new THREE.BufferAttribute(zsPos, 3));
+    const zsPts = new THREE.Points(
+      zsGeo,
+      new THREE.PointsMaterial({ color: "#ffd27a", size: 0.18, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    zsPts.frustumCulled = false;
+    scene.add(zsPts);
+    let zsNext = 0;
     zipHandle.position.y = 2.3;
     zipHandle.visible = false;
     player.add(zipHandle);
@@ -4558,6 +4632,10 @@ export default function City() {
           mayhemRef.current?.select(pick === gun ? null : pick);
           return;
         }
+      }
+      if (e.code === "KeyZ" && !e.repeat) {
+        snowThrowRef.current?.();
+        return;
       }
       if (e.code === "KeyE" && !e.repeat && atHideout) {
         badSummonRef.current?.();
@@ -5019,7 +5097,15 @@ export default function City() {
         say: (id: string, t: string) => folk.say(id, t),
         pigeons: () => birds.airborne(),
       };
-      (window as unknown as Record<string, unknown>).__cityBay = () => ({ bridge: bay.spots.bridge.toArray(), rock: bay.spots.rock.toArray() });
+      (window as unknown as Record<string, unknown>).__cityBay = () => ({
+        bridge: bay.spots.bridge.toArray(),
+        rock: bay.spots.rock.toArray(),
+        penguins: bay.spots.penguins.toArray(),
+        pier: bay.spots.pier.toArray(),
+        ferry: bay.ferry.info(player.position),
+        seekFerry: (i: number) => bay.ferry.seek(i),
+        ferryAt: () => bay.ferry.group.children[0].position.toArray(),
+      });
       (window as unknown as Record<string, unknown>).__cityDay = (on: boolean) => {
         setDayMode(on);
         // The ref too, not just the state. `dayModeRef` is updated by an effect
@@ -5187,7 +5273,13 @@ export default function City() {
           e.preventDefault();
           setGolfCardOpen(false);
         } else if (launchRef.current?.act(player.position)) e.preventDefault();
-        else if (questsRef.current?.act()) e.preventDefault();
+        else if (giftRef.current?.near(player.position)) {
+          e.preventDefault();
+          openGiftRef.current?.();
+        } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
+          e.preventDefault();
+          snowPlay.sled.begin();
+        } else if (questsRef.current?.act()) e.preventDefault();
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
       if (e.code === "KeyF" && !e.repeat) {
@@ -6146,6 +6238,7 @@ export default function City() {
     let lastTime = performance.now();
     let riding = false; // on the zipline
     let zipAngle = 0;
+    let zipSpeed = ZIP_SPEED;
     let swinging = false; // on the swing
     /** The bad guy whose roof you are on, by id. See `mayhem.ts`. */
     let ridingBad: number | null = null;
@@ -6240,6 +6333,7 @@ export default function City() {
         return;
       }
       zipAngle = Math.atan2(player.position.z - zip.z, player.position.x - zip.x);
+      zipSpeed = ZIP_SPEED;
       riding = true;
       onGround = false;
     };
@@ -6261,6 +6355,81 @@ export default function City() {
       soundsRef.current?.moo();
     };
 
+
+    // Z (or the touch button): a snowball where the camera is looking.
+    const snowDir = new THREE.Vector3();
+    snowThrowRef.current = () => {
+      if (!enteredRef.current) return;
+      camera.getWorldDirection(snowDir);
+      if (snowPlay.throw(player.position, snowDir)) {
+        // Face the throw, so it reads as yours.
+        if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
+      }
+    };
+    openGiftRef.current = () => {
+      const prize = gift.open();
+      if (!prize) return;
+      vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + prize.coins;
+      setVibeBalanceTick((k) => k + 1);
+      persistVibeBalanceRef.current?.();
+      soundsRef.current?.fanfare?.();
+      toast.success(`🎁 +${prize.coins} ✦`, { description: `${prize.line} Come back tomorrow for another.` });
+      setNearGift(false);
+    };
+    // Vibe World stamps: where you are, every quarter second.
+    const stamps = createStamps((s, n, total) => {
+      toast(`🗺️ New stamp: ${s.emoji} ${s.name}`, { description: `${n} of ${total} Vibe World stamps. Open Stamps to see them all.` });
+      soundsRef.current?.chime?.(6);
+      setStampsGot(stamps.got());
+    });
+    setStampsGot(stamps.got());
+    let sledWas = false;
+    const stampCheck = () => {
+      const p = player.position;
+      const hyp = (x: number, z: number) => Math.hypot(p.x - x, p.z - z);
+      if (Math.abs(p.x) < 14 && Math.abs(p.z) < 14 && p.y < 6) stamps.visit("plaza");
+      if (arcade.contains(p)) stamps.visit("arcade");
+      if (hideouts.contains(p)) stamps.visit(p.x > 0 ? "warehouse" : "police");
+      if (hyp(160, 80) < 30) stamps.visit("bowl");
+      if (p.x < -236 && p.x > -428 && Math.abs(p.z + 140) < 6 && p.y > 9) stamps.visit("bridge");
+      if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) stamps.visit("penguins");
+      if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) stamps.visit("rock");
+      if (bay.ferry.info(p).aboard) stamps.visit("ferry");
+      const sledding = snowPlay.sled.active();
+      if (sledWas && !sledding) stamps.visit("sled");
+      sledWas = sledding;
+      if (p.y > ISLAND_TOP - 3 && p.y < ISLAND_TOP + 40) {
+        if (hyp(ISLAND_X, ISLAND_Z) < 60) stamps.visit("island");
+        if (hyp(ISLAND_X + 100, ISLAND_Z) < 30) stamps.visit("links");
+        if (hyp(ISLAND_X + 22, ISLAND_Z + 106) < 30) stamps.visit("cape");
+      }
+      if (skiWorld.inZone(p.x, p.z)) stamps.visit("peak");
+      if (hyp(MOON_X, MOON_Z) < 60 && p.y > MOON_TOP - 30) stamps.visit("moon");
+      if (hyp(MARS_X, MARS_Z) < 70 && p.y > MARS_TOP - 30) stamps.visit("mars");
+      const ng = gift.near(p);
+      if (ng !== nearGiftNow) {
+        nearGiftNow = ng;
+        setNearGift(ng);
+      }
+    };
+    let nearGiftNow = false;
+    let lastSnowKey = "";
+    let lastFerryKey = "";
+    const snowTimer = window.setInterval(() => {
+      if (enteredRef.current) stampCheck();
+      const h = snowPlay.hud();
+      const key = JSON.stringify(h);
+      if (key !== lastSnowKey) {
+        lastSnowKey = key;
+        setSnowHud(h);
+      }
+      const f = bay.ferry.info(player.position);
+      const fk = f.at || f.aboard ? `${f.at}|${Math.ceil(f.eta)}|${f.aboard}|${f.heading}` : "";
+      if (fk !== lastFerryKey) {
+        lastFerryKey = fk;
+        setFerryUi(fk ? f : null);
+      }
+    }, 250);
 
     const hudTimer = window.setInterval(() => {
       setHud({
@@ -7254,7 +7423,21 @@ export default function City() {
       );
 
       const pos = player.position;
-      if (mountFlight && activeMountRef.current) {
+      // Standing on the Vibe Ferry's deck: the boat carries you.
+      if (onGround && drivingKartRef.current < 0) bay.ferry.carry(pos);
+      if (snowPlay.sled.active()) {
+        // The sled run owns your position from the tow rope to the bottom.
+        const r = snowPlay.sled.step(dt);
+        pos.set(r.x, r.y, r.z);
+        vel.set(r.vx, r.vy, r.vz);
+        modelYaw = r.yaw;
+        onGround = false;
+        peakY = pos.y;
+        if (r.done) {
+          const best = snowPlay.sled.best();
+          if (best !== null) toast(`🛷 Sled run: ${best.toFixed(1)} s`, { description: "Press E at the red sled to go again." });
+        }
+      } else if (mountFlight && activeMountRef.current) {
         const control={
           throttle:(keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)-(keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0)-tm.y,
           steer:(keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0)-(keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)+tm.x,
@@ -7309,14 +7492,29 @@ export default function City() {
         // The cable owns your position: glide the loop around the
         // island. Firing the jetpack (or the Let go button) releases
         // you with the cable's momentum.
-        zipAngle += (ZIP_SPEED / zip.radius) * dt;
+        zipSpeed = Math.min(ZIP_MAX_SPEED, zipSpeed + 1.6 * dt);
+        zipAngle += (zipSpeed / zip.radius) * dt;
         pos.set(
           zip.x + Math.cos(zipAngle) * zip.radius,
           zip.y - 2.2,
           zip.z + Math.sin(zipAngle) * zip.radius,
         );
-        vel.set(-Math.sin(zipAngle), 0, Math.cos(zipAngle)).multiplyScalar(ZIP_SPEED);
+        vel.set(-Math.sin(zipAngle), 0, Math.cos(zipAngle)).multiplyScalar(zipSpeed);
         onGround = false;
+        {
+          // Spit a spark or two off the wheel, faster the faster you go.
+          const n = Math.random() < zipSpeed / 14 ? 1 : 0;
+          for (let k = 0; k < n; k++) {
+            const i = zsNext++ % ZS;
+            zsPos[i * 3] = pos.x;
+            zsPos[i * 3 + 1] = pos.y + 2.2;
+            zsPos[i * 3 + 2] = pos.z;
+            zsVel[i * 3] = (Math.random() - 0.5) * 3 + Math.sin(zipAngle) * zipSpeed * 0.3;
+            zsVel[i * 3 + 1] = Math.random() * 2;
+            zsVel[i * 3 + 2] = (Math.random() - 0.5) * 3 - Math.cos(zipAngle) * zipSpeed * 0.3;
+            zsLife[i] = 0.6;
+          }
+        }
         if (thrusting) riding = false;
       } else if (drivingKartRef.current >= 0) {
         // ---- Driving a vibe kart (V1 arcade physics) ----------------
@@ -8197,6 +8395,7 @@ export default function City() {
       if (turkey.group.visible) turkey.update(dt, now);
       thanks.update(dt, now, camera);
       christmas.update(dt, now, camera);
+      gift.update(dt);
       paradeWorld.update(dt, Date.now(), camera);
       soundsRef.current?.band(paradeWorld.bandLevel(camera.getWorldPosition(paradeEar)));
       if (!activeMountRef.current && enteredRef.current && vel.y <= 0 && drivingKartRef.current < 0 && !riding && !swinging && ridingBad === null) {
@@ -8516,6 +8715,13 @@ export default function City() {
           neon.update(dt);
           birds.update(dt, player.position);
           bay.update(dt);
+          snowPlay.update(dt, {
+            me: player.position,
+            free: drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active(),
+            snowy: snowCover.depth() > 0.3,
+            name: localStorage.getItem("city.playerName") ?? "pilot",
+          });
+          if (touchSnowRef.current) snowThrowRef.current?.();
           folk.update(dt, player.position);
           {
             const n = folk.near();
@@ -9255,6 +9461,20 @@ export default function City() {
       // Easter-egg dressings: the zipline handle, the rainbow jetpack,
       // and plaza disco while "vibe" mode lasts.
       zipHandle.visible = riding;
+      {
+        let live = false;
+        for (let i = 0; i < ZS; i++) {
+          if (zsLife[i] <= 0) continue;
+          live = true;
+          zsLife[i] -= dt;
+          zsVel[i * 3 + 1] -= 9 * dt;
+          zsPos[i * 3] += zsVel[i * 3] * dt;
+          zsPos[i * 3 + 1] += zsVel[i * 3 + 1] * dt;
+          zsPos[i * 3 + 2] += zsVel[i * 3 + 2] * dt;
+          if (zsLife[i] <= 0) zsPos[i * 3 + 1] = -9999;
+        }
+        if (live) zsGeo.attributes.position.needsUpdate = true;
+      }
       if (rainbowOn) {
         const hue = (now * 0.0004) % 1;
         (particles.material as THREE.PointsMaterial).color.setHSL(hue, 0.9, 0.62);
@@ -9907,6 +10127,9 @@ export default function City() {
       musicRef.current = null;
       ro.disconnect();
       window.clearInterval(hudTimer);
+      window.clearInterval(snowTimer);
+      snowPlay.dispose();
+      snowPlayRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", onTypeEgg);
@@ -10767,6 +10990,19 @@ export default function City() {
             </button>
             <button
               onClick={(e) => {
+                setStampsOpen(true);
+                setHudMenuOpen(false);
+                if (document.pointerLockElement) document.exitPointerLock();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
+              title="Vibe World stamps: every place you have been"
+              data-testid="hud-stamps"
+            >
+              🗺️ Stamps {stampsGot.length}
+            </button>
+            <button
+              onClick={(e) => {
                 setDeskMore((v) => !v);
                 e.currentTarget.blur();
               }}
@@ -10777,6 +11013,7 @@ export default function City() {
             >
               {deskMore ? "✕ Less" : "⋯ More"}
             </button>
+            {stampsOpen && <StampBook got={stampsGot} onClose={() => setStampsOpen(false)} />}
             {whatsNewOpen && (
               <Suspense fallback={null}>
                 <WhatsNewSheet onClose={() => setWhatsNewOpen(false)} />
@@ -11790,6 +12027,41 @@ export default function City() {
         </button>
       )}
 
+      {/* Snowballs: the touch button, the frost when you are hit, and the line of news. */}
+      {entered && isTouch && snowHud?.canThrow && !snowHud.sledding && (
+        <button
+          onPointerDown={(e) => {
+            touchSnowRef.current = true;
+            snowThrowRef.current?.();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerUp={() => {
+            touchSnowRef.current = false;
+          }}
+          onPointerCancel={() => {
+            touchSnowRef.current = false;
+          }}
+          aria-label="Throw a snowball"
+          className="fixed bottom-[21rem] right-7 [@media(max-height:500px)]:bottom-[10rem] [@media(max-height:500px)]:right-[9.5rem] z-30 w-12 h-12 rounded-full bg-sky-100/90 text-xl shadow-[0_0_20px_rgba(186,230,253,0.6)] active:scale-90 transition-transform select-none touch-none"
+        >
+          ❄️
+        </button>
+      )}
+      {entered && splatAt > 0 && <SplatFrost key={splatAt} />}
+      {entered && snowHud && snowHud.msg && performance.now() - snowHud.msgAt < 4000 && (
+        <div key={snowHud.msgAt} className="fixed top-[calc(env(safe-area-inset-top)+7.5rem)] md:top-[11.5rem] left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full px-4 py-1.5 text-sm text-white pointer-events-none animate-in fade-in slide-in-from-top-2">
+          {snowHud.msg}
+        </div>
+      )}
+      {entered && snowHud?.onIsland && (
+        <PenguinFactionsPanel
+          hud={snowHud}
+          onJoin={(f) => snowPlayRef.current?.join(f)}
+          onLeave={() => snowPlayRef.current?.leave()}
+          onCommand={(t) => snowPlayRef.current?.command(t)}
+        />
+      )}
+
       {/* Rebel Defense battle HUD + FIRE button + hit vignette. */}
       {entered && rebelHud?.active && (
         <>
@@ -12053,6 +12325,42 @@ export default function City() {
             >
               ✨ Open Vibe Maker
             </button>
+          )}
+          {nearGift && (
+            <button
+              onClick={(e) => {
+                openGiftRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,200,60,0.6)] hover:bg-white/10"
+            >
+              🎁 Open today's gift{isTouch ? "" : " (E)"}
+            </button>
+          )}
+          {snowHud?.nearSled && !snowHud.sledding && (
+            <button
+              onClick={(e) => {
+                snowPlayRef.current?.sled.begin();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-sky-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(125,211,252,0.5)] hover:bg-white/10"
+            >
+              🛷 Ride the sled run{isTouch ? "" : " (E)"}
+            </button>
+          )}
+          {ferryUi && (
+            <div className="glass-panel rounded-full px-4 py-2 text-xs text-white border border-sky-300/50">
+              ⛴️ {ferryUi.aboard
+                ? `Vibe Ferry, heading for ${ferryUi.heading}`
+                : ferryUi.eta <= 0
+                  ? `Vibe Ferry is here. All aboard for ${ferryUi.next}!`
+                  : `Vibe Ferry to ${ferryUi.next} in ${Math.ceil(ferryUi.eta)} s`}
+            </div>
+          )}
+          {snowHud?.canThrow && !isTouch && !snowHud.sledding && (
+            <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
+              ❄️ Press <b>Z</b> to throw a snowball{snowHud.hits + snowHud.splats > 0 ? ` · ${snowHud.hits} hits, ${snowHud.splats} splats` : ""}
+            </div>
           )}
           {golfUi?.tee && !golfUi.playing && (
             <button

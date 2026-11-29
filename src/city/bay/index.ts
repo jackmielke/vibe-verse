@@ -1,10 +1,11 @@
 /**
- * The Vibe Gate Bridge and The Rock.
+ * The Vibe Gate Bridge, Penguin Point, The Rock and the Vibe Ferry.
  *
  * A suspension bridge in international orange runs west from the end of the
- * z = -140 street, over the bay, to a small rocky island with an old prison
- * on it: a cellhouse you can stand on, a lighthouse that sweeps the water at
- * night, a water tower and a little dock.
+ * z = -140 street, over the bay, to Penguin Point: a snowy island where the
+ * penguins keep their snow palaces (src/city/snow). The Rock, the old prison,
+ * stands on its own island out in the bay to the north (./prison.ts), and the
+ * Vibe Ferry (./ferry.ts) loops the city pier, The Rock and Penguin Point.
  *
  * Everything you stand on is ordinary collision (`WorldBox`), so the bridge
  * is walked, driven and jumped off like any street. The ramps up to the deck
@@ -16,7 +17,14 @@
  */
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
-import { beam, canvas, merge, signTexture, tex } from "../landmarks/common";
+import { beam, merge, signTexture } from "../landmarks/common";
+import { buildDock, buildIslet } from "./islet";
+import { buildPrison, PRISON_X, PRISON_Z } from "./prison";
+import { buildFerry, type Ferry } from "./ferry";
+
+export { PRISON_X, PRISON_Z };
+export const PENGUIN_TOP = 4.2;
+export const PENGUIN_R = 46;
 
 /** Street the bridge leaves from, and where it lands. */
 export const BRIDGE_Z = -140;
@@ -36,7 +44,8 @@ const TOWER_H = 62;
 export interface Bay {
   group: THREE.Group;
   /** Where "take me to the bridge" or "the rock" goes. */
-  spots: { bridge: THREE.Vector3; rock: THREE.Vector3 };
+  spots: { bridge: THREE.Vector3; rock: THREE.Vector3; penguins: THREE.Vector3; pier: THREE.Vector3 };
+  ferry: Ferry;
   setDay(day: boolean): void;
   update(dt: number): void;
   dispose(): void;
@@ -67,6 +76,15 @@ export function buildBay(opts: { boxes: WorldBox[]; lowDetail?: boolean }): Bay 
       // Each step runs from its own start all the way to the high end, so
       // they overlap and there is never a slot between two of them.
       boxes.push({ minX: Math.min(xa, xHigh), maxX: Math.max(xa, xHigh), minZ: zs, maxZ: ze, base: top - 1.2, height: top });
+    }
+  };
+  /** Thin steps along x at a 4 m wide strip centred on `z` (the ferry pier). */
+  const stepRampZ = (xHigh: number, xLow: number, z: number, yLow: number, yHigh: number) => {
+    const n = Math.max(2, Math.ceil((yHigh - yLow) / 0.15));
+    for (let i = 1; i <= n; i++) {
+      const top = yLow + ((yHigh - yLow) * i) / n;
+      const xa = xLow + ((xHigh - xLow) * (i - 1)) / n;
+      boxes.push({ minX: Math.min(xa, xHigh), maxX: Math.max(xa, xHigh), minZ: z - 2, maxZ: z + 2, base: top - 1.2, height: top });
     }
   };
   stepRamp(SHORE_X, 0.14, RAMP_END, DECK_Y);
@@ -225,7 +243,7 @@ export function buildBay(opts: { boxes: WorldBox[]; lowDetail?: boolean }): Bay 
 
   // A sign over the city-side approach.
   {
-    const t = keep(signTexture([{ text: "VIBE GATE BRIDGE", size: 92, color: "#ffe9c2" }, { text: "TO THE ROCK  ➜", size: 54, color: "#ffffff" }], "#7a1d17", 1024, 256, "#ffe9c2"));
+    const t = keep(signTexture([{ text: "VIBE GATE BRIDGE", size: 92, color: "#ffe9c2" }, { text: "TO PENGUIN POINT  ➜", size: 54, color: "#ffffff" }], "#7a1d17", 1024, 256, "#ffe9c2"));
     const m = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.15 }));
     const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(10, 2.5)), m);
     sign.position.set(SHORE_X - 4, 6.2, BRIDGE_Z);
@@ -241,160 +259,122 @@ export function buildBay(opts: { boxes: WorldBox[]; lowDetail?: boolean }): Bay 
     group.add(new THREE.Mesh(keep(posts), orange));
   }
 
-  // ---- The Rock -----------------------------------------------------------------
-  const rockMat = keep(new THREE.MeshStandardMaterial({ color: 0x7c7266, roughness: 1, flatShading: true }));
-  const grassMat = keep(new THREE.MeshStandardMaterial({ color: 0x5d7d4a, roughness: 1 }));
+  // ---- Penguin Point ----------------------------------------------------------------
+  // Where the bridge lands: a snowy island, home of the penguins and their
+  // three snow palaces (src/city/snow/factions.ts builds those). The old
+  // prison that used to stand here moved out into the bay (./prison.ts).
+  const rockMat = keep(new THREE.MeshStandardMaterial({ color: 0x8a8f99, roughness: 1, flatShading: true }));
+  const snowTop = keep(new THREE.MeshStandardMaterial({ color: 0xf3f7fc, roughness: 0.95 }));
+  snowTop.userData.noSnow = true;
+  buildIslet({ group, boxes, keep, x: ROCK_X, z: ROCK_Z, top: ROCK_TOP, r: ROCK_R, cliff: rockMat, cap: snowTop });
   {
-    // A lumpy cliff from the seabed to the plateau.
-    const g = new THREE.CylinderGeometry(ROCK_R, ROCK_R + 14, 30, 28, 4);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const a = Math.atan2(z, x);
-      const n = Math.sin(a * 5) * 2.2 + Math.sin(a * 11 + 1.3) * 1.2 + Math.sin(y * 0.4 + a * 3) * 1.1;
-      const k = 1 + (y < 14 ? n / ROCK_R : 0);
-      pos.setXYZ(i, x * k, y, z * k);
+    // Drifts round the rim, ice spires and a couple of igloos in the gaps
+    // between the palaces, so the island reads as snow from the bridge.
+    const ice = keep(new THREE.MeshStandardMaterial({ color: 0xb9e3ff, roughness: 0.25, metalness: 0.05, emissive: 0x2a6f9a, emissiveIntensity: 0.18, flatShading: true }));
+    ice.userData.noSnow = true;
+    const drift: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + Math.sin(i * 3.1) * 0.08;
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.22) continue; // the bridge landing
+      if (Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) < 0.12) continue; // north dock
+      const r = ROCK_R - 2.2;
+      const g = new THREE.SphereGeometry(2.2 + (i % 3) * 0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      g.scale(1.6, 0.55, 1);
+      g.rotateY(-a);
+      g.translate(ROCK_X + Math.cos(a) * r, ROCK_TOP, ROCK_Z + Math.sin(a) * r);
+      drift.push(g);
     }
-    g.computeVertexNormals();
-    g.translate(ROCK_X, ROCK_TOP - 15, ROCK_Z);
-    const cliff = new THREE.Mesh(keep(g), rockMat);
-    cliff.receiveShadow = true;
-    group.add(cliff);
-    const top = new THREE.Mesh(keep(new THREE.CircleGeometry(ROCK_R - 0.5, 40).rotateX(-Math.PI / 2).translate(ROCK_X, ROCK_TOP + 0.02, ROCK_Z)), grassMat);
-    top.receiveShadow = true;
-    group.add(top);
-    // Walkable plateau, as strips so the round edge holds.
-    const strips = 14;
-    const step = (2 * ROCK_R) / strips;
-    for (let i = 0; i < strips; i++) {
-      const z0 = -ROCK_R + i * step;
-      const zm = z0 <= 0 && z0 + step >= 0 ? 0 : Math.min(Math.abs(z0), Math.abs(z0 + step));
-      const half = Math.sqrt(Math.max(0, ROCK_R * ROCK_R - zm * zm)) - 1;
-      boxes.push({ minX: ROCK_X - half, maxX: ROCK_X + half, minZ: ROCK_Z + z0, maxZ: ROCK_Z + z0 + step, base: ROCK_TOP - 3, height: ROCK_TOP });
-    }
-  }
-
-  // The cellhouse: long, white, rows of barred windows, walkable roof.
-  const cellX = ROCK_X - 6;
-  const cellZ = ROCK_Z - 8;
-  const cellW = 44;
-  const cellD = 14;
-  const cellH = 11;
-  {
-    const { c, x } = canvas(512, 128);
-    x.fillStyle = "#e9e4d8";
-    x.fillRect(0, 0, 512, 128);
-    for (let i = 0; i < 16; i++) {
-      for (const row of [20, 72]) {
-        x.fillStyle = "#2a2d33";
-        x.fillRect(10 + i * 32, row, 18, 34);
-        x.fillStyle = "#9aa0a6";
-        for (let b = 0; b < 4; b++) x.fillRect(12 + i * 32 + b * 5, row, 1.5, 34);
-      }
-    }
-    const wallTex = keep(tex(c));
-    wallTex.repeat.set(1, 1);
-    const wallMat = keep(new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 }));
-    const roofMat = keep(new THREE.MeshStandardMaterial({ color: 0x8e8a82, roughness: 0.95 }));
-    const body = new THREE.Mesh(keep(new THREE.BoxGeometry(cellW, cellH, cellD)), [wallMat, wallMat, roofMat, roofMat, wallMat, wallMat]);
-    body.position.set(cellX, ROCK_TOP + cellH / 2, cellZ);
-    body.castShadow = body.receiveShadow = true;
-    group.add(body);
-    boxes.push({ minX: cellX - cellW / 2, maxX: cellX + cellW / 2, minZ: cellZ - cellD / 2, maxZ: cellZ + cellD / 2, base: ROCK_TOP, height: ROCK_TOP + cellH });
-    // A sign on the side facing the bridge.
-    const st = keep(signTexture([{ text: "THE ROCK", size: 120, color: "#2a2d33" }, { text: "VIBE CITY PENITENTIARY", size: 46, color: "#5a1e18" }], "#efe9da", 1024, 256));
-    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(14, 3.5)), keep(new THREE.MeshStandardMaterial({ map: st, roughness: 0.8 })));
-    sign.position.set(cellX + cellW / 2 + 0.06, ROCK_TOP + cellH - 2.6, cellZ);
+    const igloo = (x: number, z: number, face: number) => {
+      const d = new THREE.SphereGeometry(2.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      d.translate(x, ROCK_TOP, z);
+      drift.push(d);
+      const t = new THREE.CylinderGeometry(0.9, 0.9, 1.8, 10, 1, false, 0, Math.PI);
+      t.rotateZ(Math.PI / 2);
+      t.rotateY(face);
+      t.translate(x + Math.sin(face) * 2.2, ROCK_TOP + 0, z + Math.cos(face) * 2.2);
+      drift.push(t);
+      boxes.push({ minX: x - 1.8, maxX: x + 1.8, minZ: z - 1.8, maxZ: z + 1.8, base: ROCK_TOP, height: ROCK_TOP + 2 });
+    };
+    igloo(ROCK_X - 22, ROCK_Z - 34, 0.6);
+    igloo(ROCK_X - 38, ROCK_Z - 16, 1.2);
+    const dm = new THREE.Mesh(keep(merge(drift)), snowTop);
+    dm.receiveShadow = true;
+    dm.castShadow = !opts.lowDetail;
+    group.add(dm);
+    const spires: THREE.BufferGeometry[] = [];
+    const spire = (x: number, z: number, h: number, tilt: number) => {
+      const g = new THREE.ConeGeometry(0.7 + h * 0.06, h, 5);
+      g.rotateZ(tilt);
+      g.translate(x, ROCK_TOP + h / 2 - 0.3, z);
+      spires.push(g);
+    };
+    for (const [dx, dz, h, t] of [[-38, 14, 6, 0.1], [-36, 18, 3.5, -0.2], [-35, 10, 4, 0.25], [34, -24, 5, -0.12], [37, -20, 3, 0.3], [-8, 40, 4.5, 0.15], [-4, 42, 2.8, -0.3]] as const) spire(ROCK_X + dx, ROCK_Z + dz, h, t);
+    const sm = new THREE.Mesh(keep(merge(spires)), ice);
+    sm.castShadow = !opts.lowDetail;
+    group.add(sm);
+    // A sign at the landing.
+    const st = keep(signTexture([{ text: "PENGUIN POINT", size: 104, color: "#16324f" }, { text: "PENGUIN FACTIONS  ·  SLED RUN", size: 44, color: "#2b6fa8" }], "#eef6ff", 1024, 256, "#16324f"));
+    const sgm = keep(new THREE.MeshStandardMaterial({ map: st, roughness: 0.7, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.12 }));
+    sgm.userData.noSnow = true;
+    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(9, 2.25)), sgm);
+    const sx = ROCK_X + ROCK_R - 5;
+    sign.position.set(sx, ROCK_TOP + 4.2, ROCK_Z + DECK_W / 2 + 2.2);
     sign.rotation.y = Math.PI / 2;
     group.add(sign);
-    // Steps up to the roof at the east end, for the view.
-    for (let i = 0; i < 16; i++) {
-      const top = ROCK_TOP + ((i + 1) * cellH) / 16;
-      const x1 = cellX + cellW / 2 + 1 + (16 - i) * 0.9;
-      const g = new THREE.BoxGeometry(0.9, 0.25, 2.4);
-      g.translate(x1 - 0.45, top - 0.125, cellZ + cellD / 2 + 1.4);
-      const m = new THREE.Mesh(keep(g), concrete);
-      group.add(m);
-      boxes.push({ minX: x1 - 0.9, maxX: x1, minZ: cellZ + cellD / 2 + 0.2, maxZ: cellZ + cellD / 2 + 2.6, base: top - 0.3, height: top });
-    }
-    // A walkway from the top step back onto the roof.
-    boxes.push({ minX: cellX + cellW / 2 - 2, maxX: cellX + cellW / 2 + 1.9, minZ: cellZ + cellD / 2 - 0.5, maxZ: cellZ + cellD / 2 + 2.6, base: ROCK_TOP + cellH - 0.4, height: ROCK_TOP + cellH });
+    const back = new THREE.Mesh(sign.geometry, sgm);
+    back.position.set(sx - 0.05, ROCK_TOP + 4.2, ROCK_Z + DECK_W / 2 + 2.2);
+    back.rotation.y = -Math.PI / 2;
+    group.add(back);
+    const post = new THREE.BoxGeometry(0.25, 5.4, 0.25);
+    group.add(new THREE.Mesh(keep(merge([post.clone().translate(sx, ROCK_TOP + 2.7, ROCK_Z + DECK_W / 2 + 2.2 - 4.3), post.clone().translate(sx, ROCK_TOP + 2.7, ROCK_Z + DECK_W / 2 + 2.2 + 4.3)])), concrete));
+    post.dispose();
   }
+  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x8a6b4c, roughness: 0.95 }));
+  const penguinDock = buildDock({ group, boxes, keep, x: ROCK_X + 6, z: ROCK_Z, top: ROCK_TOP, r: ROCK_R, side: -1, wood, stone: concrete });
 
-  // The water tower.
-  {
-    const tx = ROCK_X + 24;
-    const tz = ROCK_Z + 18;
-    const legs: THREE.BufferGeometry[] = [];
-    for (const [dx, dz] of [[-2.5, -2.5], [2.5, -2.5], [2.5, 2.5], [-2.5, 2.5]]) {
-      legs.push(beam(V(tx + dx * 1.2, ROCK_TOP, tz + dz * 1.2), V(tx + dx, ROCK_TOP + 14, tz + dz), 0.22));
-    }
-    legs.push(new THREE.CylinderGeometry(3.6, 3.6, 5.5, 16).translate(tx, ROCK_TOP + 16.7, tz));
-    legs.push(new THREE.ConeGeometry(3.9, 1.8, 16).translate(tx, ROCK_TOP + 20.3, tz));
-    const m = new THREE.Mesh(keep(merge(legs)), keep(new THREE.MeshStandardMaterial({ color: 0xb9b2a2, roughness: 0.8 })));
-    m.castShadow = true;
-    group.add(m);
-    boxes.push({ minX: tx - 3.6, maxX: tx + 3.6, minZ: tz - 3.6, maxZ: tz + 3.6, base: ROCK_TOP + 14, height: ROCK_TOP + 19.5 });
-  }
+  // ---- The Rock, out on its own --------------------------------------------------------
+  const prison = buildPrison({ group, boxes, keep, concrete, wood });
 
-  // The lighthouse, and its beam.
-  const lhX = ROCK_X - 22;
-  const lhZ = ROCK_Z + 16;
-  const lhTop = ROCK_TOP + 24;
-  const beamGroup = new THREE.Group();
-  const lensMat = keep(new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffe9a8, emissiveIntensity: 0.3 }));
-  const beamMat = keep(new THREE.MeshBasicMaterial({ color: 0xfff1c0, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+  // ---- City pier and the Vibe Ferry ------------------------------------------------------
+  const PIER_Z = BRIDGE_Z - 36;
+  const PIER_X0 = SHORE_X - 14;
+  const PIER_X1 = SHORE_X - 62;
   {
-    const white = keep(new THREE.MeshStandardMaterial({ color: 0xf1efe8, roughness: 0.7 }));
-    const tower = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.7, 2.6, 22, 12).translate(lhX, ROCK_TOP + 11, lhZ)), white);
-    tower.castShadow = true;
-    group.add(tower);
-    const lens = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.4, 1.4, 2.2, 12).translate(lhX, lhTop, lhZ)), lensMat);
-    group.add(lens);
-    const cap = new THREE.Mesh(keep(new THREE.ConeGeometry(2, 1.8, 12).translate(lhX, lhTop + 2, lhZ)), keep(new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.6 })));
-    group.add(cap);
-    boxes.push({ minX: lhX - 2, maxX: lhX + 2, minZ: lhZ - 2, maxZ: lhZ + 2, base: ROCK_TOP, height: ROCK_TOP + 22 });
-    // Two opposed cones of light, 160 m long.
-    const cone = new THREE.ConeGeometry(14, 160, 20, 1, true);
-    // Bright at the lamp, gone by the far end: additive, so black is clear.
-    {
-      const uv = cone.attributes.uv as THREE.BufferAttribute;
-      const col = new Float32Array(uv.count * 3);
-      for (let i = 0; i < uv.count; i++) col.fill(Math.pow(uv.getY(i), 2.2), i * 3, i * 3 + 3);
-      cone.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    }
-    cone.translate(0, -80, 0);
-    cone.rotateZ(Math.PI / 2);
-    const a = new THREE.Mesh(keep(cone), beamMat);
-    const b = new THREE.Mesh(cone, beamMat);
-    b.rotation.y = Math.PI;
-    beamGroup.add(a, b);
-    beamGroup.position.set(lhX, lhTop, lhZ);
-    beamGroup.visible = false;
-    group.add(beamGroup);
+    const g = new THREE.BoxGeometry(PIER_X0 - PIER_X1, 0.4, 4);
+    g.translate((PIER_X0 + PIER_X1) / 2, 1.3, PIER_Z);
+    const piles: THREE.BufferGeometry[] = [g];
+    for (let x = PIER_X1 + 1; x < PIER_X0; x += 4) for (const s of [-1, 1]) piles.push(new THREE.CylinderGeometry(0.18, 0.18, 3, 6).translate(x, -0.2, PIER_Z + s * 1.8));
+    // A ticket booth and a sign at the shore end.
+    piles.push(new THREE.BoxGeometry(2.2, 2.6, 2.2).translate(PIER_X0 - 2, 2.8, PIER_Z - 2.9));
+    const pm = new THREE.Mesh(keep(merge(piles)), wood);
+    pm.castShadow = !opts.lowDetail;
+    group.add(pm);
+    boxes.push({ minX: PIER_X1, maxX: PIER_X0, minZ: PIER_Z - 2, maxZ: PIER_Z + 2, base: 0.9, height: 1.5 });
+    // From the sand up onto the pier: a short run of thin steps.
+    stepRampZ(PIER_X0, PIER_X0 + 14, PIER_Z, 0.5, 1.5);
+    const st = keep(signTexture([{ text: "VIBE FERRY", size: 100, color: "#ffffff" }, { text: "THE ROCK  ·  PENGUIN POINT", size: 44, color: "#d7ecff" }], "#1f6fb5", 1024, 256, "#ffffff"));
+    const sm = keep(new THREE.MeshStandardMaterial({ map: st, roughness: 0.6, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.15 }));
+    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(6, 1.5)), sm);
+    sign.position.set(PIER_X0 + 1, 4.6, PIER_Z);
+    sign.rotation.y = Math.PI / 2;
+    const back = new THREE.Mesh(sign.geometry, sm);
+    back.position.set(PIER_X0 + 0.95, 4.6, PIER_Z);
+    back.rotation.y = -Math.PI / 2;
+    group.add(sign, back);
+    const post = new THREE.BoxGeometry(0.2, 4.4, 0.2);
+    group.add(new THREE.Mesh(keep(merge([post.clone().translate(PIER_X0 + 1, 2.2, PIER_Z - 2.9), post.clone().translate(PIER_X0 + 1, 2.2, PIER_Z + 2.9)])), orange));
+    post.dispose();
   }
-
-  // A small dock on the south side.
-  {
-    const dx = ROCK_X + 6;
-    const dz = ROCK_Z + ROCK_R + 4;
-    const g = new THREE.BoxGeometry(6, 0.4, 14);
-    g.translate(dx, 1.3, dz);
-    group.add(new THREE.Mesh(keep(g), keep(new THREE.MeshStandardMaterial({ color: 0x8a6b4c, roughness: 0.95 }))));
-    boxes.push({ minX: dx - 3, maxX: dx + 3, minZ: dz - 7, maxZ: dz + 7, base: 0.9, height: 1.5 });
-    // Steps from the dock up the cliff path.
-    for (let i = 0; i < 18; i++) {
-      const top = 1.5 + ((ROCK_TOP - 1.5) * (i + 1)) / 18;
-      const z1 = dz - 7 - i * 0.25;
-      boxes.push({ minX: dx - 1.5, maxX: dx + 1.5, minZ: ROCK_Z + ROCK_R - 6, maxZ: z1, base: top - 1, height: top });
-    }
-    const path = new THREE.BoxGeometry(3, 0.4, 7);
-    path.rotateX(Math.atan2(ROCK_TOP - 1.5, 7));
-    path.translate(dx, (ROCK_TOP + 1.5) / 2, ROCK_Z + ROCK_R - 2.5);
-    group.add(new THREE.Mesh(keep(path), concrete));
-  }
+  const ferry = buildFerry({
+    boxes,
+    keep,
+    stops: [
+      { name: "Vibe City pier", end: new THREE.Vector3(PIER_X1, 1.5, PIER_Z), out: new THREE.Vector3(-1, 0, 0) },
+      { name: "The Rock", end: prison.dock.end, out: prison.dock.out },
+      { name: "Penguin Point", end: penguinDock.end, out: penguinDock.out },
+    ],
+  });
+  group.add(ferry.group);
 
   let day = true;
   let t = 0;
@@ -402,18 +382,21 @@ export function buildBay(opts: { boxes: WorldBox[]; lowDetail?: boolean }): Bay 
     group,
     spots: {
       bridge: new THREE.Vector3((TOWER_E + TOWER_W) / 2, DECK_Y + 0.2, BRIDGE_Z),
-      rock: new THREE.Vector3(ROCK_X + 20, ROCK_TOP + 0.2, ROCK_Z),
+      rock: prison.spot,
+      penguins: new THREE.Vector3(ROCK_X + 30, ROCK_TOP + 0.2, ROCK_Z),
+      pier: new THREE.Vector3(PIER_X0 - 6, 1.7, PIER_Z),
     },
+    ferry,
     setDay(d) {
       day = d;
       lampMat.emissiveIntensity = d ? 0 : 2.2;
-      lensMat.emissiveIntensity = d ? 0.3 : 3;
-      beamGroup.visible = !d;
-      beamMat.opacity = d ? 0 : 0.35;
+      prison.setDay(d);
+      ferry.setDay(d);
     },
     update(dt) {
       t += dt;
-      if (!day) beamGroup.rotation.y = t * 0.6;
+      prison.update(dt, t);
+      ferry.update(dt);
     },
     dispose() {
       trash.forEach((x) => x.dispose());

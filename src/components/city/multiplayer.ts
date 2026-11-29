@@ -109,6 +109,12 @@ export interface RebelEvent {
   killId?: number;
 }
 
+/** A game message for snow play. `k` picks the kind; the rest is per kind. */
+export interface PlayEvent {
+  k: string;
+  [key: string]: unknown;
+}
+
 export interface Multiplayer {
   update(dt: number, me: PlayerState): void;
   peerStates(): Array<{ name: string; char: string; design: string | null; mount: MountKind | null; x: number; y: number; z: number; }>;
@@ -119,6 +125,12 @@ export interface Multiplayer {
   sendTimeMode(day: boolean): void;
   sendEmote(emote: EmoteName): void;
   sendRebel(ev: RebelEvent): void;
+  /** Snowball fights and Penguin Factions: a small game message to the room. */
+  sendPlay(ev: PlayEvent): void;
+  /** This client's id on the wire (what `onPlay` reports as `from`). */
+  readonly selfId: string;
+  /** Visit every spawned ghost with its session id and label. */
+  forEachPeer(cb: (id: string, label: string, x: number, y: number, z: number) => void): void;
   /** Visit every remote ghost position. Used for soft player–player collision. */
   forEachOccupant(cb: (x: number, y: number, z: number) => void): void;
   /** Locally shove remote ghosts so bumping other players feels playful. */
@@ -427,8 +439,9 @@ export function createMultiplayer(opts: {
   onEmote?: (emote: EmoteName, fromPeer: boolean) => void;
   onBump?: (x: number, y: number, z: number, dirX: number, dirZ: number, speed: number) => void;
   onRebel?: (ev: RebelEvent) => void;
+  onPlay?: (ev: PlayEvent, from: string) => void;
 }): Multiplayer {
-  const { scene, characterUrl, onChat, onPeers, onTimeMode, onEmote, onBump, onRebel } = opts;
+  const { scene, characterUrl, onChat, onPeers, onTimeMode, onEmote, onBump, onRebel, onPlay } = opts;
   let myName = opts.name;
   let myUserId: string | null = null;
   const sessionId = `p-${Math.random().toString(36).slice(2, 10)}`;
@@ -665,6 +678,7 @@ export function createMultiplayer(opts: {
       if (data.event === "pos") receivePosition(data.payload);
       if (data.event === "sky-tag") receiveTag(data.payload);
       if (data.event === "leave") removeGhost(data.id);
+      if (data.event === "play" && data.payload?.id && data.payload.id !== sessionId) onPlay?.(data.payload.ev, data.payload.id);
       onPeers(ghosts.size + 1, true);
     };
   }
@@ -753,6 +767,11 @@ export function createMultiplayer(opts: {
         const p = payload as { id: string; x: number; y: number; z: number; dirX: number; dirZ: number; speed: number };
         if (!p || p.id === sessionId || keyBlocked(p.id)) return;
         onBump?.(p.x, p.y, p.z, p.dirX, p.dirZ, p.speed);
+      })
+      .on("broadcast", { event: "play" }, ({ payload }) => {
+        const p = payload as { id: string; ev: PlayEvent };
+        if (!p || !p.ev || p.id === sessionId || keyBlocked(p.id)) return;
+        onPlay?.(p.ev, p.id);
       })
       .on("broadcast", { event: "rebel" }, ({ payload }) => {
         const p = payload as RebelEvent & { id: string };
@@ -1071,6 +1090,19 @@ export function createMultiplayer(opts: {
           event: "rebel",
           payload: { ...ev, id: sessionId },
         });
+      }
+    },
+    sendPlay(ev) {
+      const payload = { id: sessionId, ev };
+      if (local) local.postMessage({ event: "play", payload });
+      else if (online && channel) void channel.send({ type: "broadcast", event: "play", payload });
+    },
+    selfId: sessionId,
+    forEachPeer(cb) {
+      for (const [id, g] of ghosts) {
+        const p = g.group.position;
+        if (p.y < -100) continue;
+        cb(id, g.label, p.x, p.y, p.z);
       }
     },
     forEachOccupant(cb) {
