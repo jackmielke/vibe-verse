@@ -63,6 +63,13 @@ const VIEWS = {
   island: [IX, IY + 0.4, IZ, [60, 0.9, 0.2]],
   golf: [IX + 100, IY + 0.4, IZ, [55, 1.0, 0.5]],
   cape: [IX + 22, IY + 0.4, IZ + 90, [70, 0.8, 0]],
+  // The bay: Penguin Point (bridge landing), its palaces and sled run, The
+  // Rock on its own island, and the ferry pier.
+  penguins: [-492, 4.4, -134, [95, 1.0, 0.4]],
+  palace: [-492 - 14, 4.4, -134, [26, 0.45, -1.6]],
+  sled: [-509, 4.4, -100, [30, 0.5, 0.6]],
+  rock: [-340, 4.4, -300, [80, 0.75, 0.7]],
+  pier: [-214, 1.7, -176, [40, 0.6, 0.9]],
 };
 const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
 for (const [name, [x, y, z, cam]] of Object.entries(VIEWS)) {

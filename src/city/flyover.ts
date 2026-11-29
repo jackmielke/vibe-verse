@@ -75,7 +75,7 @@ const GLIDE_LABELS = [
   "The Empire State",
   "The bay",
   "Vibe Gate Bridge",
-  "The Rock",
+  "Penguin Point",
   "The marina",
 ];
 function glide(t: number): FlyoverShot {
