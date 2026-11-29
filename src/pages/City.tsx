@@ -92,6 +92,10 @@ import {
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
+import { createPenguinWar, type PenguinWar } from "@/city/snow/penguinWar";
+import { FACTIONS } from "@/city/snow/factions";
+import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
+import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
 import { buildGift, type Gift } from "@/city/gifts";
 import { createStamps, type StampId } from "@/city/stamps";
@@ -1285,6 +1289,14 @@ export default function City() {
   const giftRef = useRef<Gift | null>(null);
   const openGiftRef = useRef<(() => void) | null>(null);
   const [nearGift, setNearGift] = useState(false);
+  /** Mini shops (src/city/shops.ts) and the Penguin War they sell eggs for. */
+  const shopsRef = useRef<MiniShops | null>(null);
+  const warRef = useRef<PenguinWar | null>(null);
+  const [nearMini, setNearMini] = useState<ShopDef | null>(null);
+  const [miniOpen, setMiniOpen] = useState<ShopDef | null>(null);
+  const shopBuyRef = useRef<((item: ShopItem) => boolean) | null>(null);
+  const closeMini = useCallback(() => setMiniOpen(null), []);
+  const [shopHud, setShopHud] = useState<{ speed: number; jump: number; war: number[] } | null>(null);
   const [stampsOpen, setStampsOpen] = useState(false);
   const [stampsGot, setStampsGot] = useState<StampId[]>([]);
   const touchSnowRef = useRef(false);
@@ -2243,6 +2255,17 @@ export default function City() {
     // outsides take snow.
     snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials]);
 
+    // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
+    // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
+    // in the city and follow you when there is nobody to fight.
+    const war = createPenguinWar({
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      blocked: (x, z, y) => blockedAt(x, z, y),
+      onEvent: (text) => toast(text),
+    });
+    scene.add(war.group);
+    warRef.current = war;
+
     // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
     // See src/city/snow/snowPlay.ts. Built before collision exists, so the
     // ball's ground test reaches for it lazily.
@@ -2272,6 +2295,7 @@ export default function City() {
       // nothing here calls mayhem.crime, so the police never care.
       world: {
         aim(out) {
+          war.aim(out);
           for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
           for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
             if (c.wreck || c.crushed || c.hit) continue;
@@ -2280,6 +2304,8 @@ export default function City() {
           }
         },
         hit(b, mine) {
+          // A war penguin: three of these and it is out cold.
+          if (war.hit(b)) return true;
           // A car: a thump, and the driver brakes for a moment.
           if (b.y < 4) {
             const id = district.traffic.carAt(b.x, b.z, b.y, 0.15);
@@ -2310,6 +2336,27 @@ export default function City() {
       },
     });
     snowPlayRef.current = snowPlay;
+
+    // ---- Mini shops: the booths that looked open now are ---------------
+    // The marina's harbour shack, the Eiffel crêpe cart, the ferry kiosk and
+    // the Penguin Shop by the cinema. The crêpe cart stands at the Eiffel
+    // Tower's (EF - 12.5, EF - 9.5) turned 45 degrees; you stand at its front.
+    {
+      const pitch = BLOCK + STREET;
+      const efX = pitch / 2;
+      const efZ = (2 * pitch + 3 * pitch) / 2;
+      const shops = createMiniShops({
+        boxes: district.boxes,
+        lowDetail: smallScreen,
+        shops: shopDefs({
+          marinaZ: 60,
+          crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
+          ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
+        }),
+      });
+      scene.add(shops.group);
+      shopsRef.current = shops;
+    }
 
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
@@ -5409,7 +5456,11 @@ export default function City() {
           e.preventDefault();
           setGolfCardOpen(false);
         } else if (launchRef.current?.act(player.position)) e.preventDefault();
-        else if (giftRef.current?.near(player.position)) {
+        else if (shopsRef.current?.near(player.position)) {
+          e.preventDefault();
+          const s = shopsRef.current.near(player.position);
+          setMiniOpen((cur) => (cur ? null : s));
+        } else if (giftRef.current?.near(player.position)) {
           e.preventDefault();
           openGiftRef.current?.();
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
@@ -6502,6 +6553,58 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
+    // Buying at a mini shop: the page owns the ✦, the shop owns the effect.
+    shopBuyRef.current = (item) => {
+      const shops = shopsRef.current;
+      if (!shops) return false;
+      if (vibeBalanceRef.current < item.price) {
+        toast(`Not enough ✦ for ${item.name}`, { description: `It costs ${item.price} ✦. Stars, quests and gifts all pay out.` });
+        return false;
+      }
+      const e = item.effect;
+      if (e.kind === "egg") {
+        const n = e.count ?? 1;
+        let laid = 0;
+        for (let i = 0; i < n; i++) {
+          const f = e.faction >= 0 ? e.faction : i % 3;
+          if (war.hatch(f, player.position, modelYaw + (n > 1 ? (i - (n - 1) / 2) * 0.5 : 0))) laid++;
+        }
+        if (!laid) {
+          toast("The city is full of penguins", { description: "Knock a few out first, then buy more." });
+          return false;
+        }
+      } else shops.use(item);
+      vibeBalanceRef.current -= item.price;
+      setVibeBalanceTick((k) => k + 1);
+      persistVibeBalanceRef.current?.();
+      soundsRef.current?.chime?.(1);
+      toast.success(`${item.emoji} ${item.name}`, { description: item.blurb });
+      return true;
+    };
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has("shoptest")) {
+      (window as unknown as Record<string, unknown>).__cityShops = {
+        list: () => shopsRef.current?.shops.map((s) => ({ id: s.id, at: [s.at.x, s.at.y, s.at.z], items: s.items.map((i) => i.id) })),
+        near: () => shopsRef.current?.near(player.position)?.id ?? null,
+        warp: (id: string) => {
+          const s = shopsRef.current?.shops.find((x) => x.id === id);
+          if (!s) return false;
+          player.position.set(s.at.x, s.at.y + 1.2, s.at.z - 1.2);
+          vel.set(0, 0, 0);
+          return true;
+        },
+        buy: (shop: string, item: string) => {
+          const it = shopsRef.current?.shops.find((x) => x.id === shop)?.items.find((i) => i.id === item);
+          return it ? shopBuyRef.current?.(it) ?? false : false;
+        },
+        hatchAt: (f: number, x: number, z: number) => war.hatch(f, new THREE.Vector3(x, 0, z), 0),
+        war: () => ({ count: war.count(), kos: war.kos() }),
+        boosts: () => shopsRef.current?.boosts(),
+        give: (n: number) => {
+          vibeBalanceRef.current += n;
+          setVibeBalanceTick((k) => k + 1);
+        },
+      };
+    }
     openGiftRef.current = () => {
       const prize = gift.open();
       if (!prize) return;
@@ -6547,7 +6650,23 @@ export default function City() {
         nearGiftNow = ng;
         setNearGift(ng);
       }
+      const ns = shopsRef.current?.near(p) ?? null;
+      if (ns !== nearShopNow) {
+        nearShopNow = ns;
+        setNearMini(ns);
+        // Walking off closes the counter.
+        if (!ns) setMiniOpen(null);
+      }
+      const bo = shopsRef.current?.boosts() ?? { speed: 0, jump: 0 };
+      const wc = war.count();
+      const sk = `${bo.speed}|${bo.jump}|${wc.join(",")}`;
+      if (sk !== lastShopKey) {
+        lastShopKey = sk;
+        setShopHud(bo.speed || bo.jump || wc.some((n) => n > 0) ? { ...bo, war: wc } : null);
+      }
     };
+    let nearShopNow: ShopDef | null = null;
+    let lastShopKey = "";
     let nearGiftNow = false;
     let lastSnowKey = "";
     let lastFerryKey = "";
@@ -7565,7 +7684,7 @@ export default function City() {
       const matchCap = landmarksRef.current?.speedCap() ?? null;
       const targetSpeed = Math.min(
         onGround
-          ? running ? RUN_SPEED : WALK_SPEED
+          ? (running ? RUN_SPEED : WALK_SPEED) * (shopsRef.current?.speedMul() ?? 1)
           : running ? FLY_RUN_SPEED : FLY_SPEED,
         // On the pitch in a Vibe Commons Cup match you run at a footballer's
         // pace, not a superhero's: 16 m/s crosses the pitch in a second and a half.
@@ -8105,7 +8224,7 @@ export default function City() {
       // Parkour jump: edge-trigger when grounded (or within coyote window).
       if (wantsJump && !prevJetInput && !swimming) {
         if (onGround || coyoteTimer > 0) {
-          vel.y = JUMP_VELOCITY;
+          vel.y = JUMP_VELOCITY * (shopsRef.current?.jumpMul() ?? 1);
           onGround = false;
           coyoteTimer = 0;
           wallJumpUsed = false;
@@ -8874,6 +8993,8 @@ export default function City() {
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
           if (touchSnowRef.current) snowThrowRef.current?.();
+          shopsRef.current?.update(dt, player.position, modelYaw);
+          war.update(dt, player.position);
           folk.update(dt, player.position);
           {
             const n = folk.near();
@@ -10308,6 +10429,11 @@ export default function City() {
       window.clearInterval(snowTimer);
       snowPlay.dispose();
       snowPlayRef.current = null;
+      war.dispose();
+      warRef.current = null;
+      shopsRef.current?.dispose();
+      shopsRef.current = null;
+      shopBuyRef.current = null;
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("keydown", onTypeEgg);
@@ -11710,6 +11836,27 @@ export default function City() {
       />
       {!IOS_APP && <RockPaperScissors open={rpsOpen} onClose={() => setRpsOpen(false)} />}
       {!IOS_APP && <RpsDevHook onOpen={() => setRpsOpen(true)} />}
+      {miniOpen && (
+        <MiniShopPanel
+          shop={miniOpen}
+          balance={vibeBalanceRef.current}
+          onBuy={(it) => {
+            shopBuyRef.current?.(it);
+          }}
+          onClose={closeMini}
+        />
+      )}
+      {shopHud && !miniOpen && (
+        <div className="pointer-events-none fixed left-1/2 top-[118px] z-30 flex -translate-x-1/2 gap-2 text-xs text-white">
+          {shopHud.speed > 0 && <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">⚡ Fast {shopHud.speed}s</span>}
+          {shopHud.jump > 0 && <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">🦘 Bouncy {shopHud.jump}s</span>}
+          {shopHud.war.some((n) => n > 0) && (
+            <span className="rounded-full bg-black/50 px-2.5 py-1 backdrop-blur">
+              🐧 {shopHud.war.map((n, i) => (n > 0 ? `${FACTIONS[i].emoji}${n}` : "")).filter(Boolean).join(" ")}
+            </span>
+          )}
+        </div>
+      )}
       <PhotoGalleryModal
         open={galleryOpen}
         photos={galleryPhotos}
@@ -12608,6 +12755,17 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-primary shadow-[0_0_24px_hsl(var(--primary)/0.45)]"
             >
               ✨ Open Vibe Maker
+            </button>
+          )}
+          {nearMini && !miniOpen && (
+            <button
+              onClick={(e) => {
+                setMiniOpen(nearMini);
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,200,60,0.5)] hover:bg-white/10"
+            >
+              🛍️ Shop at the {nearMini.name}{isTouch ? "" : " (E)"}
             </button>
           )}
           {nearGift && (

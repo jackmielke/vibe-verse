@@ -87,6 +87,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-11-29-penguin-shop",
+    date: "2026-11-29",
+    emoji: "🐧",
+    title: "The Penguin Shop and booths that sell things",
+    body: "The booths around Vibe City are open. The Harbour Shack at the marina, the crêpe cart under the Eiffel Tower and the ferry kiosk sell treats that make you run faster or jump higher, plus balloons that float along behind you. Next to the Vibe Cinema, the new Penguin Shop sells spawn eggs: hatch Glacier, Aurora and Ember penguins and they hunt down the other colours anywhere in the city with snowballs. Buy a War Pack and stand back.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-snowball-aim",
     date: "2026-11-29",
     emoji: "🎯",
