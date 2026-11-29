@@ -28,6 +28,9 @@ export interface Hideouts {
   garage: [number, number, number];
   /** Where the two parked cruisers sit: [x, z, yaw] each. */
   parked: Array<[number, number, number]>;
+  /** Outside surfaces only (roofs, walls, trim), for `snowCover.patch`. Floors
+   *  and furniture stay out: snow indoors reads as a bug, not as weather. */
+  snowMaterials: THREE.Material[];
   dispose(): void;
 }
 
@@ -138,6 +141,7 @@ function poolTexture(): THREE.CanvasTexture {
 const rideButton: [number, number, number] = [WAREHOUSE_AT[0] - 9, 1.06, WAREHOUSE_AT[1] - 8];
 
 export function buildHideouts(): Hideouts {
+  const snowMaterials: THREE.Material[] = [];
   const group = new THREE.Group();
   group.name = "hideouts";
   const boxes: WorldBox[] = [];
@@ -193,6 +197,7 @@ export function buildHideouts(): Hideouts {
     const trim = mat(new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.5, metalness: 0.6 }));
     const floor = mat(new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.95 }));
     const roofM = mat(new THREE.MeshStandardMaterial({ color: 0x5e656d, roughness: 0.85, metalness: 0.3 }));
+    snowMaterials.push(shed, trim, roofM);
     const wood = mat(new THREE.MeshStandardMaterial({ color: 0xa57c4b, roughness: 0.9 }));
     const steel = mat(new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5, metalness: 0.6 }));
     const yellow = mat(new THREE.MeshStandardMaterial({ color: 0xf2b417, roughness: 0.55 }));
@@ -359,6 +364,7 @@ export function buildHideouts(): Hideouts {
     const T = 0.4;
     const white = mat(new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.7 }));
     const blue = mat(new THREE.MeshStandardMaterial({ color: 0x1f4fb8, roughness: 0.55 }));
+    snowMaterials.push(white, blue);
     const glass = mat(new THREE.MeshStandardMaterial({ color: 0x24384d, roughness: 0.15, metalness: 0.4 }));
     const floor = mat(new THREE.MeshStandardMaterial({ color: 0x6a6e73, roughness: 0.95 }));
     const steel = mat(new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.5, metalness: 0.6 }));
@@ -413,6 +419,7 @@ export function buildHideouts(): Hideouts {
     rideButton,
     garage: [px + 12.5, pz, Math.PI / 2],
     parked: [[px + 12.2, pz - 6.5, Math.PI], [px + 12.2, pz + 6.5, 0]],
+    snowMaterials,
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());

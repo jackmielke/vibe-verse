@@ -32,6 +32,13 @@ export interface SnowCover {
   /** Make a material accumulate snow. Idempotent, and safe on shared materials. */
   patch(material: THREE.Material | THREE.Material[] | null | undefined): void;
   /**
+   * Patch every lit, opaque material under a static group: the island, the
+   * arcade, the warehouse, Cape Vibe. Skips skinned meshes (people would get
+   * white shoulders), sprites, lines, unlit materials (screens, neon, halos)
+   * and anything transparent or marked `userData.noSnow`.
+   */
+  patchTree(root: THREE.Object3D | null | undefined): void;
+  /**
    * Drive it: lays down while `snowing`, melts off when not. `max` caps how
    * deep it settles (Christmas keeps a light cover without a blizzard).
    */
@@ -77,6 +84,16 @@ export function createSnowCover(): SnowCover {
     if (patched.has(mat)) return;
     patched.add(mat);
     const prev = mat.onBeforeCompile?.bind(mat);
+    // three keys its program cache on onBeforeCompile.toString(), and this
+    // wrapper's source is the same whatever it wraps. Without a key of our
+    // own, a material with its own patch underneath and one without would
+    // share a program, and one of them would silently lose its shader.
+    const prevKey =
+      mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey
+        ? mat.customProgramCacheKey.bind(mat)
+        : null;
+    const prevSrc = String(mat.onBeforeCompile);
+    mat.customProgramCacheKey = () => `${prevKey ? prevKey() : prevSrc}|snow`;
     mat.onBeforeCompile = (shader, renderer) => {
       prev?.(shader, renderer);
       shader.uniforms.uSnowCover = uniform;
@@ -112,6 +129,9 @@ export function createSnowCover(): SnowCover {
           // street trees — low-poly icosahedra whose top face is small — take
           // a white speck instead of a cap, and a district under a foot of
           // snow keeps a green canopy.
+          float snowAmt = 0.0;
+          // Uniform branch: free on a clear day, which is most days.
+          if (uSnowCover > 0.001) {
           float snowUp = smoothstep(0.35, 0.85, vSnowUp);
           // Two scales: drifts a few metres across, and a fine grain that
           // keeps the edge of a drift from looking cut out with scissors.
@@ -119,8 +139,9 @@ export function createSnowCover(): SnowCover {
             snowNoise(vSnowWorld.xz * 0.16) * 0.68 + snowNoise(vSnowWorld.xz * 0.9) * 0.32;
           // Coverage pushes the threshold past the noise. At 0 nothing clears
           // it; by 1 everything does, and the middle is patches.
-          float snowAmt = smoothstep(0.0, 0.55, uSnowCover * 1.5 - 0.5 + snowN * 0.55) * snowUp;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98), snowAmt);`,
+          snowAmt = smoothstep(0.0, 0.55, uSnowCover * 1.5 - 0.5 + snowN * 0.55) * snowUp;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98), snowAmt);
+          }`,
         )
         .replace(
           "#include <roughnessmap_fragment>",
@@ -139,6 +160,19 @@ export function createSnowCover(): SnowCover {
       if (!material) return;
       if (Array.isArray(material)) material.forEach(patchOne);
       else patchOne(material);
+    },
+    patchTree(root) {
+      root?.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || o.userData.noSnow) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) {
+          if (!mat || mat.transparent || mat.userData.noSnow) continue;
+          const lit = mat as THREE.MeshStandardMaterial;
+          if (!(lit.isMeshStandardMaterial || (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial || (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial || (mat as THREE.MeshToonMaterial).isMeshToonMaterial)) continue;
+          patchOne(mat);
+        }
+      });
     },
     update(dt, snowing, max = 1) {
       const target = snowing ? Math.min(1, max) : 0;
