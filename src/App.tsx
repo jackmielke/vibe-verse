@@ -45,6 +45,7 @@ import NotFound from "./pages/NotFound.tsx";
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
+const VibeChats = lazy(() => import("./pages/VibeChats.tsx"));
 const Magician = lazy(() => import("./pages/Magician.tsx"));
 const Oni = lazy(() => import("./pages/Oni.tsx"));
 const Unit7Playground = lazy(() => import("./pages/Unit7Playground.tsx"));
@@ -162,7 +163,7 @@ const queryClient = new QueryClient();
     world: a clean broadcast with no UI at all. */
 /* /beyond is the Monolith's secret world: not in the registry on purpose,
     so it is listed here by hand. */
-const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond"]);
+const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond", "/chats"]);
 
 const AppChrome = () => {
   const { pathname, search } = useLocation();
@@ -347,6 +348,9 @@ const App = () => (
           <Route path="/admin/games" element={<AdminGames />} />
           {/* Lore, fun, smooth and hours played for every world. */}
           <Route path="/scores" element={<Scores />} />
+          {/* Ask Vibey's builds as threaded chats, for builders. */}
+          <Route path="/chats" element={<VibeChats />} />
+          <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route path="/whatsnew" element={<Navigate to="/whats-new" replace />} />
           <Route path="/changelog" element={<Navigate to="/whats-new" replace />} />

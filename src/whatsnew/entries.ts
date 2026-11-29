@@ -48,6 +48,15 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-11-29-vibey-chats",
+    date: "2026-11-29",
+    emoji: "💬",
+    title: "Chats with Vibey, in threads",
+    body: "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
+    tag: "new",
+    route: "/chats",
+  },
+  {
     id: "2026-11-29-cinema-library",
     date: "2026-11-29",
     emoji: "🎞️",

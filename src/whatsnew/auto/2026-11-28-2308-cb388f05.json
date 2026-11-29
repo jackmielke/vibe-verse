@@ -1,0 +1,10 @@
+{
+  "id": "2026-11-28-2308-cb388f05",
+  "date": "2026-11-28",
+  "emoji": "🛠️",
+  "title": "Vibey chats: every Ask Vibey request as a threaded conversation",
+  "body": "Builders can open Vibey chats at /chats to see all their requests to Vibey as separate threads, each showing where it happened and how it is going. Replying inside a chat sends Vibey everything said so far, so it builds on its earlier work instead of starting fresh. You can start new chats, search old ones, and ship, stop, undo or retry from the thread.",
+  "tag": "update",
+  "world": "Vibe City",
+  "route": "/city"
+}
