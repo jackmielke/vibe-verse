@@ -59,10 +59,18 @@ export interface Tier {
 }
 
 export const TIERS: Tier[] = [
+  /*
+   * Nov 29, Jack: "the character is way more glitchy now... less reso". Two
+   * levers were too eager. A shadow redrawn every 2nd or 3rd frame lags the
+   * body casting it, so anything moving up and down (a jump, the jetpack)
+   * stutters against its own shadow; and Balanced already dropped a retina
+   * screen to 1.5x. Now every tier but the last redraws the shadow every
+   * frame, and resolution only starts to fall at Low.
+   */
   { key: "high", label: "High", emoji: "💎", dpr: 2, cullPx: 0.6, shadowCullPx: 2, lights: 12, shadowEvery: 1, shadowRes: 2048 },
-  { key: "balanced", label: "Balanced", emoji: "⚖️", dpr: 1.5, cullPx: 1.2, shadowCullPx: 3.5, lights: 8, shadowEvery: 2, shadowRes: 2048 },
-  { key: "low", label: "Low", emoji: "🪶", dpr: 1, cullPx: 2.2, shadowCullPx: 5, lights: 5, shadowEvery: 3, shadowRes: 1024 },
-  { key: "lowest", label: "Lowest", emoji: "🐢", dpr: 0.75, cullPx: 3.5, shadowCullPx: 7, lights: 3, shadowEvery: 6, shadowRes: 1024 },
+  { key: "balanced", label: "Balanced", emoji: "⚖️", dpr: 2, cullPx: 1.2, shadowCullPx: 3.5, lights: 8, shadowEvery: 1, shadowRes: 2048 },
+  { key: "low", label: "Low", emoji: "🪶", dpr: 1.5, cullPx: 2.2, shadowCullPx: 5, lights: 5, shadowEvery: 1, shadowRes: 1024 },
+  { key: "lowest", label: "Lowest", emoji: "🐢", dpr: 1, cullPx: 3.5, shadowCullPx: 7, lights: 3, shadowEvery: 2, shadowRes: 1024 },
 ];
 
 export const GUARD_MODES: Array<{ mode: GuardMode; label: string; emoji: string; hint: string }> = [
@@ -111,7 +119,7 @@ export function saveGuardMode(mode: GuardMode) {
 export interface FrameWindow {
   /** Mean frame time over the window, ms. */
   mean: number;
-  /** Frames over 100 ms (a visible freeze) in the window. */
+  /** Frames over 150 ms (a visible freeze) in the window. */
   hitches: number;
   /** Seconds of samples in the window. */
   span: number;
@@ -123,7 +131,7 @@ export function summarize(samples: number[]): FrameWindow {
   let hitches = 0;
   for (const s of samples) {
     sum += s;
-    if (s > 100) hitches++;
+    if (s > 150) hitches++;
   }
   return { mean: sum / samples.length, hitches, span: sum / 1000 };
 }
@@ -134,9 +142,12 @@ export function summarize(samples: number[]): FrameWindow {
  * clean stretch near the refresh rate steps up.
  */
 export function decide(w: FrameWindow, smoothFor: number): -1 | 0 | 1 {
-  if (w.span < 1.5) return 0;
-  if (w.mean > 1000 / 40 || w.hitches >= 3) return -1;
-  if (w.mean < 1000 / 55 && w.hitches === 0 && smoothFor >= 10) return 1;
+  if (w.span < 2) return 0;
+  // Under 35 fps for the whole window, or a freeze every half second. A
+  // single GLB arriving or a shader compiling is not a reason to blur the
+  // whole city, which is what the first version did.
+  if (w.mean > 1000 / 35 || w.hitches >= 5) return -1;
+  if (w.mean < 1000 / 50 && w.hitches === 0 && smoothFor >= 6) return 1;
   return 0;
 }
 
@@ -363,17 +374,21 @@ export function createGlitchGuard(opts: {
   };
 
   // ---- shader warm-up ------------------------------------------------------
+  const bornAt = performance.now();
+  let warmedAt = -Infinity;
   let warming = false;
   let disposed = false;
   const warm = () => {
     if (warming || disposed) return;
     warming = true;
+    warmedAt = performance.now();
     // Same light set the next frame will use, or the warm-up compiles the
     // wrong variant of every shader.
     refreshLightList();
     budgetLights();
     const done = () => {
       warming = false;
+      warmedAt = performance.now();
     };
     try {
       const p = (renderer as unknown as { compileAsync?: (s: THREE.Scene, c: THREE.Camera) => Promise<unknown> }).compileAsync;
@@ -432,10 +447,14 @@ export function createGlitchGuard(opts: {
       const w = summarize(samples);
       lastFps = w.mean ? 1000 / w.mean : 60;
       lastHitches = w.hitches;
-      if (w.mean < 1000 / 55 && w.hitches === 0) smoothFor += ms / 1000;
+      if (w.mean < 1000 / 50 && w.hitches === 0) smoothFor += ms / 1000;
       else smoothFor = 0;
       // Let a change settle before judging it.
-      if (mode !== "auto" || sinceChange < 3 || !autoSteps) return;
+      // Loading (models, textures, the shader warm-up) is all hitches and says
+      // nothing about how the device copes, so the first 20 s are not judged,
+      // nor the 3 s after any warm-up.
+      if (mode !== "auto" || sinceChange < 5 || !autoSteps) return;
+      if (performance.now() - bornAt < 20000 || performance.now() - warmedAt < 3000) return;
       const d = decide(w, smoothFor);
       if (d !== 0) step(d);
     },

@@ -133,8 +133,10 @@ the city:
   on screen (more on low tiers, and more again for the shadow pass) is
   skipped. Plain meshes only, never instanced, points or lines; raycasts are
   untouched. `userData.alwaysDraw = true` opts a mesh out.
-- **The sun's shadow redraws on a cadence** (`shadowMap.autoUpdate` is off),
-  every frame on High, every 2nd to 6th below.
+- **The sun's shadow redraws every frame except on Lowest** (every 2nd).
+  A slower cadence was tried and is why a jumping character stuttered against
+  its own shadow (Jack, Nov 29). Resolution stays at up to 2x until Low, and
+  auto ignores the first 20 s and isolated loading hitches.
 - **Auto never steps under a test browser** (`navigator.webdriver`), or every
   capture would come out at the bottom tier; `?guardauto` turns it on,
   `?quality=high|balanced|low|lowest` pins a tier. `node scripts/city-census.mjs`
