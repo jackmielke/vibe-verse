@@ -13,7 +13,7 @@
  */
 import * as THREE from "three";
 import { buildGranny, buildPet, type Pet, type PetKind } from "./npc";
-import { ARCADE_HAT_IDS, QUEST_HATS, earnQuestHat, earnedQuestHats } from "./hats";
+import { NOT_GRANNY_HAT_IDS, QUEST_HATS, earnQuestHat, earnedQuestHats } from "./hats";
 import { dist2, load, save, type Dialog, type Prompt, type QuestCtx, type QuestHost } from "./common";
 
 interface PetDef {
@@ -358,7 +358,7 @@ export function buildGrannyQuest(host: QuestHost, opts: { at: THREE.Vector3; fac
       return null;
     },
     log() {
-      const grannyHats = QUEST_HATS.filter((h) => !ARCADE_HAT_IDS.includes(h.id));
+      const grannyHats = QUEST_HATS.filter((h) => !NOT_GRANNY_HAT_IDS.includes(h.id));
       const hats = earnedQuestHats().filter((id) => grannyHats.some((h) => h.id === id)).length;
       return {
         title: "👵 Granny Mabel's lost pets",

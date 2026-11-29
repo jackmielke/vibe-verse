@@ -101,6 +101,9 @@ export function shopDefs(o: { marinaZ: number; crepeAt: THREE.Vector3; ferryBoot
         { id: "egg-glacier", name: "Glacier Penguin Egg", emoji: "🧊", price: 20, blurb: "Hatches a blue Glacier penguin that fights the other colours.", effect: { kind: "egg", faction: 0 } },
         { id: "egg-aurora", name: "Aurora Penguin Egg", emoji: "🌌", price: 20, blurb: "Hatches a purple Aurora penguin that fights the other colours.", effect: { kind: "egg", faction: 1 } },
         { id: "egg-ember", name: "Ember Penguin Egg", emoji: "🔥", price: 20, blurb: "Hatches an orange Ember penguin that fights the other colours.", effect: { kind: "egg", faction: 2 } },
+        { id: "egg-legion", name: "Red Legion Egg", emoji: "🛡️", price: 25, blurb: "From the Penguin Legion paintings in the Vibe Gallery: a red-crested legionary with a sword and a tall red shield. Fights hand to hand.", effect: { kind: "egg", faction: 3 } },
+        { id: "egg-militia", name: "Brown Militia Egg", emoji: "🔱", price: 25, blurb: "The Legion's old rivals: a spear, a round wooden shield and a bad attitude. Longer reach, lighter armour.", effect: { kind: "egg", faction: 4 } },
+        { id: "egg-legion-war", name: "Legion vs Militia Pack", emoji: "⚔️", price: 120, blurb: "Three of each army, hatched face to face. Like the paintings, but it moves.", effect: { kind: "egg", faction: -2, count: 6 } },
         { id: "egg-war", name: "Penguin War Pack", emoji: "⚔️", price: 90, blurb: "Two of every colour. Stand back and watch.", effect: { kind: "egg", faction: -1, count: 6 } },
         { id: "balloon-penguin", name: "Penguin Balloon", emoji: "🎈", price: 12, blurb: "An icy balloon with a penguin's best wishes.", effect: { kind: "balloon", color: 0x9ad8ff } },
       ],
@@ -172,9 +175,9 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
     sign.rotation.y = Math.PI;
     g.add(sign);
     // Eggs on the counter, one per colour.
-    [0x3fa4ff, 0xb36bff, 0xff7a2e].forEach((c, i) => {
+    [0x3fa4ff, 0xb36bff, 0xff7a2e, 0xd0182c, 0x8a5a30].forEach((c, i) => {
       const egg = new THREE.Mesh(keep(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 1.3, 1)), keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })));
-      egg.position.set(-0.9 + i * 0.9, 1.26, -1.9);
+      egg.position.set(-1.2 + i * 0.6, 1.26, -1.9);
       g.add(egg);
     });
     // A big penguin statue on the roof ridge.

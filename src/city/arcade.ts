@@ -45,6 +45,20 @@ import { PRIZES } from "@/arcade/tickets";
 import { questHat } from "@/city/quests/hats";
 import { createArcadeMusic, type ArcadeMusic } from "@/arcade/music";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
+import { WORLDS, type WorldEntry } from "@/worlds/registry";
+
+/** Routes the arcade's own stations already play, so the Game Wall does not repeat them. */
+const STATION_ROUTES = ["/pool", "/hoops", "/vibe-cup", "/solitaire", "/mort-maze", "/boxing", "/2048", "/coil", "/volt-volley"];
+
+/**
+ * Every game in the Vibe Verse that the Game Wall offers: everything the
+ * registry calls a game, except the arcade's own stations, the arcade itself
+ * and places that are a spot inside Vibe City (you are already here).
+ * Read from the registry, so a new game shows up on the wall by itself.
+ */
+export function gameWallList(): WorldEntry[] {
+  return WORLDS.filter((w) => w.kind === "game" && w.key !== "arcade" && !w.route.startsWith("/city") && !STATION_ROUTES.includes(w.route));
+}
 
 /** World centre of the arcade's block: cell (5,4) with a 40 m pitch. */
 export const ARCADE_AT: [number, number] = [40, 0];
@@ -64,8 +78,8 @@ export interface ArcadeStation {
   at: THREE.Vector3;
   /** How close counts as "at it", metres, measured on the ground. */
   reach: number;
-  /** A game opens a cabinet; the prize counter opens the counter. */
-  kind: "game" | "prizes";
+  /** A game opens a cabinet; the prize counter opens the counter; the Game Wall opens the list of every game. */
+  kind: "game" | "prizes" | "games";
 }
 
 export interface CameraShot {
@@ -1013,6 +1027,68 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
   cabinet("2048", "2048", "🔢", "/2048", "#ffe14d", cz + 0.9);
   cabinet("coil", "COIL", "🐍", "/coil", "#7cff6b", cz + 2.7);
   cabinet("volley", "Volt Volley", "🏓", "/volt-volley", "#38e8ff", cz + 4.5);
+
+  // ---- The Game Wall: every other game in the Vibe Verse -------------------
+  // A wall of tiles on the south side, between the foosball table and the DJ.
+  // Walk up and it opens the list; pick one and it plays in a cabinet frame
+  // like everything else in here.
+  {
+    const games = gameWallList();
+    const gw = 9;
+    const gh = 4.2;
+    const gz = z1 - T - 0.06;
+    const gx = cx + 0.5;
+    const gy = 3.2;
+    const cols = 8;
+    const rows = Math.ceil(games.length / cols);
+    const wallTex = tex(
+      canvasTex(2048, 960, (x) => {
+        x.fillStyle = "#07040f";
+        x.fillRect(0, 0, 2048, 960);
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        x.font = "900 64px system-ui, sans-serif";
+        x.shadowColor = "#38e8ff";
+        x.shadowBlur = 30;
+        x.fillStyle = "#ffffff";
+        x.fillText(`EVERY GAME IN THE VIBE VERSE · ${games.length}`, 1024, 62);
+        x.shadowBlur = 0;
+        const top = 120;
+        const cw = 2048 / cols;
+        const ch = (960 - top - 10) / Math.max(1, rows);
+        games.forEach((g, i) => {
+          const c = i % cols;
+          const r = Math.floor(i / cols);
+          const tx = c * cw + 8;
+          const ty = top + r * ch + 6;
+          x.fillStyle = g.accent || "#38e8ff";
+          x.globalAlpha = 0.22;
+          x.fillRect(tx, ty, cw - 16, ch - 12);
+          x.globalAlpha = 1;
+          x.strokeStyle = g.accent || "#38e8ff";
+          x.lineWidth = 4;
+          x.strokeRect(tx, ty, cw - 16, ch - 12);
+          x.font = `${Math.round(ch * 0.42)}px serif`;
+          x.fillText(g.emoji, tx + (cw - 16) / 2, ty + ch * 0.36);
+          let fs = Math.round(ch * 0.2);
+          x.font = `800 ${fs}px system-ui, sans-serif`;
+          while (fs > 10 && x.measureText(g.name).width > cw - 30) {
+            fs -= 2;
+            x.font = `800 ${fs}px system-ui, sans-serif`;
+          }
+          x.fillStyle = "#ffffff";
+          x.fillText(g.name, tx + (cw - 16) / 2, ty + ch * 0.74);
+        });
+      }),
+    );
+    solid(black, gx - gw / 2 - 0.15, gx + gw / 2 + 0.15, gz - 0.12, gz, gy - gh / 2 - 0.15, gy + gh / 2 + 0.15, false);
+    plane(mat(new THREE.MeshBasicMaterial({ map: wallTex })), gw, gh, gx, gy, gz - 0.13, Math.PI);
+    halo("#38e8ff", gw * 1.4, gh * 1.6, gx, gy, gz - 0.1, Math.PI, 0.2);
+    solid(cyan, gx - gw / 2 - 0.15, gx + gw / 2 + 0.15, gz - 0.16, gz - 0.12, gy - gh / 2 - 0.2, gy - gh / 2 - 0.15, false);
+    solid(cyan, gx - gw / 2 - 0.15, gx + gw / 2 + 0.15, gz - 0.16, gz - 0.12, gy + gh / 2 + 0.15, gy + gh / 2 + 0.2, false);
+    smear("#38e8ff", gx, gz - 0.2, 8, 3, 0, -1, 0.22);
+    station({ key: "gamewall", title: "Game Wall", emoji: "🕹️", route: "", accent: "#38e8ff", at: [gx, gz - 2.2], reach: 3.2, kind: "games" });
+  }
 
   // ---- The high score wall -------------------------------------------------
   const boardCanvas = document.createElement("canvas");
