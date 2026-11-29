@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-opera-house-alive",
+    date: "2026-11-29",
+    emoji: "🎭",
+    title: "The Opera House sings, and you can land on the sails",
+    body: "A soprano now walks on for the Habanera from Carmen and Brahms' Lullaby, the orchestra adds Für Elise, and Jingle Bells joins the December programme. You can hear it from the steps and the promenade, the audience stands and claps between pieces, people stroll round the water, and you can fly up and land on any of the white sails.",
+    tag: "update",
+    route: "/city?spawn=opera",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-big-chill-episodes",
     date: "2026-11-29",
     emoji: "🎬",

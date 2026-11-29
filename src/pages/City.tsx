@@ -5490,6 +5490,9 @@ export default function City() {
         sit: () => opera.toggleSeat(player.position),
         spawn: () => operaSpawnRef.current?.(),
         entrance: () => opera.entrance.toArray(),
+        sound: () => opera.sound(),
+        boxes: () => opera.boxes.length,
+        player: () => player.position.toArray(),
         goto: (x: number, y: number, z: number, yaw = Math.PI) => {
           player.position.set(x, y, z);
           vel.set(0, 0, 0);
