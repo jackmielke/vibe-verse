@@ -103,7 +103,7 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
   };
 
   const preview = current ? (
-    <CharacterPreview key={`${current.id}-${tick}`} character={current} spinning />
+    <CharacterPreview key={`${current.id}-${tick}`} character={current} spinning={false} sway />
   ) : null;
 
   const nameRow = (

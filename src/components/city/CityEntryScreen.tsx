@@ -208,7 +208,7 @@ export default function CityEntryScreen({
                   background: `linear-gradient(160deg, ${currentAccent}42, rgba(255,255,255,0.28) 58%, rgba(255,255,255,0.16))`,
                 }}
               >
-                <CharacterPreview key={`${currentOption.id}-${previewTick}`} character={currentOption} spinning />
+                <CharacterPreview key={`${currentOption.id}-${previewTick}`} character={currentOption} spinning={false} sway />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-sky-950/26 to-transparent" />
                 {isRandomizing && (
                   <div className="absolute left-4 top-4 rounded-full border border-white/50 bg-white/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white shadow-lg backdrop-blur">
