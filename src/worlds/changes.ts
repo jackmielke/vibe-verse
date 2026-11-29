@@ -189,6 +189,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
   "first-light": [
     { sha: "a86765f9", iso: "2026-08-18T22:28:16+00:00", subject: "First Light — a lake at dawn, and one quality ladder for everybody" },
   ],
+  "flag-war": [
+    { sha: "0e79503c", iso: "2026-11-29T18:36:04+00:00", subject: "Add Flag War: island strategy game with plan arrows" },
+  ],
   "fnaf": [
     { sha: "11e5487b", iso: "2026-11-26T05:03:09+00:00", subject: "Five Nights: a real desk fan sound, and the band poster draws Bonnie and Chica as themselves" },
     { sha: "757ca68f", iso: "2026-08-02T05:26:54+00:00", subject: "Take the intercom back out" },
