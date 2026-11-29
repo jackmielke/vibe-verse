@@ -16,8 +16,8 @@
   overflow: hidden;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(14, 12, 30, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(14, 12, 30, 0.72);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
@@ -28,17 +28,29 @@
 }
 .vbl:hover .vbl-pill,
 .vbl-pill:focus-visible,
+.vbl[data-peek] .vbl-pill,
 .vbl[data-s="build"] .vbl-pill,
 .vbl[data-s="live"] .vbl-pill { max-width: 240px; }
 .vbl-pill:hover { background: rgba(14, 12, 30, 0.8); }
 .vbl-pill:focus-visible { outline: 2px solid #5ef2c2; outline-offset: 3px; }
 .vbl-ic { position: relative; flex: none; width: 40px; height: 40px; display: grid; place-items: center; }
+/* The sparkle sits on a violet disc so it reads over any world, dark or
+   bright: a dark glass circle alone vanished over night scenes. */
+.vbl-ic::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a99cff, #6d5cf6 70%);
+  box-shadow: 0 0 14px rgba(139, 123, 255, 0.75);
+}
+.vbl-spark { position: relative; color: #fff; }
 .vbl-spark { width: 17px; height: 17px; }
 .vbl-ring { position: absolute; inset: 2px; width: 36px; height: 36px; transform: rotate(-90deg); opacity: 0; transition: opacity 0.3s; }
 .vbl[data-s="build"] .vbl-ring { opacity: 1; }
 .vbl[data-s="build"] .vbl-arc { animation: vbl-spin 1.6s linear infinite; }
 .vbl[data-s="live"] .vbl-pill { border-color: rgba(94, 242, 194, 0.6); }
-.vbl[data-s="live"] .vbl-spark { color: #5ef2c2; }
+.vbl[data-s="live"] .vbl-ic::before { background: radial-gradient(circle at 35% 30%, #9ff7da, #2fcf9c 70%); box-shadow: 0 0 14px rgba(94, 242, 194, 0.75); }
 .vbl-label { white-space: nowrap; padding: 0 16px 0 2px; }
 .vbl-hide {
   position: absolute;

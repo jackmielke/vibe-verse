@@ -74,7 +74,8 @@ function Front() {
         <div
           role="radiogroup"
           aria-label="Front page look"
-          className="fixed bottom-4 right-4 z-[60] flex items-center gap-0.5 rounded-full bg-[#0b1526]/85 p-1 text-white shadow-xl ring-1 ring-white/10 backdrop-blur-xl"
+          // Leaves the bottom-right corner to the Ask Vibey sparkle.
+          className="fixed bottom-4 right-[72px] z-[60] flex items-center gap-0.5 rounded-full bg-[#0b1526]/85 p-1 text-white shadow-xl ring-1 ring-white/10 backdrop-blur-xl"
         >
           <span className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/50">Look</span>
           {DIRECTIONS.map((d) => (

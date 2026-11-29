@@ -92,6 +92,15 @@ export default function BuildModeLauncher() {
 
   const allowed = (builder || devForce) && !!scope;
 
+  // On arriving at a page the pill shows its words for a few seconds, so
+  // nobody has to discover a small circle by hovering it.
+  const [peeking, setPeeking] = useState(true);
+  useEffect(() => {
+    setPeeking(true);
+    const t = window.setTimeout(() => setPeeking(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [pathname]);
+
   // While the panel is shut, keep an eye on the latest builds (anybody's:
   // the verse changing is worth a glance) so the sparkle
   // can say "building" and "done". Slow when nothing is happening.
@@ -140,7 +149,7 @@ export default function BuildModeLauncher() {
       {!open &&
         !hidden &&
         createPortal(
-          <div className="vbl" data-s={state}>
+          <div className="vbl" data-s={state} data-peek={peeking ? "" : undefined}>
             <button
               type="button"
               className="vbl-pill"
