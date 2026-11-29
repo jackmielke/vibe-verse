@@ -14,7 +14,7 @@ import VibeCoinChip from "@/components/VibeCoinChip";
 import { VibeMark } from "@/components/HomeButton";
 import { shouldOpenSearch } from "@/lib/searchHotkey";
 import { IOS_APP } from "@/lib/iosApp";
-import { useUnseenCount } from "@/whatsnew";
+import { openWhatsNewInPlace, useUnseenCount } from "@/whatsnew";
 
 
 export default function GlobalNav() {
@@ -117,10 +117,12 @@ export default function GlobalNav() {
           </button>
 
           {/* What's New: every update, with dates. The dot is how many landed
-              since this device last opened it. */}
+              since this device last opened it. A plain click opens it as a
+              sheet over the page, so you never leave the world you are in. */}
           <span className="mx-0.5 h-4 w-px bg-border/60" aria-hidden />
           <Link
             to="/whats-new"
+            onClick={openWhatsNewInPlace}
             className={chipClass(location.pathname === "/whats-new")}
             title="What's New: every update, with dates"
             aria-label={unseen > 0 ? `What's New, ${unseen} new` : "What's New"}

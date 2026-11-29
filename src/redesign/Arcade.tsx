@@ -7,7 +7,7 @@
  * Worlds are chunky cartridges with hard shadows. Still the cover's blue and
  * still bright: playful rather than neon.
  */
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, X } from "lucide-react";
 
@@ -31,7 +31,7 @@ import {
   useWorldList,
 } from "./shared";
 import type { WorldEntry } from "@/worlds/registry";
-import { WHATS_NEW, shortDay, useUnseenCount } from "@/whatsnew";
+import { WHATS_NEW, openWhatsNewInPlace, shortDay, useUnseenCount } from "@/whatsnew";
 
 const NAVY = "#06204a";
 const BLUE = "#1585f5";
@@ -40,7 +40,19 @@ const SUN = "#ffd23f";
 const block = (lift = 5) =>
   ({ border: `3px solid ${NAVY}`, boxShadow: `${lift}px ${lift}px 0 ${NAVY}` }) as const;
 
-function HudBox({ label, children, href, to }: { label: string; children: ReactNode; href?: string; to?: string }) {
+function HudBox({
+  label,
+  children,
+  href,
+  to,
+  onClick,
+}: {
+  label: string;
+  children: ReactNode;
+  href?: string;
+  to?: string;
+  onClick?: (e: ReactMouseEvent) => void;
+}) {
   const inner = (
     <>
       <span className="text-[10px] tracking-[0.12em] text-[#06204a]/55">{label}</span>
@@ -57,7 +69,7 @@ function HudBox({ label, children, href, to }: { label: string; children: ReactN
       </a>
     );
   return (
-    <Link to={to ?? "/"} className={cls} style={style}>
+    <Link to={to ?? "/"} onClick={onClick} className={cls} style={style}>
       {inner}
     </Link>
   );
@@ -152,7 +164,7 @@ export default function Arcade() {
           <HudBox label="STAMPS" to="/passport">
             {d.passport.visited}/{d.passport.total}
           </HudBox>
-          <HudBox label="WHAT'S NEW" to="/whats-new">
+          <HudBox label="WHAT'S NEW" to="/whats-new" onClick={openWhatsNewInPlace}>
             <span className="relative">
               ✨ {shortDay(WHATS_NEW[0].date).toUpperCase()}
               {unseen > 0 && <span className="vv-blink absolute -right-3 -top-1 h-2 w-2 rounded-full bg-[#d1344b]" aria-label={`${unseen} new`} />}
