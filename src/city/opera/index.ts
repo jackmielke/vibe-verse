@@ -123,6 +123,8 @@ export interface OperaHouse {
   ui(): OperaUi;
   update(dt: number, player: THREE.Vector3, o: { muted: boolean; night: boolean; christmas: boolean }): void;
   setMuted(m: boolean): void;
+  /** For checks: how loud it is meant to be, how loud it is, and whether the browser is holding it. */
+  sound(): { level: number; meter: number; blocked: boolean };
   dispose(): void;
 }
 
@@ -543,6 +545,58 @@ void main() {
     group.add(ringMesh);
   }
 
+  // ---- Roofs you can land on --------------------------------------------------------
+  // Each sail becomes a field of columns whose tops follow its curve, so a
+  // jetpack or a glider can set you down on the tiles. A column reaches down
+  // to its lowest neighbour, so there is no gap to slip into under a steep
+  // part. Over the Concert Hall they stop at its ceiling, so the hall itself
+  // is untouched.
+  {
+    const CX = 1.4;
+    const CZ = 1.6;
+    const hallLid = PY + HALL_H + 0.4;
+    const v = new THREE.Vector3();
+    for (const sp of SHELLS) {
+      const x0 = -sp.W - CX;
+      const nx = Math.ceil((2 * sp.W + 2 * CX) / CX);
+      const zMin = -sp.D - CZ;
+      const zMax = 0.12 * sp.H + CZ;
+      const nz = Math.ceil((zMax - zMin) / CZ);
+      const top = new Float32Array(nx * nz).fill(-1);
+      for (let j = 0; j <= 120; j++) {
+        const sv = Math.pow(j / 120, 1.25) * 0.999;
+        for (let i = 0; i <= 160; i++) {
+          shellPoint(sp.W, sp.H, sp.D, i / 160, sv, v);
+          const ci = Math.floor((v.x - x0) / CX);
+          const cj = Math.floor((v.z - zMin) / CZ);
+          if (ci < 0 || ci >= nx || cj < 0 || cj >= nz) continue;
+          const k = cj * nx + ci;
+          if (v.y > top[k]) top[k] = v.y;
+        }
+      }
+      const at = (i: number, j: number) => (i < 0 || i >= nx || j < 0 || j >= nz ? 0 : Math.max(0, top[j * nx + i]));
+      const floor = sp.row === "a" ? hallLid : PY - 0.2;
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const t = top[j * nx + i];
+          if (t < 0.6) continue;
+          const h = PY + t;
+          if (h < floor + 0.3) continue;
+          // In front of the mouth the sail is only a lip leaning out.
+          const lip = zMin + j * CZ > 0.2;
+          let base = lip ? h - 1.2 : PY + Math.min(at(i - 1, j), at(i + 1, j), at(i, j - 1), at(i, j + 1)) - 0.3;
+          base = Math.max(floor, Math.min(base, h - 0.6));
+          // Shell frame to podium frame.
+          const ax = sp.x + sp.dir * (x0 + i * CX);
+          const bx = sp.x + sp.dir * (x0 + (i + 1) * CX);
+          const az = sp.z + sp.dir * (zMin + j * CZ);
+          const bz = sp.z + sp.dir * (zMin + (j + 1) * CZ);
+          collide(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz), base, h);
+        }
+      }
+    }
+  }
+
   // ---- The orchestra -----------------------------------------------------------
   const stageY = PY + STAGE_H;
   const SKIN = [0xf1c7a5, 0xc99067, 0x8d5a3b, 0xe8b48a, 0x6b4229];
@@ -702,6 +756,141 @@ void main() {
     group.add(tree);
   }
 
+  // ---- The audience -------------------------------------------------------------
+  // About two seats in three are taken. Two halves, so the applause ripples.
+  const audGeos: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
+  {
+    const CLOTHES = [0x2b3a67, 0x8a1c2b, 0x1f5a44, 0x3a3a3a, 0x6b4a8a, 0xc9a227, 0x225f8a, 0x7a2f1a, 0xe7e2d6];
+    let seed = 1234567;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < ROWS; i++) {
+      const z1 = FRONT_ROW_Z - i * ROW_D;
+      const z0 = z1 - ROW_D;
+      const top = PY + (i + 1) * ROW_RISE;
+      for (let x = SEAT_X0 + 0.32; x < SEAT_X1 - 0.2; x += 0.6) {
+        if (rand() > 0.64) continue;
+        // Keep the seat the camera takes when you sit down.
+        if (i >= 4 && i <= 6 && Math.abs(x - COND.x) < 1.1) continue;
+        const into = audGeos[rand() < 0.5 ? 0 : 1];
+        const cloth = CLOTHES[Math.floor(rand() * CLOTHES.length)];
+        const zc = z0 + 0.42;
+        place(m.makeTranslation(x, top + 0.86, zc), new THREE.BoxGeometry(0.38, 0.5, 0.24), cloth, into);
+        place(m.makeTranslation(x, top + 0.56, zc + 0.2), new THREE.BoxGeometry(0.36, 0.13, 0.42), cloth, into);
+        place(m.makeTranslation(x, top + 1.25, zc), new THREE.SphereGeometry(0.14, 8, 6), SKIN[Math.floor(rand() * SKIN.length)], into);
+        place(m.makeTranslation(x, top + 1.3, zc - 0.03), new THREE.SphereGeometry(0.145, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), HAIR[Math.floor(rand() * HAIR.length)], into);
+      }
+    }
+  }
+  const audience = audGeos.map((list) => {
+    const mesh = new THREE.Mesh(geo(mergeGeometries(list)!), people);
+    list.forEach((g) => g.dispose());
+    group.add(mesh);
+    return mesh;
+  });
+
+  // ---- The soprano ------------------------------------------------------------------
+  // She walks on for the arias, front of the stage beside the conductor.
+  const diva = new THREE.Group();
+  diva.position.set(COND.x + 2.7, stageY, STAGE_Z0 + 0.9);
+  diva.rotation.y = Math.PI;
+  const divaArms: THREE.Object3D[] = [];
+  {
+    const parts: THREE.BufferGeometry[] = [];
+    const m = new THREE.Matrix4();
+    const GOWN = 0xb0122e;
+    place(m.makeTranslation(0, 0.68, 0), new THREE.ConeGeometry(0.62, 1.36, 14), GOWN, parts);
+    place(m.makeTranslation(0, 1.5, 0), new THREE.BoxGeometry(0.36, 0.42, 0.22), GOWN, parts);
+    place(m.makeTranslation(0, 1.76, 0), new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), SKIN[1], parts);
+    place(m.makeTranslation(0, 1.92, 0), new THREE.SphereGeometry(0.15, 10, 8), SKIN[1], parts);
+    place(m.makeTranslation(0, 2.0, -0.04), new THREE.SphereGeometry(0.16, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), HAIR[0], parts);
+    place(m.makeTranslation(0, 2.08, -0.16), new THREE.SphereGeometry(0.1, 8, 6), HAIR[0], parts);
+    // A rose in her hair.
+    place(m.makeTranslation(0.13, 2.02, -0.02), new THREE.SphereGeometry(0.05, 6, 5), 0xff3355, parts);
+    const body = new THREE.Mesh(geo(mergeGeometries(parts)!), people);
+    parts.forEach((g) => g.dispose());
+    diva.add(body);
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.22, 1.66, 0);
+      const armParts: THREE.BufferGeometry[] = [];
+      place(m.makeTranslation(0, -0.27, 0), new THREE.BoxGeometry(0.09, 0.54, 0.09), SKIN[1], armParts);
+      const arm = new THREE.Mesh(geo(mergeGeometries(armParts)!), people);
+      armParts.forEach((g) => g.dispose());
+      pivot.add(arm);
+      pivot.userData.side = side;
+      diva.add(pivot);
+      divaArms.push(pivot);
+    }
+    // A soft spotlight on her.
+    const beamMat = mat(new THREE.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.25, 1.1, HALL_H - STAGE_H - 0.2, 16, 1, true)), beamMat);
+    beam.position.y = (HALL_H - STAGE_H - 0.2) / 2;
+    beam.userData.noSnow = true;
+    diva.add(beam);
+  }
+  diva.visible = false;
+  group.add(diva);
+
+  // ---- People out for a stroll round the promenade ------------------------------
+  const R_WALK = PROM_HALF - 3.2;
+  const Z_FRONT = PROM_Z0 + 2.5;
+  const legs = [POD_RECT_Z1 - Z_FRONT, Math.PI * R_WALK, POD_RECT_Z1 - Z_FRONT, 2 * R_WALK];
+  const LOOP = legs.reduce((a, b) => a + b, 0);
+  /** Where on the loop, `u` metres round from the city-side west corner. */
+  const walkAt = (u: number, out: THREE.Vector3) => {
+    let d = ((u % LOOP) + LOOP) % LOOP;
+    if (d < legs[0]) return out.set(-R_WALK, PROM_Y, Z_FRONT + d);
+    d -= legs[0];
+    if (d < legs[1]) {
+      const a = Math.PI - d / R_WALK;
+      return out.set(Math.cos(a) * R_WALK, PROM_Y, POD_RECT_Z1 + Math.sin(a) * R_WALK);
+    }
+    d -= legs[1];
+    if (d < legs[2]) return out.set(R_WALK, PROM_Y, POD_RECT_Z1 - d);
+    d -= legs[2];
+    return out.set(R_WALK - d, PROM_Y, Z_FRONT);
+  };
+  interface Walker {
+    g: THREE.Group;
+    u: number;
+    speed: number;
+    side: number;
+  }
+  const walkers: Walker[] = [];
+  {
+    const COATS = [0x2f4d7a, 0xa23b2a, 0x3d6b3a, 0xd6b25a, 0x5b3d7a, 0x2a2a2a, 0xe6dccb, 0x7a5236];
+    const m = new THREE.Matrix4();
+    const n = low ? 8 : 14;
+    for (let i = 0; i < n; i++) {
+      const parts: THREE.BufferGeometry[] = [];
+      const coat = COATS[i % COATS.length];
+      const kid = i % 5 === 3;
+      const k = kid ? 0.62 : 1;
+      place(m.makeTranslation(-0.1 * k, 0.42 * k, 0), new THREE.BoxGeometry(0.14 * k, 0.84 * k, 0.16 * k), 0x2a2a35, parts);
+      place(m.makeTranslation(0.1 * k, 0.42 * k, 0), new THREE.BoxGeometry(0.14 * k, 0.84 * k, 0.16 * k), 0x2a2a35, parts);
+      place(m.makeTranslation(0, 1.12 * k, 0), new THREE.BoxGeometry(0.42 * k, 0.62 * k, 0.26 * k), coat, parts);
+      place(m.makeTranslation(0, 1.58 * k, 0), new THREE.SphereGeometry(0.15 * k, 8, 6), SKIN[i % SKIN.length], parts);
+      place(m.makeTranslation(0, 1.63 * k, -0.02), new THREE.SphereGeometry(0.155 * k, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), HAIR[(i * 2) % HAIR.length], parts);
+      // A few carry an ice cream.
+      if (i % 4 === 1) place(m.makeTranslation(0.26 * k, 1.05 * k, 0.12), new THREE.ConeGeometry(0.05, 0.16, 6).rotateX(Math.PI), 0xd9a55b, parts);
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(geo(mergeGeometries(parts)!), people));
+      parts.forEach((pg) => pg.dispose());
+      group.add(g);
+      // Pairs walk together; some go the other way round.
+      const prev = walkers[i - 1];
+      if (i % 3 === 1 && prev) {
+        walkers.push({ g, u: prev.u, speed: prev.speed, side: 0.8 });
+      } else {
+        const dir = i % 4 === 2 ? -1 : 1;
+        walkers.push({ g, u: (i / n) * LOOP, speed: dir * (1.05 + (i % 5) * 0.12), side: 0 });
+      }
+    }
+  }
+  const wp = new THREE.Vector3();
+  const wq = new THREE.Vector3();
+
   // ---- State ----------------------------------------------------------------------
   const music = createOperaMusic();
   let mutedNow = false;
@@ -712,6 +901,7 @@ void main() {
   const seatAt = new THREE.Vector3();
   let clock = 0;
   let glow = 0;
+  let levelNow = 0;
 
   const local = (p: THREE.Vector3) => ({ x: p.x - OX, z: p.z - OZ });
   const containsP = (p: THREE.Vector3) => {
@@ -772,9 +962,10 @@ void main() {
         nextComposer: st.next.composer,
         at: st.applause ? -st.at : st.at,
         length: pieceSeconds(st.piece),
-        needsTap: inside && music.blocked() && !mutedNow,
+        needsTap: levelNow > 0.12 && music.blocked() && !mutedNow,
       };
     },
+    sound: () => ({ level: levelNow, meter: music.meter(), blocked: music.blocked() }),
     setMuted(m) {
       mutedNow = m;
       music.setMuted(m);
@@ -796,7 +987,16 @@ void main() {
       // How loud: the whole thing inside, a murmur through the glass outside.
       const l = local(player);
       const d = Math.hypot(Math.max(0, HALL.x0 - l.x, l.x - HALL.x1), Math.max(0, FOYER_Z0 - l.z, l.z - HALL.z1));
-      music.setLevel(inside ? 1 : Math.max(0, 1 - d / 40) * 0.18);
+      // Outside it carries across the steps, the promenade and up on the
+      // sails, the way a hall with its doors open does on a summer night.
+      levelNow = inside ? 1 : Math.max(0, 1 - d / 90) * 0.6;
+      music.setLevel(levelNow);
+
+      const st = operaAt(Date.now() / 1000, christmasNow);
+      const beat = st.beat;
+      const playing = !st.applause;
+      // The sails breathe on the beat at night.
+      const pulse = playing ? Math.pow(1 - (beat % 1), 3) : 0;
 
       // Night: floodlit sails, the glass glowing, the lamps on.
       glow += ((o.night ? 1 : 0) - glow) * Math.min(1, dt * 0.8);
@@ -813,16 +1013,45 @@ void main() {
           shellMatA.emissive.copy(pastel(clock / 90));
           shellMatB.emissive.copy(pastel(clock / 90 + 0.33));
         }
-        shellMatA.emissiveIntensity = shellMatB.emissiveIntensity = glow * 0.32;
+        shellMatA.emissiveIntensity = shellMatB.emissiveIntensity = glow * (0.28 + pulse * 0.1);
       } else {
         shellMatA.emissiveIntensity = shellMatB.emissiveIntensity = 0;
       }
 
       // The orchestra, only worth animating when somebody can see it.
+      if (Math.hypot(l.x - COND.x, l.z - 10) > 140) return;
+
+      // Strollers on the promenade.
+      for (const w of walkers) {
+        w.u += w.speed * dt;
+        walkAt(w.u, wp);
+        walkAt(w.u + Math.sign(w.speed) * 0.5, wq);
+        const hx = wq.x - wp.x;
+        const hz = wq.z - wp.z;
+        const len = Math.hypot(hx, hz) || 1;
+        // A partner walks beside, on the outside.
+        w.g.position.set(wp.x - (hz / len) * w.side * Math.sign(w.speed), wp.y + Math.abs(Math.sin(w.u * 3.2)) * 0.05, wp.z + (hx / len) * w.side * Math.sign(w.speed));
+        w.g.rotation.y = Math.atan2(hx, hz);
+      }
       if (Math.hypot(l.x - COND.x, l.z - 10) > 90) return;
-      const st = operaAt(Date.now() / 1000, christmasNow);
-      const beat = st.beat;
-      const playing = !st.applause;
+
+      // The audience: on their feet and clapping between pieces.
+      audience.forEach((a, i) => {
+        a.position.y = playing ? 0 : 0.1 + Math.abs(Math.sin(clock * 9 + i * 1.7)) * 0.06;
+      });
+      // The soprano comes on for the arias and takes a bow in the applause.
+      diva.visible = !!st.piece.singer;
+      if (diva.visible) {
+        if (playing) {
+          const lift = 0.35 + 0.55 * Math.pow(Math.sin((beat / 8) * Math.PI), 2);
+          for (const a of divaArms) a.rotation.set(-0.3 - lift * 0.6, 0, a.userData.side * (0.25 + lift));
+          diva.rotation.x = 0;
+          diva.rotation.y = Math.PI + Math.sin(beat * 0.4) * 0.25;
+        } else {
+          for (const a of divaArms) a.rotation.set(0, 0, a.userData.side * 0.15);
+          diva.rotation.y = Math.PI;
+        }
+      }
       for (const p of players) {
         if (p.kind === "horn") continue;
         const stroke = playing ? Math.sin((beat + p.phase) * Math.PI) : 0;

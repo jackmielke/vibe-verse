@@ -1,8 +1,8 @@
 /**
  * What the Vibe Opera House's orchestra plays, and when.
  *
- * Everything here is public domain (Beethoven, Pachelbel, Mozart and a
- * sixteenth-century carol), written out by hand as melody, bass and chords so
+ * Everything here is public domain (Beethoven, Pachelbel, Mozart, Bizet,
+ * Brahms, Pierpont and a sixteenth-century carol), written out by hand as melody, bass and chords so
  * the orchestra in `music.ts` can synthesise it: nothing to download.
  *
  * The programme runs on the wall clock, back to back with a round of applause
@@ -37,6 +37,10 @@ export interface Piece {
   beats: number;
   notes: NoteEvent[];
   chords: ChordEvent[];
+  /** An aria: the lead line is sung, and the soprano walks on. */
+  singer?: boolean;
+  /** Sleigh bells on every beat. */
+  bells?: boolean;
 }
 
 const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -68,7 +72,7 @@ const TRIADS: Record<string, number[]> = {
 };
 
 /** "D:4 A:4 Bm:2" -> chords (strings) and a bass note on each. */
-function changes(chords: ChordEvent[], notes: NoteEvent[], src: string, start = 0, bassOctave = 3): number {
+function changes(chords: ChordEvent[], notes: NoteEvent[], src: string, start = 0, bassOctave = 3, withBass = true): number {
   let t = start;
   for (const tok of src.trim().split(/\s+/)) {
     const [c, l] = tok.split(":");
@@ -85,7 +89,7 @@ function changes(chords: ChordEvent[], notes: NoteEvent[], src: string, start = 
       return n;
     });
     chords.push({ at: t, len, notes: triad });
-    notes.push({ at: t, len, midi: root < 43 ? root + 12 : root, voice: "bass" });
+    if (withBass) notes.push({ at: t, len, midi: root < 43 ? root + 12 : root, voice: "bass" });
     t += len;
   }
   return t;
@@ -166,8 +170,80 @@ function deckTheHalls(): Piece {
   return { key: "deck", title: "Deck the Halls", composer: "Traditional", bpm: 120, beats: t, notes, chords };
 }
 
-export const PIECES: Piece[] = [odeToJoy(), canon(), nachtmusik()];
-export const CHRISTMAS_PIECES: Piece[] = [deckTheHalls(), odeToJoy(), canon(), nachtmusik()];
+/** Bizet, Carmen, the Habanera: a chromatic slide over a dancing bass. Sung. */
+function habanera(): Piece {
+  const notes: NoteEvent[] = [];
+  const chords: ChordEvent[] = [];
+  const a = "D5:.75 C#5:.25 C5:.5 C5:.5 B4:.75 Bb4:.25 A4:.5 A4:.5 G4:.5 F4:.5 E4:.5 F4:.5 G4:.5 F4:.5 E4:1";
+  const b = "D5:.75 C#5:.25 C5:.5 C5:.5 B4:.75 Bb4:.25 A4:.5 A4:.5 G4:.5 F4:.5 E4:.5 G4:.5 F4:.5 E4:.5 D4:1";
+  // The habanera rhythm itself, on D, all the way through.
+  const ostinato = "D3:.75 A3:.25 F3:.5 A3:.5";
+  let t = 0;
+  for (let rep = 0; rep < 2; rep++) {
+    line(notes, "lead", `${a} ${b} ${a} ${b}`, t);
+    line(notes, "bass", Array(16).fill(ostinato).join(" "), t);
+    t = changes(chords, notes, "Dm:4 A7:4 Dm:4 A7:2 Dm:2 Dm:4 A7:4 Dm:4 A7:2 Dm:2", t, 3, false);
+  }
+  return { key: "habanera", title: "Habanera, from Carmen", composer: "Bizet", bpm: 72, beats: t, notes, chords, singer: true };
+}
+
+/** Beethoven, Für Elise, the famous opening, four times round. */
+function furElise(): Piece {
+  const notes: NoteEvent[] = [];
+  const chords: ChordEvent[] = [];
+  // Beats are eighth notes here: three to a bar, after a one-beat pickup.
+  const right =
+    "E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4:1 r:.5 C4:.5 E4:.5 A4:.5 " +
+    "B4:1 r:.5 E4:.5 G#4:.5 B4:.5 C5:1 r:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 " +
+    "A4:1 r:.5 C4:.5 E4:.5 A4:.5 B4:1 r:.5 E4:.5 C5:.5 B4:.5 A4:2";
+  const left =
+    "A2:.5 E3:.5 A3:.5 r:1.5 E2:.5 E3:.5 G#3:.5 r:1.5 A2:.5 E3:.5 A3:.5 r:1.5 r:3 " +
+    "A2:.5 E3:.5 A3:.5 r:1.5 E2:.5 E3:.5 G#3:.5 r:1.5 A2:.5 E3:.5 A3:.5";
+  let t = 0;
+  for (let rep = 0; rep < 4; rep++) {
+    line(notes, "lead", right, t);
+    line(notes, "arp", left, t + 4, 12);
+    t = changes(chords, notes, "Am:4 Am:3 E:3 Am:3 Am:3 Am:3 E:3 Am:2", t, 2);
+  }
+  return { key: "elise", title: "Für Elise", composer: "Beethoven", bpm: 140, beats: t, notes, chords };
+}
+
+/** Brahms, Wiegenlied, the lullaby everybody knows. Sung, in F. */
+function lullaby(): Piece {
+  const notes: NoteEvent[] = [];
+  const chords: ChordEvent[] = [];
+  // Written in C and sung a fourth up.
+  const melody =
+    "E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5:1 B4:1.5 A4:.5 A4:1 G4:1 D4:.5 E4:.5 " +
+    "F4:1 D4:1 D4:.5 E4:.5 F4:2 D4:.5 F4:.5 B4:.5 A4:.5 G4:1 B4:1 C5:2";
+  let t = 0;
+  for (let rep = 0; rep < 3; rep++) {
+    line(notes, "lead", melody, t, 5);
+    t = changes(chords, notes, "F:1 F:3 F:3 F:3 C7:3 C7:3 C7:3 C7:3 F:2", t, 2);
+  }
+  return { key: "lullaby", title: "Lullaby", composer: "Brahms", bpm: 76, beats: t, notes, chords, singer: true };
+}
+
+/** Jingle Bells (Pierpont, 1857), for December, with sleigh bells. */
+function jingleBells(): Piece {
+  const notes: NoteEvent[] = [];
+  const chords: ChordEvent[] = [];
+  const first = "E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4";
+  const tail1 = "F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2";
+  const tail2 = "F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 G4:1 G4:1 F4:1 D4:1 C4:4";
+  const melody = `${first} ${tail1} ${first} ${tail2}`;
+  // In G: everything up a fifth.
+  const harmony = "G:4 G:4 G:4 G:4 C:4 G:4 A7:4 D:4 G:4 G:4 G:4 G:4 C:4 G:4 D7:4 G:4";
+  let t = 0;
+  for (let rep = 0; rep < 2; rep++) {
+    line(notes, "lead", melody, t, 7 + 12);
+    t = changes(chords, notes, harmony, t, 2);
+  }
+  return { key: "jingle", title: "Jingle Bells", composer: "Pierpont", bpm: 150, beats: t, notes, chords, bells: true };
+}
+
+export const PIECES: Piece[] = [odeToJoy(), habanera(), canon(), lullaby(), nachtmusik(), furElise()];
+export const CHRISTMAS_PIECES: Piece[] = [deckTheHalls(), odeToJoy(), habanera(), jingleBells(), canon(), lullaby(), nachtmusik(), furElise()];
 
 /** Seconds of applause between pieces. */
 export const APPLAUSE = 8;
