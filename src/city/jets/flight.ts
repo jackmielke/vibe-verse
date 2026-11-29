@@ -49,7 +49,7 @@ export interface FlightWorld {
   blocked(x: number, z: number, y: number): boolean;
   /** Open water at (x, z): a crash there is a splash. */
   wet(x: number, z: number): boolean;
-  /** Every deck a jet can roll on: Angel Field and the carrier. */
+  /** Every deck a jet can roll on (the carrier). */
   runways: Runway[];
 }
 
@@ -59,6 +59,26 @@ export const CRUISE = 52;
 export const BURNER = 92;
 export const STALL = 24;
 export const ROTATE = 30;
+
+/** What makes one airframe fly differently from another. */
+export interface JetSpec {
+  cruise: number;
+  burner: number;
+  stall: number;
+  /** Rolling speed at which she will leave the deck. */
+  rotate: number;
+  /** Pitch rate, rad/s at full stick. */
+  pitch: number;
+  /** Roll rate, rad/s at full stick. */
+  roll: number;
+  /** Hard top speed (a dive adds to the burner). */
+  top: number;
+  /** Ground roll acceleration, m/s^2, without and with the burner. */
+  accel: number;
+}
+
+/** The Vibe Angel: the reference airframe. */
+export const ANGEL_SPEC: JetSpec = { cruise: CRUISE, burner: BURNER, stall: STALL, rotate: ROTATE, pitch: 1.45, roll: 2.6, top: 120, accel: 14 };
 /** How far the wheels hang below the jet's origin. */
 export const GEAR = 1.15;
 const MAX_ALT = 900;
@@ -110,7 +130,8 @@ export function parked(x: number, z: number, top: number, heading: number): JetS
  * Advance one step. Mutates `s` and says if anything happened.
  * `dt` is clamped, so a hitch does not fling the jet through a tower.
  */
-export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: number): StepOutcome {
+export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: number, spec: JetSpec = ANGEL_SPEC): StepOutcome {
+  const { cruise: CRUISE, burner: BURNER, stall: STALL, rotate: ROTATE } = spec;
   dt = Math.min(dt, 0.05);
   const pitch = THREE.MathUtils.clamp(input.pitch, -1, 1);
   const roll = THREE.MathUtils.clamp(input.roll, -1, 1);
@@ -120,7 +141,7 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
   if (s.rolling) {
     // On the wheels: throttle, steer with the roll input, rotate past ROTATE.
     const target = (CRUISE + (BURNER - CRUISE) * input.burner) * (1 - input.brake);
-    const accel = input.brake > 0.1 ? -18 * input.brake : 14 + 10 * input.burner;
+    const accel = input.brake > 0.1 ? -18 * input.brake : spec.accel + 10 * input.burner;
     s.speed = THREE.MathUtils.clamp(s.speed + accel * dt, 0, Math.max(target, 0));
     fwd.copy(Z).applyQuaternion(s.q);
     let yaw = Math.atan2(fwd.x, fwd.z);
@@ -149,10 +170,10 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
   // Pitch and roll in the body frame.
   // Slow jets answer the stick lazily, so a pull just off the deck is a
   // climb and not a loop into the runway.
-  const authority = THREE.MathUtils.clamp(s.speed / 45, 0.45, 1);
-  dq.setFromAxisAngle(X, -pitch * 1.45 * authority * dt);
+  const authority = THREE.MathUtils.clamp(s.speed / (CRUISE * 0.87), 0.45, 1);
+  dq.setFromAxisAngle(X, -pitch * spec.pitch * authority * dt);
   s.q.multiply(dq);
-  dq.setFromAxisAngle(Z, roll * 2.6 * dt);
+  dq.setFromAxisAngle(Z, roll * spec.roll * dt);
   s.q.multiply(dq);
 
   fwd.copy(Z).applyQuaternion(s.q);
@@ -178,7 +199,7 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
   const target = CRUISE + (BURNER - CRUISE) * input.burner - 22 * input.brake;
   s.speed += (target - s.speed) * Math.min(1, dt * 0.55);
   s.speed -= 9.8 * fwd.y * dt * 0.7;
-  s.speed = THREE.MathUtils.clamp(s.speed, 12, 120);
+  s.speed = THREE.MathUtils.clamp(s.speed, Math.min(12, STALL * 0.5), spec.top);
 
   // Stall: below STALL the nose falls through toward the ground.
   if (s.speed < STALL) {
@@ -197,7 +218,7 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
   fwd.copy(Z).applyQuaternion(s.q);
   s.pos.addScaledVector(fwd, s.speed * dt);
   // A little sink when slow, so a stalled jet actually comes down.
-  s.pos.y -= Math.max(0, 30 - s.speed) * 0.25 * dt;
+  s.pos.y -= Math.max(0, STALL + 6 - s.speed) * 0.25 * dt;
   if (s.pos.y > MAX_ALT) s.pos.y = MAX_ALT;
 
   // ---- Did we hit anything -------------------------------------------------
