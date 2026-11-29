@@ -265,12 +265,12 @@ export const CUTS: Record<string, Cut> = {
     player: false,
     // Big Steel's flight is a pure function of its own clock, so pin it to the cut's.
     tick: (a, t) => {
-      if (t < 28) a.host.launch?.(4 + t);
+      if (t < 28) a.host.launch?.(Math.max(0, t - 2)); // liftoff lands on the t=13 cut
     },
     shots: [
       { at: 0, eye: cape(-3, 2.2, -6), eye2: cape(-2.4, 2, -4.8), look: cape(0, 1.8, 0), fov: 44 },
       { at: 13, eye: cape(-70, 30, -60), eye2: cape(-80, 26, -70), look: cape(6, 40, 28), fov: 50 },
-      { at: 19, eye: cape(-90, 20, -80), look: cape(6, 70, 28), look2: cape(6, 170, 28), fov: 55 },
+      { at: 19, eye: cape(-110, 24, -95), eye2: cape(-150, 40, -130), look: cape(6, 60, 28), look2: cape(30, 320, 40), fov: 58 },
       { at: 28, eye: [-2, 3, 5], eye2: [-1.6, 2.8, 4.2], look: [0, 1.6, 0], fov: 46, rel: true },
       { at: 34.4, eye: [0, 2.4, 4.4], eye2: [0, 2.8, 6], look: [0, 1.2, -1.8], fov: 52, rel: true },
     ],
