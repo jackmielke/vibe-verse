@@ -270,6 +270,15 @@ export const FILMS: Film[] = [
     runtime: 124.5,
   },
   {
+    key: "six-flag-war-part15",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 15",
+    blurb: "Part Fifteen: Captain Pip, the start of Book Two.",
+    src: "/films/six-flag-war-part15.mp4",
+    poster: "/films/six-flag-war-part15.jpg",
+    runtime: 117.0,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
