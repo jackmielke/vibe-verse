@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-vvs-daybreak",
+    date: "2026-11-29",
+    emoji: "🛳️",
+    title: "The Vibe Angels have a carrier",
+    body: "The VVS Daybreak is anchored south of Vibe City, and the Vibe Angels live on its deck. A few times an hour they launch off the bow, fly their show over the city and land back aboard one by one. Take the tender from Angel Field, walk the deck, and fly one of the two jets at the stern.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "atomic-acres-rivet",
     date: "2026-11-29",
     emoji: "🤖",
@@ -61,7 +71,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-11-29",
     emoji: "✈️",
     title: "The Vibe Angels are flying over Vibe City",
-    body: "Four blue and gold stunt jets now fly a show over the city all day, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
+    body: "Four blue and gold stunt jets now fly a show over the city, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
     tag: "new",
     route: "/city",
     world: "Vibe City",

@@ -23,7 +23,8 @@ import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
 import { buildGearGeometry, buildJetGeometry, GOLD } from "./model";
 import { createSmoke } from "./smoke";
-import { DIAMOND, diamondAt, LAP, showDistance, type ShowPose } from "./show";
+import { CARRIER, DIAMOND, LAP, showClock, showCycle, showLength, squadronAt, type SquadronPose } from "./show";
+import { buildCarrier } from "./carrier";
 import {
   bankOf,
   CRUISE,
@@ -50,6 +51,10 @@ export interface JetUi {
   alt: number;
   smoke: boolean;
   burner: boolean;
+  /** Standing by a tender: where it goes. */
+  tender: "carrier" | "field" | null;
+  /** The Diamond is up. */
+  showOn: boolean;
 }
 
 export type JetEvent =
@@ -57,7 +62,8 @@ export type JetEvent =
   | { type: "liftoff" }
   | { type: "touchdown" }
   | { type: "crash"; x: number; y: number; z: number; wet: boolean }
-  | { type: "exit"; airborne: boolean };
+  | { type: "exit"; airborne: boolean }
+  | { type: "show"; on: boolean };
 
 export interface AngelJets {
   group: THREE.Group;
@@ -66,6 +72,10 @@ export interface AngelJets {
   entrance: THREE.Vector3;
   /** Feet position while flying (City locks the player there), else null. */
   update(dt: number, ctx: { player: THREE.Vector3; camera: THREE.Camera; input: JetInput }): THREE.Vector3 | null;
+  /** The tender's other end, if `player` is standing by one. */
+  tender(player: THREE.Vector3): THREE.Vector3 | null;
+  /** The carrier's deck, for "take me to the carrier". */
+  carrier: THREE.Vector3;
   /** E: board the nearest parked jet, or get out of the one you are in. */
   act(player: THREE.Vector3): boolean;
   toggleSmoke(): void;
@@ -84,6 +94,10 @@ export interface AngelJets {
     /** Pin the show clock (seconds) for photographs; null to follow the wall clock. */
     showAt(t: number | null): void;
     show(i: number): { pos: number[]; fwd: number[]; up: number[]; phase: string };
+    /** Show length, cycle and where in it we are, in seconds. */
+    schedule(): { length: number; cycle: number; clock: number };
+    /** Start an airshow now, on this device only. */
+    airshow(): void;
   };
   dispose(): void;
 }
@@ -95,6 +109,8 @@ export interface JetOptions {
   floor: (x: number, z: number, y: number) => number;
   blocked: (x: number, z: number, y: number) => boolean;
   wet: (x: number, z: number) => boolean;
+  /** Start with an airshow (`?airshow`), on this device only. */
+  airshowNow?: boolean;
 }
 
 /** Angel Field, in world coordinates. The street it hangs off is x = 20. */
@@ -249,6 +265,24 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     group.add(sock);
   }
 
+  // ---- The carrier -----------------------------------------------------------
+  const carrier = buildCarrier(group, boxes, keep);
+  const deckRunway: Runway = { minX: CARRIER.x - CARRIER.half, maxX: CARRIER.x + CARRIER.half, minZ: CARRIER.bow + 45, maxZ: CARRIER.stern, top: CARRIER.top };
+  const fieldTender = new THREE.Vector3(fx + FIELD.half - 3, top + 0.05, FIELD.minZ + 10);
+  // The tender itself: a little launch tied up at each end.
+  {
+    const hullG = keep(new THREE.BoxGeometry(3, 1.2, 8));
+    const cabG = keep(new THREE.BoxGeometry(2.4, 1.4, 3));
+    const white = keep(new THREE.MeshStandardMaterial({ color: 0xeef1f4, roughness: 0.6 }));
+    for (const [x, z] of [[fx + FIELD.half + 3, FIELD.minZ + 10], [CARRIER.x + CARRIER.half + 3, CARRIER.stern - 14]]) {
+      const hullM = new THREE.Mesh(hullG, blueMat);
+      hullM.position.set(x, 0.4, z);
+      const cab = new THREE.Mesh(cabG, white);
+      cab.position.set(x, 1.6, z - 0.8);
+      group.add(hullM, cab);
+    }
+  }
+
   // ---- The jets ------------------------------------------------------------
   const jetGeo = keep(buildJetGeometry());
   const gearGeo = keep(buildGearGeometry());
@@ -284,16 +318,23 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     return { root, gear, flames };
   };
 
-  // Parking: angled along the west edge, near the shore end.
+  // Parking: two angled along Angel Field's west edge, near the shore end,
+  // and two at the carrier's stern. Each knows where it lines up to take off
+  // and where a pilot who bent it wakes up.
+  const fieldHome = new THREE.Vector3(fx - 6, top + 0.05, FIELD.minZ + 4);
+  const fieldLine = { x: fx, z: FIELD.minZ + 8, yaw: 0 };
+  const deckLine = { x: CARRIER.playerLane, z: 768, yaw: Math.PI };
   const slots = [
-    { x: fx - FIELD.half + 6, z: FIELD.minZ + 18, yaw: 0.75 },
-    { x: fx - FIELD.half + 6, z: FIELD.minZ + 38, yaw: 0.75 },
+    { x: fx - FIELD.half + 6, z: FIELD.minZ + 18, yaw: 0.75, top, line: fieldLine, home: fieldHome },
+    { x: fx - FIELD.half + 6, z: FIELD.minZ + 38, yaw: 0.75, top, line: fieldLine, home: fieldHome },
+    { x: CARRIER.x + 14, z: CARRIER.stern - 9, yaw: Math.PI - 0.5, top: CARRIER.top, line: deckLine, home: carrier.landing },
+    { x: CARRIER.x - 15, z: CARRIER.stern - 9, yaw: Math.PI + 0.5, top: CARRIER.top, line: deckLine, home: carrier.landing },
   ];
   const parkedJets = slots.map(() => makeJet(true));
   const placeParked = (i: number) => {
     const s = slots[i];
     const j = parkedJets[i];
-    j.root.position.set(s.x, top + GEAR, s.z);
+    j.root.position.set(s.x, s.top + GEAR, s.z);
     j.root.quaternion.setFromAxisAngle(Y_UP, s.yaw);
     j.root.visible = true;
     j.gear.visible = true;
@@ -302,7 +343,6 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   slots.forEach((_, i) => placeParked(i));
 
   const diamond = DIAMOND.map(() => makeJet(false));
-  diamond.forEach((j) => (j.gear.visible = false));
 
   // ---- Smoke -----------------------------------------------------------------
   const smoke = createSmoke(opts.lowDetail ? 900 : 1800, opts.lowDetail ? 6 : 9);
@@ -324,9 +364,12 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
     blocked: opts.blocked,
     wet: opts.wet,
-    runway,
+    runways: [runway, deckRunway],
   };
-  const lineUp = (): JetState => parked(fx, FIELD.minZ + 8, top, 0);
+  const lineUp = (slot: number): JetState => {
+    const s = slots[slot];
+    return parked(s.line.x, s.line.z, s.top, s.line.yaw);
+  };
   let lastInput: JetInput = idleInput();
 
   // Chase camera, smoothed.
@@ -409,7 +452,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     slots.forEach((s, i) => {
       if (i === flyingSlot) return;
       const d = Math.hypot(p.x - s.x, p.z - s.z);
-      if (d < bestD && Math.abs(p.y - (top + 0.5)) < 3) {
+      if (d < bestD && Math.abs(p.y - (s.top + 0.5)) < 3) {
         bestD = d;
         best = i;
       }
@@ -421,7 +464,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
 
   const board = (slot: number) => {
     flyingSlot = slot;
-    state = lineUp();
+    state = lineUp(slot);
     camFresh = true;
     smokeOn = true;
     events.push({ type: "board" });
@@ -443,11 +486,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       } else {
         // Climb down beside the cockpit.
         const leftV = new THREE.Vector3(1, 0, 0).applyQuaternion(state.q);
-        exitInfo = { pos: state.pos.clone().addScaledVector(leftV, 3.5).setY(top + 0.05), vel: new THREE.Vector3() };
+        exitInfo = { pos: state.pos.clone().addScaledVector(leftV, 3.5).setY(state.pos.y - GEAR + 0.05), vel: new THREE.Vector3() };
       }
       events.push({ type: "exit", airborne });
     } else {
-      exitInfo = { pos: new THREE.Vector3(fx - 6, top + 0.05, FIELD.minZ + 4), vel: new THREE.Vector3() };
+      exitInfo = { pos: slots[flyingSlot].home.clone(), vel: new THREE.Vector3() };
     }
     // The ground crew has the jet back on its spot.
     placeParked(flyingSlot);
@@ -462,20 +505,35 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
 
   const basis = new THREE.Matrix4();
   const leftTmp = new THREE.Vector3();
-  const pose: ShowPose = { pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), smoke: true, phase: "straight" };
+  const pose: SquadronPose = { pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), smoke: true, phase: "straight", gear: true, aloft: false };
   let pinnedShow: number | null = null;
-  const showSeconds = () => (pinnedShow !== null ? pinnedShow : Date.now() / 1000);
+  // `?airshow`: shift this device's clock so a show starts on load.
+  let showOffset = opts.airshowNow ? showClock(Date.now() / 1000) : 0;
+  const showSeconds = () => (pinnedShow !== null ? pinnedShow : Date.now() / 1000 - showOffset);
+  const SHOW_LEN = showLength();
+  let showWasOn: boolean | null = null;
 
   const api: AngelJets = {
     group,
     boxes,
     entrance: new THREE.Vector3(fx, 0.1, FIELD.shore - 4),
+    carrier: carrier.landing.clone(),
+
+    tender(player) {
+      if (player.distanceTo(fieldTender) < 7) return carrier.landing.clone();
+      if (player.distanceTo(carrier.landing) < 7) return fieldTender.clone();
+      return null;
+    },
 
     update(dt, ctx) {
       // The Diamond.
-      const d0 = showDistance(showSeconds());
+      const clock = showClock(showSeconds());
+      const showOn = clock < SHOW_LEN;
+      if (showWasOn !== null && showOn !== showWasOn) events.push({ type: "show", on: showOn });
+      showWasOn = showOn;
       for (let i = 0; i < diamond.length; i++) {
-        diamondAt(d0, i, pose);
+        squadronAt(clock, i, pose);
+        diamond[i].gear.visible = pose.gear;
         leftTmp.crossVectors(pose.up, pose.fwd).normalize();
         basis.makeBasis(leftTmp, pose.up, pose.fwd);
         diamond[i].root.position.copy(pose.pos);
@@ -586,6 +644,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         alt: state ? Math.round((state.pos.y - GEAR) * 3.28) : 0,
         smoke: smokeOn,
         burner: !!state && lastInput.burner > 0.5,
+        tender: state ? null : api.tender(player) ? (player.z > CARRIER.bow - 20 ? "field" : "carrier") : null,
+        showOn: showClock(showSeconds()) < SHOW_LEN,
       };
     },
 
@@ -636,8 +696,14 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         lastPuff.forEach((p) => p.set(Infinity, 0, 0));
       },
       show: (i) => {
-        const p = diamondAt(showDistance(showSeconds()), i);
+        const p = squadronAt(showClock(showSeconds()), i);
         return { pos: p.pos.toArray(), fwd: p.fwd.toArray(), up: p.up.toArray(), phase: p.phase };
+      },
+      schedule: () => ({ length: SHOW_LEN, cycle: showCycle(), clock: showClock(showSeconds()) }),
+      airshow: () => {
+        pinnedShow = null;
+        showOffset = 0;
+        showOffset = showClock(Date.now() / 1000);
       },
     },
 
