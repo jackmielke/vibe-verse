@@ -47,6 +47,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     route: "/city",
   },
   {
+    id: "atomic-acres-rivet",
+    date: "2026-11-29",
+    emoji: "🤖",
+    title: "Meet Rivet at Atomic Acres",
+    body: "A flying saucer has parked on the block just west of the plaza in Vibe City, minded by Rivet, a very polite 1950s robot. Pay him 10 coins to replicate a retro curio, find the saucer's five lost power cells for a Bubble Space Helmet, then ride the tractor beam.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-penguin-legion-eggs",
     date: "2026-11-29",
     emoji: "🛡️",
@@ -112,6 +122,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     body: "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
     tag: "update",
     route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-11-29-graffiti",
+    date: "2026-11-29",
+    emoji: "🎨",
+    title: "Graffiti on any wall",
+    body: "Walk up to any wall in Vibe City and a Tag this wall button appears (or press N). Pick your words, a colour and a style (Bubble, Wild, Drippy or Stencil) and spray. Spray again and the next piece goes up beside the last one. Your tags stay where you left them next time you visit. Only you can see them.",
+    tag: "new",
+    route: "/city",
     world: "Vibe City",
   },
   {

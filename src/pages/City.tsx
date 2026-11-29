@@ -74,6 +74,7 @@ import { buildDistrict } from "@/city/district";
 import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmarks";
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
+import { RETRO_AT, RETRO_BOXES, RETRO_RESERVE } from "@/city/quests/rivet";
 import { QuestHud } from "@/city/quests/QuestHud";
 import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
 import { HOLIDAYS, HOLIDAY_ORDER, loadHoliday, loadParade, saveHoliday, saveParade, type Holiday } from "@/city/holiday";
@@ -96,6 +97,8 @@ import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPla
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
 import { MiniShopPanel } from "@/components/city/MiniShopPanel";
+import { createGraffiti, type Graffiti, type GraffitiPrefs } from "@/city/graffiti";
+import { GraffitiPanel } from "@/components/city/GraffitiPanel";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
 import { CHUTE_FALL } from "@/city/royale/rules";
@@ -1310,6 +1313,16 @@ export default function City() {
   const [miniOpen, setMiniOpen] = useState<ShopDef | null>(null);
   const shopBuyRef = useRef<((item: ShopItem) => boolean) | null>(null);
   const closeMini = useCallback(() => setMiniOpen(null), []);
+  /** Graffiti (src/city/graffiti.ts): a wall in front of you, and the tag picker. */
+  const graffitiRef = useRef<Graffiti | null>(null);
+  const [wallAhead, setWallAhead] = useState(false);
+  const [graffitiOpen, setGraffitiOpen] = useState(false);
+  const [graffitiCount, setGraffitiCount] = useState(0);
+  const sprayRef = useRef<((p?: GraffitiPrefs) => boolean) | null>(null);
+  const closeGraffiti = useCallback((p: GraffitiPrefs) => {
+    graffitiRef.current?.setPrefs(p);
+    setGraffitiOpen(false);
+  }, []);
   const [shopHud, setShopHud] = useState<{ speed: number; jump: number; war: number[] } | null>(null);
   const [stampsOpen, setStampsOpen] = useState(false);
   const [stampsGot, setStampsGot] = useState<StampId[]>([]);
@@ -2036,7 +2049,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, RETRO_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2145,8 +2158,10 @@ export default function City() {
         else snd.chime(n ?? 3);
       },
       wearHat: (id) => questHatRef.current?.(id),
-    }, { pitch: BLOCK + STREET });
+    }, { pitch: BLOCK + STREET, lowDetail: smallScreen });
     scene.add(quests.group);
+    // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
+    district.boxes.push(...RETRO_BOXES);
     questsRef.current = quests;
     const hideouts = buildHideouts();
     scene.add(hideouts.group);
@@ -2386,6 +2401,11 @@ export default function City() {
       scene.add(shops.group);
       shopsRef.current = shops;
     }
+
+    // ---- Graffiti: spray your tag on any wall --------------------------
+    const graffiti = createGraffiti({ boxes: district.boxes, playerName: () => localStorage.getItem("city.playerName") ?? "" });
+    scene.add(graffiti.group);
+    graffitiRef.current = graffiti;
 
     // ---- VIBE FM boomboxes: the radio lives in the world now ---------
     // One on the island's hangout corner by SnackFe, one at the city
@@ -3289,6 +3309,7 @@ export default function City() {
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
+      reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Angel Field (Vibe Angels jets)", "Vibe City", angelJets.entrance.clone(), ["angel field", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "airplane", "airport", "airfield", "runway", "air show", "airshow", "fly"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
@@ -5471,6 +5492,17 @@ export default function City() {
     const onToggleView = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      // N: spray your tag on the wall in front of you. The first time, pick it.
+      if (e.code === "KeyN" && !e.repeat && enteredRef.current && graffitiRef.current) {
+        let picked = false;
+        try {
+          picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
+        } catch {
+          /* private window */
+        }
+        if (!picked) setGraffitiOpen(true);
+        else sprayRef.current?.();
+      }
       if (e.code === "KeyV") {
         vrFirstPerson = !vrFirstPerson;
       }
@@ -6644,6 +6676,26 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
+    // Graffiti: spray where you are facing, in the colours you picked.
+    sprayRef.current = (prefs) => {
+      const hit = graffiti.wallAhead(player.position, modelYaw);
+      if (!hit) return false;
+      graffiti.spray(hit, prefs ?? graffiti.prefs());
+      setGraffitiCount(graffiti.count());
+      soundsRef.current?.thud?.(0.1);
+      return true;
+    };
+    setGraffitiCount(graffiti.count());
+    if (import.meta.env.DEV || new URLSearchParams(location.search).has("shoptest")) {
+      (window as unknown as Record<string, unknown>).__cityGraffiti = {
+        ahead: () => graffiti.wallAhead(player.position, modelYaw),
+        face: (yaw: number) => {
+          modelYaw = yaw;
+        },
+        spray: (p?: GraffitiPrefs) => sprayRef.current?.(p) ?? false,
+        count: () => graffiti.count(),
+      };
+    }
     // Buying at a mini shop: the page owns the ✦, the shop owns the effect.
     shopBuyRef.current = (item) => {
       const shops = shopsRef.current;
@@ -6750,6 +6802,11 @@ export default function City() {
         // Walking off closes the counter.
         if (!ns) setMiniOpen(null);
       }
+      const wall = drivingKartRef.current < 0 && !activeMountRef.current && !!graffiti.wallAhead(p, modelYaw);
+      if (wall !== wallNow) {
+        wallNow = wall;
+        setWallAhead(wall);
+      }
       const bo = shopsRef.current?.boosts() ?? { speed: 0, jump: 0 };
       const wc = war.count();
       const sk = `${bo.speed}|${bo.jump}|${wc.join(",")}`;
@@ -6758,6 +6815,7 @@ export default function City() {
         setShopHud(bo.speed || bo.jump || wc.some((n) => n > 0) ? { ...bo, war: wc } : null);
       }
     };
+    let wallNow = false;
     let nearShopNow: ShopDef | null = null;
     let lastShopKey = "";
     let nearGiftNow = false;
@@ -10604,6 +10662,9 @@ export default function City() {
       snowPlayRef.current = null;
       war.dispose();
       warRef.current = null;
+      graffiti.dispose();
+      graffitiRef.current = null;
+      sprayRef.current = null;
       shopsRef.current?.dispose();
       shopsRef.current = null;
       shopBuyRef.current = null;
@@ -12033,6 +12094,23 @@ export default function City() {
       />
       {!IOS_APP && <RockPaperScissors open={rpsOpen} onClose={() => setRpsOpen(false)} />}
       {!IOS_APP && <RpsDevHook onOpen={() => setRpsOpen(true)} />}
+      {graffitiOpen && graffitiRef.current && (
+        <GraffitiPanel
+          prefs={graffitiRef.current.prefs()}
+          canSpray={wallAhead}
+          count={graffitiCount}
+          onSpray={(p) => {
+            graffitiRef.current?.setPrefs(p);
+            sprayRef.current?.(p);
+            setGraffitiOpen(false);
+          }}
+          onUndo={() => {
+            graffitiRef.current?.undo();
+            setGraffitiCount(graffitiRef.current?.count() ?? 0);
+          }}
+          onClose={closeGraffiti}
+        />
+      )}
       {miniOpen && (
         <MiniShopPanel
           shop={miniOpen}
@@ -12970,6 +13048,36 @@ export default function City() {
             >
               ✨ Open Vibe Maker
             </button>
+          )}
+          {wallAhead && !graffitiOpen && !miniOpen && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={(e) => {
+                  let picked = false;
+                  try {
+                    picked = !!localStorage.getItem("vibe.city.graffiti.prefs");
+                  } catch {
+                    /* private window */
+                  }
+                  if (picked) sprayRef.current?.();
+                  else setGraffitiOpen(true);
+                  e.currentTarget.blur();
+                }}
+                className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-pink-400/80 backdrop-blur-md shadow-[0_0_24px_rgba(255,61,127,0.45)] hover:bg-white/10"
+              >
+                🎨 Tag this wall{isTouch ? "" : " (N)"}
+              </button>
+              <button
+                onClick={(e) => {
+                  setGraffitiOpen(true);
+                  e.currentTarget.blur();
+                }}
+                aria-label="Change your tag"
+                className="glass-panel rounded-full px-3 py-2.5 text-sm text-white hover:bg-white/10"
+              >
+                ✏️
+              </button>
+            </div>
           )}
           {nearMini && !miniOpen && (
             <button
