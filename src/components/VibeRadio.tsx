@@ -46,8 +46,34 @@ export default function VibeRadio() {
 
   const track = tracks[idx % Math.max(1, tracks.length)] ?? null;
 
+  // Somewhere that wants quiet (a seat in the Vibe Cinema) can hush the deck
+  // with a "vibefm:hush" event, { on: boolean }. It fades rather than pauses,
+  // so standing up brings the same song back where it would have been.
+  const [hushed, setHushed] = useState(false);
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
+    const onHush = (e: Event) => setHushed(!!(e as CustomEvent<{ on?: boolean }>).detail?.on);
+    window.addEventListener("vibefm:hush", onHush);
+    return () => window.removeEventListener("vibefm:hush", onHush);
+  }, []);
+  const lastHushed = useRef(hushed);
+  useEffect(() => {
+    const a = audioRef.current;
+    if (!a) return;
+    const fade = lastHushed.current !== hushed ? 700 : 0;
+    lastHushed.current = hushed;
+    const target = hushed ? 0 : volume;
+    const from = a.volume;
+    const t0 = performance.now();
+    let raf = 0;
+    const step = () => {
+      const u = fade ? Math.min(1, (performance.now() - t0) / fade) : 1;
+      a.volume = from + (target - from) * u;
+      if (u < 1) raf = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(raf);
+  }, [hushed, volume]);
+  useEffect(() => {
     try { localStorage.setItem("vibefm.vol", String(volume)); } catch { /* ignore */ }
   }, [volume]);
   useEffect(() => {
@@ -66,7 +92,7 @@ export default function VibeRadio() {
     if (i !== idx) setIdx(i);
     const src = `/audio/${t.file}`;
     if (!a.src.endsWith(encodeURI(t.file))) a.src = src;
-    a.volume = volume;
+    a.volume = hushed ? 0 : volume;
     void a.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
   };
   const pause = () => {

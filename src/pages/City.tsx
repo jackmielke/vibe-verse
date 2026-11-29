@@ -1119,14 +1119,35 @@ export default function City() {
   const cinemaSeatRef = useRef<(() => void) | null>(null);
   const cinemaCanSitRef = useRef(false);
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
+  /* Seated in the cinema the film is the only sound and the only picture:
+     the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
+     and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
+     hidden by the body class below, leaving the Stand up button. */
+  const cinemaSeatedRef = useRef(false);
   const ensureAudio = useCallback(() => {
     if (!soundsRef.current) soundsRef.current = createCitySounds();
     if (!musicRef.current) musicRef.current = createCityMusic();
     soundsRef.current?.setMuted(mutedRef.current);
-    musicRef.current?.setMuted(mutedRef.current);
-    arcadeMusicRef.current?.setMuted(mutedRef.current);
-    concertMusicRef.current?.setMuted(mutedRef.current);
+    const hush = mutedRef.current || cinemaSeatedRef.current;
+    musicRef.current?.setMuted(hush);
+    arcadeMusicRef.current?.setMuted(hush);
+    concertMusicRef.current?.setMuted(hush);
   }, []);
+  const cinemaSeated = !!cinemaUi?.seated;
+  useEffect(() => {
+    cinemaSeatedRef.current = cinemaSeated;
+    const hush = mutedRef.current || cinemaSeated;
+    musicRef.current?.setMuted(hush);
+    arcadeMusicRef.current?.setMuted(hush);
+    concertMusicRef.current?.setMuted(hush);
+    window.dispatchEvent(new CustomEvent("vibefm:hush", { detail: { on: cinemaSeated } }));
+    document.body.classList.toggle("vibe-cinema-seated", cinemaSeated);
+    if (!cinemaSeated) return;
+    return () => {
+      document.body.classList.remove("vibe-cinema-seated");
+      window.dispatchEvent(new CustomEvent("vibefm:hush", { detail: { on: false } }));
+    };
+  }, [cinemaSeated]);
   ensureAudioRef.current = ensureAudio;
   const [charName, setCharName] = useState(initialCharacter);
   const [charPanelOpen, setCharPanelOpen] = useState(false);
@@ -8846,8 +8867,8 @@ export default function City() {
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,
             heist: heistChase.isActive() ? heistChase.pos() : null,
-            firing: enteredRef.current && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
-            throwing: enteredRef.current && (keys.has("KeyX") || touchThrowRef.current),
+            firing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
+            throwing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyX") || touchThrowRef.current),
             grounded: onGround && knockdown <= 0 && !activeMountRef.current,
             riding: ridingBad,
             gunner: ridingBad !== null && gunner,
@@ -10539,7 +10560,22 @@ export default function City() {
 
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
-      <canvas ref={canvasRef} className="w-full h-full block touch-none" />
+      <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
+      {cinemaUi?.seated && (
+        // Seated, this is the whole HUD (see the vibe-cinema-seated body
+        // class): one button, up in the corner and off the film's subtitles.
+        <button
+          data-cinema-keep
+          onClick={(e) => {
+            cinemaSeatRef.current?.();
+            e.currentTarget.blur();
+          }}
+          className="fixed right-4 z-[60] rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,180,80,0.45)] hover:bg-white/10"
+          style={{ background: "rgba(30,6,12,0.55)", top: "max(16px, env(safe-area-inset-top))" }}
+        >
+          🚶 Stand up{isTouch ? "" : " (E)"}
+        </button>
+      )}
 
       {/* In-world floating bubbles. Positioned via direct DOM transforms in the render loop. */}
       <div
@@ -10767,9 +10803,9 @@ export default function City() {
                 const next = !muted;
                 setMuted(next);
                 soundsRef.current?.setMuted(next);
-                musicRef.current?.setMuted(next);
-                arcadeMusicRef.current?.setMuted(next);
-                concertMusicRef.current?.setMuted(next);
+                musicRef.current?.setMuted(next || cinemaSeatedRef.current);
+                arcadeMusicRef.current?.setMuted(next || cinemaSeatedRef.current);
+                concertMusicRef.current?.setMuted(next || cinemaSeatedRef.current);
                 e.currentTarget.blur();
               }}
               className="glass-panel rounded-full px-3 py-2 text-xs hover:bg-muted/50 transition-colors"
@@ -12539,6 +12575,7 @@ export default function City() {
               <div className="flex gap-2">
                 {cinemaUi.needsTap && (
                   <button
+                    data-cinema-keep="sound"
                     onClick={(e) => {
                       cinemaUnmuteRef.current?.();
                       e.currentTarget.blur();
@@ -12549,7 +12586,7 @@ export default function City() {
                     🔊 Tap for sound
                   </button>
                 )}
-                {(cinemaUi.canSit || cinemaUi.seated) && (
+                {cinemaUi.canSit && !cinemaUi.seated && (
                   <button
                     onClick={(e) => {
                       cinemaSeatRef.current?.();

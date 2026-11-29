@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-cinema-quiet-seats",
+    date: "2026-11-29",
+    emoji: "🍿",
+    title: "Quiet seats at the Vibe Cinema",
+    body: "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
+    tag: "update",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-snowball-aim",
     date: "2026-11-29",
     emoji: "🎯",
