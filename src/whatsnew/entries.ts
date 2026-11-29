@@ -87,6 +87,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-11-29-laser-guns",
+    date: "2026-11-29",
+    emoji: "🌠",
+    title: "Lasers instead of guns",
+    body: "Vibe City is a little more chill. The pistol is now the Comet Ray, a retro laser pistol with copper rings and a crackling blue bolt, and the rooftop rifle is now the Star Lance, a laser carbine that fires green beams. If you already owned the pistol, you own the Comet Ray. The Super Soaker, the Paintball Marker and the Nova Blaster are all still here.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-penguin-shop",
     date: "2026-11-29",
     emoji: "🐧",

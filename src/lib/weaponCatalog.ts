@@ -37,11 +37,11 @@ export const WEAPON_ITEMS: WeaponItem[] = [
   },
   {
     id: "glock",
-    name: "Glock 19",
-    emoji: "🔫",
+    name: "Comet Ray",
+    emoji: "🌠",
     price: 150,
-    blurb: "The plain one. Normal damage at a steady, even rate.",
-    color: "#c9d1db",
+    blurb: "A retro laser pistol with a crackling blue bolt. Steady and reliable.",
+    color: "#4ff0ff",
   },
   {
     id: "paint",
