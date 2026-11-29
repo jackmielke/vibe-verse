@@ -48,6 +48,15 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-vibe-royale",
+    date: "2026-11-29",
+    emoji: "🪂",
+    title: "Vibe Royale: a battle royale across Vibe City",
+    body: "Press Battle Royale in Vibe City's controls and everybody in the city is invited. You parachute in with nothing, grab guns, pineapple bombs and med kits from crates on the streets, and stay inside a zone that keeps closing. Bots fill in when not many people are on. Last one standing wins.",
+    tag: "new",
+    route: "/city",
+  },
+  {
     id: "atomic-acres-rivet",
     date: "2026-11-29",
     emoji: "🤖",
