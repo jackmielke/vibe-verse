@@ -42,7 +42,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-11-29",
     emoji: "🟢",
     title: "VibeQuest: Co-op Sloopy",
-    body: "The two player slime fight has a new boss. Sloopy curls up into a wheel and rolls across the floor, so jump over him. Later in the fight he throws slime bombs that leave sticky puddles to glue you to the floor, and he tries to land right on top of you and squash you flat.",
+    body: "The two player slime fight has a new boss. First Sloopy curls up into a wheel and rolls across the floor, so jump over him. Then he throws goo bombs in pairs that splat and stick you to the floor. In the last phase he spits out a little slimeball and leaps up through the ceiling, so beat the little one before he comes crashing back down on you.",
     tag: "update",
     route: "/vibequest",
     world: "VibeQuest",

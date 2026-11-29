@@ -308,3 +308,42 @@ export function drawSlimeWheel(ctx: Ctx, cx: number, floorY: number, d: number, 
   ctx.beginPath(); ctx.ellipse(cx - r * 0.3, cy - r * 0.5, r * 0.28, r * 0.12, -0.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
+
+/**
+ * A slime bomb going splat: the ball squashes flat with a jelly wobble and
+ * melts into the floor. k runs 0..1 over the splat, (cx, floorY) is where it lands.
+ */
+export function drawSquishSplat(ctx: Ctx, cx: number, startY: number, floorY: number, r: number, k: number) {
+  ctx.save();
+  // drop to the floor fast, then squash with an overshooting wobble
+  const fall = Math.min(1, k / 0.25);
+  const sq = Math.max(0, (k - 0.15) / 0.85);
+  const wob = Math.sin(sq * Math.PI * 4) * (1 - sq) * 0.35;
+  const rx = r * (1 + sq * 1.6 + wob);
+  const ry = Math.max(3, r * (1 - sq * 0.8 - wob * 0.6));
+  const cy = startY + (floorY - ry - startY) * fall;
+  ctx.globalAlpha = k > 0.75 ? Math.max(0, 1 - (k - 0.75) / 0.25) : 1;
+  const g = ctx.createRadialGradient(cx - rx * 0.3, cy - ry * 0.4, 2, cx, cy, Math.max(rx, ry));
+  g.addColorStop(0, '#f0ffd0'); g.addColorStop(0.6, '#8fe04a'); g.addColorStop(1, '#3d9a22');
+  ctx.fillStyle = g; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // goo fingers splashing out sideways as it flattens
+  if (sq > 0.1) {
+    ctx.fillStyle = '#8fe04a';
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 2; i++) {
+        const ex = cx + s * (rx + 6 + i * 12) * (0.8 + sq * 0.3);
+        ctx.beginPath(); ctx.ellipse(ex, floorY - 4 - i * 3, 7 - i * 2, 4 - i, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  // SPLAT!
+  if (k < 0.7) {
+    ctx.globalAlpha = 1 - k / 0.7;
+    ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.fillStyle = '#d8ff9a';
+    const ty = floorY - 40 - k * 30;
+    ctx.strokeText('SPLAT!', cx, ty); ctx.fillText('SPLAT!', cx, ty);
+  }
+  ctx.restore();
+}

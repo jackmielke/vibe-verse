@@ -456,7 +456,7 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
                   </div>
                 </div>
                 )}
-                <p className="text-sm text-white/60 mt-2">💡 Jump over Sloopy when he rolls, and stay out of his sticky slime puddles!</p>
+                <p className="text-sm text-white/60 mt-2">💡 Jump the wheel, dodge the goo, and beat the little slimeball before Sloopy lands!</p>
                 
                 {/* Audio loading indicator */}
                 <div className="mt-4 space-y-1">
