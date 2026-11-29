@@ -21,9 +21,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
-import { FILMS, reelAt, showingAt, type Film, type Showing } from "./films";
+import { FILMS, LIBRARY, reelAt, showingAt, type Film, type Showing } from "./films";
 
-export { FILMS, type Film } from "./films";
+export { FILMS, LIBRARY, SHELVES, type Film, type Shelf } from "./films";
 
 /** Cell (8,8) of the 9×9 district: world (160, 160). */
 export const CINEMA_AT: [number, number] = [160, 160];
@@ -78,6 +78,10 @@ export interface CinemaUi {
   nextIn: number;
   /** The browser refused sound until a tap. */
   needsTap: boolean;
+  /** The film on screen, by key. */
+  key: string;
+  /** True while a film you picked from the library is playing (just for you). */
+  picked: boolean;
 }
 
 export interface Cinema {
@@ -94,6 +98,12 @@ export interface Cinema {
   toggleSeat(p: THREE.Vector3): void;
   /** While seated, the seat's-eye view of the screen; otherwise null. */
   cameraShot(aspect?: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  /**
+   * Play a film from the library from the top, on this screen only (the
+   * programme is the shared wall clock; a pick is a private screening). Null
+   * goes back to the programme, which a pick also does when it ends.
+   */
+  pick(key: string | null): void;
   /** Turn the sound on from a click, for browsers that blocked it. */
   unmute(): void;
   ui(): CinemaUi;
@@ -229,9 +239,10 @@ const mmss = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}): Cinema {
+export function buildCinema(opts: { lowDetail?: boolean; films?: Film[]; library?: Film[] } = {}): Cinema {
   const low = !!opts.lowDetail;
   const films = opts.films ?? FILMS;
+  const library = opts.library ?? (opts.films ? films : LIBRARY);
   const group = new THREE.Group();
   group.name = "vibe-cinema";
   const boxes: WorldBox[] = [];
@@ -622,6 +633,17 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
   let seated = false;
   const seatAt = new THREE.Vector3();
   let showing: Showing = showingAt(Date.now() / 1000, films);
+  let picked: { film: Film; start: number } | null = null;
+  const nowShowing = (): Showing => {
+    if (picked) {
+      const at = Date.now() / 1000 - picked.start;
+      if (at < picked.film.runtime + 1) {
+        return { film: picked.film, index: -1, at: Math.max(0, at), intermission: false, next: picked.film, nextIn: 0 };
+      }
+      picked = null;
+    }
+    return showingAt(Date.now() / 1000, films);
+  };
   let inside = false;
   let inAud = false;
   let bulbClock = 0;
@@ -666,6 +688,16 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
       const fov = (Math.max(fitH, fitW) * 180) / Math.PI;
       return { eye, look, fov: Math.min(fov, 100) };
     },
+    pick(key) {
+      const f = key ? library.find((x) => x.key === key) : undefined;
+      picked = f ? { film: f, start: Date.now() / 1000 } : null;
+      showing = nowShowing();
+      // Picking is a click: the moment to ask for sound.
+      if (video && video.muted && !mutedNow) {
+        video.muted = false;
+        needsTap = false;
+      }
+    },
     unmute() {
       needsTap = false;
       if (video) {
@@ -687,6 +719,8 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         next: showing.next.title,
         nextIn: showing.nextIn,
         needsTap: needsTap && inside,
+        key: showing.film.key,
+        picked: !!picked,
       };
     },
     debug() {
@@ -713,7 +747,7 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         bulbs[i].material = (Math.floor(i / 2) + step) % 3 === 0 ? bulbOff : bulbOn;
       }
 
-      showing = showingAt(Date.now() / 1000, films);
+      showing = nowShowing();
       // A reel plays one world's loop at a time, after a title card.
       const moment = showing.intermission ? null : reelAt(showing.film, showing.at);
       const filmSrc = moment ? moment.src : showing.film.src;
