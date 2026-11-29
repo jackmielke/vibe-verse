@@ -122,7 +122,7 @@ import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@
 import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
-import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
+import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
@@ -460,6 +460,7 @@ const DIRECT_SPAWNS = new Set([
   "club",
   "concert",
   "cinema",
+  "cinema2",
   "opera",
   "gallery",
   "moon",
@@ -606,6 +607,7 @@ export default function City() {
   const clubSpawnRef = useRef<(() => void) | null>(null);
   const concertSpawnRef = useRef<(() => void) | null>(null);
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
+  const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
@@ -3399,7 +3401,7 @@ export default function City() {
       reg("vvs-daybreak", "VVS Daybreak (the Vibe Angels' carrier)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
-      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -5510,8 +5512,21 @@ export default function City() {
         debug: () => cinema.debug(),
         sit: () => cinema.toggleSeat(player.position),
         pick: (key: string | null) => cinema.pick(key),
-        spawn: () => cinemaSpawnRef.current?.(),
+        spawn: (floor?: 1 | 2) => (floor === 2 ? cinemaUpstairsRef.current?.() : cinemaSpawnRef.current?.()),
         entrance: () => cinema.entrance.toArray(),
+        goto: (x: number, y: number, z: number, yaw = -Math.PI / 2) => {
+          player.position.set(x, y, z);
+          vel.set(0, 0, 0);
+          camYaw = yaw;
+        },
+        where: () => player.position.toArray(),
+        probe: (o: number[], d: number[]) => {
+          const rc = new THREE.Raycaster(new THREE.Vector3(o[0], o[1], o[2]), new THREE.Vector3(d[0], d[1], d[2]).normalize());
+          const g = scene.getObjectByName("vibe-cinema")!; return rc.intersectObjects(g.children.filter((c) => c.type !== "Sprite" && c.type !== "Group"), false).slice(0, 4).map((h) => {
+            const m = (h.object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+            return { d: +h.distance.toFixed(2), name: h.object.name, type: h.object.type, color: m?.color?.getHexString?.(), parent: h.object.parent?.name, pos: h.object.position.toArray().map((v) => +v.toFixed(2)) };
+          });
+        },
       };
       (window as unknown as Record<string, unknown>).__cityArcade = {
         stations: () => arcade.stations.map((s) => ({ key: s.key, route: s.route, at: s.at.toArray() })),
@@ -7239,6 +7254,13 @@ export default function City() {
     // /city?spawn=cinema drops visitors halfway up the Vibe Cinema's seats, facing the screen.
     cinemaSpawnRef.current = () => {
       player.position.copy(cinema.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=cinema2: the same, upstairs on Screen 2.
+    cinemaUpstairsRef.current = () => {
+      player.position.copy(cinema.spawnUpstairs);
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
@@ -9479,7 +9501,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
-                  prev.key === show.key && prev.picked === show.picked &&
+                  prev.key === show.key && prev.picked === show.picked && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -10936,6 +10958,7 @@ export default function City() {
       else if (spawn === "club") clubSpawnRef.current?.();
       else if (spawn === "concert") concertSpawnRef.current?.();
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
+      else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -11172,7 +11195,7 @@ export default function City() {
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-3 border-b border-amber-300/20" style={{ background: "rgba(22,5,10,0.98)" }}>
               <div>
-                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">🎬 Vibe Cinema</div>
+                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">🎬 Vibe Cinema · {cinemaUi.hall}</div>
                 <div className="font-semibold">Pick a film</div>
               </div>
               <div className="flex items-center gap-2">
@@ -11191,9 +11214,12 @@ export default function City() {
               </div>
             </div>
             <div className="px-5 pb-5">
-              <p className="pt-3 text-xs text-white/60">Your pick plays on your screen from the beginning. When it ends, the regular programme picks back up.</p>
+              <p className="pt-3 text-xs text-white/60">
+                {CINEMA_HALLS[cinemaUi.floor].line}. Your pick plays on this screen from the beginning. When it ends, the regular programme picks back up.
+                {" "}{cinemaUi.floor === 1 ? "Everything else is upstairs on Screen 2." : "The Six-Flag War is downstairs on Screen 1."}
+              </p>
               {CINEMA_SHELVES.map((shelf) => {
-                const films = CINEMA_LIBRARY.filter((f) => f.shelf === shelf.key);
+                const films = CINEMA_LIBRARIES[cinemaUi.floor].filter((f) => f.shelf === shelf.key);
                 if (!films.length) return null;
                 return (
                   <section key={shelf.key} className="mt-4">
@@ -11221,6 +11247,7 @@ export default function City() {
                             </div>
                             <div className="p-2">
                               <div className="text-sm font-semibold leading-tight">{f.title}</div>
+                              {f.by && <div className="text-[11px] italic text-teal-200/90 leading-snug mt-0.5">by {f.by}</div>}
                               {f.blurb && <div className="text-[11px] text-white/60 leading-snug mt-0.5 line-clamp-2">{f.blurb}</div>}
                             </div>
                           </button>
@@ -13373,14 +13400,20 @@ export default function City() {
                 style={{ background: "rgba(30,6,12,0.6)" }}
               >
                 <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
-                  🎬 Vibe Cinema · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
+                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
                 </div>
                 <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
+                {cinemaUi.by && <div className="text-[11px] italic text-teal-200/90">by {cinemaUi.by}</div>}
                 <div className="text-[11px] text-white/70 tabular-nums">
                   {cinemaUi.intermission
                     ? `Starts in ${Math.floor(Math.ceil(cinemaUi.nextIn) / 60)}:${String(Math.ceil(cinemaUi.nextIn) % 60).padStart(2, "0")}`
                     : `${Math.floor(cinemaUi.at / 60)}:${String(Math.floor(cinemaUi.at) % 60).padStart(2, "0")} / ${Math.floor(cinemaUi.runtime / 60)}:${String(Math.floor(cinemaUi.runtime) % 60).padStart(2, "0")}`}
                 </div>
+                {!cinemaUi.inAuditorium && (
+                  <div data-cinema-other className="mt-1 text-[11px] text-amber-100/80">
+                    {cinemaUi.other.floor === 2 ? "Upstairs" : "Downstairs"} on {CINEMA_HALLS[cinemaUi.other.floor].short}: {cinemaUi.other.title}
+                  </div>
+                )}
               </div>
               <div className="flex gap-2">
                 {cinemaUi.needsTap && (

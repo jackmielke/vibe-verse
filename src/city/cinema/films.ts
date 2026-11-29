@@ -54,10 +54,27 @@ export interface Film {
   reel?: ReelScene[];
   /** Which shelf of the library it sits on. */
   shelf?: Shelf;
+  /** Who made it, shown on the library card and the screen between films. */
+  by?: string;
 }
 
-export type Shelf = "feature" | "trailer" | "reel" | "short";
+/**
+ * Kai Mielke (Jack's cousin) made the flag wars, and much of Vibe City
+ * besides. Everything credited to him runs downstairs on Screen 1, the Kai
+ * Mielke Theater; everything else runs upstairs on Screen 2.
+ */
+export const KAI = "Kai Mielke";
+export type Floor = 1 | 2;
+export const floorOf = (f: Film): Floor => (f.by === KAI ? 1 : 2);
+export const HALLS: Record<Floor, { name: string; short: string; line: string }> = {
+  1: { name: "Screen 1 · The Kai Mielke Theater", short: "Screen 1", line: "The Six-Flag War, and everything else Kai Mielke made" },
+  2: { name: "Screen 2 · The Grand Balcony", short: "Screen 2", line: "Story Mode, Cannon Chase, trailers, reels and shorts" },
+};
+
+export type Shelf = "saga" | "kai" | "feature" | "trailer" | "reel" | "short";
 export const SHELVES: { key: Shelf; label: string }[] = [
+  { key: "saga", label: "The Six-Flag War, by Kai Mielke" },
+  { key: "kai", label: "Also by Kai Mielke" },
   { key: "feature", label: "Features" },
   { key: "trailer", label: "Trailers" },
   { key: "reel", label: "Reels" },
@@ -154,7 +171,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "four-flag-war",
-    shelf: "feature",
+    shelf: "kai",
+    by: KAI,
     title: "The Four-Flag War",
     blurb: "A completely made-up history: four nations, one map, a very soggy treaty.",
     src: "/films/four-flag-war.mp4",
@@ -163,7 +181,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Parts 1 and 2",
     blurb: "Another completely made-up history: two lumpy continents, six nations, one very long staring contest.",
     src: "/films/six-flag-war.mp4",
@@ -172,7 +191,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-parts3-4",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Parts 3 and 4",
     blurb: "The saga goes on: Part Three, The Bill, and Part Four.",
     src: "/films/six-flag-war-parts3-4.mp4",
@@ -181,7 +201,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part5",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 5",
     blurb: "Part Five of the saga: The Little Country.",
     src: "/films/six-flag-war-part5.mp4",
@@ -190,7 +211,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part6",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 6",
     blurb: "Part Six, the finale: The Ship's Current, the peace talks and Captain Harrow's medal.",
     src: "/films/six-flag-war-part6.mp4",
@@ -199,7 +221,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part7",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 7",
     blurb: "Part Seven: The Seventh Flag, as Vantoria goes to war over Cindera.",
     src: "/films/six-flag-war-part7.mp4",
@@ -208,7 +231,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part8",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 8",
     blurb: "Part Eight: The Failed Attack.",
     src: "/films/six-flag-war-part8.mp4",
@@ -217,7 +241,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part9",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 9",
     blurb: "Part Nine: The Whole Navy.",
     src: "/films/six-flag-war-part9.mp4",
@@ -226,7 +251,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part10",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 10",
     blurb: "Part Ten: The Harbour Deal.",
     src: "/films/six-flag-war-part10.mp4",
@@ -235,7 +261,8 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war-part11",
-    shelf: "feature",
+    shelf: "saga",
+    by: KAI,
     title: "The Six-Flag War, Part 11",
     blurb: "Part Eleven: The Goat Who Wasn't.",
     src: "/films/six-flag-war-part11.mp4",
@@ -326,6 +353,20 @@ export const SHORTS: Film[] = Object.keys(FILMED)
 
 /** Everything there is to watch: the programme, then the shorts. */
 export const LIBRARY: Film[] = [...FILMS, ...SHORTS];
+
+/**
+ * Each floor's programme, in order. Downstairs opens with the flag wars in
+ * order (Four-Flag first, then the Six-Flag saga part by part); upstairs runs
+ * the rest of the programme as it stands above.
+ */
+export const PROGRAMMES: Record<Floor, Film[]> = {
+  1: FILMS.filter((f) => floorOf(f) === 1),
+  2: FILMS.filter((f) => floorOf(f) === 2),
+};
+export const LIBRARIES: Record<Floor, Film[]> = {
+  1: LIBRARY.filter((f) => floorOf(f) === 1),
+  2: LIBRARY.filter((f) => floorOf(f) === 2),
+};
 
 /** Seconds of "next up" card between films. */
 export const INTERMISSION = 20;
