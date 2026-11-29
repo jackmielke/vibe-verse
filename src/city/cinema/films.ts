@@ -156,10 +156,10 @@ export const FILMS: Film[] = [
     key: "six-flag-war-part7",
     shelf: "feature",
     title: "The Six-Flag War, Part 7",
-    blurb: "Part Seven: The Seventh Flag.",
+    blurb: "Part Seven: The Seventh Flag, as Vantoria goes to war over Cindera.",
     src: "/films/six-flag-war-part7.mp4",
     poster: "/films/six-flag-war-part7.jpg",
-    runtime: 69.7,
+    runtime: 111.5,
   },
   {
     key: "cannon-chase-short-film",
