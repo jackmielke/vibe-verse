@@ -108,7 +108,7 @@ const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "ri
 import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
-import { buildCinema, CINEMA_RESERVE, type CinemaUi } from "@/city/cinema";
+import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -1119,6 +1119,8 @@ export default function City() {
   const cinemaSeatRef = useRef<(() => void) | null>(null);
   const cinemaCanSitRef = useRef(false);
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
+  const cinemaPickRef = useRef<((key: string | null) => void) | null>(null);
+  const [cinemaLibrary, setCinemaLibrary] = useState(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -1133,6 +1135,18 @@ export default function City() {
     arcadeMusicRef.current?.setMuted(hush);
     concertMusicRef.current?.setMuted(hush);
   }, []);
+  const cinemaInside = !!cinemaUi;
+  useEffect(() => {
+    if (!cinemaInside) setCinemaLibrary(false);
+  }, [cinemaInside]);
+  useEffect(() => {
+    if (!cinemaLibrary) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCinemaLibrary(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cinemaLibrary]);
   const cinemaSeated = !!cinemaUi?.seated;
   useEffect(() => {
     cinemaSeatedRef.current = cinemaSeated;
@@ -2130,6 +2144,7 @@ export default function City() {
     district.boxes.push(...cinema.boxes);
     cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
     cinemaUnmuteRef.current = () => cinema.unmute();
+    cinemaPickRef.current = (key) => cinema.pick(key);
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -5257,6 +5272,7 @@ export default function City() {
         ui: () => cinema.ui(),
         debug: () => cinema.debug(),
         sit: () => cinema.toggleSeat(player.position),
+        pick: (key: string | null) => cinema.pick(key),
         spawn: () => cinemaSpawnRef.current?.(),
         entrance: () => cinema.entrance.toArray(),
       };
@@ -8951,6 +8967,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
+                  prev.key === show.key && prev.picked === show.picked &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -10213,6 +10230,7 @@ export default function City() {
       concert.dispose();
       cinemaSeatRef.current = null;
       cinemaUnmuteRef.current = null;
+      cinemaPickRef.current = null;
       cinemaCanSitRef.current = false;
       cinema.dispose();
       race.dispose();
@@ -10563,18 +10581,107 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {cinemaUi?.seated && (
         // Seated, this is the whole HUD (see the vibe-cinema-seated body
-        // class): one button, up in the corner and off the film's subtitles.
-        <button
+        // class): Stand up and the film library, up in the corner and off
+        // the film's subtitles.
+        <div data-cinema-keep className="fixed right-4 z-[60] flex gap-2" style={{ top: "max(16px, env(safe-area-inset-top))" }}>
+          <button
+            onClick={(e) => {
+              setCinemaLibrary(true);
+              e.currentTarget.blur();
+            }}
+            className="rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+            style={{ background: "rgba(30,6,12,0.55)" }}
+          >
+            🎞️ Films
+          </button>
+          <button
+            onClick={(e) => {
+              cinemaSeatRef.current?.();
+              e.currentTarget.blur();
+            }}
+            className="rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,180,80,0.45)] hover:bg-white/10"
+            style={{ background: "rgba(30,6,12,0.55)" }}
+          >
+            🚶 Stand up{isTouch ? "" : " (E)"}
+          </button>
+        </div>
+      )}
+      {cinemaLibrary && cinemaUi && (
+        <div
           data-cinema-keep
-          onClick={(e) => {
-            cinemaSeatRef.current?.();
-            e.currentTarget.blur();
-          }}
-          className="fixed right-4 z-[60] rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(255,180,80,0.45)] hover:bg-white/10"
-          style={{ background: "rgba(30,6,12,0.55)", top: "max(16px, env(safe-area-inset-top))" }}
+          data-cinema-library
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-6"
+          onClick={() => setCinemaLibrary(false)}
+          onKeyDown={(e) => e.stopPropagation()}
         >
-          🚶 Stand up{isTouch ? "" : " (E)"}
-        </button>
+          <div
+            className="w-full sm:max-w-3xl max-h-[85dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-amber-300/40 text-white shadow-[0_0_40px_rgba(255,180,80,0.25)]"
+            style={{ background: "rgba(22,5,10,0.96)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-3 border-b border-amber-300/20" style={{ background: "rgba(22,5,10,0.98)" }}>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">🎬 Vibe Cinema</div>
+                <div className="font-semibold">Pick a film</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {cinemaUi.picked && (
+                  <button
+                    onClick={() => {
+                      cinemaPickRef.current?.(null);
+                      setCinemaLibrary(false);
+                    }}
+                    className="rounded-full px-3 py-1.5 text-xs border border-amber-300/50 hover:bg-white/10"
+                  >
+                    Back to the programme
+                  </button>
+                )}
+                <button onClick={() => setCinemaLibrary(false)} aria-label="Close" className="rounded-full w-8 h-8 grid place-items-center hover:bg-white/10">✕</button>
+              </div>
+            </div>
+            <div className="px-5 pb-5">
+              <p className="pt-3 text-xs text-white/60">Your pick plays on your screen from the beginning. When it ends, the regular programme picks back up.</p>
+              {CINEMA_SHELVES.map((shelf) => {
+                const films = CINEMA_LIBRARY.filter((f) => f.shelf === shelf.key);
+                if (!films.length) return null;
+                return (
+                  <section key={shelf.key} className="mt-4">
+                    <h3 className="text-[11px] uppercase tracking-[0.2em] text-amber-200/80 mb-2">{shelf.label}</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {films.map((f) => {
+                        const on = cinemaUi.key === f.key;
+                        return (
+                          <button
+                            key={f.key}
+                            data-film={f.key}
+                            onClick={() => {
+                              cinemaPickRef.current?.(f.key);
+                              setCinemaLibrary(false);
+                            }}
+                            className={`text-left rounded-xl overflow-hidden border transition-colors ${on ? "border-amber-300 ring-2 ring-amber-300/60" : "border-white/10 hover:border-amber-300/60"}`}
+                            style={{ background: "rgba(255,255,255,0.04)" }}
+                          >
+                            <div className="relative aspect-video bg-black">
+                              {f.poster && <img src={f.poster} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />}
+                              <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] tabular-nums">
+                                {Math.floor(f.runtime / 60)}:{String(Math.round(f.runtime) % 60).padStart(2, "0")}
+                              </span>
+                              {on && <span className="absolute top-1 left-1 rounded bg-amber-400 text-black px-1.5 py-0.5 text-[10px] font-bold">ON NOW</span>}
+                            </div>
+                            <div className="p-2">
+                              <div className="text-sm font-semibold leading-tight">{f.title}</div>
+                              {f.blurb && <div className="text-[11px] text-white/60 leading-snug mt-0.5 line-clamp-2">{f.blurb}</div>}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* In-world floating bubbles. Positioned via direct DOM transforms in the render loop. */}
@@ -12563,7 +12670,7 @@ export default function City() {
                 style={{ background: "rgba(30,6,12,0.6)" }}
               >
                 <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
-                  🎬 Vibe Cinema · {cinemaUi.intermission ? "Next up" : "Now showing"}
+                  🎬 Vibe Cinema · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
                 </div>
                 <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
                 <div className="text-[11px] text-white/70 tabular-nums">
@@ -12586,6 +12693,16 @@ export default function City() {
                     🔊 Tap for sound
                   </button>
                 )}
+                <button
+                  onClick={(e) => {
+                    setCinemaLibrary(true);
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                  style={{ background: "rgba(30,6,12,0.55)" }}
+                >
+                  🎞️ Pick a film
+                </button>
                 {cinemaUi.canSit && !cinemaUi.seated && (
                   <button
                     onClick={(e) => {

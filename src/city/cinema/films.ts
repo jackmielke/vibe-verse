@@ -21,6 +21,7 @@
  * is worked out from the scenes, so adding a scene is one line.
  */
 import { FILMED } from "@/worlds/motion";
+import { worldByKey } from "@/worlds/registry";
 
 const stills = import.meta.glob("/src/assets/worlds/*.jpg", {
   eager: true,
@@ -51,7 +52,17 @@ export interface Film {
   runtime: number;
   /** Set for a reel: the scenes it is cut from, in order. */
   reel?: ReelScene[];
+  /** Which shelf of the library it sits on. */
+  shelf?: Shelf;
 }
+
+export type Shelf = "feature" | "trailer" | "reel" | "short";
+export const SHELVES: { key: Shelf; label: string }[] = [
+  { key: "feature", label: "Features" },
+  { key: "trailer", label: "Trailers" },
+  { key: "reel", label: "Reels" },
+  { key: "short", label: "Shorts" },
+];
 
 function reel(key: string, title: string, blurb: string, scenes: ReelScene[]): Film {
   const cut = scenes.filter((s) => FILMED[s.clip]);
@@ -63,6 +74,7 @@ function reel(key: string, title: string, blurb: string, scenes: ReelScene[]): F
     poster: stillFor(cut[0]?.clip ?? ""),
     runtime: cut.reduce((t, s) => t + SCENE_CARD + s.seconds, 0),
     reel: cut,
+    shelf: "reel",
   };
 }
 
@@ -97,6 +109,7 @@ export function reelAt(film: Film, at: number): ReelMoment | null {
 export const FILMS: Film[] = [
   {
     key: "four-flag-war",
+    shelf: "feature",
     title: "The Four-Flag War",
     blurb: "A completely made-up history: four nations, one map, a very soggy treaty.",
     src: "/films/four-flag-war.mp4",
@@ -105,11 +118,48 @@ export const FILMS: Film[] = [
   },
   {
     key: "six-flag-war",
+    shelf: "feature",
     title: "The Six-Flag War",
     blurb: "Another completely made-up history: two lumpy continents, six nations, one very long staring contest.",
     src: "/films/six-flag-war.mp4",
     poster: "/films/six-flag-war.jpg",
     runtime: 181.1,
+  },
+  {
+    key: "cannon-chase-short-film",
+    shelf: "feature",
+    title: "Cannon Chase: The Short Film",
+    blurb: "A pickup, a cannon in the bed, and the longest night on the coast road.",
+    src: "/films/cannon-chase-short-film.mp4",
+    poster: "/films/cannon-chase-short-film.jpg",
+    runtime: 96,
+  },
+  {
+    key: "vibeverse-hype",
+    shelf: "trailer",
+    title: "The Vibe Verse",
+    blurb: "Thirty seconds of everything. The trailer that started it all.",
+    src: "/films/vibeverse-hype.mp4",
+    poster: "/films/vibeverse-hype.jpg",
+    runtime: 33,
+  },
+  {
+    key: "cannon-chase-hype",
+    shelf: "trailer",
+    title: "Cannon Chase",
+    blurb: "Load the cannon. Floor it. Do not look back.",
+    src: "/films/cannon-chase-hype.mp4",
+    poster: "/films/cannon-chase-hype.jpg",
+    runtime: 29.6,
+  },
+  {
+    key: "cannon-chase-space",
+    shelf: "trailer",
+    title: "Cannon Chase: In Space",
+    blurb: "Same pickup, same cannon, no gravity.",
+    src: "/films/cannon-chase-space.mp4",
+    poster: "/films/cannon-chase-space.jpg",
+    runtime: 37.6,
   },
   reel("vibe-verse-trailer", "Vibe Verse: The Trailer", "Every world worth the trip, in about a minute and a half. Bring popcorn.", [
     { clip: "city", title: "Vibe City", line: "One town. Every door opens.", seconds: 7 },
@@ -142,6 +192,23 @@ export const FILMS: Film[] = [
     { clip: "agentocracy", title: "Agentocracy", line: "The robots have called an election.", seconds: 6 },
   ]),
 ];
+
+/**
+ * Shorts: every world with a filmed card loop, as a one-scene reel. They are
+ * in the library to pick, not in the programme, which would take all night.
+ */
+export const SHORTS: Film[] = Object.keys(FILMED)
+  .sort()
+  .map((clip) => {
+    const w = worldByKey(clip);
+    const title = w?.name ?? clip.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const line = (w?.blurb ?? "").split(/(?<=[.!?])\s/)[0] ?? "";
+    return { ...reel(`short:${clip}`, title, line, [{ clip, title, line, seconds: 15 }]), shelf: "short" as const };
+  })
+  .filter((f) => f.src);
+
+/** Everything there is to watch: the programme, then the shorts. */
+export const LIBRARY: Film[] = [...FILMS, ...SHORTS];
 
 /** Seconds of "next up" card between films. */
 export const INTERMISSION = 20;

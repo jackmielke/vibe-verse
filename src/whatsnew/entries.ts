@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-29-cinema-library",
+    date: "2026-11-29",
+    emoji: "🎞️",
+    title: "Pick your own film at the Vibe Cinema",
+    body: "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
+    tag: "new",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-cinema-quiet-seats",
     date: "2026-11-29",
     emoji: "🍿",
