@@ -116,7 +116,8 @@ import { createMayhem, GUNS, type GunKind, type Mayhem, type MayhemHud } from "@
 /** The weapon bar's order, and what the 1 to 5 keys count along. */
 const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "rifle"];
 import { buildHideouts } from "@/city/hideouts";
-import { buildArcade, ARCADE_RESERVE, type ArcadeStation } from "@/city/arcade";
+import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@/city/arcade";
+import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
@@ -1333,6 +1334,8 @@ export default function City() {
   // counter, the ticket count, whether you are inside, and the camera dive.
   const [arcadeBoard, setArcadeBoard] = useState<ArcadeBoard | null>(null);
   const [prizeOpen, setPrizeOpen] = useState(false);
+  /** The arcade's Game Wall: every other game in the Vibe Verse. */
+  const [gameWallOpen, setGameWallOpen] = useState(false);
   const [inArcadeHall, setInArcadeHall] = useState(false);
   const inArcadeHallRef = useRef(false);
   const [ticketCount, setTicketCount] = useState(0);
@@ -1365,6 +1368,10 @@ export default function City() {
     if (st.kind === "prizes") {
       setWornHatId(wornQuestHat());
       setPrizeOpen(true);
+      return;
+    }
+    if (st.kind === "games") {
+      setGameWallOpen(true);
       return;
     }
     const game = { key: st.key, title: st.title, emoji: st.emoji, route: st.route, accent: st.accent };
@@ -12051,6 +12058,17 @@ export default function City() {
       )}
 
       <ArcadeModal open={arcadeOpen} onClose={() => setArcadeOpen(false)} />
+      {gameWallOpen && (
+        <GameWallPanel
+          games={gameWallList()}
+          onClose={() => setGameWallOpen(false)}
+          onPick={(g) => {
+            setGameWallOpen(false);
+            cabinetOpenRef.current = true;
+            setCabinetGame({ key: g.key, title: g.name, emoji: g.emoji, route: g.route, accent: g.accent });
+          }}
+        />
+      )}
       <ArcadeCabinet game={cabinetGame} onClose={closeCabinet} board={arcadeBoard} onBoardChanged={refreshArcadeBoard} />
       {inArcadeHall && !cabinetGame && !prizeOpen && (
         <div
@@ -13246,7 +13264,7 @@ export default function City() {
               onExternal={(on) => concertExternalRef.current?.(on)}
             />
           )}
-          {arcadeStation && !cabinetGame && !prizeOpen && (
+          {arcadeStation && !cabinetGame && !prizeOpen && !gameWallOpen && (
             <button
               onClick={(e) => {
                 openCabinet(arcadeStation);
@@ -13255,7 +13273,7 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 backdrop-blur-md transition-colors hover:bg-white/10"
               style={{ borderColor: arcadeStation.accent, boxShadow: `0 0 24px ${arcadeStation.accent}88`, background: "rgba(10,6,24,0.55)" }}
             >
-              {arcadeStation.emoji} {arcadeStation.kind === "prizes" ? `Prize Counter, ${ticketCount} tickets` : `Play ${arcadeStation.title}`}{isTouch ? "" : " (E)"}
+              {arcadeStation.emoji} {arcadeStation.kind === "prizes" ? `Prize Counter, ${ticketCount} tickets` : arcadeStation.kind === "games" ? "Every game in the Vibe Verse" : `Play ${arcadeStation.title}`}{isTouch ? "" : " (E)"}
             </button>
           )}
           {nearArcade && !arcadeOpen && (

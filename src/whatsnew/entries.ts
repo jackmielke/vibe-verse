@@ -125,6 +125,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-11-29-game-wall",
+    date: "2026-11-29",
+    emoji: "🕹️",
+    title: "The Game Wall: every game in the arcade",
+    body: "The Vibe Arcade in Vibe City now has a Game Wall on its south side, a big neon board of every game in the Vibe Verse. Walk up to it, pick any of them (Vibe Kart, Splash Royale, Zombie Tag, Cannon Chase, Vibe Golf and the rest) and it plays right there in an arcade cabinet. Mort Maze, Haymaker Boxing, COIL, 2048 and the tables are still on the floor.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-graffiti",
     date: "2026-11-29",
     emoji: "🎨",
