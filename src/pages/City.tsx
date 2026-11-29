@@ -106,7 +106,7 @@ import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/c
 import { CHUTE_FALL } from "@/city/royale/rules";
 import { RoyaleHud } from "@/components/city/RoyaleHud";
 import { buildGift, type Gift } from "@/city/gifts";
-import { createStamps, type StampId } from "@/city/stamps";
+import { createStamps, STAMPS, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
 import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
@@ -198,6 +198,7 @@ import { vibeyCoinMaterials } from "@/lib/vibeyCoin3d";
 import { formatVibecoin } from "@/lib/vibecoin";
 import RockPaperScissors, { RpsDevHook } from "@/components/city/RockPaperScissors";
 import { PhotoGalleryModal } from "@/components/city/PhotoGalleryModal";
+import { PhotoMode } from "@/components/city/PhotoMode";
 import CharacterDashboardModal from "@/components/city/CharacterDashboardModal";
 import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticker } from "@/components/city/stickers";
 import { applyStickers } from "@/components/city/stickerMesh";
@@ -834,6 +835,10 @@ export default function City() {
    * already fold everything into the ⋯ menu, so they see all of them there.
    */
   const [deskMore, setDeskMore] = useState(false);
+  /** Photo Mode (P, or 📸 Photo under More): see components/city/PhotoMode.tsx. */
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoCaptureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  const photoPlaceRef = useRef("Vibe City");
   const deskMoreCls = deskMore ? "" : "md:hidden";
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const whatsNewUnseen = useUnseenCount();
@@ -2029,6 +2034,19 @@ export default function City() {
         },
       };
     }
+    // Photo Mode's shutter: one fresh frame, copied out in the same task so it
+    // needs no preserveDrawingBuffer (the same trick as __cityGuard.shot).
+    photoCaptureRef.current = () => {
+      if (!canvas.width || !canvas.height) return null;
+      glitchGuard.begin(camera, canvas.clientHeight);
+      renderer.render(scene, camera);
+      glitchGuard.end();
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext("2d")?.drawImage(canvas, 0, 0);
+      return copy;
+    };
     const guardWarm = [3000, 15000].map((ms) => window.setTimeout(() => glitchGuard.warm(), ms));
     /*
      * A phone that runs out of GPU memory loses the WebGL context, and the
@@ -5649,6 +5667,9 @@ export default function City() {
       // "P" takes / releases the zeppelin helm while standing on its deck.
       if (e.code === "KeyP" && ridingZeppelin) {
         setZepPilotMode(!zepPilotRef.current);
+      } else if (e.code === "KeyP" && !e.repeat && enteredRef.current) {
+        // Photo Mode. While it is open it owns P itself (to leave).
+        setPhotoOpen(true);
       }
       /**
        * "F" is get in / get out, and it is one key on purpose.
@@ -6917,26 +6938,33 @@ export default function City() {
     let sledWas = false;
     const stampCheck = () => {
       const p = player.position;
+      // Where you are, for Photo Mode's caption: the last place that matched.
+      let here: StampId | null = null;
+      const at = (id: StampId) => {
+        stamps.visit(id);
+        here = id;
+      };
       const hyp = (x: number, z: number) => Math.hypot(p.x - x, p.z - z);
-      if (Math.abs(p.x) < 14 && Math.abs(p.z) < 14 && p.y < 6) stamps.visit("plaza");
-      if (arcade.contains(p)) stamps.visit("arcade");
-      if (hideouts.contains(p)) stamps.visit(p.x > 0 ? "warehouse" : "police");
-      if (hyp(160, 80) < 30) stamps.visit("bowl");
-      if (p.x < -236 && p.x > -428 && Math.abs(p.z + 140) < 6 && p.y > 9) stamps.visit("bridge");
-      if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) stamps.visit("penguins");
-      if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) stamps.visit("rock");
-      if (bay.ferry.info(p).aboard) stamps.visit("ferry");
+      if (Math.abs(p.x) < 14 && Math.abs(p.z) < 14 && p.y < 6) at("plaza");
+      if (arcade.contains(p)) at("arcade");
+      if (hideouts.contains(p)) at(p.x > 0 ? "warehouse" : "police");
+      if (hyp(160, 80) < 30) at("bowl");
+      if (p.x < -236 && p.x > -428 && Math.abs(p.z + 140) < 6 && p.y > 9) at("bridge");
+      if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) at("penguins");
+      if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) at("rock");
+      if (bay.ferry.info(p).aboard) at("ferry");
       const sledding = snowPlay.sled.active();
-      if (sledWas && !sledding) stamps.visit("sled");
+      if (sledWas && !sledding) at("sled");
       sledWas = sledding;
       if (p.y > ISLAND_TOP - 3 && p.y < ISLAND_TOP + 40) {
-        if (hyp(ISLAND_X, ISLAND_Z) < 60) stamps.visit("island");
-        if (hyp(ISLAND_X + 100, ISLAND_Z) < 30) stamps.visit("links");
-        if (hyp(ISLAND_X + 22, ISLAND_Z + 106) < 30) stamps.visit("cape");
+        if (hyp(ISLAND_X, ISLAND_Z) < 60) at("island");
+        if (hyp(ISLAND_X + 100, ISLAND_Z) < 30) at("links");
+        if (hyp(ISLAND_X + 22, ISLAND_Z + 106) < 30) at("cape");
       }
-      if (skiWorld.inZone(p.x, p.z)) stamps.visit("peak");
-      if (hyp(MOON_X, MOON_Z) < 60 && p.y > MOON_TOP - 30) stamps.visit("moon");
-      if (hyp(MARS_X, MARS_Z) < 70 && p.y > MARS_TOP - 30) stamps.visit("mars");
+      if (skiWorld.inZone(p.x, p.z)) at("peak");
+      if (hyp(MOON_X, MOON_Z) < 60 && p.y > MOON_TOP - 30) at("moon");
+      if (hyp(MARS_X, MARS_Z) < 70 && p.y > MARS_TOP - 30) at("mars");
+      photoPlaceRef.current = here ? STAMPS.find((s) => s.id === here)?.name ?? "Vibe City" : "Vibe City";
       const ng = gift.near(p);
       if (ng !== nearGiftNow) {
         nearGiftNow = ng;
@@ -11180,6 +11208,14 @@ export default function City() {
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
+      {photoOpen && (
+        <PhotoMode
+          capture={() => photoCaptureRef.current?.() ?? null}
+          place={() => photoPlaceRef.current}
+          onClose={() => setPhotoOpen(false)}
+          isTouch={isTouch}
+        />
+      )}
       {cinemaUi?.seated && (
         // Seated, this is the whole HUD (see the vibe-cinema-seated body
         // class): Stand up and the film library, up in the corner and off
@@ -11863,6 +11899,18 @@ export default function City() {
                   {whatsNewUnseen}
                 </span>
               )}
+            </button>
+            <button
+              onClick={(e) => {
+                setPhotoOpen(true);
+                setHudMenuOpen(false);
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
+              title="Photo Mode (P): hide the buttons, pick a filter and a frame, take a postcard"
+              data-testid="hud-photo"
+            >
+              📸 Photo
             </button>
             <button
               onClick={(e) => {
