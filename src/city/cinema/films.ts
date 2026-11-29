@@ -243,6 +243,15 @@ export const FILMS: Film[] = [
     runtime: 86.1,
   },
   {
+    key: "six-flag-war-part12",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 12",
+    blurb: "Part Twelve: The Goat Court.",
+    src: "/films/six-flag-war-part12.mp4",
+    poster: "/films/six-flag-war-part12.jpg",
+    runtime: 88.3,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
