@@ -35,6 +35,14 @@ export const FILMS: Film[] = [
     poster: "/films/four-flag-war.jpg",
     runtime: 145.3,
   },
+  {
+    key: "six-flag-war",
+    title: "The Six-Flag War",
+    blurb: "Another completely made-up history: two lumpy continents, six nations, one very long staring contest.",
+    src: "/films/six-flag-war.mp4",
+    poster: "/films/six-flag-war.jpg",
+    runtime: 181.1,
+  },
 ];
 
 /** Seconds of "next up" card between films. */

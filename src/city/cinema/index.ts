@@ -58,6 +58,9 @@ const SCREEN_X = X1 - T - 0.08;
 const SCREEN_W = 16;
 const SCREEN_H = 9;
 const SCREEN_Y = 6.1;
+/** The best seat in the house, where the seated camera sits. */
+const BEST_X = 160.6;
+const BEST_Y = 4.2;
 /** How near before the projector is threaded (the video starts loading). */
 const WAKE_DIST = 60;
 
@@ -90,7 +93,7 @@ export interface Cinema {
   /** Sit where you stand (in the auditorium), or stand back up. */
   toggleSeat(p: THREE.Vector3): void;
   /** While seated, the seat's-eye view of the screen; otherwise null. */
-  cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  cameraShot(aspect?: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
   /** Turn the sound on from a click, for browsers that blocked it. */
   unmute(): void;
   ui(): CinemaUi;
@@ -649,18 +652,19 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         if (video.paused) tryPlay();
       }
     },
-    cameraShot() {
+    cameraShot(aspect = 16 / 9) {
       if (!seated) return null;
-      // From the seat you are on (or the middle of the house if you sat in
-      // an aisle), eyes at head height, looking at the middle of the screen.
-      const z = THREE.MathUtils.clamp(seatAt.z, SEAT_Z0 + 0.5, SEAT_Z1 - 0.5);
-      const x = THREE.MathUtils.clamp(seatAt.x, LX + T + 0.6, FRONT_X - 0.4);
-      const eye = new THREE.Vector3(x - 0.2, Math.max(seatAt.y, 0) + 1.15, z);
-      const look = new THREE.Vector3(SCREEN_X, SCREEN_Y - 0.4, CZ + (z - CZ) * 0.25);
-      const dist = SCREEN_X - x;
-      // Wide enough to take in the whole screen from the front rows.
-      const fov = THREE.MathUtils.clamp((2 * Math.atan((SCREEN_H * 0.62) / dist) * 180) / Math.PI, 42, 70);
-      return { eye, look, fov };
+      // Wherever you sat, the view is from the best seat in the house: dead
+      // centre, a third of the way back, eyes a little under the middle of
+      // the picture, so the whole screen is framed with a sliver of curtain
+      // either side, on a wide laptop and a portrait phone alike.
+      const eye = new THREE.Vector3(BEST_X, BEST_Y, CZ);
+      const look = new THREE.Vector3(SCREEN_X, SCREEN_Y - 0.15, CZ);
+      const dist = SCREEN_X - BEST_X;
+      const fitH = 2 * Math.atan((SCREEN_H * 1.12) / 2 / dist);
+      const fitW = 2 * Math.atan((SCREEN_W * 1.08) / 2 / dist / Math.max(0.3, aspect));
+      const fov = (Math.max(fitH, fitW) * 180) / Math.PI;
+      return { eye, look, fov: Math.min(fov, 100) };
     },
     unmute() {
       needsTap = false;

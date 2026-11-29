@@ -9749,7 +9749,7 @@ export default function City() {
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
-          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot() ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = golfShot ?? launchShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);

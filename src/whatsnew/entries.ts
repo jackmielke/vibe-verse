@@ -42,7 +42,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-11-29",
     emoji: "🎬",
     title: "The Vibe Cinema",
-    body: "A picture house on Vibe City's south-east corner, next to the Vibe Bowl. Walk in under the marquee, head through to the big screen and take a seat. Now showing: The Four-Flag War, a completely made-up history with narration.",
+    body: "A picture house on Vibe City's south-east corner, next to the Vibe Bowl. Walk in under the marquee, head through to the big screen and take a seat. Now showing, back to back: The Four-Flag War and The Six-Flag War, two completely made-up histories with narration. Take a seat and you get the best view in the house.",
     tag: "new",
     route: "/city?spawn=cinema",
     world: "Vibe City",
