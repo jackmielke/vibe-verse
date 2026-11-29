@@ -259,7 +259,10 @@ export function buildClimber(): Npc {
   const rope = mesh(new THREE.TorusGeometry(0.2, 0.03, 6, 20), mat("#e8423f"), 0, 1.25, 0);
   rope.rotation.set(0.3, 0, 0.8);
   g.add(rope);
-  g.add(mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 20), mat("#222"), 0, 0.86, 0)).rotation.x = Math.PI / 2;
+  // (Object3D.add returns the parent, so the ring is turned on its own line.)
+  const harness = mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 20), mat("#222"), 0, 0.86, 0);
+  harness.rotation.x = Math.PI / 2;
+  g.add(harness);
   const marker = withMarker(g, 2.1);
   return {
     group: g,
@@ -357,5 +360,131 @@ export function buildPet(kind: PetKind): Pet {
       head.rotation.y = speed > 0.1 ? 0 : Math.sin(t * 0.7) * 0.6;
     },
     dispose: () => disposeTree(g),
+  };
+}
+
+// ---- The Rock: guards and the prisoner -----------------------------------
+
+/** Somebody who walks about: a guard on The Rock, or Lucky Lou once he is out. */
+export interface Walker {
+  /** Turn this by yaw and place it at the feet. */
+  group: THREE.Group;
+  /** The person inside: tip this over to lie them down. */
+  body: THREE.Group;
+  marker: THREE.Object3D | null;
+  /** The tip of the water gun (or the hand), in the walker's own frame. */
+  muzzle: THREE.Object3D;
+  /** A stride cycle; `speed` in m/s, 0 stands. `aim` raises the gun arm. */
+  walk(t: number, speed: number, aim?: boolean): void;
+  dispose(): void;
+}
+
+/** A guard on The Rock: navy uniform, peaked cap, and a big water gun. */
+export function buildGuard(): Walker {
+  const p = person({ skin: "#d9a57c", shirt: "#2b4a7a", legs: "#1c2638", hair: "#2a1d14", height: 1.78, build: 1.08 });
+  const { g, head, armL, armR, legL, legR, s } = p;
+  const navy = mat("#18243f", { roughness: 0.6 });
+  head.add(mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.09, 16), navy, 0, 0.12, 0));
+  head.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.025, 16, 1, false, -Math.PI / 2, Math.PI), mat("#0b0f1a", { roughness: 0.2 }), 0, 0.08, 0.06));
+  head.add(mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), mat("#ffd34d", { metalness: 0.8, roughness: 0.3, emissive: "#664400" }), 0, 0.13, 0.17));
+  // Badge and belt.
+  g.add(mesh(new THREE.BoxGeometry(0.06, 0.07, 0.02), mat("#ffd34d", { metalness: 0.8, roughness: 0.3 }), -0.09, 1.24 * s, 0.15));
+  const belt = mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 20), mat("#111"), 0, 0.86 * s, 0);
+  belt.rotation.x = Math.PI / 2;
+  g.add(belt);
+  // The water gun: an orange tank and a blue barrel, held in the right hand.
+  const gun = new THREE.Group();
+  gun.position.set(0, -0.6 * s, 0.02);
+  gun.add(mesh(new THREE.BoxGeometry(0.08, 0.34, 0.1), mat("#2f8cff", { roughness: 0.35 }), 0, -0.12, 0.04));
+  gun.add(mesh(new THREE.SphereGeometry(0.075, 10, 8), mat("#ff8a1a", { roughness: 0.35 }), 0, 0.0, -0.06));
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, -0.32, 0.04);
+  gun.add(muzzle);
+  armR.add(gun);
+  const body = new THREE.Group();
+  body.add(g);
+  const root = new THREE.Group();
+  root.add(body);
+  return {
+    group: root,
+    body,
+    marker: null,
+    muzzle,
+    walk(t, speed, aim) {
+      const k = Math.min(1, speed / 2);
+      const ph = t * (4 + speed * 1.6);
+      legL.rotation.x = Math.sin(ph) * 0.6 * k;
+      legR.rotation.x = -Math.sin(ph) * 0.6 * k;
+      armL.rotation.x = -Math.sin(ph) * 0.45 * k;
+      armR.rotation.x = aim ? -Math.PI / 2 + Math.sin(t * 18) * 0.03 : Math.sin(ph) * 0.35 * k - 0.15;
+      head.rotation.y = speed < 0.2 && !aim ? Math.sin(t * 0.7) * 0.5 : 0;
+    },
+    dispose: () => disposeTree(root),
+  };
+}
+
+/** Lucky Lou: orange jumpsuit, a striped beanie and a big grin. */
+export function buildConvict(): Walker {
+  const p = person({ skin: "#b9805a", shirt: "#ff7a1a", legs: "#ff7a1a", hair: "#3a2416", height: 1.7, build: 1.05 });
+  const { g, head, armL, armR, legL, legR, s } = p;
+  const white = mat("#f4f4f4");
+  const black = mat("#1b1b1b");
+  for (let i = 0; i < 3; i++) {
+    head.add(mesh(new THREE.CylinderGeometry(0.158 - i * 0.012, 0.162 - i * 0.012, 0.045, 16), i % 2 ? white : black, 0, 0.07 + i * 0.045, -0.005));
+  }
+  head.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), white, 0, 0.21, 0));
+  // A grin, and the number on his chest.
+  head.add(mesh(new THREE.BoxGeometry(0.08, 0.015, 0.01), black, 0, -0.06, 0.142));
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#ffffff";
+  x.fillRect(0, 0, 128, 64);
+  x.fillStyle = "#111";
+  x.font = "bold 44px monospace";
+  x.textAlign = "center";
+  x.fillText("777", 64, 48);
+  const tag = new THREE.CanvasTexture(c);
+  tag.colorSpace = THREE.SRGBColorSpace;
+  g.add(mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshStandardMaterial({ map: tag, roughness: 0.8 }), 0.08, 1.24 * s, 0.152));
+  const marker = withMarker(g, 2.2);
+  const muzzle = new THREE.Object3D();
+  armR.add(muzzle);
+  const body = new THREE.Group();
+  body.add(g);
+  const root = new THREE.Group();
+  root.add(body);
+  return {
+    group: root,
+    body,
+    marker,
+    muzzle,
+    walk(t, speed, aim) {
+      const k = Math.min(1, speed / 2);
+      const ph = t * (4 + speed * 1.6);
+      legL.rotation.x = Math.sin(ph) * 0.7 * k;
+      legR.rotation.x = -Math.sin(ph) * 0.7 * k;
+      if (aim) {
+        // Hands on the bars.
+        armR.rotation.z = 0;
+        armL.rotation.x = -1.3;
+        armR.rotation.x = -1.3 + Math.sin(t * 3) * 0.08;
+      } else if (speed < 0.2) {
+        // Waving.
+        armR.rotation.x = 0;
+        armR.rotation.z = Math.PI * 0.8 + Math.sin(t * 6) * 0.25;
+        armL.rotation.x = 0;
+      } else {
+        armR.rotation.z = 0;
+        armL.rotation.x = -Math.sin(ph) * 0.6 * k;
+        armR.rotation.x = Math.sin(ph) * 0.6 * k;
+      }
+      if (marker.visible) {
+        marker.position.y = 2.2 + Math.sin(t * 2.4) * 0.08;
+        marker.rotation.y = t * 1.5;
+      }
+    },
+    dispose: () => disposeTree(root),
   };
 }

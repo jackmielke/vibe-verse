@@ -44,6 +44,9 @@ export function JetHud({
             </button>
           </div>
         )}
+        {ui.jetName && (
+          <div className="mb-1 rounded-full bg-[#0d1f52]/70 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200 backdrop-blur-md">{ui.jetName}</div>
+        )}
         <div className="flex items-center gap-4 rounded-2xl border border-amber-300/60 bg-[#0d1f52]/70 px-5 py-2 font-mono backdrop-blur-md">
           <div className="text-center">
             <div className="text-2xl font-black leading-none text-amber-200">{ui.speed}</div>

@@ -106,7 +106,7 @@ import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/c
 import { CHUTE_FALL } from "@/city/royale/rules";
 import { RoyaleHud } from "@/components/city/RoyaleHud";
 import { buildGift, type Gift } from "@/city/gifts";
-import { createStamps, type StampId } from "@/city/stamps";
+import { createStamps, STAMPS, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
 import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
@@ -123,7 +123,7 @@ import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
-import { buildCinema, CINEMA_RESERVE, LIBRARY as CINEMA_LIBRARY, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
+import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
@@ -136,7 +136,7 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
-import { buildAngelJets, type AngelJets, type JetUi } from "@/city/jets";
+import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
 import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
@@ -198,6 +198,7 @@ import { vibeyCoinMaterials } from "@/lib/vibeyCoin3d";
 import { formatVibecoin } from "@/lib/vibecoin";
 import RockPaperScissors, { RpsDevHook } from "@/components/city/RockPaperScissors";
 import { PhotoGalleryModal } from "@/components/city/PhotoGalleryModal";
+import { PhotoMode } from "@/components/city/PhotoMode";
 import CharacterDashboardModal from "@/components/city/CharacterDashboardModal";
 import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticker } from "@/components/city/stickers";
 import { applyStickers } from "@/components/city/stickerMesh";
@@ -461,6 +462,7 @@ const DIRECT_SPAWNS = new Set([
   "club",
   "concert",
   "cinema",
+  "cinema2",
   "opera",
   "gallery",
   "moon",
@@ -607,6 +609,7 @@ export default function City() {
   const clubSpawnRef = useRef<(() => void) | null>(null);
   const concertSpawnRef = useRef<(() => void) | null>(null);
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
+  const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
@@ -832,6 +835,10 @@ export default function City() {
    * already fold everything into the ⋯ menu, so they see all of them there.
    */
   const [deskMore, setDeskMore] = useState(false);
+  /** Photo Mode (P, or 📸 Photo under More): see components/city/PhotoMode.tsx. */
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const photoCaptureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
+  const photoPlaceRef = useRef("Vibe City");
   const deskMoreCls = deskMore ? "" : "md:hidden";
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const whatsNewUnseen = useUnseenCount();
@@ -2043,6 +2050,19 @@ export default function City() {
         },
       };
     }
+    // Photo Mode's shutter: one fresh frame, copied out in the same task so it
+    // needs no preserveDrawingBuffer (the same trick as __cityGuard.shot).
+    photoCaptureRef.current = () => {
+      if (!canvas.width || !canvas.height) return null;
+      glitchGuard.begin(camera, canvas.clientHeight);
+      renderer.render(scene, camera);
+      glitchGuard.end();
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext("2d")?.drawImage(canvas, 0, 0);
+      return copy;
+    };
     const guardWarm = [3000, 15000].map((ms) => window.setTimeout(() => glitchGuard.warm(), ms));
     /*
      * A phone that runs out of GPU memory loses the WebGL context, and the
@@ -2193,6 +2213,17 @@ export default function City() {
         else snd.chime(n ?? 3);
       },
       wearHat: (id) => questHatRef.current?.(id),
+      arm: () => {
+        const m = mayhemRef.current;
+        if (!m) return false;
+        const d = m.debug();
+        if (d.owned.length) {
+          if (!d.gun) m.select(d.owned.includes("paint") ? "paint" : d.owned[0]);
+          return false;
+        }
+        m.give("paint");
+        return true;
+      },
     }, { pitch: BLOCK + STREET, lowDetail: smallScreen });
     scene.add(quests.group);
     // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
@@ -2367,7 +2398,7 @@ export default function City() {
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
     // The Vibe Angels: four jets flying their show over the city, and two
-    // more on Angel Field, the airstrip off the south shore, for you.
+    // more on the carrier for you, reached by the tender from the south shore.
     const angelJets = buildAngelJets({
       lowDetail: smallScreen,
       muted: () => mutedRef.current,
@@ -2389,8 +2420,8 @@ export default function City() {
       player.position.copy(to);
       vel.set(0, 0, 0);
       camSnap = true;
-      toast(toCarrier ? "⛴️ Welcome aboard the VVS Daybreak" : "⛴️ Back at Angel Field", {
-        description: toCarrier ? "The Vibe Angels live here. Two jets at the stern are yours to fly." : "The tender dropped you at the runway.",
+      toast(toCarrier ? "⛴️ Welcome aboard the VVS Daybreak" : "⛴️ Back on shore", {
+        description: toCarrier ? "Your jets are parked by the island, on the gold rings. Walk up to one and press E." : "The tender dropped you at the jetty at the end of the street.",
       });
       return true;
     };
@@ -3416,12 +3447,12 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
-      reg("angel-field", "Angel Field (Vibe Angels jets)", "Vibe City", angelJets.entrance.clone(), ["angel field", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "airplane", "airport", "airfield", "runway", "air show", "airshow", "fly"]);
-      reg("vvs-daybreak", "VVS Daybreak (the Vibe Angels' carrier)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy"]);
+      reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
+      reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
-      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -5535,8 +5566,14 @@ export default function City() {
         debug: () => cinema.debug(),
         sit: () => cinema.toggleSeat(player.position),
         pick: (key: string | null) => cinema.pick(key),
-        spawn: () => cinemaSpawnRef.current?.(),
+        spawn: (floor?: 1 | 2) => (floor === 2 ? cinemaUpstairsRef.current?.() : cinemaSpawnRef.current?.()),
         entrance: () => cinema.entrance.toArray(),
+        goto: (x: number, y: number, z: number, yaw = -Math.PI / 2) => {
+          player.position.set(x, y, z);
+          vel.set(0, 0, 0);
+          camYaw = yaw;
+        },
+        where: () => player.position.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityArcade = {
         stations: () => arcade.stations.map((s) => ({ key: s.key, route: s.route, at: s.at.toArray() })),
@@ -5645,6 +5682,9 @@ export default function City() {
       // "P" takes / releases the zeppelin helm while standing on its deck.
       if (e.code === "KeyP" && ridingZeppelin) {
         setZepPilotMode(!zepPilotRef.current);
+      } else if (e.code === "KeyP" && !e.repeat && enteredRef.current) {
+        // Photo Mode. While it is open it owns P itself (to leave).
+        setPhotoOpen(true);
       }
       /**
        * "F" is get in / get out, and it is one key on purpose.
@@ -5883,7 +5923,11 @@ export default function City() {
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
       stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
-      extraTargets: () => storyRef.current?.targets() ?? [],
+      extraTargets: () => {
+        const st = storyRef.current?.targets() ?? [];
+        const rk = questsRef.current?.targets() ?? [];
+        return rk.length ? [...st, ...rk] : st;
+      },
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
         if (i >= 0) {
@@ -6944,26 +6988,33 @@ export default function City() {
     let sledWas = false;
     const stampCheck = () => {
       const p = player.position;
+      // Where you are, for Photo Mode's caption: the last place that matched.
+      let here: StampId | null = null;
+      const at = (id: StampId) => {
+        stamps.visit(id);
+        here = id;
+      };
       const hyp = (x: number, z: number) => Math.hypot(p.x - x, p.z - z);
-      if (Math.abs(p.x) < 14 && Math.abs(p.z) < 14 && p.y < 6) stamps.visit("plaza");
-      if (arcade.contains(p)) stamps.visit("arcade");
-      if (hideouts.contains(p)) stamps.visit(p.x > 0 ? "warehouse" : "police");
-      if (hyp(160, 80) < 30) stamps.visit("bowl");
-      if (p.x < -236 && p.x > -428 && Math.abs(p.z + 140) < 6 && p.y > 9) stamps.visit("bridge");
-      if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) stamps.visit("penguins");
-      if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) stamps.visit("rock");
-      if (bay.ferry.info(p).aboard) stamps.visit("ferry");
+      if (Math.abs(p.x) < 14 && Math.abs(p.z) < 14 && p.y < 6) at("plaza");
+      if (arcade.contains(p)) at("arcade");
+      if (hideouts.contains(p)) at(p.x > 0 ? "warehouse" : "police");
+      if (hyp(160, 80) < 30) at("bowl");
+      if (p.x < -236 && p.x > -428 && Math.abs(p.z + 140) < 6 && p.y > 9) at("bridge");
+      if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) at("penguins");
+      if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) at("rock");
+      if (bay.ferry.info(p).aboard) at("ferry");
       const sledding = snowPlay.sled.active();
-      if (sledWas && !sledding) stamps.visit("sled");
+      if (sledWas && !sledding) at("sled");
       sledWas = sledding;
       if (p.y > ISLAND_TOP - 3 && p.y < ISLAND_TOP + 40) {
-        if (hyp(ISLAND_X, ISLAND_Z) < 60) stamps.visit("island");
-        if (hyp(ISLAND_X + 100, ISLAND_Z) < 30) stamps.visit("links");
-        if (hyp(ISLAND_X + 22, ISLAND_Z + 106) < 30) stamps.visit("cape");
+        if (hyp(ISLAND_X, ISLAND_Z) < 60) at("island");
+        if (hyp(ISLAND_X + 100, ISLAND_Z) < 30) at("links");
+        if (hyp(ISLAND_X + 22, ISLAND_Z + 106) < 30) at("cape");
       }
-      if (skiWorld.inZone(p.x, p.z)) stamps.visit("peak");
-      if (hyp(MOON_X, MOON_Z) < 60 && p.y > MOON_TOP - 30) stamps.visit("moon");
-      if (hyp(MARS_X, MARS_Z) < 70 && p.y > MARS_TOP - 30) stamps.visit("mars");
+      if (skiWorld.inZone(p.x, p.z)) at("peak");
+      if (hyp(MOON_X, MOON_Z) < 60 && p.y > MOON_TOP - 30) at("moon");
+      if (hyp(MARS_X, MARS_Z) < 70 && p.y > MARS_TOP - 30) at("mars");
+      photoPlaceRef.current = here ? STAMPS.find((s) => s.id === here)?.name ?? "Vibe City" : "Vibe City";
       const ng = gift.near(p);
       if (ng !== nearGiftNow) {
         nearGiftNow = ng;
@@ -7298,6 +7349,13 @@ export default function City() {
     // /city?spawn=cinema drops visitors halfway up the Vibe Cinema's seats, facing the screen.
     cinemaSpawnRef.current = () => {
       player.position.copy(cinema.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=cinema2: the same, upstairs on Screen 2.
+    cinemaUpstairsRef.current = () => {
+      player.position.copy(cinema.spawnUpstairs);
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
@@ -8410,7 +8468,7 @@ export default function City() {
       const atSeaLevel =
         pos.y < Math.max(seaTop, 0) + 0.6 && (pos.y > -40 || inTrench);
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding();
+        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
@@ -9222,18 +9280,25 @@ export default function City() {
             peakY = jlock.y;
           }
           for (const ev of angelJets.events()) {
-            if (ev.type === "board") toast("✈️ Vibe Angel, cleared for takeoff", { description: isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out." });
-            else if (ev.type === "liftoff") soundsRef.current?.chime(3);
-            else if (ev.type === "touchdown") toast("🛬 Touchdown at Angel Field", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
-            else if (ev.type === "crash") {
+            if (ev.type === "board") {
+              const t = JET_TYPES[ev.kind];
+              toast(`✈️ ${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
+            } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
+            else if (ev.type === "touchdown") {
+              const onShip = player.position.z > 500;
+              toast(onShip ? "🛬 Trapped on the Daybreak!" : "🛬 Touchdown", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
+            } else if (ev.type === "crash") {
               crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
               crashFx.kick(0.7);
               soundsRef.current?.thud?.(1);
-              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: "The ground crew has you back at Angel Field with a fresh jet." });
+              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.` });
             } else if (ev.type === "show" && ev.on) {
               toast("✈️ The Vibe Angels are launching!", { description: "The Diamond is taking off from the carrier south of the city. Look up." });
             } else if (ev.type === "exit" && ev.airborne) {
-              toast("🪂 Ejected!", { description: "Chute's open. The jet flew itself home to Angel Field." });
+              toast("🪂 Ejected!", { description: "Chute's open. The jet is lost, and its spot on the carrier stays empty for a few minutes." });
+            } else if (ev.type === "restock" && player.position.z > 500) {
+              const t = JET_TYPES[ev.kind];
+              toast(`🛠️ A ${t.name} is up on the flight line`, { description: `${t.rarity}. The ground crew just brought it up from the hangar.` });
             }
           }
           const out = angelJets.exitPoint();
@@ -9477,7 +9542,8 @@ export default function City() {
             setJetUi((prev) =>
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
-              prev.tender === ju.tender && prev.showOn === ju.showOn
+              prev.tender === ju.tender && prev.showOn === ju.showOn &&
+              prev.nearJet?.name === ju.nearJet?.name && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
                 ? prev
                 : ju,
             );
@@ -9540,7 +9606,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
-                  prev.key === show.key && prev.picked === show.picked &&
+                  prev.key === show.key && prev.picked === show.picked && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -10999,6 +11065,7 @@ export default function City() {
       else if (spawn === "club") clubSpawnRef.current?.();
       else if (spawn === "concert") concertSpawnRef.current?.();
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
+      else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -11193,6 +11260,14 @@ export default function City() {
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
+      {photoOpen && (
+        <PhotoMode
+          capture={() => photoCaptureRef.current?.() ?? null}
+          place={() => photoPlaceRef.current}
+          onClose={() => setPhotoOpen(false)}
+          isTouch={isTouch}
+        />
+      )}
       {cinemaUi?.seated && (
         // Seated, this is the whole HUD (see the vibe-cinema-seated body
         // class): Stand up and the film library, up in the corner and off
@@ -11235,7 +11310,7 @@ export default function City() {
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-3 border-b border-amber-300/20" style={{ background: "rgba(22,5,10,0.98)" }}>
               <div>
-                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">🎬 Vibe Cinema</div>
+                <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">🎬 Vibe Cinema · {cinemaUi.hall}</div>
                 <div className="font-semibold">Pick a film</div>
               </div>
               <div className="flex items-center gap-2">
@@ -11254,9 +11329,12 @@ export default function City() {
               </div>
             </div>
             <div className="px-5 pb-5">
-              <p className="pt-3 text-xs text-white/60">Your pick plays on your screen from the beginning. When it ends, the regular programme picks back up.</p>
+              <p className="pt-3 text-xs text-white/60">
+                {CINEMA_HALLS[cinemaUi.floor].line}. Your pick plays on this screen from the beginning. When it ends, the regular programme picks back up.
+                {" "}{cinemaUi.floor === 1 ? "Everything else is upstairs on Screen 2." : "The Six-Flag War is downstairs on Screen 1."}
+              </p>
               {CINEMA_SHELVES.map((shelf) => {
-                const films = CINEMA_LIBRARY.filter((f) => f.shelf === shelf.key);
+                const films = CINEMA_LIBRARIES[cinemaUi.floor].filter((f) => f.shelf === shelf.key);
                 if (!films.length) return null;
                 return (
                   <section key={shelf.key} className="mt-4">
@@ -11284,6 +11362,7 @@ export default function City() {
                             </div>
                             <div className="p-2">
                               <div className="text-sm font-semibold leading-tight">{f.title}</div>
+                              {f.by && <div className="text-[11px] italic text-teal-200/90 leading-snug mt-0.5">by {f.by}</div>}
                               {f.blurb && <div className="text-[11px] text-white/60 leading-snug mt-0.5 line-clamp-2">{f.blurb}</div>}
                             </div>
                           </button>
@@ -11888,6 +11967,18 @@ export default function City() {
               data-testid="hud-paint"
             >
               🎨 Paint
+            </button>
+            <button
+              onClick={(e) => {
+                setPhotoOpen(true);
+                setHudMenuOpen(false);
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
+              title="Photo Mode (P): hide the buttons, pick a filter and a frame, take a postcard"
+              data-testid="hud-photo"
+            >
+              📸 Photo
             </button>
             <button
               onClick={(e) => {
@@ -13399,8 +13490,15 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
             >
-              ✈️ Fly a Vibe Angel{isTouch ? "" : " (E)"}
+              ✈️ Fly the {jetUi.nearJet?.name ?? "jet"}
+              {jetUi.nearJet && jetUi.nearJet.rarity !== "Common" ? ` (${jetUi.nearJet.rarity})` : ""}
+              {isTouch ? "" : " (E)"}
             </button>
+          )}
+          {jetUi?.restockIn != null && !jetUi.near && (
+            <div className="glass-panel pointer-events-none rounded-full px-5 py-2.5 text-sm text-white/90 border-2 border-white/30 backdrop-blur-md">
+              🛠️ Replacement jet in {Math.floor(jetUi.restockIn / 60)}:{String(jetUi.restockIn % 60).padStart(2, "0")}
+            </div>
           )}
           {jetUi?.tender && !jetUi.near && (
             <button
@@ -13410,7 +13508,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-sky-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(120,190,255,0.5)] hover:bg-white/10"
             >
-              ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to Angel Field"}{isTouch ? "" : " (E)"}
+              ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to shore"}{isTouch ? "" : " (E)"}
             </button>
           )}
           {launchUi?.near && (
@@ -13454,14 +13552,20 @@ export default function City() {
                 style={{ background: "rgba(30,6,12,0.6)" }}
               >
                 <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
-                  🎬 Vibe Cinema · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
+                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
                 </div>
                 <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
+                {cinemaUi.by && <div className="text-[11px] italic text-teal-200/90">by {cinemaUi.by}</div>}
                 <div className="text-[11px] text-white/70 tabular-nums">
                   {cinemaUi.intermission
                     ? `Starts in ${Math.floor(Math.ceil(cinemaUi.nextIn) / 60)}:${String(Math.ceil(cinemaUi.nextIn) % 60).padStart(2, "0")}`
                     : `${Math.floor(cinemaUi.at / 60)}:${String(Math.floor(cinemaUi.at) % 60).padStart(2, "0")} / ${Math.floor(cinemaUi.runtime / 60)}:${String(Math.floor(cinemaUi.runtime) % 60).padStart(2, "0")}`}
                 </div>
+                {!cinemaUi.inAuditorium && (
+                  <div data-cinema-other className="mt-1 text-[11px] text-amber-100/80">
+                    {cinemaUi.other.floor === 2 ? "Upstairs" : "Downstairs"} on {CINEMA_HALLS[cinemaUi.other.floor].short}: {cinemaUi.other.title}
+                  </div>
+                )}
               </div>
               <div className="flex gap-2">
                 {cinemaUi.needsTap && (
