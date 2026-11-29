@@ -91,6 +91,8 @@ function freshNews(): Set<string> {
 
 /** Width of the docked sidebar; the world shrinks by exactly this. */
 const DOCK_W = 380;
+/** Matches the exit animations in launcher.css. */
+const LEAVE_MS = 320;
 /** Below this the world would be too narrow to play beside a sidebar. */
 const DOCK_MIN_VIEWPORT = 820;
 
@@ -130,6 +132,17 @@ export default function BuildModePanel({
   onClose: () => void;
 }) {
   const location = useLocation();
+  /**
+   * Leaving plays the exit (the sidebar glides out, the world widens back)
+   * before the panel unmounts, so closing is as smooth as opening.
+   */
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback(() => {
+    if (leaving) return;
+    setLeaving(true);
+    document.documentElement.style.setProperty("--vb-dock", "0px");
+    window.setTimeout(onClose, LEAVE_MS);
+  }, [leaving, onClose]);
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<BuildMode>(() =>
     readPref(MODE_KEY, "fast") === "smart" ? "smart" : "fast",
@@ -183,12 +196,20 @@ export default function BuildModePanel({
   const docked = layout === "dock" && wide;
   useEffect(() => {
     if (!docked) return;
+    // The world eases narrower instead of snapping: dock at zero width, then
+    // let `right` transition out to the sidebar's width (index.css).
     const html = document.documentElement;
-    html.style.setProperty("--vb-dock", `${DOCK_W}px`);
+    html.style.setProperty("--vb-dock", "0px");
     html.classList.add("vb-docked");
-    window.dispatchEvent(new Event("resize"));
+    const raf = requestAnimationFrame(() =>
+      requestAnimationFrame(() => html.style.setProperty("--vb-dock", `${DOCK_W}px`)),
+    );
+    const settle = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 480);
     return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(settle);
       html.classList.remove("vb-docked");
+      html.style.removeProperty("--vb-dock");
       window.dispatchEvent(new Event("resize"));
     };
   }, [docked]);
@@ -348,7 +369,7 @@ export default function BuildModePanel({
               e.preventDefault();
               void send();
             }
-            if (e.key === "Escape") onClose();
+            if (e.key === "Escape") leave();
           }}
           rows={rows}
           maxLength={4000}
@@ -473,11 +494,12 @@ export default function BuildModePanel({
       </button>
       <button
         type="button"
-        onClick={onClose}
+        onClick={leave}
         className="rounded-md px-2 py-1 text-white/60 hover:bg-white/10 hover:text-white"
-        aria-label="Close build mode"
+        aria-label="Close the sidebar (Vibey stays in the corner)"
+        title="Close (Esc). Vibey stays in the corner."
       >
-        ✕
+        ⇥
       </button>
     </div>
   );
@@ -488,7 +510,7 @@ export default function BuildModePanel({
     const latest = builds.find((b) => LIVE_STATUSES.includes(b.status)) ?? builds[0];
     return createPortal(
       <div
-        className="fixed bottom-4 right-4 z-[9999] w-[min(320px,calc(100vw-2rem))] space-y-2 rounded-xl border border-white/10 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur"
+        className={`vbm ${leaving ? "vbm-out" : "vbm-in"} fixed bottom-4 right-4 z-[9999] w-[min(320px,calc(100vw-2rem))] space-y-2 rounded-xl border border-white/10 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur`}
         {...swallowAll}
         role="dialog"
         aria-label="Build mode"
@@ -557,7 +579,7 @@ export default function BuildModePanel({
 
   return createPortal(
     <div
-      className={`fixed right-0 top-0 z-[9999] flex h-full w-full flex-col border-l border-white/10 bg-[#0b0d18] text-white ${
+      className={`vbp ${leaving ? "vbp-out" : "vbp-in"} fixed right-0 top-0 z-[9999] flex h-full w-full flex-col border-l border-white/10 bg-[#0b0d18] text-white ${
         docked ? "" : "max-w-[380px] bg-[#0b0d18]/95 shadow-2xl backdrop-blur"
       }`}
       style={docked ? { width: DOCK_W } : undefined}
@@ -662,7 +684,7 @@ export default function BuildModePanel({
         </div>
       ) : tab === "news" ? (
         <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
-          <WhatsNewList compact fresh={news} onNavigate={onClose} />
+          <WhatsNewList compact fresh={news} onNavigate={leave} />
         </div>
       ) : (
       <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3" role="tabpanel">

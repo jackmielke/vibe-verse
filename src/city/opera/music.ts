@@ -18,12 +18,16 @@ export interface OperaMusic {
   setChristmas(on: boolean): void;
   /** The browser has not let us play yet. */
   blocked(): boolean;
+  /** 0..1 how loud the hall is right now, after the master volume (for checks). */
+  meter(): number;
   dispose(): void;
 }
 
 export function createOperaMusic(): OperaMusic {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let analyser: AnalyserNode | null = null;
+  let meterBuf: Float32Array | null = null;
   let dry: GainNode | null = null;
   let verb: GainNode | null = null;
   let noise: AudioBuffer | null = null;
@@ -58,6 +62,10 @@ export function createOperaMusic(): OperaMusic {
     master = c.createGain();
     master.gain.value = 0;
     master.connect(c.destination);
+    analyser = c.createAnalyser();
+    analyser.fftSize = 1024;
+    meterBuf = new Float32Array(analyser.fftSize);
+    master.connect(analyser);
     dry = c.createGain();
     dry.gain.value = 0.75;
     dry.connect(master);
@@ -139,7 +147,7 @@ export function createOperaMusic(): OperaMusic {
     lp.type = "lowpass";
     lp.frequency.value = flute ? 5000 : 3000;
     const g = c.createGain();
-    const peak = flute ? 0.16 : 0.075;
+    const peak = flute ? 0.16 : 0.11;
     const end = Math.max(0.08, dur * 0.92);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + 0.05);
@@ -151,6 +159,68 @@ export function createOperaMusic(): OperaMusic {
     vib.start(t);
     o.stop(t + end + 0.25);
     vib.stop(t + end + 0.25);
+  };
+
+  /** The soprano: a sawtooth through "ah" formants, vibrato blooming late. */
+  const soprano = (t: number, m: number, dur: number) => {
+    const c = ctx!;
+    const o = c.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.value = hz(m);
+    const vib = c.createOscillator();
+    vib.frequency.value = 5.5;
+    const depth = c.createGain();
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(28, t + Math.min(0.4, dur * 0.7));
+    vib.connect(depth).connect(o.detune);
+    const g = c.createGain();
+    const peak = 0.2;
+    const end = Math.max(0.1, dur * 0.95);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.07);
+    g.gain.setValueAtTime(peak * 0.9, t + end);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + end + 0.2);
+    for (const [f, q, a] of [[820, 5, 1], [1250, 6, 0.55], [2900, 8, 0.35], [3500, 9, 0.2]] as const) {
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      const ga = c.createGain();
+      ga.gain.value = a;
+      o.connect(bp).connect(ga).connect(g);
+    }
+    // A little of the bare tone, so low notes keep their body.
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 900;
+    const body = c.createGain();
+    body.gain.value = 0.18;
+    o.connect(lp).connect(body).connect(g);
+    out(g, 0.7);
+    o.start(t);
+    vib.start(t);
+    o.stop(t + end + 0.3);
+    vib.stop(t + end + 0.3);
+  };
+
+  /** Sleigh bells: a bright shake of noise. */
+  const bells = (t: number, accent: boolean) => {
+    const c = ctx!;
+    const src = c.createBufferSource();
+    src.buffer = noise;
+    const hp = c.createBiquadFilter();
+    hp.type = "bandpass";
+    hp.frequency.value = 7200;
+    hp.Q.value = 1.2;
+    const g = c.createGain();
+    const peak = accent ? 0.09 : 0.05;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    src.connect(hp).connect(g);
+    out(g, 0.4);
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + 0.2);
   };
 
   /** Cellos and basses: a round, slightly plucked low note. */
@@ -227,7 +297,7 @@ export function createOperaMusic(): OperaMusic {
   /** Everything of `piece` (starting at wall second `start`) inside [from, to). */
   const playRange = (piece: Piece, start: number, from: number, to: number) => {
     const spb = 60 / piece.bpm;
-    const flute = piece.key === "deck";
+    const flute = piece.key === "deck" || piece.key === "jingle";
     const toCtx = (w: number) => w - offset;
     for (const ch of piece.chords) {
       const w = start + ch.at * spb;
@@ -237,9 +307,19 @@ export function createOperaMusic(): OperaMusic {
     for (const n of piece.notes) {
       const w = start + n.at * spb;
       if (w < from || w >= to) continue;
-      if (n.voice === "lead") lead(toCtx(w), n.midi, n.len * spb, flute);
+      if (n.voice === "lead") {
+        if (piece.singer) soprano(toCtx(w), n.midi, n.len * spb);
+        else lead(toCtx(w), n.midi, n.len * spb, flute);
+      }
       else if (n.voice === "bass") bass(toCtx(w), n.midi, n.len * spb);
       else harp(toCtx(w), n.midi);
+    }
+    if (piece.bells) {
+      for (let b = Math.max(0, Math.ceil((from - start) / spb)); b < piece.beats; b++) {
+        const w = start + b * spb;
+        if (w >= to) break;
+        if (w >= from) bells(toCtx(w), b % 2 === 0);
+      }
     }
   };
 
@@ -248,9 +328,12 @@ export function createOperaMusic(): OperaMusic {
     const measured = wallSec() - ctx.currentTime;
     if (Math.abs(measured - offset) > 0.04) offset = measured;
     const now = ctx.currentTime + offset;
-    const to = now + 0.35;
+    // A long reach ahead, so a busy main thread (a slow phone, a heavy frame)
+    // that runs this late still finds the next notes already queued.
+    const to = now + 1.2;
     // Never reach back into the past: a note that late would land in a pile.
-    const from = doneTo < 0 || doneTo < now - 0.5 ? now : doneTo;
+    // And if the clock stepped back (a corrected system clock), start afresh.
+    const from = doneTo < 0 || doneTo < now - 0.5 || doneTo > now + 2 ? now : doneTo;
     if (to <= from) return;
     // The window is short, so at most it spans the end of one slot and the
     // start of the next.
@@ -280,7 +363,7 @@ export function createOperaMusic(): OperaMusic {
         quietSince = 0;
         if (!timer && ctx) {
           doneTo = -1;
-          timer = window.setInterval(schedule, 90);
+          timer = window.setInterval(schedule, 200);
         }
       } else if (timer) {
         if (!quietSince) quietSince = performance.now();
@@ -298,6 +381,13 @@ export function createOperaMusic(): OperaMusic {
       christmas = on;
     },
     blocked: () => !!ctx && ctx.state !== "running",
+    meter() {
+      if (!analyser || !meterBuf) return 0;
+      analyser.getFloatTimeDomainData(meterBuf);
+      let sum = 0;
+      for (let i = 0; i < meterBuf.length; i++) sum += meterBuf[i] * meterBuf[i];
+      return Math.sqrt(sum / meterBuf.length);
+    },
     dispose() {
       if (timer) window.clearInterval(timer);
       timer = 0;

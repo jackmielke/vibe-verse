@@ -7,6 +7,7 @@
   z-index: 9998;
   display: flex;
   align-items: center;
+  animation: vbl-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
 .vbl-pill {
   display: flex;
@@ -24,7 +25,7 @@
   color: #f4f2ff;
   font: 600 13px/1 Inter, system-ui, sans-serif;
   cursor: pointer;
-  transition: max-width 0.3s ease, background 0.15s ease;
+  transition: max-width 0.45s cubic-bezier(0.2, 0.9, 0.2, 1), background 0.15s ease, border-color 0.3s;
 }
 .vbl:hover .vbl-pill,
 .vbl-pill:focus-visible,
@@ -52,22 +53,28 @@
 .vbl[data-s="live"] .vbl-pill { border-color: rgba(94, 242, 194, 0.6); }
 .vbl[data-s="live"] .vbl-ic::before { background: radial-gradient(circle at 35% 30%, #9ff7da, #2fcf9c 70%); box-shadow: 0 0 14px rgba(94, 242, 194, 0.75); }
 .vbl-label { white-space: nowrap; padding: 0 16px 0 2px; }
-.vbl-hide {
-  position: absolute;
-  top: -8px;
-  right: -6px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(14, 12, 30, 0.9);
-  color: rgba(255, 255, 255, 0.75);
-  font: 500 13px/1 Inter, system-ui, sans-serif;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.vbl:hover .vbl-hide, .vbl-hide:focus-visible { opacity: 1; }
+/* A little life: the sparkle turns as you reach for it, and spins slowly
+   while a build runs; going live it pops. */
+.vbl-spark { transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.vbl:hover .vbl-spark { transform: rotate(90deg) scale(1.12); }
+.vbl[data-s="build"] .vbl-spark { animation: vbl-turn 3s linear infinite; }
+.vbl[data-s="live"] .vbl-ic { animation: vbl-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes vbl-turn { to { transform: rotate(360deg); } }
+@keyframes vbl-pop { 40% { transform: scale(1.25); } }
+@keyframes vbl-in { from { opacity: 0; transform: scale(0.6); } }
+
+/* The sidebar glides in from the right and fades up; leaving, it slips back
+   out a little faster. The mini widget rises out of the corner. */
+.vbp-in { animation: vbp-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vbp-out { animation: vbp-out 0.32s cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
+.vbm { transform-origin: 100% 100%; }
+.vbm-in { animation: vbm-in 0.36s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.vbm-out { animation: vbm-out 0.24s ease-in both; pointer-events: none; }
+@keyframes vbp-in { from { transform: translateX(48px); opacity: 0; } }
+@keyframes vbp-out { to { transform: translateX(64px); opacity: 0; } }
+@keyframes vbm-in { from { transform: translateY(12px) scale(0.92); opacity: 0; } }
+@keyframes vbm-out { to { transform: translateY(8px) scale(0.95); opacity: 0; } }
+
 @keyframes vbl-spin {
   from { stroke-dashoffset: 107; }
   50% { stroke-dashoffset: 30; }
@@ -76,13 +83,13 @@
 
 /* Phones: worlds keep their jump and fire buttons in the bottom corners, so
    the sparkle sits on the right edge, higher up, and stays a circle (the
-   ring still shows a build). The hide button is always there: no hover. */
+   ring still shows a build). */
 @media (pointer: coarse) and (max-width: 900px) {
   .vbl { bottom: auto; top: 42%; right: calc(10px + env(safe-area-inset-right, 0px)); }
   .vbl .vbl-pill { max-width: 42px !important; }
-  .vbl-hide { opacity: 0.8; width: 18px; height: 18px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vbl-arc { animation: none !important; stroke-dashoffset: 40; }
   .vbl-pill { transition: none; }
+  .vbl, .vbl-spark, .vbl-ic, .vbp-in, .vbp-out, .vbm-in, .vbm-out { animation: none !important; }
 }
