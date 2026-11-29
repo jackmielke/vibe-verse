@@ -58,7 +58,9 @@ function fin(pts: Array<[number, number]>, t: number): THREE.BufferGeometry {
   return g;
 }
 
-export function buildJetGeometry(): THREE.BufferGeometry {
+export function buildJetGeometry(BLUE_ = BLUE, GOLD_ = GOLD): THREE.BufferGeometry {
+  const BLUE = BLUE_;
+  const GOLD = GOLD_;
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
 
@@ -179,6 +181,218 @@ export function buildJetGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/** Merge painted parts into one geometry. */
+function done(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
+  parts.forEach((p) => p.dispose());
+  merged.computeBoundingSphere();
+  return merged;
+}
+
+/** A tube along the body's Z, from z0 (tail) to z1 (nose). */
+function tube(r0: number, r1: number, z0: number, z1: number, seg = 14, y = 0): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(r1, r0, z1 - z0, seg, 1);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, y, (z0 + z1) / 2);
+  return g;
+}
+
+/**
+ * The Skylark: a red and cream aerobatic propeller plane. Straight wings,
+ * a round cowling, a tail dragger's look. The propeller is its own mesh
+ * (`buildPropGeometry`) so it can spin.
+ */
+export function buildSkylarkGeometry(): THREE.BufferGeometry {
+  const RED = 0xc8342c;
+  const CREAM = 0xf3ead6;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  add(tube(0.25, 0.75, -5.2, 1.2), CREAM);
+  add(tube(0.75, 0.72, 1.2, 3.2), RED);
+  const spinner = new THREE.ConeGeometry(0.3, 0.8, 12);
+  spinner.rotateX(Math.PI / 2);
+  spinner.translate(0, 0, 3.6);
+  add(spinner, RED);
+  const canopy = new THREE.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  canopy.scale(0.9, 1, 1.8);
+  canopy.translate(0, 0.55, -0.2);
+  add(canopy, GLASS);
+  const wing: Array<[number, number]> = [
+    [0.6, 1.4],
+    [4.6, 1.1],
+    [4.8, 0.6],
+    [4.6, -0.3],
+    [0.6, -0.4],
+  ];
+  add(panel(wing, 0.18, -0.35), CREAM);
+  add(panel(mirror(wing), 0.18, -0.35), CREAM);
+  // Red sunburst stripes on the wings.
+  const stripe: Array<[number, number]> = [
+    [1.2, 1.3],
+    [4.6, 1.05],
+    [4.6, 0.75],
+    [1.2, 1.0],
+  ];
+  add(panel(stripe, 0.04, -0.24), RED);
+  add(panel(mirror(stripe), 0.04, -0.24), RED);
+  const tip: Array<[number, number]> = [
+    [4.0, 1.15],
+    [4.8, 0.6],
+    [4.6, -0.3],
+    [4.0, -0.35],
+  ];
+  add(panel(tip, 0.05, -0.24), RED);
+  add(panel(mirror(tip), 0.05, -0.24), RED);
+  const stab: Array<[number, number]> = [
+    [0.2, -4.0],
+    [1.9, -4.4],
+    [1.9, -5.0],
+    [0.2, -5.1],
+  ];
+  add(panel(stab, 0.1, 0.05), CREAM);
+  add(panel(mirror(stab), 0.1, 0.05), CREAM);
+  add(fin([[-3.8, 0.3], [-4.9, 1.9], [-5.4, 1.9], [-5.3, 0.3]], 0.1), RED);
+  // Cheat line.
+  for (const x of [0.62, -0.62]) {
+    const st = new THREE.BoxGeometry(0.05, 0.14, 5.6);
+    st.translate(x, 0.0, -1.6);
+    add(st, RED);
+  }
+  return done(parts);
+}
+
+/** Two blades, centred on the Skylark's spinner, in the body's XY plane. */
+export function buildPropGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const a of [0, Math.PI / 2]) {
+    const b = new THREE.BoxGeometry(0.22, 3.0, 0.06);
+    b.rotateZ(a);
+    parts.push(paint(b, DARK));
+  }
+  return done(parts);
+}
+
+/**
+ * The Lancer: a needle-nosed silver delta interceptor with one tall fin and
+ * a red stripe. Built for straight lines.
+ */
+export function buildLancerGeometry(): THREE.BufferGeometry {
+  const SILVER = 0xc9ced6;
+  const RED = 0xd23a2e;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  add(tube(0.75, 0.55, -6.4, 3.4), SILVER);
+  const nose = new THREE.ConeGeometry(0.55, 5.2, 14);
+  nose.rotateX(Math.PI / 2);
+  nose.translate(0, 0, 6.0);
+  add(nose, SILVER);
+  const probe = new THREE.CylinderGeometry(0.03, 0.05, 1.4, 6);
+  probe.rotateX(Math.PI / 2);
+  probe.translate(0, 0, 9.2);
+  add(probe, DARK);
+  const canopy = new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  canopy.scale(0.9, 0.85, 3.0);
+  canopy.translate(0, 0.45, 2.6);
+  add(canopy, GLASS);
+  const n = new THREE.CylinderGeometry(0.6, 0.66, 1.0, 14, 1, true);
+  n.rotateX(Math.PI / 2);
+  n.translate(0, 0, -6.9);
+  add(n, STEEL);
+  const hole = new THREE.CircleGeometry(0.58, 14);
+  hole.rotateY(Math.PI);
+  hole.translate(0, 0, -7.35);
+  add(hole, DARK);
+  const delta: Array<[number, number]> = [
+    [0.6, 1.8],
+    [4.6, -5.4],
+    [4.6, -6.1],
+    [0.6, -6.1],
+  ];
+  add(panel(delta, 0.16, -0.2), SILVER);
+  add(panel(mirror(delta), 0.16, -0.2), SILVER);
+  const red: Array<[number, number]> = [
+    [3.6, -3.6],
+    [4.6, -5.4],
+    [4.6, -6.1],
+    [3.6, -6.1],
+  ];
+  add(panel(red, 0.04, -0.1), RED);
+  add(panel(mirror(red), 0.04, -0.1), RED);
+  add(fin([[-2.6, 0.5], [-5.9, 3.6], [-6.8, 3.6], [-6.6, 0.5]], 0.14), SILVER);
+  add(fin([[-5.4, 2.9], [-5.9, 3.6], [-6.8, 3.6], [-6.7, 2.9]], 0.18), RED);
+  for (const x of [0.6, -0.6]) {
+    const st = new THREE.BoxGeometry(0.06, 0.2, 9.5);
+    st.translate(x * 1.05, 0.1, -0.8);
+    add(st, RED);
+  }
+  return done(parts);
+}
+
+/**
+ * The Starwing: an original star fighter. A white pod with an orange nose
+ * sits inside a ring wing held by four struts, two glowing ion engines at
+ * the back. Nothing like it has ever come off a real flight deck.
+ */
+export function buildStarwingGeometry(): THREE.BufferGeometry {
+  const WHITE = 0xeceff3;
+  const ORANGE = 0xf27a1f;
+  const GREY = 0x6d737c;
+  // The ring is squashed into a flat halo so it clears the deck on its gear.
+  const SQ = 0.28;
+  const OY = 0.35;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  add(tube(0.7, 0.9, -3.6, 1.8, 10), WHITE);
+  const nose = new THREE.ConeGeometry(0.9, 3.4, 10);
+  nose.rotateX(Math.PI / 2);
+  nose.translate(0, 0, 3.5);
+  add(nose, ORANGE);
+  const canopy = new THREE.SphereGeometry(0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  canopy.scale(0.9, 0.8, 1.9);
+  canopy.translate(0, 0.65, 0.9);
+  add(canopy, GLASS);
+  // The ring wing.
+  const ring = new THREE.TorusGeometry(4.2, 0.22, 8, 36);
+  ring.scale(1, SQ, 1);
+  ring.translate(0, OY, -1.6);
+  add(ring, WHITE);
+  const ringBand = new THREE.TorusGeometry(4.2, 0.24, 6, 36, Math.PI * 0.35);
+  ringBand.rotateZ(Math.PI * 0.08);
+  ringBand.scale(1, SQ, 1);
+  ringBand.translate(0, OY, -1.6);
+  add(ringBand, ORANGE);
+  const ringBand2 = ringBand.clone();
+  ringBand2.translate(0, -OY, 0);
+  ringBand2.rotateZ(Math.PI);
+  ringBand2.translate(0, OY, 0);
+  add(ringBand2, ORANGE);
+  // Four struts in an X.
+  for (const a of [0.6, Math.PI - 0.6, Math.PI + 0.6, -0.6]) {
+    const st = new THREE.BoxGeometry(4.0, 0.14, 1.6);
+    st.translate(2.1, 0, 0);
+    st.rotateZ(a);
+    st.scale(1, SQ, 1);
+    st.translate(0, OY, -1.6);
+    add(st, GREY);
+  }
+  // Twin engines on the lower struts.
+  for (const x of [1.3, -1.3]) {
+    add(tube(0.42, 0.42, -4.6, -1.0, 10, -0.6).translate(x, 0, 0), GREY);
+    const glow = new THREE.CircleGeometry(0.36, 10);
+    glow.rotateY(Math.PI);
+    glow.translate(x, -0.6, -4.62);
+    add(glow, 0x7fd8ff);
+  }
+  // Laser cannons along the ring.
+  for (const a of [0.6, Math.PI - 0.6]) {
+    const c = new THREE.CylinderGeometry(0.06, 0.08, 3.2, 6);
+    c.rotateX(Math.PI / 2);
+    c.translate(Math.cos(a) * 4.2, Math.sin(a) * 4.2 * SQ + OY, 0.4);
+    add(c, GREY);
+  }
+  return done(parts);
+}
+
 /** Landing gear: three legs and wheels, shown only on the ground. */
 export function buildGearGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -194,7 +408,5 @@ export function buildGearGeometry(): THREE.BufferGeometry {
   leg(0, 3.6, 0.7);
   leg(1.6, -1.6, 0.7);
   leg(-1.6, -1.6, 0.7);
-  const m = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
-  parts.forEach((p) => p.dispose());
-  return m;
+  return done(parts);
 }
