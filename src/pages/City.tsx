@@ -3171,7 +3171,7 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
-      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war"]);
+      reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
       reg("jerry", "Jerry the Mayor", "Cardboard Island", island.jerry, ["jerry", "mayor", "snail", "ben"]);
