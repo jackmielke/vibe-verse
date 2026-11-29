@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
-import { FILMS, showingAt, type Film, type Showing } from "./films";
+import { FILMS, reelAt, showingAt, type Film, type Showing } from "./films";
 
 export { FILMS, type Film } from "./films";
 
@@ -560,7 +560,7 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
   let needsTap = false;
   let mutedNow = false;
   const posterImgs = new Map<string, HTMLImageElement>();
-  const posterImg = (f: Film) => {
+  const posterImg = (f: { key: string; poster: string }) => {
     let img = posterImgs.get(f.key);
     if (!img) {
       img = new Image();
@@ -714,14 +714,28 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
       }
 
       showing = showingAt(Date.now() / 1000, films);
+      // A reel plays one world's loop at a time, after a title card.
+      const moment = showing.intermission ? null : reelAt(showing.film, showing.at);
+      const filmSrc = moment ? moment.src : showing.film.src;
+      const filmAt = moment ? moment.at : showing.at;
+      const nextSrc = showing.next.reel ? (reelAt(showing.next, 0)?.src ?? showing.next.src) : showing.next.src;
       const dist = Math.hypot(player.x - CX, player.z - CZ);
       if (dist < WAKE_DIST) {
         // Thread the next film during the intermission so it starts on time.
-        thread(showing.intermission ? showing.next.src : showing.film.src);
+        thread(showing.intermission ? nextSrc : filmSrc);
       }
       const v = video;
-      const rolling = !showing.intermission && v !== null && loadedSrc === showing.film.src && v.readyState >= 2 && videoTex !== null;
-      if (showing.intermission) {
+      if (v) v.loop = !!moment;
+      const rolling = !showing.intermission && !moment?.card && v !== null && loadedSrc === filmSrc && v.readyState >= 2 && videoTex !== null;
+      if (moment?.card) {
+        const s = moment.scene;
+        posterImg({ key: `scene:${s.clip}`, poster: moment.poster });
+        showCard(showing.film.title.toUpperCase(), s.title, s.line, posterImgs.get(`scene:${s.clip}`) ?? null);
+        if (v && !v.paused) v.pause();
+        if (v && v.readyState >= 1 && loadedSrc === filmSrc && v.currentTime > 0.05) {
+          try { v.currentTime = 0; } catch { /* not seekable yet */ }
+        }
+      } else if (showing.intermission) {
         posterImg(showing.next);
         showCard("NEXT UP", showing.next.title, `Starts in ${mmss(showing.nextIn)}`, posterImgs.get(showing.next.key) ?? null);
         if (v && !v.paused) v.pause();
@@ -730,9 +744,19 @@ export function buildCinema(opts: { lowDetail?: boolean; films?: Film[] } = {}):
         showCard("NOW SHOWING", showing.film.title, inside ? "Threading the projector..." : showing.film.blurb, posterImgs.get(showing.film.key) ?? null);
       }
 
-      if (v && !showing.intermission && loadedSrc === showing.film.src) {
+      if (v && !showing.intermission && !moment?.card && loadedSrc === filmSrc) {
         if (inside) {
-          if (v.readyState >= 1 && Math.abs(v.currentTime - showing.at) > 1.5) {
+          if (moment) {
+            // The loop is a few seconds long: keep it in step, wrapping round.
+            const d = v.duration;
+            if (v.readyState >= 1 && Number.isFinite(d) && d > 0) {
+              const want = filmAt % d;
+              const off = Math.abs(v.currentTime - want);
+              if (Math.min(off, d - off) > 0.6) {
+                try { v.currentTime = want; } catch { /* not seekable yet */ }
+              }
+            }
+          } else if (v.readyState >= 1 && Math.abs(v.currentTime - showing.at) > 1.5) {
             try { v.currentTime = showing.at; } catch { /* not seekable yet */ }
           }
           if (!needsTap) v.muted = muted;
