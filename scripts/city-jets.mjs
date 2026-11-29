@@ -31,26 +31,27 @@ const snap = async (name) => { const url = await page.evaluate(() => window.__ci
 const J = (fn, ...a) => page.evaluate(([fn, a]) => window.__cityJets[fn](...a), [fn, a]);
 const shot = (eye, look, fov = 55) => page.evaluate(([eye, look, fov]) => window.__cityLandmarks.shot({ eye, look, fov }), [eye, look, fov]);
 
-// The Diamond, mid-loop over the surf, from the runway.
-const lap = (await J("state")).lap;
-for (const [t, name, eye] of [
-  [5.6, "01-diamond-loop", [20, 8, 330]],
-  [lap * 0.62, "02-diamond-roll", null],
-  [lap * 0.38, "03-diamond-turn", null],
+// The Diamond's day: parked on the carrier, launching, the show, the trap.
+const sched = await J("schedule");
+console.log("schedule:", JSON.stringify(sched));
+const L = sched.length;
+for (const [t, name, eyeFn] of [
+  [L + 30, "01-carrier-parked", () => [120, 60, 560]],
+  [5.2, "02-launch", (p) => [p[0] - 70, p[1] + 25, p[2] - 60]],
+  [L * 0.45, "03-show", (p) => [p[0] + 90, p[1] - 30, p[2] + 110]],
+  [L - 24, "04-recovery", (p) => [p[0] - 60, p[1] + 20, p[2] - 70]],
 ]) {
-  await J("showAt", t);
-  // Let the smoke build up over a few frames at a pinned clock: step it.
-  for (let k = 0; k < 14; k++) { await J("showAt", t - (14 - k) * 0.35); await page.waitForTimeout(250); }
+  for (let k = 0; k < 10; k++) { await J("showAt", t - (10 - k) * 0.35); await page.waitForTimeout(250); }
   await J("showAt", t);
   const lead = await J("show", 0);
   const p = lead.pos;
-  const e = eye ?? [p[0] + 90, p[1] - 30, p[2] + 110];
-  await shot(e, p, 50);
+  const e = eyeFn(p);
+  await shot(e, name === "01-carrier-parked" ? [200, 16, 680] : p, 50);
   await page.waitForTimeout(2500);
   console.log(name, lead.phase, p.map((v) => v.toFixed(0)).join(","));
   await snap(name);
 }
-await J("showAt", null);
+await J("showAt", L + 30);
 
 // Angel Field from the air, then from the walkway.
 const ent = await J("entrance");
@@ -100,5 +101,25 @@ await page.waitForTimeout(3000);
 st = await J("state");
 console.log("after eject:", st.flying, "player", JSON.stringify(await page.evaluate(() => window.__cityPos?.() ?? null)));
 await snap("11-ejected");
+// The tender, and a jet off the carrier deck.
+await page.evaluate(([x, z]) => window.__cityWarp(x, 2.4, z), [ent[0] + 15, 210]);
+await page.waitForTimeout(3000);
+console.log("tender pill:", !!(await page.$("text=Take the tender to the carrier")), JSON.stringify((await J("ui")).tender));
+await page.keyboard.press("KeyE");
+await page.waitForTimeout(3000);
+console.log("on the carrier:", JSON.stringify(await page.evaluate(() => window.__cityPos?.() ?? null)));
+await snap("12-on-the-carrier");
+await page.evaluate(() => window.__cityWarp(212, 16.5, 784));
+await page.waitForTimeout(3000);
+console.log("carrier jet near:", (await J("ui")).near);
+await page.keyboard.press("KeyE");
+await page.waitForTimeout(2000);
+await page.keyboard.down("KeyW");
+for (let i = 0; i < 40 && (await J("state")).rolling; i++) await page.waitForTimeout(1000);
+await page.waitForTimeout(2000);
+await page.keyboard.up("KeyW");
+st = await J("state");
+console.log("off the deck:", st.rolling, st.pos?.map((v) => v.toFixed(1)).join(","));
+await snap("13-off-the-carrier");
 console.log("errors:", errors);
 await browser.close();

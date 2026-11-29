@@ -4,7 +4,7 @@ import { CRUISE, GEAR, idleInput, parked, stepJet, type FlightWorld } from "@/ci
 import { CIRCUIT, diamondAt, leaderAt } from "@/city/jets/show";
 
 const runway = { minX: 2, maxX: 38, minZ: 200, maxZ: 440, top: 1.8 };
-const open: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runway };
+const open: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runways: [runway] };
 
 const fly = (s: ReturnType<typeof parked>, input: Partial<ReturnType<typeof idleInput>>, seconds: number, world = open) => {
   const outs: string[] = [];
@@ -114,6 +114,34 @@ describe("the Diamond's show", () => {
     for (let d = 0; d < CIRCUIT; d += 2) {
       const p = leaderAt(d).pos;
       expect(Math.hypot(p.x - 330, p.z + 30)).toBeGreaterThan(80);
+    }
+  });
+});
+
+describe("the carrier schedule", () => {
+  it("flies about a fifth of the time and is parked the rest", async () => {
+    const { showLength, showCycle } = await import("@/city/jets/show");
+    expect(showLength()).toBeGreaterThan(60);
+    expect(showLength() / showCycle()).toBeCloseTo(0.2, 1);
+  });
+
+  it("moves smoothly from the deck, through the show, and back aboard", async () => {
+    const { showLength, squadronAt, CARRIER } = await import("@/city/jets/show");
+    const len = showLength();
+    for (let i = 0; i < 4; i++) {
+      let prev = squadronAt(0, i).pos.clone();
+      let aloftLow = Infinity;
+      for (let t = 0.05; t <= len + 1; t += 0.05) {
+        const p = squadronAt(t, i);
+        // Never faster than about 70 m/s between samples.
+        expect(p.pos.distanceTo(prev)).toBeLessThan(3.6);
+        if (p.aloft && Math.abs(p.pos.x - CARRIER.x) > 40) aloftLow = Math.min(aloftLow, p.pos.y);
+        prev = p.pos.clone();
+      }
+      // Away from the carrier the jets stay up out of the water and the city.
+      expect(aloftLow).toBeGreaterThan(40);
+      // And they end parked where they started.
+      expect(squadronAt(len + 5, i).pos.distanceTo(squadronAt(0, i).pos)).toBeLessThan(0.01);
     }
   });
 });

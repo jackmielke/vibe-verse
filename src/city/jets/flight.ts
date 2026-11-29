@@ -49,7 +49,8 @@ export interface FlightWorld {
   blocked(x: number, z: number, y: number): boolean;
   /** Open water at (x, z): a crash there is a splash. */
   wet(x: number, z: number): boolean;
-  runway: Runway;
+  /** Every deck a jet can roll on: Angel Field and the carrier. */
+  runways: Runway[];
 }
 
 export type StepOutcome = "ok" | "crash" | "splash" | "touchdown" | "liftoff";
@@ -89,6 +90,12 @@ export function onRunway(r: Runway, x: number, z: number): boolean {
   return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 }
 
+/** The runway under (x, z), if any. */
+export function runwayAt(rs: Runway[], x: number, z: number): Runway | null {
+  for (const r of rs) if (onRunway(r, x, z)) return r;
+  return null;
+}
+
 /** A jet sitting on the runway, nose pointing along `heading` (radians, city yaw). */
 export function parked(x: number, z: number, top: number, heading: number): JetState {
   return {
@@ -107,7 +114,7 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
   dt = Math.min(dt, 0.05);
   const pitch = THREE.MathUtils.clamp(input.pitch, -1, 1);
   const roll = THREE.MathUtils.clamp(input.roll, -1, 1);
-  const r = world.runway;
+  const r = runwayAt(world.runways, s.pos.x, s.pos.z) ?? world.runways[0];
   let outcome: StepOutcome = "ok";
 
   if (s.rolling) {
@@ -195,12 +202,13 @@ export function stepJet(s: JetState, input: JetInput, world: FlightWorld, dt: nu
 
   // ---- Did we hit anything -------------------------------------------------
   const { x, y, z } = s.pos;
-  if (onRunway(r, x, z) && y - GEAR <= r.top + 0.05) {
+  const under = runwayAt(world.runways, x, z);
+  if (under && y - GEAR <= under.top + 0.05) {
     up.copy(Y).applyQuaternion(s.q);
     const gentle = fwd.y > -0.3 && Math.abs(Math.atan2(left.copy(X).applyQuaternion(s.q).y, up.y)) < 0.5 && up.y > 0.7;
     if (gentle) {
       s.rolling = true;
-      s.pos.y = r.top + GEAR;
+      s.pos.y = under.top + GEAR;
       const yaw = Math.atan2(fwd.x, fwd.z);
       s.q.setFromAxisAngle(Y, yaw);
       s.speed = Math.min(s.speed, CRUISE);

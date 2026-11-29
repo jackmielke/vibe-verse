@@ -52,7 +52,7 @@ export interface ShowPose {
   /** Smoke on. */
   smoke: boolean;
   /** Which part of the show, for the HUD and for harnesses. */
-  phase: "straight" | "loop" | "turn" | "roll";
+  phase: "straight" | "loop" | "turn" | "roll" | "parked" | "launch" | "recovery";
 }
 
 const smooth = (a: number, b: number, x: number) => {
@@ -141,5 +141,206 @@ export function diamondAt(d: number, i: number, out?: ShowPose): ShowPose {
   const [ox, oy, oz] = DIAMOND[i];
   tmpLeft.crossVectors(p.up, p.fwd).normalize();
   p.pos.addScaledVector(tmpLeft, ox).addScaledVector(p.up, oy).addScaledVector(p.fwd, oz);
+  return p;
+}
+
+// ---- The carrier and the schedule ---------------------------------------------
+//
+// The Diamond does not fly all day. It lives on the VVS Daybreak, a carrier
+// moored off the south-east shore, and launches about one fifth of the time:
+// a roll down the deck and off the bow, a climb north into the east turn, a
+// lap and a half of the show, then a long sweep round to the south and a trap
+// back aboard, one jet after another. Everything below is still a pure
+// function of the wall clock.
+
+export const CARRIER = {
+  /** Centre line of the flight deck. */
+  x: 200,
+  /** Bow (north) and stern (south) ends of the deck. */
+  bow: 520,
+  stern: 800,
+  half: 24,
+  top: 16,
+  /** The lane the Diamond launches from and lands on. */
+  lane: 190,
+  /** The lane the player's jets sit in, clear of the Diamond. */
+  playerLane: 207,
+};
+
+/** Wheels below the jet's origin; matches flight.ts. */
+const GEAR_H = 1.15;
+const DECK_Y = CARRIER.top + GEAR_H;
+/** Where jet i is parked on deck, nose north. */
+export const parkZ = (i: number) => 640 + 18 * i;
+const ROLL_A = 14;
+const ROLL_V = 50;
+const ROLL_T = ROLL_V / ROLL_A;
+const ROLL_D = (ROLL_V * ROLL_V) / (2 * ROLL_A);
+const LAUNCH_GAP = 2.5;
+const ROLLOUT = 75;
+const TRAP_GAP = 3.5;
+
+const WEST_MID = S5 + TURN_LEN / 2;
+const EAST_MID = S3 + TURN_LEN / 2;
+const D_JOIN = EAST_MID;
+const D_END = WEST_MID + CIRCUIT;
+
+const north = new THREE.Vector3(0, 0, -1);
+
+function framePose(curve: THREE.CatmullRomCurve3, u: number, speed: number, p: ShowPose) {
+  u = Math.min(1, Math.max(0, u));
+  curve.getPointAt(u, p.pos);
+  curve.getTangentAt(u, p.fwd).normalize();
+  // Bank from how fast the heading is turning.
+  const du = 0.004;
+  const a = curve.getTangentAt(Math.max(0, u - du));
+  const b = curve.getTangentAt(Math.min(1, u + du));
+  const ds = curve.getLength() * (Math.min(1, u + du) - Math.max(0, u - du)) || 1;
+  const ha = Math.atan2(a.x, a.z);
+  const hb = Math.atan2(b.x, b.z);
+  let dh = hb - ha;
+  while (dh > Math.PI) dh -= Math.PI * 2;
+  while (dh < -Math.PI) dh += Math.PI * 2;
+  const k = dh / ds;
+  const bank = Math.max(-1.1, Math.min(1.1, Math.atan((speed * speed * k) / 9.8)));
+  const level = new THREE.Vector3(0, 1, 0);
+  const left = new THREE.Vector3().crossVectors(level, p.fwd).normalize();
+  const up = new THREE.Vector3().crossVectors(p.fwd, left).normalize();
+  // Turning toward +left (dh > 0) banks the left wing down.
+  p.up.copy(up).multiplyScalar(Math.cos(bank)).addScaledVector(left, Math.sin(bank)).normalize();
+}
+
+interface Leg {
+  curve: THREE.CatmullRomCurve3;
+  start: number;
+  dur: number;
+  speed: number;
+}
+
+let legs: { climb: Leg[]; ret: Leg[]; tJoin: number; tReturn: number; trap: number[]; showLen: number } | null = null;
+
+function buildLegs() {
+  const climbCurves = DIAMOND.map((_, i) => {
+    const liftZ = parkZ(i) - ROLL_D;
+    const j = diamondAt(D_JOIN, i);
+    const pts = [
+      new THREE.Vector3(CARRIER.lane, DECK_Y, liftZ),
+      new THREE.Vector3(CARRIER.lane, DECK_Y + 7, liftZ - 70),
+      new THREE.Vector3(CARRIER.lane + 15, 70, 380),
+      j.pos.clone().addScaledVector(j.fwd, -130),
+      j.pos.clone(),
+    ];
+    return new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  });
+  let tJoin = 0;
+  climbCurves.forEach((c, i) => {
+    tJoin = Math.max(tJoin, i * LAUNCH_GAP + ROLL_T + c.getLength() / 46);
+  });
+  const climb = climbCurves.map((curve, i) => {
+    const start = i * LAUNCH_GAP + ROLL_T;
+    const dur = tJoin - start;
+    return { curve, start, dur, speed: curve.getLength() / dur };
+  });
+  const tReturn = tJoin + (D_END - D_JOIN) / SHOW.speed;
+  const retCurves = DIAMOND.map((_, i) => {
+    const w = diamondAt(D_END, i);
+    const td = parkZ(i) + ROLLOUT;
+    const pts = [
+      w.pos.clone(),
+      w.pos.clone().addScaledVector(w.fwd, 140).setY(160),
+      new THREE.Vector3(-330 + i * 6, 135, 470),
+      new THREE.Vector3(-150 + i * 6, 100, 880),
+      new THREE.Vector3(80, 70, 985),
+      new THREE.Vector3(CARRIER.lane, 45, 935),
+      new THREE.Vector3(CARRIER.lane, 24, 850),
+      new THREE.Vector3(CARRIER.lane, DECK_Y, td),
+    ];
+    return new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  });
+  const lead = retCurves[0].getLength() / SHOW.speed;
+  const ret = retCurves.map((curve, i) => {
+    const dur = lead + i * TRAP_GAP;
+    return { curve, start: tReturn, dur, speed: curve.getLength() / dur };
+  });
+  const trap = ret.map((l) => l.start + l.dur);
+  const showLen = Math.max(...ret.map((l, i) => trap[i] + (2 * ROLLOUT) / l.speed)) + 2;
+  legs = { climb, ret, tJoin, tReturn, trap, showLen };
+  return legs;
+}
+
+/** Seconds the whole show takes, launch to the last jet stopped. */
+export function showLength(): number {
+  return (legs ?? buildLegs()).showLen;
+}
+
+/** One airshow every CYCLE seconds; the Diamond is aloft about a fifth of it. */
+export function showCycle(): number {
+  return Math.round(showLength() * 5);
+}
+
+/** Seconds into the current show, or a value past showLength() when parked. */
+export function showClock(seconds: number): number {
+  const c = showCycle();
+  return ((seconds % c) + c) % c;
+}
+
+export type SquadronPose = ShowPose & { gear: boolean; aloft: boolean };
+
+function parkedPose(i: number, p: SquadronPose, z = parkZ(i)) {
+  p.pos.set(CARRIER.lane, DECK_Y, z);
+  p.fwd.copy(north);
+  p.up.set(0, 1, 0);
+  p.smoke = false;
+  p.gear = true;
+  p.aloft = false;
+}
+
+/** Where jet `i` of the Diamond is `t` seconds into the show cycle. */
+export function squadronAt(t: number, i: number, out?: SquadronPose): SquadronPose {
+  const L = legs ?? buildLegs();
+  const p = (out ?? { pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), smoke: false, phase: "parked", gear: true, aloft: false }) as SquadronPose;
+  const launch = i * LAUNCH_GAP;
+  const climb = L.climb[i];
+  const ret = L.ret[i];
+  if (t < launch || t >= L.showLen) {
+    parkedPose(i, p);
+    p.phase = "parked";
+    return p;
+  }
+  if (t < climb.start) {
+    const tt = t - launch;
+    parkedPose(i, p, parkZ(i) - 0.5 * ROLL_A * tt * tt);
+    p.phase = "launch";
+    return p;
+  }
+  if (t < L.tJoin) {
+    framePose(climb.curve, (t - climb.start) / climb.dur, climb.speed, p);
+    p.smoke = false;
+    p.gear = t - climb.start < 3;
+    p.aloft = true;
+    p.phase = "launch";
+    return p;
+  }
+  if (t < L.tReturn) {
+    diamondAt(D_JOIN + (t - L.tJoin) * SHOW.speed, i, p);
+    p.gear = false;
+    p.aloft = true;
+    return p;
+  }
+  const trap = L.trap[i];
+  if (t < trap) {
+    framePose(ret.curve, (t - ret.start) / ret.dur, ret.speed, p);
+    p.smoke = false;
+    p.gear = trap - t < 8;
+    p.aloft = true;
+    p.phase = "recovery";
+    return p;
+  }
+  // Rollout: from touchdown to the parking spot, braking evenly.
+  const v = ret.speed;
+  const a = (v * v) / (2 * ROLLOUT);
+  const tt = Math.min(t - trap, v / a);
+  parkedPose(i, p, parkZ(i) + ROLLOUT - (v * tt - 0.5 * a * tt * tt));
+  p.phase = "recovery";
   return p;
 }
