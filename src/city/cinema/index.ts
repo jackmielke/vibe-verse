@@ -266,6 +266,9 @@ function drawCard(x: CanvasRenderingContext2D, w: number, h: number, poster: HTM
   v.addColorStop(1, "rgba(0,0,0,0.75)");
   x.fillStyle = v;
   x.fillRect(0, 0, w, h);
+  // A dark band behind the words, so a poster's own lettering never fights the title.
+  x.fillStyle = "rgba(6,3,4,0.62)";
+  x.fillRect(0, h * 0.22, w, h * 0.6);
   x.textAlign = "center";
   x.textBaseline = "middle";
   x.fillStyle = "#ffcf5a";
