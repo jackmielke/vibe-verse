@@ -147,10 +147,10 @@ export const FILMS: Film[] = [
     key: "six-flag-war-part6",
     shelf: "feature",
     title: "The Six-Flag War, Part 6",
-    blurb: "Part Six, the finale: The Ship's Current.",
+    blurb: "Part Six, the finale: The Ship's Current, the peace talks and Captain Harrow's medal.",
     src: "/films/six-flag-war-part6.mp4",
     poster: "/films/six-flag-war-part6.jpg",
-    runtime: 156.8,
+    runtime: 198.1,
   },
   {
     key: "cannon-chase-short-film",

@@ -45,6 +45,15 @@ export const ENTRIES: WhatsNewEntry[] = [
     body: "The two armies from the Penguin Legion paintings in the Vibe Gallery are now spawn eggs at the Penguin Shop by Vibe Cinema. Red Legion penguins chop with swords behind tall red shields, Brown Militia penguins jab with long spears, and they fight hand to hand anywhere in the city. Grab the Legion vs Militia pack to watch three of each go at it.",
     tag: "new",
     route: "/city?spawn=cinema",
+  },
+  {
+    id: "2026-11-29-vibe-angels",
+    date: "2026-11-29",
+    emoji: "✈️",
+    title: "The Vibe Angels are flying over Vibe City",
+    body: "Four blue and gold stunt jets now fly a show over the city all day, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
+    tag: "new",
+    route: "/city",
     world: "Vibe City",
   },
   {
@@ -94,6 +103,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     body: "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
     tag: "update",
     route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-11-29-laser-guns",
+    date: "2026-11-29",
+    emoji: "🌠",
+    title: "Lasers instead of guns",
+    body: "Vibe City is a little more chill. The pistol is now the Comet Ray, a retro laser pistol with copper rings and a crackling blue bolt, and the rooftop rifle is now the Star Lance, a laser carbine that fires green beams. If you already owned the pistol, you own the Comet Ray. The Super Soaker, the Paintball Marker and the Nova Blaster are all still here.",
+    tag: "update",
+    route: "/city",
     world: "Vibe City",
   },
   {
