@@ -190,7 +190,10 @@ export function createSnowPlay(o: {
   const throwFrom = (origin: THREE.Vector3, dir: THREE.Vector3) => {
     const yaw = Math.atan2(dir.x, dir.z);
     const pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)) + 0.32, -0.2, 1.1);
-    const v = throwVelocity(yaw, pitch, SPEED);
+    return launch(origin, throwVelocity(yaw, pitch, SPEED));
+  };
+  /** Our ball, here and on everybody else's screen. */
+  const launch = (origin: THREE.Vector3, v: THREE.Vector3) => {
     const b = balls.throwBall(origin, v, "me", myTeam);
     send({ k: "sb", o: [r2(origin.x), r2(origin.y), r2(origin.z)], v: [r2(v.x), r2(v.y), r2(v.z)], f: myTeam });
     o.sound?.("throw");
@@ -540,7 +543,7 @@ export function createSnowPlay(o: {
     throwAt: (x: number, y: number, z: number) => {
       const from = new THREE.Vector3(me.x, me.y + 1.55, me.z);
       const v = aimAt(from, new THREE.Vector3(x, y, z), SPEED);
-      if (v) balls.throwBall(from, v, "me", myTeam);
+      if (v) launch(from, v.clone());
       return !!v;
     },
     palace: (i: number) => factions.palaceAt(i),
