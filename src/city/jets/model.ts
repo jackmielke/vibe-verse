@@ -333,10 +333,19 @@ export function buildLancerGeometry(): THREE.BufferGeometry {
  * sits inside a ring wing held by four struts, two glowing ion engines at
  * the back. Nothing like it has ever come off a real flight deck.
  */
-export function buildStarwingGeometry(): THREE.BufferGeometry {
-  const WHITE = 0xeceff3;
-  const ORANGE = 0xf27a1f;
-  const GREY = 0x6d737c;
+/** A star fighter's paint: hull, trim, and the dark structural parts. */
+export interface Palette {
+  hull: number;
+  trim: number;
+  dark: number;
+  /** Engine and cockpit-glow colour. */
+  glow: number;
+}
+
+export function buildStarwingGeometry(p: Palette = { hull: 0xeceff3, trim: 0xf27a1f, dark: 0x6d737c, glow: 0x7fd8ff }): THREE.BufferGeometry {
+  const WHITE = p.hull;
+  const ORANGE = p.trim;
+  const GREY = p.dark;
   // The ring is squashed into a flat halo so it clears the deck on its gear.
   const SQ = 0.28;
   const OY = 0.35;
@@ -381,7 +390,7 @@ export function buildStarwingGeometry(): THREE.BufferGeometry {
     const glow = new THREE.CircleGeometry(0.36, 10);
     glow.rotateY(Math.PI);
     glow.translate(x, -0.6, -4.62);
-    add(glow, 0x7fd8ff);
+    add(glow, p.glow);
   }
   // Laser cannons along the ring.
   for (const a of [0.6, Math.PI - 0.6]) {
@@ -389,6 +398,177 @@ export function buildStarwingGeometry(): THREE.BufferGeometry {
     c.rotateX(Math.PI / 2);
     c.translate(Math.cos(a) * 4.2, Math.sin(a) * 4.2 * SQ + OY, 0.4);
     add(c, GREY);
+  }
+  return done(parts);
+}
+
+/**
+ * The Spearhead: an original wedge interceptor. A flat arrowhead hull with
+ * a raised cockpit, a trim chevron, two engine pods at the trailing corners
+ * and two small canted fins.
+ */
+export function buildSpearheadGeometry(p: Palette): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  const wedge: Array<[number, number]> = [
+    [0, 7.0],
+    [4.2, -3.6],
+    [3.4, -4.4],
+    [-3.4, -4.4],
+    [-4.2, -3.6],
+  ];
+  add(panel(wedge, 0.55, -0.15), p.hull);
+  const chev: Array<[number, number]> = [
+    [0, 5.4],
+    [3.3, -2.8],
+    [2.5, -2.8],
+    [0, 3.4],
+    [-2.5, -2.8],
+    [-3.3, -2.8],
+  ];
+  add(panel(chev, 0.04, 0.16), p.trim);
+  const spine: Array<[number, number]> = [
+    [0.7, 2.2],
+    [0.9, -4.2],
+    [-0.9, -4.2],
+    [-0.7, 2.2],
+  ];
+  add(panel(spine, 0.5, 0.35), p.dark);
+  const canopy = new THREE.SphereGeometry(0.62, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  canopy.scale(1, 0.8, 2.0);
+  canopy.translate(0, 0.6, 1.6);
+  add(canopy, GLASS);
+  for (const x of [2.9, -2.9]) {
+    add(tube(0.55, 0.5, -5.0, -1.6, 10, 0.0).translate(x, 0, 0), p.dark);
+    const ring = new THREE.CylinderGeometry(0.58, 0.58, 0.3, 10, 1, true);
+    ring.rotateX(Math.PI / 2);
+    ring.translate(x, 0, -1.9);
+    add(ring, p.trim);
+    const glow = new THREE.CircleGeometry(0.46, 10);
+    glow.rotateY(Math.PI);
+    glow.translate(x, 0, -5.02);
+    add(glow, p.glow);
+    const f = fin([[-1.8, 0.2], [-3.8, 2.0], [-4.6, 2.0], [-4.4, 0.2]], 0.1);
+    f.rotateZ(x > 0 ? -0.3 : 0.3);
+    f.translate(x * 0.55, 0.3, 0);
+    add(f, p.hull);
+  }
+  // Twin cannons out front.
+  for (const x of [1.4, -1.4]) {
+    const c = new THREE.CylinderGeometry(0.06, 0.09, 2.6, 6);
+    c.rotateX(Math.PI / 2);
+    c.translate(x, 0.05, 3.6);
+    add(c, p.dark);
+  }
+  return done(parts);
+}
+
+/**
+ * The Trident: an original three-blade dogfighter. A round cockpit pod with
+ * three long blade wings set in a Y (one up, two low to the sides), a glowing
+ * engine at the back and a trim stripe on each blade.
+ */
+export function buildTridentGeometry(p: Palette): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  const OY = 0.45;
+  const pod = new THREE.SphereGeometry(1.15, 16, 12);
+  pod.scale(1, 1, 1.35);
+  pod.translate(0, OY, 0);
+  add(pod, p.hull);
+  const eye = new THREE.SphereGeometry(0.72, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  eye.rotateX(Math.PI / 2);
+  eye.translate(0, OY + 0.15, 1.25);
+  add(eye, GLASS);
+  add(tube(0.55, 0.75, -2.6, -1.0, 12, OY), p.dark);
+  const glow = new THREE.CircleGeometry(0.5, 12);
+  glow.rotateY(Math.PI);
+  glow.translate(0, OY, -2.62);
+  add(glow, p.glow);
+  // The blades: long and swept, in the plane of the body's Z axis.
+  const blade: Array<[number, number]> = [
+    [1.6, 0.9],
+    [0.6, 4.3],
+    [-2.6, 4.3],
+    [-2.0, 0.9],
+  ];
+  const stripe: Array<[number, number]> = [
+    [0.95, 3.2],
+    [0.55, 4.3],
+    [-2.6, 4.3],
+    [-2.4, 3.2],
+  ];
+  for (const a of [Math.PI / 2, Math.PI + 0.34, -0.34]) {
+    for (const [pts, hex, t] of [[blade, p.hull, 0.12], [stripe, p.trim, 0.16]] as const) {
+      const f = fin(pts as Array<[number, number]>, t);
+      f.rotateZ(a - Math.PI / 2);
+      f.translate(0, OY, 0);
+      add(f, hex);
+    }
+    // A strut from the pod to the blade root.
+    const st = new THREE.BoxGeometry(0.2, 1.1, 1.8);
+    st.translate(0, 0.9, -0.3);
+    st.rotateZ(a - Math.PI / 2);
+    st.translate(0, OY, 0);
+    add(st, p.dark);
+  }
+  return done(parts);
+}
+
+/**
+ * The Nomad: an original heavy fighter. Two long hulls joined by a broad
+ * wing with the cockpit pod in the middle, an engine at the back of each
+ * hull and two more in the centre, and a trim band round the bows.
+ */
+export function buildNomadGeometry(p: Palette): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, hex: number) => parts.push(paint(g, hex));
+  for (const x of [2.6, -2.6]) {
+    add(tube(0.75, 0.6, -4.6, 3.4, 12, 0.1).translate(x, 0, 0), p.hull);
+    const nose = new THREE.ConeGeometry(0.6, 1.8, 12);
+    nose.rotateX(Math.PI / 2);
+    nose.translate(x, 0.1, 4.3);
+    add(nose, p.trim);
+    const band = new THREE.CylinderGeometry(0.7, 0.7, 0.4, 12, 1, true);
+    band.rotateX(Math.PI / 2);
+    band.translate(x, 0.1, 2.4);
+    add(band, p.trim);
+    const g = new THREE.CircleGeometry(0.6, 12);
+    g.rotateY(Math.PI);
+    g.translate(x, 0.1, -4.62);
+    add(g, p.glow);
+    add(fin([[-2.6, 0.6], [-4.0, 2.4], [-4.6, 2.4], [-4.5, 0.6]], 0.14).translate(x, 0, 0), p.dark);
+  }
+  const wing: Array<[number, number]> = [
+    [2.6, 1.4],
+    [2.6, -3.2],
+    [-2.6, -3.2],
+    [-2.6, 1.4],
+  ];
+  add(panel(wing, 0.3, -0.05), p.dark);
+  const outer: Array<[number, number]> = [
+    [3.2, 0.4],
+    [5.4, -2.0],
+    [5.4, -2.8],
+    [3.2, -2.6],
+  ];
+  add(panel(outer, 0.16, 0.0), p.hull);
+  add(panel(mirror(outer), 0.16, 0.0), p.hull);
+  add(tube(0.7, 0.8, -3.4, 1.8, 12, 0.35), p.hull);
+  const nose = new THREE.SphereGeometry(0.8, 12, 10);
+  nose.scale(1, 0.85, 1.3);
+  nose.translate(0, 0.35, 1.8);
+  add(nose, p.hull);
+  const canopy = new THREE.SphereGeometry(0.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  canopy.scale(0.95, 0.8, 1.6);
+  canopy.translate(0, 0.85, 1.2);
+  add(canopy, GLASS);
+  for (const x of [0.7, -0.7]) {
+    add(tube(0.36, 0.36, -4.2, -3.0, 10, 0.25).translate(x, 0, 0), p.dark);
+    const g = new THREE.CircleGeometry(0.32, 10);
+    g.rotateY(Math.PI);
+    g.translate(x, 0.25, -4.22);
+    add(g, p.glow);
   }
   return done(parts);
 }

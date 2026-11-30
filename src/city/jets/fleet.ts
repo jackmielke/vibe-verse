@@ -9,8 +9,15 @@
  * not reroll a rare one away or skip the wait.
  */
 import { ANGEL_SPEC, type JetSpec } from "./flight";
+import type { Palette } from "./model";
 
-export type JetKind = "angel" | "skylark" | "lancer" | "starwing" | "golden";
+export type JetKind = "angel" | "skylark" | "lancer" | "spearhead" | "starwing" | "trident" | "nomad" | "golden";
+
+/** A named paint scheme for the star fighters. */
+export interface Livery {
+  name: string;
+  p: Palette;
+}
 
 export interface JetType {
   kind: JetKind;
@@ -30,15 +37,38 @@ export interface JetType {
   propeller?: boolean;
   /** HUD and engine pitch: jets whine, the Skylark buzzes. */
   sound: "jet" | "prop" | "ion";
+  /** Star fighters come in several paint schemes, rolled per plane. */
+  liveries?: Livery[];
+  /** One of the space-opera fighters. */
+  space?: boolean;
+  /** Blaster muzzles, body frame; they fire in turn. */
+  guns: Array<[number, number, number]>;
+  /** Bolt colour. */
+  bolt: number;
 }
+
+const L = (name: string, hull: number, trim: number, dark: number, glow: number): Livery => ({ name, p: { hull, trim, dark, glow } });
+/** Paint schemes, shared by the star fighters; each type takes its own subset. */
+export const LIVERIES = {
+  sunrise: L("Sunrise", 0xeceff3, 0xf27a1f, 0x6d737c, 0x7fd8ff),
+  crimson: L("Crimson", 0xe9e6e2, 0xc62a2a, 0x4a4f57, 0xff8a6a),
+  cobalt: L("Cobalt", 0xdfe6ee, 0x2f6fe0, 0x3d4652, 0x8fd0ff),
+  jade: L("Jade", 0xd8e2d6, 0x2fae6a, 0x45524a, 0x9dffc8),
+  nightfall: L("Nightfall", 0x2b2f38, 0x9b5cff, 0x15171c, 0xc59bff),
+  desert: L("Desert", 0xcbb58e, 0x8a4b2a, 0x5b5040, 0xffc27a),
+  royal: L("Royal", 0x2a2350, 0xf3c13a, 0x14112a, 0xffe08a),
+  rogue: L("Rogue", 0x3b3f46, 0xe8e2d0, 0x1d1f24, 0xff5a5a),
+};
 
 export const JET_TYPES: Record<JetKind, JetType> = {
   angel: {
     kind: "angel",
+    guns: [[1.1, -0.45, 4.5], [-1.1, -0.45, 4.5]],
+    bolt: 0xff3a3a,
     name: "Vibe Angel",
     rarity: "Common",
     blurb: "the squadron's blue and gold stunt jet",
-    weight: 46,
+    weight: 34,
     spec: ANGEL_SPEC,
     nozzles: [[0.38, -0.05, -7.6], [-0.38, -0.05, -7.6]],
     tail: 7.8,
@@ -47,10 +77,12 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   skylark: {
     kind: "skylark",
+    guns: [[2.6, -0.15, 1.2], [-2.6, -0.15, 1.2]],
+    bolt: 0xff9a2a,
     name: "Skylark",
     rarity: "Common",
     blurb: "a slow, twisty propeller stunt plane",
-    weight: 28,
+    weight: 20,
     spec: { cruise: 34, burner: 50, stall: 15, rotate: 20, pitch: 1.9, roll: 3.6, top: 80, accel: 10 },
     nozzles: [],
     tail: 5.4,
@@ -60,22 +92,76 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   lancer: {
     kind: "lancer",
+    guns: [[0.75, -0.35, 5.5], [-0.75, -0.35, 5.5]],
+    bolt: 0xff3a3a,
     name: "Lancer",
     rarity: "Uncommon",
     blurb: "a silver interceptor, the fastest thing on the deck",
-    weight: 17,
+    weight: 13,
     spec: { cruise: 72, burner: 140, stall: 34, rotate: 40, pitch: 1.15, roll: 2.1, top: 165, accel: 20 },
     nozzles: [[0, 0, -7.35]],
     tail: 7.6,
     flame: 0xff7a30,
     sound: "jet",
   },
+  spearhead: {
+    kind: "spearhead",
+    guns: [[2.9, 0, 2.2], [-2.9, 0, 2.2]],
+    bolt: 0xff3a3a,
+    name: "Spearhead",
+    rarity: "Uncommon",
+    blurb: "a wedge-shaped star interceptor, very fast in a straight line",
+    weight: 12,
+    spec: { cruise: 70, burner: 145, stall: 28, rotate: 34, pitch: 1.5, roll: 3.0, top: 170, accel: 22 },
+    nozzles: [[2.9, 0, -5.05], [-2.9, 0, -5.05]],
+    tail: 5.2,
+    flame: 0x8fd0ff,
+    sound: "ion",
+    space: true,
+    liveries: [LIVERIES.crimson, LIVERIES.cobalt, LIVERIES.jade, LIVERIES.nightfall, LIVERIES.desert],
+  },
+  trident: {
+    kind: "trident",
+    guns: [[0, 2.1, 1.2], [1.8, -0.6, 1.2], [-1.8, -0.6, 1.2]],
+    bolt: 0x4dff6a,
+    name: "Trident",
+    rarity: "Rare",
+    blurb: "a three-blade dogfighter, the twitchiest thing in the sky",
+    weight: 6,
+    spec: { cruise: 56, burner: 120, stall: 10, rotate: 16, pitch: 2.5, roll: 4.2, top: 150, accel: 22 },
+    nozzles: [[0, 0.45, -2.65]],
+    tail: 3.0,
+    flame: 0x9dffc8,
+    sound: "ion",
+    space: true,
+    liveries: [LIVERIES.nightfall, LIVERIES.rogue, LIVERIES.jade, LIVERIES.sunrise, LIVERIES.royal],
+  },
+  nomad: {
+    kind: "nomad",
+    guns: [[2.6, 0.1, 3.4], [-2.6, 0.1, 3.4]],
+    bolt: 0x4dff6a,
+    name: "Nomad",
+    rarity: "Rare",
+    blurb: "a heavy twin-hull fighter with four engines",
+    weight: 4,
+    spec: { cruise: 50, burner: 112, stall: 14, rotate: 22, pitch: 1.3, roll: 1.9, top: 140, accel: 16 },
+    nozzles: [[2.6, 0.1, -4.65], [-2.6, 0.1, -4.65], [0.7, 0.25, -4.25], [-0.7, 0.25, -4.25]],
+    tail: 5.0,
+    flame: 0xffc27a,
+    sound: "ion",
+    space: true,
+    liveries: [LIVERIES.desert, LIVERIES.rogue, LIVERIES.cobalt, LIVERIES.royal],
+  },
   starwing: {
     kind: "starwing",
+    guns: [[2.3, -0.6, 1.6], [-2.3, -0.6, 1.6]],
+    bolt: 0xff3a3a,
     name: "Starwing",
     rarity: "Rare",
     blurb: "a ring-wing star fighter that turns on a dime",
     weight: 7,
+    space: true,
+    liveries: [LIVERIES.sunrise, LIVERIES.crimson, LIVERIES.cobalt, LIVERIES.jade, LIVERIES.nightfall],
     spec: { cruise: 62, burner: 150, stall: 12, rotate: 18, pitch: 2.2, roll: 3.4, top: 175, accel: 22 },
     nozzles: [[1.3, -0.6, -4.65], [-1.3, -0.6, -4.65]],
     tail: 4.8,
@@ -84,6 +170,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   golden: {
     kind: "golden",
+    guns: [[1.1, -0.45, 4.5], [-1.1, -0.45, 4.5]],
+    bolt: 0xffd23a,
     name: "Golden Angel",
     rarity: "Legendary",
     blurb: "the all-gold Vibe Angel, with a bigger burner",
@@ -114,6 +202,8 @@ export function rollKind(u: number): JetKind {
 
 export interface Spot {
   kind: JetKind;
+  /** Which of the type's liveries (star fighters only). */
+  paint?: number;
   /** Epoch ms when the spot has a jet again; 0 means it has one now. */
   readyAt: number;
 }
@@ -126,11 +216,34 @@ export interface Spot {
 export function freshLine(n: number, rand: () => number): Spot[] {
   const out: Spot[] = [];
   for (let i = 0; i < n; i++) {
-    let kind: JetKind = i === 0 ? "angel" : rollKind(rand());
+    let kind: JetKind = i === 0 ? "angel" : i === 1 ? rollSpace(rand()) : rollKind(rand());
     if (kind === "golden" && out.some((s) => s.kind === "golden")) kind = "angel";
-    out.push({ kind, readyAt: 0 });
+    out.push({ kind, paint: rollPaint(kind, rand()), readyAt: 0 });
   }
   return out;
+}
+
+/** A star fighter, weighted among themselves: every fresh deck shows at least one. */
+export function rollSpace(u: number): JetKind {
+  const space = KINDS.filter((k) => JET_TYPES[k].space);
+  const total = space.reduce((s, k) => s + JET_TYPES[k].weight, 0);
+  let t = u * total;
+  for (const k of space) {
+    t -= JET_TYPES[k].weight;
+    if (t < 0) return k;
+  }
+  return space[0];
+}
+
+export function rollPaint(kind: JetKind, u: number): number {
+  const n = JET_TYPES[kind].liveries?.length ?? 0;
+  return n ? Math.min(n - 1, Math.floor(u * n)) : 0;
+}
+
+/** The livery a spot's plane wears, if its type has liveries. */
+export function liveryOf(s: Spot): Livery | null {
+  const ls = JET_TYPES[s.kind].liveries;
+  return ls ? ls[(s.paint ?? 0) % ls.length] : null;
 }
 
 /** Fill any spot whose wait is over with a freshly rolled jet. Returns the spots that changed. */
@@ -140,14 +253,14 @@ export function refill(line: Spot[], now: number, rand: () => number): number[] 
     if (s.readyAt && now >= s.readyAt) {
       let kind = rollKind(rand());
       if (kind === "golden" && line.some((o, j) => j !== i && !o.readyAt && o.kind === "golden")) kind = "angel";
-      line[i] = { kind, readyAt: 0 };
+      line[i] = { kind, paint: rollPaint(kind, rand()), readyAt: 0 };
       changed.push(i);
     }
   });
   return changed;
 }
 
-const KEY = "city.jets.line.v1";
+const KEY = "city.jets.line.v2";
 
 export function loadLine(n: number, rand: () => number): Spot[] {
   try {

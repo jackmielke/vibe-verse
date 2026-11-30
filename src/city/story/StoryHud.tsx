@@ -23,9 +23,27 @@ const EMPTY: StoryUi = {
   banner: null,
 };
 
-export function StoryHud({ system, compact }: { system: MutableRefObject<Story | null>; compact?: boolean }) {
+export function StoryHud({
+  system,
+  compact,
+  open: openProp,
+  onOpenChange,
+}: {
+  system: MutableRefObject<Story | null>;
+  compact?: boolean;
+  /** Controlled by the page when its toolbar owns the 📖 Story button; the floating button is then not drawn. */
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+}) {
   const [ui, setUi] = useState<StoryUi>(EMPTY);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openLocal;
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) => {
+    const next = typeof v === "function" ? v(open) : v;
+    if (controlled) onOpenChange?.(next);
+    else setOpenLocal(next);
+  };
   const last = useRef("");
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -46,7 +64,7 @@ export function StoryHud({ system, compact }: { system: MutableRefObject<Story |
 
   return createPortal(
     <>
-      {!inCut && (
+      {!inCut && !controlled && (
         <button
           onClick={() => setOpen((o) => !o)}
           className={`fixed z-30 rounded-full border border-sky-300/40 bg-black/60 px-3 py-1.5 text-xs font-semibold text-sky-100 shadow-lg backdrop-blur hover:bg-black/75 ${
@@ -113,7 +131,7 @@ export function StoryHud({ system, compact }: { system: MutableRefObject<Story |
             )}
             <button
               onClick={() => {
-                if (window.confirm("Start Chapter 1 over from the beginning?")) system.current?.reset();
+                if (window.confirm(`Start ${menu.chapter} over from the beginning?`)) system.current?.reset();
               }}
               className="rounded-full px-3 py-1.5 text-xs text-white/50 hover:text-white"
             >

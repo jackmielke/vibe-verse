@@ -829,6 +829,10 @@ export default function City() {
   // ⋯ button so the 3D view isn't buried under HUD pills. md+ shows it
   // inline like before.
   const [hudMenuOpen, setHudMenuOpen] = useState(false);
+  // Quests and Story live in the toolbar; their panels are still drawn by
+  // QuestHud and StoryHud, which take these as controlled props.
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   /**
    * Desktop keeps the everyday buttons in one row (sound, sky, God mode,
    * emote, character, island, chat) and folds the rest behind "More". Phones
@@ -1312,6 +1316,7 @@ export default function City() {
   const jetsRef = useRef<AngelJets | null>(null);
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
   const jetBrakeRef = useRef(false);
+  const jetFireRef = useRef(false);
   const jetActRef = useRef<(() => boolean) | null>(null);
   const jetTenderRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
@@ -2142,6 +2147,7 @@ export default function City() {
       scene,
       ground: (x, z, y) => Math.max(beachHeightAt(x, z) ?? 0, supportHeightAt(x, z, y + 0.5)),
       lowDetail: smallScreen,
+      muted: () => mutedRef.current,
     });
     folkRef.current = folk;
     landmarksRef.current = landmarks;
@@ -9271,6 +9277,7 @@ export default function City() {
               roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
               burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
               brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
+              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current,
             },
           });
           if (jlock) {
@@ -9282,20 +9289,22 @@ export default function City() {
           for (const ev of angelJets.events()) {
             if (ev.type === "board") {
               const t = JET_TYPES[ev.kind];
-              toast(`✈️ ${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
+              toast(`✈️ ${ev.livery ? ev.livery + " " : ""}${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner, hold Blasters to fire." : "W climbs, S dives, A and D bank. Shift for the burner, R or F fires the blasters, Space for smoke, E to get out.") });
+            } else if (ev.type === "drone") {
+              soundsRef.current?.chime(6);
+              toast(`🎯 Drone down! (${ev.count})`, { description: "A target drone over the bay. It comes back in twenty seconds." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
               toast(onShip ? "🛬 Trapped on the Daybreak!" : "🛬 Touchdown", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
             } else if (ev.type === "crash") {
-              crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
-              crashFx.kick(0.7);
-              soundsRef.current?.thud?.(1);
-              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.` });
+              crashFx.kick(ev.style === "boing" ? 0.3 : 0.7);
+              const gone = `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.`;
+              toast(ev.style === "splash" ? "🌊 SPLOOSH! Into the bay!" : ev.style === "boing" ? "🤕 BOING! Boinked it." : "💥 KABOOM!", { description: gone });
             } else if (ev.type === "show" && ev.on) {
               toast("✈️ The Vibe Angels are launching!", { description: "The Diamond is taking off from the carrier south of the city. Look up." });
             } else if (ev.type === "exit" && ev.airborne) {
-              toast("🪂 Ejected!", { description: "Chute's open. The jet is lost, and its spot on the carrier stays empty for a few minutes." });
+              toast("🪂 Ejected!", { description: "Chute's open. Watch your empty jet go out with a bang. Its spot on the carrier stays empty for a few minutes." });
             } else if (ev.type === "restock" && player.position.z > 500) {
               const t = JET_TYPES[ev.kind];
               toast(`🛠️ A ${t.name} is up on the flight line`, { description: `${t.rarity}. The ground crew just brought it up from the hangar.` });
@@ -9510,7 +9519,7 @@ export default function City() {
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,
             heist: heistChase.isActive() ? heistChase.pos() : null,
-            firing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
+            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
             throwing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyX") || touchThrowRef.current),
             grounded: onGround && knockdown <= 0 && !activeMountRef.current,
             riding: ridingBad,
@@ -9543,7 +9552,7 @@ export default function City() {
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
-              prev.nearJet?.name === ju.nearJet?.name && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
+              prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
                 ? prev
                 : ju,
             );
@@ -11643,6 +11652,34 @@ export default function City() {
             </button>
             <button
               onClick={(e) => {
+                setQuestsOpen((o) => !o);
+                setStoryOpen(false);
+                setHudMenuOpen(false);
+                if (document.pointerLockElement) document.exitPointerLock();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${questsOpen ? "ring-1 ring-amber-300" : ""}`}
+              title="Side quests: pets, fishing, races, Sky Sprint"
+              data-testid="quests-button"
+            >
+              📜 Quests
+            </button>
+            <button
+              onClick={(e) => {
+                setStoryOpen((o) => !o);
+                setQuestsOpen(false);
+                setHudMenuOpen(false);
+                if (document.pointerLockElement) document.exitPointerLock();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${storyOpen ? "ring-1 ring-sky-300" : ""}`}
+              title="Story Mode"
+              data-testid="story-button"
+            >
+              📖 Story
+            </button>
+            <button
+              onClick={(e) => {
                 const next = nextCamMode(camMode);
                 setCamMode(next);
                 saveCamMode(next);
@@ -11835,7 +11872,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
             >
-              🎭 {charName.replace(/_/g, " ")}
+              🎭 {charName === "Wizard" ? "You: Wizard" : charName.replace(/_/g, " ")}
             </button>
             <button
               onClick={(e) => {
@@ -12419,6 +12456,7 @@ export default function City() {
         onSmoke={() => jetsRef.current?.toggleSmoke()}
         onExit={() => jetsRef.current?.act(new THREE.Vector3())}
         onBrake={(on) => { jetBrakeRef.current = on; }}
+        onFire={(on) => { jetFireRef.current = on; }}
       />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}
@@ -13253,10 +13291,12 @@ export default function City() {
             </div>
           )}
           <LandmarkHud system={landmarksRef} compact={isTouch} />
-          <StoryHud system={storyRef} compact={isTouch} />
+          <StoryHud system={storyRef} compact={isTouch} open={storyOpen} onOpenChange={setStoryOpen} />
           <QuestHud
             system={questsRef}
             compact={isTouch}
+            open={questsOpen}
+            onOpenChange={setQuestsOpen}
             onWarp={(at) => questWarpRef.current?.(at)}
             onWearHat={(id) => questHatRef.current?.(id)}
           />
@@ -13490,7 +13530,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
             >
-              ✈️ Fly the {jetUi.nearJet?.name ?? "jet"}
+              ✈️ Fly the {jetUi.nearJet?.livery ? `${jetUi.nearJet.livery} ` : ""}{jetUi.nearJet?.name ?? "jet"}
               {jetUi.nearJet && jetUi.nearJet.rarity !== "Common" ? ` (${jetUi.nearJet.rarity})` : ""}
               {isTouch ? "" : " (E)"}
             </button>

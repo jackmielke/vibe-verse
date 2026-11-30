@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
 import { FOLK, type FolkDef } from "./cast";
+import { buildDroid, buildSage, type FolkBody } from "./bodies";
 
 export interface Folk {
   group: THREE.Group;
@@ -94,7 +95,7 @@ function nameTexture(name: string, role: string): THREE.CanvasTexture {
 
 interface Person {
   def: FolkDef;
-  avatar: Avatar;
+  avatar: Avatar | FolkBody;
   tag: THREE.Sprite;
   bubble: THREE.Sprite | null;
   bubbleT: number;
@@ -105,7 +106,8 @@ interface Person {
   emoted: boolean;
 }
 
-export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: number, y: number) => number; lowDetail?: boolean }): Folk {
+export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: number, y: number) => number; lowDetail?: boolean; muted?: () => boolean }): Folk {
+  const muted = opts.muted ?? (() => false);
   const group = new THREE.Group();
   group.name = "folk";
   opts.scene.add(group);
@@ -114,7 +116,8 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
   const P = new THREE.Vector3();
 
   const people: Person[] = FOLK.map((def, i) => {
-    const avatar = createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
+    const avatar =
+      def.body === "sage" ? buildSage() : def.body === "droid" ? buildDroid(muted) : createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
     // Start somewhere along the route, so they are not all at step zero.
     const step = i % def.routine.length;
     const [x, z] = def.routine[step].to;
@@ -123,7 +126,7 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
     const tagMat = new THREE.SpriteMaterial({ map: nameTexture(def.name, def.role), transparent: true, depthWrite: false });
     const tag = new THREE.Sprite(tagMat);
     tag.scale.set(1.9, 0.475, 1);
-    tag.position.y = 2.25;
+    tag.position.y = def.tagY ?? 2.25;
     avatar.group.add(tag);
     return { def, avatar, tag, bubble: null, bubbleT: 0, step, wait: 2 + i, yaw: 0, speed: 0, emoted: false };
   });
@@ -151,7 +154,8 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
       s.renderOrder = 12;
       const h = 3.4 / aspect;
       s.scale.set(3.4, h, 1);
-      s.position.y = 2.6 + h / 2;
+      s.position.y = (p.def.tagY ?? 2.25) + 0.35 + h / 2;
+      (p.avatar as FolkBody).chirp?.();
       p.avatar.group.add(s);
       p.bubble = s;
       p.bubbleT = Math.min(14, 4 + text.length / 14);
@@ -214,7 +218,7 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
         g.position.y = opts.ground(g.position.x, g.position.z, p.def.y);
         g.rotation.y = p.yaw;
         p.speed += (moving - p.speed) * Math.min(1, dt * 8);
-        if (!far) p.avatar.update(dt, p.speed, false);
+        if (!far) (p.avatar as FolkBody).update(dt, p.speed, false, Math.sqrt(d2));
         if (p.bubble) {
           p.bubbleT -= dt;
           if (p.bubbleT <= 0) clearBubble(p);

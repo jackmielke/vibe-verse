@@ -12,12 +12,14 @@ export function JetHud({
   onSmoke,
   onExit,
   onBrake,
+  onFire,
 }: {
   ui: JetUi | null;
   touch: boolean;
   onSmoke: () => void;
   onExit: () => void;
   onBrake: (on: boolean) => void;
+  onFire?: (on: boolean) => void;
 }) {
   if (!ui || !ui.flying) return null;
   const btn =
@@ -38,6 +40,14 @@ export function JetHud({
               onPointerLeave={() => onBrake(false)}
             >
               🛑 Brake
+            </button>
+            <button
+              className={`${btn} border-rose-400/80`}
+              onPointerDown={(e) => { onFire?.(true); e.currentTarget.setPointerCapture?.(e.pointerId); }}
+              onPointerUp={() => onFire?.(false)}
+              onPointerCancel={() => onFire?.(false)}
+            >
+              🔴 Blasters
             </button>
             <button className={`${btn} border-red-400/70`} onClick={(e) => { onExit(); e.currentTarget.blur(); }}>
               {ui.rolling ? "🚶 Get out" : "🪂 Eject"}

@@ -33,6 +33,10 @@ export interface FolkDef {
   /** Lines when the AI is unreachable, picked in order then at random. */
   lines: string[];
   routine: FolkStep[];
+  /** Built in code instead of a roster body (see `bodies.ts`). */
+  body?: "sage" | "droid";
+  /** Height of the name tag; roster bodies are about 1.8 m tall. */
+  tagY?: number;
 }
 
 const S = 0.15; // sidewalk and plaza top
@@ -225,6 +229,54 @@ export const FOLK: FolkDef[] = [
     routine: [
       { to: [-188, -18], wait: 30, emote: "🔭" },
       { to: [-192, -8], wait: 20, emote: "✨" },
+    ],
+  },
+  // On the carrier VVS Daybreak, forward of the island, clear of the take-off
+  // lane (x 207) and the parked jets (x 217 at z 622 and 706). Deck top 16.
+  {
+    id: "moss",
+    name: "Master Moss",
+    char: "",
+    body: "sage",
+    tagY: 1.35,
+    role: "Tiny old sage of the star fighters",
+    y: 16,
+    speed: 0.45,
+    lines: [
+      "Hmm. Fly a star fighter, you wish? Feel the Vibe first, you must.",
+      "Small I am, yes. Small, the Trident is too. Judge by size, do not.",
+      "Crashed one, have you? Four minutes, the crew needs. Patience, young pilot.",
+      "Blue sky, calm sea. A good day for barrel rolls, this is.",
+      "Bloop, my droid, talks too much. In beeps, yes, but too much.",
+    ],
+    routine: [
+      { to: [219.5, 644], wait: 40, emote: "🍵" },
+      { to: [221.5, 648], wait: 10 },
+      { to: [219.5, 644], wait: 35, emote: "✨" },
+      { to: [216.5, 646], wait: 12, emote: "🌀" },
+    ],
+  },
+  {
+    id: "bloop",
+    name: "Bloop",
+    char: "",
+    body: "droid",
+    tagY: 1.4,
+    role: "BL-00P, Master Moss's droid",
+    y: 16,
+    speed: 0.9,
+    lines: [
+      "Bweep boo-dip! (Bloop says hello. Bloop says the Spearhead is the fast one.)",
+      "Dwoo-woo-weep? (Bloop asks if you have seen the gold one. It is very rare.)",
+      "Brrt. Bip bip. (Bloop has polished every ring on this deck. Twice.)",
+      "Whee-oo! (Bloop likes the lasers. Bloop is not allowed to use the lasers.)",
+    ],
+    routine: [
+      { to: [217.5, 641], wait: 6, emote: "🔧" },
+      { to: [223, 642], wait: 3 },
+      { to: [223, 651], wait: 5, emote: "📡" },
+      { to: [213, 651], wait: 4 },
+      { to: [213, 641], wait: 3, emote: "🛸" },
     ],
   },
 ];
