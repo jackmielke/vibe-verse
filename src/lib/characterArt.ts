@@ -94,6 +94,27 @@ import webslingerArt from "@/assets/characters/webslinger.png";
 import nightcapeArt from "@/assets/characters/nightcape.png";
 import whiskersArt from "@/assets/characters/whiskers.png";
 import emberwingArt from "@/assets/characters/emberwing.png";
+/* The Nov 30 batch, Master Moss and Bloop among them. */
+import masterMossArt from "@/assets/characters/master-moss.png";
+import bloopArt from "@/assets/characters/bloop.png";
+import nimbusArt from "@/assets/characters/nimbus.png";
+import peppermintArt from "@/assets/characters/peppermint.png";
+import coralArt from "@/assets/characters/coral.png";
+import wispArt from "@/assets/characters/wisp.png";
+import gourdArt from "@/assets/characters/gourd.png";
+import lilyArt from "@/assets/characters/lily.png";
+import rustyArt from "@/assets/characters/rusty.png";
+import honeyArt from "@/assets/characters/honey.png";
+import rookArt from "@/assets/characters/rook.png";
+import discoArt from "@/assets/characters/disco.png";
+import cosmoArt from "@/assets/characters/cosmo.png";
+import fuzzArt from "@/assets/characters/fuzz.png";
+import scarabArt from "@/assets/characters/scarab.png";
+import hootArt from "@/assets/characters/hoot.png";
+import kindleArt from "@/assets/characters/kindle.png";
+import moxieArt from "@/assets/characters/moxie.png";
+import avalancheArt from "@/assets/characters/avalanche.png";
+import dottyArt from "@/assets/characters/dotty.png";
 /* The GLB half of the roster, photographed by the same script through
    `loadCharacterRig` — see `src/dev/characterShot.ts`. */
 import glb_BlueSoldier_Female from "@/assets/characters/BlueSoldier_Female.png";
@@ -156,6 +177,26 @@ import glb_alien from "@/assets/characters/alien.png";
 import glb_vibey from "@/assets/characters/vibey.png";
 
 export const CHARACTER_ART: Record<string, string> = {
+  "master-moss": masterMossArt,
+  bloop: bloopArt,
+  nimbus: nimbusArt,
+  peppermint: peppermintArt,
+  coral: coralArt,
+  wisp: wispArt,
+  gourd: gourdArt,
+  lily: lilyArt,
+  rusty: rustyArt,
+  honey: honeyArt,
+  rook: rookArt,
+  disco: discoArt,
+  cosmo: cosmoArt,
+  fuzz: fuzzArt,
+  scarab: scarabArt,
+  hoot: hootArt,
+  kindle: kindleArt,
+  moxie: moxieArt,
+  avalanche: avalancheArt,
+  dotty: dottyArt,
   aurora: auroraArt,
   bumble: bumbleArt,
   chrome: chromeArt,

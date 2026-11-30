@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-twenty-new-characters",
+    date: "2026-11-30",
+    emoji: "🎭",
+    title: "Twenty new characters to play as",
+    body: "Pick your vibe has twenty new faces, all free: Master Moss and Bloop off the carrier, plus Nimbus the storm cloud, Peppermint, Coral, Wisp, Gourd, Lily the frog, Rusty the fox, Honey the bear, Rook, Disco, Cosmo the astronaut, Fuzz, Scarab, Hoot, Kindle the baby dragon, Moxie, Avalanche and Dotty. They sit right at the front of the character grid.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-30-vibe-life-ep1",
     date: "2026-11-30",
     emoji: "🎬",

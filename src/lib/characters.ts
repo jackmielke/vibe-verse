@@ -95,6 +95,109 @@ export const CHARACTERS: CharSpec[] = [
     blurb: "A cap, a soft round body, and legs much too short for either.",
     accent: "#ffd9c2",
   },
+  /* The Nov 30 batch: twenty more, all built from the rig and all free. They
+     sit up here, straight after the default, so the picker shows them before
+     the long tail. Master Moss and Bloop came off the carrier in Vibe City. */
+  {
+    id: "master-moss", url: "", label: "Master Moss", emoji: "🌿",
+    blurb: "Knee high, very old, ears out to here. Came down off the carrier to see the city for himself.",
+    accent: "#d9ff8a",
+  },
+  {
+    id: "bloop", url: "", label: "Bloop", emoji: "🔶",
+    blurb: "BL-00P, Master Moss's droid. Beeps a lot. Not allowed to use the lasers.",
+    accent: "#ff9a3c",
+  },
+  {
+    id: "nimbus", url: "", label: "Nimbus", emoji: "☁️",
+    blurb: "A storm cloud with a spark in its chest. Floats, and never quite lands.",
+    accent: "#7cc4ff",
+  },
+  {
+    id: "peppermint", url: "", label: "Peppermint", emoji: "🍬",
+    blurb: "A striped ball that rolls at real speed, with a head that stays upright on top.",
+    accent: "#ff4a57",
+  },
+  {
+    id: "coral", url: "", label: "Coral", emoji: "🪸",
+    blurb: "Pink, spotted and sideways. Pinch's cousin from the warm end of the reef.",
+    accent: "#fff27a",
+  },
+  {
+    id: "wisp", url: "", label: "Wisp", emoji: "👻",
+    blurb: "A pale drift with a glowing hem. Does not walk, and is not sorry.",
+    accent: "#9fe8ff",
+  },
+  {
+    id: "gourd", url: "", label: "Gourd", emoji: "🎃",
+    blurb: "A pumpkin on stubby legs. Rocks along like it just won a ribbon.",
+    accent: "#ffd84a",
+  },
+  {
+    id: "lily", url: "", label: "Lily", emoji: "🐸",
+    blurb: "A frog who hops everywhere and has opinions about the pond.",
+    accent: "#ffe46b",
+  },
+  {
+    id: "rusty", url: "", label: "Rusty", emoji: "🦊",
+    blurb: "A fox at a proper trot, white chest, brush of a tail.",
+    accent: "#ffd27a",
+  },
+  {
+    id: "honey", url: "", label: "Honey", emoji: "🧸",
+    blurb: "A small bear on short legs. Rocks along, mostly looking for snacks.",
+    accent: "#ffd23a",
+  },
+  {
+    id: "rook", url: "", label: "Rook", emoji: "♜",
+    blurb: "A chess piece that left the board. Mirror plate, bucket helm, red cape.",
+    accent: "#ff5a5a",
+  },
+  {
+    id: "disco", url: "", label: "Disco", emoji: "🪩",
+    blurb: "Mirror plating, light bands and a glowing scarf. Brought its own dance floor.",
+    accent: "#ff4fd8",
+  },
+  {
+    id: "cosmo", url: "", label: "Cosmo", emoji: "🧑‍🚀",
+    blurb: "A small astronaut in a big helmet, jetpack on, nowhere near home.",
+    accent: "#ffb23a",
+  },
+  {
+    id: "fuzz", url: "", label: "Fuzz", emoji: "🕷️",
+    blurb: "Eight hairy legs and no hurry at all. Friendlier than it looks.",
+    accent: "#ffb84d",
+  },
+  {
+    id: "scarab", url: "", label: "Scarab", emoji: "🪲",
+    blurb: "A beetle in green chrome, scuttling broadside.",
+    accent: "#ffd84a",
+  },
+  {
+    id: "hoot", url: "", label: "Hoot", emoji: "🦉",
+    blurb: "Small, speckled, all eyes and a beak. Up all night.",
+    accent: "#ffc93a",
+  },
+  {
+    id: "kindle", url: "", label: "Kindle", emoji: "🐲",
+    blurb: "A hatchling dragon. Too small for the wings, too proud to notice.",
+    accent: "#ffe15a",
+  },
+  {
+    id: "moxie", url: "", label: "Moxie", emoji: "⚡",
+    blurb: "A fin of a crest, neon piping and a hot pink scarf. Loud on purpose.",
+    accent: "#3dffb0",
+  },
+  {
+    id: "avalanche", url: "", label: "Avalanche", emoji: "🏔️",
+    blurb: "Snow-white fur, horns and tusks, built like a doorway.",
+    accent: "#6fd8ff",
+  },
+  {
+    id: "dotty", url: "", label: "Dotty", emoji: "🐞",
+    blurb: "A ladybird on stubby legs, antennae bobbing a beat behind.",
+    accent: "#fff27a",
+  },
   // Flux has no `url` because it has no model file — it is assembled
   // from primitives and animated entirely in code. Anything that renders
   // a character should go through loadCharacterRig(), which handles the

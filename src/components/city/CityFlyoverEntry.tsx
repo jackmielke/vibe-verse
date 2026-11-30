@@ -243,7 +243,11 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
             Browse characters
           </div>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-            {featured.slice(0, 32).map((c) => portrait(c, "h-28 w-full backdrop-blur-sm"))}
+            {/* Everybody with a portrait, not the first 32: the cap is why new
+                characters never showed up here. Only the first rows keep the
+                blur, since a backdrop filter per tile over a live WebGL frame
+                is not free and the rest are below the fold anyway. */}
+            {featured.map((c, i) => portrait(c, i < 32 ? "h-28 w-full backdrop-blur-sm" : "h-28 w-full"))}
           </div>
         </div>
       </div>
@@ -263,7 +267,7 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
             {nameRow}
             {pickerRow}
             <div className="-mx-1 grid max-h-[30vh] grid-cols-4 gap-2 overflow-y-auto px-1 py-1 lg:max-h-none lg:flex-1">
-              {featured.slice(0, 40).map((c) => portrait(c, "h-20 w-full"))}
+              {featured.map((c) => portrait(c, "h-20 w-full"))}
             </div>
             {cta()}
           </aside>
@@ -312,7 +316,7 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
             </div>
           </div>
           <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
-            {featured.slice(0, 40).map((c) => portrait(c, "h-20 w-16 lg:h-24 lg:w-20"))}
+            {featured.map((c) => portrait(c, "h-20 w-16 lg:h-24 lg:w-20"))}
           </div>
           <div className="flex w-full flex-col gap-2 lg:w-80">
             {nameRow}

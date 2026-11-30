@@ -715,6 +715,141 @@ export const PILOT_DESIGNS: Record<string, PilotDesign> = {
     crown: "fins", trail: "tail", face: "muzzle", eyeScale: 2.3, roundEyes: true,
     core: true, helmet: true, suit: true, chunk: 1.02,
   },
+
+  // ---- The Nov 30 batch ------------------------------------------------
+  //
+  // Twenty more, every one of them a table entry over parts that already
+  // exist, so none of them adds a line of rig code. Two came off the carrier
+  // in Vibe City, where they had only ever been folk you could talk to.
+
+  // Knee high, moss green, ears swept out sideways, wrapped in a patched robe.
+  // `suit` puts the robe on the torso so the green reads as the creature.
+  "master-moss": {
+    shell: 0x7fae5a, plate: 0x8a6f4e, accent: "#d9ff8a", cloth: 0x6e563a,
+    crown: "bat-ears", trail: "cape", face: "dots", eyeScale: 1.6,
+    roundEyes: true, suit: true, chunk: 0.72,
+  },
+  // BL-00P: a white barrel with orange bands under a silver dome.
+  bloop: {
+    shell: 0xf3f4f6, plate: 0xc9cfd8, accent: "#ff9a3c", cloth: 0xff8a2a,
+    crown: "none", trail: "none", face: "visor", eyeScale: 1,
+    plan: "astromech", dome: true, chrome: false, pattern: "stripes",
+    patternColor: 0xff8a2a, chunk: 0.9,
+  },
+  // A storm cloud with a spark in its chest.
+  nimbus: {
+    shell: 0x6f7f99, plate: 0x8e9cb4, accent: "#ffe14a", cloth: 0x6f7f99,
+    crown: "none", trail: "none", face: "dots", eyeScale: 1.3,
+    plan: "hover", soft: true, core: true, glowRings: true, chunk: 1.02,
+  },
+  // A rolling candy. The stripes are drawn, the swirl is the ball.
+  peppermint: {
+    shell: 0xfbfbfb, plate: 0xe02f3c, accent: "#ff4a57", cloth: 0xe02f3c,
+    crown: "none", trail: "none", face: "visor", eyeScale: 1,
+    plan: "rollerball", dome: true, pattern: "stripes", patternColor: 0xe02f3c,
+    visorGlow: 0.08,
+  },
+  // Pink, spotted, sideways. Pinch's cousin from the warm end of the reef.
+  coral: {
+    shell: 0xff7a9c, plate: 0xffd0dc, accent: "#fff27a", cloth: 0xff7a9c,
+    crown: "eyestalks", trail: "none", face: "dots", eyeScale: 0.72,
+    plan: "crab", claws: true, pattern: "spots", patternColor: 0xd94a72,
+    chunk: 0.94, visorGlow: 0.1,
+  },
+  // A pale drift with a glowing hem. It does not walk and it is not sorry.
+  wisp: {
+    shell: 0xb7a3ff, plate: 0xd9ccff, accent: "#9fe8ff", cloth: 0x9fe8ff,
+    crown: "ring", trail: "cape", face: "dots", eyeScale: 1.4,
+    plan: "hover", soft: true, clothGlow: 0.55, chunk: 0.94,
+  },
+  // A pumpkin with legs. The stem is the cap.
+  gourd: {
+    shell: 0xf08a24, plate: 0x4f8a3a, accent: "#ffd84a", cloth: 0x4f8a3a,
+    crown: "antennae", trail: "none", face: "dots", eyeScale: 1.3,
+    plan: "waddle", pattern: "stripes", patternColor: 0xc8661a, chunk: 1.08,
+  },
+  // A frog. Hops, and has opinions about the pond.
+  lily: {
+    shell: 0x56b04a, plate: 0xd8f2a8, accent: "#ffe46b", cloth: 0x56b04a,
+    crown: "none", trail: "none", face: "lenses", eyeScale: 2.3,
+    plan: "hopper", belly: true, pattern: "spots", patternColor: 0x2f7a2c,
+    chunk: 0.9,
+  },
+  // A fox at a proper trot, white-chested, with a brush of a tail.
+  rusty: {
+    shell: 0xe0642a, plate: 0xfff1e2, accent: "#ffd27a", cloth: 0xe0642a,
+    crown: "cat-ears", trail: "tail", face: "muzzle", eyeScale: 1.7,
+    roundEyes: true, plan: "quad", fur: true, chunk: 0.96,
+  },
+  // A small bear on short legs. Rocks along, mostly looking for snacks.
+  honey: {
+    shell: 0xb9814a, plate: 0xf2d6a8, accent: "#ffd23a", cloth: 0xb9814a,
+    crown: "cat-ears", trail: "none", face: "muzzle", eyeScale: 1.6,
+    roundEyes: true, plan: "waddle", belly: true, fur: true, chunk: 1.04,
+  },
+  // A chess piece that left the board: mirror plate, a bucket helm, a cape.
+  rook: {
+    shell: 0x9aa4b4, plate: 0xe9edf3, accent: "#ff5a5a", cloth: 0x7a1f2a,
+    crown: "none", trail: "cape", face: "visor", eyeScale: 1,
+    chrome: true, bucket: true, pauldrons: true, chunk: 1.06,
+  },
+  // Mirror plating and light bands. Brought its own dance floor.
+  disco: {
+    shell: 0xc9ccd6, plate: 0xf4f6fb, accent: "#ff4fd8", cloth: 0xff4fd8,
+    crown: "ring", trail: "scarf", face: "visor", eyeScale: 1,
+    chrome: true, glowRings: true, piping: true, clothGlow: 0.6,
+  },
+  // A small astronaut in a big helmet, jetpack on, nowhere near home.
+  cosmo: {
+    shell: 0xf2f4f8, plate: 0xd9dee8, accent: "#ffb23a", cloth: 0x3a5fa8,
+    crown: "none", trail: "none", face: "dots", eyeScale: 1.4,
+    roundEyes: true, helmet: true, suit: true, jetpack: true, core: true,
+    chunk: 0.9,
+  },
+  // Eight hairy legs and no hurry at all. Friendlier than it looks.
+  fuzz: {
+    shell: 0x6b4a32, plate: 0xa37a55, accent: "#ffb84d", cloth: 0x6b4a32,
+    crown: "none", trail: "none", face: "dots", eyeScale: 0.8,
+    plan: "arachnid", fur: true, chunk: 0.96, visorGlow: 0.3,
+  },
+  // A beetle in green chrome, scuttling broadside.
+  scarab: {
+    shell: 0x1f7a5a, plate: 0x3fd6a0, accent: "#ffd84a", cloth: 0x1f7a5a,
+    crown: "antennae", trail: "none", face: "dots", eyeScale: 0.7,
+    plan: "crab", chrome: true, chunk: 1.0, visorGlow: 0.1,
+  },
+  // Small, speckled, all eyes and a beak. Up all night.
+  hoot: {
+    shell: 0x8a6a48, plate: 0xe8d6b8, accent: "#ffc93a", cloth: 0x8a6a48,
+    crown: "cat-ears", trail: "none", face: "lenses", eyeScale: 2.4,
+    beak: true, belly: true, wings: true, pattern: "speckle",
+    patternColor: 0x5e4630, chunk: 0.86,
+  },
+  // A hatchling dragon: too small for the wings, too proud to notice.
+  kindle: {
+    shell: 0xd8402e, plate: 0xffc85a, accent: "#ffe15a", cloth: 0x9a2a20,
+    crown: "horns", trail: "tail", face: "muzzle", eyeScale: 1.9,
+    roundEyes: true, wings: true, heavyTail: true, belly: true,
+    pattern: "scales", patternColor: 0xa42a1e, chunk: 0.8,
+  },
+  // A fin of a crest, neon piping and a scarf. Loud on purpose.
+  moxie: {
+    shell: 0x2a2140, plate: 0x4a3a70, accent: "#3dffb0", cloth: 0xff3d9a,
+    crown: "fins", trail: "scarf", face: "visor", eyeScale: 1.05,
+    piping: true, clothGlow: 0.4,
+  },
+  // Snow-white fur, horns and tusks, built like a doorway.
+  avalanche: {
+    shell: 0xeef3f7, plate: 0xb8c6d2, accent: "#6fd8ff", cloth: 0xeef3f7,
+    crown: "horns", trail: "none", face: "muzzle", eyeScale: 1.1,
+    fur: true, tusks: true, chunk: 1.22,
+  },
+  // A ladybird on stubby legs, rocking along with its antennae bobbing.
+  dotty: {
+    shell: 0xe0262e, plate: 0x1a1a1f, accent: "#fff27a", cloth: 0x1a1a1f,
+    crown: "antennae", trail: "none", face: "dots", eyeScale: 1.3,
+    plan: "waddle", pattern: "spots", patternColor: 0x15151a, chunk: 0.94,
+  },
 };
 
 /** Critically-ish damped spring toward a target. Returns the new velocity. */
