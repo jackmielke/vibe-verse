@@ -17,14 +17,26 @@ export function QuestHud({
   compact,
   onWarp,
   onWearHat,
+  open: openProp,
+  onOpenChange,
 }: {
   system: MutableRefObject<Quests | null>;
   compact?: boolean;
   onWarp(at: [number, number, number]): void;
   onWearHat(id: string | null): void;
+  /** Controlled by the page when its toolbar owns the 📜 Quests button; the floating button is then not drawn. */
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
 }) {
   const [ui, setUi] = useState<QuestUi>(EMPTY);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : openLocal;
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) => {
+    const next = typeof v === "function" ? v(open) : v;
+    if (controlled) onOpenChange?.(next);
+    else setOpenLocal(next);
+  };
   const [, setTick] = useState(0);
   const last = useRef("");
   useEffect(() => {
@@ -54,8 +66,8 @@ export function QuestHud({
 
   return createPortal(
     <>
-      {/* The quests menu button. */}
-      <button
+      {/* The quests menu button, unless the page's toolbar has it. */}
+      {!controlled && <button
         onClick={() => setOpen((o) => !o)}
         className={`fixed z-30 rounded-full border border-amber-300/40 bg-black/60 px-3 py-1.5 text-xs font-semibold text-amber-100 shadow-lg backdrop-blur hover:bg-black/75 ${
           compact ? "left-2 top-[7.5rem]" : "left-3 top-[9.5rem]"
@@ -63,7 +75,7 @@ export function QuestHud({
         data-testid="quests-button"
       >
         📜 Quests
-      </button>
+      </button>}
 
       {open && log && (
         <div
