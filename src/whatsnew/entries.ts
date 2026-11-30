@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-cartoon-booms",
+    date: "2026-11-30",
+    emoji: "💥",
+    title: "Cartoon KABOOMs for the jets",
+    body: "Wreck a jet out over the bay and it goes up in a big comic-book KABOOM, with puffy cartoon clouds, confetti and a pop-art word. Crash into the water for a SPLOOSH. Bump into the city and it's just a silly BOING. Eject in mid-air and your empty jet flies on for a moment before it pops, while you float down on your chute. Target drones you shoot down go POW.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-30-blasters-sage-droid",
     date: "2026-11-30",
     emoji: "🔴",

@@ -9286,10 +9286,7 @@ export default function City() {
             if (ev.type === "board") {
               const t = JET_TYPES[ev.kind];
               toast(`✈️ ${ev.livery ? ev.livery + " " : ""}${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner, hold Blasters to fire." : "W climbs, S dives, A and D bank. Shift for the burner, R or F fires the blasters, Space for smoke, E to get out.") });
-            } else if (ev.type === "zap") {
-              crashFx.explode(ev.x, ev.y, ev.z, ev.wet ? 0.3 : 0.25, ev.color);
             } else if (ev.type === "drone") {
-              crashFx.explode(ev.x, ev.y, ev.z, 1.1, 0xd8262b);
               soundsRef.current?.chime(6);
               toast(`🎯 Drone down! (${ev.count})`, { description: "A target drone over the bay. It comes back in twenty seconds." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
@@ -9297,14 +9294,13 @@ export default function City() {
               const onShip = player.position.z > 500;
               toast(onShip ? "🛬 Trapped on the Daybreak!" : "🛬 Touchdown", { description: isTouch ? "Hold Brake to stop, then get out." : "Hold Q to brake, E to climb out." });
             } else if (ev.type === "crash") {
-              crashFx.explode(ev.x, ev.y, ev.z, 1.6, 0x1a3d9c);
-              crashFx.kick(0.7);
-              soundsRef.current?.thud?.(1);
-              toast(ev.wet ? "🌊 Into the bay!" : "💥 Bent a wing!", { description: `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.` });
+              crashFx.kick(ev.style === "boing" ? 0.3 : 0.7);
+              const gone = `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.`;
+              toast(ev.style === "splash" ? "🌊 SPLOOSH! Into the bay!" : ev.style === "boing" ? "🤕 BOING! Boinked it." : "💥 KABOOM!", { description: gone });
             } else if (ev.type === "show" && ev.on) {
               toast("✈️ The Vibe Angels are launching!", { description: "The Diamond is taking off from the carrier south of the city. Look up." });
             } else if (ev.type === "exit" && ev.airborne) {
-              toast("🪂 Ejected!", { description: "Chute's open. The jet is lost, and its spot on the carrier stays empty for a few minutes." });
+              toast("🪂 Ejected!", { description: "Chute's open. Watch your empty jet go out with a bang. Its spot on the carrier stays empty for a few minutes." });
             } else if (ev.type === "restock" && player.position.z > 500) {
               const t = JET_TYPES[ev.kind];
               toast(`🛠️ A ${t.name} is up on the flight line`, { description: `${t.rarity}. The ground crew just brought it up from the hangar.` });
