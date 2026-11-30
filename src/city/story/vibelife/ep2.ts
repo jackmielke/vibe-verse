@@ -285,7 +285,7 @@ export const EP2: Episode = {
   n: 2,
   title: "Everyone's a Builder",
   crawl: [
-    "One robot. One duck. One lamp on one dark beach.",
+    "One robot. One friend called Pip. One lamp on one dark beach.",
     "It was not much of a colony. It was not much of anything. But the light could be seen from very far away.",
     "And far out on the cold water, somebody had started taking notes.",
   ],

@@ -39,6 +39,8 @@ export interface Actor {
   track(x: number, y: number, z: number, moving: boolean): void;
   /** Resize (penguins only: a chick, a giant). Reset by `clear()`. */
   resize?(s: number): void;
+  /** Vibey only: how far off the ground it floats, 0 (sitting on the sand) to 1 (its usual hover). Reset by `clear()`. */
+  lift?: number;
 }
 
 interface Limbs {
@@ -293,6 +295,7 @@ export function createStage(): Stage {
     let tracked = 0;
     const a: Actor & { tick(t: number, dt: number): void } = {
       id,
+      lift: 1,
       root,
       head,
       get visible() {
@@ -378,10 +381,13 @@ export function createStage(): Stage {
           limbs.head.rotation.y = m === "talk" ? Math.sin(t * 2.3) * 0.15 : 0;
         }
         if (hover && limbs.head) {
-          limbs.head.position.y = 0.8 + Math.sin(t * 1.7) * 0.15 + (m === "cheer" ? Math.abs(Math.sin(t * 6)) * 0.5 : 0);
+          const k = Math.max(0, Math.min(1, a.lift ?? 1));
+          const bounce = m === "cheer" ? Math.abs(Math.sin(t * 6)) * (0.12 + 0.38 * k) : 0;
+          limbs.head.position.y = 0.8 * k + Math.sin(t * 1.7) * 0.15 * k + bounce;
           limbs.head.rotation.y = m === "talk" ? Math.sin(t * 3) * 0.25 : m === "cheer" ? t * 6 : Math.sin(t * 0.6) * 0.2;
         }
-        root.rotation.z = m === "flop" ? Math.min(Math.PI / 2, root.rotation.z + dt * 6) : 0;
+        // Fall over quickly; get back up over about half a second rather than snapping upright.
+        root.rotation.z = m === "flop" ? Math.min(Math.PI / 2, root.rotation.z + dt * 6) : Math.max(0, root.rotation.z - dt * 3);
         root.position.set(pos.x, pos.y + (m === "cheer" && !hover ? Math.abs(Math.sin(t * 8)) * 0.12 : 0), pos.z);
       },
     };
@@ -517,6 +523,7 @@ export function createStage(): Stage {
         a.visible = false;
         a.mood = "idle";
         a.root.rotation.z = 0;
+        a.lift = 1;
         const k = sizes.get(String(a.id));
         if (k !== undefined) a.resize?.(k);
       }

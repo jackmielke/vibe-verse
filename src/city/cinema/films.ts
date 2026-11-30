@@ -132,10 +132,10 @@ export const FILMS: Film[] = [
     key: "vibe-life-ep1-first-light",
     shelf: "feature",
     title: "Vibe Life, Episode 1: First Light",
-    blurb: "Before there was a city there was a beach, a small robot and a duck. Then somebody built a lamp.",
+    blurb: "Before there was a city there was a beach and one small robot switching on. Then it built a lamp, and the lamp lifted it off the sand.",
     src: "/films/vibe-life-ep1-first-light.mp4",
     poster: "/films/vibe-life-ep1-first-light.jpg",
-    runtime: 165.1,
+    runtime: 165.8,
   },
   {
     key: "vibe-life-ep2-everyones-a-builder",
@@ -144,7 +144,7 @@ export const FILMS: Film[] = [
     blurb: "Visitors come to the robot who makes things, a beach becomes a colony, and a notice goes up that nobody asked for.",
     src: "/films/vibe-life-ep2-everyones-a-builder.mp4",
     poster: "/films/vibe-life-ep2-everyones-a-builder.jpg",
-    runtime: 204.5,
+    runtime: 203.9,
   },
   {
     key: "vibe-life-ep3-the-big-chill",
@@ -162,7 +162,7 @@ export const FILMS: Film[] = [
     blurb: "Pug out-files the Penguin Legion, Big Steel finally flies, and in the cargo hold there is a box older than the city.",
     src: "/films/vibe-life-ep4-rocket-weather.mp4",
     poster: "/films/vibe-life-ep4-rocket-weather.jpg",
-    runtime: 187.4,
+    runtime: 186.8,
   },
   {
     key: "vibe-life-ep5-the-glow",
@@ -171,7 +171,7 @@ export const FILMS: Film[] = [
     blurb: "The Inspector has put the sky in a jar. The crew sneak into Penguin Point to steal it back.",
     src: "/films/vibe-life-ep5-the-glow.mp4",
     poster: "/films/vibe-life-ep5-the-glow.jpg",
-    runtime: 156.6,
+    runtime: 156.1,
   },
   {
     key: "vibe-life-ep6-the-monolith",
@@ -180,7 +180,7 @@ export const FILMS: Film[] = [
     blurb: "A black slab that remembers everything anybody ever built shows Vibey who drew him first.",
     src: "/films/vibe-life-ep6-the-monolith.mp4",
     poster: "/films/vibe-life-ep6-the-monolith.jpg",
-    runtime: 145.5,
+    runtime: 145.1,
   },
   {
     key: "vibe-life-ep7-the-final-draft",
@@ -189,7 +189,7 @@ export const FILMS: Film[] = [
     blurb: "Dawn, the whole Legion, and the whole colony with crayons. The season finale.",
     src: "/films/vibe-life-ep7-the-final-draft.mp4",
     poster: "/films/vibe-life-ep7-the-final-draft.jpg",
-    runtime: 204.2,
+    runtime: 203.6,
   },
   {
     key: "story-ep1-lights-out",

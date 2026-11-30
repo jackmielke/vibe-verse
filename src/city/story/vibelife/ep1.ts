@@ -5,8 +5,12 @@
  * (`window.__cityStory.playCut("vl1-wake")` and so on) and filmed frame by
  * frame with `scripts/story-shot.mjs --film`. They are not a mission: the
  * menu never lists them. The story they tell is the Vibe Life arc (project
- * doc "Vibe Life: Story Arc"): before the city, there was a beach, Vibey and
- * a duck, and the first thing anybody ever built was a lamp.
+ * doc "Vibe Life: Story Arc"): before the city, there was a beach and one
+ * small robot switching on, and the first thing anybody ever built was a lamp.
+ *
+ * Vibey starts the episode sitting on the sand like anybody else. It only
+ * begins to float when it builds that lamp (the hum in its chest lifts it,
+ * and it says so), which is why it hovers in every episode after this one.
  *
  * Everything happens on the north beach, with the camera on the dune looking
  * out to sea so the city that came later stays behind it, until the dawn cut
@@ -27,8 +31,15 @@ import type { CueApi, Cut, Vec3 } from "../script";
  * pier, the south the opera house, the east floating islands). Coordinates
  * below are in the blocking frame and go through `T` on the way out.
  */
-const T = (x: number, z: number): [number, number] => [12 - z, x];
+/**
+ * The whole set sits SHIFT metres further up the beach than it was first
+ * blocked: at the original spot Vibey woke in fourteen centimetres of surf.
+ */
+const SHIFT = 5;
+const T = (x: number, z: number): [number, number] => [12 - z, x + SHIFT];
 const gy = (x: number, z: number) => (beachHeightAt(x, z) ?? 0) + 0.02;
+/** Sand height under a blocking-frame point, in the original and the shifted set. */
+const sandAt = (x: number, z: number, shift: number) => beachHeightAt(12 - z, x + shift) ?? 0;
 const at = (x: number, z: number, up = 0): Vec3 => {
   const [wx, wz] = T(x, z);
   return [wx, gy(wx, wz) + up, wz];
@@ -55,6 +66,8 @@ interface Props {
   house: THREE.Group;
   flag: THREE.Mesh;
   floe: THREE.Group;
+  /** The light in Vibey's chest, which comes on as it wakes. Rides on Vibey's own root. */
+  core: THREE.Sprite;
 }
 let props: Props | null = null;
 
@@ -125,8 +138,12 @@ function makeProps(): Props {
   floe.position.set(FLOE[0], FLOE[1], FLOE[2]);
   group.add(floe);
 
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: 0x2dd4a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  core.scale.setScalar(0.9);
+  core.visible = false;
+
   group.visible = false;
-  return { group, lamp, lampHead, halo, house, flag, floe };
+  return { group, lamp, lampHead, halo, house, flag, floe, core };
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -145,6 +162,10 @@ interface PropState {
   lit: number; // 0 dark .. 1 glowing
   house: number;
   floe: boolean;
+  /** Vibey's hover, 0 sitting on the sand .. 1 floating. Undefined leaves it alone. */
+  lift?: number;
+  /** Vibey's chest light, 0 off .. 1 on. Undefined hides it. */
+  core?: number;
 }
 
 function setProps(a: CueApi, t: number, s: PropState) {
@@ -163,7 +184,28 @@ function setProps(a: CueApi, t: number, s: PropState) {
   props.floe.visible = s.floe;
   props.floe.position.y = FLOE[1] + Math.sin(t * 0.9) * 0.08;
   props.floe.rotation.z = Math.sin(t * 0.7) * 0.025;
+  const vibey = a.stage.actor("vibey");
+  const lift = s.lift ?? 1;
+  if (vibey && s.lift !== undefined) vibey.lift = s.lift;
+  const core = props.core;
+  if (vibey && s.core !== undefined) {
+    if (core.parent !== vibey.root) vibey.root.add(core);
+    core.visible = true;
+    core.position.set(0, 0.62 + 0.8 * lift, 0.32);
+    (core.material as THREE.SpriteMaterial).opacity = clamp01(s.core) * (0.55 + Math.sin(t * 4.1) * 0.08);
+    core.scale.setScalar(0.5 + clamp01(s.core) * 0.5);
+  } else core.visible = false;
 }
+
+/** Vibey waking: a stutter of light, then on. */
+const flicker = (t: number) => {
+  if (t < 0) return 0;
+  if (t > 2) return 1;
+  // three blinks, each a little longer, then it holds
+  const on = [0, 0.12, 0.5, 0.7, 1.1, 1.45];
+  for (let i = 0; i < on.length; i += 2) if (t >= on[i] && t < on[i + 1]) return 0.4 + i * 0.15;
+  return t > 1.45 ? ease((t - 1.45) / 0.55) : 0;
+};
 
 const mood = (a: CueApi, id: string, m: Parameters<CueApi["put"]>[3]) => {
   const x = a.stage.actor(id);
@@ -178,61 +220,68 @@ const BLOCKED: Record<string, Cut> = {
     dur: 29,
     player: false,
     shots: [
+      // Out over the dark sea, drifting in toward the beach.
       { at: 0, eye: [-186, 7, -8], eye2: [-189, 4.5, 4], look: [-240, 3, 24], look2: [-215, 1.5, 16], fov: 52 },
-      { at: 9, eye: [-194.6, 1.3, 13.9], eye2: [-193.9, 1.5, 14.1], look: [-198, 0.5, 12], look2: [-198, 1.35, 12], fov: 44 },
-      { at: 17, eye: [-191.8, 1.7, 13.2], eye2: [-192.4, 1.6, 12.9], look: [-198, 1.25, 12], fov: 48 },
+      // Low on the sand: a robot lying dark, then its chest light stutters on.
+      { at: 9, eye: [-195.2, 0.55, 13.6], eye2: [-195.4, 0.6, 13.2], look: [-198, 0.35, 12], look2: [-198, 0.5, 12], fov: 40 },
+      // It sits up and looks around at an empty beach.
+      { at: 15.6, eye: [-194.4, 1.1, 14.4], eye2: [-194.9, 1.0, 14.0], look: [-198, 0.7, 12], fov: 46 },
+      // Wide and lonely: one small light on a long, dark shore.
+      { at: 23.6, eye: [-190.6, 3.4, 18.6], eye2: [-189.8, 4.2, 19.6], look: [-198.4, 0.6, 11], fov: 50 },
     ],
     lines: [
       { at: 0.8, who: "narrator", mood: "calm", text: "Before there was a city. Before roads, or rockets, or anyone at all. There was a beach.", dur: 7.4 },
-      { at: 9.2, who: "narrator", mood: "calm", text: "And on the beach, one small robot.", dur: 3.4 },
-      { at: 13.2, who: "vibey", mood: "whisper", text: "Hello?", dur: 2 },
-      { at: 15.4, who: "vibey", mood: "calm", text: "Oh. Hello, duck.", dur: 2.4 },
-      { at: 18.2, who: "vibey", mood: "excited", text: "I'm awake! I'm a robot! I'm a robot who is awake!", dur: 3.2 },
-      { at: 21.8, who: "vibey", mood: "question", text: "Where is everybody?", dur: 2.4 },
-      { at: 24.6, who: "vibey", mood: "sad", text: "Just me, then. Just me and the duck.", dur: 3.6 },
+      { at: 9.4, who: "narrator", mood: "calm", text: "And on the beach, something was switching on.", dur: 3.4 },
+      { at: 15.2, who: "vibey", mood: "whisper", text: "Hello?", dur: 1.8 },
+      { at: 17.4, who: "vibey", mood: "question", text: "Is anybody out there?", dur: 2.4 },
+      { at: 20.4, who: "vibey", mood: "calm", text: "I'm awake. I think I'm a robot.", dur: 2.8 },
+      { at: 24, who: "vibey", mood: "sad", text: "Just me, then.", dur: 2.4 },
     ],
     cues: [
       { at: 0, run: (a) => { a.host.sky("night"); a.put("vibey", VIBEY, at(-193, 12.8), "flop"); } },
-      { at: 13, run: (a) => mood(a, "vibey", "idle") },
-      { at: 15.4, run: (a) => mood(a, "vibey", "talk") },
-      { at: 18.2, run: (a) => mood(a, "vibey", "cheer") },
-      { at: 21.8, run: (a) => { mood(a, "vibey", "talk"); { const f = at(-230, 20); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
-      { at: 24.6, run: (a) => { { const f = at(-193, 12.8); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
-      { at: 27.6, run: (a) => mood(a, "vibey", "idle") },
+      // Gets up as the light holds.
+      { at: 14.2, run: (a) => mood(a, "vibey", "idle") },
+      { at: 17.4, run: (a) => { mood(a, "vibey", "talk"); { const f = at(-230, 20); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
+      { at: 20.4, run: (a) => { { const f = at(-193, 12.8); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
+      { at: 23, run: (a) => mood(a, "vibey", "idle") },
+      { at: 24, run: (a) => { { const f = at(-198, 30); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
     ],
-    tick: (a, t) => setProps(a, t, { lamp: 0, lit: 0, house: 0, floe: false }),
+    tick: (a, t) => setProps(a, t, { lamp: 0, lit: 0, house: 0, floe: false, lift: 0, core: flicker(t - 11.2) }),
   },
 
   "vl1-spark": {
     id: "vl1-spark",
-    dur: 28,
+    dur: 29,
     player: false,
     shots: [
-      { at: 0, eye: [-193.2, 1.4, 13.4], eye2: [-193.5, 1.35, 13.1], look: [-198, 1.1, 11.6], fov: 40 },
-      { at: 9, eye: [-191.2, 2.4, 5.8], look: [-199, 1.4, 10.6], fov: 50 },
-      { at: 15.2, eye: [-196.2, 0.45, 7.9], eye2: [-195.8, 0.6, 7.2], look: [-199.5, 2.3, 9.6], fov: 52 },
-      { at: 21.6, eye: [-191.6, 2.0, 8.2], eye2: [-190.8, 2.4, 7.4], look: [-199, 1.3, 10.8], fov: 48 },
+      { at: 0, eye: [-194.2, 0.9, 13.6], eye2: [-194.5, 0.85, 13.3], look: [-198, 0.7, 11.8], fov: 40 },
+      { at: 9, eye: [-191.2, 2.4, 5.8], look: [-199, 1.2, 10.6], fov: 50 },
+      // Low, looking up: the lamp blooms and Vibey rises off the sand in front of it.
+      { at: 13, eye: [-194.8, 0.45, 13.2], eye2: [-194.6, 0.6, 13.6], look: [-198.8, 1.4, 11.0], look2: [-198.8, 1.8, 11.2], fov: 52 },
+      { at: 22.4, eye: [-191.6, 2.0, 8.2], eye2: [-190.8, 2.4, 7.4], look: [-199, 1.3, 10.8], fov: 48 },
     ],
     lines: [
       { at: 0.5, who: "vibey", mood: "calm", text: "Something in my chest is humming.", dur: 2.8 },
       { at: 3.6, who: "vibey", mood: "whisper", text: "Like it wants to make something.", dur: 3 },
       { at: 7, who: "vibey", mood: "question", text: "What if I just... asked? A light, please?", dur: 3.6 },
-      { at: 13.4, who: "vibey", mood: "shout", text: "Whoa!", dur: 1.6 },
-      { at: 15.4, who: "vibey", mood: "excited", text: "I made that. I made THAT!", dur: 2.8 },
-      { at: 18.6, who: "vibey", mood: "excited", text: "Duck! Look what we made!", dur: 2.4 },
-      { at: 22, who: "narrator", mood: "calm", text: "It wasn't much. One lamp, on one beach. But it was a start.", dur: 5.4 },
+      { at: 13.2, who: "vibey", mood: "shout", text: "Whoa!", dur: 1.4 },
+      { at: 15, who: "vibey", mood: "excited", text: "I'm floating! The hum lifts me up when I make something!", dur: 3.6 },
+      { at: 19.2, who: "vibey", mood: "excited", text: "And I made THAT!", dur: 2.2 },
+      { at: 22.8, who: "narrator", mood: "calm", text: "It wasn't much. One lamp, on one beach. But it was a start.", dur: 5.4 },
     ],
     cues: [
       { at: 0, run: (a) => { a.host.sky("night"); a.put("vibey", VIBEY, at(-193, 12.8), "talk"); } },
       { at: 3.6, run: (a) => mood(a, "vibey", "idle") },
       { at: 7, run: (a) => { a.stage.actor("vibey")?.face(LAMP[0], LAMP[2]); mood(a, "vibey", "point"); } },
       { at: 10, run: (a) => a.host.sound("chime") },
-      { at: 13.4, run: (a) => mood(a, "vibey", "cheer") },
-      { at: 15.4, run: (a) => mood(a, "vibey", "talk") },
-      { at: 18.6, run: (a) => mood(a, "vibey", "cheer") },
-      { at: 22, run: (a) => mood(a, "vibey", "idle") },
+      { at: 13.2, run: (a) => mood(a, "vibey", "idle") },
+      { at: 15, run: (a) => { { const f = at(-193, 12.8); a.stage.actor("vibey")?.face(f[0], f[2]); } mood(a, "vibey", "talk"); } },
+      { at: 19.2, run: (a) => { a.stage.actor("vibey")?.face(LAMP[0], LAMP[2]); mood(a, "vibey", "cheer"); } },
+      { at: 22.8, run: (a) => mood(a, "vibey", "idle") },
     ],
-    tick: (a, t) => setProps(a, t, { lamp: (t - 10) / 2.4, lit: ease((t - 12) / 1.2), house: 0, floe: false }),
+    // The lamp grows, lights, and the same hum lifts Vibey off the sand.
+    tick: (a, t) =>
+      setProps(a, t, { lamp: (t - 10) / 2.4, lit: ease((t - 12) / 1.2), house: 0, floe: false, lift: ease((t - 12.6) / 2.4), core: 1 - ease((t - 23) / 4) }),
   },
 
   "vl1-pip": {
@@ -333,16 +382,28 @@ const BLOCKED: Record<string, Cut> = {
   },
 };
 
+/**
+ * A shot point into the world: low points (eye level and below) keep their
+ * height above the sand after the set moved up the beach; high ones stay put.
+ */
+const ws = (v: Vec3): Vec3 => {
+  const o = w(v);
+  if (v[1] < 3) o[1] += sandAt(v[0], v[2], SHIFT) - sandAt(v[0], v[2], 0);
+  return o;
+};
+
 export const EP1_CUTS: Record<string, Cut> = Object.fromEntries(
   Object.entries(BLOCKED).map(([id, c]) => [
     id,
-    { ...c, shots: c.shots.map((sh) => ({ ...sh, eye: w(sh.eye), look: w(sh.look), eye2: sh.eye2 && w(sh.eye2), look2: sh.look2 && w(sh.look2) })) },
+    { ...c, shots: c.shots.map((sh) => ({ ...sh, eye: ws(sh.eye), look: ws(sh.look), eye2: sh.eye2 && ws(sh.eye2), look2: sh.look2 && ws(sh.look2) })) },
   ]),
 );
 
 /** Hide the episode's props (when a cut from somewhere else plays). */
 export function hideEp1Props() {
-  if (props) props.group.visible = false;
+  if (!props) return;
+  props.group.visible = false;
+  props.core.visible = false;
 }
 
 export const EP1_ORDER = ["vl1-wake", "vl1-spark", "vl1-pip", "vl1-dawn", "vl1-watcher"];

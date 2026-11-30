@@ -235,7 +235,7 @@ def ending(path):
             lay2 = Image.new("RGBA", im.size, (0, 0, 0, 0))
             glow_text(lay2, (W / 2, H / 2 - 60), "VIBE LIFE", f_l, (255, 226, 120, 255), glow=(255, 170, 40), radius=8, strength=1.0)
             d2 = ImageDraw.Draw(lay2)
-            d2.text((W / 2, H / 2 + 20), "Penguin Legion designed by Kai Mielke", font=f_c, fill=(235, 235, 240, 255), anchor="mm")
+            d2.text((W / 2, H / 2 + 20), "World built by Jack and Kai Mielke", font=f_c, fill=(235, 235, 240, 255), anchor="mm")
             d2.text((W / 2, H / 2 + 62), "Filmed inside the Vibe Verse. Play it at myvibeverse.com", font=f_c, fill=(150, 160, 175, 255), anchor="mm")
             arr = np.array(lay2)
             arr[..., 3] = (arr[..., 3] * a2).astype(np.uint8)

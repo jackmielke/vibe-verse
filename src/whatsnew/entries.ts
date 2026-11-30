@@ -62,7 +62,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-11-30",
     emoji: "🎬",
     title: "Vibe Life, Episode 1: First Light",
-    body: "A new series starring Vibey is now showing at the Vibe Cinema. Before there was a city there was a beach, a small robot and a duck, and the first thing anybody ever built was a lamp. Somebody on an ice floe has noticed.",
+    body: "A new series starring Vibey is now showing at the Vibe Cinema. Before there was a city there was a beach and one small robot waking up on it, and the first thing anybody ever built was a lamp. Somebody on an ice floe has noticed.",
     tag: "new",
     route: "/city?spawn=cinema",
     world: "Vibe City",
