@@ -129,6 +129,15 @@ export function reelAt(film: Film, at: number): ReelMoment | null {
 
 export const FILMS: Film[] = [
   {
+    key: "vibe-life-ep1-first-light",
+    shelf: "feature",
+    title: "Vibe Life, Episode 1: First Light",
+    blurb: "Before there was a city there was a beach, a small robot and a duck. Then somebody built a lamp.",
+    src: "/films/vibe-life-ep1-first-light.mp4",
+    poster: "/films/vibe-life-ep1-first-light.jpg",
+    runtime: 130.3,
+  },
+  {
     key: "story-ep1-lights-out",
     shelf: "feature",
     title: "The Big Chill, Episode 1: Lights Out",

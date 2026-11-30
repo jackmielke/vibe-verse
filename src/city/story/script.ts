@@ -36,6 +36,8 @@ export interface Line {
   dur?: number;
   /** The actor whose mouth moves (defaults to `who`). */
   actor?: string;
+  /** How it is said, for the voice track: calm, excited, shout, question, scared, sad, whisper. */
+  mood?: "calm" | "excited" | "shout" | "question" | "scared" | "sad" | "whisper";
 }
 
 export interface CueApi {

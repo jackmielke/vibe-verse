@@ -24,6 +24,10 @@ import { CAST, type CastId } from "./cast";
 import { createStage, type Actor, type Mood } from "./actors";
 import { lineDur, type Chapter, type Cut, type CueApi, type Mission, type Step, type StoryHostLike, type TalkTarget, type Vec3 } from "./script";
 import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
+import { EP1_CUTS, hideEp1Props } from "./vibelife/ep1";
+
+/** Film-only cuts (the Vibe Life episodes): playable through the dev hook, never a mission. */
+const FILM_CUTS: Record<string, Cut> = { ...EP1_CUTS };
 
 export { CHAPTER1, CUTS };
 
@@ -194,7 +198,9 @@ export function createStory(host: StoryHost, chapter: Chapter = CHAPTER1): Story
   let shotPlayer = true;
   const lockAt = new THREE.Vector3();
 
-  const mission = (): Mission | null => (mi >= 0 ? chapter.missions[mi] : null);
+  // A film-only cut runs as a one-step mission of its own, so nothing is saved or paid.
+  let filmOnly: Mission | null = null;
+  const mission = (): Mission | null => filmOnly ?? (mi >= 0 ? chapter.missions[mi] : null);
   const step = (): Step | null => mission()?.steps[si] ?? null;
 
   const api = (anchor: Vec3): CueApi => ({
@@ -256,6 +262,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CHAPTER1): Story
   }
 
   function persist() {
+    if (filmOnly) return;
     saved = { ...saved, at: mi >= 0 ? mi : null };
     save(saved);
   }
@@ -263,6 +270,11 @@ export function createStory(host: StoryHost, chapter: Chapter = CHAPTER1): Story
   function finishMission() {
     const m = mission();
     if (!m) return;
+    if (filmOnly) {
+      filmOnly = null;
+      endStory();
+      return;
+    }
     if (!saved.done.includes(m.id)) {
       saved.done = [...saved.done, m.id];
       host.earn(m.reward, `Mission complete: ${m.title}`);
@@ -684,10 +696,22 @@ export function createStory(host: StoryHost, chapter: Chapter = CHAPTER1): Story
       skip: () => story.act(),
       /** Play a cut on its own, for filming. `at` places the player first. */
       playCut(id: string, at?: Vec3) {
-        const c = CUTS[id];
+        const film = FILM_CUTS[id];
+        const c = CUTS[id] ?? film;
         if (!c) return false;
         if (at) host.warp(at[0], at[1], at[2]);
         if (mi < 0) prevSky = host.currentSky();
+        hideEp1Props();
+        if (film) {
+          filmOnly = { id: `film:${id}`, title: "", blurb: "", reward: 0, start: [0, 0, 0], steps: [{ kind: "cut", cut: film }] };
+          mi = 0;
+          si = 0;
+          stage.clear();
+          cut = { cut: film, t0: lastT, fired: 0, anchor: at ?? here() };
+          runCues(0);
+          return true;
+        }
+        filmOnly = null;
         mi = Math.max(0, chapter.missions.findIndex((m) => m.steps.some((s) => s.kind === "cut" && s.cut.id === id)));
         si = chapter.missions[mi].steps.findIndex((s) => s.kind === "cut" && s.cut.id === id);
         stage.clear();

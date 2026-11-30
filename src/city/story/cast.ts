@@ -31,6 +31,8 @@ export type CastId =
   | "wizard"
   | "bones"
   | "dusty"
+  | "legion"
+  | "inspector"
   | "narrator";
 
 export interface CastMember {
@@ -65,5 +67,7 @@ export const CAST: Record<CastId, CastMember> = {
   wizard: { name: "The Wizard", emoji: "🧙", color: "#a78bfa" },
   bones: { name: "Bones", emoji: "🦴", color: "#eaeaf0" },
   dusty: { name: "Dusty", emoji: "🤠", color: "#ff9f7a" },
+  legion: { name: "Penguin Inspector", emoji: "🐧", color: "#9ec9ff" },
+  inspector: { name: "The Grand Inspector", emoji: "📋", color: "#c7ced9" },
   narrator: { name: "", emoji: "", color: "#ffd23f" },
 };
