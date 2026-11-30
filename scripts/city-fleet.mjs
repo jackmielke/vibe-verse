@@ -33,7 +33,7 @@ const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) 
 
 const sched = await J("schedule");
 await J("showAt", sched.length + 30); // the Diamond parked
-console.log("line:", JSON.stringify(await J("line", ["angel", "skylark", "lancer", "starwing"])));
+console.log("line:", JSON.stringify(await J("line", ["angel", "skylark", "lancer", "starwing", "spearhead", "trident"], [0, 0, 0, 0, 1, 0])));
 const spots = await J("spots");
 
 for (const [name, eye, look, fov] of process.env.SKIP_SHIP ? [] : [
@@ -83,7 +83,7 @@ await page.waitForTimeout(2500);
 const ui = await J("ui");
 console.log("by spot 3:", JSON.stringify(ui.nearJet));
 check(ui.near && ui.nearJet?.name === "Starwing", "near the Starwing");
-check(!!(await page.$("text=Fly the Starwing")), "pill says Fly the Starwing");
+check(!!(await page.$("text=Sunrise Starwing")), "pill says Fly the Sunrise Starwing");
 await snap("07-by-the-starwing");
 await page.keyboard.press("KeyE");
 await page.waitForTimeout(2500);
@@ -135,13 +135,23 @@ await page.keyboard.press("KeyE"); // eject
 await page.waitForTimeout(2000);
 
 // Close-ups of every airframe on the deck.
-await J("line", ["skylark", "golden", "lancer", "starwing"]);
-for (let i = 0; i < 4; i++) {
-  const [x, y, z] = spots[i];
-  await shot([x - 13, y + 5, z + 9], [x, y + 1.5, z], 50);
-  await page.waitForTimeout(3000);
-  await snap(`11-type-${i}`);
+const sets = [
+  [["skylark", "golden", "lancer", "starwing", "spearhead", "trident"], [0, 0, 0, 2, 0, 0]],
+  [["nomad", "spearhead", "trident", "starwing", "nomad", "spearhead"], [0, 3, 1, 4, 2, 4]],
+];
+for (const [si, [kinds, paints]] of sets.entries()) {
+  await J("line", kinds, paints);
+  for (let i = 0; i < 6; i++) {
+    if (si === 0 && i < 3) continue;
+    const [x, y, z] = spots[i];
+    await shot([x - 13, y + 5, z + 9], [x, y + 1.5, z], 50);
+    await page.waitForTimeout(3000);
+    await snap(`11-${si}-${i}-${kinds[i]}`);
+  }
 }
+await shot([150, 45, 830], [215, 16, 690], 50);
+await page.waitForTimeout(3500);
+await snap("12-whole-line");
 await page.evaluate(() => window.__cityLandmarks.shot(null));
 console.log("errors:", errors, "fails:", fail.length, JSON.stringify(fail));
 await browser.close();

@@ -9282,7 +9282,7 @@ export default function City() {
           for (const ev of angelJets.events()) {
             if (ev.type === "board") {
               const t = JET_TYPES[ev.kind];
-              toast(`✈️ ${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
+              toast(`✈️ ${ev.livery ? ev.livery + " " : ""}${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
@@ -9543,7 +9543,7 @@ export default function City() {
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
-              prev.nearJet?.name === ju.nearJet?.name && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
+              prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
                 ? prev
                 : ju,
             );
@@ -13490,7 +13490,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(243,193,58,0.55)] hover:bg-white/10"
             >
-              ✈️ Fly the {jetUi.nearJet?.name ?? "jet"}
+              ✈️ Fly the {jetUi.nearJet?.livery ? `${jetUi.nearJet.livery} ` : ""}{jetUi.nearJet?.name ?? "jet"}
               {jetUi.nearJet && jetUi.nearJet.rarity !== "Common" ? ` (${jetUi.nearJet.rarity})` : ""}
               {isTouch ? "" : " (E)"}
             </button>

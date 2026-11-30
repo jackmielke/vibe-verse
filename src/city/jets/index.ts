@@ -22,8 +22,8 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
-import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildPropGeometry, buildSkylarkGeometry, buildStarwingGeometry, GOLD } from "./model";
-import { JET_TYPES, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Spot } from "./fleet";
+import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
+import { JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
 import { createSmoke } from "./smoke";
 import { CARRIER, DIAMOND, LAP, showClock, showCycle, showLength, squadronAt, type SquadronPose } from "./show";
 import { buildCarrier } from "./carrier";
@@ -60,7 +60,7 @@ export interface JetUi {
   /** The Diamond is up. */
   showOn: boolean;
   /** The jet you are standing by. */
-  nearJet: { name: string; rarity: JetType["rarity"]; blurb: string } | null;
+  nearJet: { name: string; rarity: JetType["rarity"]; blurb: string; livery: string | null } | null;
   /** Standing by an empty spot: seconds until its replacement is up. */
   restockIn: number | null;
   /** What you are flying. */
@@ -68,7 +68,7 @@ export interface JetUi {
 }
 
 export type JetEvent =
-  | { type: "board"; kind: JetKind }
+  | { type: "board"; kind: JetKind; livery: string | null }
   | { type: "restock"; kind: JetKind }
   | { type: "liftoff" }
   | { type: "touchdown" }
@@ -101,7 +101,7 @@ export interface AngelJets {
     /** Board without walking there (spot `i`, default the first with a jet). */
     board(i?: number): void;
     /** Set the flight line's types (and clear waits), for photographs. */
-    line(kinds?: JetKind[]): Spot[];
+    line(kinds?: JetKind[], paints?: number[]): Spot[];
     /** Spot positions on the deck. */
     spots(): number[][];
     /** Put the flying jet somewhere, pointing along `yaw` at `speed`. */
@@ -210,14 +210,35 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   }
 
   // ---- The jets ------------------------------------------------------------
-  const geos: Record<JetKind, THREE.BufferGeometry> = {
-    angel: keep(buildJetGeometry()),
-    golden: keep(buildJetGeometry(0xc99a1e, 0xfff3c4)),
-    skylark: keep(buildSkylarkGeometry()),
-    lancer: keep(buildLancerGeometry()),
-    starwing: keep(buildStarwingGeometry()),
+  // One geometry per airframe and paint, built the first time it is parked.
+  const geoCache = new Map<string, THREE.BufferGeometry>();
+  const geoFor = (kind: JetKind, liv: Livery | null): THREE.BufferGeometry => {
+    const key = `${kind}:${liv?.name ?? ""}`;
+    let g = geoCache.get(key);
+    if (!g) {
+      const p = liv?.p;
+      g = keep(
+        kind === "angel"
+          ? buildJetGeometry()
+          : kind === "golden"
+            ? buildJetGeometry(0xc99a1e, 0xfff3c4)
+            : kind === "skylark"
+              ? buildSkylarkGeometry()
+              : kind === "lancer"
+                ? buildLancerGeometry()
+                : kind === "starwing"
+                  ? buildStarwingGeometry(p)
+                  : kind === "spearhead"
+                    ? buildSpearheadGeometry(p ?? LIVERIES.crimson.p)
+                    : kind === "trident"
+                      ? buildTridentGeometry(p ?? LIVERIES.nightfall.p)
+                      : buildNomadGeometry(p ?? LIVERIES.desert.p),
+      );
+      geoCache.set(key, g);
+    }
+    return g;
   };
-  const jetGeo = geos.angel;
+  const jetGeo = geoFor("angel", null);
   const gearGeo = keep(buildGearGeometry());
   const propGeo = keep(buildPropGeometry());
   const jetMat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.32 }));
@@ -247,7 +268,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     const flames: THREE.Mesh[] = [];
     let prop: THREE.Mesh | null = null;
     if (withFlame) {
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < 4; k++) {
         const f = new THREE.Mesh(flameGeo, flameMat(0xffa040));
         f.visible = false;
         root.add(f);
@@ -262,24 +283,26 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     return { root, body, gear, flames, prop };
   };
   type Jet = ReturnType<typeof makeJet>;
-  const dress = (j: Jet, kind: JetKind) => {
+  const dress = (j: Jet, spot: Spot) => {
+    const kind = spot.kind;
     const t = JET_TYPES[kind];
-    j.body.geometry = geos[kind];
+    const liv = liveryOf(spot);
+    j.body.geometry = geoFor(kind, liv);
     j.flames.forEach((f, k) => {
       const n = t.nozzles[k];
       f.userData.on = !!n;
       if (n) f.position.set(n[0], n[1], n[2]);
-      f.material = flameMat(t.flame);
-      f.scale.setScalar(kind === "lancer" ? 1.7 : kind === "starwing" ? 1.1 : 1);
+      f.material = flameMat(liv ? liv.p.glow : t.flame);
+      f.scale.setScalar(kind === "lancer" ? 1.7 : kind === "nomad" ? 1.6 : kind === "spearhead" ? 1.4 : t.space ? 1.1 : 1);
     });
     if (j.prop) j.prop.visible = !!t.propeller;
   };
 
-  // The flight line: four spots on the carrier's starboard side, aft of the
-  // island, noses angled toward the take-off lane. Nothing is parked at
-  // Angel Field any more; the carrier is the only place to pick one up.
+  // The flight line: six spots on the carrier's starboard side, four aft of
+  // the island and two forward of it, noses angled toward the take-off lane.
+  // The carrier is the only place to pick one up.
   const deckLine = { x: CARRIER.playerLane, z: CARRIER.stern - 12, yaw: Math.PI };
-  const SPOT_Z = [706, 724, 742, 760];
+  const SPOT_Z = [760, 742, 724, 706, 622, 604];
   const slots = SPOT_Z.map((z) => ({ x: CARRIER.x + 17, z, yaw: Math.PI + 0.6, top: CARRIER.top, line: deckLine, home: carrier.landing }));
   const line: Spot[] = loadLine(slots.length, Math.random);
   const parkedJets = slots.map(() => makeJet(true));
@@ -292,19 +315,22 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   const labelTex = (lines: Array<{ text: string; size: number; color: string; font?: string }>, bg: string, edge: string) => keep(signTexture(lines, bg, 512, 160, edge));
   const RARITY_COLOR: Record<JetType["rarity"], string> = { Common: "#ffffff", Uncommon: "#7fe08a", Rare: "#7fc8ff", Legendary: "#f3c13a" };
   const labelMats = new Map<string, THREE.SpriteMaterial>();
-  const labelMat = (key: JetKind | "empty") => {
+  const labelMat = (spot: Spot | "empty") => {
+    const liv = spot === "empty" ? null : liveryOf(spot);
+    const key = spot === "empty" ? "empty" : `${spot.kind}:${liv?.name ?? ""}`;
     let m = labelMats.get(key);
     if (!m) {
+      const t = spot === "empty" ? null : JET_TYPES[spot.kind];
       const tex =
-        key === "empty"
+        !t
           ? labelTex([{ text: "PREPPING", size: 56, color: "#c9ced6" }, { text: "replacement on the way", size: 30, color: "#ffffff", font: "600" }], "#2a3340", "#5b6068")
           : labelTex(
               [
-                { text: JET_TYPES[key].name.toUpperCase(), size: 56, color: "#ffffff" },
-                { text: JET_TYPES[key].rarity.toUpperCase(), size: 34, color: RARITY_COLOR[JET_TYPES[key].rarity], font: "700" },
+                { text: t.name.toUpperCase(), size: 56, color: "#ffffff" },
+                { text: t.rarity.toUpperCase() + (liv ? ` · ${liv.name.toUpperCase()}` : ""), size: 32, color: RARITY_COLOR[t.rarity], font: "700" },
               ],
               "#13254f",
-              RARITY_COLOR[JET_TYPES[key].rarity],
+              RARITY_COLOR[t.rarity],
             );
       m = keep(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
       labelMats.set(key, m);
@@ -318,7 +344,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     return r;
   });
   const labels = slots.map((s) => {
-    const sp = new THREE.Sprite(labelMat("angel"));
+    const sp = new THREE.Sprite(labelMat({ kind: "angel", readyAt: 0 }));
     sp.scale.set(7.2, 2.25, 1);
     sp.position.set(s.x, s.top + 7.2, s.z);
     group.add(sp);
@@ -330,19 +356,19 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     const j = parkedJets[i];
     const spot = line[i];
     const ready = !spot.readyAt;
-    dress(j, spot.kind);
+    dress(j, spot);
     j.root.position.set(s.x, s.top + GEAR, s.z);
     j.root.quaternion.setFromAxisAngle(Y_UP, s.yaw);
     j.root.visible = ready;
     j.gear.visible = true;
     j.flames.forEach((f) => (f.visible = false));
     rings[i].material = ready ? ringOn : ringOff;
-    labels[i].material = labelMat(ready ? spot.kind : "empty");
+    labels[i].material = labelMat(ready ? spot : "empty");
   };
   // A jet that is gone (crashed, or left to fall after an eject) leaves its
   // spot empty for a while.
   const lose = (i: number) => {
-    line[i] = { kind: line[i].kind, readyAt: Date.now() + RESPAWN_S * 1000 };
+    line[i] = { kind: line[i].kind, paint: line[i].paint, readyAt: Date.now() + RESPAWN_S * 1000 };
     saveLine(line);
   };
   let refillCheck = 0;
@@ -492,7 +518,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     state = lineUp(slot);
     camFresh = true;
     smokeOn = true;
-    events.push({ type: "board", kind: line[slot].kind });
+    events.push({ type: "board", kind: line[slot].kind, livery: liveryOf(line[slot])?.name ?? null });
     labels[slot].visible = false;
     rings[slot].material = ringOff;
     startAudio();
@@ -691,7 +717,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           const i = nearestSlot(player);
           if (i < 0) return null;
           const t = JET_TYPES[line[i].kind];
-          return { name: t.name, rarity: t.rarity, blurb: t.blurb };
+          const liv = liveryOf(line[i]);
+          return { name: t.name, rarity: t.rarity, blurb: t.blurb, livery: liv?.name ?? null };
         })(),
         restockIn: state ? null : nearestSlot(player) >= 0 ? null : emptyNear(player),
         jetName: state ? flyingType().name : null,
@@ -743,10 +770,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         const k = i ?? line.findIndex((sp) => !sp.readyAt);
         if (k >= 0 && !line[k].readyAt) board(k);
       },
-      line: (kinds) => {
+      line: (kinds, paints) => {
         if (kinds) {
           kinds.forEach((k, i) => {
-            if (i < line.length) line[i] = { kind: k, readyAt: 0 };
+            if (i < line.length) line[i] = { kind: k, paint: paints?.[i] ?? 0, readyAt: 0 };
           });
           saveLine(line);
           slots.forEach((_, i) => i !== flyingSlot && placeParked(i));

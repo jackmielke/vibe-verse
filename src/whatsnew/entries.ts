@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-star-fighters",
+    date: "2026-11-30",
+    emoji: "🛸",
+    title: "Three new star fighters on the carrier",
+    body: "The VVS Daybreak's flight line now has six spots and four kinds of star fighter: the Starwing, the wedge-shaped Spearhead, the three-blade Trident and the heavy four-engine Nomad. Every star fighter rolls one of eight paint schemes, like Crimson, Cobalt, Jade, Nightfall, Desert, Royal and Rogue, and its name board on the deck tells you which one you got. Every fresh deck has at least one star fighter on it.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-29-flag-war",
     date: "2026-11-29",
     emoji: "🚩",
