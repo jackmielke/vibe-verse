@@ -829,6 +829,10 @@ export default function City() {
   // ⋯ button so the 3D view isn't buried under HUD pills. md+ shows it
   // inline like before.
   const [hudMenuOpen, setHudMenuOpen] = useState(false);
+  // Quests and Story live in the toolbar; their panels are still drawn by
+  // QuestHud and StoryHud, which take these as controlled props.
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   /**
    * Desktop keeps the everyday buttons in one row (sound, sky, God mode,
    * emote, character, island, chat) and folds the rest behind "More". Phones
@@ -11648,6 +11652,34 @@ export default function City() {
             </button>
             <button
               onClick={(e) => {
+                setQuestsOpen((o) => !o);
+                setStoryOpen(false);
+                setHudMenuOpen(false);
+                if (document.pointerLockElement) document.exitPointerLock();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${questsOpen ? "ring-1 ring-amber-300" : ""}`}
+              title="Side quests: pets, fishing, races, Sky Sprint"
+              data-testid="quests-button"
+            >
+              📜 Quests
+            </button>
+            <button
+              onClick={(e) => {
+                setStoryOpen((o) => !o);
+                setQuestsOpen(false);
+                setHudMenuOpen(false);
+                if (document.pointerLockElement) document.exitPointerLock();
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${storyOpen ? "ring-1 ring-sky-300" : ""}`}
+              title="Story Mode"
+              data-testid="story-button"
+            >
+              📖 Story
+            </button>
+            <button
+              onClick={(e) => {
                 const next = nextCamMode(camMode);
                 setCamMode(next);
                 saveCamMode(next);
@@ -11840,7 +11872,7 @@ export default function City() {
               }}
               className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
             >
-              🎭 {charName.replace(/_/g, " ")}
+              🎭 {charName === "Wizard" ? "You: Wizard" : charName.replace(/_/g, " ")}
             </button>
             <button
               onClick={(e) => {
@@ -13259,10 +13291,12 @@ export default function City() {
             </div>
           )}
           <LandmarkHud system={landmarksRef} compact={isTouch} />
-          <StoryHud system={storyRef} compact={isTouch} />
+          <StoryHud system={storyRef} compact={isTouch} open={storyOpen} onOpenChange={setStoryOpen} />
           <QuestHud
             system={questsRef}
             compact={isTouch}
+            open={questsOpen}
+            onOpenChange={setQuestsOpen}
             onWarp={(at) => questWarpRef.current?.(at)}
             onWearHat={(id) => questHatRef.current?.(id)}
           />

@@ -27,6 +27,15 @@ import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
 
 export { CHAPTER1, CUTS };
 
+/**
+ * The story the 📖 Story button in /city plays. Today that is Chapter 1,
+ * The Big Chill. When the Vibe Life story (Vibey as the lead) is ready it
+ * replaces this: point CURRENT_CHAPTER at its chapter, and give it its own
+ * SAVE_KEY and saboteur spots (CHAPTER1_SABOTEURS below), which are still
+ * Chapter 1's.
+ */
+export const CURRENT_CHAPTER: Chapter = CHAPTER1;
+
 export interface StoryHost extends StoryHostLike {
   toast(title: string, description?: string): void;
   earn(n: number, why: string): void;
@@ -152,7 +161,7 @@ function beaconMesh(): THREE.Group {
   return g;
 }
 
-export function createStory(host: StoryHost, chapter: Chapter = CHAPTER1): Story {
+export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER): Story {
   const group = new THREE.Group();
   group.name = "story";
   const stage = createStage();
