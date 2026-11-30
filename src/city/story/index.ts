@@ -24,10 +24,10 @@ import { CAST, type CastId } from "./cast";
 import { createStage, type Actor, type Mood } from "./actors";
 import { lineDur, type Chapter, type Cut, type CueApi, type Mission, type Step, type StoryHostLike, type TalkTarget, type Vec3 } from "./script";
 import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
-import { EP1_CUTS, hideEp1Props } from "./vibelife/ep1";
+import { SEASON_CUTS, hideSeason } from "./vibelife/season";
 
 /** Film-only cuts (the Vibe Life episodes): playable through the dev hook, never a mission. */
-const FILM_CUTS: Record<string, Cut> = { ...EP1_CUTS };
+const FILM_CUTS: Record<string, Cut> = SEASON_CUTS;
 
 export { CHAPTER1, CUTS };
 
@@ -710,7 +710,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
         if (!c) return false;
         if (at) host.warp(at[0], at[1], at[2]);
         if (mi < 0) prevSky = host.currentSky();
-        hideEp1Props();
+        hideSeason();
         if (film) {
           filmOnly = { id: `film:${id}`, title: "", blurb: "", reward: 0, start: [0, 0, 0], steps: [{ kind: "cut", cut: film }] };
           mi = 0;

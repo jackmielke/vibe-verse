@@ -33,6 +33,12 @@ export interface Actor {
   walkTo(x: number, z: number, speed?: number): void;
   face(x: number, z: number): void;
   readonly pos: THREE.Vector3;
+  /** Which way it faces, radians about y (0 is +z). */
+  readonly yaw: number;
+  /** Put it exactly here this frame, walking if `moving` (a path driven by the cut clock). */
+  track(x: number, y: number, z: number, moving: boolean): void;
+  /** Resize (penguins only: a chick, a giant). Reset by `clear()`. */
+  resize?(s: number): void;
 }
 
 interface Limbs {
@@ -250,6 +256,8 @@ function haloTex(): THREE.Texture {
 /** Penguin generals and a crowd, drawn by one instanced flock. */
 const GENERAL_COLORS: Record<string, number> = { frostbeak: 0x3fa4ff, shimmer: 0xb36bff, cinder: 0xff7a2e };
 const CROWD = 18;
+/** Flock slots before the crowd: three generals and the Grand Inspector. */
+const LEADS = 4;
 
 export interface Stage {
   group: THREE.Group;
@@ -267,10 +275,10 @@ export function createStage(): Stage {
   const group = new THREE.Group();
   group.name = "story-stage";
   const actors = new Map<string, Actor & { tick(t: number, dt: number): void }>();
-  const flock = createFlock(3 + CROWD);
+  const flock = createFlock(LEADS + CROWD);
   group.add(flock.group);
   const poses: PenguinPose[] = [];
-  for (let i = 0; i < 3 + CROWD; i++) poses.push(blankPose());
+  for (let i = 0; i < LEADS + CROWD; i++) poses.push(blankPose());
 
   const make = (id: string, body: { root: THREE.Object3D; limbs: Limbs; rig?: () => CharacterRig | null }, head: number, hover = false) => {
     const { root, limbs } = body;
@@ -282,6 +290,7 @@ export function createStage(): Stage {
     let speed = 2;
     let phase = 0;
     let yaw = 0;
+    let tracked = 0;
     const a: Actor & { tick(t: number, dt: number): void } = {
       id,
       root,
@@ -294,6 +303,9 @@ export function createStage(): Stage {
       },
       mood: "idle",
       pos,
+      get yaw() {
+        return root.rotation.y;
+      },
       place(x, y, z, yw) {
         pos.set(x, y, z);
         goal.set(x, y, z);
@@ -309,12 +321,25 @@ export function createStage(): Stage {
         walking = true;
         root.visible = true;
       },
+      track(x, y, z, mv) {
+        const d = Math.hypot(x - pos.x, z - pos.z);
+        if (d > 1e-4 && mv) {
+          yaw = Math.atan2(x - pos.x, z - pos.z);
+          phase += Math.min(d, 1) * 3.2;
+        }
+        pos.set(x, y, z);
+        goal.copy(pos);
+        walking = false;
+        tracked = mv ? 1 : 0;
+        root.visible = true;
+      },
       face(x, z) {
         yaw = Math.atan2(x - pos.x, z - pos.z);
       },
       tick(t, dt) {
         if (!root.visible) return;
-        let moving = 0;
+        let moving = tracked;
+        tracked = 0;
         if (walking) {
           const dx = goal.x - pos.x;
           const dz = goal.z - pos.z;
@@ -375,7 +400,9 @@ export function createStage(): Stage {
   for (const c of Object.keys(CRYSTAL_COLORS) as CrystalId[]) make(`crystal:${c}`, { root: crystalBody(c), limbs: {} }, 1.2);
 
   // Penguins live in the flock; an Actor wraps each pose.
+  const sizes = new Map<string, number>();
   const penguin = (id: string, i: number, color: number, crown: boolean, scale: number) => {
+    sizes.set(id, scale);
     const p = poses[i];
     p.color = color;
     p.crown = crown;
@@ -385,6 +412,7 @@ export function createStage(): Stage {
     let walking = false;
     let speed = 1.2;
     let on = false;
+    let tracked = 0;
     const holder = new THREE.Object3D();
     const a: Actor & { tick(t: number, dt: number): void } = {
       id,
@@ -398,6 +426,13 @@ export function createStage(): Stage {
       },
       mood: "idle",
       pos,
+      get yaw() {
+        return p.yaw;
+      },
+      resize(k) {
+        p.scale = k;
+        a.head = 1.1 * k;
+      },
       place(x, y, z, yw) {
         pos.set(x, y, z);
         goal.copy(pos);
@@ -411,6 +446,18 @@ export function createStage(): Stage {
         walking = true;
         on = true;
       },
+      track(x, y, z, mv) {
+        const d = Math.hypot(x - pos.x, z - pos.z);
+        if (d > 1e-4 && mv) {
+          p.yaw = Math.atan2(x - pos.x, z - pos.z);
+          p.phase += Math.min(d, 1) * 6;
+        }
+        pos.set(x, y, z);
+        goal.copy(pos);
+        walking = false;
+        tracked = mv ? 1 : 0;
+        on = true;
+      },
       face(x, z) {
         p.yaw = Math.atan2(x - pos.x, z - pos.z);
       },
@@ -419,7 +466,8 @@ export function createStage(): Stage {
           p.y = -999;
           return;
         }
-        let walk = 0;
+        let walk = tracked;
+        tracked = 0;
         if (walking) {
           const dx = goal.x - pos.x;
           const dz = goal.z - pos.z;
@@ -453,9 +501,11 @@ export function createStage(): Stage {
   penguin("frostbeak", 0, GENERAL_COLORS.frostbeak, true, 1.7);
   penguin("shimmer", 1, GENERAL_COLORS.shimmer, true, 1.6);
   penguin("cinder", 2, GENERAL_COLORS.cinder, true, 1.5);
+  // Vibe Life's villain: an emperor twice anybody's height, in a grey scarf.
+  penguin("inspector", 3, 0x8b93a1, false, 2.5);
   const crowdActors: Actor[] = [];
   const crowdCols = [0x3fa4ff, 0xb36bff, 0xff7a2e];
-  for (let i = 0; i < CROWD; i++) crowdActors.push(penguin(`penguin${i}`, 3 + i, crowdCols[i % 3], false, 0.95 + ((i * 37) % 10) / 40));
+  for (let i = 0; i < CROWD; i++) crowdActors.push(penguin(`penguin${i}`, LEADS + i, crowdCols[i % 3], false, 0.95 + ((i * 37) % 10) / 40));
 
   return {
     group,
@@ -467,6 +517,8 @@ export function createStage(): Stage {
         a.visible = false;
         a.mood = "idle";
         a.root.rotation.z = 0;
+        const k = sizes.get(String(a.id));
+        if (k !== undefined) a.resize?.(k);
       }
     },
     update(t, dt) {

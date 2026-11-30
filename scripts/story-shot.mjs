@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.SF_PORT ?? 5177);
 const BASE = `http://127.0.0.1:${PORT}`;
 const W = Number(process.env.W ?? 960);
-const H = Math.round((W * 9) / 16);
+const H = Number(process.env.H ?? Math.round((W * 9) / 16));
 
 async function up(url, ms) {
   const t0 = Date.now();
@@ -117,7 +117,7 @@ if (filmIdx >= 0) {
       // cues fire in order and walkers arrive, then pin it there exactly.
       await page.evaluate(() => window.__cityStory.seek(null));
       const now = await page.evaluate(() => window.__cityStory.state().cut?.t ?? 0);
-      const gap = Math.max(0, Math.min(240, Math.floor((t - now) * 6)));
+      const gap = process.env.FASTSEEK ? 0 : Math.max(0, Math.min(240, Math.floor((t - now) * 6)));
       if (gap) await step(gap, 1 / 6);
       await page.evaluate((t) => window.__cityStory.seek(t), t);
       const s = await step(2);

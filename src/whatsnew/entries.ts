@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-vibe-life-season-one",
+    date: "2026-11-30",
+    emoji: "🎬",
+    title: "Vibe Life, the whole first season",
+    body: "All seven episodes of Vibe Life are now showing at the Vibe Cinema, about twenty minutes back to back. Vibey and the crew build a colony, the Grand Inspector freezes it, Big Steel flies, the sky gets stolen and stolen back, and the Monolith finally says who drew Vibey first. Each one opens with a crawl and has new titles and subtitles.",
+    tag: "new",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-30-twenty-new-characters",
     date: "2026-11-30",
     emoji: "🎭",

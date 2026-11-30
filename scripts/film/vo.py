@@ -25,7 +25,9 @@ k = Kokoro(f"{KD}/kokoro-v1.0.onnx", f"{KD}/voices-v1.0.bin")
 # who: blend, home semitones, (lo, hi) range, speed, formant ("keep" sounds like a real
 # person at another pitch; "shift" sounds like a cartoon), extra ffmpeg filter
 V = {
-    "vibey":     dict(blend={"am_puck": .6, "af_nova": .4}, home=2, rng=(0, 6), speed=1.05, formant="keep"),
+    # British, light and quick, with a little metal on it: closer to the real robot's voice.
+    "vibey":     dict(blend={"bm_fable": .45, "bf_emma": .35, "bm_daniel": .2}, home=3, rng=(1, 7), speed=1.04, formant="keep",
+                      fx="flanger=delay=0.6:depth=0.6:regen=-20:width=35:speed=0.25,aecho=0.6:0.5:7:0.22,highpass=f=110"),
     "pip":       dict(blend={"af_sky": .7, "af_nicole": .3}, home=5, rng=(3, 8), speed=1.12, formant="shift"),
     "scrap":     dict(blend={"am_fenrir": .7, "bm_george": .3}, home=-3, rng=(-5, -1), speed=0.92, formant="keep"),
     "toadstool": dict(blend={"af_bella": .5, "am_puck": .5}, home=4, rng=(2, 7), speed=1.18, formant="shift"),
@@ -38,6 +40,10 @@ V = {
     "mort":      dict(blend={"bm_fable": 1}, home=0, rng=(-2, 5), speed=1.0, formant="keep"),
     "inspector": dict(blend={"bm_george": .6, "am_onyx": .4}, home=-4, rng=(-4, -3), speed=0.95, formant="keep", flat=True),
     "legion":    dict(blend={"am_liam": 1}, home=3, rng=(3, 3), speed=1.05, formant="shift", flat=True, chorus=True),
+    "frostbeak": dict(blend={"am_adam": .6, "am_eric": .4}, home=0, rng=(-1, 2), speed=1.08, formant="shift"),
+    "shimmer":   dict(blend={"bf_isabella": .7, "af_river": .3}, home=0, rng=(-1, 2), speed=0.95, formant="keep"),
+    "cinder":    dict(blend={"am_eric": .5, "am_santa": .5}, home=-2, rng=(-3, 0), speed=0.92, formant="keep"),
+    "ovoid":     dict(blend={"af_jessica": .5, "af_sky": .5}, home=4, rng=(3, 7), speed=1.0, formant="shift"),
     "narrator":  dict(blend={"bm_lewis": 1}, home=0, rng=(-1, 1), speed=0.9, formant="keep"),
 }
 # mood: semitones from home (scaled to the range), speed factor, gain dB, phrase drift
@@ -110,6 +116,9 @@ def render(who, mood, text, out, seed=0):
         fx.append("highpass=f=180,lowpass=f=5200")
     if v.get("fx"):
         fx.append(v["fx"])
+    if who == "inspector" and mood == "shout":
+        # Over the Bureau's loudspeakers: band-limited, with the sea throwing it back.
+        fx.append("highpass=f=320,lowpass=f=3400,acompressor=threshold=0.1:ratio=6,aecho=0.8:0.7:180|420:0.35|0.22")
     if v.get("chorus"):
         # Three inspectors in unison, a hair apart.
         fx.append("asplit=3[a][b][c];[b]adelay=28,rubberband=pitch=1.03[b2];[c]adelay=55,rubberband=pitch=0.97[c2];[a][b2][c2]amix=inputs=3:normalize=0")
