@@ -41,6 +41,10 @@ export interface JetType {
   liveries?: Livery[];
   /** One of the space-opera fighters. */
   space?: boolean;
+  /** Blaster muzzles, body frame; they fire in turn. */
+  guns: Array<[number, number, number]>;
+  /** Bolt colour. */
+  bolt: number;
 }
 
 const L = (name: string, hull: number, trim: number, dark: number, glow: number): Livery => ({ name, p: { hull, trim, dark, glow } });
@@ -59,6 +63,8 @@ export const LIVERIES = {
 export const JET_TYPES: Record<JetKind, JetType> = {
   angel: {
     kind: "angel",
+    guns: [[1.1, -0.45, 4.5], [-1.1, -0.45, 4.5]],
+    bolt: 0xff3a3a,
     name: "Vibe Angel",
     rarity: "Common",
     blurb: "the squadron's blue and gold stunt jet",
@@ -71,6 +77,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   skylark: {
     kind: "skylark",
+    guns: [[2.6, -0.15, 1.2], [-2.6, -0.15, 1.2]],
+    bolt: 0xff9a2a,
     name: "Skylark",
     rarity: "Common",
     blurb: "a slow, twisty propeller stunt plane",
@@ -84,6 +92,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   lancer: {
     kind: "lancer",
+    guns: [[0.75, -0.35, 5.5], [-0.75, -0.35, 5.5]],
+    bolt: 0xff3a3a,
     name: "Lancer",
     rarity: "Uncommon",
     blurb: "a silver interceptor, the fastest thing on the deck",
@@ -96,6 +106,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   spearhead: {
     kind: "spearhead",
+    guns: [[2.9, 0, 2.2], [-2.9, 0, 2.2]],
+    bolt: 0xff3a3a,
     name: "Spearhead",
     rarity: "Uncommon",
     blurb: "a wedge-shaped star interceptor, very fast in a straight line",
@@ -110,6 +122,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   trident: {
     kind: "trident",
+    guns: [[0, 2.1, 1.2], [1.8, -0.6, 1.2], [-1.8, -0.6, 1.2]],
+    bolt: 0x4dff6a,
     name: "Trident",
     rarity: "Rare",
     blurb: "a three-blade dogfighter, the twitchiest thing in the sky",
@@ -124,6 +138,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   nomad: {
     kind: "nomad",
+    guns: [[2.6, 0.1, 3.4], [-2.6, 0.1, 3.4]],
+    bolt: 0x4dff6a,
     name: "Nomad",
     rarity: "Rare",
     blurb: "a heavy twin-hull fighter with four engines",
@@ -138,6 +154,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   starwing: {
     kind: "starwing",
+    guns: [[2.3, -0.6, 1.6], [-2.3, -0.6, 1.6]],
+    bolt: 0xff3a3a,
     name: "Starwing",
     rarity: "Rare",
     blurb: "a ring-wing star fighter that turns on a dime",
@@ -152,6 +170,8 @@ export const JET_TYPES: Record<JetKind, JetType> = {
   },
   golden: {
     kind: "golden",
+    guns: [[1.1, -0.45, 4.5], [-1.1, -0.45, 4.5]],
+    bolt: 0xffd23a,
     name: "Golden Angel",
     rarity: "Legendary",
     blurb: "the all-gold Vibe Angel, with a bigger burner",

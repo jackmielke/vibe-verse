@@ -24,6 +24,7 @@ import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
 import { JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
+import { createLasers } from "./lasers";
 import { createSmoke } from "./smoke";
 import { CARRIER, DIAMOND, LAP, showClock, showCycle, showLength, squadronAt, type SquadronPose } from "./show";
 import { buildCarrier } from "./carrier";
@@ -68,6 +69,8 @@ export interface JetUi {
 }
 
 export type JetEvent =
+  | { type: "zap"; x: number; y: number; z: number; wet: boolean; color: number }
+  | { type: "drone"; x: number; y: number; z: number; count: number }
   | { type: "board"; kind: JetKind; livery: string | null }
   | { type: "restock"; kind: JetKind }
   | { type: "liftoff" }
@@ -113,6 +116,8 @@ export interface AngelJets {
     schedule(): { length: number; cycle: number; clock: number };
     /** Start an airshow now, on this device only. */
     airshow(): void;
+    /** The target drones over the bay. */
+    drones(): Array<{ up: boolean; pos: number[] }>;
   };
   dispose(): void;
 }
@@ -379,6 +384,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   // ---- Smoke -----------------------------------------------------------------
   const smoke = createSmoke(opts.lowDetail ? 900 : 1800, opts.lowDetail ? 6 : 9);
   group.add(smoke.mesh);
+  const lasers = createLasers(group, { floor: (x, z, y) => opts.floor(x, z, y), blocked: opts.blocked, wet: opts.wet });
+  let gunCool = 0;
+  let gunNext = 0;
+  let dronesDown = 0;
   trash.push(smoke);
   const STRIDE = opts.lowDetail ? 4 : 2.4;
   const lastPuff = DIAMOND.map(() => new THREE.Vector3(Infinity, 0, 0));
@@ -468,6 +477,23 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     roarFilter.frequency.value += ((on ? 380 + sp * 6 + burn * 500 : 300) - roarFilter.frequency.value) * k;
     whineGain.gain.value += ((on ? 0.012 + 0.01 * burn : 0) - whineGain.gain.value) * k;
     whine.frequency.value += ((600 + sp * 9) - whine.frequency.value) * k;
+  };
+
+  /** A blaster shot: a quick falling zing, a little lower for green bolts. */
+  const pew = (color: number) => {
+    if (!ac || ac.state !== "running" || opts.muted()) return;
+    const t0 = ac.currentTime;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = "sawtooth";
+    const f = color === 0x4dff6a ? 1300 : 1700;
+    o.frequency.setValueAtTime(f + Math.random() * 200, t0);
+    o.frequency.exponentialRampToValueAtTime(180, t0 + 0.16);
+    g.gain.setValueAtTime(0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+    o.connect(g).connect(ac.destination);
+    o.start(t0);
+    o.stop(t0 + 0.2);
   };
 
   const flameOn = (on: boolean, burner: number, dt: number) => {
@@ -686,6 +712,19 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         }
       }
       if (!state) playerPuff.set(Infinity, 0, 0);
+      // Blasters: about seven bolts a second, from each gun in turn.
+      gunCool = Math.max(0, gunCool - dt);
+      if (state && flyingSlot >= 0 && ctx.input.fire && gunCool <= 0) {
+        const t = flyingType();
+        gunCool = 0.14;
+        const gun = t.guns[gunNext++ % t.guns.length];
+        lasers.fire(state.pos, state.q, state.speed, gun, t.bolt);
+        pew(t.bolt);
+      }
+      for (const h of lasers.update(dt)) {
+        if (h.type === "drone") events.push({ ...h, count: ++dronesDown });
+        else events.push(h);
+      }
       smoke.update(dt, ctx.camera);
       updateAudio(dt);
       return lock;
@@ -803,9 +842,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         showOffset = 0;
         showOffset = showClock(Date.now() / 1000);
       },
+      drones: () => lasers.drones(),
     },
 
     dispose() {
+      lasers.dispose();
       trash.forEach((t) => t.dispose());
       try {
         void ac?.close();

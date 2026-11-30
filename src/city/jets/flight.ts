@@ -23,6 +23,8 @@ export interface JetInput {
   burner: number;
   /** Airbrake (and wheel brakes on the runway), 0..1. */
   brake: number;
+  /** Blasters held down. */
+  fire?: boolean;
 }
 
 export interface JetState {

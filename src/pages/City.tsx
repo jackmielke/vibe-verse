@@ -1312,6 +1312,7 @@ export default function City() {
   const jetsRef = useRef<AngelJets | null>(null);
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
   const jetBrakeRef = useRef(false);
+  const jetFireRef = useRef(false);
   const jetActRef = useRef<(() => boolean) | null>(null);
   const jetTenderRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
@@ -2142,6 +2143,7 @@ export default function City() {
       scene,
       ground: (x, z, y) => Math.max(beachHeightAt(x, z) ?? 0, supportHeightAt(x, z, y + 0.5)),
       lowDetail: smallScreen,
+      muted: () => mutedRef.current,
     });
     folkRef.current = folk;
     landmarksRef.current = landmarks;
@@ -9271,6 +9273,7 @@ export default function City() {
               roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
               burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
               brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
+              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current,
             },
           });
           if (jlock) {
@@ -9282,7 +9285,13 @@ export default function City() {
           for (const ev of angelJets.events()) {
             if (ev.type === "board") {
               const t = JET_TYPES[ev.kind];
-              toast(`✈️ ${ev.livery ? ev.livery + " " : ""}${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner." : "W climbs, S dives, A and D bank. Shift for the burner, Space for smoke, E to get out.") });
+              toast(`✈️ ${ev.livery ? ev.livery + " " : ""}${t.name}, cleared for takeoff`, { description: `${t.rarity}: ${t.blurb}. ` + (isTouch ? "Pull the stick back to climb, hold the jump button for the burner, hold Blasters to fire." : "W climbs, S dives, A and D bank. Shift for the burner, R or F fires the blasters, Space for smoke, E to get out.") });
+            } else if (ev.type === "zap") {
+              crashFx.explode(ev.x, ev.y, ev.z, ev.wet ? 0.3 : 0.25, ev.color);
+            } else if (ev.type === "drone") {
+              crashFx.explode(ev.x, ev.y, ev.z, 1.1, 0xd8262b);
+              soundsRef.current?.chime(6);
+              toast(`🎯 Drone down! (${ev.count})`, { description: "A target drone over the bay. It comes back in twenty seconds." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
@@ -9510,7 +9519,7 @@ export default function City() {
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,
             heist: heistChase.isActive() ? heistChase.pos() : null,
-            firing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
+            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
             throwing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyX") || touchThrowRef.current),
             grounded: onGround && knockdown <= 0 && !activeMountRef.current,
             riding: ridingBad,
@@ -12419,6 +12428,7 @@ export default function City() {
         onSmoke={() => jetsRef.current?.toggleSmoke()}
         onExit={() => jetsRef.current?.act(new THREE.Vector3())}
         onBrake={(on) => { jetBrakeRef.current = on; }}
+        onFire={(on) => { jetFireRef.current = on; }}
       />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}

@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-11-30-blasters-sage-droid",
+    date: "2026-11-30",
+    emoji: "🔴",
+    title: "Blasters, target drones, and a tiny sage on the carrier",
+    body: "Every jet on the VVS Daybreak now has blasters: hold R or F (or the Blasters button on a phone) to fire. Six red target drones circle the bay around the carrier for you to shoot down, and each one comes back after twenty seconds. Forward of the ship's tower you'll find Master Moss, a tiny green sage with a walking stick, and Bloop, his beeping little droid. Press T by either one to chat.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-30-star-fighters",
     date: "2026-11-30",
     emoji: "🛸",
