@@ -29,6 +29,7 @@ import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/pr
 import { createDancePose, evalDance, findDance } from "@/components/city/dances";
 import { softDot } from "@/city/softDot";
 import { createAshramMusic } from "./music";
+import type { Bench } from "../seats";
 import { CLASS, FlowTracker, breathCue, classAt, loadStats, meditationNote, saveStats, statsLine } from "./yoga";
 
 export { CLASS, classAt, CLASS_LOOP, FlowTracker, meditationNote } from "./yoga";
@@ -133,6 +134,8 @@ export interface Ashram {
   cameraShot(aspect?: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
   ui(): AshramUi;
   update(dt: number, player: THREE.Vector3, o: { muted: boolean; night: boolean; christmas: boolean }): void;
+  /** The stone bench by the zen garden, for sitting on (src/city/seats.ts). */
+  benches: Bench[];
   setMuted(m: boolean): void;
   sound(): { level: number; meter: number; blocked: boolean };
   dispose(): void;
@@ -739,6 +742,7 @@ export function buildAshram(opts: { lowDetail?: boolean } = {}): Ashram {
 
   // ---- The Bodhi tree ------------------------------------------------------------------
   const cushions: { bodhi: Cushion[]; deck: Cushion[] } = { bodhi: [], deck: [] };
+  const benches: Bench[] = [];
   {
     const { x, z } = BODHI;
     // Its platform: a low round terrace with a stone edge.
@@ -806,6 +810,7 @@ export function buildAshram(opts: { lowDetail?: boolean } = {}): Ashram {
     }
     // A stone bench to look at it from.
     box(stone, x - 2, x + 2, GY, GY + 0.45, z + hd + 1.4, z + hd + 2.0);
+    benches.push({ x: AX + x, z: AZ + z + hd + 1.7, top: GY + 0.45, yaw: Math.PI, half: 2, depth: 0.3, backless: true });
     // A bamboo fence along the sea side.
     for (let k = -hw; k <= hw; k += 0.22) put(bamboo, new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5).translate(x + k, GY + 0.65, z - hd - 1.3));
     put(bamboo, new THREE.CylinderGeometry(0.04, 0.04, hw * 2, 5).rotateZ(Math.PI / 2).translate(x, GY + 1.0, z - hd - 1.22));
@@ -1163,6 +1168,7 @@ export function buildAshram(opts: { lowDetail?: boolean } = {}): Ashram {
   return {
     group,
     boxes,
+    benches,
     entrance,
     spawn,
     spawnYaw: Math.PI, // camera behind, looking south down the pool

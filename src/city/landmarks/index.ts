@@ -45,6 +45,7 @@ import { buildEiffel } from "./eiffel";
 import { buildPark } from "./park";
 import { buildMarina, type Boat } from "./marina";
 import type { MatchEvent, MatchUi } from "./match";
+import type { Bench } from "../seats";
 
 export type { LandmarkKey } from "./common";
 
@@ -95,6 +96,8 @@ export interface LandmarkSite {
 export interface Landmarks {
   group: THREE.Group;
   sites: LandmarkSite[];
+  /** Benches to sit on (the park's), for src/city/seats.ts. */
+  benches: Bench[];
   /**
    * Advance everything. Returns where the player's feet must be this frame,
    * or null to leave them to physics.
@@ -410,6 +413,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
   const tmpLook = new THREE.Vector3();
 
   return {
+    benches: park.benches,
     group,
     sites: [
       {

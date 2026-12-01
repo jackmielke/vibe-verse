@@ -694,7 +694,42 @@ export const YOGA_POSES: readonly DanceDef[] = YOGA_LIST;
 /** A yoga pose rather than a dance: held, silent, and not counted as dancing. */
 export const isYogaPose = (id: string | null | undefined): boolean => !!id && id.startsWith("yoga-");
 
-const BY_ID = new Map([...DANCE_LIST, ...YOGA_LIST].map((d) => [d.id, d]));
+/**
+ * Resting poses: sitting on a bench (src/city/seats.ts). Like the yoga poses
+ * they ride the dance rig so peers see you sitting, and like them they are
+ * kept off the wheel and out of the dance count.
+ */
+const REST_LIST: DanceDef[] = [
+  {
+    id: "rest-bench",
+    label: "Sit",
+    emoji: "🪑",
+    blurb: "Take a seat and look around.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      // Feet are on the seat; the hips come down onto it.
+      p.rootY = -0.74;
+      p.torso.x = 0.06 - 0.02 * br;
+      p.head.x = -0.04 - 0.02 * br;
+      // Thighs out level over the front edge, shins hanging, a little apart.
+      setLeg(p.legL, 1, 1.5, 0.1, 1.5, 0.7);
+      setLeg(p.legR, -1, 1.5, 0.1, 1.5, 0.7);
+      // Hands resting on the thighs.
+      setArm(p.armL, 1, 0.45, 0.22, 0.75);
+      setArm(p.armR, -1, 0.45, 0.22, 0.75);
+    },
+  },
+];
+
+/** The resting poses (just sitting, for now). Not on the emote wheel. */
+export const REST_POSES: readonly DanceDef[] = REST_LIST;
+
+/** Held still rather than danced: a yoga pose or a resting one. Not grooved and not counted as dancing. */
+export const isHeldPose = (id: string | null | undefined): boolean => isYogaPose(id) || (!!id && id.startsWith("rest-"));
+
+const BY_ID = new Map([...DANCE_LIST, ...YOGA_LIST, ...REST_LIST].map((d) => [d.id, d]));
 
 export const findDance = (id: string | null | undefined): DanceDef | null =>
   (id && BY_ID.get(id)) || null;

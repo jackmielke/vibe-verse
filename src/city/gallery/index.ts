@@ -22,6 +22,7 @@ import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { ART, hangFor, utcDay, type Artwork } from "./art";
 
+import { findBench, type Bench } from "../seats";
 export { ART, type Artwork } from "./art";
 
 /** Cell (7,8) of the 9×9 district: world (120, 160). */
@@ -91,6 +92,8 @@ export interface Gallery {
   close(): void;
   isOpen(): boolean;
   update(dt: number, player: THREE.Vector3): void;
+  /** The four benches down the middle, for sitting and looking (src/city/seats.ts). */
+  benches: Bench[];
   dispose(): void;
 }
 
@@ -287,8 +290,10 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
   solid(wall, PX0, PX1, CZ - PT / 2, CZ + PT / 2, 0, PH);
   solid(darkTrim, PX0 - 0.02, PX1 + 0.02, CZ - PT / 2 - 0.02, CZ + PT / 2 + 0.02, 0, 0.18, false);
   // Two benches each side of it, for sitting and looking.
+  const benches: Bench[] = [];
   for (const z of [CZ - 6.5, CZ + 6.5]) {
     for (const x of [CX - 4, CX + 4]) {
+      benches.push({ x, z, top: 0.5, yaw: 0, half: 1.8, depth: 0.45, backless: true });
       solid(benchTop, x - 1.8, x + 1.8, z - 0.45, z + 0.45, 0.38, 0.5);
       solid(darkTrim, x - 1.6, x - 1.4, z - 0.35, z + 0.35, 0, 0.38, false);
       solid(darkTrim, x + 1.4, x + 1.6, z - 0.35, z + 0.35, 0, 0.38, false);
@@ -400,6 +405,8 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
   let nearPiece: Hung | null = null;
   const pick = (p: THREE.Vector3): Hung | null => {
     if (!containsP(p)) return null;
+    // At a bench, E sits you down (the page's job), so the art steps aside.
+    if (findBench(benches, p)) return null;
     let best: Hung | null = null;
     let bestD = LOOK_DIST;
     for (const h of pieces) {
@@ -537,6 +544,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
     },
     close,
     isOpen: () => openIdx >= 0,
+    benches,
     update(_dt, player) {
       if (!woke && Math.hypot(player.x - CX, player.z - CZ) < WAKE_DIST) wake();
       nearPiece = pick(player);

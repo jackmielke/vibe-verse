@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-benches-2026-12-01",
+    date: "2026-12-01",
+    emoji: "🪑",
+    title: "Take a seat",
+    body: "Walk up to a bench in Vibe City and press E (or tap Sit down) to sit. Try the benches in the Vibe Gallery to take in the art, the park benches by the soccer pitch and the gardens, or the stone bench by the Ashram's zen garden. Take a step to stand up.",
+    tag: "new",
+    route: "/city?spawn=gallery",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-01-vibe-ashram",
     date: "2026-12-01",
     emoji: "🪷",

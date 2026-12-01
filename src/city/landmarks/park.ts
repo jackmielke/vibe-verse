@@ -12,10 +12,13 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { canvas, merge, rng, signTexture, solid, tex } from "./common";
+import type { Bench } from "../seats";
 import { buildMatch, MATCH_RUN_CAP, type MatchEvent, type MatchHuman, type MatchUi } from "./match";
 
 export interface Park {
   group: THREE.Group;
+  /** Every bench in the park, for sitting on (src/city/seats.ts). */
+  benches: Bench[];
   /** The pitch's centre, for "take me to the soccer field". */
   pitch: THREE.Vector3;
   garden: THREE.Vector3;
@@ -236,7 +239,10 @@ export function buildPark(opts: { boxes: WorldBox[]; pitchAt: { x: number; z: nu
   }
   // Benches either side of halfway.
   const benchMat = keep(new THREE.MeshStandardMaterial({ color: "#7a4b2a", roughness: 0.7 }));
+  const benches: Bench[] = [];
   const bench = (x: number, z: number, rot: number, parent: THREE.Object3D, worldX: number, worldZ: number) => {
+    // The back is on the mesh's -z, so a sitter faces its +z: the model yaw is `rot`.
+    benches.push({ x: worldX + x, z: worldZ + z, top: 0.5, yaw: rot, half: 1.1, depth: 0.25, sitOffset: 0.03 });
     const parts: THREE.BufferGeometry[] = [];
     const seat = new THREE.BoxGeometry(2.2, 0.08, 0.5);
     seat.translate(0, 0.48, 0);
@@ -483,6 +489,7 @@ export function buildPark(opts: { boxes: WorldBox[]; pitchAt: { x: number; z: nu
   const ballWorld = () => [P.x + b.x, b.y, P.z + b.z];
   return {
     group,
+    benches,
     pitch: new THREE.Vector3(P.x, 0, P.z + 4),
     garden: new THREE.Vector3(G.x, 0, G.z + 11),
     score: () => score,

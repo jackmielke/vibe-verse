@@ -127,6 +127,7 @@ import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
+import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
 import { fetchBoard, localBoard, type Board as ArcadeBoard } from "@/arcade/board";
@@ -218,7 +219,7 @@ import {
   createDancePose,
   evalDance,
   findDance,
-  isYogaPose,
+  isHeldPose,
   randomDanceId,
   releaseDanceSkeleton,
   stepDanceWeight,
@@ -1163,6 +1164,10 @@ export default function City() {
   const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
   const operaSeatRef = useRef<(() => void) | null>(null);
   const operaCanSitRef = useRef(false);
+  // Benches anywhere in the city (src/city/seats.ts): "near" shows Sit down, "seated" shows Stand up.
+  const [benchUi, setBenchUi] = useState<"near" | "seated" | null>(null);
+  const benchSitRef = useRef<(() => void) | null>(null);
+  const benchCanSitRef = useRef(false);
   // The Vibe Ashram (src/city/ashram): the class, the cushions, the bowl, the candles.
   const [ashramUi, setAshramUi] = useState<AshramUi | null>(null);
   const ashramActRef = useRef<(() => void) | null>(null);
@@ -2331,6 +2336,8 @@ export default function City() {
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
+    // Every plain bench in the city, for sitting on (src/city/seats.ts).
+    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches];
     // The Vibe Physics Center, a courtyard of physicists to learn from (7,6).
     const physics = buildPhysicsCenter();
     scene.add(physics.group);
@@ -4511,6 +4518,8 @@ export default function City() {
     let danceId: string | null = null;
     /** The yoga pose the ashram last put the player in, so a change of dance from anywhere else ends the session. */
     let ashramPose: string | null = null;
+    /** The bench spot you are sitting on, or null. Held with the `rest-bench` pose. */
+    let benchSeat: BenchSpot | null = null;
     let danceWeight = 0;
     let danceReleased = true;
     let danceSk: DanceSkeleton | null = null;
@@ -5037,6 +5046,10 @@ export default function City() {
       }
       if (e.code === "KeyE" && !e.repeat && cinemaCanSitRef.current) {
         cinemaSeatRef.current?.();
+        return;
+      }
+      if (e.code === "KeyE" && !e.repeat && benchCanSitRef.current) {
+        benchSitRef.current?.();
         return;
       }
       if (e.code === "KeyE" && !e.repeat && arcadeStationRef.current && !cabinetOpenRef.current) {
@@ -5650,6 +5663,12 @@ export default function City() {
         ball: (k?: [number, number, number, number]) => landmarks.devBall(k),
         match: (op?: string, arg?: number) => landmarks.devMatch(op, arg),
         boat: (at?: [number, number, number]) => landmarks.devBoat(at),
+      };
+      // Every bench you can sit on, and E as a script would press it (src/city/seats.ts).
+      (window as unknown as Record<string, unknown>).__cityBenches = {
+        list: () => cityBenches.map((b) => ({ ...b })),
+        sit: () => benchSitRef.current?.(),
+        ui: () => ({ can: benchCanSitRef.current }),
       };
       (window as unknown as Record<string, unknown>).__cityPos = () => {
         const k = drivingKartRef.current >= 0 ? kartStates[drivingKartRef.current] : null;
@@ -7416,6 +7435,26 @@ export default function City() {
       modelHolder.rotation.y = modelYaw;
       camYaw = r.place.yaw + Math.PI;
     };
+    // E at a bench: sit on the nearest spot along it, facing out (or, on a
+    // backless one, the way you were looking). E again, or any step, stands
+    // you up; the frame loop notices the pose went.
+    benchSitRef.current = () => {
+      if (benchSeat) {
+        benchSeat = null;
+        if (danceId === "rest-bench") setDance(null, true);
+        return;
+      }
+      const s = findBench(cityBenches, player.position, camYaw + Math.PI);
+      if (!s) return;
+      ensureAudioRef.current?.();
+      player.position.set(s.x, s.y + 0.02, s.z);
+      vel.set(0, 0, 0);
+      modelYaw = s.yaw;
+      modelHolder.rotation.y = modelYaw;
+      camYaw = s.yaw + Math.PI;
+      setDance("rest-bench", true);
+      benchSeat = s;
+    };
     // /city?spawn=opera: the back of the Concert Hall, facing the orchestra.
     operaSpawnRef.current = () => {
       player.position.copy(opera.spawn);
@@ -8962,7 +9001,7 @@ export default function City() {
       // rather than as you being a metronome.
       // A held yoga pose is not grooved: it is meant to be still.
       if (danceDef && danceWeight > 0) {
-        if (isYogaPose(danceDef.id)) evalDance(danceDef, dancePose);
+        if (isHeldPose(danceDef.id)) evalDance(danceDef, dancePose);
         else evalDanceGrooved(danceDef, dancePose, myGroove);
       }
 
@@ -9242,6 +9281,14 @@ export default function City() {
           } else if (ashramPose) {
             if (danceId === ashramPose) setDance(null, true);
             ashramPose = null;
+          }
+        }
+        if (benchSeat) {
+          // Up you get: you walked, danced, got in something, or got pushed off.
+          const off = Math.hypot(player.position.x - benchSeat.x, player.position.z - benchSeat.z) > 0.6 || Math.abs(player.position.y - benchSeat.y) > 0.8;
+          if (danceId !== "rest-bench" || off || drivingKartRef.current >= 0 || !!activeMountRef.current) {
+            if (danceId === "rest-bench") setDance(null, true);
+            benchSeat = null;
           }
         }
         gallery.update(dt, player.position);
@@ -9714,6 +9761,13 @@ export default function City() {
             {
               const ou = opera.ui();
               operaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (ou.canSit || ou.seated);
+              {
+                const free = drivingKartRef.current < 0 && !activeMountRef.current && !cinemaCanSitRef.current && !operaCanSitRef.current && !ashramCanActRef.current;
+                const near = free && !benchSeat && !!findBench(cityBenches, pp, camYaw + Math.PI);
+                const show = benchSeat ? "seated" : near ? "near" : null;
+                benchCanSitRef.current = !!show;
+                setBenchUi((prev) => (prev === show ? prev : show));
+              }
               const show = ou.inside ? ou : null;
               setOperaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
@@ -10258,7 +10312,7 @@ export default function City() {
       // counts alongside the real people.
       danceFloor.setIce(holidayRef.current.holiday === "christmas");
       /** Dancing, as the music and the crowds count it: a yoga pose is not. */
-      const dancingNow = !!danceId && !isYogaPose(danceId);
+      const dancingNow = !!danceId && !isHeldPose(danceId);
       const floorDancers = danceFloor.update(dt, pos, (dancingNow ? 1 : 0) + peerDancers);
 
       // ---- THE BASEMENT: the room, and its two doors --------------------
@@ -10998,6 +11052,8 @@ export default function City() {
       opera.dispose();
       ashramActRef.current = null;
       ashramCanActRef.current = false;
+      benchSitRef.current = null;
+      benchCanSitRef.current = false;
       ashram.dispose();
       gallerySpawnRef.current = null;
       gallery.dispose();
@@ -13814,6 +13870,19 @@ export default function City() {
               )}
             </div>
           )}
+          {benchUi && (
+            <button
+              data-bench-pill
+              onClick={(e) => {
+                benchSitRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-200/70 backdrop-blur-md hover:bg-white/10"
+              style={{ background: "rgba(36,26,16,0.55)" }}
+            >
+              {benchUi === "seated" ? "🚶 Stand up" : "🪑 Sit down"}{isTouch ? "" : " (E)"}
+            </button>
+          )}
           {operaUi && (
             <div className="flex flex-col items-center gap-2">
               <div
@@ -14457,7 +14526,7 @@ export default function City() {
       )}
 
       {/* What you're dancing, while you're dancing it. */}
-      {entered && !isLive && activeDance && !isYogaPose(activeDance) && (
+      {entered && !isLive && activeDance && !isHeldPose(activeDance) && (
         <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 animate-scale-in">
           <span className="glass-panel rounded-full px-4 py-2 text-xs pointer-events-none">
             <span className="mr-1.5">{findDance(activeDance)?.emoji}</span>
