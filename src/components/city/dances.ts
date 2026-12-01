@@ -510,7 +510,191 @@ const DANCE_LIST: DanceDef[] = [
 
 export const DANCES: readonly DanceDef[] = DANCE_LIST;
 
-const BY_ID = new Map(DANCE_LIST.map((d) => [d.id, d]));
+// ---------------------------------------------------------------------------
+// Yoga (the Vibe Ashram's class)
+// ---------------------------------------------------------------------------
+
+/**
+ * Held poses rather than moves, for the Vibe Ashram (`src/city/ashram`).
+ *
+ * They ride the dance machinery because it is already the one thing that can
+ * put any character in the city into any shape, and because peers already
+ * render whatever dance id somebody reports: a yogi on one screen is a yogi on
+ * every screen. They are deliberately NOT in `DANCES`, so the emote wheel, the
+ * T key and the dance crowds never pick one, and `isYogaPose` keeps them out
+ * of the dance track's head count.
+ *
+ * Every pose breathes on one shared ten-second cycle (`yogaBreath`), the same
+ * one the ashram's breathing circle draws, so the chest rises as the circle
+ * grows. The long `lag` is what turns a change of pose into a flow: each joint
+ * eases into the next shape over about a second instead of snapping.
+ */
+const YOGA_BEAT = 0.25;
+/** 0 at the bottom of an exhale, 1 at the top of an inhale. Ten seconds round. */
+export const yogaBreath = (nowMs = Date.now()): number => 0.5 - 0.5 * Math.cos((2 * PI * (nowMs / 1000)) / 10);
+/** The same breath from a pose's beat count (`YOGA_BEAT` × the house tempo = half a beat a second). */
+const breathOfBeat = (b: number) => 0.5 - 0.5 * Math.cos((2 * PI * b) / 5);
+const YOGA_LAG = 0.38;
+
+const YOGA_LIST: DanceDef[] = [
+  {
+    id: "yoga-mountain",
+    label: "Mountain",
+    emoji: "🏔️",
+    blurb: "Tadasana. Stand tall, feet rooted, crown lifting.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = 0.008 * br;
+      p.torso.x = -0.04 * br;
+      p.head.x = -0.03 * br;
+      setArm(p.armL, 1, 0.04, 0.16 + 0.04 * br, 0.12);
+      setArm(p.armR, -1, 0.04, 0.16 + 0.04 * br, 0.12);
+      setLeg(p.legL, 1, 0, 0.03, 0.02);
+      setLeg(p.legR, -1, 0, 0.03, 0.02);
+    },
+  },
+  {
+    id: "yoga-salute",
+    label: "Upward Salute",
+    emoji: "🙌",
+    blurb: "Urdhva Hastasana. Sweep the arms up and look to the sky.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = 0.01 * br;
+      p.torso.x = -0.1 - 0.05 * br;
+      p.head.x = -0.28 - 0.06 * br;
+      setArm(p.armL, 1, 0.12, 2.85 + 0.06 * br, 0.08);
+      setArm(p.armR, -1, 0.12, 2.85 + 0.06 * br, 0.08);
+      setLeg(p.legL, 1, 0, 0.03, 0.02);
+      setLeg(p.legR, -1, 0, 0.03, 0.02);
+    },
+  },
+  {
+    id: "yoga-tree",
+    label: "Tree",
+    emoji: "🌳",
+    blurb: "Vrksasana. One foot to the inner thigh, arms grow up like branches.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      // A tree sways. Barely.
+      const sway = Math.sin((b * 2 * PI) / 7) * 0.02;
+      p.rootRoll = sway;
+      p.hips.z = -0.06;
+      p.torso.z = 0.05 - sway;
+      p.torso.x = -0.03 * br;
+      setLeg(p.legR, -1, 0, 0.02, 0.03);
+      // Knee out to the side, sole folded in against the standing thigh.
+      setLeg(p.legL, 1, 0.55, 1.0, 2.35, 0.2);
+      setArm(p.armL, 1, 0.1, 2.75 + 0.05 * br, 0.3);
+      setArm(p.armR, -1, 0.1, 2.75 + 0.05 * br, 0.3);
+    },
+  },
+  {
+    id: "yoga-warrior",
+    label: "Warrior II",
+    emoji: "⚔️",
+    blurb: "Virabhadrasana II. Wide stance, front knee bent, gaze past the front hand.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = -0.2;
+      p.torso.y = 0.12;
+      p.torso.x = -0.03 * br;
+      p.head.y = 0.95;
+      // The front (left) thigh swings forward and is then turned out to the
+      // side, so the bent knee points along the left arm.
+      p.legL.upper.x = -0.95;
+      p.legL.upper.y = 1.3;
+      p.legL.upper.z = 0.32;
+      p.legL.lower.x = 1.15;
+      p.legL.tip.x = -0.2;
+      setLeg(p.legR, -1, 0, 0.5, 0.05);
+      setArm(p.armL, 1, 0, 1.52 + 0.04 * br, 0.04);
+      setArm(p.armR, -1, 0, 1.52 + 0.04 * br, 0.04);
+    },
+  },
+  {
+    id: "yoga-goddess",
+    label: "Goddess",
+    emoji: "🪷",
+    blurb: "Utkata Konasana. Sink low with the knees wide, hands at the heart.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = -0.26 + 0.01 * br;
+      p.torso.x = -0.04 * br;
+      for (const [l, sd] of [[p.legL, 1], [p.legR, -1]] as const) {
+        l.upper.x = -0.85;
+        l.upper.y = 1.05 * sd;
+        l.upper.z = 0.28 * sd;
+        l.lower.x = 1.15;
+        l.tip.x = -0.25;
+      }
+      // Palms together in front of the chest.
+      setArm(p.armL, 1, 0.55, 0.18, 2.05);
+      setArm(p.armR, -1, 0.55, 0.18, 2.05);
+    },
+  },
+  {
+    id: "yoga-chair",
+    label: "Chair",
+    emoji: "🪑",
+    blurb: "Utkatasana. Sit back into an invisible chair and reach up.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = -0.24;
+      p.torso.x = 0.32 - 0.03 * br;
+      p.head.x = -0.2;
+      setLeg(p.legL, 1, 0.85, 0.04, 1.1);
+      setLeg(p.legR, -1, 0.85, 0.04, 1.1);
+      setArm(p.armL, 1, 2.55 + 0.05 * br, 0.12, 0.05);
+      setArm(p.armR, -1, 2.55 + 0.05 * br, 0.12, 0.05);
+    },
+  },
+  {
+    id: "yoga-lotus",
+    label: "Lotus",
+    emoji: "🧘",
+    blurb: "Padmasana. Sit, close the eyes and follow the breath.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = -0.8;
+      p.torso.x = -0.05 * br;
+      p.head.x = 0.12 - 0.04 * br;
+      // Thighs forward and wide, shins folded across.
+      for (const [l, sd] of [[p.legL, 1], [p.legR, -1]] as const) {
+        l.upper.x = -1.45;
+        l.upper.y = 0.55 * sd;
+        l.upper.z = 0.5 * sd;
+        l.lower.x = 2.45;
+        l.tip.x = -0.6;
+      }
+      // Hands resting on the knees.
+      setArm(p.armL, 1, 0.5, 0.32, 0.55);
+      setArm(p.armR, -1, 0.5, 0.32, 0.55);
+    },
+  },
+];
+
+/** The ashram's poses, in class order. Not on the emote wheel. */
+export const YOGA_POSES: readonly DanceDef[] = YOGA_LIST;
+
+/** A yoga pose rather than a dance: held, silent, and not counted as dancing. */
+export const isYogaPose = (id: string | null | undefined): boolean => !!id && id.startsWith("yoga-");
+
+const BY_ID = new Map([...DANCE_LIST, ...YOGA_LIST].map((d) => [d.id, d]));
 
 export const findDance = (id: string | null | undefined): DanceDef | null =>
   (id && BY_ID.get(id)) || null;

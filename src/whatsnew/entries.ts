@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-01-vibe-ashram",
+    date: "2026-12-01",
+    emoji: "🪷",
+    title: "The Vibe Ashram",
+    body: "A garden island off Vibe City's south-east shore, over a stone causeway. Roll out a mat in the Lotus Hall and join the yoga class, meditate under the Bodhi tree or on the sea deck, strike the great singing bowl and float candles on the lotus pool, all to a tanpura and a bamboo flute.",
+    tag: "new",
+    route: "/city?spawn=ashram",
+    world: "Vibe City",
+  },
+  {
     id: "2026-11-30-vibe-life-season-one",
     date: "2026-11-30",
     emoji: "🎬",

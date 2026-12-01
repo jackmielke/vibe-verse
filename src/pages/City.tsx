@@ -126,6 +126,7 @@ import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
 import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
+import { buildAshram, type AshramUi } from "@/city/ashram";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
 import { fetchBoard, localBoard, type Board as ArcadeBoard } from "@/arcade/board";
@@ -217,6 +218,7 @@ import {
   createDancePose,
   evalDance,
   findDance,
+  isYogaPose,
   randomDanceId,
   releaseDanceSkeleton,
   stepDanceWeight,
@@ -464,6 +466,7 @@ const DIRECT_SPAWNS = new Set([
   "cinema",
   "cinema2",
   "opera",
+  "ashram",
   "gallery",
   "moon",
   "mars",
@@ -611,6 +614,7 @@ export default function City() {
   const cinemaSpawnRef = useRef<(() => void) | null>(null);
   const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
+  const ashramSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
@@ -1159,6 +1163,10 @@ export default function City() {
   const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
   const operaSeatRef = useRef<(() => void) | null>(null);
   const operaCanSitRef = useRef(false);
+  // The Vibe Ashram (src/city/ashram): the class, the cushions, the bowl, the candles.
+  const [ashramUi, setAshramUi] = useState<AshramUi | null>(null);
+  const ashramActRef = useRef<(() => void) | null>(null);
+  const ashramCanActRef = useRef(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2313,6 +2321,12 @@ export default function City() {
     district.boxes.push(...opera.boxes);
     opera.setMuted(mutedRef.current);
     operaSeatRef.current = () => opera.toggleSeat(player.position);
+    // The Vibe Ashram, a garden island off the south-east shore at the end of
+    // the avenue at x = 140: a lotus pool, a Bodhi tree and a yoga class.
+    const ashram = buildAshram({ lowDetail: smallScreen });
+    scene.add(ashram.group);
+    district.boxes.push(...ashram.boxes);
+    ashram.setMuted(mutedRef.current);
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -2440,7 +2454,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3459,6 +3473,7 @@ export default function City() {
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -4494,6 +4509,8 @@ export default function City() {
        the bind has to record what "not posed" looks like before the mixer
        starts writing walk cycles onto the same bones. */
     let danceId: string | null = null;
+    /** The yoga pose the ashram last put the player in, so a change of dance from anywhere else ends the session. */
+    let ashramPose: string | null = null;
     let danceWeight = 0;
     let danceReleased = true;
     let danceSk: DanceSkeleton | null = null;
@@ -4504,7 +4521,7 @@ export default function City() {
        than derived from the character, so two people on the same avatar are
        still visibly two people. */
     const myGroove = makeGroove(Math.floor(Math.random() * 9973));
-    const setDance = (id: string | null) => {
+    const setDance = (id: string | null, quiet = false) => {
       /* A key press is a user gesture, and on the `?fresh=1` route it may be
          the FIRST one — nothing else on that path has opened an AudioContext.
          Without this, arriving from the hub and pressing T got you a dance in
@@ -4514,7 +4531,7 @@ export default function City() {
       const def = findDance(id);
       danceId = def ? def.id : null;
       setActiveDance(danceId);
-      if (def) soundsRef.current?.chime?.(1);
+      if (def && !quiet) soundsRef.current?.chime?.(1);
     };
     setDanceRef.current = setDance;
 
@@ -5008,6 +5025,10 @@ export default function City() {
       }
       if (e.code === "KeyE" && !e.repeat && onConcertStageRef.current) {
         concertSoloRef.current?.();
+        return;
+      }
+      if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
+        ashramActRef.current?.();
         return;
       }
       if (e.code === "KeyE" && !e.repeat && operaCanSitRef.current) {
@@ -5543,6 +5564,16 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityAshram = {
+        ui: () => ashram.ui(),
+        act: () => ashramActRef.current?.(),
+        pose: () => ashram.pose(),
+        stop: () => ashram.stop(),
+        spawn: () => ashramSpawnRef.current?.(),
+        entrance: () => ashram.entrance.toArray(),
+        sound: () => ashram.sound(),
+        boxes: () => ashram.boxes.length,
       };
       (window as unknown as Record<string, unknown>).__cityOpera = {
         ui: () => opera.ui(),
@@ -7366,6 +7397,25 @@ export default function City() {
       onGround = false;
       camYaw = -Math.PI / 2;
     };
+    // /city?spawn=ashram: just inside the gate, looking down the lotus pool.
+    ashramSpawnRef.current = () => {
+      player.position.copy(ashram.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = ashram.spawnYaw;
+    };
+    // E at the ashram: a mat, a cushion, the bowl or the pool. Starting a
+    // session puts you on your spot, facing the right way, camera behind.
+    ashramActRef.current = () => {
+      const r = ashram.act(player.position);
+      if (!r?.place) return;
+      ensureAudioRef.current?.();
+      player.position.copy(r.place.pos);
+      vel.set(0, 0, 0);
+      modelYaw = r.place.yaw;
+      modelHolder.rotation.y = modelYaw;
+      camYaw = r.place.yaw + Math.PI;
+    };
     // /city?spawn=opera: the back of the Concert Hall, facing the orchestra.
     operaSpawnRef.current = () => {
       player.position.copy(opera.spawn);
@@ -8910,7 +8960,11 @@ export default function City() {
       // room does. Without this the player is the one perfectly quantised
       // dancer on a floor full of people, which reads as the crowd being wrong
       // rather than as you being a metronome.
-      if (danceDef && danceWeight > 0) evalDanceGrooved(danceDef, dancePose, myGroove);
+      // A held yoga pose is not grooved: it is meant to be still.
+      if (danceDef && danceWeight > 0) {
+        if (isYogaPose(danceDef.id)) evalDance(danceDef, dancePose);
+        else evalDanceGrooved(danceDef, dancePose, myGroove);
+      }
 
       mixer?.update(dt);
       // Applied after the mixer, so the solved pose slerps on top of the live
@@ -9165,6 +9219,31 @@ export default function City() {
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
+        ashram.update(dt, player.position, {
+          muted: mutedRef.current || cinemaSeatedRef.current,
+          night: !isDayLook(citySky.get()),
+          christmas: holidayRef.current.holiday === "christmas",
+        });
+        {
+          // The ashram says which pose to hold; the dance rig holds it. If
+          // anything else changes the dance (walking off, T, a car), the
+          // session is over.
+          const want = ashram.pose();
+          if (want) {
+            if (danceId !== want) {
+              if (ashramPose && danceId !== ashramPose) {
+                ashram.stop();
+                ashramPose = null;
+              } else {
+                setDance(want, true);
+                ashramPose = want;
+              }
+            }
+          } else if (ashramPose) {
+            if (danceId === ashramPose) setDance(null, true);
+            ashramPose = null;
+          }
+        }
         gallery.update(dt, player.position);
         physics.update(dt, player.position);
         {
@@ -9617,6 +9696,17 @@ export default function City() {
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
                   prev.key === show.key && prev.picked === show.picked && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
+                  ? prev
+                  : show,
+              );
+            }
+            {
+              const au = ashram.ui();
+              ashramCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (!!au.action || !!au.session);
+              const show = au.near || au.session || au.toast ? au : null;
+              setAshramUi((prev) =>
+                prev === show || (prev && show && prev.near === show.near && prev.toast === show.toast && prev.stats === show.stats &&
+                  prev.needsTap === show.needsTap && prev.action?.kind === show.action?.kind && !prev.session && !show.session)
                   ? prev
                   : show,
               );
@@ -10167,11 +10257,13 @@ export default function City() {
       // Returns how many of its regulars are dancing, which the music below
       // counts alongside the real people.
       danceFloor.setIce(holidayRef.current.holiday === "christmas");
-      const floorDancers = danceFloor.update(dt, pos, (danceId ? 1 : 0) + peerDancers);
+      /** Dancing, as the music and the crowds count it: a yoga pose is not. */
+      const dancingNow = !!danceId && !isYogaPose(danceId);
+      const floorDancers = danceFloor.update(dt, pos, (dancingNow ? 1 : 0) + peerDancers);
 
       // ---- THE BASEMENT: the room, and its two doors --------------------
       onGroundForDebug = onGround;
-      const clubDancers = club.update(dt, pos, !!danceId);
+      const clubDancers = club.update(dt, pos, dancingNow);
       if (clubDoorCooldown > 0) clubDoorCooldown -= dt;
       else if (pos.distanceTo(STAIR) < 1.9 && onGround) {
         clubDoorCooldown = 2.5;
@@ -10216,7 +10308,7 @@ export default function City() {
       // At the Vibe Bowl the band is the music, so the dance track stays out of it.
       const crowd = concert.near(pos)
         ? 0
-        : (danceId ? 1 : 0) + peerDancers + floorDancers + (club.contains(pos) ? clubDancers : 0);
+        : (dancingNow ? 1 : 0) + peerDancers + floorDancers + (club.contains(pos) ? clubDancers : 0);
       musicRef.current?.update(crowd);
       if (crowd !== crowdShown) {
         crowdShown = crowd;
@@ -10450,7 +10542,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10510,7 +10602,7 @@ export default function City() {
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
-          const shot = devS ?? storyShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? storyShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10904,6 +10996,9 @@ export default function City() {
       operaSeatRef.current = null;
       operaCanSitRef.current = false;
       opera.dispose();
+      ashramActRef.current = null;
+      ashramCanActRef.current = false;
+      ashram.dispose();
       gallerySpawnRef.current = null;
       gallery.dispose();
       physics.dispose();
@@ -11076,6 +11171,7 @@ export default function City() {
       else if (spawn === "cinema") cinemaSpawnRef.current?.();
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
+      else if (spawn === "ashram") ashramSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
@@ -13646,6 +13742,78 @@ export default function City() {
               </div>
             </div>
           )}
+          {ashramUi && (
+            <div className="flex flex-col items-center gap-2" data-ashram>
+              {ashramUi.session ? (
+                <div
+                  className="glass-panel rounded-3xl px-5 py-3 text-center text-white border border-amber-100/40 backdrop-blur-md shadow-[0_0_32px_rgba(255,214,160,0.3)] flex items-center gap-4"
+                  style={{ background: "rgba(38,28,18,0.55)" }}
+                >
+                  {/* The breathing circle: grows on the in-breath, shrinks on the out. */}
+                  <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+                    <div className="absolute inset-0 rounded-full border border-amber-100/30" />
+                    <div
+                      className="rounded-full bg-amber-200/30 border border-amber-100/70 shadow-[0_0_18px_rgba(255,220,170,0.6)]"
+                      style={{ width: `${30 + ashramUi.session.breath * 70}%`, height: `${30 + ashramUi.session.breath * 70}%`, transition: "width 0.25s linear, height 0.25s linear" }}
+                    />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-amber-100/80">
+                      {ashramUi.session.kind === "yoga"
+                        ? ashramUi.session.step > 0
+                          ? `🧘 Pose ${ashramUi.session.step} of ${ashramUi.session.steps} · ${ashramUi.session.held}/${ashramUi.session.steps} held`
+                          : "🔔 Rest"
+                        : `🪷 ${ashramUi.session.subtitle}`}
+                    </div>
+                    <div className="text-base font-semibold leading-tight">
+                      {ashramUi.session.title}
+                      {ashramUi.session.kind === "yoga" && <span className="font-normal italic text-white/70"> · {ashramUi.session.subtitle}</span>}
+                    </div>
+                    <div className="text-xs text-white/80 max-w-[17rem]">{ashramUi.session.cue}</div>
+                    <div className="text-[11px] text-amber-100/90 tabular-nums mt-0.5">
+                      {ashramUi.session.breathWord} ·{" "}
+                      {ashramUi.session.kind === "yoga"
+                        ? `${Math.ceil(ashramUi.session.secs)}s`
+                        : `${Math.floor(ashramUi.session.secs / 60)}:${String(Math.floor(ashramUi.session.secs) % 60).padStart(2, "0")}`}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                ashramUi.near && (
+                  <div
+                    className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-amber-100/40 backdrop-blur-md"
+                    style={{ background: "rgba(38,28,18,0.5)" }}
+                  >
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-amber-100/90">🪷 Vibe Ashram</div>
+                    <div className="text-[11px] text-white/75">{ashramUi.stats || "Mats in the Lotus Hall, cushions under the Bodhi tree"}</div>
+                  </div>
+                )
+              )}
+              {ashramUi.toast && (
+                <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-amber-50 border border-amber-100/40 pointer-events-none" style={{ background: "rgba(38,28,18,0.55)" }}>
+                  {ashramUi.toast}
+                </div>
+              )}
+              {ashramUi.needsTap && (
+                <div className="text-[11px] text-white/80 pointer-events-none">🔈 Tap anywhere to hear the flute and the bowls</div>
+              )}
+              {(ashramUi.action || ashramUi.session) && (
+                <button
+                  onClick={(e) => {
+                    ashramActRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-amber-100/70 backdrop-blur-md hover:bg-white/10 shadow-[0_0_24px_rgba(255,214,160,0.35)]"
+                  style={{ background: "rgba(38,28,18,0.55)" }}
+                >
+                  {ashramUi.session
+                    ? ashramUi.session.kind === "yoga" ? "🙏 Roll up your mat" : "🙏 Open your eyes"
+                    : `${ashramUi.action!.emoji} ${ashramUi.action!.label}`}
+                  {isTouch ? "" : " (E)"}
+                </button>
+              )}
+            </div>
+          )}
           {operaUi && (
             <div className="flex flex-col items-center gap-2">
               <div
@@ -14289,7 +14457,7 @@ export default function City() {
       )}
 
       {/* What you're dancing, while you're dancing it. */}
-      {entered && !isLive && activeDance && (
+      {entered && !isLive && activeDance && !isYogaPose(activeDance) && (
         <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 animate-scale-in">
           <span className="glass-panel rounded-full px-4 py-2 text-xs pointer-events-none">
             <span className="mr-1.5">{findDance(activeDance)?.emoji}</span>

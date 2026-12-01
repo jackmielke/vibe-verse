@@ -31,6 +31,7 @@ import {
   createDancePose,
   evalDanceGrooved,
   findDance,
+  isYogaPose,
   makeGroove,
   type DanceGroove,
   releaseDanceSkeleton,
@@ -1052,7 +1053,8 @@ export function createMultiplayer(opts: {
       const r2 = radius * radius;
       let n = 0;
       for (const g of ghosts.values()) {
-        if (!g.dance) continue;
+        // Somebody holding a yoga pose at the ashram is not dancing.
+        if (!g.dance || isYogaPose(g.dance)) continue;
         const p = g.group.position;
         if (p.y < -100) continue; // not spawned yet
         const dx = p.x - x;
