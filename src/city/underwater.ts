@@ -78,6 +78,12 @@ export interface Underwater {
   update(dt: number, timeSec: number, depth: number, eye: THREE.Vector3): void;
   /** True while the camera is under. */
   submerged(): boolean;
+  /**
+   * Somewhere the water is clearer than the bay: Atlantis lights its own
+   * crater, so you can see across it. `k` 0..1 blends the sight line toward
+   * `far` metres and the colour toward `color`. Set before each `update`.
+   */
+  setClarity(k: number, far: number, color: THREE.Color): void;
   dispose(): void;
 }
 
@@ -408,8 +414,16 @@ export function createUnderwater(targets: UnderwaterTargets): Underwater {
   const tint = new THREE.Color();
   const scratch = new THREE.Color();
 
+  let clarK = 0;
+  let clarFar = FOG_FAR;
+  const clarColor = new THREE.Color();
   return {
     group,
+    setClarity(k, far, color) {
+      clarK = THREE.MathUtils.clamp(k, 0, 1);
+      clarFar = far;
+      clarColor.copy(color);
+    },
     patch(material) {
       if (!material) return;
       if (Array.isArray(material)) material.forEach(patchOne);
@@ -482,11 +496,14 @@ export function createUnderwater(targets: UnderwaterTargets): Underwater {
        */
       const abyss = THREE.MathUtils.clamp((depthEased - 18) / 55, 0, 1);
       tint.lerp(ABYSS, abyss);
+      // Clearer, self-lit water (Atlantis): the colour of its glow, and a
+      // sight line long enough to see the city across its crater.
+      if (clarK > 0) tint.lerp(clarColor, clarK * 0.75);
       fog.color.copy(surface.fogColor).lerp(tint, k);
       fog.near = THREE.MathUtils.lerp(surface.fogNear, FOG_NEAR, k);
       fog.far = THREE.MathUtils.lerp(
         surface.fogFar,
-        THREE.MathUtils.lerp(FOG_FAR, 34, abyss),
+        THREE.MathUtils.lerp(THREE.MathUtils.lerp(FOG_FAR, 34, abyss), clarFar, clarK),
         k,
       );
       (scene.background as THREE.Color).copy(surface.background).lerp(tint, k);

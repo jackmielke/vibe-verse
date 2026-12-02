@@ -132,11 +132,15 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
   group.add(bolt);
   let nextStrike = 4 + Math.random() * 8;
   let flash = 0; // 0..1, decays
+  /** How much of the ambient right now is lightning, so it can be taken back out. */
+  let flashBoost = 0;
 
   let t = 0;
   const tmp = new THREE.Vector3();
 
   const applyAtmosphere = (day: boolean) => {
+    // The day/night pass has just reset the ambient, so no flash is in it.
+    flashBoost = 0;
     lastDay = day;
     const { fog, ambient, hemi, sun, skyUniforms, scene } = targets;
     if (kind === "clear") return; // day/night already set the truth
@@ -241,9 +245,15 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
           flash = Math.max(0, flash - dt * 3.4);
           const pulse = flash > 0.72 ? 1 : flash > 0.55 ? 0.35 : flash;
           bolt.intensity = pulse * 14;
-          targets.ambient.intensity += pulse * 1.1;
+          // Added as a delta on top of last frame's, not stacked: `+=` every
+          // frame of a flash ratcheted the ambient up by several units per
+          // strike, and nothing reset it until the next day/night pass, so a
+          // long storm slowly bleached the whole city white.
+          targets.ambient.intensity += pulse * 1.1 - flashBoost;
+          flashBoost = pulse * 1.1;
         } else {
           bolt.intensity = 0;
+          if (flashBoost) { targets.ambient.intensity -= flashBoost; flashBoost = 0; }
         }
       }
     },

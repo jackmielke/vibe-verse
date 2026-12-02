@@ -3,6 +3,11 @@ import App from "./App.tsx";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { installGlobalErrorCapture } from "@/lib/errorLog";
 import "./index.css";
+import { installAudioSafety } from "@/lib/audioSafety";
+
+// Before any world can build an AudioContext: every one of them goes through
+// a limiter and a stuck-tone detector on its way to the speakers.
+installAudioSafety();
 
 // Catch async rejections + global runtime errors (things a React
 // ErrorBoundary can't see) so nothing is lost silently.

@@ -170,12 +170,12 @@ export function createTyreRig(g: AudioGraph): TyreRig {
   const squealBp = ac.createBiquadFilter();
   squealBp.type = "bandpass";
   squealBp.frequency.value = 1400;
-  squealBp.Q.value = 8.5;
+  squealBp.Q.value = 5; // 8.5 rang like a glass
   const squealPeak = ac.createBiquadFilter();
   squealPeak.type = "peaking";
   squealPeak.frequency.value = 2600;
   squealPeak.Q.value = 4;
-  squealPeak.gain.value = 8;
+  squealPeak.gain.value = 3;
   const squealGain = ac.createGain();
   squealGain.gain.value = 0.0001;
   squealSrc.connect(squealBp).connect(squealPeak).connect(squealGain).connect(bus);
@@ -185,13 +185,13 @@ export function createTyreRig(g: AudioGraph): TyreRig {
   // A pitched core an octave under the band gives the squeal a note to hang
   // on; pure filtered noise reads as wind, not rubber.
   const squealTone = ac.createOscillator();
-  squealTone.type = "sawtooth";
+  squealTone.type = "triangle"; // a sawtooth here was a piercing whistle
   squealTone.frequency.value = 700;
   const squealToneGain = ac.createGain();
-  squealToneGain.gain.value = 0.05;
+  squealToneGain.gain.value = 0.03;
   const squealToneLp = ac.createBiquadFilter();
   squealToneLp.type = "lowpass";
-  squealToneLp.frequency.value = 2400;
+  squealToneLp.frequency.value = 1800;
   squealTone.connect(squealToneGain).connect(squealToneLp).connect(squealGain);
   squealTone.start(t0);
   owned.push(squealToneGain, squealToneLp);
@@ -248,10 +248,19 @@ export function createTyreRig(g: AudioGraph): TyreRig {
   if (rattleSrc) sources.push(rattleSrc);
 
   let mixSmooth: number[] = [0, 0, 0, 0, 0];
+  /**
+   * Seconds the tyres have been squealing without a break. Real tyres scrub
+   * and recover; a kart pinned against a wall, or held in one endless drift,
+   * would otherwise hold one bright pitch for as long as it lasted, which is
+   * the ringing Jack heard (Dec 2026). Past SQUEAL_FRESH it eases off.
+   */
+  let squealHeld = 0;
+  const SQUEAL_FRESH = 1.2;
 
   function update(state: TyreState | null, dt: number): void {
     const t = ac.currentTime;
     if (!state || !state.grounded) {
+      squealHeld = 0;
       rollBus.gain.setTargetAtTime(0.0001, t, 0.08);
       squealGain.gain.setTargetAtTime(0.0001, t, 0.06);
       rattleGain?.gain.setTargetAtTime(0.0001, t, 0.06);
@@ -286,7 +295,9 @@ export function createTyreRig(g: AudioGraph): TyreRig {
     const slip = clamp01(Math.abs(state.slip) / 0.5);
     const drift = state.drifting ? 0.45 + 0.55 * clamp01(state.driftCharge) : 0;
     const howl = Math.max(slip, drift) * (SQUEAL_GRIP[surface] ?? 0.6);
-    const squealLevel = howl * clamp01((u - 0.12) / 0.4) * 0.3;
+    squealHeld = howl > 0.05 ? squealHeld + dt : Math.max(0, squealHeld - dt * 3);
+    const fatigue = squealHeld <= SQUEAL_FRESH ? 1 : Math.max(0.3, 1 - (squealHeld - SQUEAL_FRESH) * 0.35);
+    const squealLevel = howl * clamp01((u - 0.12) / 0.4) * 0.22 * fatigue;
     squealGain.gain.setTargetAtTime(Math.max(0.0001, squealLevel), t, howl > 0.05 ? 0.04 : 0.09);
     // Brightness follows slip: a light scrub sings high, a full slide roars.
     const band = 900 + howl * 1500 + u * 500;
