@@ -127,6 +127,7 @@ import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
+import { buildMetro, type MetroUi } from "@/city/metro";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -468,6 +469,8 @@ const DIRECT_SPAWNS = new Set([
   "cinema2",
   "opera",
   "ashram",
+  "metro",
+  "hollow",
   "gallery",
   "moon",
   "mars",
@@ -616,6 +619,7 @@ export default function City() {
   const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const ashramSpawnRef = useRef<(() => void) | null>(null);
+  const metroSpawnRef = useRef<((where: "metro" | "hollow") => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
@@ -770,6 +774,8 @@ export default function City() {
   // Transcendence Portal — fires whenever the player falls through the
   // world OR voluntarily steps onto the plaza portal disc.
   const [transcendFx, setTranscendFx] = useState(0);
+  /** When the last cut between the street and the platforms happened, for the fade. */
+  const [metroFade, setMetroFade] = useState(0);
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
     if (typeof window === "undefined") return false;
     const saved = localStorage.getItem("city.fallDamage");
@@ -790,6 +796,12 @@ export default function City() {
     const timer = window.setTimeout(() => setRespawnFx(0), 1800);
     return () => window.clearTimeout(timer);
   }, [respawnFx]);
+
+  useEffect(() => {
+    if (metroFade <= 0) return;
+    const timer = window.setTimeout(() => setMetroFade(0), 900);
+    return () => window.clearTimeout(timer);
+  }, [metroFade]);
 
   useEffect(() => {
     if (transcendFx <= 0) return;
@@ -1172,6 +1184,10 @@ export default function City() {
   const [ashramUi, setAshramUi] = useState<AshramUi | null>(null);
   const ashramActRef = useRef<(() => void) | null>(null);
   const ashramCanActRef = useRef(false);
+  // The Vibe Metro (src/city/metro): kiosks, trains, the Ghost Line and The Hollow.
+  const [metroUi, setMetroUi] = useState<MetroUi | null>(null);
+  const metroActRef = useRef<(() => void) | null>(null);
+  const metroCanActRef = useRef(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2332,12 +2348,17 @@ export default function City() {
     scene.add(ashram.group);
     district.boxes.push(...ashram.boxes);
     ashram.setMuted(mutedRef.current);
+    // The Vibe Metro, 160 m under the city: two lines, three stations and The
+    // Hollow under The Rock. It pushes its boxes straight into the live list,
+    // so the secret wall can take its own box back out when it opens.
+    const metro = buildMetro({ lowDetail: smallScreen, boxes: district.boxes });
+    scene.add(metro.group);
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
-    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches];
+    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches];
     // The Vibe Physics Center, a courtyard of physicists to learn from (7,6).
     const physics = buildPhysicsCenter();
     scene.add(physics.group);
@@ -3481,6 +3502,8 @@ export default function City() {
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
+      reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
+      reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -5036,6 +5059,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && metroCanActRef.current) {
+        metroActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
         ashramActRef.current?.();
         return;
@@ -5577,6 +5604,15 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityMetro = {
+        ui: () => metro.ui(),
+        act: () => metroActRef.current?.(),
+        spawn: (where: "metro" | "hollow" = "metro") => metroSpawnRef.current?.(where),
+        seek: (s: number) => metro.seek(s),
+        trains: () => metro.trains(),
+        hollowOpen: () => metro.hollowOpen(),
+        boxes: () => metro.boxes.length,
       };
       (window as unknown as Record<string, unknown>).__cityAshram = {
         ui: () => ashram.ui(),
@@ -7059,6 +7095,7 @@ export default function City() {
       if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) at("penguins");
       if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) at("rock");
       if (bay.ferry.info(p).aboard) at("ferry");
+      if (metro.below(p)) at(metro.inHollow(p) ? "hollow" : "metro");
       const sledding = snowPlay.sled.active();
       if (sledWas && !sledding) at("sled");
       sledWas = sledding;
@@ -7422,6 +7459,24 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = ashram.spawnYaw;
+    };
+    // The metro moves you between the street and the platforms behind a fade.
+    const metroGo = (pos: THREE.Vector3, yaw: number) => {
+      player.position.copy(pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = pos.y;
+      camYaw = yaw;
+      setMetroFade(Date.now());
+    };
+    metroSpawnRef.current = (where) => {
+      const pl = where === "hollow" ? metro.hollowSpawn : metro.spawn;
+      metroGo(pl.pos, pl.yaw);
+    };
+    metroActRef.current = () => {
+      ensureAudioRef.current?.();
+      const r = metro.act(player.position);
+      if (r) metroGo(r.pos, r.yaw);
     };
     // E at the ashram: a mat, a cushion, the bowl or the pool. Starting a
     // session puts you on your spot, facing the right way, camera behind.
@@ -8563,7 +8618,7 @@ export default function City() {
       const atSeaLevel =
         pos.y < Math.max(seaTop, 0) + 0.6 && (pos.y > -40 || inTrench);
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
+        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
@@ -9372,6 +9427,26 @@ export default function City() {
           }
         }
         {
+          // The Vibe Metro: riding a train, or in the chair watching the city.
+          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+          if (mlock && !lock) {
+            player.position.copy(mlock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = mlock.y;
+          }
+          for (const ev of metro.events()) {
+            if (ev.type === "arrive") soundsRef.current?.chime?.(ev.ghost ? 2 : 3);
+            else if (ev.type === "secret") {
+              soundsRef.current?.chime?.(6);
+              toast("🕛 Midnight", { description: "Somewhere under The Rock, a wall slid open." });
+            } else if (ev.type === "found") {
+              soundsRef.current?.fanfare?.();
+              toast(ev.title, { description: ev.body });
+            }
+          }
+        }
+        {
           // Cape Vibe: aboard the ship, or holding still for the launch camera.
           const llock = launch.update(dt, { player: player.position });
           if (llock && !lock) {
@@ -9748,6 +9823,18 @@ export default function City() {
               );
             }
             {
+              const mu = metro.ui();
+              metroCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && !!mu.action;
+              const show = mu.place || mu.riding || mu.watching || mu.toast || mu.action ? mu : null;
+              setMetroUi((prev) =>
+                prev === show || (prev && show && prev.place === show.place && prev.toast === show.toast && prev.boards.join() === show.boards.join() &&
+                  prev.action?.label === show.action?.label && prev.riding?.secs === show.riding?.secs && prev.riding?.to === show.riding?.to &&
+                  prev.watching?.label === show.watching?.label)
+                  ? prev
+                  : show,
+              );
+            }
+            {
               const au = ashram.ui();
               ashramCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (!!au.action || !!au.session);
               const show = au.near || au.session || au.toast ? au : null;
@@ -9762,7 +9849,7 @@ export default function City() {
               const ou = opera.ui();
               operaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (ou.canSit || ou.seated);
               {
-                const free = drivingKartRef.current < 0 && !activeMountRef.current && !cinemaCanSitRef.current && !operaCanSitRef.current && !ashramCanActRef.current;
+                const free = drivingKartRef.current < 0 && !activeMountRef.current && !cinemaCanSitRef.current && !operaCanSitRef.current && !ashramCanActRef.current && !metroCanActRef.current;
                 const near = free && !benchSeat && !!findBench(cityBenches, pp, camYaw + Math.PI);
                 const show = benchSeat ? "seated" : near ? "near" : null;
                 benchCanSitRef.current = !!show;
@@ -10188,7 +10275,7 @@ export default function City() {
          * and the realm is unreachable by the exact mechanism that exists to
          * stop the world losing you.
          */
-        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z);
+        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !metro.below(pos);
         if (onDisc || fellOutOfWorld) {
           transcendState.cooldown = 2.5;
           pos.set(0, 60, 0);
@@ -10596,7 +10683,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || metro.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10656,7 +10743,8 @@ export default function City() {
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
-          const shot = devS ?? storyShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const metroShot = devS || storyShot ? null : metro.cameraShot();
+          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10665,7 +10753,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player)) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -11052,6 +11140,10 @@ export default function City() {
       opera.dispose();
       ashramActRef.current = null;
       ashramCanActRef.current = false;
+      metroActRef.current = null;
+      metroCanActRef.current = false;
+      metroSpawnRef.current = null;
+      metro.dispose();
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
@@ -11228,6 +11320,7 @@ export default function City() {
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
+      else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
@@ -12807,6 +12900,17 @@ export default function City() {
         </div>
       )}
 
+      {/* The cut between the street and the metro: black, fading back in. */}
+      {metroFade > 0 && (
+        <div
+          key={metroFade}
+          className="pointer-events-none fixed inset-0 z-40 bg-black"
+          style={{ animation: "metro-fade 0.9s ease-out forwards" }}
+        >
+          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 35% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+        </div>
+      )}
+
       {/* Transcendence Portal flash — voluntary entry or out-of-world catch. */}
       {entered && transcendFx > 0 && (
         <div
@@ -13796,6 +13900,52 @@ export default function City() {
                   </button>
                 )}
               </div>
+            </div>
+          )}
+          {metroUi && (
+            <div className="flex flex-col items-center gap-2" data-metro>
+              {metroUi.riding ? (
+                <div
+                  className={`glass-panel rounded-2xl px-5 py-2.5 text-center text-white border backdrop-blur-md ${metroUi.riding.ghost ? "border-teal-200/50 shadow-[0_0_28px_rgba(120,255,230,0.35)]" : "border-violet-300/50"}`}
+                  style={{ background: metroUi.riding.ghost ? "rgba(6,40,40,0.55)" : "rgba(30,18,70,0.55)" }}
+                >
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-white/75">{metroUi.riding.ghost ? "👻 " : "🚇 "}{metroUi.riding.line}</div>
+                  <div className="text-base font-semibold leading-tight">Next stop: {metroUi.riding.to}</div>
+                  <div className="text-[11px] text-white/75 tabular-nums">about {metroUi.riding.secs} s</div>
+                </div>
+              ) : metroUi.watching ? (
+                <div className="glass-panel rounded-2xl px-5 py-2.5 text-center text-white border border-sky-300/50 backdrop-blur-md" style={{ background: "rgba(4,14,28,0.6)" }}>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-red-300">● Live · camera {metroUi.watching.index + 1} of {metroUi.watching.count}</div>
+                  <div className="text-sm font-semibold font-mono">{metroUi.watching.label}</div>
+                </div>
+              ) : (
+                metroUi.place && (
+                  <div className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-violet-300/40 backdrop-blur-md" style={{ background: "rgba(30,18,70,0.5)" }}>
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-violet-200/90">{metroUi.place === "The Hollow" ? "🦇" : "🚇"} {metroUi.place}</div>
+                    {metroUi.boards.map((b) => (
+                      <div key={b} className="text-[11px] text-amber-200/90 font-mono">{b}</div>
+                    ))}
+                  </div>
+                )
+              )}
+              {metroUi.toast && (
+                <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-violet-50 border border-violet-300/40 pointer-events-none" style={{ background: "rgba(30,18,70,0.55)" }}>
+                  {metroUi.toast}
+                </div>
+              )}
+              {metroUi.action && (
+                <button
+                  onClick={(e) => {
+                    metroActRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md hover:bg-white/10 shadow-[0_0_24px_rgba(157,123,255,0.35)]"
+                  style={{ background: "rgba(30,18,70,0.55)" }}
+                >
+                  {metroUi.action.emoji} {metroUi.action.label}
+                  {isTouch ? "" : " (E)"}
+                </button>
+              )}
             </div>
           )}
           {ashramUi && (
