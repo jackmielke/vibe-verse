@@ -31,6 +31,7 @@ import { createCartoonBoom, type BoomStyle } from "./cartoonBoom";
 import { createSmoke } from "./smoke";
 import { CARRIER, DIAMOND, LAP, showClock, showCycle, showLength, squadronAt, type SquadronPose } from "./show";
 import { buildCarrier } from "./carrier";
+import { countActivity } from "@/lib/activity";
 import {
   bankOf,
   CRUISE,
@@ -846,6 +847,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         }
         const j = parkedJets[flyingSlot];
         if (out === "crash" || out === "splash") {
+          countActivity("city", out === "splash" ? "jet_splash" : "jet_crash");
           const style = wreckStyle(state.pos.x, state.pos.y, state.pos.z, out === "splash");
           booms.boom(style, state.pos.x, state.pos.y + 1, state.pos.z, 1);
           boomSound(style);
@@ -866,6 +868,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           lock = state.pos.clone();
         } else {
           if (out === "liftoff" || out === "touchdown") events.push({ type: out });
+          if (out === "touchdown") countActivity("city", "jet_landing");
           writeJet(j.root, state.pos, state.q);
           j.gear.visible = state.rolling || state.pos.y - world.floor(state.pos.x, state.pos.z, state.pos.y) < 12;
           flameOn(true, ctx.input.burner, dt);
