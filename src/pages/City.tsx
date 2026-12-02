@@ -110,6 +110,7 @@ import { createStamps, STAMPS, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
 import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
+import { createSeaLife, SIGHTING } from "@/city/sealife";
 import { createCarSink } from "@/city/carSink";
 import { createCrashFx } from "@/city/crashFx";
 import { mountMonolith } from "@/monolith/monolith";
@@ -4396,6 +4397,21 @@ export default function City() {
     // there that looks pasted in. Done here rather than where they are built,
     // a thousand lines earlier, because the water does not exist yet up there.
     for (const k of kartStates) if (k.mesh) patchForCaustics(k.mesh.group);
+
+    // ---- Sea life: a resident blue whale and whale shark, rare dolphins,
+    // humpbacks and great whites. See src/city/sealife.
+    const seaLife = createSeaLife({
+      force: new URLSearchParams(window.location.search).get("sealife"),
+      onSighting: (kind, first) => {
+        const [title, description] = SIGHTING[kind];
+        toast(title, { description: first ? `${description} First sighting!` : description });
+      },
+    });
+    scene.add(seaLife.group);
+    for (const m of seaLife.materials()) underwater.patch(m);
+    seaLife.setQuality(glitchGuard.tier.key);
+    const offSeaGuard = glitchGuard.onChange((tier) => seaLife.setQuality(tier.key));
+    (window as unknown as Record<string, unknown>).__citySea = seaLife.debug;
 
     // ---- GOD MODE: weather over the whole world ------------------------
     const weather = createWeather({
@@ -10793,6 +10809,7 @@ export default function City() {
           !undergroundActiveRef.current;
         const camDepth = overSea ? seaAtEye - eyeY : -1;
         underwater.update(dt, now * 0.001, camDepth, camera.position);
+        seaLife.update(dt, { player: player.position, camera, camDepth, swimming });
         // The offshore seabed is only worth drawing to somebody who can see
         // it, which means somebody under the surface — from above, the sea is
         // opaque long before the shelf begins. A metre of margin so breaking
@@ -11015,6 +11032,8 @@ export default function City() {
       landmarks.dispose();
       neon.dispose();
       birds.dispose();
+      offSeaGuard();
+      seaLife.dispose();
       bay.dispose();
       folk.dispose();
       folkRef.current = null;

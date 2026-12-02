@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-sea-life-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🐋",
+    title: "Whales, sharks and dolphins off Vibe City",
+    body: "A blue whale now roams the open ocean around the city, surfacing to blow a few times before it lifts its tail and dives, and a spotted whale shark feeds at the surface out in the bay by the bridge. Both are always out there somewhere. Keep an eye on the water for the rare ones: a pod of dolphins racing past, a humpback that might breach, or the fin of a great white.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "needle-tree-2026-12-02",
     date: "2026-12-02",
     emoji: "🎄",
