@@ -48,6 +48,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "needle-tree-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🎄",
+    title: "A tree on the Space Needle",
+    body: "Just like the real one in Seattle every December, the Space Needle in Vibe City now wears a holiday tree: strands of twinkling lights from the tip of the spire down to the roof, with a star on top. It shows whenever the city is dressed for Christmas, and it glows best at night. The Needle's top is back to its real white and pale gray, too.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-jet-crash-cam-2026-12-02",
     date: "2026-12-02",
     emoji: "💥",
