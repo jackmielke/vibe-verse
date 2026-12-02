@@ -21,7 +21,23 @@ export function JetHud({
   onBrake: (on: boolean) => void;
   onFire?: (on: boolean) => void;
 }) {
-  if (!ui || !ui.flying) return null;
+  if (!ui) return null;
+  // The crash cut: black that rises over the last moment of the wreck and
+  // lifts once you are back on the carrier deck.
+  const fade =
+    ui.fade > 0.01 ? (
+      <div className="pointer-events-none fixed inset-0 z-[70] bg-black" style={{ opacity: ui.fade }} data-jet-fade />
+    ) : null;
+  const skip =
+    ui.wrecked && ui.fade < 0.2 ? (
+      <button
+        className={`${touch ? "pointer-events-auto" : "pointer-events-none"} fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-black/50 px-4 py-1.5 text-xs font-semibold text-white/90 backdrop-blur-md`}
+        onClick={onExit}
+      >
+        {touch ? "Watching the wreck. Tap to skip" : "Watching the wreck. E to skip"}
+      </button>
+    ) : null;
+  if (!ui.flying || ui.wrecked) return <>{fade}{skip}</>;
   const btn =
     "pointer-events-auto rounded-full border-2 bg-black/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md active:scale-95";
   return (
