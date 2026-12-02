@@ -34,12 +34,12 @@ describe("What's New", () => {
   });
 
   it("folds build-mode files in by date and drops broken ones", () => {
-    const ok = fromAuto("./auto/2099-01-01-0930-abcd1234.json", {
-      date: "2099-01-01",
+    const ok = fromAuto("./auto/2099-12-01-0930-abcd1234.json", {
+      date: "2099-12-01",
       title: "Added a slide",
       body: "  There is a slide.  ",
     });
-    expect(ok).toMatchObject({ id: "2099-01-01-0930-abcd1234", auto: true, body: "There is a slide.", tag: "update" });
+    expect(ok).toMatchObject({ id: "2099-12-01-0930-abcd1234", auto: true, body: "There is a slide.", tag: "update" });
     expect(fromAuto("./auto/x.json", { title: "No date" })).toBeNull();
     expect(fromAuto("./auto/y.json", { date: "2026-12-01" })).toBeNull();
 
