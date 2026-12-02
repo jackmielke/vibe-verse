@@ -1,45 +1,82 @@
 /**
- * Holidays on Vibe City and the Vibe Day Parade: which holiday it is, that the
- * old Thanksgiving switch is still honoured, and that the parade walks its
+ * Holidays on Vibe City and the Vibe Day Parade: which holiday it is (the same
+ * for everybody), that God mode's weather is shared and wears off, and that the parade walks its
  * route the same way on every machine. The look is checked in a browser
  * (`scripts/city-holiday.mjs`); these pin what a screenshot cannot.
  */
 import { describe, expect, it } from "vitest";
-import { loadHoliday, loadParade, seasonFor } from "@/city/holiday";
+import { holidayPinned, loadHoliday, loadParade, parseSharedHoliday, seasonFor } from "@/city/holiday";
+import { WEATHER_HOLD_MS, sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/sharedWeather";
 import { LINEUP, PARADE_ROUTE, paradeD, paradeScale, paradeTimeFor, paradeX } from "@/city/parade";
 
-const store = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+const utc = (y: number, m: number, d: number, h = 12) => new Date(Date.UTC(y, m, d, h));
 
 describe("which holiday it is", () => {
   it("follows the calendar when nobody has chosen", () => {
-    expect(seasonFor(new Date(2026, 10, 26))).toBe("thanksgiving");
-    expect(seasonFor(new Date(2026, 10, 19))).toBe("off");
-    expect(seasonFor(new Date(2026, 11, 1))).toBe("christmas");
-    expect(seasonFor(new Date(2027, 0, 6))).toBe("christmas");
-    expect(seasonFor(new Date(2027, 0, 7))).toBe("off");
-    expect(loadHoliday("", new Date(2026, 11, 20), store({}))).toBe("christmas");
+    expect(seasonFor(utc(2026, 10, 26))).toBe("thanksgiving");
+    expect(seasonFor(utc(2026, 10, 19))).toBe("off");
+    expect(seasonFor(utc(2026, 11, 1))).toBe("christmas");
+    expect(seasonFor(utc(2027, 0, 6))).toBe("christmas");
+    expect(seasonFor(utc(2027, 0, 7))).toBe("off");
+    expect(loadHoliday("", utc(2026, 11, 20))).toBe("christmas");
   });
 
-  it("remembers a choice, and the URL beats it", () => {
-    const s = store({ "city.holiday": "christmas" });
-    expect(loadHoliday("", new Date(2026, 6, 4), s)).toBe("christmas");
-    expect(loadHoliday("?holiday=thanksgiving", new Date(2026, 6, 4), s)).toBe("thanksgiving");
-    expect(loadHoliday("?thanksgiving", new Date(2026, 6, 4), s)).toBe("thanksgiving");
-    expect(loadHoliday("?christmas", new Date(2026, 6, 4), s)).toBe("christmas");
-    expect(loadHoliday("?thanksgiving=off", new Date(2026, 10, 26), s)).toBe("off");
+  it("reads the calendar in UTC, so two time zones agree on the day", () => {
+    // 04:17 UTC on Dec 2 is still Dec 1 in California and Dec 2 in Berlin.
+    expect(seasonFor(new Date("2026-12-02T04:17:00Z"))).toBe("christmas");
+    // The last minute of November in UTC is Thanksgiving for everybody.
+    expect(seasonFor(new Date("2026-11-30T23:59:00Z"))).toBe("thanksgiving");
   });
 
-  it("still honours somebody who switched Thanksgiving off before the menu existed", () => {
-    expect(loadHoliday("", new Date(2026, 10, 26), store({ "city.thanks": "off" }))).toBe("off");
-    // ...but only for Thanksgiving: December is still Christmas.
-    expect(loadHoliday("", new Date(2026, 11, 5), store({ "city.thanks": "off" }))).toBe("christmas");
+  it("follows the world's shared choice, and the URL beats it", () => {
+    const shared = parseSharedHoliday({ holiday: "thanksgiving", parade: true });
+    expect(loadHoliday("", utc(2026, 11, 20), shared)).toBe("thanksgiving");
+    expect(loadHoliday("?holiday=christmas", utc(2026, 11, 20), shared)).toBe("christmas");
+    expect(loadHoliday("?christmas", utc(2026, 6, 4))).toBe("christmas");
+    expect(loadHoliday("?thanksgiving=off", utc(2026, 10, 26))).toBe("off");
+    expect(loadHoliday("", utc(2026, 11, 20), parseSharedHoliday({ holiday: "auto" }))).toBe("christmas");
+    expect(holidayPinned("?holiday=off")).toBe(true);
+    expect(holidayPinned("?parade")).toBe(true);
+    expect(holidayPinned("?room=x")).toBe(false);
+  });
+
+  it("ignores whatever this device once saved for itself", () => {
+    // The old per-device choice is what split one city into two: it must not count.
+    localStorage.setItem("city.holiday", "off");
+    localStorage.setItem("city.parade", "on");
+    expect(loadHoliday("", utc(2026, 11, 5))).toBe("christmas");
+    expect(loadParade("")).toBe(false);
+    localStorage.clear();
+  });
+
+  it("rejects a malformed shared row", () => {
+    expect(parseSharedHoliday(null)).toBeNull();
+    expect(parseSharedHoliday({ holiday: "halloween" })).toBeNull();
+    expect(parseSharedHoliday("christmas")).toBeNull();
   });
 
   it("keeps the parade off until somebody turns it on", () => {
-    expect(loadParade("", store({}))).toBe(false);
-    expect(loadParade("", store({ "city.parade": "on" }))).toBe(true);
-    expect(loadParade("?parade", store({}))).toBe(true);
-    expect(loadParade("?parade=off", store({ "city.parade": "on" }))).toBe(false);
+    expect(loadParade("")).toBe(false);
+    expect(loadParade("", { holiday: "christmas", parade: true })).toBe(true);
+    expect(loadParade("?parade")).toBe(true);
+    expect(loadParade("?parade=off", { holiday: "christmas", parade: true })).toBe(false);
+  });
+});
+
+describe("God mode weather is shared and wears off", () => {
+  it("lasts its hold and then reads as clear for everybody", () => {
+    const row = sharedWeatherRow("snow", 1000);
+    expect(weatherFromRow(row, 1000)).toBe("snow");
+    expect(weatherFromRow(row, 1000 + WEATHER_HOLD_MS - 1)).toBe("snow");
+    expect(weatherFromRow(row, 1000 + WEATHER_HOLD_MS + 1)).toBe("clear");
+    expect(weatherExpiresIn(row, 1000)).toBe(WEATHER_HOLD_MS);
+    expect(weatherExpiresIn(sharedWeatherRow("clear", 1000), 1000)).toBeNull();
+  });
+
+  it("treats anything unknown as clear", () => {
+    expect(weatherFromRow(null)).toBe("clear");
+    expect(weatherFromRow({ kind: "hail", until: Date.now() + 1e6 })).toBe("clear");
+    expect(weatherFromRow({ kind: "rain" })).toBe("clear");
   });
 });
 
