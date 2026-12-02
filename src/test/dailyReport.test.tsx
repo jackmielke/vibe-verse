@@ -39,6 +39,17 @@ vi.mock("@/lib/worldStats", () => ({
   formatHours: (s: number) => `${Math.round(s / 3600)}h`,
 }));
 
+vi.mock("@/lib/activity", () => ({
+  fetchDailyCounts: async () => [
+    { day: "x", world_key: "verse", event: "new_guest", n: 3 },
+    { day: "x", world_key: "verse", event: "last_guest", n: 42 },
+    { day: "x", world_key: "city", event: "jet_crash", n: 7 },
+    { day: "x", world_key: "city", event: "visit", n: 9 },
+  ],
+  fetchDailyReport: async () => ({ summary: "A big day for jets.", model: "m" }),
+  guestNumber: () => null,
+}));
+
 import DailyReport, { buildsOn, localDay } from "@/build-mode/DailyReport";
 
 describe("Daily report", () => {
@@ -54,5 +65,8 @@ describe("Daily report", () => {
     expect(screen.queryByText("old thing")).toBeNull();
     expect(screen.getByText(/2 asked · 1 live · 2 builders/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText("12 players")).toBeTruthy());
+    expect(screen.getByText("A big day for jets.")).toBeTruthy();
+    expect(screen.getByText("#40 to #42")).toBeTruthy();
+    expect(screen.getByText("jets crashed")).toBeTruthy();
   });
 });
