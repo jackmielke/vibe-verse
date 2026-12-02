@@ -11,7 +11,22 @@
 import { ANGEL_SPEC, type JetSpec } from "./flight";
 import type { Palette } from "./model";
 
-export type JetKind = "angel" | "skylark" | "lancer" | "spearhead" | "starwing" | "trident" | "nomad" | "golden";
+export type JetKind =
+  | "angel" | "skylark" | "lancer" | "spearhead" | "starwing" | "trident" | "nomad" | "golden"
+  | "honeybug" | "manta" | "dart" | "skydisc" | "origami" | "comet";
+
+/**
+ * How a type's blasters shoot. twin: steady pairs. rapid: a stream of small
+ * bolts. spread: a fan of three. heavy: slow, fat bolts that hit wide.
+ */
+export type Blaster = "twin" | "rapid" | "spread" | "heavy";
+
+export const BLASTERS: Record<Blaster, { name: string; cool: number; size: number; fan: number }> = {
+  twin: { name: "twin blasters", cool: 0.14, size: 1, fan: 0 },
+  rapid: { name: "rapid blasters", cool: 0.065, size: 0.7, fan: 0 },
+  spread: { name: "spread shot", cool: 0.24, size: 0.9, fan: 0.07 },
+  heavy: { name: "plasma cannon", cool: 0.42, size: 2.4, fan: 0 },
+};
 
 /** A named paint scheme for the star fighters. */
 export interface Livery {
@@ -45,6 +60,8 @@ export interface JetType {
   guns: Array<[number, number, number]>;
   /** Bolt colour. */
   bolt: number;
+  /** How it shoots; twin when left out. */
+  blaster?: Blaster;
 }
 
 const L = (name: string, hull: number, trim: number, dark: number, glow: number): Livery => ({ name, p: { hull, trim, dark, glow } });
@@ -68,7 +85,7 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     name: "Vibe Angel",
     rarity: "Common",
     blurb: "the squadron's blue and gold stunt jet",
-    weight: 34,
+    weight: 9,
     spec: ANGEL_SPEC,
     nozzles: [[0.38, -0.05, -7.6], [-0.38, -0.05, -7.6]],
     tail: 7.8,
@@ -94,6 +111,7 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     kind: "lancer",
     guns: [[0.75, -0.35, 5.5], [-0.75, -0.35, 5.5]],
     bolt: 0xff3a3a,
+    blaster: "rapid",
     name: "Lancer",
     rarity: "Uncommon",
     blurb: "a silver interceptor, the fastest thing on the deck",
@@ -124,6 +142,7 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     kind: "trident",
     guns: [[0, 2.1, 1.2], [1.8, -0.6, 1.2], [-1.8, -0.6, 1.2]],
     bolt: 0x4dff6a,
+    blaster: "spread",
     name: "Trident",
     rarity: "Rare",
     blurb: "a three-blade dogfighter, the twitchiest thing in the sky",
@@ -140,6 +159,7 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     kind: "nomad",
     guns: [[2.6, 0.1, 3.4], [-2.6, 0.1, 3.4]],
     bolt: 0x4dff6a,
+    blaster: "heavy",
     name: "Nomad",
     rarity: "Rare",
     blurb: "a heavy twin-hull fighter with four engines",
@@ -182,6 +202,104 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     flame: 0xffd060,
     sound: "jet",
   },
+  honeybug: {
+    kind: "honeybug",
+    guns: [[0.9, 0.2, 2.2], [-0.9, 0.2, 2.2]],
+    bolt: 0xffb020,
+    blaster: "spread",
+    name: "Honeybug",
+    rarity: "Common",
+    blurb: "a round, buzzing bug of a jet that fires a fan of honey bolts",
+    weight: 12,
+    spec: { cruise: 40, burner: 88, stall: 10, rotate: 16, pitch: 2.4, roll: 3.9, top: 112, accel: 16 },
+    nozzles: [[0, 0.3, -3.6]],
+    tail: 3.8,
+    flame: 0xffb020,
+    sound: "prop",
+  },
+  manta: {
+    kind: "manta",
+    guns: [[3.2, 0, 1.6], [-3.2, 0, 1.6]],
+    bolt: 0x3affe0,
+    blaster: "rapid",
+    name: "Manta",
+    rarity: "Uncommon",
+    blurb: "a flat ray-shaped flying wing that pours out rapid bolts",
+    weight: 9,
+    spec: { cruise: 58, burner: 128, stall: 14, rotate: 20, pitch: 1.9, roll: 2.7, top: 158, accel: 20 },
+    nozzles: [[1.0, 0.05, -3.1], [-1.0, 0.05, -3.1]],
+    tail: 3.4,
+    flame: 0x7fd8ff,
+    sound: "ion",
+    space: true,
+    liveries: [LIVERIES.nightfall, LIVERIES.cobalt, LIVERIES.jade, LIVERIES.crimson, LIVERIES.royal],
+  },
+  dart: {
+    kind: "dart",
+    guns: [[0.55, -0.1, 6.5], [-0.55, -0.1, 6.5]],
+    bolt: 0xff4fa0,
+    blaster: "rapid",
+    name: "Dart",
+    rarity: "Rare",
+    blurb: "a needle racer with an engine far too big for it",
+    weight: 5,
+    spec: { cruise: 82, burner: 175, stall: 40, rotate: 46, pitch: 1.05, roll: 2.8, top: 200, accel: 28 },
+    nozzles: [[0, 0, -6.6]],
+    tail: 6.8,
+    flame: 0xff6a3a,
+    sound: "jet",
+  },
+  skydisc: {
+    kind: "skydisc",
+    guns: [[1.6, -0.2, 4.4], [-1.6, -0.2, 4.4]],
+    bolt: 0x7dff4a,
+    blaster: "heavy",
+    name: "Skydisc",
+    rarity: "Rare",
+    blurb: "a flying saucer that turns like nothing else and lobs plasma",
+    weight: 4,
+    spec: { cruise: 46, burner: 102, stall: 4, rotate: 8, pitch: 2.8, roll: 4.6, top: 132, accel: 24 },
+    nozzles: [[0, 0.05, -4.45]],
+    tail: 4.6,
+    flame: 0x9dffc8,
+    sound: "ion",
+    space: true,
+    liveries: [
+      L("Martian", 0xc9ced6, 0x7dff4a, 0x4a4f57, 0x9dff6a),
+      L("Cosmic", 0x2b2f38, 0xff4fd8, 0x15171c, 0xff9bf0),
+      L("Retro", 0xe8dcc0, 0xe2244a, 0x6b6250, 0xffd23a),
+      L("Glacier", 0xe6f4ff, 0x3aa8ff, 0x5a6878, 0xaee8ff),
+    ],
+  },
+  origami: {
+    kind: "origami",
+    guns: [[1.2, 0.6, 5.0], [-1.2, 0.6, 5.0]],
+    bolt: 0xff5ad8,
+    name: "Origami",
+    rarity: "Uncommon",
+    blurb: "a giant paper plane, slow and floaty and silly",
+    weight: 8,
+    spec: { cruise: 30, burner: 56, stall: 9, rotate: 13, pitch: 1.8, roll: 2.5, top: 72, accel: 8 },
+    nozzles: [],
+    tail: 6.4,
+    flame: 0xffa040,
+    sound: "prop",
+  },
+  comet: {
+    kind: "comet",
+    guns: [[1.3, 0.25, 3.6], [-1.3, 0.25, 3.6]],
+    bolt: 0xff8a1a,
+    blaster: "heavy",
+    name: "Comet",
+    rarity: "Uncommon",
+    blurb: "a fat finned rocket: huge thrust, wide turns, a plasma cannon",
+    weight: 8,
+    spec: { cruise: 70, burner: 165, stall: 30, rotate: 36, pitch: 1.05, roll: 3.6, top: 185, accel: 32 },
+    nozzles: [[0, 0.25, -4.6]],
+    tail: 4.8,
+    flame: 0xffb04a,
+    sound: "jet",
+  },
 };
 
 export const KINDS = Object.keys(JET_TYPES) as JetKind[];
@@ -209,15 +327,16 @@ export interface Spot {
 }
 
 /**
- * A fresh flight line of `n` spots. The first is always a Vibe Angel, so the
- * deck never greets anybody with only rarities they cannot recognise, and
- * there is never more than one Legendary.
+ * A fresh flight line of `n` spots. The second is always a star fighter, and
+ * there is never more than one Legendary. The Vibe Angels are the airshow's;
+ * on the deck they are just one type among many (Jack, Dec 2: "less Blue
+ * Angels").
  */
 export function freshLine(n: number, rand: () => number): Spot[] {
   const out: Spot[] = [];
   for (let i = 0; i < n; i++) {
-    let kind: JetKind = i === 0 ? "angel" : i === 1 ? rollSpace(rand()) : rollKind(rand());
-    if (kind === "golden" && out.some((s) => s.kind === "golden")) kind = "angel";
+    let kind: JetKind = i === 1 ? rollSpace(rand()) : rollKind(rand());
+    if (kind === "golden" && out.some((s) => s.kind === "golden")) kind = "honeybug";
     out.push({ kind, paint: rollPaint(kind, rand()), readyAt: 0 });
   }
   return out;
@@ -260,7 +379,7 @@ export function refill(line: Spot[], now: number, rand: () => number): number[] 
   return changed;
 }
 
-const KEY = "city.jets.line.v2";
+const KEY = "city.jets.line.v3";
 
 export function loadLine(n: number, rand: () => number): Spot[] {
   try {

@@ -34,9 +34,17 @@ export interface FolkDef {
   lines: string[];
   routine: FolkStep[];
   /** Built in code instead of a roster body (see `bodies.ts`). */
-  body?: "sage" | "droid";
+  body?: "sage" | "droid" | "cloud";
   /** Height of the name tag; roster bodies are about 1.8 m tall. */
   tagY?: number;
+  /**
+   * Talks out loud: an ElevenLabs Conversational AI agent with client tools
+   * (see `voiceCall.ts`). Swap the agent's voice in the ElevenLabs dashboard,
+   * not here; the id stays the same.
+   */
+  voice?: { agentId: string };
+  /** Body scale; 1 is roster size. */
+  scale?: number;
 }
 
 const S = 0.15; // sidewalk and plaza top
@@ -277,6 +285,32 @@ export const FOLK: FolkDef[] = [
       { to: [223, 651], wait: 5, emote: "📡" },
       { to: [213, 651], wait: 4 },
       { to: [213, 641], wait: 3, emote: "🛸" },
+    ],
+  },
+  // Vibe Island's plaza, where everybody arrives (SPAWN is local (0, 7) on
+  // the island at x 330, z -30, top 120, facing north). Nimbus floats just
+  // ahead and to the right of the spawn, in the first frame you see.
+  {
+    id: "nimbus",
+    name: "Nimbus",
+    char: "",
+    body: "cloud",
+    tagY: 2.35,
+    role: "Weather-weaver. Talk out loud! 🎙️",
+    y: 120,
+    speed: 0.6,
+    voice: { agentId: "agent_8301m8t8ekz2eqrshv7tqafmk32w" },
+    lines: [
+      "Psst! Press Talk out loud and just speak to me. I can change the sky, bring a storm, or send you anywhere.",
+      "Say 'make it an aurora' and watch what happens. Out loud works best.",
+      "I'm a cloud. I do weather. Also teleports, if you ask nicely.",
+      "Want to see the Vibe Angels fly? Talk to me and I'll call them in.",
+    ],
+    routine: [
+      { to: [333.5, -27.5], wait: 26, emote: "☁️" },
+      { to: [335, -29], wait: 10 },
+      { to: [333.5, -27.5], wait: 24, emote: "⚡" },
+      { to: [332, -29], wait: 10, emote: "🌈" },
     ],
   },
 ];

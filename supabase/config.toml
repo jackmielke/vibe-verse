@@ -60,3 +60,6 @@ verify_jwt = false
 
 [functions.gatch-clip]
 verify_jwt = false
+
+[functions.vibe-daily-report]
+verify_jwt = false

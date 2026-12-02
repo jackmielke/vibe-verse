@@ -15,10 +15,12 @@ export interface FolkBody {
   update(dt: number, speed: number, air: boolean, dist?: number): void;
   /** A sound when they speak (the droid beeps). */
   chirp?(): void;
+  /** How loudly they are talking right now, 0..1 (voice characters). */
+  talk?(level: number): void;
   dispose(): void;
 }
 
-export type BodyKind = "sage" | "droid";
+export type BodyKind = "sage" | "droid" | "cloud";
 
 function emojiSprite(e: string): THREE.Sprite {
   const c = document.createElement("canvas");
@@ -378,6 +380,126 @@ export function buildDroid(muted: () => boolean): FolkBody {
         rock = 0.6;
         droidBeep(muted(), 1 - dist / 25);
       }
+      b.tickPops(dt);
+    },
+    dispose: b.dispose,
+  };
+}
+
+/**
+ * Nimbus: a living storm cloud the size of a person, floating a metre off the
+ * plaza. Low-poly puffs (white on top, rain-grey underneath), big friendly
+ * eyes, a mouth that opens with the loudness of the voice, and a lightning
+ * bolt in the chest that flickers brighter as it talks. An original design.
+ */
+export function buildCloud(): FolkBody {
+  const H = 2.1;
+  const b = base(H);
+  const { group, keep } = b;
+  const top = keep(new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9, flatShading: true, emissive: 0x6f8fb8, emissiveIntensity: 0.12 }));
+  const under = keep(new THREE.MeshStandardMaterial({ color: 0x8f9db8, roughness: 0.95, flatShading: true }));
+  const eyeWhite = keep(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const pupil = keep(new THREE.MeshBasicMaterial({ color: 0x1b2238 }));
+  const mouthMat = keep(new THREE.MeshBasicMaterial({ color: 0x2a2f4a }));
+  const bolt = keep(new THREE.MeshBasicMaterial({ color: 0xffe14a }));
+  const cheek = keep(new THREE.MeshBasicMaterial({ color: 0xff9ec4, transparent: true, opacity: 0.55 }));
+
+  const body = new THREE.Group();
+  body.position.y = 1.25;
+  group.add(body);
+  const puff = keep(new THREE.IcosahedronGeometry(1, 1));
+  const puffs: Array<[number, number, number, number, THREE.Material]> = [
+    [0, 0.12, 0, 0.62, top],
+    [-0.5, 0, 0.04, 0.46, top],
+    [0.5, 0.02, 0.02, 0.48, top],
+    [-0.24, 0.42, -0.04, 0.42, top],
+    [0.26, 0.4, -0.02, 0.44, top],
+    [0, 0.2, -0.32, 0.5, top],
+    [-0.82, -0.12, -0.04, 0.3, top],
+    [0.84, -0.1, -0.06, 0.32, top],
+    [-0.3, -0.3, 0.02, 0.4, under],
+    [0.3, -0.3, 0, 0.42, under],
+    [0, -0.36, -0.2, 0.44, under],
+  ];
+  for (const [x, y, z, r, m] of puffs) {
+    const mesh = new THREE.Mesh(puff, m);
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(r);
+    mesh.rotation.set(x * 3, y * 5, z * 7);
+    mesh.castShadow = true;
+    body.add(mesh);
+  }
+  // Face, on the front (+z) of the big puff.
+  const face = new THREE.Group();
+  face.position.set(0, 0.16, 0.6);
+  body.add(face);
+  const eyeGeo = keep(new THREE.SphereGeometry(0.11, 14, 10));
+  const pupilGeo = keep(new THREE.SphereGeometry(0.06, 10, 8));
+  const pupils: THREE.Mesh[] = [];
+  const eyes: THREE.Mesh[] = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(eyeGeo, eyeWhite);
+    e.position.set(s * 0.17, 0.08, 0);
+    e.scale.set(1, 1.25, 0.6);
+    face.add(e);
+    eyes.push(e);
+    const p = new THREE.Mesh(pupilGeo, pupil);
+    p.position.set(s * 0.17, 0.08, 0.06);
+    face.add(p);
+    pupils.push(p);
+    const c = new THREE.Mesh(keep(new THREE.CircleGeometry(0.06, 12)), cheek);
+    c.position.set(s * 0.3, -0.06, 0.02);
+    face.add(c);
+  }
+  const mouth = new THREE.Mesh(keep(new THREE.CircleGeometry(0.07, 16)), mouthMat);
+  mouth.position.set(0, -0.11, 0.05);
+  mouth.scale.set(1.3, 0.25, 1);
+  face.add(mouth);
+  // A lightning bolt in the chest, under the face.
+  const shape = new THREE.Shape();
+  shape.moveTo(0.04, 0.2);
+  shape.lineTo(-0.1, -0.02);
+  shape.lineTo(-0.01, -0.02);
+  shape.lineTo(-0.06, -0.2);
+  shape.lineTo(0.1, 0.04);
+  shape.lineTo(0.01, 0.04);
+  shape.closePath();
+  const boltMesh = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false })), bolt);
+  boltMesh.position.set(0.02, -0.3, 0.42);
+  boltMesh.rotation.x = -0.25;
+  body.add(boltMesh);
+
+  let t = Math.random() * 10;
+  let level = 0;
+  let blinkT = 2 + Math.random() * 3;
+  let blink = 0;
+  return {
+    group,
+    emote: b.emote,
+    talk(l) {
+      level = l;
+    },
+    update(dt, speed) {
+      t += dt;
+      // Float and drift; lean into the direction of travel.
+      body.position.y = 1.25 + Math.sin(t * 1.6) * 0.08;
+      body.rotation.z = Math.sin(t * 0.9) * 0.05;
+      body.rotation.x = Math.min(0.2, speed * 0.12);
+      // Blink now and then.
+      blinkT -= dt;
+      if (blinkT <= 0) {
+        blinkT = 2.5 + Math.random() * 3.5;
+        blink = 1;
+      }
+      blink = Math.max(0, blink - dt * 7);
+      const lid = 1.25 * (1 - Math.sin(blink * Math.PI) * 0.9);
+      for (const e of eyes) e.scale.y = lid;
+      for (const p of pupils) p.scale.y = lid / 1.25;
+      // Talking: the mouth opens, the bolt flickers, the cloud puffs up a little.
+      const chatter = level > 0.05 ? 0.6 + 0.4 * Math.sin(t * 28) : 0;
+      mouth.scale.set(1.3 - level * 0.3, 0.25 + level * 1.4 * chatter, 1);
+      bolt.color.setHSL(0.14, 1, 0.55 + 0.25 * Math.max(level * chatter, Math.sin(t * 3) > 0.96 ? 1 : 0));
+      body.scale.setScalar(1 + level * 0.05);
       b.tickPops(dt);
     },
     dispose: b.dispose,

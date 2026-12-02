@@ -79,6 +79,8 @@ const SCREEN_X = X1 - T - 0.08;
 const BEST_X = 160.6;
 /** How near before the projector is threaded (the video starts loading). */
 const WAKE_DIST = 60;
+/** How far behind the house clock a film may run after stalling to buffer. */
+const MAX_SLIP = 25;
 
 interface HallDef {
   floor: Floor;
@@ -947,12 +949,27 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
       const top = (i + 1) * STEP_RISE;
       const z0 = MZ + (STEPS - 1 - i) * RUN;
       const z1 = z0 + RUN;
-      batch(stairM, SX0, SX1, z0, z1, 0, top, true);
+      batch(stairM, SX0, SX1, z0, z1, 0, top);
       // Red runner up the middle and a gold nosing on each tread.
       batch(velvet, SX0 + 0.55, SX1 - 0.45, z0, z1, top, top + 0.02);
       batch(trim, SX0 + 0.55, SX1 - 0.45, z1 - 0.05, z1 + 0.005, top - 0.04, top + 0.025);
       // A warm light in each riser on the open side.
       batch(stepLight, SX0 - 0.005, SX0 + 0.2, z1 - 0.01, z1 + 0.005, top - 0.12, top - 0.06);
+    }
+    // What you walk on is not the treads but a fine slope through the middle
+    // of each one: three thin collision steps to every drawn step. A walker
+    // used to pop up 0.34 m every 0.42 m going up (fourteen jolts a second at
+    // a run) and drop off every tread going down, flickering into the fall
+    // pose all the way to the lobby. Feet stay within half a riser of the
+    // carpet, which nobody sees, and the climb reads as one smooth glide.
+    {
+      const N = STEPS * 3;
+      for (let j = 1; j <= N; j++) {
+        const h = (j * F2) / N;
+        // The slope through the tread centres: y = (STEPS + 0.5 - (z - MZ) / RUN) * STEP_RISE.
+        const zHi = Math.min(STAIR_Z1, MZ + (STEPS + 0.5 - h / STEP_RISE) * RUN);
+        boxes.push({ minX: SX0, maxX: SX1, minZ: MZ - 0.02, maxZ: zHi, base: 0, height: h });
+      }
     }
     // The gold handrail on the open side, on posts.
     const len = Math.hypot(STAIR_Z1 - MZ, F2);
@@ -1244,7 +1261,13 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   // Two decks: the one on screen, and a spare that threads the next part of a
   // marathon before it is due, so one part runs into the next with no gap.
   // `video`, `videoTex` and `loadedSrc` always describe the deck on screen.
-  interface Deck { el: HTMLVideoElement; tex: THREE.VideoTexture | null; src: string; startAt: number }
+  // `slip` is how far behind the house clock this deck is allowed to run: a
+  // film that stalled to buffer carries on from where it got to, instead of
+  // being yanked forward to the clock, which re-buffers it, which leaves it
+  // behind again, forever. That loop was the "threading the projector" flicker
+  // (Dec 2026). `shown` is true once this deck has put a frame up for `src`,
+  // so a stall mid-film holds the last frame rather than flashing the card.
+  interface Deck { el: HTMLVideoElement; tex: THREE.VideoTexture | null; src: string; startAt: number; slip: number; shown: boolean; seekedAt: number }
   const decks: Deck[] = [];
   let cur = 0;
   let video: HTMLVideoElement | null = null;
@@ -1288,7 +1311,7 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     el.setAttribute("playsinline", "");
     el.preload = "auto";
     el.crossOrigin = "anonymous";
-    const d: Deck = { el, tex: null, src: "", startAt: 0 };
+    const d: Deck = { el, tex: null, src: "", startAt: 0, slip: 0, shown: false, seekedAt: -99 };
     el.addEventListener("loadedmetadata", () => {
       if (d.startAt > 0) {
         try { el.currentTime = d.startAt; } catch { /* not seekable yet */ }
@@ -1306,6 +1329,8 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   const loadDeck = (d: Deck, src: string, at: number) => {
     d.src = src;
     d.startAt = at;
+    d.slip = 0;
+    d.shown = false;
     d.el.src = src;
     d.el.load();
   };
@@ -1315,10 +1340,14 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     const a = decks[cur];
     if (a.src === src) return;
     const b = decks[1 - cur];
-    if (b.src === src) {
+    // Thread a new reel on the spare deck and leave the one we are leaving
+    // loaded, so stepping back (the other floor, the end of a detour) is
+    // instant instead of another load from scratch.
+    if (b.src !== src) loadDeck(a.src ? b : a, src, at);
+    if (a.src && (b.src === src)) {
       a.el.pause();
       cur = 1 - cur;
-    } else loadDeck(a, src, at);
+    }
     syncDeck();
   };
   /** Thread `src` on the spare deck, silent and paused, ready at `at`. */
@@ -1366,6 +1395,10 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
 
   const containsP = (p: THREE.Vector3) => p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1 && p.y < H;
   const floorAt = (p: THREE.Vector3): Floor => (p.y > SLAB - 0.6 ? 2 : 1);
+  /** The floor you are on, with a metre of give, so the stairs cannot flip
+   *  the projector between halls every frame on the way up. */
+  const floorFor = (p: THREE.Vector3, was: Floor): Floor =>
+    was === 2 ? (p.y > SLAB - 1.6 ? 2 : 1) : p.y > SLAB - 0.6 ? 2 : 1;
   const audP = (p: THREE.Vector3) => containsP(p) && p.x > LX + T;
   const hallUi = (f: Floor) => halls[f].showing;
 
@@ -1469,6 +1502,7 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
         time: video.currentTime,
         ready: video.readyState,
         muted: video.muted,
+        slip: decks[cur]?.slip ?? 0,
         onScreen: halls[floor].screenMat.map === halls[floor].cardTex ? "card" : "film",
         floor,
         curtains: [halls[1].open, halls[2].open],
@@ -1477,7 +1511,7 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     update(dt, player, muted) {
       mutedNow = muted;
       inside = containsP(player);
-      floor = inside ? floorAt(player) : 1;
+      floor = inside ? floorFor(player, floor) : 1;
       inAud = audP(player);
       if (seated && (!inAud || floorAt(player) !== seatFloor || Math.hypot(player.x - seatAt.x, player.z - seatAt.z) > 0.6)) seated = false;
       clock += dt;
@@ -1522,7 +1556,9 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
         }
         const v = active ? video : null;
         if (v) v.loop = !!moment;
-        const rolling = !!v && !showing.intermission && !moment?.card && loadedSrc === filmSrc && v.readyState >= 2 && videoTex !== null;
+        const deck = v ? decks[cur] : null;
+        if (deck && v && loadedSrc === filmSrc && v.readyState >= 2 && !v.seeking) deck.shown = true;
+        const rolling = !!v && !showing.intermission && !moment?.card && loadedSrc === filmSrc && videoTex !== null && (v.readyState >= 2 || !!deck?.shown);
         if (moment?.card) {
           const s = moment.scene;
           posterImg({ key: `scene:${s.clip}`, poster: moment.poster });
@@ -1552,8 +1588,18 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
                 try { v.currentTime = want; } catch { /* not seekable yet */ }
               }
             }
-          } else if (v.readyState >= 1 && Math.abs(v.currentTime - filmAt) > 1.5) {
-            try { v.currentTime = filmAt; } catch { /* not seekable yet */ }
+          } else if (v.readyState >= 1 && deck && !v.seeking) {
+            // Behind is fine (we stalled to buffer: absorb it into the slip
+            // and play on); far behind, or ahead, is a jump to the clock. At
+            // most one jump every few seconds, so a slow connection cannot
+            // be seeked into a standstill.
+            const late = filmAt - deck.slip - v.currentTime;
+            if (late > 1.5 && deck.slip + late <= MAX_SLIP) deck.slip += late;
+            else if ((late > 1.5 || late < -1.5) && clock - deck.seekedAt > 4) {
+              deck.slip = 0;
+              deck.seekedAt = clock;
+              try { v.currentTime = filmAt; } catch { /* not seekable yet */ }
+            }
           }
           if (!needsTap) v.muted = muted;
           v.volume = inAud ? 1 : 0.3;

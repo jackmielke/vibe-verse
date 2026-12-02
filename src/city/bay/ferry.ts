@@ -64,16 +64,26 @@ interface Leg {
   to: number;
 }
 
-export function buildFerry(o: { boxes: WorldBox[]; stops: FerryStop[]; keep: <T extends { dispose(): void }>(t: T) => T }): Ferry {
+export function buildFerry(o: {
+  boxes: WorldBox[];
+  stops: FerryStop[];
+  keep: <T extends { dispose(): void }>(t: T) => T;
+  /** Painted on both sides of the wheelhouse. */
+  name?: string;
+  /** Stripe, nameboard and roof colour. */
+  stripe?: number;
+  hull?: number;
+}): Ferry {
   const { boxes, stops, keep } = o;
   const group = new THREE.Group();
   group.name = "vibe-ferry";
+  const stripeHex = o.stripe ?? 0x1f6fb5;
 
   // ---- The boat -----------------------------------------------------------------
   const boat = new THREE.Group();
   group.add(boat);
-  const hullMat = keep(new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 }));
-  const stripeMat = keep(new THREE.MeshStandardMaterial({ color: 0x1f6fb5, roughness: 0.5 }));
+  const hullMat = keep(new THREE.MeshStandardMaterial({ color: o.hull ?? 0xf4f1ea, roughness: 0.6 }));
+  const stripeMat = keep(new THREE.MeshStandardMaterial({ color: stripeHex, roughness: 0.5 }));
   const deckMat = keep(new THREE.MeshStandardMaterial({ color: 0x9b7a55, roughness: 0.9 }));
   const darkMat = keep(new THREE.MeshStandardMaterial({ color: 0x23303d, roughness: 0.5, metalness: 0.3 }));
   const lampMat = keep(new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffc77a, emissiveIntensity: 0 }));
@@ -116,13 +126,13 @@ export function buildFerry(o: { boxes: WorldBox[]; stops: FerryStop[]; keep: <T 
     boat.add(cabin);
     // Windows band and the name on both sides.
     const { c, x } = canvas(512, 128);
-    x.fillStyle = "#1f6fb5";
+    x.fillStyle = `#${stripeHex.toString(16).padStart(6, "0")}`;
     x.fillRect(0, 0, 512, 128);
     x.fillStyle = "#ffffff";
     x.font = "bold 64px system-ui, sans-serif";
     x.textAlign = "center";
     x.textBaseline = "middle";
-    x.fillText("VIBE FERRY", 256, 66);
+    x.fillText(o.name ?? "VIBE FERRY", 256, 66);
     const nameTex = keep(tex(c));
     const nameMat = keep(new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.6 }));
     for (const s of [-1, 1]) {
