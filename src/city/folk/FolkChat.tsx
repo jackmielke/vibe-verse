@@ -6,8 +6,14 @@
  * personalities; when that is unreachable the person answers from their own
  * lines in `cast.ts`, so the conversation never just stops. Replies also
  * appear as a speech bubble over their head, for anyone watching.
+ *
+ * Folk with a `voice` (Nimbus, on Vibe Island's plaza) also take a spoken
+ * call: the panel grows a Talk out loud button, the transcript replaces the
+ * typed chat, and once the call is live it follows you as a pill at the top
+ * of the screen wherever you go (see `voiceCall.ts`).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { voiceCall, type CallState } from "./voiceCall";
 import { supabase } from "@/integrations/supabase/client";
 import type { FolkDef } from "./cast";
 
@@ -34,6 +40,8 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
   const turns = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const memory = useRef(new Map<string, Line[]>());
+  const call = useSyncExternalStore(voiceCall.subscribe, voiceCall.get);
+  const onCall = !!open && call.def?.id === open.id && call.status !== "idle";
 
   // Opening somebody restores what you said to them earlier this visit, and
   // a first hello comes from their own lines at once.
@@ -61,11 +69,15 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
     const text = draft.trim();
     if (!open || !text || busy) return;
     setDraft("");
+    // On a live call, typing is just another way of talking.
+    if (onCall && voiceCall.send(text.slice(0, 300))) return;
     const next: Line[] = [...lines, { role: "user", content: text.slice(0, 300) }];
     setLines(next);
     setBusy(true);
     let reply = "";
-    try {
+    // A voice character's personality lives in their voice agent, not in
+    // folk-chat, so typed words before a call get their own lines.
+    if (!open.voice) try {
       const { data, error } = await supabase.functions.invoke("folk-chat", { body: { id: open.id, messages: next.slice(-10), look } });
       if (!error && data && typeof (data as { reply?: unknown }).reply === "string") reply = (data as { reply: string }).reply;
     } catch {
@@ -79,9 +91,13 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
     setTimeout(() => inputRef.current?.focus(), 10);
   };
 
+  const pill = call.status !== "idle" && call.def && call.def.id !== open?.id ? <CallPill call={call} /> : null;
+
   if (!open) {
-    if (!near) return null;
+    if (!near) return pill;
     return (
+      <>
+      {pill}
       <div className="pointer-events-none fixed inset-x-0 bottom-36 z-40 flex justify-center md:bottom-24">
         <button
           className="pointer-events-auto rounded-full bg-violet-600/90 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-violet-500"
@@ -90,13 +106,19 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
             e.currentTarget.blur();
           }}
         >
-          💬 Talk to {near.name} <span className="ml-1 hidden rounded bg-white/20 px-1.5 text-xs md:inline">T</span>
+          {near.voice ? "🎙️" : "💬"} Talk to {near.name} <span className="ml-1 hidden rounded bg-white/20 px-1.5 text-xs md:inline">T</span>
         </button>
       </div>
+      </>
     );
   }
 
+  const shown: Line[] = onCall && call.lines.length ? call.lines.filter((l) => l.who !== "tool").map((l) => ({ role: l.who === "you" ? "user" : "assistant", content: l.text })) : lines;
+  const toolNotes = onCall ? call.lines.filter((l) => l.who === "tool").slice(-3) : [];
+
   return (
+    <>
+    {pill}
     <div
       className="fixed bottom-4 left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-white/15 bg-slate-950/85 p-3 text-white shadow-2xl backdrop-blur-md"
       onKeyDown={(e) => e.stopPropagation()}
@@ -111,13 +133,19 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
           Bye ✕
         </button>
       </div>
+      {open.voice && <VoiceBar def={open} call={call} onCall={onCall} />}
       <div className="mb-2 max-h-48 space-y-1.5 overflow-y-auto text-sm">
-        {lines.map((l, i) => (
+        {shown.map((l, i) => (
           <div key={i} className={l.role === "user" ? "text-right" : ""}>
             <span className={`inline-block rounded-xl px-2.5 py-1.5 ${l.role === "user" ? "bg-violet-600/80" : "bg-white/10"}`}>{l.content}</span>
           </div>
         ))}
         {busy && <div className="text-xs text-white/50">{open.name} is thinking…</div>}
+        {toolNotes.map((t, i) => (
+          <div key={"t" + i} className="text-center text-xs font-semibold text-sky-300">
+            {t.text}
+          </div>
+        ))}
       </div>
       <form
         className="flex gap-2"
@@ -134,13 +162,65 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
             if (e.key === "Escape") onClose();
           }}
           maxLength={300}
-          placeholder={`Say something to ${open.name}…`}
+          placeholder={onCall ? `Or type to ${open.name}…` : `Say something to ${open.name}…`}
           className="min-w-0 flex-1 rounded-full bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40 focus:bg-white/15"
         />
         <button type="submit" disabled={busy || !draft.trim()} className="rounded-full bg-violet-600 px-3 py-2 text-sm font-semibold disabled:opacity-40">
           Send
         </button>
       </form>
+    </div>
+    </>
+  );
+}
+
+/** The voice controls inside a voice character's chat panel. */
+function VoiceBar({ def, call, onCall }: { def: FolkDef; call: CallState; onCall: boolean }) {
+  const live = onCall && call.status === "live";
+  const connecting = onCall && call.status === "connecting";
+  const busyElsewhere = call.status !== "idle" && !onCall;
+  return (
+    <div className="mb-2 rounded-xl bg-sky-500/10 p-2">
+      {live ? (
+        <div className="flex items-center gap-2">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${call.speaking ? "animate-ping bg-sky-300" : "bg-emerald-400"}`} />
+          <span className="flex-1 text-sm">{call.speaking ? `${def.name} is talking…` : "Listening. Just talk!"}</span>
+          <button className="rounded-full bg-rose-600/90 px-3 py-1.5 text-xs font-semibold hover:bg-rose-500" onClick={() => void voiceCall.stop()}>
+            Hang up
+          </button>
+        </div>
+      ) : (
+        <button
+          disabled={connecting || busyElsewhere}
+          className="w-full rounded-full bg-sky-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-sky-400 disabled:opacity-60"
+          onClick={() => void voiceCall.start(def)}
+        >
+          {connecting ? "Calling…" : busyElsewhere ? `On a call with ${call.def?.name}` : "🎙️ Talk out loud"}
+        </button>
+      )}
+      {call.error && call.def?.id === def.id && <div className="mt-1.5 text-xs text-rose-300">{call.error}</div>}
+      {!live && !connecting && !(call.error && call.def?.id === def.id) && (
+        <div className="mt-1.5 text-center text-[11px] text-white/55">Ask for an aurora, a storm, the airshow, or a trip anywhere.</div>
+      )}
+    </div>
+  );
+}
+
+/** A live call you walked away from (or got teleported out of). */
+function CallPill({ call }: { call: CallState }) {
+  const last = [...call.lines].reverse().find((l) => l.who === "them");
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center px-4">
+      <div className="pointer-events-auto flex max-w-md items-center gap-2 rounded-full border border-sky-300/30 bg-slate-950/85 py-1.5 pl-3 pr-1.5 text-white shadow-xl backdrop-blur">
+        <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${call.speaking ? "animate-ping bg-sky-300" : call.status === "live" ? "bg-emerald-400" : "bg-amber-300"}`} />
+        <span className="min-w-0 truncate text-xs">
+          <b>🎙️ {call.def?.name}</b>
+          <span className="text-white/70"> · {call.status === "connecting" ? "calling…" : last ? last.text : "on the line"}</span>
+        </span>
+        <button className="shrink-0 rounded-full bg-rose-600/90 px-2.5 py-1 text-xs font-semibold hover:bg-rose-500" onClick={() => void voiceCall.stop()}>
+          Hang up
+        </button>
+      </div>
     </div>
   );
 }

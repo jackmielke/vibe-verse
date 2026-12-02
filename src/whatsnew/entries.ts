@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "nimbus-voice",
+    date: "2026-12-02",
+    emoji: "☁️",
+    title: "Talk out loud to Nimbus",
+    body: "A little storm cloud now floats on Vibe Island's plaza, right where you arrive. Walk up, press Talk out loud and just speak: ask for an aurora, a snowstorm, the Vibe Angels airshow, or a trip anywhere in the city, and Nimbus makes it happen. The call stays in your ear wherever you go.",
+    tag: "new",
+    route: "/city?spawn=island",
+    world: "Vibe City",
+  },
+  {
     id: "city-jet-crash-cam-2026-12-02",
     date: "2026-12-02",
     emoji: "💥",

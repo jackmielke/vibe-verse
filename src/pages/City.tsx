@@ -241,7 +241,7 @@ import {
   type IslandSpawnRow,
 } from "@/components/city/islandSpawns";
 import { buildUnderground, makeNinjaPortal, type UndergroundWorld } from "@/components/city/underground";
-import { registerPOI } from "@/world/worldIndex";
+import { findPOI, listPOIs, registerPOI } from "@/world/worldIndex";
 import { IOS_APP } from "@/lib/iosApp";
 import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/safety/safety";
 import { useWorldStamp } from "@/hooks/use-world-stamp";
@@ -256,6 +256,7 @@ import { buildBay } from "@/city/bay";
 import { createFolk, type Folk } from "@/city/folk";
 import type { FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
+import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
@@ -6538,6 +6539,60 @@ export default function City() {
     let coyoteTimer = 0; // grace window so jumping just after leaving ground feels right
     let wallJumpUsed = false; // one parkour wall-jump per air phase
     let peakY = 0; // highest Y reached this air phase, for fall-damage
+
+    // ---- Voice characters' powers (src/city/folk/voiceCall.ts) ----------
+    // Nimbus, on Vibe Island's plaza, is an ElevenLabs voice agent whose
+    // client tools land here. All of it is this device only: the sky is NOT
+    // written to world_settings, unlike the sky button, so one chatty visitor
+    // cannot flip the whole lobby to night.
+    setGuideWorld({
+      setSky: (look) => {
+        skyLookRef.current = look;
+        setSkyLook(look);
+        const day = isDayLook(look);
+        setDayMode(day);
+        dayModeRef.current = day;
+        applyMode(day);
+      },
+      setWeather: (kind) => setWeatherRef.current?.(kind),
+      airshow: () => angelJets.dev.airshow(),
+      places: () => ["Vibe Island (the lobby, where you arrived)", ...listPOIs("landmark").map((p) => p.name)],
+      goTo: (place) => {
+        if (drivingKartRef.current >= 0 || angelJets.flying() || activeMountRef.current) {
+          return { ok: false, reason: "the player is driving or flying, ask them to hop out first" };
+        }
+        const q = place.toLowerCase();
+        let to: THREE.Vector3;
+        let name: string;
+        if (/lobby|home|spawn|vibe island|back|nimbus|plaza/.test(q) && !/ground|city plaza/.test(q)) {
+          to = new THREE.Vector3(ISLAND_X + SPAWN.x, ISLAND_TOP + 0.4, ISLAND_Z + SPAWN.z);
+          name = "Vibe Island, back on the lobby plaza";
+        } else {
+          const poi = findPOI(q);
+          if (!poi) return { ok: false, reason: `no place called "${place}". Call list_places for the real names` };
+          to = poi.position.clone();
+          to.y += 1.5;
+          name = poi.name;
+        }
+        arrivalStart = 0;
+        player.position.copy(to);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = to.y;
+        camSnap = true;
+        soundsRef.current?.chime(7);
+        return { ok: true, name };
+      },
+      status: () => ({
+        sky: skyLookRef.current,
+        weather: weatherRef.current?.get() ?? "clear",
+        playerName: localStorage.getItem("city.playerName") || "friend",
+      }),
+      say: (id, text) => folk.say(id, text),
+      talk: (id, level) => folk.talk(id, level),
+    });
+    // Dev hook: run Nimbus's tools exactly as a spoken request would.
+    (window as unknown as Record<string, unknown>).__cityVoice = { tools: guideTools, state: () => voiceCall.get(), talk: (l: number) => folk.talk("nimbus", l) };
     /**
      * Seconds left of being bowled over by a car.
      *
@@ -11017,6 +11072,7 @@ export default function City() {
       bay.dispose();
       folk.dispose();
       folkRef.current = null;
+      setGuideWorld(null);
       wetStreets.dispose();
       offSkyGuard();
       citySky.dispose();
