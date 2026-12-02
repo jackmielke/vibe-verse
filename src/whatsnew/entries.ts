@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "cinema-smooth-projector-stairs",
+    date: "2026-12-02",
+    emoji: "🎞️",
+    title: "Vibe Cinema plays smoothly, and the stairs glide",
+    body: "Films in the Vibe Cinema no longer stutter back to the threading card on a slow connection; they keep playing from where they got to. The grand staircase up to the Grand Balcony is now one smooth climb, up and down.",
+    tag: "fix",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "placida-village",
     date: "2026-12-02",
     emoji: "🔔",

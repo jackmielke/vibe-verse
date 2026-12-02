@@ -9022,6 +9022,14 @@ export default function City() {
           peakY = pos.y;
           soundsRef.current?.chime?.(big ? 3 : 2);
         }
+      } else if (onGround && vel.y <= 0 && !swimming && pos.y - support <= 0.42) {
+        // Walking DOWN stairs, ramps and seat tiers: a grounded walker follows
+        // the floor down anything it could have stepped up, instead of going
+        // airborne for a frame at every edge and flickering into the fall pose
+        // the whole way (the Vibe Cinema's grand staircase, Dec 2026).
+        pos.y = support;
+        vel.y = 0;
+        peakY = pos.y;
       } else if (pos.y > support + 0.05) {
         onGround = false;
         if (pos.y > peakY) peakY = pos.y;
