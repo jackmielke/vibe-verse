@@ -112,6 +112,7 @@ import { createStamps, STAMPS, type StampId } from "@/city/stamps";
 import { StampBook } from "@/components/city/StampBook";
 import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
+import { createSeaLife, SIGHTING } from "@/city/sealife";
 import { createCarSink } from "@/city/carSink";
 import { createCrashFx } from "@/city/crashFx";
 import { mountMonolith } from "@/monolith/monolith";
@@ -200,6 +201,7 @@ import CharacterShelf from "@/components/shop/CharacterShelf";
 import { ownedWeapons } from "@/lib/weaponCatalog";
 import { getWardrobeState } from "@/lib/wardrobe";
 import { useVibecoin } from "@/hooks/use-vibecoin";
+import { CARRIER_PERCH, dragonPhase, dragonPoseAt, islandPerch, type DragonWhere } from "@/city/dragonVisit";
 import { pickUpVibeyCoin } from "@/lib/vibeyPickup";
 import { vibeyCoinMaterials } from "@/lib/vibeyCoin3d";
 import { formatVibecoin } from "@/lib/vibecoin";
@@ -3154,6 +3156,22 @@ export default function City() {
     const PEGASUS_REST = { x: ISLAND_X - 12, y: ISLAND_TOP + 2.5, z: ISLAND_Z + 8, yaw: Math.PI, bank: 0, flap: false };
     pegasus.pose = { ...PEGASUS_REST };
     scene.add(dragon.group);
+    // The dragon's visits: every twelve minutes it flies over to the carrier's
+    // bow for five, then home again (src/city/dragonVisit.ts). ?dragon starts
+    // a visit now, for a photograph.
+    const DRAGON_HOME = islandPerch(ISLAND_X, ISLAND_TOP, ISLAND_Z);
+    let dragonSeek = 0;
+    if (new URLSearchParams(window.location.search).has("dragon")) {
+      const ph = dragonPhase(Date.now() / 1000);
+      dragonSeek = ph.where === "carrier" ? 0 : -(Date.now() / 1000 % 720) + 31;
+    }
+    const dragonClock = () => Date.now() / 1000 + dragonSeek;
+    let dragonWhere: DragonWhere = dragonPoseAt(dragonClock(), DRAGON_HOME).where;
+    (window as unknown as { __cityDragon?: unknown }).__cityDragon = {
+      where: () => dragonPoseAt(dragonClock(), DRAGON_HOME).where,
+      seek: (t: number) => { dragonSeek = t - Date.now() / 1000; },
+      pos: () => dragon.body.position.toArray(),
+    };
     // The Thanksgiving turkey: a third mount, on the north lawn facing the
     // plaza, there only while Thanksgiving is on.
     const turkey = buildTurkey(new THREE.Vector3(ISLAND_X + TURKEY_REST.x, ISLAND_TOP + 2.5, ISLAND_Z + TURKEY_REST.z), TURKEY_REST.yaw);
@@ -4457,6 +4475,21 @@ export default function City() {
     // there that looks pasted in. Done here rather than where they are built,
     // a thousand lines earlier, because the water does not exist yet up there.
     for (const k of kartStates) if (k.mesh) patchForCaustics(k.mesh.group);
+
+    // ---- Sea life: a resident blue whale and whale shark, rare dolphins,
+    // humpbacks and great whites. See src/city/sealife.
+    const seaLife = createSeaLife({
+      force: new URLSearchParams(window.location.search).get("sealife"),
+      onSighting: (kind, first) => {
+        const [title, description] = SIGHTING[kind];
+        toast(title, { description: first ? `${description} First sighting!` : description });
+      },
+    });
+    scene.add(seaLife.group);
+    for (const m of seaLife.materials()) underwater.patch(m);
+    seaLife.setQuality(glitchGuard.tier.key);
+    const offSeaGuard = glitchGuard.onChange((tier) => seaLife.setQuality(tier.key));
+    (window as unknown as Record<string, unknown>).__citySea = seaLife.debug;
 
     // ---- GOD MODE: weather over the whole world ------------------------
     const weather = createWeather({
@@ -6843,9 +6876,12 @@ export default function City() {
         activeMountRef.current = null; setMountKind(null);
         mountFlight = null; skyTagRef.current = false; setSkyTagOn(false);
         pegasus.pose = { ...PEGASUS_REST };
-        dragon.pose = { x: ISLAND_X+12, y: ISLAND_TOP+2.5, z: ISLAND_Z+8, yaw: Math.PI, bank: 0, flap: false };
+        const dv = dragonPoseAt(dragonClock(), DRAGON_HOME);
+        dragon.pose = dv.pose;
         vel.set(0, 0, 0);
-        player.position.set(ISLAND_X+8, ISLAND_TOP+0.1, ISLAND_Z+6);
+        // Off the dragon while it is visiting the carrier: you land beside it on the deck.
+        if (was === "dragon" && dv.where === "carrier") player.position.set(CARRIER_PERCH.x + 6, CARRIER_PERCH.y - 2.4, CARRIER_PERCH.z + 8);
+        else player.position.set(ISLAND_X+8, ISLAND_TOP+0.1, ISLAND_Z+6);
         peakY=player.position.y; camSnap=true;
         return;
       }
@@ -6855,7 +6891,9 @@ export default function City() {
       const base = near ? creature.body.position : player.position;
       // The turkey can be left anywhere, so it takes off from where it stands;
       // the other two only ever wait on the island.
-      const startY = kind === "turkey" || kind === "helicopter" ? base.y : Math.max(base.y, ISLAND_TOP + 2.5);
+      // The dragon visiting the carrier takes off from the deck, not the island's height.
+      const fromDeck = kind === "dragon" && near && dragonWhere === "carrier";
+      const startY = kind === "turkey" || kind === "helicopter" || fromDeck ? base.y + (fromDeck ? 2 : 0) : Math.max(base.y, ISLAND_TOP + 2.5);
       const startYaw = kind === "helicopter" ? (heli.pose?.yaw ?? HELI_REST.yaw) : camYaw + Math.PI;
       mountFlight={x:base.x,y:startY,z:base.z,yaw:startYaw,speed:kind === "turkey" ? 10 : kind === "helicopter" ? 0 : 22,lift:0,bank:0};
       if (kind === "helicopter" && !toldHeli) {
@@ -9395,6 +9433,16 @@ export default function City() {
       tjsWorld.update(dt, now);
       skyIslands.update(dt, now);
       pegasus.update(dt, now);
+      if (activeMountRef.current !== "dragon") {
+        const dv = dragonPoseAt(dragonClock(), DRAGON_HOME);
+        dragon.pose = dv.pose;
+        if (dv.where !== dragonWhere) {
+          dragonWhere = dv.where;
+          const nearBay = player.position.z > 380 && player.position.y < 200;
+          if (dv.where === "toCarrier" && nearBay) toast("🐉 The dragon is flying in!", { description: "It is heading for the carrier. It stays for five minutes: walk up and ride it." });
+          else if (dv.where === "carrier" && nearBay) toast("🐉 The dragon has landed on the carrier", { description: "It is perched at the front of the VVS Daybreak's deck. Walk up and press F to ride it." });
+        }
+      }
       dragon.update(dt, now);
       if (activeMountRef.current !== "helicopter" && !parkedHeli) heli.pose = null;
       heli.update(dt, now);
@@ -11140,6 +11188,7 @@ export default function City() {
           !undergroundActiveRef.current;
         const camDepth = overSea ? seaAtEye - eyeY : -1;
         underwater.update(dt, now * 0.001, camDepth, camera.position);
+        seaLife.update(dt, { player: player.position, camera, camDepth, swimming });
         // The offshore seabed is only worth drawing to somebody who can see
         // it, which means somebody under the surface — from above, the sea is
         // opaque long before the shelf begins. A metre of margin so breaking
@@ -11362,6 +11411,8 @@ export default function City() {
       landmarks.dispose();
       neon.dispose();
       birds.dispose();
+      offSeaGuard();
+      seaLife.dispose();
       bay.dispose();
       folk.dispose();
       folkRef.current = null;
