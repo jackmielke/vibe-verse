@@ -120,10 +120,10 @@ describe("the Diamond's show", () => {
 });
 
 describe("the carrier schedule", () => {
-  it("flies about a fifth of the time and is parked the rest", async () => {
+  it("flies about a tenth of the time and is parked the rest", async () => {
     const { showLength, showCycle } = await import("@/city/jets/show");
     expect(showLength()).toBeGreaterThan(60);
-    expect(showLength() / showCycle()).toBeCloseTo(0.2, 1);
+    expect(showLength() / showCycle()).toBeCloseTo(0.1, 2);
   });
 
   it("moves smoothly from the deck, through the show, and back aboard", async () => {
