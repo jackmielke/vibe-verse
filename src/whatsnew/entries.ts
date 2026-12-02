@@ -48,6 +48,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "vibe-metro",
+    date: "2026-12-02",
+    emoji: "🚇",
+    title: "The Vibe Metro, and what is under The Rock",
+    body: "Take the glass kiosk on the plaza down to a subway under Vibe City and ride the Vibe Line to Pier. The far platform at Pier says not in service, but a ghost train still runs it, to a station nobody remembers. Set the old clock there to midnight.",
+    tag: "new",
+    route: "/city?spawn=metro",
+    world: "Vibe City",
+  },
+  {
     id: "city-odd-aircraft-2026-12-02",
     date: "2026-12-02",
     emoji: "🛸",
