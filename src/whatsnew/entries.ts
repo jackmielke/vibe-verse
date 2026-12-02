@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-no-target-drones-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🎯",
+    title: "Clearer skies over the bay",
+    body: "The red target drones that circled the bay around the carrier in Vibe City are gone, so the sky is just sky again. Your jet's blasters still fire and still light up the water and the city when they hit.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-smooth-projector-stairs",
     date: "2026-12-02",
     emoji: "🎞️",

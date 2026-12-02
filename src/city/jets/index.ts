@@ -416,7 +416,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   // ---- Smoke -----------------------------------------------------------------
   const smoke = createSmoke(opts.lowDetail ? 900 : 1800, opts.lowDetail ? 6 : 9);
   group.add(smoke.mesh);
-  const lasers = createLasers(group, { floor: (x, z, y) => opts.floor(x, z, y), blocked: opts.blocked, wet: opts.wet });
+  const lasers = createLasers(group, { floor: (x, z, y) => opts.floor(x, z, y), blocked: opts.blocked, wet: opts.wet }, { drones: 0 });
   let gunCool = 0;
   const fanQ = new THREE.Quaternion();
   const aimQ = new THREE.Quaternion();
