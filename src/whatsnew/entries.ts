@@ -48,6 +48,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-sky-rings-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🟡",
+    title: "Sky Rings time trial",
+    body: "Twelve giant rings now hang over the bay around the carrier in Vibe City. Take off in anything, fly through the gold SKY RINGS start ring just north of the ship and the clock starts. Chase the gold ring all the way round and back through the start to set a time. Finishing pays a few coins, a new personal best pays more.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "vibe-metro",
     date: "2026-12-02",
     emoji: "🚇",

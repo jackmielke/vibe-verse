@@ -9622,6 +9622,25 @@ export default function City() {
             } else if (ev.type === "drone") {
               soundsRef.current?.chime(6);
               toast(`🎯 Drone down! (${ev.count})`, { description: "A target drone over the bay. It comes back in twenty seconds." });
+            } else if (ev.type === "rings") {
+              if (ev.phase === "start") {
+                soundsRef.current?.chime(4);
+                toast("🟡 Sky Rings! The clock is running", { description: "Follow the gold ring round the carrier, then back through the start ring to stop the clock." });
+              } else if (ev.phase === "ring") soundsRef.current?.chime(ev.n === ev.total - 1 ? 7 : 5);
+              else if (ev.phase === "off") toast("Sky Rings called off", { description: "Fly back through the gold start ring north of the carrier to try again." });
+              else {
+                soundsRef.current?.chime(8);
+                // A finish pays a little, a new record more; a crawl pays nothing.
+                const pay = ev.time > 150 ? 0 : ev.record ? 25 : 10;
+                if (pay) {
+                  vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + pay;
+                  setVibeBalanceTick((k) => k + 1);
+                  persistVibeBalanceRef.current?.();
+                }
+                toast(ev.record ? `🏆 New Sky Rings record: ${ev.time.toFixed(1)} s` : `🏁 Sky Rings: ${ev.time.toFixed(1)} s`, {
+                  description: (ev.record ? "Your best yet." : `Your best is ${ev.best.toFixed(1)} s.`) + (pay ? ` +${pay} ✦` : ""),
+                });
+              }
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
@@ -9882,7 +9901,8 @@ export default function City() {
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
               prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
-              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0)
+              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
+              prev.rings?.passed === ju.rings?.passed && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
             );

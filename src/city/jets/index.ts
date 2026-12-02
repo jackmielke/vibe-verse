@@ -25,6 +25,7 @@ import { solid, signTexture } from "../landmarks/common";
 import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
 import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
+import { createRings, type RingEvent, type RingUi } from "./rings";
 import { createLasers } from "./lasers";
 import { createCartoonBoom, type BoomStyle } from "./cartoonBoom";
 import { createSmoke } from "./smoke";
@@ -73,9 +74,12 @@ export interface JetUi {
   fade: number;
   /** Watching your crash play out. */
   wrecked: boolean;
+  /** A Sky Rings run in progress. */
+  rings: RingUi | null;
 }
 
 export type JetEvent =
+  | RingEvent
   | { type: "zap"; x: number; y: number; z: number; wet: boolean; color: number }
   | { type: "drone"; x: number; y: number; z: number; count: number }
   | { type: "board"; kind: JetKind; livery: string | null }
@@ -130,6 +134,8 @@ export interface AngelJets {
     boom(style: BoomStyle, x: number, y: number, z: number): void;
     /** Live boom particles, and whether an ejected jet is still flying. */
     booms(): { puffs: number; bits: number; words: number; ghost: boolean };
+    /** Sky Rings: the course and the run. */
+    rings(): { course: Array<{ pos: number[]; dir: number[] }>; ui: RingUi | null; best: number | null };
   };
   dispose(): void;
 }
@@ -418,6 +424,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   let gunNext = 0;
   let dronesDown = 0;
   const booms = createCartoonBoom(group);
+  const skyRings = createRings(group);
+  const ringFrom = new THREE.Vector3();
   /**
    * Which cartoon a wreck gets. Anywhere near the city (z < 420) it is a
    * harmless BOING with no fire or smoke, so nothing ever looks like a plane
@@ -787,6 +795,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       }
       let lock: THREE.Vector3 | null = null;
       fadeIn = Math.max(0, fadeIn - dt);
+      let ringFed = false;
       if (state && flyingSlot >= 0 && wreck) {
         // The crash, playing out.
         const w = wreck;
@@ -830,7 +839,12 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         }
       } else if (state && flyingSlot >= 0) {
         lastInput = ctx.input;
+        ringFrom.copy(state.pos);
         const out = stepJet(state, ctx.input, world, dt, flyingType().spec);
+        if (!state.rolling) {
+          skyRings.update(dt, ringFrom, state.pos);
+          ringFed = true;
+        }
         const j = parkedJets[flyingSlot];
         if (out === "crash" || out === "splash") {
           countActivity("city", out === "splash" ? "jet_splash" : "jet_crash");
@@ -894,6 +908,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           camFresh = false;
         }
       }
+      if (!ringFed) skyRings.update(dt, null, null);
       if (!state) playerPuff.set(Infinity, 0, 0);
       // Blasters: about seven bolts a second, from each gun in turn.
       gunCool = Math.max(0, gunCool - dt);
@@ -989,6 +1004,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         jetName: state ? flyingType().name : null,
         fade: wreck ? Math.max(0, Math.min(1, (wreck.t - (WRECK_S - FADE_OUT)) / FADE_OUT)) : fadeIn / FADE_IN,
         wrecked: !!wreck,
+        rings: skyRings.ui(),
         flying: !!state,
         rolling: !!state?.rolling,
         speed: state ? Math.round(state.speed * 1.944) : 0,
@@ -1010,6 +1026,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     events() {
+      events.push(...skyRings.events());
       return events.splice(0, events.length);
     },
 
@@ -1075,9 +1092,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       drones: () => lasers.drones(),
       boom: (style, x, y, z) => booms.boom(style, x, y, z, 1),
       booms: () => ({ ...booms.live(), ghost: !!ghost }),
+      rings: () => ({ course: skyRings.course(), ui: skyRings.ui(), best: skyRings.best() }),
     },
 
     dispose() {
+      skyRings.dispose();
       lasers.dispose();
       booms.dispose();
       trash.forEach((t) => t.dispose());
