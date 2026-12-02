@@ -75,6 +75,7 @@ import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmar
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
 import { RETRO_AT, RETRO_BOXES, RETRO_RESERVE } from "@/city/quests/rivet";
+import { HEIST_BOXES, HEIST_RESERVE, HEIST_SPAWN, HEIST_SPAWN_YAW, heistIndoors } from "@/city/quests/heist";
 import { QuestHud } from "@/city/quests/QuestHud";
 import { createStory, type Story } from "@/city/story";
 import { StoryHud } from "@/city/story/StoryHud";
@@ -128,6 +129,8 @@ import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
+import { buildMetro, type MetroUi } from "@/city/metro";
+import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -148,6 +151,7 @@ import {
   buildMonsterTruck, buildComet, buildMower, buildBeacon, scorch,
   type VehicleKind, type ImpactSurface,
 } from "@/city/vehicles";
+import { countActivity } from "@/lib/activity";
 import { createWrecks } from "@/city/wrecks";
 import { createTrench } from "@/city/trench";
 import { createHeadMount } from "@/city/headMount";
@@ -196,6 +200,7 @@ import CharacterShelf from "@/components/shop/CharacterShelf";
 import { ownedWeapons } from "@/lib/weaponCatalog";
 import { getWardrobeState } from "@/lib/wardrobe";
 import { useVibecoin } from "@/hooks/use-vibecoin";
+import { CARRIER_PERCH, dragonPhase, dragonPoseAt, islandPerch, type DragonWhere } from "@/city/dragonVisit";
 import { pickUpVibeyCoin } from "@/lib/vibeyPickup";
 import { vibeyCoinMaterials } from "@/lib/vibeyCoin3d";
 import { formatVibecoin } from "@/lib/vibecoin";
@@ -242,7 +247,7 @@ import {
   type IslandSpawnRow,
 } from "@/components/city/islandSpawns";
 import { buildUnderground, makeNinjaPortal, type UndergroundWorld } from "@/components/city/underground";
-import { registerPOI } from "@/world/worldIndex";
+import { findPOI, listPOIs, registerPOI } from "@/world/worldIndex";
 import { IOS_APP } from "@/lib/iosApp";
 import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/safety/safety";
 import { useWorldStamp } from "@/hooks/use-world-stamp";
@@ -257,6 +262,7 @@ import { buildBay } from "@/city/bay";
 import { createFolk, type Folk } from "@/city/folk";
 import type { FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
+import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
@@ -469,7 +475,11 @@ const DIRECT_SPAWNS = new Set([
   "cinema2",
   "opera",
   "ashram",
+  "metro",
+  "hollow",
+  "placida",
   "gallery",
+  "heist",
   "moon",
   "mars",
   "tjs",
@@ -617,7 +627,10 @@ export default function City() {
   const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const ashramSpawnRef = useRef<(() => void) | null>(null);
+  const metroSpawnRef = useRef<((where: "metro" | "hollow") => void) | null>(null);
+  const placidaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
+  const heistSpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
   // Mars minigame: hunt down all the gremlins. The 3D scene owns the
@@ -771,6 +784,8 @@ export default function City() {
   // Transcendence Portal — fires whenever the player falls through the
   // world OR voluntarily steps onto the plaza portal disc.
   const [transcendFx, setTranscendFx] = useState(0);
+  /** When the last cut between the street and the platforms happened, for the fade. */
+  const [metroFade, setMetroFade] = useState(0);
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
     if (typeof window === "undefined") return false;
     const saved = localStorage.getItem("city.fallDamage");
@@ -791,6 +806,12 @@ export default function City() {
     const timer = window.setTimeout(() => setRespawnFx(0), 1800);
     return () => window.clearTimeout(timer);
   }, [respawnFx]);
+
+  useEffect(() => {
+    if (metroFade <= 0) return;
+    const timer = window.setTimeout(() => setMetroFade(0), 900);
+    return () => window.clearTimeout(timer);
+  }, [metroFade]);
 
   useEffect(() => {
     if (transcendFx <= 0) return;
@@ -1173,6 +1194,14 @@ export default function City() {
   const [ashramUi, setAshramUi] = useState<AshramUi | null>(null);
   const ashramActRef = useRef<(() => void) | null>(null);
   const ashramCanActRef = useRef(false);
+  // The Vibe Metro (src/city/metro): kiosks, trains, the Ghost Line and The Hollow.
+  const [metroUi, setMetroUi] = useState<MetroUi | null>(null);
+  const metroActRef = useRef<(() => void) | null>(null);
+  const metroCanActRef = useRef(false);
+  // Placida (src/city/village): the island village off the north shore.
+  const [placidaUi, setPlacidaUi] = useState<PlacidaUi | null>(null);
+  const placidaActRef = useRef<(() => void) | null>(null);
+  const placidaCanActRef = useRef(false);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2123,7 +2152,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2248,6 +2277,8 @@ export default function City() {
     scene.add(quests.group);
     // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
     district.boxes.push(...RETRO_BOXES);
+    // The Great Un-Filing's Building Department (cell 5,3): walls, gate, shutter, vault door.
+    district.boxes.push(...HEIST_BOXES);
     questsRef.current = quests;
     // Story Mode (src/city/story): the campaign. Idle until started from 📖 Story.
     const story = createStory({
@@ -2333,12 +2364,23 @@ export default function City() {
     scene.add(ashram.group);
     district.boxes.push(...ashram.boxes);
     ashram.setMuted(mutedRef.current);
+    // The Vibe Metro, 160 m under the city: two lines, three stations and The
+    // Hollow under The Rock. It pushes its boxes straight into the live list,
+    // so the secret wall can take its own box back out when it opens.
+    const metro = buildMetro({ lowDetail: smallScreen, boxes: district.boxes });
+    scene.add(metro.group);
+    // Placida, a pastel village on an island off the north shore, reached by
+    // its own little boat from a dock at the north end of the avenue at x = 140.
+    const placida = buildPlacida({ lowDetail: smallScreen });
+    scene.add(placida.group);
+    district.boxes.push(...placida.boxes);
+    placida.setMuted(mutedRef.current);
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
-    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches];
+    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches];
     // The Vibe Physics Center, a courtyard of physicists to learn from (7,6).
     const physics = buildPhysicsCenter();
     scene.add(physics.group);
@@ -3098,6 +3140,22 @@ export default function City() {
     const PEGASUS_REST = { x: ISLAND_X - 12, y: ISLAND_TOP + 2.5, z: ISLAND_Z + 8, yaw: Math.PI, bank: 0, flap: false };
     pegasus.pose = { ...PEGASUS_REST };
     scene.add(dragon.group);
+    // The dragon's visits: every twelve minutes it flies over to the carrier's
+    // bow for five, then home again (src/city/dragonVisit.ts). ?dragon starts
+    // a visit now, for a photograph.
+    const DRAGON_HOME = islandPerch(ISLAND_X, ISLAND_TOP, ISLAND_Z);
+    let dragonSeek = 0;
+    if (new URLSearchParams(window.location.search).has("dragon")) {
+      const ph = dragonPhase(Date.now() / 1000);
+      dragonSeek = ph.where === "carrier" ? 0 : -(Date.now() / 1000 % 720) + 31;
+    }
+    const dragonClock = () => Date.now() / 1000 + dragonSeek;
+    let dragonWhere: DragonWhere = dragonPoseAt(dragonClock(), DRAGON_HOME).where;
+    (window as unknown as { __cityDragon?: unknown }).__cityDragon = {
+      where: () => dragonPoseAt(dragonClock(), DRAGON_HOME).where,
+      seek: (t: number) => { dragonSeek = t - Date.now() / 1000; },
+      pos: () => dragon.body.position.toArray(),
+    };
     // The Thanksgiving turkey: a third mount, on the north lawn facing the
     // plaza, there only while Thanksgiving is on.
     const turkey = buildTurkey(new THREE.Vector3(ISLAND_X + TURKEY_REST.x, ISLAND_TOP + 2.5, ISLAND_Z + TURKEY_REST.z), TURKEY_REST.yaw);
@@ -3478,11 +3536,15 @@ export default function City() {
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
       reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
+      reg("great-unfiling", "The Great Un-Filing (Building Department heist)", "Vibe City", HEIST_SPAWN.clone(), ["heist", "the heist", "vault", "bank", "bank heist", "building department", "bureau", "bureau of permits", "grand inspector", "inspector", "un-filing", "unfiling", "confiscated", "red tape"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
+      reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
+      reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
       reg("cardboard-island", "Vibe Island", "Vibe Island", new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), ["island", "cardboard", "edge island", "cardboard island"]);
@@ -5022,6 +5084,12 @@ export default function City() {
       // picks a different one. One key, no menu — the point is that dancing
       // costs less thought than walking does.
       if (e.code === "KeyG" && !e.repeat) {
+        // In the air, G calls the Rascals in for a dogfight (or sends them home).
+        const jj = jetsRef.current;
+        if (jj && jj.ui(new THREE.Vector3(0, -9999, 0)).flying) {
+          jj.toggleDogfight();
+          return;
+        }
         mayhemCycleRef.current?.();
         return;
       }
@@ -5053,8 +5121,16 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && metroCanActRef.current) {
+        metroActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
         ashramActRef.current?.();
+        return;
+      }
+      if (e.code === "KeyE" && !e.repeat && placidaCanActRef.current) {
+        placidaActRef.current?.();
         return;
       }
       if (e.code === "KeyE" && !e.repeat && operaCanSitRef.current) {
@@ -5149,6 +5225,7 @@ export default function City() {
      */
     let devShot: null | ((t: number) => { eye: number[]; look: number[]; fov?: number; fog?: number; player?: boolean }) = null;
     const devEye = new THREE.Vector3();
+    const camHead = new THREE.Vector3();
     let devNear = 0;
     const devLook = new THREE.Vector3();
 
@@ -5594,6 +5671,26 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityMetro = {
+        ui: () => metro.ui(),
+        act: () => metroActRef.current?.(),
+        spawn: (where: "metro" | "hollow" = "metro") => metroSpawnRef.current?.(where),
+        seek: (s: number) => metro.seek(s),
+        trains: () => metro.trains(),
+        hollowOpen: () => metro.hollowOpen(),
+        boxes: () => metro.boxes.length,
+      };
+      (window as unknown as Record<string, unknown>).__cityPlacida = {
+        ui: () => placida.ui(),
+        act: () => placidaActRef.current?.(),
+        spawn: () => placidaSpawnRef.current?.(),
+        entrance: () => placida.entrance.toArray(),
+        workshop: () => placida.workshop.toArray(),
+        boat: () => placida.ferry.info(player.position),
+        seekBoat: (i: number) => placida.ferry.seek(i),
+        boatAt: () => placida.ferry.group.children[0].position.toArray(),
+        me: () => player.position.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityAshram = {
         ui: () => ashram.ui(),
@@ -6492,6 +6589,9 @@ export default function City() {
           hurtVehicle(kartStates.indexOf(k), "blast", 18, true);
         }
       }
+      if (impact > 12 && kartStates.indexOf(k) === drivingKartRef.current && k.dmgCool <= 0) {
+        countActivity("city", "car_crash");
+      }
       if (impact > 5) {
         const fx = Math.sin(k.yaw);
         const fz = Math.cos(k.yaw);
@@ -6519,6 +6619,7 @@ export default function City() {
       district.traffic.blast(x, z, 11, 18);
       district.smash.blast(x, z, 9, 16);
       mayhem.ignite(x, z, 14);
+      if (drivingKartRef.current === i) countActivity("city", "car_explode");
       if (drivingKartRef.current === i) mayhem.crime(1);
       if (drivingKartRef.current === i) {
         drivingKartRef.current = -1;
@@ -6555,6 +6656,60 @@ export default function City() {
     let coyoteTimer = 0; // grace window so jumping just after leaving ground feels right
     let wallJumpUsed = false; // one parkour wall-jump per air phase
     let peakY = 0; // highest Y reached this air phase, for fall-damage
+
+    // ---- Voice characters' powers (src/city/folk/voiceCall.ts) ----------
+    // Nimbus, on Vibe Island's plaza, is an ElevenLabs voice agent whose
+    // client tools land here. All of it is this device only: the sky is NOT
+    // written to world_settings, unlike the sky button, so one chatty visitor
+    // cannot flip the whole lobby to night.
+    setGuideWorld({
+      setSky: (look) => {
+        skyLookRef.current = look;
+        setSkyLook(look);
+        const day = isDayLook(look);
+        setDayMode(day);
+        dayModeRef.current = day;
+        applyMode(day);
+      },
+      setWeather: (kind) => setWeatherRef.current?.(kind),
+      airshow: () => angelJets.dev.airshow(),
+      places: () => ["Vibe Island (the lobby, where you arrived)", ...listPOIs("landmark").map((p) => p.name)],
+      goTo: (place) => {
+        if (drivingKartRef.current >= 0 || angelJets.flying() || activeMountRef.current) {
+          return { ok: false, reason: "the player is driving or flying, ask them to hop out first" };
+        }
+        const q = place.toLowerCase();
+        let to: THREE.Vector3;
+        let name: string;
+        if (/lobby|home|spawn|vibe island|back|nimbus|plaza/.test(q) && !/ground|city plaza/.test(q)) {
+          to = new THREE.Vector3(ISLAND_X + SPAWN.x, ISLAND_TOP + 0.4, ISLAND_Z + SPAWN.z);
+          name = "Vibe Island, back on the lobby plaza";
+        } else {
+          const poi = findPOI(q);
+          if (!poi) return { ok: false, reason: `no place called "${place}". Call list_places for the real names` };
+          to = poi.position.clone();
+          to.y += 1.5;
+          name = poi.name;
+        }
+        arrivalStart = 0;
+        player.position.copy(to);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = to.y;
+        camSnap = true;
+        soundsRef.current?.chime(7);
+        return { ok: true, name };
+      },
+      status: () => ({
+        sky: skyLookRef.current,
+        weather: weatherRef.current?.get() ?? "clear",
+        playerName: localStorage.getItem("city.playerName") || "friend",
+      }),
+      say: (id, text) => folk.say(id, text),
+      talk: (id, level) => folk.talk(id, level),
+    });
+    // Dev hook: run Nimbus's tools exactly as a spoken request would.
+    (window as unknown as Record<string, unknown>).__cityVoice = { tools: guideTools, state: () => voiceCall.get(), talk: (l: number) => folk.talk("nimbus", l) };
     /**
      * Seconds left of being bowled over by a car.
      *
@@ -6697,9 +6852,12 @@ export default function City() {
         activeMountRef.current = null; setMountKind(null);
         mountFlight = null; skyTagRef.current = false; setSkyTagOn(false);
         pegasus.pose = { ...PEGASUS_REST };
-        dragon.pose = { x: ISLAND_X+12, y: ISLAND_TOP+2.5, z: ISLAND_Z+8, yaw: Math.PI, bank: 0, flap: false };
+        const dv = dragonPoseAt(dragonClock(), DRAGON_HOME);
+        dragon.pose = dv.pose;
         vel.set(0, 0, 0);
-        player.position.set(ISLAND_X+8, ISLAND_TOP+0.1, ISLAND_Z+6);
+        // Off the dragon while it is visiting the carrier: you land beside it on the deck.
+        if (was === "dragon" && dv.where === "carrier") player.position.set(CARRIER_PERCH.x + 6, CARRIER_PERCH.y - 2.4, CARRIER_PERCH.z + 8);
+        else player.position.set(ISLAND_X+8, ISLAND_TOP+0.1, ISLAND_Z+6);
         peakY=player.position.y; camSnap=true;
         return;
       }
@@ -6709,7 +6867,9 @@ export default function City() {
       const base = near ? creature.body.position : player.position;
       // The turkey can be left anywhere, so it takes off from where it stands;
       // the other two only ever wait on the island.
-      const startY = kind === "turkey" || kind === "helicopter" ? base.y : Math.max(base.y, ISLAND_TOP + 2.5);
+      // The dragon visiting the carrier takes off from the deck, not the island's height.
+      const fromDeck = kind === "dragon" && near && dragonWhere === "carrier";
+      const startY = kind === "turkey" || kind === "helicopter" || fromDeck ? base.y + (fromDeck ? 2 : 0) : Math.max(base.y, ISLAND_TOP + 2.5);
       const startYaw = kind === "helicopter" ? (heli.pose?.yaw ?? HELI_REST.yaw) : camYaw + Math.PI;
       mountFlight={x:base.x,y:startY,z:base.z,yaw:startYaw,speed:kind === "turkey" ? 10 : kind === "helicopter" ? 0 : 22,lift:0,bank:0};
       if (kind === "helicopter" && !toldHeli) {
@@ -7076,6 +7236,7 @@ export default function City() {
       if (hyp(bay.spots.penguins.x - 30, bay.spots.penguins.z) < 46 && p.y > 3 && p.y < 30) at("penguins");
       if (hyp(bay.spots.rock.x - 14, bay.spots.rock.z - 6) < 34 && p.y > 3 && p.y < 40) at("rock");
       if (bay.ferry.info(p).aboard) at("ferry");
+      if (metro.below(p)) at(metro.inHollow(p) ? "hollow" : "metro");
       const sledding = snowPlay.sled.active();
       if (sledWas && !sledding) at("sled");
       sledWas = sledding;
@@ -7440,6 +7601,35 @@ export default function City() {
       onGround = false;
       camYaw = ashram.spawnYaw;
     };
+    // The metro moves you between the street and the platforms behind a fade.
+    const metroGo = (pos: THREE.Vector3, yaw: number) => {
+      player.position.copy(pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = pos.y;
+      camYaw = yaw;
+      setMetroFade(Date.now());
+    };
+    metroSpawnRef.current = (where) => {
+      const pl = where === "hollow" ? metro.hollowSpawn : metro.spawn;
+      metroGo(pl.pos, pl.yaw);
+    };
+    metroActRef.current = () => {
+      ensureAudioRef.current?.();
+      const r = metro.act(player.position);
+      if (r) metroGo(r.pos, r.yaw);
+    };
+    // /city?spawn=placida: under the arch at the top of the quay steps, looking up to the piazza.
+    placidaSpawnRef.current = () => {
+      player.position.copy(placida.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = placida.spawnYaw;
+    };
+    placidaActRef.current = () => {
+      ensureAudioRef.current?.();
+      placida.act(player.position);
+    };
     // E at the ashram: a mat, a cushion, the bowl or the pool. Starting a
     // session puts you on your spot, facing the right way, camera behind.
     ashramActRef.current = () => {
@@ -7485,6 +7675,13 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = gallery.spawnYaw;
+    };
+    // /city?spawn=heist: the Building Department's forecourt, Vibey waiting with a moustache.
+    heistSpawnRef.current = () => {
+      player.position.copy(HEIST_SPAWN);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = HEIST_SPAWN_YAW;
     };
     moonSpawnRef.current = () => {
       player.position.copy(moonWorld.spawn);
@@ -7613,6 +7810,8 @@ export default function City() {
         };
         snapshot: (near?: number) => string;
         census: () => unknown;
+        indoorsAt: (x: number, y: number, z: number) => string | null;
+        camBehindWall: () => boolean;
         camPose: () => {
           near: number; dist: number; pitch: number; yaw: number;
           x: number; y: number; z: number; px: number; py: number; pz: number;
@@ -7839,6 +8038,27 @@ export default function City() {
        * how a flicker measurement came back saying a fix had made things
        * worse, when what had actually changed was the zoom.
        */
+      // Which building (if any) a point is inside: the camera wall check is
+      // verified by asking it of the camera and the player and comparing.
+      // True when a collision box (a wall, a slab, a roof) sits between the
+      // player's head and the camera, i.e. the camera is looking through it.
+      camBehindWall: () =>
+        collision.segmentFraction(
+          player.position.x, player.position.y + 1.5, player.position.z,
+          camera.position.x, camera.position.y, camera.position.z, 0,
+        ) < 0.999,
+      indoorsAt: (x: number, y: number, z: number) => {
+        const p = new THREE.Vector3(x, y, z);
+        if (cinema.contains(p)) return "cinema";
+        if (hideouts.contains(p)) return "warehouse";
+        if (arcade.contains(p)) return "arcade";
+        if (club.contains(p)) return "club";
+        if (opera.contains(p)) return "opera";
+        if (gallery.contains(p)) return "gallery";
+        if (ashram.inHall(p)) return "ashram";
+        if (landmarks.indoors(p)) return "landmark";
+        return null;
+      },
       camPose: () => ({
         near: camera.near,
         dist: camDist,
@@ -8204,7 +8424,9 @@ export default function City() {
 
       const pos = player.position;
       // Standing on the Vibe Ferry's deck: the boat carries you.
-      if (onGround && drivingKartRef.current < 0) bay.ferry.carry(pos);
+      if (onGround && drivingKartRef.current < 0) {
+        if (!bay.ferry.carry(pos)) placida.ferry.carry(pos);
+      }
       if (snowPlay.sled.active()) {
         // The sled run owns your position from the tow rope to the bottom.
         const r = snowPlay.sled.step(dt);
@@ -8580,7 +8802,7 @@ export default function City() {
       const atSeaLevel =
         pos.y < Math.max(seaTop, 0) + 0.6 && (pos.y > -40 || inTrench);
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
+        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
@@ -8928,6 +9150,14 @@ export default function City() {
           peakY = pos.y;
           soundsRef.current?.chime?.(big ? 3 : 2);
         }
+      } else if (onGround && vel.y <= 0 && !swimming && pos.y - support <= 0.42) {
+        // Walking DOWN stairs, ramps and seat tiers: a grounded walker follows
+        // the floor down anything it could have stepped up, instead of going
+        // airborne for a frame at every edge and flickering into the fall pose
+        // the whole way (the Vibe Cinema's grand staircase, Dec 2026).
+        pos.y = support;
+        vel.y = 0;
+        peakY = pos.y;
       } else if (pos.y > support + 0.05) {
         onGround = false;
         if (pos.y > peakY) peakY = pos.y;
@@ -9179,6 +9409,16 @@ export default function City() {
       tjsWorld.update(dt, now);
       skyIslands.update(dt, now);
       pegasus.update(dt, now);
+      if (activeMountRef.current !== "dragon") {
+        const dv = dragonPoseAt(dragonClock(), DRAGON_HOME);
+        dragon.pose = dv.pose;
+        if (dv.where !== dragonWhere) {
+          dragonWhere = dv.where;
+          const nearBay = player.position.z > 380 && player.position.y < 200;
+          if (dv.where === "toCarrier" && nearBay) toast("🐉 The dragon is flying in!", { description: "It is heading for the carrier. It stays for five minutes: walk up and ride it." });
+          else if (dv.where === "carrier" && nearBay) toast("🐉 The dragon has landed on the carrier", { description: "It is perched at the front of the VVS Daybreak's deck. Walk up and press F to ride it." });
+        }
+      }
       dragon.update(dt, now);
       if (activeMountRef.current !== "helicopter" && !parkedHeli) heli.pose = null;
       heli.update(dt, now);
@@ -9274,6 +9514,10 @@ export default function City() {
           muted: mutedRef.current || cinemaSeatedRef.current,
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
+        });
+        placida.update(dt, player.position, {
+          muted: mutedRef.current || cinemaSeatedRef.current,
+          night: !isDayLook(citySky.get()),
         });
         ashram.update(dt, player.position, {
           muted: mutedRef.current || cinemaSeatedRef.current,
@@ -9389,6 +9633,26 @@ export default function City() {
           }
         }
         {
+          // The Vibe Metro: riding a train, or in the chair watching the city.
+          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+          if (mlock && !lock) {
+            player.position.copy(mlock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = mlock.y;
+          }
+          for (const ev of metro.events()) {
+            if (ev.type === "arrive") soundsRef.current?.chime?.(ev.ghost ? 2 : 3);
+            else if (ev.type === "secret") {
+              soundsRef.current?.chime?.(6);
+              toast("🕛 Midnight", { description: "Somewhere under The Rock, a wall slid open." });
+            } else if (ev.type === "found") {
+              soundsRef.current?.fanfare?.();
+              toast(ev.title, { description: ev.body });
+            }
+          }
+        }
+        {
           // Cape Vibe: aboard the ship, or holding still for the launch camera.
           const llock = launch.update(dt, { player: player.position });
           if (llock && !lock) {
@@ -9436,6 +9700,41 @@ export default function City() {
             } else if (ev.type === "drone") {
               soundsRef.current?.chime(6);
               toast(`🎯 Drone down! (${ev.count})`, { description: "A target drone over the bay. It comes back in twenty seconds." });
+            } else if (ev.type === "rings") {
+              if (ev.phase === "start") {
+                soundsRef.current?.chime(4);
+                toast("🟡 Sky Rings! The clock is running", { description: "Follow the gold ring round the carrier, then back through the start ring to stop the clock." });
+              } else if (ev.phase === "ring") soundsRef.current?.chime(ev.n === ev.total - 1 ? 7 : 5);
+              else if (ev.phase === "off") toast("Sky Rings called off", { description: "Fly back through the gold start ring north of the carrier to try again." });
+              else {
+                soundsRef.current?.chime(8);
+                // A finish pays a little, a new record more; a crawl pays nothing.
+                const pay = ev.time > 150 ? 0 : ev.record ? 25 : 10;
+                if (pay) {
+                  vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + pay;
+                  setVibeBalanceTick((k) => k + 1);
+                  persistVibeBalanceRef.current?.();
+                }
+                toast(ev.record ? `🏆 New Sky Rings record: ${ev.time.toFixed(1)} s` : `🏁 Sky Rings: ${ev.time.toFixed(1)} s`, {
+                  description: (ev.record ? "Your best yet." : `Your best is ${ev.best.toFixed(1)} s.`) + (pay ? ` +${pay} ✦` : ""),
+                });
+              }
+            } else if (ev.type === "dogfight") {
+              if (ev.phase === "start") {
+                soundsRef.current?.chime(2);
+                toast("⚔️ Rascals inbound!", { description: "Three bandits dead ahead, and they shoot back. Five hits and you go down. Get on their tails and fire." });
+              } else if (ev.phase === "down") {
+                soundsRef.current?.chime(6);
+                toast(ev.left ? `💥 Rascal down! ${ev.left} to go` : "💥 Rascal down!");
+              } else if (ev.phase === "won") {
+                soundsRef.current?.chime(8);
+                const pay = 30;
+                vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + pay;
+                setVibeBalanceTick((k) => k + 1);
+                persistVibeBalanceRef.current?.();
+                toast(`🏆 Squadron cleared in ${ev.time.toFixed(0)} s!`, { description: `All three Rascals down. +${pay} ✦. Press G (or Dogfight) for another round.` });
+              } else if (ev.phase === "lost") toast("☠️ Shot down by the Rascals!", { description: "They got you. Grab another aircraft and get your revenge." });
+              else if (ev.phase === "off") toast("The Rascals fly home", { description: "Dogfight over. Press G (or Dogfight) in the air to call them back." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
@@ -9696,7 +9995,8 @@ export default function City() {
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
               prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
-              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0)
+              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
+              prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
             );
@@ -9766,6 +10066,31 @@ export default function City() {
               );
             }
             {
+              const mu = metro.ui();
+              metroCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && !!mu.action;
+              const show = mu.place || mu.riding || mu.watching || mu.toast || mu.action ? mu : null;
+              setMetroUi((prev) =>
+                prev === show || (prev && show && prev.place === show.place && prev.toast === show.toast && prev.boards.join() === show.boards.join() &&
+                  prev.action?.label === show.action?.label && prev.riding?.secs === show.riding?.secs && prev.riding?.to === show.riding?.to &&
+                  prev.watching?.label === show.watching?.label)
+                  ? prev
+                  : show,
+              );
+            }
+            {
+              const pu = placida.ui();
+              placidaCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && !!pu.action;
+              const show = pu.near || pu.toast || pu.boat ? pu : null;
+              setPlacidaUi((prev) =>
+                prev === show || (prev && show && prev.near === show.near && prev.toast === show.toast && prev.announcement === show.announcement &&
+                  prev.action?.kind === show.action?.kind && prev.onIsland === show.onIsland &&
+                  (prev.boat ? `${prev.boat.at}|${Math.ceil(prev.boat.eta)}|${prev.boat.aboard}|${prev.boat.heading}` : "") ===
+                    (show.boat ? `${show.boat.at}|${Math.ceil(show.boat.eta)}|${show.boat.aboard}|${show.boat.heading}` : ""))
+                  ? prev
+                  : show,
+              );
+            }
+            {
               const au = ashram.ui();
               ashramCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (!!au.action || !!au.session);
               const show = au.near || au.session || au.toast ? au : null;
@@ -9780,7 +10105,7 @@ export default function City() {
               const ou = opera.ui();
               operaCanSitRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (ou.canSit || ou.seated);
               {
-                const free = drivingKartRef.current < 0 && !activeMountRef.current && !cinemaCanSitRef.current && !operaCanSitRef.current && !ashramCanActRef.current;
+                const free = drivingKartRef.current < 0 && !activeMountRef.current && !cinemaCanSitRef.current && !operaCanSitRef.current && !ashramCanActRef.current && !metroCanActRef.current && !placidaCanActRef.current;
                 const near = free && !benchSeat && !!findBench(cityBenches, pp, camYaw + Math.PI);
                 const show = benchSeat ? "seated" : near ? "near" : null;
                 benchCanSitRef.current = !!show;
@@ -10206,7 +10531,7 @@ export default function City() {
          * and the realm is unreachable by the exact mechanism that exists to
          * stop the world losing you.
          */
-        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z);
+        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !metro.below(pos);
         if (onDisc || fellOutOfWorld) {
           transcendState.cooldown = 2.5;
           pos.set(0, 60, 0);
@@ -10614,7 +10939,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10658,6 +10983,35 @@ export default function City() {
         // follow it exactly so slow devices don't trail the swoop.
         camera.position.lerp(eye, camSnap || arrivalStart > 0 ? 1 : 1 - Math.pow(0.0008, dt));
         camSnap = false;
+        /* Walls stop the camera.
+           Jack (Dec 2 2026): inside the theater, the warehouse and the arcade
+           the third-person view "glitches and we can see outside of the
+           building". The rooms are single-sided walls, so a camera that
+           drifts through one shows the street. Every wall, floor slab and
+           roof is already a collision box, so cast from the head to where
+           the camera wants to be and stop it short of the first box. It is
+           applied after the easing, so the camera snaps in the instant a wall
+           comes between you and it, and the easing alone carries it back out.
+           Outdoors this is ordinary third-person behaviour: put a building
+           behind you and the camera comes in rather than looking through it.
+           Skipped for the arrival swoop, which flies in from 150 m over the
+           rooftops on purpose. */
+        if (arrivalStart === 0) {
+          const hy = pos.y + 1.5;
+          const t = collision.segmentFraction(
+            pos.x, hy, pos.z,
+            camera.position.x, camera.position.y, camera.position.z,
+          );
+          if (t < 1) {
+            camera.position.set(
+              pos.x + (camera.position.x - pos.x) * t,
+              hy + (camera.position.y - hy) * t,
+              pos.z + (camera.position.z - pos.z) * t,
+            );
+            // Pressed right up behind your own head: see past it, not into it.
+            if (camera.position.distanceTo(camHead.set(pos.x, hy, pos.z)) < 0.8) modelHolder.visible = false;
+          }
+        }
         camera.lookAt(pos.x, pos.y + 1.5, pos.z);
         // Binoculars (and dev shots): the landmarks take the camera.
         {
@@ -10674,7 +11028,8 @@ export default function City() {
           if (dev) flyActive = true;
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
-          const shot = devS ?? storyShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const metroShot = devS || storyShot ? null : metro.cameraShot();
+          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -10683,7 +11038,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player)) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -11037,6 +11392,7 @@ export default function City() {
       bay.dispose();
       folk.dispose();
       folkRef.current = null;
+      setGuideWorld(null);
       wetStreets.dispose();
       offSkyGuard();
       citySky.dispose();
@@ -11073,10 +11429,19 @@ export default function City() {
       opera.dispose();
       ashramActRef.current = null;
       ashramCanActRef.current = false;
+      metroActRef.current = null;
+      metroCanActRef.current = false;
+      metroSpawnRef.current = null;
+      metro.dispose();
+      placidaActRef.current = null;
+      placidaCanActRef.current = false;
+      placidaSpawnRef.current = null;
+      placida.dispose();
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
       gallerySpawnRef.current = null;
+      heistSpawnRef.current = null;
       gallery.dispose();
       physics.dispose();
       race.dispose();
@@ -11249,7 +11614,10 @@ export default function City() {
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
+      else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
+      else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
+      else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");
@@ -12630,6 +12998,7 @@ export default function City() {
         onExit={() => jetsRef.current?.act(new THREE.Vector3())}
         onBrake={(on) => { jetBrakeRef.current = on; }}
         onFire={(on) => { jetFireRef.current = on; }}
+        onDogfight={() => jetsRef.current?.toggleDogfight()}
       />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}
@@ -12825,6 +13194,17 @@ export default function City() {
             <div className="text-sm font-semibold text-primary">SPLAT!</div>
             <div className="text-xs text-muted-foreground">Respawning on Vibe Island…</div>
           </div>
+        </div>
+      )}
+
+      {/* The cut between the street and the metro: black, fading back in. */}
+      {metroFade > 0 && (
+        <div
+          key={metroFade}
+          className="pointer-events-none fixed inset-0 z-40 bg-black"
+          style={{ animation: "metro-fade 0.9s ease-out forwards" }}
+        >
+          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 35% { opacity: 1 } 100% { opacity: 0 } }"}</style>
         </div>
       )}
 
@@ -13819,6 +14199,52 @@ export default function City() {
               </div>
             </div>
           )}
+          {metroUi && (
+            <div className="flex flex-col items-center gap-2" data-metro>
+              {metroUi.riding ? (
+                <div
+                  className={`glass-panel rounded-2xl px-5 py-2.5 text-center text-white border backdrop-blur-md ${metroUi.riding.ghost ? "border-teal-200/50 shadow-[0_0_28px_rgba(120,255,230,0.35)]" : "border-violet-300/50"}`}
+                  style={{ background: metroUi.riding.ghost ? "rgba(6,40,40,0.55)" : "rgba(30,18,70,0.55)" }}
+                >
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-white/75">{metroUi.riding.ghost ? "👻 " : "🚇 "}{metroUi.riding.line}</div>
+                  <div className="text-base font-semibold leading-tight">Next stop: {metroUi.riding.to}</div>
+                  <div className="text-[11px] text-white/75 tabular-nums">about {metroUi.riding.secs} s</div>
+                </div>
+              ) : metroUi.watching ? (
+                <div className="glass-panel rounded-2xl px-5 py-2.5 text-center text-white border border-sky-300/50 backdrop-blur-md" style={{ background: "rgba(4,14,28,0.6)" }}>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-red-300">● Live · camera {metroUi.watching.index + 1} of {metroUi.watching.count}</div>
+                  <div className="text-sm font-semibold font-mono">{metroUi.watching.label}</div>
+                </div>
+              ) : (
+                metroUi.place && (
+                  <div className="glass-panel rounded-2xl px-4 py-2 text-center text-white border border-violet-300/40 backdrop-blur-md" style={{ background: "rgba(30,18,70,0.5)" }}>
+                    <div className="text-[10px] uppercase tracking-[0.2em] text-violet-200/90">{metroUi.place === "The Hollow" ? "🦇" : "🚇"} {metroUi.place}</div>
+                    {metroUi.boards.map((b) => (
+                      <div key={b} className="text-[11px] text-amber-200/90 font-mono">{b}</div>
+                    ))}
+                  </div>
+                )
+              )}
+              {metroUi.toast && (
+                <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-violet-50 border border-violet-300/40 pointer-events-none" style={{ background: "rgba(30,18,70,0.55)" }}>
+                  {metroUi.toast}
+                </div>
+              )}
+              {metroUi.action && (
+                <button
+                  onClick={(e) => {
+                    metroActRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md hover:bg-white/10 shadow-[0_0_24px_rgba(157,123,255,0.35)]"
+                  style={{ background: "rgba(30,18,70,0.55)" }}
+                >
+                  {metroUi.action.emoji} {metroUi.action.label}
+                  {isTouch ? "" : " (E)"}
+                </button>
+              )}
+            </div>
+          )}
           {ashramUi && (
             <div className="flex flex-col items-center gap-2" data-ashram>
               {ashramUi.session ? (
@@ -13886,6 +14312,41 @@ export default function City() {
                   {ashramUi.session
                     ? ashramUi.session.kind === "yoga" ? "🙏 Roll up your mat" : "🙏 Open your eyes"
                     : `${ashramUi.action!.emoji} ${ashramUi.action!.label}`}
+                  {isTouch ? "" : " (E)"}
+                </button>
+              )}
+            </div>
+          )}
+          {placidaUi && (
+            <div className="flex flex-col items-center gap-2" data-placida>
+              {placidaUi.announcement && (
+                <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-rose-200/60 max-w-[22rem] text-center" style={{ background: "rgba(60,30,40,0.55)" }}>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-rose-100/90">📣 Placida announcement</div>
+                  <div className="italic">{placidaUi.announcement}</div>
+                </div>
+              )}
+              {placidaUi.boat && (
+                <div className="glass-panel rounded-full px-4 py-2 text-xs text-white border border-rose-200/50">
+                  ⛵ {placidaUi.boat.aboard
+                    ? `Boat to ${placidaUi.boat.heading}`
+                    : placidaUi.boat.eta <= 0
+                      ? `The boat is here. All aboard for ${placidaUi.boat.next}!`
+                      : `Boat to ${placidaUi.boat.next} in ${Math.ceil(placidaUi.boat.eta)} s`}
+                </div>
+              )}
+              {placidaUi.toast && (
+                <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-white/30 max-w-[22rem] text-center">{placidaUi.toast}</div>
+              )}
+              {placidaUi.action && (
+                <button
+                  onClick={(e) => {
+                    placidaActRef.current?.();
+                    e.currentTarget.blur();
+                  }}
+                  className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-rose-200/70 backdrop-blur-md hover:bg-white/10"
+                  style={{ background: "rgba(60,30,40,0.5)" }}
+                >
+                  {placidaUi.action.emoji} {placidaUi.action.label}
                   {isTouch ? "" : " (E)"}
                 </button>
               )}

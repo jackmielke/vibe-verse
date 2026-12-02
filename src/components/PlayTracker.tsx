@@ -16,6 +16,8 @@
  *   the world's frame rate.
  */
 import { useEffect, useRef } from "react";
+
+import { claimGuestNumber, countActivity } from "@/lib/activity";
 import { useLocation } from "react-router-dom";
 import {
   PENDING_KEY,
@@ -105,6 +107,8 @@ export default function PlayTracker() {
         v.counted = true;
         const fps = v.frameMs > 2000 ? (v.frames * 1000) / v.frameMs : null;
         sendPlay({ world: v.world, seconds: v.unsent, newSession: true, newPlayer: claimNewPlayer(v.world), fps });
+        countActivity(v.world, "visit");
+        void claimGuestNumber();
         v.unsent = 0;
         v.frames = 0;
         v.frameMs = 0;

@@ -13,6 +13,7 @@ export function JetHud({
   onExit,
   onBrake,
   onFire,
+  onDogfight,
 }: {
   ui: JetUi | null;
   touch: boolean;
@@ -20,6 +21,7 @@ export function JetHud({
   onExit: () => void;
   onBrake: (on: boolean) => void;
   onFire?: (on: boolean) => void;
+  onDogfight?: () => void;
 }) {
   if (!ui) return null;
   // The crash cut: black that rises over the last moment of the wreck and
@@ -38,10 +40,25 @@ export function JetHud({
       </button>
     ) : null;
   if (!ui.flying || ui.wrecked) return <>{fade}{skip}</>;
+  const r = ui.rings;
+  const ringsPill = r ? (
+    <div className="pointer-events-none fixed left-1/2 top-[4.25rem] z-[60] -translate-x-1/2 rounded-full border-2 border-amber-300/80 bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md" data-sky-rings>
+      🟡 Sky Rings {Math.min(r.passed, r.total - 1)}/{r.total - 1}
+      {r.passed >= r.total - 1 ? " · back to the start!" : ""} · {r.time.toFixed(1)} s{r.best ? ` · best ${r.best.toFixed(1)} s` : ""}
+    </div>
+  ) : null;
+  const df = ui.dogfight;
+  const dogPill = df ? (
+    <div className="pointer-events-none fixed left-1/2 top-[7rem] z-[60] -translate-x-1/2 rounded-full border-2 border-orange-400/80 bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md" data-dogfight>
+      ⚔️ Rascals left: {df.left} · Hull {"❤️".repeat(df.hp)}{"🖤".repeat(Math.max(0, df.max - df.hp))}
+    </div>
+  ) : null;
   const btn =
     "pointer-events-auto rounded-full border-2 bg-black/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md active:scale-95";
   return (
     <>
+      {ringsPill}
+      {dogPill}
       <div className="pointer-events-none fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center text-white" data-jet-hud>
         {touch && (
           <div className="mb-2 flex gap-2">
@@ -65,6 +82,11 @@ export function JetHud({
             >
               🔴 Blasters
             </button>
+            {!ui.rolling && onDogfight && (
+              <button className={`${btn} border-orange-400/80`} onClick={(e) => { onDogfight(); e.currentTarget.blur(); }}>
+                {df ? "🏳️ Stop fight" : "⚔️ Dogfight"}
+              </button>
+            )}
             <button className={`${btn} border-red-400/70`} onClick={(e) => { onExit(); e.currentTarget.blur(); }}>
               {ui.rolling ? "🚶 Get out" : "🪂 Eject"}
             </button>
@@ -91,7 +113,7 @@ export function JetHud({
         </div>
         {!touch && (
           <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
-            W climb · S dive · A/D bank · Shift burner · Space smoke · Q brake · E {ui.rolling ? "climb out" : "eject"}
+            W climb · S dive · A/D bank · Shift burner · R fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · E {ui.rolling ? "climb out" : "eject"}
           </div>
         )}
       </div>

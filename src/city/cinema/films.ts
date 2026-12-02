@@ -72,7 +72,7 @@ export type Floor = 1 | 2;
 export const floorOf = (f: Film): Floor => (f.by === KAI ? 1 : 2);
 export const HALLS: Record<Floor, { name: string; short: string; line: string }> = {
   1: { name: "Screen 1 · The Kai Mielke Theater", short: "Screen 1", line: "The Six-Flag War, and everything else Kai Mielke made" },
-  2: { name: "Screen 2 · The Grand Balcony", short: "Screen 2", line: "Story Mode, Cannon Chase, trailers, reels and shorts" },
+  2: { name: "Screen 2 · The Grand Balcony", short: "Screen 2", line: "Vibe Life, Story Mode, Cannon Chase, trailers, reels and shorts" },
 };
 
 export type Shelf = "saga" | "kai" | "feature" | "trailer" | "reel" | "short";
@@ -550,6 +550,19 @@ export const SAGA: Film = {
   playlist: SAGA_PARTS,
 };
 
+/** Vibe Life, Season One: all seven episodes back to back, no intermissions. */
+export const VIBE_LIFE_PARTS: Film[] = FILMS.filter((f) => f.key.startsWith("vibe-life-ep"));
+export const VIBE_LIFE_SEASON: Film = {
+  key: "vibe-life-season-one",
+  shelf: "feature",
+  title: "Vibe Life, Season One (all seven episodes)",
+  blurb: `First Light to The Final Draft, back to back with no breaks. About ${Math.round(VIBE_LIFE_PARTS.reduce((t, f) => t + f.runtime, 0) / 60)} minutes of Vibey, the crew and the Grand Inspector.`,
+  src: VIBE_LIFE_PARTS[0]?.src ?? "",
+  poster: VIBE_LIFE_PARTS[0]?.poster ?? "",
+  runtime: VIBE_LIFE_PARTS.reduce((t, f) => t + f.runtime, 0),
+  playlist: VIBE_LIFE_PARTS,
+};
+
 export interface PlaylistMoment {
   part: Film;
   index: number;
@@ -590,7 +603,7 @@ export const SHORTS: Film[] = Object.keys(FILMED)
   .filter((f) => f.src);
 
 /** Everything there is to watch: the programme, then the shorts. */
-export const LIBRARY: Film[] = [SAGA, ...FILMS, ...SHORTS];
+export const LIBRARY: Film[] = [SAGA, VIBE_LIFE_SEASON, ...FILMS, ...SHORTS];
 
 /**
  * Each floor's programme, in order. Downstairs runs the flag wars (the

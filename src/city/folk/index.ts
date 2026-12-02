@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
 import { FOLK, type FolkDef } from "./cast";
-import { buildDroid, buildSage, type FolkBody } from "./bodies";
+import { buildCloud, buildDroid, buildSage, type FolkBody } from "./bodies";
 
 export interface Folk {
   group: THREE.Group;
@@ -20,6 +20,8 @@ export interface Folk {
   engage(id: string | null): void;
   /** A speech bubble over their head for a few seconds. */
   say(id: string, text: string): void;
+  /** How loudly a voice character is speaking (0..1), for their glow. */
+  talk(id: string, level: number): void;
   /** Dev hook: everybody's position. */
   where(): Array<{ id: string; x: number; y: number; z: number; step: number }>;
   dispose(): void;
@@ -104,6 +106,27 @@ interface Person {
   yaw: number;
   speed: number;
   emoted: boolean;
+  /** Voice characters glow, softly at rest and brighter as they speak. */
+  halo: THREE.Sprite | null;
+  level: number;
+  glow: number;
+}
+
+let haloTex: THREE.CanvasTexture | null = null;
+function haloTexture(): THREE.CanvasTexture {
+  if (haloTex) return haloTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  r.addColorStop(0, "rgba(190,230,255,1)");
+  r.addColorStop(0.35, "rgba(124,196,255,0.55)");
+  r.addColorStop(1, "rgba(124,196,255,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  haloTex = new THREE.CanvasTexture(c);
+  haloTex.colorSpace = THREE.SRGBColorSpace;
+  return haloTex;
 }
 
 export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: number, y: number) => number; lowDetail?: boolean; muted?: () => boolean }): Folk {
@@ -117,18 +140,28 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
 
   const people: Person[] = FOLK.map((def, i) => {
     const avatar =
-      def.body === "sage" ? buildSage() : def.body === "droid" ? buildDroid(muted) : createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
+      def.body === "sage" ? buildSage() : def.body === "droid" ? buildDroid(muted) : def.body === "cloud" ? buildCloud() : createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
     // Start somewhere along the route, so they are not all at step zero.
     const step = i % def.routine.length;
     const [x, z] = def.routine[step].to;
     avatar.group.position.set(x, def.y, z);
+    if (def.scale) avatar.group.scale.setScalar(def.scale);
     group.add(avatar.group);
     const tagMat = new THREE.SpriteMaterial({ map: nameTexture(def.name, def.role), transparent: true, depthWrite: false });
     const tag = new THREE.Sprite(tagMat);
-    tag.scale.set(1.9, 0.475, 1);
+    const k = 1 / (def.scale ?? 1); // keep labels their usual size on a scaled body
+    tag.scale.set(1.9 * k, 0.475 * k, 1);
     tag.position.y = def.tagY ?? 2.25;
     avatar.group.add(tag);
-    return { def, avatar, tag, bubble: null, bubbleT: 0, step, wait: 2 + i, yaw: 0, speed: 0, emoted: false };
+    let halo: THREE.Sprite | null = null;
+    if (def.voice) {
+      halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 }));
+      halo.position.y = 1.3;
+      halo.scale.setScalar(2.6);
+      halo.userData.alwaysDraw = true;
+      avatar.group.add(halo);
+    }
+    return { def, avatar, tag, bubble: null, bubbleT: 0, step, wait: 2 + i, yaw: 0, speed: 0, emoted: false, halo, level: 0, glow: 0 };
   });
 
   const clearBubble = (p: Person) => {
@@ -153,12 +186,17 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
       s.renderOrder = 12;
       const h = 3.4 / aspect;
-      s.scale.set(3.4, h, 1);
-      s.position.y = (p.def.tagY ?? 2.25) + 0.35 + h / 2;
+      const k = 1 / (p.def.scale ?? 1);
+      s.scale.set(3.4 * k, h * k, 1);
+      s.position.y = (p.def.tagY ?? 2.25) + (0.35 + h / 2) * k;
       (p.avatar as FolkBody).chirp?.();
       p.avatar.group.add(s);
       p.bubble = s;
       p.bubbleT = Math.min(14, 4 + text.length / 14);
+    },
+    talk(id, level) {
+      const p = people.find((q) => q.def.id === id);
+      if (p) p.level = Math.max(0, Math.min(1, level));
     },
     where: () => people.map((p) => ({ id: p.def.id, x: p.avatar.group.position.x, y: p.avatar.group.position.y, z: p.avatar.group.position.z, step: p.step })),
     update(dt, player) {
@@ -219,6 +257,13 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
         g.rotation.y = p.yaw;
         p.speed += (moving - p.speed) * Math.min(1, dt * 8);
         if (!far) (p.avatar as FolkBody).update(dt, p.speed, false, Math.sqrt(d2));
+        if (p.halo && !far) {
+          p.glow += (p.level - p.glow) * Math.min(1, dt * 12);
+          const breathe = 0.5 + 0.5 * Math.sin(performance.now() / 700 + p.step);
+          (p.halo.material as THREE.SpriteMaterial).opacity = 0.35 + breathe * 0.15 + p.glow * 0.5;
+          p.halo.scale.setScalar(2.4 + breathe * 0.25 + p.glow * 1.4);
+          (p.avatar as FolkBody).talk?.(p.glow);
+        }
         if (p.bubble) {
           p.bubbleT -= dt;
           if (p.bubbleT <= 0) clearBubble(p);
@@ -231,6 +276,7 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
         clearBubble(p);
         p.tag.material.map?.dispose();
         p.tag.material.dispose();
+        p.halo?.material.dispose();
         p.avatar.dispose();
       }
       opts.scene.remove(group);

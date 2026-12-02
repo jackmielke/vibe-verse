@@ -7,9 +7,14 @@
  * (spheres), the ground and buildings (`blocked`) and the sea, so a fast bolt
  * cannot step over anything at a low frame rate.
  *
- * The drones are six red and white target orbs circling the bay around the
+ * The drones are red and white target orbs circling the bay around the
  * carrier at different heights. Their paths are a pure function of the
  * clock; one that is hit pops and comes back 20 s later.
+ *
+ * Vibe City passes `drones: 0` (Dec 2026): from the air they read as
+ * unexplained red circles hovering over the bay, and Jack asked for them
+ * gone. The code stays so a real target game can bring them back with a
+ * reason on screen.
  */
 import * as THREE from "three";
 
@@ -21,11 +26,12 @@ export interface LaserWorld {
 
 export type LaserHit =
   | { type: "zap"; x: number; y: number; z: number; wet: boolean; color: number }
-  | { type: "drone"; x: number; y: number; z: number };
+  | { type: "drone"; x: number; y: number; z: number }
+  | { type: "target"; index: number; x: number; y: number; z: number };
 
 const SPEED = 420;
 const LIFE = 1.3;
-const POOL = 64;
+const POOL = 96;
 const DRONE_R = 4.2;
 const DRONE_BACK = 20;
 
@@ -40,7 +46,8 @@ export function droneAt(i: number, t: number, out: THREE.Vector3): THREE.Vector3
 
 export const DRONES = 6;
 
-export function createLasers(parent: THREE.Group, world: LaserWorld) {
+export function createLasers(parent: THREE.Group, world: LaserWorld, opts: { drones?: number } = {}) {
+  const droneCount = opts.drones ?? DRONES;
   const trash: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(t: T) => (trash.push(t), t);
   const group = new THREE.Group();
@@ -68,6 +75,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
     vel: THREE.Vector3;
     life: number;
     color: number;
+    size: number;
   }
   const bolts: Bolt[] = [];
   for (let i = 0; i < POOL; i++) {
@@ -79,7 +87,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
     root.add(core, halo);
     root.visible = false;
     group.add(root);
-    bolts.push({ root, halo, vel: new THREE.Vector3(), life: 0, color: 0xff3030 });
+    bolts.push({ root, halo, vel: new THREE.Vector3(), life: 0, color: 0xff3030, size: 1 });
   }
   let next = 0;
 
@@ -91,7 +99,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
   const white = keep(new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.5 }));
   const eyeMat = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false }));
   const drones: Array<{ root: THREE.Group; ring: THREE.Mesh; eye: THREE.Mesh; downUntil: number; pos: THREE.Vector3 }> = [];
-  for (let i = 0; i < DRONES; i++) {
+  for (let i = 0; i < droneCount; i++) {
     const root = new THREE.Group();
     const orb = new THREE.Mesh(orbGeo, red);
     const ring = new THREE.Mesh(ringGeo, white);
@@ -110,11 +118,13 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
   const tmp = new THREE.Vector3();
   const Z = new THREE.Vector3(0, 0, 1);
   let clock = 0;
+  // Extra things to shoot (the dogfight's Rascals), supplied by the owner.
+  let targets: () => Array<{ pos: THREE.Vector3; r: number; alive: boolean }> = () => [];
 
   return {
     group,
     /** Fire one bolt from `gun` (body frame) of a jet at `pos`/`q` moving at `speed`. */
-    fire(pos: THREE.Vector3, q: THREE.Quaternion, speed: number, gun: [number, number, number], color: number) {
+    fire(pos: THREE.Vector3, q: THREE.Quaternion, speed: number, gun: [number, number, number], color: number, size = 1) {
       const b = bolts[next];
       next = (next + 1) % POOL;
       const fwd = tmp.copy(Z).applyQuaternion(q);
@@ -122,6 +132,10 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
       b.root.quaternion.copy(q);
       b.vel.copy(fwd).multiplyScalar(SPEED + speed);
       b.life = LIFE;
+      b.size = size;
+      // A fat bolt is wider, not much longer, and a touch slower.
+      b.root.scale.set(size, size, Math.sqrt(size));
+      if (size > 1.5) b.vel.multiplyScalar(0.8);
       b.root.visible = true;
       if (b.color !== color) {
         b.color = color;
@@ -163,12 +177,29 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
           tmp.copy(d.pos).sub(a);
           const u = Math.max(0, Math.min(1, tmp.dot(seg) / (len * len || 1)));
           tmp.copy(a).addScaledVector(seg, u);
-          if (tmp.distanceToSquared(d.pos) < DRONE_R * DRONE_R) {
+          const r = DRONE_R + (b.size - 1) * 1.8;
+          if (tmp.distanceToSquared(d.pos) < r * r) {
             d.downUntil = Date.now() / 1000 + DRONE_BACK;
             d.root.visible = false;
             hits.push({ type: "drone", x: d.pos.x, y: d.pos.y, z: d.pos.z });
             hit = true;
             break;
+          }
+        }
+        if (!hit) {
+          const ts = targets();
+          for (let ti = 0; ti < ts.length; ti++) {
+            const tg = ts[ti];
+            if (!tg.alive) continue;
+            tmp.copy(tg.pos).sub(a);
+            const u = Math.max(0, Math.min(1, tmp.dot(seg) / (len * len || 1)));
+            tmp.copy(a).addScaledVector(seg, u);
+            const r = tg.r + (b.size - 1) * 1.8;
+            if (tmp.distanceToSquared(tg.pos) < r * r) {
+              hits.push({ type: "target", index: ti, x: tg.pos.x, y: tg.pos.y, z: tg.pos.z });
+              hit = true;
+              break;
+            }
           }
         }
         // Ground, buildings and sea: march the segment in 6 m steps.
@@ -188,6 +219,10 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
         else b.root.position.add(seg);
       }
       return hits;
+    },
+    /** Extra targets for the bolts; hits come back as `{ type: "target", index }`. */
+    setTargets(fn: () => Array<{ pos: THREE.Vector3; r: number; alive: boolean }>) {
+      targets = fn;
     },
     /** Live drones, for photographs and tests. */
     drones: () => drones.map((d) => ({ up: d.root.visible, pos: d.pos.toArray() })),
