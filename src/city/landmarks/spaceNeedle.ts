@@ -2,7 +2,8 @@
  * The Space Needle.
  *
  * Three pairs of legs pinched at the waist, the saucer, the halo and the
- * spire, with the roof in the original 1962 Galaxy Gold. Two glass elevators
+ * spire, all in the white and pale gray it wears today (the orange Galaxy
+ * Gold roof was a 1962 and 2012 anniversary paint job, and read as yellow). Two glass elevators
  * run up the outside of the core, the way the real ones do, so the ride is
  * the city dropping away under you; one waits at the street and one at the
  * top, so there is always a car where you are.
@@ -14,6 +15,10 @@
  *
  * At night the saucer is underlit, the halo glows and the Legacy Light shines
  * straight up from the spire.
+ *
+ * At Christmas the roof wears its holiday tree, the way the real one does
+ * every December: strands of coloured lights from the tip of the spire down
+ * to the rim of the roof, a cone of light with a star on top. `setHoliday`.
  */
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
@@ -30,6 +35,8 @@ export interface SpaceNeedle {
   /** Turn the Loupe, and the player on it. */
   update(dt: number, now: number, player: THREE.Vector3, grounded: boolean): void;
   setNight(night: boolean): void;
+  /** The holiday light tree on the roof. */
+  setHoliday(christmas: boolean): void;
   roofs: THREE.Material[];
   dispose(): void;
 }
@@ -61,6 +68,9 @@ export function buildSpaceNeedle(opts: { boxes: WorldBox[]; cx: number; cz: numb
     new THREE.MeshStandardMaterial({ color: "#a8dcf0", transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
   );
   const deckMat = keep(new THREE.MeshStandardMaterial({ color: "#c7ccd2", roughness: 0.85 }));
+  // The roof: a pale warm gray, a touch darker than the white saucer and halo
+  // so the cone still reads against them.
+  const roofMat = keep(new THREE.MeshStandardMaterial({ color: "#d4d7da", roughness: 0.5, metalness: 0.3 }));
 
   const at = (a: number, r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
 
@@ -259,7 +269,7 @@ export function buildSpaceNeedle(opts: { boxes: WorldBox[]; cx: number; cz: numb
       ],
       seg,
     );
-    const m = new THREE.Mesh(keep(roof), gold);
+    const m = new THREE.Mesh(keep(roof), roofMat);
     m.castShadow = true;
     group.add(m);
     // The halo: a flat ring round the roof on spokes.
@@ -294,6 +304,84 @@ export function buildSpaceNeedle(opts: { boxes: WorldBox[]; cx: number; cz: numb
     discFloor(boxes, cx, cz, 8.2, ROOF + 2.4, 8, 2.0);
     discFloor(boxes, cx, cz, 4.0, ROOF + 4.4, 6, 2.0);
   }
+
+  // ---- The holiday tree --------------------------------------------------------
+  // Strands from just under the spire's tip to the roof's rim, bulbs along
+  // each, all one instanced mesh so the whole tree is a single draw.
+  const tree = new THREE.Group();
+  tree.visible = false;
+  group.add(tree);
+  const STRANDS = opts.lowDetail ? 28 : 44;
+  const PER = opts.lowDetail ? 18 : 28;
+  const treeTop = new THREE.Vector3(0, TIP - 0.6, 0);
+  const TREE_R = 12.0;
+  const TREE_Y0 = ROOF + 0.4;
+  const BULB_COLS = ["#ff3b3b", "#3bff6b", "#3b8bff", "#ffd23f", "#ff6bd6", "#ffffff"].map((c) => new THREE.Color(c));
+  const bulbBase: THREE.Color[] = [];
+  const bulbPhase: number[] = [];
+  const bulbs = new THREE.InstancedMesh(
+    keep(new THREE.SphereGeometry(opts.lowDetail ? 0.2 : 0.16, 6, 4)),
+    keep(new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false })),
+    STRANDS * PER,
+  );
+  {
+    const strandPts: number[] = [];
+    const mtx = new THREE.Matrix4();
+    let n = 0;
+    for (let k = 0; k < STRANDS; k++) {
+      const a = (k / STRANDS) * Math.PI * 2;
+      const foot = at(a, TREE_R, TREE_Y0);
+      strandPts.push(treeTop.x, treeTop.y, treeTop.z, foot.x, foot.y, foot.z);
+      for (let j = 1; j <= PER; j++) {
+        // A slight sag toward the bottom, like a real hanging strand.
+        const t = j / PER;
+        const p = treeTop.clone().lerp(foot, t);
+        p.y -= Math.sin(t * Math.PI) * 0.35;
+        mtx.makeTranslation(p.x, p.y, p.z);
+        bulbs.setMatrixAt(n, mtx);
+        // Colour by ring and strand together, so it spirals as it twinkles.
+        const col = BULB_COLS[(j + k * 2) % BULB_COLS.length];
+        bulbBase.push(col);
+        bulbPhase.push(Math.random() * Math.PI * 2);
+        bulbs.setColorAt(n, col);
+        n++;
+      }
+    }
+    bulbs.instanceMatrix.needsUpdate = true;
+    tree.add(bulbs);
+    const strandGeo = keep(new THREE.BufferGeometry());
+    strandGeo.setAttribute("position", new THREE.Float32BufferAttribute(strandPts, 3));
+    tree.add(new THREE.LineSegments(strandGeo, keep(new THREE.LineBasicMaterial({ color: "#2f4a38", transparent: true, opacity: 0.55 }))));
+    // The star on top: two crossed, so it reads from every side.
+    const shape = new THREE.Shape();
+    for (let i = 0; i <= 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 === 0 ? 1.6 : 0.68;
+      if (i === 0) shape.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      else shape.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+    }
+    const starGeo = keep(new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }));
+    starGeo.translate(0, 0, -0.1);
+    const starMat = keep(new THREE.MeshBasicMaterial({ color: "#ffe9a0", toneMapped: false }));
+    for (let i = 0; i < 2; i++) {
+      const s = new THREE.Mesh(starGeo, starMat);
+      s.position.set(0, TIP + 1.4, 0);
+      s.rotation.y = (i * Math.PI) / 2;
+      s.userData.alwaysDraw = true;
+      tree.add(s);
+    }
+  }
+  let treeNight = false;
+  let twinkleT = 0;
+  const tmpCol = new THREE.Color();
+  const twinkle = (now: number) => {
+    const dim = treeNight ? 1 : 0.7;
+    for (let i = 0; i < bulbBase.length; i++) {
+      const w = 0.55 + 0.45 * Math.max(0, Math.sin(now * 0.0021 + bulbPhase[i]));
+      bulbs.setColorAt(i, tmpCol.copy(bulbBase[i]).multiplyScalar(w * dim));
+    }
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+  };
 
   // ---- Base plaza and sign ------------------------------------------------------------
   {
@@ -458,12 +546,23 @@ export function buildSpaceNeedle(opts: { boxes: WorldBox[]; cx: number; cz: numb
           player.z = cz + dx * s + dz * c;
         }
       }
-      void now;
+      // The tree's twinkle, ten times a second is plenty.
+      if (tree.visible) {
+        twinkleT += dt;
+        if (twinkleT > 0.1) {
+          twinkleT = 0;
+          twinkle(now);
+        }
+      }
     },
     setNight(n) {
       nightGroup.visible = n;
       white.emissiveIntensity = n ? 0.16 : 0;
       haloLightMat.color.set(n ? "#fff6dc" : "#d9dee4");
+      treeNight = n;
+    },
+    setHoliday(on) {
+      tree.visible = on;
     },
     dispose() {
       trash.forEach((t) => t.dispose());
