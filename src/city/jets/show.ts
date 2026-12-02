@@ -147,7 +147,7 @@ export function diamondAt(d: number, i: number, out?: ShowPose): ShowPose {
 // ---- The carrier and the schedule ---------------------------------------------
 //
 // The Diamond does not fly all day. It lives on the VVS Daybreak, a carrier
-// moored off the south-east shore, and launches about one fifth of the time:
+// moored off the south-east shore, and launches about one tenth of the time:
 // a roll down the deck and off the bow, a climb north into the east turn, a
 // lap and a half of the show, then a long sweep round to the south and a trap
 // back aboard, one jet after another. Everything below is still a pure
@@ -273,9 +273,9 @@ export function showLength(): number {
   return (legs ?? buildLegs()).showLen;
 }
 
-/** One airshow every CYCLE seconds; the Diamond is aloft about a fifth of it. */
+/** One airshow every CYCLE seconds; the Diamond is aloft about a tenth of it (Jack, Dec 2). */
 export function showCycle(): number {
-  return Math.round(showLength() * 5);
+  return Math.round(showLength() * 10);
 }
 
 /** Seconds into the current show, or a value past showLength() when parked. */

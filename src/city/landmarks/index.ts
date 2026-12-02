@@ -121,6 +121,8 @@ export interface Landmarks {
   /** Riding or looking: the camera, if the landmarks want it. */
   cameraShot(camYaw: number, camPitch: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
   setDay(day: boolean): void;
+  /** Christmas: the holiday tree on the Space Needle's roof. */
+  setHoliday(christmas: boolean): void;
   onEvent(cb: (e: LandmarkEvent) => void): void;
   /** Surfaces the snow can settle on. */
   snowMaterials: THREE.Material[];
@@ -605,6 +607,9 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
       needle.setNight(!day);
       eiffel.setNight(!day);
       marina.setNight(!day);
+    },
+    setHoliday(christmas) {
+      needle.setHoliday(christmas);
     },
     onEvent(cb) {
       listeners.push(cb);

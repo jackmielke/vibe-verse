@@ -1,6 +1,7 @@
 /**
- * The faces Ask Vibey can wear in the corner. Jack picked these six from the
- * 35 in the design playground (Nov 29); each is an SVG on a disc drawn by
+ * The faces Ask Vibey can wear in the corner. Jack picked six from the 35 in
+ * the design playground (Nov 29) and asked for the magic wand emoji as a
+ * seventh (Dec 2); each is an SVG on a disc drawn by
  * launcher.css, which also gives each its own motion while a build runs and
  * a mint glow when it goes live. The pick is per device.
  */
@@ -12,6 +13,7 @@ export const LOOKS = [
   { id: "wave", name: "Waveform" },
   { id: "terminal", name: "Terminal" },
   { id: "bulb", name: "Light bulb" },
+  { id: "magic", name: "Magic wand" },
   { id: "robot", name: "Vibey robot" },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
@@ -120,6 +122,23 @@ export function LookGlyph({ look }: { look: Look }) {
           <path className="vbl-glass" d="M12 4.5a5.6 5.6 0 0 0-3.3 10.1c.6.5.9 1.1.9 1.8v.6h4.8v-.6c0-.7.3-1.3.9-1.8A5.6 5.6 0 0 0 12 4.5z" />
           <path className="vbl-fil" d="M10.4 17V13l1.6-1.6 1.6 1.6V17" />
           <path className="vbl-fil" d="M10 19.5h4M10.6 21.5h2.8" />
+        </svg>
+      );
+    case "magic":
+      // The emoji itself, so it looks like the wand people know from their
+      // keyboard, with two sparkles that twinkle.
+      return (
+        <svg className="vbl-glyph" viewBox="0 0 24 24">
+          <text className="vbl-wand" x="12" y="13" textAnchor="middle" dominantBaseline="central" fontSize="16">
+            🪄
+          </text>
+          {/* The CSS twinkle sets transform, so the placement lives on a wrapper. */}
+          <g transform="translate(13.5 -1.5) scale(0.62)">
+            <path className="vbl-tw" d={SPARK} fill="#ffe89a" />
+          </g>
+          <g transform="translate(-0.5 12.5) scale(0.45)">
+            <path className="vbl-tw vbl-tw2" d={SPARK} fill="#c8bcff" />
+          </g>
         </svg>
       );
     case "robot":
