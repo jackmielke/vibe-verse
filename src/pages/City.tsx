@@ -3125,6 +3125,7 @@ export default function City() {
       turkey.group.visible = on || activeMountRef.current === "turkey";
       christmas.setOn(h === "christmas");
       gift.setOn(h === "christmas");
+      landmarks.setHoliday(h === "christmas");
       const marching = paradeOn && h !== "off";
       paradeWorld.setTheme(h);
       paradeWorld.setOn(marching);
