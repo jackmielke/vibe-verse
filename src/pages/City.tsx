@@ -75,6 +75,7 @@ import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmar
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
 import { buildQuests, questHat, setWornQuestHat, wornQuestHat, type Quests } from "@/city/quests";
 import { RETRO_AT, RETRO_BOXES, RETRO_RESERVE } from "@/city/quests/rivet";
+import { HEIST_BOXES, HEIST_RESERVE, HEIST_SPAWN, HEIST_SPAWN_YAW, heistIndoors } from "@/city/quests/heist";
 import { QuestHud } from "@/city/quests/QuestHud";
 import { createStory, type Story } from "@/city/story";
 import { StoryHud } from "@/city/story/StoryHud";
@@ -472,6 +473,7 @@ const DIRECT_SPAWNS = new Set([
   "metro",
   "hollow",
   "gallery",
+  "heist",
   "moon",
   "mars",
   "tjs",
@@ -621,6 +623,7 @@ export default function City() {
   const ashramSpawnRef = useRef<(() => void) | null>(null);
   const metroSpawnRef = useRef<((where: "metro" | "hollow") => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
+  const heistSpawnRef = useRef<(() => void) | null>(null);
   const marsSpawnRef = useRef<(() => void) | null>(null);
   const tjsSpawnRef = useRef<(() => void) | null>(null);
   // Mars minigame: hunt down all the gremlins. The 3D scene owns the
@@ -2138,7 +2141,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2263,6 +2266,8 @@ export default function City() {
     scene.add(quests.group);
     // Atomic Acres (Rivet and the saucer, cell 3,4): the booth, sign and lamp posts are solid.
     district.boxes.push(...RETRO_BOXES);
+    // The Great Un-Filing's Building Department (cell 5,3): walls, gate, shutter, vault door.
+    district.boxes.push(...HEIST_BOXES);
     questsRef.current = quests;
     // Story Mode (src/city/story): the campaign. Idle until started from 📖 Story.
     const story = createStory({
@@ -3146,6 +3151,7 @@ export default function City() {
       turkey.group.visible = on || activeMountRef.current === "turkey";
       christmas.setOn(h === "christmas");
       gift.setOn(h === "christmas");
+      landmarks.setHoliday(h === "christmas");
       const marching = paradeOn && h !== "off";
       paradeWorld.setTheme(h);
       paradeWorld.setOn(marching);
@@ -3497,6 +3503,7 @@ export default function City() {
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
       reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
+      reg("great-unfiling", "The Great Un-Filing (Building Department heist)", "Vibe City", HEIST_SPAWN.clone(), ["heist", "the heist", "vault", "bank", "bank heist", "building department", "bureau", "bureau of permits", "grand inspector", "inspector", "un-filing", "unfiling", "confiscated", "red tape"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
@@ -7524,6 +7531,13 @@ export default function City() {
       onGround = false;
       camYaw = gallery.spawnYaw;
     };
+    // /city?spawn=heist: the Building Department's forecourt, Vibey waiting with a moustache.
+    heistSpawnRef.current = () => {
+      player.position.copy(HEIST_SPAWN);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = HEIST_SPAWN_YAW;
+    };
     moonSpawnRef.current = () => {
       player.position.copy(moonWorld.spawn);
       vel.set(0, 0, 0);
@@ -9753,7 +9767,8 @@ export default function City() {
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
-              prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName
+              prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
+              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0)
                 ? prev
                 : ju,
             );
@@ -10683,7 +10698,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || metro.indoors(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -11148,6 +11163,7 @@ export default function City() {
       benchCanSitRef.current = false;
       ashram.dispose();
       gallerySpawnRef.current = null;
+      heistSpawnRef.current = null;
       gallery.dispose();
       physics.dispose();
       race.dispose();
@@ -11322,6 +11338,7 @@ export default function City() {
       else if (spawn === "ashram") ashramSpawnRef.current?.();
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
       else if (spawn === "gallery") gallerySpawnRef.current?.();
+      else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");

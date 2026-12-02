@@ -34,7 +34,7 @@ describe("What's New", () => {
   });
 
   it("folds build-mode files in by date and drops broken ones", () => {
-    // Dated far ahead, so it stays newer than every hand entry anyone adds.
+    // Far in the future, so it stays newer than every hand-written entry.
     const ok = fromAuto("./auto/2099-12-01-0930-abcd1234.json", {
       date: "2099-12-01",
       title: "Added a slide",

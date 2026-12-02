@@ -67,6 +67,10 @@ export interface JetUi {
   restockIn: number | null;
   /** What you are flying. */
   jetName: string | null;
+  /** 0..1 black over the screen while a crash fades out and back in. */
+  fade: number;
+  /** Watching your crash play out. */
+  wrecked: boolean;
 }
 
 export type JetEvent =
@@ -420,6 +424,17 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   let state: JetState | null = null;
   let smokeOn = true;
   let crashCool = 0;
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
+  /**
+   * A crash plays out before you are put back: the jet bounces and tumbles,
+   * pops a second time, the camera swings round to watch, and then the
+   * screen fades and you are back on the carrier (fading in again there).
+   */
+  const WRECK_S = 4.6;
+  const FADE_OUT = 0.9;
+  const FADE_IN = 0.9;
+  let wreck: { t: number; style: BoomStyle; pos: THREE.Vector3; vel: THREE.Vector3; spin: THREE.Vector3; popped: boolean; look: THREE.Vector3; ang: number } | null = null;
+  let fadeIn = 0;
   const playerPuff = new THREE.Vector3(Infinity, 0, 0);
   const world: FlightWorld = {
     floor: (x, z, y) => {
@@ -750,7 +765,49 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         }
       }
       let lock: THREE.Vector3 | null = null;
-      if (state && flyingSlot >= 0) {
+      fadeIn = Math.max(0, fadeIn - dt);
+      if (state && flyingSlot >= 0 && wreck) {
+        // The crash, playing out.
+        const w = wreck;
+        const j = parkedJets[flyingSlot];
+        w.t += dt;
+        if (!w.popped) {
+          w.vel.y -= 22 * dt;
+          w.pos.addScaledVector(w.vel, dt);
+          ghostQ.setFromEuler(new THREE.Euler(w.spin.x * dt, w.spin.y * dt, w.spin.z * dt));
+          state.q.multiply(ghostQ);
+          writeJet(j.root, w.pos, state.q);
+          j.gear.visible = false;
+          const fl = Math.max(0, opts.floor(w.pos.x, w.pos.z, w.pos.y + 1));
+          if ((w.t > 0.35 && w.pos.y < fl + 1) || w.t > 2.0) {
+            // Down for good: the second, bigger pop, and the jet is gone.
+            w.pos.y = Math.max(w.pos.y, fl + 0.5);
+            const wet = w.pos.y < 3 && opts.wet(w.pos.x, w.pos.z);
+            const st = w.style === "boing" ? "boing" : wet ? "splash" : "kaboom";
+            booms.boom(st, w.pos.x, w.pos.y + 1, w.pos.z, 1.25);
+            boomSound(st);
+            j.root.visible = false;
+            w.popped = true;
+          }
+        }
+        // The camera swings slowly round the wreck, a little way off and up.
+        w.ang += dt * 0.35;
+        w.look.lerp(w.pos, Math.min(1, dt * 3));
+        const want = tail.set(Math.sin(w.ang) * 30, 13, Math.cos(w.ang) * 30).add(w.look);
+        want.y = Math.max(want.y, Math.max(0, opts.floor(want.x, want.z, want.y)) + 4);
+        camEye.lerp(want, Math.min(1, dt * 1.6));
+        camLook.lerp(w.look, Math.min(1, dt * 4));
+        camUp.lerp(Y_UP, Math.min(1, dt * 3)).normalize();
+        camFov += (55 - camFov) * Math.min(1, dt * 2);
+        lock = w.pos.clone();
+        if (w.t >= WRECK_S) {
+          wreck = null;
+          land("crash");
+          crashCool = 1.5;
+          fadeIn = FADE_IN;
+          lock = null;
+        }
+      } else if (state && flyingSlot >= 0) {
         lastInput = ctx.input;
         const out = stepJet(state, ctx.input, world, dt, flyingType().spec);
         const j = parkedJets[flyingSlot];
@@ -759,8 +816,20 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           booms.boom(style, state.pos.x, state.pos.y + 1, state.pos.z, 1);
           boomSound(style);
           events.push({ type: "crash", x: state.pos.x, y: state.pos.y, z: state.pos.z, wet: out === "splash", kind: line[flyingSlot].kind, style });
-          land("crash");
-          crashCool = 1.5;
+          // Bounce back off whatever it hit, spinning, and watch it go.
+          const back = tail.set(0, 0, 1).applyQuaternion(state.q).multiplyScalar(-Math.min(30, state.speed * 0.3));
+          wreck = {
+            t: 0,
+            style,
+            pos: state.pos.clone(),
+            vel: back.clone().setY(style === "splash" ? 9 : 16),
+            spin: new THREE.Vector3(rand(-5, 5), rand(-6, 6), rand(-8, 8)),
+            popped: false,
+            look: state.pos.clone(),
+            ang: Math.atan2(camEye.x - state.pos.x, camEye.z - state.pos.z),
+          };
+          flameOn(false, 0, dt);
+          lock = state.pos.clone();
         } else {
           if (out === "liftoff" || out === "touchdown") events.push({ type: out });
           writeJet(j.root, state.pos, state.q);
@@ -851,6 +920,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     act(player) {
+      if (wreck) {
+        // Impatient: skip to the fade.
+        wreck.t = Math.max(wreck.t, WRECK_S - FADE_OUT);
+        return true;
+      }
       if (state) {
         land("exit");
         return true;
@@ -881,6 +955,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         })(),
         restockIn: state ? null : nearestSlot(player) >= 0 ? null : emptyNear(player),
         jetName: state ? flyingType().name : null,
+        fade: wreck ? Math.max(0, Math.min(1, (wreck.t - (WRECK_S - FADE_OUT)) / FADE_OUT)) : fadeIn / FADE_IN,
+        wrecked: !!wreck,
         flying: !!state,
         rolling: !!state?.rolling,
         speed: state ? Math.round(state.speed * 1.944) : 0,
@@ -914,6 +990,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     dev: {
       state: () => ({
         flying: !!state,
+        wrecked: !!wreck,
+        wreckT: wreck?.t ?? 0,
         slot: flyingSlot,
         kind: flyingSlot >= 0 ? line[flyingSlot].kind : null,
         rolling: state?.rolling ?? null,
