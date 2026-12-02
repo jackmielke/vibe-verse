@@ -38,6 +38,26 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-02-great-unfiling",
+    date: "2026-12-02",
+    emoji: "🥸",
+    title: "The Great Un-Filing: a heist at the Building Department",
+    body: "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, duck the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
+    tag: "new",
+    route: "/city?spawn=heist",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-02-vibe-life-marathon",
+    date: "2026-12-02",
+    emoji: "🎬",
+    title: "Vibe Life Season One, back to back",
+    body: "All seven episodes of Vibe Life now play as one marathon on Screen 2, the Grand Balcony, upstairs at the Vibe Cinema. No breaks, so get the jumbo popcorn.",
+    tag: "update",
+    route: "/city?spawn=cinema2",
+    world: "Vibe City",
+  },
+  {
     id: "city-benches-2026-12-01",
     date: "2026-12-01",
     emoji: "🪑",
