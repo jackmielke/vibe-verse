@@ -154,6 +154,29 @@ export default function createAudio(ctx: KartCtx): System {
     for (const e of gestureEvents) window.addEventListener(e, onGesture, { passive: true });
   }
 
+  // Wall-clock watchdog. The continuous voices (motor, boost, tyre squeal)
+  // only change when lateUpdate runs; if the frame loop stalls or stops while
+  // one is open, it would hold that pitch forever. A timer is not tied to the
+  // frame loop, so it can notice and fade them out.
+  let lastFrameAt = typeof performance !== "undefined" ? performance.now() : 0;
+  let stalled = false;
+  const watchdog =
+    !dead && typeof window !== "undefined"
+      ? window.setInterval(() => {
+          if (!graph || graph.ac.state !== "running") return;
+          if (performance.now() - lastFrameAt < 350) return;
+          if (stalled) return;
+          stalled = true;
+          try {
+            engineRig?.player(null, 0.1);
+            tyreRig?.update(null, 0.1);
+            engineRig?.rivals([], { x: 0, y: 0, z: 0 }, 0.1);
+          } catch {
+            /* fading out is best effort */
+          }
+        }, 200)
+      : 0;
+
   const onVisibility = (): void => {
     hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
     applyMix();
@@ -441,6 +464,8 @@ export default function createAudio(ctx: KartCtx): System {
   }
 
   function lateUpdate(dt: number): void {
+    lastFrameAt = performance.now();
+    stalled = false;
     if (dead) return;
     const g = graph;
     if (!g) return;
@@ -504,6 +529,7 @@ export default function createAudio(ctx: KartCtx): System {
       }
     },
     dispose() {
+      if (watchdog) window.clearInterval(watchdog);
       for (const off of offs) off();
       offs.length = 0;
       if (typeof window !== "undefined") {

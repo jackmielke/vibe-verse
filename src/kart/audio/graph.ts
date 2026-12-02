@@ -140,9 +140,17 @@ export function createGraph(quality: KartQuality, rng: Rng): AudioGraph | null {
   limiter.release.value = 0.22;
   limiter.connect(ac.destination);
 
+  // Nothing in a kart race lives above 10 kHz but hiss and whistle; take it
+  // off before the limiter so a bright stuck voice cannot pin it.
+  const ceiling = ac.createBiquadFilter();
+  ceiling.type = "lowpass";
+  ceiling.frequency.value = 10000;
+  ceiling.Q.value = 0;
+  ceiling.connect(limiter);
+
   const master = ac.createGain();
   master.gain.value = BUS_GAIN.master;
-  master.connect(limiter);
+  master.connect(ceiling);
 
   const sfx = ac.createGain();
   sfx.gain.value = BUS_GAIN.sfx;
@@ -193,7 +201,7 @@ export function createGraph(quality: KartQuality, rng: Rng): AudioGraph | null {
   hp.connect(lp);
   lp.connect(wet);
   wet.connect(master);
-  owned.push(limiter, master, sfx, engine, music, send, wet, pre, merge, lSum, rSum, hp, lp);
+  owned.push(limiter, ceiling, master, sfx, engine, music, send, wet, pre, merge, lSum, rSum, hp, lp);
 
   // Two seconds of noise. Every hiss, crunch, crash and snare slices this.
   const n = Math.max(1, Math.floor(ac.sampleRate * 2));

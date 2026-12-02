@@ -188,13 +188,16 @@ export class KartEngine {
 
     // Fixed-step physics, capped so a slow frame cannot spiral.
     this.accumulator = Math.min(this.accumulator + dt, FIXED_DT * 8);
+    // Each system is fenced off from the others: one that throws every frame
+    // used to skip everything after it, audio included, which left whatever
+    // engine or squeal was playing frozen on one pitch for good.
     while (this.accumulator >= FIXED_DT) {
-      for (const s of this.systems) s.fixedUpdate?.(FIXED_DT, this.ctx);
+      for (const s of this.systems) this.guard(s, "fixedUpdate", () => s.fixedUpdate?.(FIXED_DT, this.ctx));
       this.accumulator -= FIXED_DT;
     }
 
-    for (const s of this.systems) s.update?.(dt, this.ctx);
-    for (const s of this.systems) s.lateUpdate?.(dt, this.ctx);
+    for (const s of this.systems) this.guard(s, "update", () => s.update?.(dt, this.ctx));
+    for (const s of this.systems) this.guard(s, "lateUpdate", () => s.lateUpdate?.(dt, this.ctx));
 
     if (this.renderOverride) this.renderOverride(dt);
     else this.ctx.renderer.render(this.ctx.scene, this.ctx.camera);
@@ -210,6 +213,18 @@ export class KartEngine {
     this.stats.frameMs += (ms - this.stats.frameMs) * 0.1;
     this.stats.fps += (1 / Math.max(dt, 1e-4) - this.stats.fps) * 0.1;
     this.stats.frames++;
+  }
+
+  private failures = new WeakMap<object, number>();
+
+  private guard(sys: object, phase: string, fn: () => void): void {
+    try {
+      fn();
+    } catch (err) {
+      const n = (this.failures.get(sys) ?? 0) + 1;
+      this.failures.set(sys, n);
+      if (n <= 3) console.error(`[Vibe Kart] system ${phase} failed`, err);
+    }
   }
 
   resize(): void {

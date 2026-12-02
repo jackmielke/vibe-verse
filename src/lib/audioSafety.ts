@@ -1,0 +1,289 @@
+/**
+ * Audio safety net for the whole Vibe Verse.
+ *
+ * Sixty-odd files build their own AudioContext and synthesize sound with
+ * oscillators. Each one is a chance for a tone to get stuck: a frame loop that
+ * stalls with a voice held open, a squeal that never fades, a tab left in the
+ * background still ringing. Jack heard one in Vibe Kart (Dec 2026), loud and
+ * high pitched, and asked that it never happen anywhere again.
+ *
+ * Fixing every world by hand cannot promise "never". So this sits between
+ * every AudioContext and the speakers, installed once from `main.tsx` before
+ * any world loads:
+ *
+ *   world audio ─► input ─► lowpass 12k ─► notch ─► duck ─► limiter ─► speakers
+ *                                 └─► analyser (the stuck tone detector)
+ *
+ * · **The patch.** `AudioContext.prototype.destination` is redefined to hand
+ *   back the chain's input instead of the real destination, so a world that
+ *   writes `node.connect(ac.destination)` goes through it without knowing.
+ *   OfflineAudioContext (renders to a buffer, nobody hears it) is untouched.
+ * · **Lowpass + limiter.** Nothing above 12 kHz reaches the ear, and nothing
+ *   louder than about -3 dBFS: a gain spike becomes loud, never painful.
+ * · **The stuck tone detector.** Five times a second it looks at 1.2 to 10 kHz
+ *   for one narrow peak standing far above everything around it, loud, and
+ *   sitting on the same pitch. Real sound effects move; a stuck oscillator does
+ *   not. After STUCK_SECONDS of that it notches the pitch out and ducks the
+ *   whole context by about 16 dB until the tone goes away.
+ * · **Background tabs are silent.** A hidden tab suspends every running
+ *   context it knows and resumes exactly those when it comes back.
+ *
+ * `window.__audioSafety` reports what it is doing, for a console or a script.
+ */
+
+const LOWPASS_HZ = 12000;
+const BAND_LO = 1200;
+const BAND_HI = 10000;
+/** A peak must be this loud (dBFS, per FFT bin) to count as obnoxious. */
+const LOUD_DB = -42;
+/** ...and stand this far above the median of the band around it. */
+const PEAK_OVER_MEDIAN_DB = 28;
+/** Pitch drift allowed between checks and still be "the same tone". */
+const SAME_PITCH_BINS = 3;
+/** Seconds a tone must sit there before it is treated as stuck. */
+const STUCK_SECONDS = 2.6;
+/** Seconds of quiet before the duck lets go. */
+const RELEASE_SECONDS = 1.2;
+const CHECK_MS = 200;
+const DUCK_GAIN = 0.16;
+
+interface Chain {
+  ac: AudioContext;
+  input: GainNode;
+  notch: BiquadFilterNode;
+  duck: GainNode;
+  analyser: AnalyserNode;
+  bins: Float32Array<ArrayBuffer>;
+  lastPeak: number;
+  stuckFor: number;
+  clearFor: number;
+  ducked: boolean;
+  suspendedByUs: boolean;
+}
+
+interface SafetyReport {
+  installed: true;
+  contexts: number;
+  ducked: number;
+  events: Array<{ at: string; hz: number; db: number; path: string }>;
+}
+
+type Win = Window & {
+  __audioSafety?: SafetyReport & { chains: () => Chain[] };
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+};
+
+const chains: Chain[] = [];
+const events: SafetyReport["events"] = [];
+let timer: ReturnType<typeof setInterval> | null = null;
+
+function buildChain(ac: AudioContext, real: AudioNode): Chain {
+  const input = ac.createGain();
+  input.gain.value = 1;
+
+  const lp = ac.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = Math.min(LOWPASS_HZ, ac.sampleRate * 0.45);
+  lp.Q.value = 0; // no resonant bump at the corner
+
+  // Parked at the top of the band, where the lowpass already removed
+  // everything, so it is transparent until the detector aims it.
+  const notch = ac.createBiquadFilter();
+  notch.type = "notch";
+  notch.frequency.value = Math.min(19000, ac.sampleRate * 0.45);
+  notch.Q.value = 6;
+
+  const duck = ac.createGain();
+  duck.gain.value = 1;
+
+  const limiter = ac.createDynamicsCompressor();
+  limiter.threshold.value = -4;
+  limiter.knee.value = 2;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.2;
+
+  const analyser = ac.createAnalyser();
+  analyser.fftSize = 2048;
+  analyser.smoothingTimeConstant = 0.5;
+
+  input.connect(lp);
+  lp.connect(notch);
+  notch.connect(duck);
+  duck.connect(limiter);
+  limiter.connect(real);
+  lp.connect(analyser);
+
+  return {
+    ac,
+    input,
+    notch,
+    duck,
+    analyser,
+    bins: new Float32Array(analyser.frequencyBinCount),
+    lastPeak: -1,
+    stuckFor: 0,
+    clearFor: 0,
+    ducked: false,
+    suspendedByUs: false,
+  };
+}
+
+/** Pure: is there one loud, narrow peak in the band? Returns its bin or -1. */
+export function findTonalPeak(
+  db: ArrayLike<number>,
+  binHz: number,
+  loudDb = LOUD_DB,
+  overMedianDb = PEAK_OVER_MEDIAN_DB,
+): number {
+  const lo = Math.max(1, Math.floor(BAND_LO / binHz));
+  const hi = Math.min(db.length - 1, Math.ceil(BAND_HI / binHz));
+  if (hi - lo < 8) return -1;
+  let peak = -1;
+  let peakDb = -Infinity;
+  const band: number[] = [];
+  for (let i = lo; i <= hi; i++) {
+    const v = db[i];
+    if (!Number.isFinite(v)) continue;
+    band.push(v);
+    if (v > peakDb) {
+      peakDb = v;
+      peak = i;
+    }
+  }
+  if (peak < 0 || peakDb < loudDb || band.length < 8) return -1;
+  band.sort((a, b) => a - b);
+  const median = band[Math.floor(band.length / 2)];
+  return peakDb - median >= overMedianDb ? peak : -1;
+}
+
+function check(): void {
+  const dt = CHECK_MS / 1000;
+  for (let i = chains.length - 1; i >= 0; i--) {
+    const c = chains[i];
+    if (c.ac.state === "closed") {
+      chains.splice(i, 1);
+      continue;
+    }
+    if (c.ac.state !== "running") continue;
+    try {
+      c.analyser.getFloatFrequencyData(c.bins);
+    } catch {
+      continue;
+    }
+    const binHz = c.ac.sampleRate / c.analyser.fftSize;
+    const peak = findTonalPeak(c.bins, binHz);
+    const same = peak >= 0 && c.lastPeak >= 0 && Math.abs(peak - c.lastPeak) <= SAME_PITCH_BINS;
+    if (peak >= 0 && (same || c.ducked)) {
+      c.stuckFor += dt;
+      c.clearFor = 0;
+    } else if (peak >= 0) {
+      c.stuckFor = dt;
+      c.clearFor = 0;
+    } else {
+      c.stuckFor = 0;
+      c.clearFor += dt;
+    }
+    if (peak >= 0) c.lastPeak = peak;
+
+    const t = c.ac.currentTime;
+    if (!c.ducked && c.stuckFor >= STUCK_SECONDS && peak >= 0) {
+      const hz = peak * binHz;
+      c.ducked = true;
+      c.notch.frequency.setValueAtTime(hz, t);
+      c.duck.gain.setTargetAtTime(DUCK_GAIN, t, 0.12);
+      const ev = { at: new Date().toISOString(), hz: Math.round(hz), db: Math.round(c.bins[peak]), path: location.pathname };
+      events.push(ev);
+      if (events.length > 20) events.shift();
+      console.warn("[audio safety] stuck tone suppressed", ev);
+    } else if (c.ducked && peak >= 0) {
+      // Follow the tone if it wanders a little while held down.
+      c.notch.frequency.setTargetAtTime(peak * binHz, t, 0.05);
+    } else if (c.ducked && c.clearFor >= RELEASE_SECONDS) {
+      c.ducked = false;
+      c.duck.gain.setTargetAtTime(1, t, 0.4);
+      c.notch.frequency.setTargetAtTime(Math.min(19000, c.ac.sampleRate * 0.45), t, 0.4);
+    }
+  }
+  if (chains.length === 0 && timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+function onVisibility(): void {
+  const hidden = document.visibilityState === "hidden";
+  for (const c of chains) {
+    try {
+      if (hidden && c.ac.state === "running") {
+        c.suspendedByUs = true;
+        void c.ac.suspend().catch(() => {});
+      } else if (!hidden && c.suspendedByUs) {
+        c.suspendedByUs = false;
+        if (c.ac.state === "suspended") void c.ac.resume().catch(() => {});
+      }
+    } catch {
+      /* a context mid-close */
+    }
+  }
+}
+
+export function installAudioSafety(): void {
+  if (typeof window === "undefined") return;
+  const w = window as Win;
+  if (w.__audioSafety) return;
+  const AC = w.AudioContext ?? w.webkitAudioContext;
+  if (!AC) return;
+
+  // `destination` is an accessor on BaseAudioContext.prototype in every
+  // current engine; find it wherever it lives.
+  let owner: object | null = AC.prototype;
+  let desc: PropertyDescriptor | undefined;
+  while (owner && !desc) {
+    desc = Object.getOwnPropertyDescriptor(owner, "destination");
+    if (!desc) owner = Object.getPrototypeOf(owner);
+  }
+  const realGet = desc?.get;
+  if (!realGet) return;
+
+  const byCtx = new WeakMap<AudioContext, Chain | null>();
+  try {
+    Object.defineProperty(AC.prototype, "destination", {
+      configurable: true,
+      enumerable: desc?.enumerable ?? true,
+      get(this: AudioContext) {
+        const real = realGet.call(this) as AudioNode;
+        if (!(this instanceof AC)) return real;
+        let c = byCtx.get(this);
+        if (c === undefined) {
+          try {
+            c = buildChain(this, real);
+            chains.push(c);
+            if (!timer) timer = setInterval(check, CHECK_MS);
+          } catch {
+            c = null; // a context that cannot take the chain plays as before
+          }
+          byCtx.set(this, c);
+        }
+        return c ? c.input : real;
+      },
+    });
+  } catch {
+    return;
+  }
+
+  document.addEventListener("visibilitychange", onVisibility);
+
+  w.__audioSafety = {
+    installed: true,
+    get contexts() {
+      return chains.length;
+    },
+    get ducked() {
+      return chains.filter((c) => c.ducked).length;
+    },
+    events,
+    chains: () => chains.slice(),
+  };
+}

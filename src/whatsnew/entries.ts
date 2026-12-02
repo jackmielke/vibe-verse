@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "no-more-ringing",
+    date: "2026-12-02",
+    emoji: "🔇",
+    title: "No more ear-piercing ringing",
+    body: "Vibe Kart's tyre squeal is softer and eases off in a long drift instead of whistling. Every world now has a safety net that catches a stuck high tone within a few seconds and turns it down, and games go quiet when you switch tabs.",
+    tag: "fix",
+    route: "/kart",
+    world: "Vibe Kart",
+  },
+  {
     id: "city-sea-life-2026-12-02",
     date: "2026-12-02",
     emoji: "🐋",
