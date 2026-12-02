@@ -4,12 +4,10 @@
  * - **Built**: every build somebody asked Vibey for that day (with its
  *   outcome), plus every What's New line that went live, which is how changes
  *   made outside build mode show up too.
- * - **Played**: what players did. This half reads `world_stats`, which keeps
- *   running totals per world and deliberately nothing per player, so for now
- *   it can say "where the hours are" but not "what happened today". Daily
- *   counts (new guests, cars crashed, jets crashed) need a small counters
- *   table that is not switched on yet; the panel says so rather than
- *   inventing numbers.
+ * - **Played**: what players did, from `vibe_daily_counts` (anonymous
+ *   tallies per UTC day, world and event, see `src/lib/activity.ts`), with
+ *   the AI recap from `vibe_daily_reports` on top once the night's job has
+ *   written it, and the all-time `world_stats` totals underneath.
  */
 import { useEffect, useMemo, useState } from "react";
 
@@ -17,6 +15,19 @@ import { listBuilds, type Build } from "./api";
 import { WHATS_NEW, dayLabel } from "@/whatsnew";
 import { fetchStats, formatHours, type WorldStatsRow } from "@/lib/worldStats";
 import { WORLDS } from "@/worlds/registry";
+import { fetchDailyCounts, fetchDailyReport, guestNumber, type DailyCount } from "@/lib/activity";
+
+/** How each tally reads in the log, in the order it is shown. */
+const EVENTS: [string, string, string][] = [
+  ["visit", "🚪", "visits"],
+  ["car_crash", "💥", "hard car crashes"],
+  ["car_explode", "🔥", "cars blown up"],
+  ["jet_crash", "✈️", "jets crashed"],
+  ["jet_splash", "🌊", "jets in the sea"],
+  ["jet_landing", "🛬", "jet landings"],
+  ["kart_race", "🏁", "kart races"],
+  ["wish", "🧙", "wishes"],
+];
 
 /** YYYY-MM-DD in this browser's own time zone. */
 export function localDay(d: Date): string {
@@ -56,6 +67,23 @@ export default function DailyReport() {
   const [builds, setBuilds] = useState<Build[] | null>(null);
   const [stats, setStats] = useState<WorldStatsRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [counts, setCounts] = useState<DailyCount[] | null>(null);
+  const [recap, setRecap] = useState<{ summary: string; model: string | null } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setCounts(null);
+    setRecap(null);
+    fetchDailyCounts(day, day)
+      .then((r) => alive && setCounts(r))
+      .catch(() => alive && setCounts([]));
+    fetchDailyReport(day)
+      .then((r) => alive && setRecap(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [day]);
 
   useEffect(() => {
     let alive = true;
@@ -82,6 +110,16 @@ export default function DailyReport() {
   const totalSecs = (stats ?? []).reduce((s, r) => s + r.play_seconds, 0);
   const totalPlayers = (stats ?? []).reduce((s, r) => s + r.players, 0);
   const totalSessions = (stats ?? []).reduce((s, r) => s + r.sessions, 0);
+
+  const tally = (event: string, world?: string) =>
+    (counts ?? []).filter((c) => c.event === event && (!world || c.world_key === world)).reduce((t, c) => t + Number(c.n), 0);
+  const newGuests = tally("new_guest");
+  const lastGuest = tally("last_guest");
+  const busiest = (counts ?? [])
+    .filter((c) => c.event === "visit")
+    .sort((a, b) => Number(b.n) - Number(a.n))
+    .slice(0, 5);
+  const me = guestNumber();
 
   const label = day === today ? "Today" : day === shiftDay(today, -1) ? "Yesterday" : dayLabel(day);
 
@@ -159,10 +197,56 @@ export default function DailyReport() {
 
       <section className="space-y-2">
         <h3 className="text-[11px] font-semibold uppercase tracking-wider text-white/45">Activity log</h3>
-        <div className="rounded-md border border-dashed border-white/15 px-3 py-2 text-[11px] leading-snug text-white/50">
-          Day by day counts (new guests, cars crashed, jets crashed and so on) start once the activity counters are
-          switched on. Until then, here is where all the time has gone so far.
-        </div>
+        {recap && (
+          <div className="rounded-md border border-amber-200/20 bg-amber-200/[0.06] px-3 py-2.5 text-xs leading-relaxed text-white/85">
+            {recap.summary}
+          </div>
+        )}
+        {counts === null && <div className="text-xs text-white/40">Loading…</div>}
+        {counts && (
+          <>
+            <div className="flex items-baseline justify-between rounded-md bg-white/[0.04] px-3 py-2 text-xs">
+              <span>
+                🎟️ <span className="font-semibold">{newGuests.toLocaleString()}</span> new{" "}
+                {newGuests === 1 ? "guest" : "guests"}
+              </span>
+              <span className="text-[10px] text-white/40">
+                {newGuests > 0 && lastGuest > 0
+                  ? newGuests === 1
+                    ? `Guest #${lastGuest}`
+                    : `#${lastGuest - newGuests + 1} to #${lastGuest}`
+                  : me
+                    ? `you are Guest #${me}`
+                    : ""}
+              </span>
+            </div>
+            {EVENTS.filter(([e]) => tally(e) > 0).map(([e, icon, words]) => (
+              <div key={e} className="flex items-center gap-2 text-xs">
+                <span className="w-5 shrink-0 text-center">{icon}</span>
+                <span className="min-w-0 flex-1 text-white/75">{words}</span>
+                <span className="font-semibold">{tally(e).toLocaleString()}</span>
+              </div>
+            ))}
+            {busiest.length > 0 && (
+              <div className="pt-1 text-[11px] text-white/45">
+                Busiest:{" "}
+                {busiest.map((c, i) => (
+                  <span key={c.world_key}>
+                    {i > 0 ? ", " : ""}
+                    {worldName(c.world_key)} <span className="text-white/30">{Number(c.n)}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            {newGuests === 0 && EVENTS.every(([e]) => tally(e) === 0) && (
+              <div className="text-xs text-white/40">Nothing counted this day yet. Counting started on Dec 2.</div>
+            )}
+            <div className="text-[10px] text-white/30">
+              Anonymous tallies, by UTC day. {recap ? "" : "The AI recap appears after midnight UTC."}
+            </div>
+          </>
+        )}
+        <h4 className="pt-2 text-[10px] font-semibold uppercase tracking-wider text-white/35">All time</h4>
         {stats === null && <div className="text-xs text-white/40">Loading…</div>}
         {stats && stats.length > 0 && (
           <>
@@ -174,7 +258,7 @@ export default function DailyReport() {
               ].map(([n, l]) => (
                 <div key={l} className="rounded-md bg-white/[0.04] py-2">
                   <div className="text-sm font-semibold">{n}</div>
-                  <div className="text-[10px] text-white/40">{l}, all time</div>
+                  <div className="text-[10px] text-white/40">{l}</div>
                 </div>
               ))}
             </div>

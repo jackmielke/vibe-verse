@@ -150,6 +150,7 @@ import {
   buildMonsterTruck, buildComet, buildMower, buildBeacon, scorch,
   type VehicleKind, type ImpactSurface,
 } from "@/city/vehicles";
+import { countActivity } from "@/lib/activity";
 import { createWrecks } from "@/city/wrecks";
 import { createTrench } from "@/city/trench";
 import { createHeadMount } from "@/city/headMount";
@@ -6548,6 +6549,9 @@ export default function City() {
           hurtVehicle(kartStates.indexOf(k), "blast", 18, true);
         }
       }
+      if (impact > 12 && kartStates.indexOf(k) === drivingKartRef.current && k.dmgCool <= 0) {
+        countActivity("city", "car_crash");
+      }
       if (impact > 5) {
         const fx = Math.sin(k.yaw);
         const fz = Math.cos(k.yaw);
@@ -6575,6 +6579,7 @@ export default function City() {
       district.traffic.blast(x, z, 11, 18);
       district.smash.blast(x, z, 9, 16);
       mayhem.ignite(x, z, 14);
+      if (drivingKartRef.current === i) countActivity("city", "car_explode");
       if (drivingKartRef.current === i) mayhem.crime(1);
       if (drivingKartRef.current === i) {
         drivingKartRef.current = -1;
