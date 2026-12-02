@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-jet-crash-cam-2026-12-02",
+    date: "2026-12-02",
+    emoji: "💥",
+    title: "Watch your jet crash",
+    body: "Crash a jet in Vibe City and the camera now stays on the wreck. Watch it tumble, bounce and go KABOOM (or SPLOOSH into the bay), then the screen fades and you are back on the carrier deck. Press E or tap to skip ahead. The Vibe Angels airshow now flies a tenth of the time, so it feels like an event.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-benches-2026-12-01",
     date: "2026-12-01",
     emoji: "🪑",
