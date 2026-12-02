@@ -159,6 +159,33 @@ function bubbleHelmet() {
   return g;
 }
 
+/**
+ * The Grand Inspector look, from the Great Un-Filing: a grey bowler with a
+ * DEPT. badge and an enormous fake moustache hung off the brim. It was a
+ * disguise first and a souvenir after.
+ */
+function inspector() {
+  const g = new THREE.Group();
+  const felt = m("#5d6470", { roughness: 0.8 });
+  add(g, new THREE.CylinderGeometry(0.36, 0.37, 0.025, 28), felt, 0, 0.0, 0);
+  const dome = add(g, new THREE.SphereGeometry(0.25, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), felt, 0, 0.02, 0);
+  dome.scale.y = 1.05;
+  add(g, new THREE.CylinderGeometry(0.252, 0.252, 0.05, 24, 1, true), m("#2b2f36"), 0, 0.045, 0);
+  add(g, new THREE.BoxGeometry(0.12, 0.06, 0.01), m("#e8c76a", { metalness: 0.6, roughness: 0.3 }), 0, 0.06, 0.255);
+  // The moustache: two fat curls, hung on a wire from the brim.
+  const tache = new THREE.Group();
+  tache.position.set(0, -0.2, 0.2);
+  const hair = m("#2a1d14", { roughness: 0.95 });
+  for (const sx of [-1, 1]) {
+    const lobe = add(tache, new THREE.SphereGeometry(0.07, 12, 8), hair, sx * 0.075, 0, 0);
+    lobe.scale.set(1.35, 0.6, 0.6);
+    const curl = add(tache, new THREE.TorusGeometry(0.035, 0.016, 6, 12, Math.PI * 1.4), hair, sx * 0.165, 0.02, 0);
+    curl.rotation.z = sx > 0 ? 0.6 : Math.PI - 0.6 + Math.PI * 0.4;
+  }
+  g.add(tache);
+  return g;
+}
+
 export const QUEST_HATS: QuestHat[] = [
   { id: "fedora", name: "Mabel's Feathered Fedora", emoji: "🪶", build: fedora },
   { id: "captain", name: "Captain's Cap", emoji: "⚓", build: captain },
@@ -169,10 +196,12 @@ export const QUEST_HATS: QuestHat[] = [
   { id: "neon-crown", name: "Neon Crown", emoji: "👑", build: neonCrown },
   // Rivet's thank-you at Atomic Acres (src/city/quests/rivet.ts).
   { id: "bubble-helmet", name: "Bubble Space Helmet", emoji: "🫧", build: bubbleHelmet },
+  // The Great Un-Filing's souvenir (src/city/quests/heist.ts).
+  { id: "inspector", name: "Inspector's Bowler and Moustache", emoji: "🥸", build: inspector },
 ];
 
-/** Hats that are not Granny's: the arcade's prizes and Rivet's helmet. */
-export const NOT_GRANNY_HAT_IDS = ["visor", "propeller", "neon-crown", "bubble-helmet"];
+/** Hats that are not Granny's: the arcade's prizes, Rivet's helmet and the heist's bowler. */
+export const NOT_GRANNY_HAT_IDS = ["visor", "propeller", "neon-crown", "bubble-helmet", "inspector"];
 
 /** The hats won at the Vibe Arcade's prize counter rather than from Granny. */
 export const ARCADE_HAT_IDS = ["visor", "propeller", "neon-crown"];
