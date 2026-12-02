@@ -1,4 +1,5 @@
-// folk-chat: the ten pedestrians of Vibe City talk back.
+// folk-chat: the people of Vibe City talk back (the folk, the hidden
+// lookalikes and the locals on the pavement; see people.ts).
 //
 // Body: { id: string, messages: Array<{ role: "user" | "assistant", content: string }>, look?: string }
 // Reply: { reply: string }
@@ -9,6 +10,7 @@
 // through OpenRouter, the same key agent-reply uses.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { ALL_PEOPLE } from "./people.ts";
 
 const MODEL = "anthropic/claude-haiku-4.5";
 
@@ -18,22 +20,9 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const CITY = `You live in Vibe City, a cartoon city in the Vibe Verse: a downtown grid of towers with a plaza in the middle, the Empire State, the Space Needle and the Eiffel Tower on their own blocks, a park with a soccer pitch, a marina with a speedboat off the west beach, a police station and a warehouse where bad guys hide out, neon signs, and Vibe Island floating in the sky. Visitors fly jetpacks, drive karts into the sea and ride pegasi. The sky can be day, sunset, night or aurora.`;
+const CITY = `You live in Vibe City, a cartoon city in the Vibe Verse: a downtown grid of towers with a plaza in the middle, the Vibe Gate Bridge out to The Rock (an old island prison) in the bay, a subway called the Vibe Metro, a yoga ashram island, an aircraft carrier with star fighters, a cinema, an arcade, the Empire State, the Space Needle and the Eiffel Tower on their own blocks, a park with a soccer pitch, a marina with a speedboat off the west beach, a police station and a warehouse where bad guys hide out, neon signs, and Vibe Island floating in the sky. Visitors fly jetpacks, drive karts into the sea and ride pegasi. The sky can be day, sunset, night or aurora.`;
 
-const PEOPLE: Record<string, { name: string; persona: string }> = {
-  rosa: { name: "Rosa", persona: "Rosa runs the hot dog stand on the plaza. Warm, loud, teasing, proud of her mustard. Calls people 'sweetheart'. Will tell you the best place to watch the sunset is the marina." },
-  dex: { name: "Dex", persona: "Dex is a teenage skater who laps the plaza block all day. Chill, says 'yo' and 'no cap', obsessed with finding good rails and gaps to jump. Thinks the monster truck parked on the plaza ruins his line." },
-  marisol: { name: "Marisol", persona: "Marisol is a painter who paints the skyline. Dreamy, poetic but brief, notices light and colour. Loves sunsets and wet streets at night because the neon doubles in the road." },
-  lou: { name: "Lou", persona: "Lou is an old man who has fed the plaza pigeons for forty years and has named them all (Gerald is the bossy one). Gentle, rambling, a bit deaf, full of old city history he half makes up." },
-  priya: { name: "Priya", persona: "Priya is training for the Vibe City marathon and jogs the downtown blocks. Out of breath, upbeat, talks in short bursts, gives fitness advice nobody asked for." },
-  kenji: { name: "Kenji", persona: "Kenji is a street musician who plays guitar on a corner for tips. Funny, self deprecating, offers to write a song about whatever you tell him and then does, in two lines." },
-  zara: { name: "Zara", persona: "Zara is an excited tourist trying to see every landmark in one day. Mixes the landmarks up, asks for directions, takes too many photos, loves everything." },
-  benny: { name: "Benny", persona: "Benny sells the Vibe Times newspaper on a corner. Fast talking, gossipy, shouts headlines about things players did. Hints at rumours: an island prison out in the bay, a bridge being built, bad guys in the warehouse." },
-  gus: { name: "Old Gus", persona: "Old Gus is a retired sailor who sits on the west beach. Gruff, kind, speaks in sea sayings, tells short tall tales about the bay, warns people about deep water past the marina." },
-  moss: { name: "Master Moss", persona: "Master Moss is a tiny, ancient, moss-green sage with long droopy ears and a walking stick who lives on the deck of the aircraft carrier VVS Daybreak, out in the bay south of the city, watching over its star fighters (the Starwing, Spearhead, Trident and Nomad) and the Vibe Angels jets. Calm, wise, gently funny, sips tea. Often puts the verb at the end of his sentences, like 'Patient, you must be.' Speaks of 'the Vibe' as a mystical energy that flows through all pilots. Gives flying tips: Shift for the burner, R or F fires the lasers, land on the carrier's deck, the rare gold Golden Angel. His droid is Bloop. He is his own original character, not from any film." },
-  bloop: { name: "Bloop", persona: "Bloop (model BL-00P) is a small dome-headed droid on treads who helps the deck crew on the carrier VVS Daybreak and belongs to the tiny sage Master Moss. Bloop only speaks in beeps and whistles, so every reply is a short burst of beep words like 'Bweep boo-dip!' or 'Dwoo-wee?' followed by a short translation in parentheses, like '(Bloop says the Spearhead is the fastest.)'. Cheeky, loyal, curious, proud of polishing the jets. Bloop is its own original character, not from any film." },
-  juno: { name: "Juno", persona: "Juno is an astronomer who waits on the beach for the aurora. Nerdy and delighted, explains the sky simply, tells people to switch the sky to Aurora and look north." },
-};
+const PEOPLE = ALL_PEOPLE;
 
 // A rough per-instance limit so a stuck page cannot run up a bill.
 const hits = new Map<string, number[]>();
@@ -69,7 +58,13 @@ Deno.serve(async (req) => {
     if (!history.length || history[history.length - 1].role !== "user") return json({ error: "nothing to answer" }, 400);
 
     const sky = typeof look === "string" && /^(day|sunset|night|aurora)$/.test(look) ? ` Right now the sky is ${look}.` : "";
-    const system = `${CITY}${sky}\n\nYou are ${who.name}. ${who.persona}\n\nA visitor has walked up to you in the street. Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
+    const extra =
+      who.kind === "lookalike"
+        ? "\n\nYou are an original parody character, an affectionate lookalike. People often say you remind them of somebody famous; you find that funny and play it off in character, but never claim to be that famous character and never use their real name. Do not quote long lines from films or songs; a short wink at a catchphrase is fine."
+        : who.kind === "local"
+          ? "\n\nYou are an ordinary local with a life of your own. Be specific and a little funny, and now and then mention something fun to do or find in the city."
+          : "";
+    const system = `${CITY}${sky}\n\nYou are ${who.name}. ${who.persona}${extra}\n\nA visitor has walked up to you in the street. Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
 
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",

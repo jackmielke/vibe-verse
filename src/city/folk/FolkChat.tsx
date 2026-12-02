@@ -16,6 +16,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { voiceCall, type CallState } from "./voiceCall";
 import { supabase } from "@/integrations/supabase/client";
 import type { FolkDef } from "./cast";
+import { LOOKALIKE_TOTAL, markFound } from "./found";
 
 export interface FolkChatProps {
   near: FolkDef | null;
@@ -42,11 +43,13 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
   const memory = useRef(new Map<string, Line[]>());
   const call = useSyncExternalStore(voiceCall.subscribe, voiceCall.get);
   const onCall = !!open && call.def?.id === open.id && call.status !== "idle";
+  const [found, setFound] = useState<{ count: number; fresh: boolean } | null>(null);
 
   // Opening somebody restores what you said to them earlier this visit, and
   // a first hello comes from their own lines at once.
   useEffect(() => {
     if (!open) return;
+    setFound(open.kind === "lookalike" ? markFound(open.id) : null);
     const prev = memory.current.get(open.id);
     if (prev?.length) {
       setLines(prev);
@@ -128,6 +131,12 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
         <div>
           <div className="text-sm font-bold">{open.name}</div>
           <div className="text-xs text-white/60">{open.role}</div>
+          {found && (
+            <div className={`mt-0.5 text-[11px] font-semibold ${found.fresh ? "text-amber-300" : "text-white/50"}`}>
+              ⭐ {found.fresh ? "Lookalike found! " : "Lookalike · "}
+              {found.count} of {LOOKALIKE_TOTAL}
+            </div>
+          )}
         </div>
         <button className="rounded-full px-2 py-1 text-xs text-white/70 hover:bg-white/10" onClick={onClose} aria-label="Stop talking">
           Bye ✕
