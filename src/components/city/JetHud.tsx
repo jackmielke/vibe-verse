@@ -38,10 +38,18 @@ export function JetHud({
       </button>
     ) : null;
   if (!ui.flying || ui.wrecked) return <>{fade}{skip}</>;
+  const r = ui.rings;
+  const ringsPill = r ? (
+    <div className="pointer-events-none fixed left-1/2 top-[4.25rem] z-[60] -translate-x-1/2 rounded-full border-2 border-amber-300/80 bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md" data-sky-rings>
+      🟡 Sky Rings {Math.min(r.passed, r.total - 1)}/{r.total - 1}
+      {r.passed >= r.total - 1 ? " · back to the start!" : ""} · {r.time.toFixed(1)} s{r.best ? ` · best ${r.best.toFixed(1)} s` : ""}
+    </div>
+  ) : null;
   const btn =
     "pointer-events-auto rounded-full border-2 bg-black/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md active:scale-95";
   return (
     <>
+      {ringsPill}
       <div className="pointer-events-none fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center text-white" data-jet-hud>
         {touch && (
           <div className="mb-2 flex gap-2">
