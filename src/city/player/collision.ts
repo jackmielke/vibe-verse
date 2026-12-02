@@ -131,6 +131,51 @@ export class CollisionWorld {
   }
 
   /**
+   * How far along the segment a -> b the camera may go before it touches a
+   * box, as a fraction in [0, 1] (1 = clear the whole way).
+   *
+   * This is the third-person camera's wall check. The rooms in Vibe City are
+   * built from single-sided walls, so a chase camera that drifts through one
+   * is not looking at a wall, it is looking at the street outside (or at
+   * nothing). Every interior wall and ceiling here is already a collision
+   * box, so the camera asks the same boxes the player does.
+   *
+   * Boxes are grown by `pad` so the near plane never pokes through a wall.
+   * A box whose padded shell already contains `a` (the player has their back
+   * against a wall) is tested without the pad, otherwise the camera would be
+   * stopped at the start of every ray. A box that contains `a` outright is
+   * not a wall between you and the camera, so it is ignored.
+   */
+  segmentFraction(
+    ax: number, ay: number, az: number,
+    bx: number, by: number, bz: number,
+    pad = 0.25,
+  ): number {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const loX = Math.min(ax, bx), hiX = Math.max(ax, bx);
+    const loY = Math.min(ay, by), hiY = Math.max(ay, by);
+    const loZ = Math.min(az, bz), hiZ = Math.max(az, bz);
+    let best = 1;
+    for (const b of this.boxes) {
+      // Cheap reject on the padded bounds of the whole segment.
+      if (b.maxX + pad < loX || b.minX - pad > hiX) continue;
+      if (b.maxZ + pad < loZ || b.minZ - pad > hiZ) continue;
+      if (b.height + pad < loY || b.base - pad > hiY) continue;
+      let p = pad;
+      if (
+        ax > b.minX - p && ax < b.maxX + p && az > b.minZ - p && az < b.maxZ + p &&
+        ay > b.base - p && ay < b.height + p
+      ) {
+        if (ax > b.minX && ax < b.maxX && az > b.minZ && az < b.maxZ && ay > b.base && ay < b.height) continue;
+        p = 0;
+      }
+      const t = slabEnter(ax, dx, b.minX - p, b.maxX + p, ay, dy, b.base - p, b.height + p, az, dz, b.minZ - p, b.maxZ + p);
+      if (t >= 0 && t < best) best = t;
+    }
+    return best;
+  }
+
+  /**
    * Rising into the underside of a floating world. Returns the Y the
    * player should be clamped to, or null if the head is clear.
    */
@@ -143,4 +188,47 @@ export class CollisionWorld {
     }
     return null;
   }
+}
+
+/**
+ * Entry fraction of the ray a + t*d (t in [0, 1]) into an axis-aligned box,
+ * or -1 if it misses or starts inside. Unrolled so the per-frame loop over
+ * every box allocates nothing.
+ */
+function slabEnter(
+  ax: number, dx: number, x0: number, x1: number,
+  ay: number, dy: number, y0: number, y1: number,
+  az: number, dz: number, z0: number, z1: number,
+): number {
+  if (ax > x0 && ax < x1 && ay > y0 && ay < y1 && az > z0 && az < z1) return -1;
+  let tmin = 0, tmax = 1;
+  let t0: number, t1: number, s: number;
+  if (Math.abs(dx) < 1e-9) {
+    if (ax <= x0 || ax >= x1) return -1;
+  } else {
+    t0 = (x0 - ax) / dx; t1 = (x1 - ax) / dx;
+    if (t0 > t1) { s = t0; t0 = t1; t1 = s; }
+    if (t0 > tmin) tmin = t0;
+    if (t1 < tmax) tmax = t1;
+    if (tmin > tmax) return -1;
+  }
+  if (Math.abs(dy) < 1e-9) {
+    if (ay <= y0 || ay >= y1) return -1;
+  } else {
+    t0 = (y0 - ay) / dy; t1 = (y1 - ay) / dy;
+    if (t0 > t1) { s = t0; t0 = t1; t1 = s; }
+    if (t0 > tmin) tmin = t0;
+    if (t1 < tmax) tmax = t1;
+    if (tmin > tmax) return -1;
+  }
+  if (Math.abs(dz) < 1e-9) {
+    if (az <= z0 || az >= z1) return -1;
+  } else {
+    t0 = (z0 - az) / dz; t1 = (z1 - az) / dz;
+    if (t0 > t1) { s = t0; t0 = t1; t1 = s; }
+    if (t0 > tmin) tmin = t0;
+    if (t1 < tmax) tmax = t1;
+    if (tmin > tmax) return -1;
+  }
+  return tmin;
 }

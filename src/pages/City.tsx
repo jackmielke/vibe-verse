@@ -5132,6 +5132,7 @@ export default function City() {
      */
     let devShot: null | ((t: number) => { eye: number[]; look: number[]; fov?: number; fog?: number; player?: boolean }) = null;
     const devEye = new THREE.Vector3();
+    const camHead = new THREE.Vector3();
     let devNear = 0;
     const devLook = new THREE.Vector3();
 
@@ -7596,6 +7597,8 @@ export default function City() {
         };
         snapshot: (near?: number) => string;
         census: () => unknown;
+        indoorsAt: (x: number, y: number, z: number) => string | null;
+        camBehindWall: () => boolean;
         camPose: () => {
           near: number; dist: number; pitch: number; yaw: number;
           x: number; y: number; z: number; px: number; py: number; pz: number;
@@ -7822,6 +7825,27 @@ export default function City() {
        * how a flicker measurement came back saying a fix had made things
        * worse, when what had actually changed was the zoom.
        */
+      // Which building (if any) a point is inside: the camera wall check is
+      // verified by asking it of the camera and the player and comparing.
+      // True when a collision box (a wall, a slab, a roof) sits between the
+      // player's head and the camera, i.e. the camera is looking through it.
+      camBehindWall: () =>
+        collision.segmentFraction(
+          player.position.x, player.position.y + 1.5, player.position.z,
+          camera.position.x, camera.position.y, camera.position.z, 0,
+        ) < 0.999,
+      indoorsAt: (x: number, y: number, z: number) => {
+        const p = new THREE.Vector3(x, y, z);
+        if (cinema.contains(p)) return "cinema";
+        if (hideouts.contains(p)) return "warehouse";
+        if (arcade.contains(p)) return "arcade";
+        if (club.contains(p)) return "club";
+        if (opera.contains(p)) return "opera";
+        if (gallery.contains(p)) return "gallery";
+        if (ashram.inHall(p)) return "ashram";
+        if (landmarks.indoors(p)) return "landmark";
+        return null;
+      },
       camPose: () => ({
         near: camera.near,
         dist: camDist,
@@ -10596,7 +10620,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos)
+        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10640,6 +10664,35 @@ export default function City() {
         // follow it exactly so slow devices don't trail the swoop.
         camera.position.lerp(eye, camSnap || arrivalStart > 0 ? 1 : 1 - Math.pow(0.0008, dt));
         camSnap = false;
+        /* Walls stop the camera.
+           Jack (Dec 2 2026): inside the theater, the warehouse and the arcade
+           the third-person view "glitches and we can see outside of the
+           building". The rooms are single-sided walls, so a camera that
+           drifts through one shows the street. Every wall, floor slab and
+           roof is already a collision box, so cast from the head to where
+           the camera wants to be and stop it short of the first box. It is
+           applied after the easing, so the camera snaps in the instant a wall
+           comes between you and it, and the easing alone carries it back out.
+           Outdoors this is ordinary third-person behaviour: put a building
+           behind you and the camera comes in rather than looking through it.
+           Skipped for the arrival swoop, which flies in from 150 m over the
+           rooftops on purpose. */
+        if (arrivalStart === 0) {
+          const hy = pos.y + 1.5;
+          const t = collision.segmentFraction(
+            pos.x, hy, pos.z,
+            camera.position.x, camera.position.y, camera.position.z,
+          );
+          if (t < 1) {
+            camera.position.set(
+              pos.x + (camera.position.x - pos.x) * t,
+              hy + (camera.position.y - hy) * t,
+              pos.z + (camera.position.z - pos.z) * t,
+            );
+            // Pressed right up behind your own head: see past it, not into it.
+            if (camera.position.distanceTo(camHead.set(pos.x, hy, pos.z)) < 0.8) modelHolder.visible = false;
+          }
+        }
         camera.lookAt(pos.x, pos.y + 1.5, pos.z);
         // Binoculars (and dev shots): the landmarks take the camera.
         {

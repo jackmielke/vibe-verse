@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-indoor-camera-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🎥",
+    title: "No more peeking through walls",
+    body: "Inside the Vibe Cinema, the warehouse, the police station, the arcade and every other building in Vibe City, the camera now stops at the walls and ceilings instead of sliding through them and showing the street outside. It comes in close when a wall is behind you and eases back out when there is room.",
+    tag: "fix",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "city-benches-2026-12-01",
     date: "2026-12-01",
     emoji: "🪑",
