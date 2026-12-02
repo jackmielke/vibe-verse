@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "placida-village",
+    date: "2026-12-02",
+    emoji: "🔔",
+    title: "Placida, the island village",
+    body: "A pastel seaside village has appeared off Vibe City's north shore. Take the candy striped boat from the dock at the top of the city, wander the piazza, listen to the loudspeakers, and ring the bell to see who is watching. Some say there is a room nobody mentions.",
+    tag: "new",
+    route: "/city?spawn=placida",
+    world: "Vibe City",
+  },
+  {
     id: "city-benches-2026-12-01",
     date: "2026-12-01",
     emoji: "🪑",
