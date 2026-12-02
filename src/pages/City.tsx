@@ -260,7 +260,7 @@ import { createWetStreets } from "@/city/wet";
 import { createBirds } from "@/city/birds";
 import { buildBay } from "@/city/bay";
 import { createFolk, type Folk } from "@/city/folk";
-import type { FolkDef } from "@/city/folk/cast";
+import { FOLK, type FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
 import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
@@ -5602,6 +5602,12 @@ export default function City() {
         near: () => folk.near()?.id ?? null,
         say: (id: string, t: string) => folk.say(id, t),
         pigeons: () => birds.airborne(),
+        defs: () => FOLK.map((d) => ({ id: d.id, y: d.y, routine: d.routine })),
+        // Where a person would stand at (x, z), and whether a wall is there.
+        probe: (x: number, z: number, y = 0.15) => ({
+          ground: Math.max(beachHeightAt(x, z) ?? 0, supportHeightAt(x, z, y + 0.5)),
+          blocked: blockedAt(x, z, y + 1),
+        }),
       };
       (window as unknown as Record<string, unknown>).__cityBay = () => ({
         bridge: bay.spots.bridge.toArray(),

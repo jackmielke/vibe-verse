@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-lookalikes",
+    date: "2026-12-02",
+    emoji: "🕵️",
+    title: "Thirty two lookalikes are hiding in Vibe City",
+    body: "Somebody who looks a lot like a famous movie villain is lifeguarding the west beach, a wizard guards the bridge, and a pirate is waiting for a ship on the marina pier. Find all thirty two and press T to chat; the chat keeps count. Two dozen new locals walk the downtown blocks too, and every one of them talks back.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-sea-life-2026-12-02",
     date: "2026-12-02",
     emoji: "🐋",

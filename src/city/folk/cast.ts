@@ -45,7 +45,11 @@ export interface FolkDef {
   voice?: { agentId: string };
   /** Body scale; 1 is roster size. */
   scale?: number;
+  /** A hidden parody character (counts toward the collection) or a street local. */
+  kind?: "lookalike" | "local";
 }
+
+import { LOCAL_FOLK, LOOKALIKE_FOLK } from "./more";
 
 const S = 0.15; // sidewalk and plaza top
 
@@ -57,7 +61,7 @@ const loop = (cx: number, cz: number, inset = 12.8): FolkStep[] => [
   { to: [cx - inset, cz + inset] },
 ];
 
-export const FOLK: FolkDef[] = [
+const CORE: FolkDef[] = [
   {
     id: "rosa",
     name: "Rosa",
@@ -314,3 +318,6 @@ export const FOLK: FolkDef[] = [
     ],
   },
 ];
+
+/** Everybody you can talk to: the core cast, the hidden lookalikes and the locals. */
+export const FOLK: FolkDef[] = [...CORE, ...LOOKALIKE_FOLK, ...LOCAL_FOLK];
