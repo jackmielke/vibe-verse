@@ -685,18 +685,78 @@ export function createMultiplayer(opts: {
   }
 
   let channel: RealtimeChannel | null = null;
-  try {
-    if (!localMode) {
-    channel = supabase.channel(room, {
+  /* Presence is budgeted, and the budget is tiny. Supabase allows a client
+     FIVE presence updates (track or untrack) per 30 seconds, and on the sixth
+     it does not drop the update, it CLOSES THE CHANNEL: presence, broadcasts,
+     chat, everything, until the client reconnects. Entering the city used to
+     spend four or five of them in the first second (join, signed-in user id,
+     the saved name from the database, the character, the name again), so a
+     signed-in player who then changed character or the sky was cut off. They
+     went on walking around a city that looked online, invisible to everyone
+     and seeing no one, while the people next to them saw an empty street.
+     (Dec 2 2026: Jack and another player stood in the same spot like that.)
+
+     So every presence write goes through here: coalesced, at most one per
+     seven seconds, and skipped when nothing in it changed. Positions, the
+     character and the name also ride every `pos` broadcast, so a newcomer is
+     drawn correctly long before presence catches up. */
+  const PRESENCE_GAP_MS = 7000;
+  let lastTrackAt = -Infinity;
+  let trackTimer: ReturnType<typeof setTimeout> | null = null;
+  let trackedKey = "";
+  const presenceMeta = () => ({
+    name: myName,
+    char: lastSent?.char ?? ownState?.char ?? "",
+    day: myDay ?? undefined,
+    userId: myUserId,
+  });
+  const pushPresence = () => {
+    if (disposed || !channel || !online) return;
+    const meta = presenceMeta();
+    const key = JSON.stringify(meta);
+    if (key === trackedKey) return;
+    const wait = lastTrackAt + PRESENCE_GAP_MS - Date.now(); // the server's window is wall-clock
+    if (wait > 0) {
+      if (!trackTimer) trackTimer = setTimeout(() => { trackTimer = null; pushPresence(); }, wait);
+      return;
+    }
+    lastTrackAt = Date.now();
+    trackedKey = key;
+    void channel.track(meta).catch(() => { trackedKey = ""; });
+  };
+  /** Keys in the last presence sync: a ghost outside it is only kept while
+   *  its positions are still arriving. */
+  let presentKeys = new Set<string>();
+  /* A closed channel used to stay closed: `online` went false and nothing
+     ever rejoined, so one dropped socket (a phone waking up, a wifi blip, the
+     presence limit above) made a player a ghost for the rest of the visit. */
+  let rejoinTimer: ReturnType<typeof setTimeout> | null = null;
+  let rejoinDelay = 2000;
+  const scheduleRejoin = () => {
+    if (disposed || rejoinTimer || localMode) return;
+    rejoinTimer = setTimeout(() => {
+      rejoinTimer = null;
+      if (disposed) return;
+      const old = channel;
+      channel = null; // so the old channel's CLOSED callback is ignored
+      if (old) void supabase.removeChannel(old);
+      join();
+    }, rejoinDelay);
+    rejoinDelay = Math.min(rejoinDelay * 2, 30000);
+  };
+  const join = () => {
+    const ch = supabase.channel(room, {
       config: {
         presence: { key: sessionId },
         broadcast: { self: false, ack: false },
       },
     });
-    channel
+    channel = ch;
+    ch
       .on("presence", { event: "sync" }, () => {
-        const state = channel!.presenceState<{ name: string; char: string; day?: boolean; userId?: string | null }>();
+        const state = ch.presenceState<{ name: string; char: string; day?: boolean; userId?: string | null }>();
         const keys = new Set(Object.keys(state));
+        presentKeys = keys;
         for (const key of [...peerMeta.keys()]) if (!keys.has(key)) peerMeta.delete(key);
         // Spawn newcomers, drop leavers.
         for (const key of keys) {
@@ -716,8 +776,10 @@ export function createMultiplayer(opts: {
             if (g && meta.userId && g.userId !== meta.userId) g.userId = meta.userId;
           }
         }
-        for (const key of [...ghosts.keys()]) {
-          if (!keys.has(key)) removeGhost(key);
+        for (const [key, g] of [...ghosts]) {
+          // Positions still arriving means they are here, whatever presence
+          // says: their presence may simply not have caught up yet.
+          if (!keys.has(key) && performance.now() - g.heardAt > 4000) removeGhost(key);
         }
         // On first sync, adopt any peer's day/night so latecomers see the
         // same world the existing crew is in.
@@ -779,14 +841,21 @@ export function createMultiplayer(opts: {
         if (!p || p.id === sessionId) return;
         onRebel?.(p);
       })
-      .subscribe(async (status) => {
+      .subscribe((status) => {
+        if (ch !== channel) return; // a channel we already replaced
         online = status === "SUBSCRIBED";
         if (online) {
-          await channel!.track({ name: myName, char: lastSent?.char ?? "", day: myDay ?? undefined, userId: myUserId });
+          rejoinDelay = 2000;
+          trackedKey = ""; // a fresh channel knows nothing about us yet
+          pushPresence();
+        } else if (status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          scheduleRejoin();
         }
-        onPeers(Object.keys(channel!.presenceState()).length, online);
+        onPeers(Object.keys(ch.presenceState()).length, online);
       });
-    }
+  };
+  try {
+    if (!localMode) join();
   } catch {
     online = false;
     onPeers(0, false);
@@ -841,8 +910,9 @@ export function createMultiplayer(opts: {
           now - lastSend > 1500; // heartbeat
         if (moved) {
           lastSend = now;
-          if (channel && lastSent?.char !== me.char) void channel.track({ name:myName,char:me.char,day:myDay ?? undefined,userId:myUserId });
+          const charChanged = lastSent?.char !== me.char;
           lastSent = { ...me };
+          if (charChanged) pushPresence();
           const packet = { type: "broadcast" as const, event: "pos", payload: { id: sessionId, name: myName, userId: myUserId, ...me, skyEvent } };
           if (local) local.postMessage(packet);
           else if (channel) void channel.send(packet);
@@ -862,6 +932,7 @@ export function createMultiplayer(opts: {
       // Interpolate ghosts toward their latest reported state.
       for (const [id, g] of ghosts) {
         if (local && now - g.heardAt > 60000) { removeGhost(id); continue; }
+        if (!local && !presentKeys.has(id) && now - g.heardAt > 8000) { removeGhost(id); continue; }
         const p = g.group.position;
         const k = 1 - Math.pow(0.002, dt);
         const wasAt = p.x;
@@ -1011,13 +1082,12 @@ export function createMultiplayer(opts: {
     },
     setName(name) {
       myName = remoteName(name,myName);
-      const character = lastSent?.char ?? ownState?.char ?? "";
-      lastSend = 0; lastSent = null;
-      if (online && channel) void channel.track({ name:myName, char:character, day: myDay ?? undefined, userId: myUserId });
+      lastSend = 0; lastSent = null; // the next frame broadcasts the new name
+      pushPresence();
     },
     setUserId(userId) {
       myUserId = userId;
-      if (online && channel) void channel.track({ name: myName, char: lastSent?.char ?? "", day: myDay ?? undefined, userId });
+      pushPresence();
     },
     getNearestPlayer(x, _y, z, radius) {
       let best: NearbyPerson | null = null;
@@ -1072,7 +1142,7 @@ export function createMultiplayer(opts: {
           event: "time-mode",
           payload: { id: sessionId, day: myDay },
         });
-        void channel.track({ name: myName, char: lastSent?.char ?? "", day: myDay });
+        pushPresence();
       }
     },
     sendEmote(emote) {
@@ -1150,7 +1220,11 @@ export function createMultiplayer(opts: {
       unsubSafety();
       for (const key of [...ghosts.keys()]) removeGhost(key);
       if(local) { local.postMessage({event:"leave",id:sessionId}); local.close(); }
-      if (channel) void supabase.removeChannel(channel);
+      if (trackTimer) clearTimeout(trackTimer);
+      if (rejoinTimer) clearTimeout(rejoinTimer);
+      const ch = channel;
+      channel = null;
+      if (ch) void supabase.removeChannel(ch);
     },
   };
 }

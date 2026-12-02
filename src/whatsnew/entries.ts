@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-shared-world-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🤝",
+    title: "Everybody in one Vibe City",
+    body: "Players in Vibe City could end up in the same spot without seeing each other, and one could be in a snowstorm while the other had sunshine. Fixed. You stay visible to everyone, a dropped connection rejoins by itself, and the holiday, the parade and God mode weather are now the same for everybody. Summoned weather wears off after twenty minutes.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-dogfight-2026-12-02",
     date: "2026-12-02",
     emoji: "⚔️",

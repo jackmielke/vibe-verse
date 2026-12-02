@@ -80,7 +80,8 @@ import { QuestHud } from "@/city/quests/QuestHud";
 import { createStory, type Story } from "@/city/story";
 import { StoryHud } from "@/city/story/StoryHud";
 import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
-import { HOLIDAYS, HOLIDAY_ORDER, loadHoliday, loadParade, saveHoliday, saveParade, type Holiday } from "@/city/holiday";
+import { HOLIDAYS, HOLIDAY_ORDER, holidayPinned, loadHoliday, loadParade, parseSharedHoliday, type Holiday } from "@/city/holiday";
+import { sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/sharedWeather";
 import { buildChristmas } from "@/city/christmas";
 import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
 import { CAM_MODES, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
@@ -1266,6 +1267,21 @@ export default function City() {
   const thanksRef = useRef(holiday === "thanksgiving");
   const holidayRef = useRef<{ holiday: Holiday; parade: boolean }>({ holiday, parade });
   const setHolidayRef = useRef<((h: Holiday, parade: boolean) => void) | null>(null);
+  /** Weather the world agreed on before the scene could show it. */
+  const pendingWeatherRef = useRef<WeatherKind | null>(null);
+  /* God mode is everybody's: the holiday, the parade and the weather are rows
+     in world_settings that every visitor reads and follows (see the effect
+     beside the sky's). Writing one is how a change reaches the others. */
+  const shareHoliday = useCallback((h: Holiday, p: boolean) => {
+    void supabase
+      .from("world_settings")
+      .upsert({ key: "holiday", value: { holiday: h, parade: p }, updated_at: new Date().toISOString() });
+  }, []);
+  const shareWeather = useCallback((kind: WeatherKind) => {
+    void supabase
+      .from("world_settings")
+      .upsert({ key: "weather", value: sharedWeatherRow(kind), updated_at: new Date().toISOString() });
+  }, []);
   const loadPilotRef = useRef<((name: string) => void) | null>(null);
   // Avatar portal holo preview — when the player is near the avatar
   // portal we mount a holographic clone of the previewed character
@@ -4454,6 +4470,11 @@ export default function City() {
     scene.add(weather.group);
     weatherRef.current = weather;
     weather.onFlash(() => soundsRef.current?.thunder?.());
+    if (pendingWeatherRef.current) {
+      weather.set(pendingWeatherRef.current);
+      setWeatherKind(pendingWeatherRef.current);
+      pendingWeatherRef.current = null;
+    }
     setWeatherRef.current = (next) => {
       weather.set(next);
       setWeatherKind(next);
@@ -6638,7 +6659,10 @@ export default function City() {
         dayModeRef.current = day;
         applyMode(day);
       },
-      setWeather: (kind) => setWeatherRef.current?.(kind),
+      setWeather: (kind) => {
+        setWeatherRef.current?.(kind);
+        shareWeather(kind);
+      },
       airshow: () => angelJets.dev.airshow(),
       places: () => ["Vibe Island (the lobby, where you arrived)", ...listPOIs("landmark").map((p) => p.name)],
       goTo: (place) => {
@@ -11548,6 +11572,62 @@ export default function City() {
     };
   }, []);
 
+  // The holiday, the parade and God mode's weather are the same for everybody
+  // in the city, for the same reason the sky is. They used to be per device,
+  // and two players met in one spot, one in a blizzard and one in plain
+  // daylight (Dec 2 2026). URL pins (`?holiday=`, `?parade`) still win.
+  useEffect(() => {
+    let cancelled = false;
+    let expiry: ReturnType<typeof setTimeout> | null = null;
+    const pinned = holidayPinned();
+    const applyHolidayRow = (value: unknown) => {
+      if (cancelled || pinned) return;
+      const shared = parseSharedHoliday(value);
+      const h = loadHoliday(window.location.search, new Date(), shared);
+      const p = loadParade(window.location.search, shared);
+      setHoliday(h);
+      setParade(p);
+      if (setHolidayRef.current) setHolidayRef.current(h, p);
+      else holidayRef.current = { holiday: h, parade: p };
+    };
+    const applyWeatherRow = (value: unknown) => {
+      if (cancelled) return;
+      const kind = weatherFromRow(value);
+      if (setWeatherRef.current) setWeatherRef.current(kind);
+      else pendingWeatherRef.current = kind;
+      if (expiry) clearTimeout(expiry);
+      expiry = null;
+      const left = weatherExpiresIn(value);
+      // Summoned weather wears off for everybody at the same moment.
+      if (left !== null) expiry = setTimeout(() => applyWeatherRow(null), Math.min(left + 500, 2 ** 31 - 1));
+    };
+    void supabase
+      .from("world_settings")
+      .select("key, value")
+      .in("key", ["holiday", "weather"])
+      .then(({ data }) => {
+        for (const row of data ?? []) {
+          if (row.key === "holiday") applyHolidayRow(row.value);
+          if (row.key === "weather") applyWeatherRow(row.value);
+        }
+      });
+    const onRow = (payload: { new: unknown; old: unknown }) => {
+      const row = (payload.new ?? payload.old) as { key?: string; value?: unknown } | null;
+      if (row?.key === "holiday") applyHolidayRow(row.value);
+      if (row?.key === "weather") applyWeatherRow(row.value);
+    };
+    const channel = supabase
+      .channel("world-settings-shared")
+      .on("postgres_changes", { event: "*", schema: "public", table: "world_settings", filter: "key=eq.holiday" }, onRow)
+      .on("postgres_changes", { event: "*", schema: "public", table: "world_settings", filter: "key=eq.weather" }, onRow)
+      .subscribe();
+    return () => {
+      cancelled = true;
+      if (expiry) clearTimeout(expiry);
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // Runs on mount and whenever the query changes (e.g. the Island chip
   // is clicked while already in the city).
   useEffect(() => {
@@ -12247,6 +12327,7 @@ export default function City() {
                       key={w.kind}
                       onClick={(e) => {
                         setWeatherRef.current?.(w.kind);
+                        shareWeather(w.kind);
                         setGodPanelOpen(false);
                         e.currentTarget.blur();
                       }}
@@ -12271,8 +12352,8 @@ export default function City() {
                       key={h}
                       onClick={(e) => {
                         setHoliday(h);
-                        saveHoliday(h);
                         setHolidayRef.current?.(h, parade);
+                        shareHoliday(h, parade);
                         e.currentTarget.blur();
                       }}
                       data-testid={`holiday-${h}`}
@@ -12288,8 +12369,8 @@ export default function City() {
                     onClick={(e) => {
                       const next = !parade;
                       setParade(next);
-                      saveParade(next);
                       setHolidayRef.current?.(holiday, next);
+                      shareHoliday(holiday, next);
                       if (next && holiday !== "off") {
                         setGodPanelOpen(false);
                         toast("🎈 The Vibe Day Parade is on", {
