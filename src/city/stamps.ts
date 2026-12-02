@@ -16,6 +16,8 @@ export const STAMPS = [
   { id: "sled", name: "Sled Run", emoji: "🛷", hint: "Ride the ice chute on Penguin Point" },
   { id: "rock", name: "The Rock", emoji: "🔦", hint: "The old prison, alone out in the bay" },
   { id: "ferry", name: "Vibe Ferry", emoji: "⛴️", hint: "Catch the boat at the city pier" },
+  { id: "metro", name: "Vibe Metro", emoji: "🚇", hint: "The glass kiosk on the plaza goes down" },
+  { id: "hollow", name: "The Hollow", emoji: "🦇", hint: "Somewhere under The Rock, past a train nobody runs" },
   { id: "island", name: "Vibe Island", emoji: "🏝️", hint: "The floating island east of the city" },
   { id: "links", name: "Vibe Links", emoji: "⛳", hint: "Mini golf off the island's east rim" },
   { id: "cape", name: "Cape Vibe", emoji: "🚀", hint: "The rocket pad south of the island" },
