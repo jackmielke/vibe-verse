@@ -38,6 +38,26 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "the-deep-blue",
+    date: "2026-12-02",
+    emoji: "🔱",
+    title: "Atlantis, a submarine, and a town under the sea",
+    body: "Off the aircraft carrier's starboard side, Atlantis glows at the bottom of a crater: canals of light, a golden temple, two stone giants at the gate, and the Heart of Atlantis waiting in a hall full of air. Take the Vibe Nautilus from the Sub Pen beside the carrier, or swim west to Barnacle Bottom and walk around inside the Bubble Dome.",
+    tag: "new",
+    route: "/city?spawn=atlantis",
+    world: "Vibe City",
+  },
+  {
+    id: "underwater-whiteout-fix",
+    date: "2026-12-02",
+    emoji: "🌊",
+    title: "Swimming underwater no longer goes white",
+    body: "In Christmas mode, snow and storms, diving used to show a pale white band, snowflakes falling on the seabed and a white floor. Under the sea now looks like the sea in every weather.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "no-more-ringing",
     date: "2026-12-02",
     emoji: "🔇",

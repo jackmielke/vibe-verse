@@ -140,6 +140,11 @@ export function createSnowCover(): SnowCover {
           // Coverage pushes the threshold past the noise. At 0 nothing clears
           // it; by 1 everything does, and the middle is patches.
           snowAmt = smoothstep(0.0, 0.55, uSnowCover * 1.5 - 0.5 + snowN * 0.55) * snowUp;
+          // Nothing settles under the sea. The beach and the seabed are one
+          // mesh, so without this a Christmas dive landed on a white floor
+          // twelve metres down; snow stops at the waterline like the sand's
+          // wet line does.
+          snowAmt *= smoothstep(-0.9, 0.1, vSnowWorld.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98), snowAmt);
           }`,
         )

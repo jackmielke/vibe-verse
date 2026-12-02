@@ -113,6 +113,9 @@ import { StampBook } from "@/components/city/StampBook";
 import type { FerryInfo } from "@/city/bay/ferry";
 import { createUnderwater } from "@/city/underwater";
 import { createSeaLife, SIGHTING } from "@/city/sealife";
+import { createAbyss, cutSeabed, type Abyss, type AbyssUi } from "@/city/abyss";
+import { AbyssHud } from "@/city/abyss/AbyssHud";
+import { ATLANTIS, SUB_PEN, domeArrival } from "@/city/abyss/layout";
 import { createCarSink } from "@/city/carSink";
 import { createCrashFx } from "@/city/crashFx";
 import { mountMonolith } from "@/monolith/monolith";
@@ -488,6 +491,11 @@ const DIRECT_SPAWNS = new Set([
   "vibestar",
   "underworld",
   "mines",
+  "atlantis",
+  "sub",
+  "dome",
+  "barnacle",
+  "hall",
 ]);
 
 /** The spawn target in a query string, if it is one we land directly at. */
@@ -1193,6 +1201,13 @@ export default function City() {
   const benchCanSitRef = useRef(false);
   // The Vibe Ashram (src/city/ashram): the class, the cushions, the bowl, the candles.
   const [ashramUi, setAshramUi] = useState<AshramUi | null>(null);
+  // The Deep Blue (src/city/abyss): Atlantis, Barnacle Bottom, the Vibe Nautilus.
+  const abyssUiRef = useRef<(() => AbyssUi) | null>(null);
+  const abyssRef = useRef<Abyss | null>(null);
+  const abyssActRef = useRef<(() => boolean) | null>(null);
+  const abyssSpawnRef = useRef<((where: "atlantis" | "sub" | "dome" | "town" | "hall") => void) | null>(null);
+  /** The phone's Rise / Dive buttons at the helm: +1, -1 or 0. */
+  const abyssTouchRiseRef = useRef(0);
   const ashramActRef = useRef<(() => void) | null>(null);
   const ashramCanActRef = useRef(false);
   // The Vibe Metro (src/city/metro): kiosks, trains, the Ghost Line and The Hollow.
@@ -3557,6 +3572,16 @@ export default function City() {
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
       reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
+      {
+        // The Deep Blue (src/city/abyss): positions are pure, so they can be
+        // registered before the meshes exist.
+        const gate = ATLANTIS.gate;
+        reg("atlantis", "Atlantis (the drowned city by the carrier)", "The Deep Blue", new THREE.Vector3(ATLANTIS.x + Math.sin(gate) * (ATLANTIS.rim - 6), -22, ATLANTIS.z + Math.cos(gate) * (ATLANTIS.rim - 6)), ["atlantis", "lost city", "drowned city", "sunken city", "underwater city", "city under the sea", "under the sea", "underwater", "the deep", "deep blue", "heart of atlantis", "poseidon", "mermaid", "mermaids", "temple"]);
+        reg("sub-pen", "Sub Pen (the Vibe Nautilus submarine)", "The Deep Blue", new THREE.Vector3(SUB_PEN.x, 0.8, SUB_PEN.z), ["sub", "submarine", "the submarine", "nautilus", "vibe nautilus", "sub pen", "yellow submarine", "u-boat", "dive", "diving"]);
+        const town = domeArrival("bubble");
+        reg("barnacle-bottom", "Barnacle Bottom (cartoon town under the sea)", "The Deep Blue", new THREE.Vector3(town.x, -8, town.z - 40), ["barnacle bottom", "bikini bottom", "undersea town", "town under the sea", "clam shack", "kelp burger", "krabby patty", "pineapple", "mango house", "jellyfish", "jelly meadow"]);
+        reg("bubble-dome", "The Bubble Dome (air inside, walk around)", "The Deep Blue", new THREE.Vector3(town.x, town.y, town.z), ["bubble dome", "air dome", "dome", "sandy's dome", "tree dome", "treedome", "glass dome"]);
+      }
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
@@ -4447,6 +4472,7 @@ export default function City() {
       restore: () => applyMode(dayModeRef.current),
     });
     scene.add(underwater.group);
+    let skyHiddenForWater = false;
     // Caustics go on the seabed — the same mesh as the beach, so the moving
     // web runs right up the sand and stops at the waterline on its own.
     underwater.patch(ocean.bedMaterial);
@@ -4490,6 +4516,17 @@ export default function City() {
     seaLife.setQuality(glitchGuard.tier.key);
     const offSeaGuard = glitchGuard.onChange((tier) => seaLife.setQuality(tier.key));
     (window as unknown as Record<string, unknown>).__citySea = seaLife.debug;
+
+    // ---- The Deep Blue: Atlantis in its crater off the carrier, Barnacle
+    // Bottom on the shelf, and the Vibe Nautilus at the Sub Pen. See
+    // src/city/abyss. Hidden unless somebody is under the water near it.
+    const abyss = createAbyss({ lowDetail: smallScreen });
+    scene.add(abyss.group);
+    district.boxes.push(...abyss.boxes);
+    for (const m of abyss.materials) underwater.patch(m);
+    cutSeabed(ocean.bedMaterial);
+    abyssRef.current = abyss;
+    abyssUiRef.current = () => abyss.ui(player.position);
 
     // ---- GOD MODE: weather over the whole world ------------------------
     const weather = createWeather({
@@ -5126,6 +5163,11 @@ export default function City() {
         snowThrowRef.current?.();
         return;
       }
+      // At the Nautilus' helm, L is the headlamps.
+      if (e.code === "KeyL" && !e.repeat && abyssRef.current?.piloting()) {
+        abyssRef.current.toggleLights();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && atHideout) {
         badSummonRef.current?.();
         return;
@@ -5719,6 +5761,16 @@ export default function City() {
         boatAt: () => placida.ferry.group.children[0].position.toArray(),
         me: () => player.position.toArray(),
       };
+      (window as unknown as Record<string, unknown>).__cityAbyss = {
+        ui: () => abyss.ui(player.position),
+        act: () => abyssActRef.current?.(),
+        spawn: (where: "atlantis" | "sub" | "dome" | "town" | "hall") => abyssSpawnRef.current?.(where),
+        sub: () => ({ pos: abyss.sub.pos.toArray(), yaw: abyss.sub.yaw, speed: abyss.sub.speed, piloting: abyss.piloting() }),
+        placeSub: (x: number, y: number, z: number, yaw: number) => abyss.sub.place(x, y, z, yaw),
+        me: () => player.position.toArray(),
+        air: () => abyss.air(player.position)?.key ?? null,
+        swimming: () => swimming,
+      };
       (window as unknown as Record<string, unknown>).__cityAshram = {
         ui: () => ashram.ui(),
         act: () => ashramActRef.current?.(),
@@ -5898,6 +5950,7 @@ export default function City() {
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
         if (storyRef.current?.act()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
         else if (landmarksRef.current?.act()) e.preventDefault();
@@ -7631,6 +7684,34 @@ export default function City() {
       onGround = false;
       camYaw = ashram.spawnYaw;
     };
+    // The Deep Blue: /city?spawn=atlantis puts you at the Nautilus' helm
+    // over the crater; sub, dome, barnacle and hall land you on foot.
+    abyssSpawnRef.current = (where) => {
+      const a = abyss.arrival(where);
+      arrivalStart = 0;
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = a.y;
+      camYaw = a.yaw;
+      if (a.pilot) {
+        abyss.sub.place(a.x, a.y, a.z, a.yaw + Math.PI);
+        abyss.board();
+        abyss.sub.seat(player.position);
+      } else {
+        player.position.set(a.x, a.y, a.z);
+      }
+    };
+    abyssActRef.current = () => {
+      const was = abyss.piloting();
+      const did = abyss.act(player.position);
+      if (did && was) {
+        // Out of the hatch: whatever the seat was doing, the body starts still.
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = player.position.y;
+      }
+      return did;
+    };
     // The metro moves you between the street and the platforms behind a fade.
     const metroGo = (pos: THREE.Vector3, yaw: number) => {
       player.position.copy(pos);
@@ -7829,6 +7910,7 @@ export default function City() {
         mountPose: (x: number, y: number, z: number) => void;
         zeppelin: () => [number, number, number];
         player: () => [number, number, number];
+        weather: (kind: string) => void;
         setCam: (yaw: number, pitch?: number, dist?: number) => void;
         emblemFun: () => void;
         support: (x: number, y: number, z: number) => number;
@@ -7923,6 +8005,8 @@ export default function City() {
         };
       },
       player: () => [player.position.x, player.position.y, player.position.z],
+      /** God mode weather without the popover: clear, rain, storm, snow, fog... */
+      weather: (kind: string) => setWeatherRef.current?.(kind as WeatherKind),
       setCam: (yaw, pitch, dist) => {
         camYaw = yaw;
         if (pitch !== undefined) camPitch = pitch;
@@ -8433,7 +8517,7 @@ export default function City() {
       const jetInput = enteredRef.current && !piloting && !activeMountRef.current && (keys.has("Space") || touchJetRef.current);
       // The Gremlin Mines deaden the jetpack — you fight on foot down there.
       const undergroundNow = undergroundActiveRef.current;
-      const thrusting = jetpackEquipped && jetInput && !undergroundNow;
+      const thrusting = jetpackEquipped && jetInput && !undergroundNow && !abyss.piloting();
       // Parkour mode: no jetpack (or underground) means Space becomes a jump.
       const wantsJump = (!jetpackEquipped || undergroundNow) && jetInput;
 
@@ -8828,11 +8912,14 @@ export default function City() {
        * offshore. Every bound in this file that assumes nobody is ever that
        * deep has to ask.
        */
-      const inTrench = trench.inside(pos.x, pos.z);
+      const inTrench = trench.inside(pos.x, pos.z) || abyss.inside(pos.x, pos.z);
       const atSeaLevel =
         pos.y < Math.max(seaTop, 0) + 0.6 && (pos.y > -40 || inTrench);
+      // In an air pocket under the sea (the Bubble Dome, the Hall of Air) you
+      // walk; at the Nautilus' helm you are not in the water at all.
+      const inAirPocket = !!abyss.air(pos);
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard();
+        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard() && !abyss.piloting() && !inAirPocket;
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
@@ -9109,8 +9196,13 @@ export default function City() {
       if (swimming && support <= 0.0001) {
         // Inside the trench the floor is the trench's, which is a long way
         // past the −80 that was only ever there as a backstop.
-        const tf = trench.floorAt(pos.x, pos.z);
+        const tf = trench.floorAt(pos.x, pos.z) ?? abyss.floorAt(pos.x, pos.z, prevY + 0.1);
         support = tf !== null ? tf : Math.max(seaBed, -80);
+      }
+      // Standing in air on the sea floor: the dome's floor, not the street
+      // plate a long way overhead that would otherwise win.
+      else if (!swimming && inAirPocket) {
+        support = abyss.air(pos)!.floor;
       }
       // Wading. In water too shallow to swim in, stand on the SEABED rather
       // than on the sea: the plate at y=0 is there so nobody can fall out of
@@ -9630,6 +9722,81 @@ export default function City() {
           peakY = lock.y;
         }
         {
+          // The Deep Blue: the Nautilus' helm, arrivals, the Heart of Atlantis.
+          const helm = abyss.piloting();
+          const alock = abyss.update(dt, now * 0.001, {
+            player: player.position,
+            eye: camera.position,
+            under: underwater.submerged(),
+            swimming,
+            input: {
+              throttle: helm
+                ? (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) -
+                  (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) +
+                  (tmLen > 0.12 ? -tmL.y : 0)
+                : 0,
+              steer: helm
+                ? (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+                  (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) +
+                  (tmLen > 0.12 ? tmL.x : 0)
+                : 0,
+              rise: helm
+                ? THREE.MathUtils.clamp(
+                    (keys.has("Space") ? 1 : 0) -
+                      (keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyC") ? 1 : 0) +
+                      abyssTouchRiseRef.current,
+                    -1,
+                    1,
+                  )
+                : 0,
+              turbo: helm && keys.has("KeyR"),
+            },
+          });
+          if (alock && !lock) {
+            player.position.copy(alock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            wallJumpUsed = false;
+            peakY = alock.y;
+          }
+          for (const ev of abyss.events()) {
+            if (ev.type === "board") {
+              soundsRef.current?.chime?.(3);
+              toast("🚢 Vibe Nautilus", {
+                description: isTouch
+                  ? "Stick to steer, Rise and Dive buttons to change depth. Follow the beacon to Atlantis."
+                  : "W/S throttle, A/D steer, Space rise, Shift or C dive, R turbo, L lamps, E to climb out.",
+              });
+            } else if (ev.type === "recall") {
+              soundsRef.current?.chime?.(2);
+              toast("📣 The Nautilus is back at the Sub Pen");
+            } else if (ev.type === "arrive" || ev.type === "heart") {
+              const reward = ev.reward;
+              if (reward > 0) {
+                vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + reward;
+                setVibeBalanceTick((n) => n + 1);
+                persistVibeBalanceRef.current?.();
+              }
+              const plus = reward > 0 ? ` +${reward} ✦` : "";
+              if (ev.type === "heart") {
+                soundsRef.current?.fanfare?.();
+                toast.success(`💎 The Heart of Atlantis!${plus}`, { description: "It hums in your hands. Atlantis remembers who found it." });
+              } else if (ev.place === "atlantis") {
+                if (ev.first) soundsRef.current?.fanfare?.();
+                toast(`🔱 ATLANTIS${plus}`, { description: ev.first ? "You found the drowned city. The Heart of Atlantis waits in the Hall of Air under the golden dome." : "City of the Tide." });
+              } else if (ev.place === "town") {
+                toast(`🍔 Barnacle Bottom${plus}`, { description: "Pop. 14 fish and a crab. The Bubble Dome has air inside: swim in and walk around." });
+              } else if (ev.place === "dome") {
+                soundsRef.current?.chime?.(3);
+                toast(`🫧 The Bubble Dome${plus}`, { description: "Air! You can walk in here. Swim back out through the glass." });
+              } else if (ev.place === "hall") {
+                soundsRef.current?.chime?.(4);
+                toast(`🏛 The Hall of Air${plus}`, { description: "Dry marble under the golden dome." });
+              }
+            }
+          }
+        }
+        {
           // Vibe Links: on the green the golf owns where you stand.
           const glock = golf.update(dt, now, {
             player: player.position,
@@ -9800,7 +9967,7 @@ export default function City() {
           }
         }
         // At the helm the camera swings in behind the bow, like a kart's.
-        const fy = landmarks.followYaw();
+        const fy = landmarks.followYaw() ?? abyss.followYaw();
         if (fy !== null) {
           let dyaw = fy - camYaw;
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
@@ -9937,8 +10104,13 @@ export default function City() {
         {
           // Under a roof the flakes and the rain stay outside.
           const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position);
-          weather.group.visible = !indoors;
-          christmas.setIndoors(indoors);
+          /* Under the sea the snow and the rain stay up top too. They ride a
+             box round the player, so a diver in Christmas mode swam through a
+             blizzard of white points thirty metres down (Jack, Dec 2). One
+             frame late, from the previous frame's camera, which is invisible. */
+          const wet = underwater.submerged();
+          weather.group.visible = !indoors && !wet;
+          christmas.setIndoors(indoors || wet);
         }
         {
           const wk = weather.get();
@@ -9991,8 +10163,8 @@ export default function City() {
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,
             heist: heistChase.isActive() ? heistChase.pos() : null,
-            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
-            throwing: enteredRef.current && !cinemaSeatedRef.current && (keys.has("KeyX") || touchThrowRef.current),
+            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && !abyss.piloting() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
+            throwing: enteredRef.current && !cinemaSeatedRef.current && !abyss.piloting() && (keys.has("KeyX") || touchThrowRef.current),
             grounded: onGround && knockdown <= 0 && !activeMountRef.current,
             riding: ridingBad,
             gunner: ridingBad !== null && gunner,
@@ -10561,7 +10733,7 @@ export default function City() {
          * and the realm is unreachable by the exact mechanism that exists to
          * stop the world losing you.
          */
-        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !metro.below(pos);
+        const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !abyss.inside(pos.x, pos.z) && !abyss.piloting() && !abyss.air(pos) && !metro.below(pos);
         if (onDisc || fellOutOfWorld) {
           transcendState.cooldown = 2.5;
           pos.set(0, 60, 0);
@@ -10969,7 +11141,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -10987,8 +11159,10 @@ export default function City() {
         // closing over the windscreen only works if the camera is allowed to
         // go with it. Clamped to the plate instead, it stops dead at the
         // surface and you watch your own car leave without you.
+        const eyeAir = abyss.air(pos);
         const eyeMayGoUnder =
           swimming ||
+          !!eyeAir ||
           (drivingKartRef.current >= 0 && kartStates[drivingKartRef.current].sink > 0);
         /**
          * The floor the camera may not go through — and it is not always the
@@ -11002,13 +11176,29 @@ export default function City() {
          * nothing in them. Every measurement passed — they were all about the
          * swimmer — and the screenshot was a flat empty rectangle.
          */
-        const eyeTrenchFloor = trench.floorAt(eye.x, eye.z);
+        const eyeTrenchFloor = trench.floorAt(eye.x, eye.z) ?? abyss.floorAt(eye.x, eye.z, eye.y);
         eye.y = Math.max(
           eye.y,
           eyeMayGoUnder && eyeSupport <= 0.0001
             ? (eyeTrenchFloor !== null ? eyeTrenchFloor : -waterDepthAt(eye.x, eye.z)) + 0.45
             : eyeSupport + 0.6,
         );
+        /* In an air pocket the camera stays inside the glass with you: out
+           past it, it would be looking at the dome from the water and the
+           room would be behind a wall of fog. */
+        if (eyeAir) {
+          eye.y = Math.max(eye.y, eyeAir.floor + 0.5);
+          const ex = eye.x - eyeAir.x;
+          const ez = eye.z - eyeAir.z;
+          const eh = Math.hypot(ex, ez);
+          const maxH = eyeAir.r - 1.4;
+          if (eh > maxH) {
+            eye.x = eyeAir.x + (ex / eh) * maxH;
+            eye.z = eyeAir.z + (ez / eh) * maxH;
+          }
+          const up = Math.sqrt(Math.max(0, eyeAir.r * eyeAir.r - Math.min(eh, maxH) ** 2)) - 1.2;
+          eye.y = Math.min(eye.y, eyeAir.floor + Math.max(1.2, up));
+        }
         // During the arrival cinematic the eased path IS the motion —
         // follow it exactly so slow devices don't trail the swoop.
         camera.position.lerp(eye, camSnap || arrivalStart > 0 ? 1 : 1 - Math.pow(0.0008, dt));
@@ -11059,7 +11249,7 @@ export default function City() {
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
-          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -11190,10 +11380,34 @@ export default function City() {
          */
         const overSea =
           waterDepthAt(camera.position.x, camera.position.z) > 0.05 &&
-          (camera.position.y > -40 || trench.inside(camera.position.x, camera.position.z)) &&
+          (camera.position.y > -40 || trench.inside(camera.position.x, camera.position.z) || abyss.inside(camera.position.x, camera.position.z)) &&
           !undergroundActiveRef.current;
         const camDepth = overSea ? seaAtEye - eyeY : -1;
+        {
+          // Atlantis lights its own crater: clearer water there, and bluer.
+          const atm = abyss.atmosphere(camera.position);
+          underwater.setClarity(atm.k, atm.far, atm.color);
+        }
         underwater.update(dt, now * 0.001, camDepth, camera.position);
+        {
+          /* The sky is drawn with fog off, so it ignored the thirty metres of
+             water: every gap between the seabed and the surface showed the
+             daytime horizon, a near-white band, and in snow or Christmas
+             weather the whole backdrop went pale. Under the surface there is
+             no sky, only the water's own colour behind everything. */
+          const under = underwater.submerged();
+          if (under !== skyHiddenForWater) {
+            skyHiddenForWater = under;
+            skyDome.visible = !under;
+            moon.visible = !under;
+            // The star-run hoops are drawn without fog too, so they hung in
+            // the murk like decals.
+            hoopMat.visible = !under;
+            citySky.group.visible = !under;
+            if (under) { stars.visible = false; clouds.visible = false; }
+            else applyMode(dayModeRef.current);
+          }
+        }
         seaLife.update(dt, { player: player.position, camera, camDepth, swimming });
         // The offshore seabed is only worth drawing to somebody who can see
         // it, which means somebody under the surface — from above, the sea is
@@ -11204,7 +11418,9 @@ export default function City() {
         // Muffle the world by how far under the LISTENER is — the camera, not
         // the swimmer, for the same reason the fog keys off it. Half a metre
         // of water is already audibly different, hence the short ramp.
-        soundsRef.current?.setSubmerged?.(THREE.MathUtils.clamp(camDepth / 0.9, 0, 1));
+        // In an air pocket the world is still underwater outside, but you are
+        // not: the muffling eases most of the way off.
+        soundsRef.current?.setSubmerged?.(THREE.MathUtils.clamp(camDepth / 0.9, 0, 1) * (abyss.air(player.position) ? 0.25 : 1));
         /**
          * Treasure, gated on the SWIMMER being under — not the camera.
          *
@@ -11470,6 +11686,11 @@ export default function City() {
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
+      abyss.dispose();
+      abyssRef.current = null;
+      abyssUiRef.current = null;
+      abyssActRef.current = null;
+      abyssSpawnRef.current = null;
       gallerySpawnRef.current = null;
       heistSpawnRef.current = null;
       gallery.dispose();
@@ -11700,6 +11921,8 @@ export default function City() {
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
+      else if (spawn === "atlantis" || spawn === "sub" || spawn === "dome" || spawn === "hall") abyssSpawnRef.current?.(spawn);
+      else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
@@ -13931,6 +14154,13 @@ export default function City() {
             </div>
           )}
           <LandmarkHud system={landmarksRef} compact={isTouch} />
+          <AbyssHud
+            ui={abyssUiRef}
+            onAct={() => abyssActRef.current?.()}
+            onLights={() => abyssRef.current?.toggleLights()}
+            rise={abyssTouchRiseRef}
+            compact={isTouch}
+          />
           <StoryHud system={storyRef} compact={isTouch} open={storyOpen} onOpenChange={setStoryOpen} />
           <QuestHud
             system={questsRef}
