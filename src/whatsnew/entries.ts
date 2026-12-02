@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-dragon-visits-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🐉",
+    title: "The dragon visits the carrier",
+    body: "Every twelve minutes the dragon leaves Vibe Island, flies high over Vibe City and lands on the deck of the carrier for five minutes. Walk up to it on the deck and press F (or tap Ride the dragon) to take off right there. Hop off while it is still visiting and you land back on the deck.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-dogfight-2026-12-02",
     date: "2026-12-02",
     emoji: "⚔️",
