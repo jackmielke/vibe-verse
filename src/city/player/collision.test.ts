@@ -141,3 +141,36 @@ describe("blocking and ceilings", () => {
     expect(w.supportAt(50, 0, 210).height).toBe(205); // and arrived here
   });
 });
+
+describe("segmentFraction (the chase camera's wall check)", () => {
+  // A room 10 x 10 with a wall on the east side (x 5..5.3) and a ceiling.
+  const wall: WorldBox = { minX: 5, maxX: 5.3, minZ: -5, maxZ: 5, base: 0, height: 6 };
+  const ceiling: WorldBox = { minX: -5, maxX: 5.3, minZ: -5, maxZ: 5, base: 6, height: 6.4 };
+  const w = new CollisionWorld([wall, ceiling], { radius: 0.4 });
+
+  it("stops a camera that would go through a wall, short of the wall", () => {
+    const t = w.segmentFraction(0, 1.5, 0, 10, 1.5, 0);
+    // Enters the padded wall at x = 4.75.
+    expect(t).toBeCloseTo(0.475, 3);
+  });
+
+  it("stops a camera that would rise through the ceiling", () => {
+    const t = w.segmentFraction(0, 1.5, 0, 0, 11.5, 0);
+    expect(t).toBeCloseTo((5.75 - 1.5) / 10, 3);
+  });
+
+  it("leaves a clear shot alone", () => {
+    expect(w.segmentFraction(0, 1.5, 0, -4, 3, 0)).toBe(1);
+  });
+
+  it("still stops at the wall when the player has their back to it", () => {
+    // Head 0.1 m from the wall: inside the padded shell, so the bare wall counts.
+    const t = w.segmentFraction(4.9, 1.5, 0, 9.9, 1.5, 0);
+    expect(t).toBeCloseTo(0.02, 3);
+  });
+
+  it("ignores a box the head is inside", () => {
+    const inside = new CollisionWorld([{ minX: -1, maxX: 1, minZ: -1, maxZ: 1, base: 0, height: 3 }], { radius: 0.4 });
+    expect(inside.segmentFraction(0, 1.5, 0, 5, 1.5, 0)).toBe(1);
+  });
+});

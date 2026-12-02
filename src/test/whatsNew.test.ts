@@ -44,8 +44,13 @@ describe("What's New", () => {
     expect(fromAuto("./auto/x.json", { title: "No date" })).toBeNull();
     expect(fromAuto("./auto/y.json", { date: "2026-12-01" })).toBeNull();
 
-    const merged = mergeEntries(ENTRIES, [ok!]);
-    expect(merged[0].id).toBe(ok!.id);
+    // Dated after the newest hand-written entry, whatever day that is, so a
+    // new entry at the top of entries.ts can never make this go red.
+    const newest = ENTRIES.reduce((d, e) => (e.date > d ? e.date : d), "");
+    const later = fromAuto("./auto/9999-12-31-0930-abcd1234.json", { date: "9999-12-31", title: "Later", body: "x" });
+    expect(later!.date > newest).toBe(true);
+    const merged = mergeEntries(ENTRIES, [later!]);
+    expect(merged[0].id).toBe(later!.id);
     expect(merged.length).toBe(ENTRIES.length + 1);
   });
 

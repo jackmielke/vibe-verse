@@ -7,9 +7,14 @@
  * (spheres), the ground and buildings (`blocked`) and the sea, so a fast bolt
  * cannot step over anything at a low frame rate.
  *
- * The drones are six red and white target orbs circling the bay around the
+ * The drones are red and white target orbs circling the bay around the
  * carrier at different heights. Their paths are a pure function of the
  * clock; one that is hit pops and comes back 20 s later.
+ *
+ * Vibe City passes `drones: 0` (Dec 2026): from the air they read as
+ * unexplained red circles hovering over the bay, and Jack asked for them
+ * gone. The code stays so a real target game can bring them back with a
+ * reason on screen.
  */
 import * as THREE from "three";
 
@@ -41,7 +46,8 @@ export function droneAt(i: number, t: number, out: THREE.Vector3): THREE.Vector3
 
 export const DRONES = 6;
 
-export function createLasers(parent: THREE.Group, world: LaserWorld) {
+export function createLasers(parent: THREE.Group, world: LaserWorld, opts: { drones?: number } = {}) {
+  const droneCount = opts.drones ?? DRONES;
   const trash: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(t: T) => (trash.push(t), t);
   const group = new THREE.Group();
@@ -93,7 +99,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
   const white = keep(new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.5 }));
   const eyeMat = keep(new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false }));
   const drones: Array<{ root: THREE.Group; ring: THREE.Mesh; eye: THREE.Mesh; downUntil: number; pos: THREE.Vector3 }> = [];
-  for (let i = 0; i < DRONES; i++) {
+  for (let i = 0; i < droneCount; i++) {
     const root = new THREE.Group();
     const orb = new THREE.Mesh(orbGeo, red);
     const ring = new THREE.Mesh(ringGeo, white);
