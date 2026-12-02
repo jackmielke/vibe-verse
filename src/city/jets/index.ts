@@ -22,8 +22,9 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
+import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
-import { JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
+import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
 import { createLasers } from "./lasers";
 import { createCartoonBoom, type BoomStyle } from "./cartoonBoom";
 import { createSmoke } from "./smoke";
@@ -247,7 +248,19 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
                     ? buildSpearheadGeometry(p ?? LIVERIES.crimson.p)
                     : kind === "trident"
                       ? buildTridentGeometry(p ?? LIVERIES.nightfall.p)
-                      : buildNomadGeometry(p ?? LIVERIES.desert.p),
+                      : kind === "honeybug"
+                        ? buildHoneybugGeometry()
+                        : kind === "manta"
+                          ? buildMantaGeometry(p ?? LIVERIES.nightfall.p)
+                          : kind === "dart"
+                            ? buildDartGeometry()
+                            : kind === "skydisc"
+                              ? buildSkydiscGeometry(p ?? JET_TYPES.skydisc.liveries![0].p)
+                              : kind === "origami"
+                                ? buildOrigamiGeometry()
+                                : kind === "comet"
+                                  ? buildCometGeometry()
+                                  : buildNomadGeometry(p ?? LIVERIES.desert.p),
       );
       geoCache.set(key, g);
     }
@@ -308,16 +321,18 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       f.userData.on = !!n;
       if (n) f.position.set(n[0], n[1], n[2]);
       f.material = flameMat(liv ? liv.p.glow : t.flame);
-      f.scale.setScalar(kind === "lancer" ? 1.7 : kind === "nomad" ? 1.6 : kind === "spearhead" ? 1.4 : t.space ? 1.1 : 1);
+      f.scale.setScalar(
+        kind === "comet" ? 2.2 : kind === "dart" ? 2.4 : kind === "lancer" ? 1.7 : kind === "nomad" ? 1.6 : kind === "spearhead" ? 1.4 : kind === "skydisc" ? 1.5 : t.space ? 1.1 : 1,
+      );
     });
     if (j.prop) j.prop.visible = !!t.propeller;
   };
 
-  // The flight line: six spots on the carrier's starboard side, four aft of
-  // the island and two forward of it, noses angled toward the take-off lane.
+  // The flight line: eight spots on the carrier's starboard side, four aft of
+  // the island and four forward of it, noses angled toward the take-off lane.
   // The carrier is the only place to pick one up.
   const deckLine = { x: CARRIER.playerLane, z: CARRIER.stern - 12, yaw: Math.PI };
-  const SPOT_Z = [760, 742, 724, 706, 622, 604];
+  const SPOT_Z = [760, 742, 724, 706, 622, 604, 586, 568];
   const slots = SPOT_Z.map((z) => ({ x: CARRIER.x + 17, z, yaw: Math.PI + 0.6, top: CARRIER.top, line: deckLine, home: carrier.landing }));
   const line: Spot[] = loadLine(slots.length, Math.random);
   const parkedJets = slots.map(() => makeJet(true));
@@ -396,6 +411,9 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   group.add(smoke.mesh);
   const lasers = createLasers(group, { floor: (x, z, y) => opts.floor(x, z, y), blocked: opts.blocked, wet: opts.wet });
   let gunCool = 0;
+  const fanQ = new THREE.Quaternion();
+  const aimQ = new THREE.Quaternion();
+  const fanAxis = new THREE.Vector3(0, 1, 0);
   let gunNext = 0;
   let dronesDown = 0;
   const booms = createCartoonBoom(group);
@@ -517,20 +535,22 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   };
 
   /** A blaster shot: a quick falling zing, a little lower for green bolts. */
-  const pew = (color: number) => {
+  const pew = (color: number, size = 1) => {
     if (!ac || ac.state !== "running" || opts.muted()) return;
     const t0 = ac.currentTime;
     const o = ac.createOscillator();
     const g = ac.createGain();
     o.type = "sawtooth";
-    const f = color === 0x4dff6a ? 1300 : 1700;
+    // Fat plasma bolts are lower and longer; rapid ones short and high.
+    const f = (color === 0x4dff6a ? 1300 : 1700) / Math.max(0.7, size);
+    const len = 0.16 * Math.sqrt(size);
     o.frequency.setValueAtTime(f + Math.random() * 200, t0);
-    o.frequency.exponentialRampToValueAtTime(180, t0 + 0.16);
-    g.gain.setValueAtTime(0.05, t0);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+    o.frequency.exponentialRampToValueAtTime(size > 1.5 ? 70 : 180, t0 + len);
+    g.gain.setValueAtTime(size < 1 ? 0.03 : 0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + len + 0.02);
     o.connect(g).connect(ac.destination);
     o.start(t0);
-    o.stop(t0 + 0.2);
+    o.stop(t0 + len + 0.04);
   };
 
   /** Cartoon boom noises: a thump, a splash, or a boing. */
@@ -876,10 +896,19 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       gunCool = Math.max(0, gunCool - dt);
       if (state && flyingSlot >= 0 && ctx.input.fire && gunCool <= 0) {
         const t = flyingType();
-        gunCool = 0.14;
+        const bl = BLASTERS[t.blaster ?? "twin"];
+        gunCool = bl.cool;
         const gun = t.guns[gunNext++ % t.guns.length];
-        lasers.fire(state.pos, state.q, state.speed, gun, t.bolt);
-        pew(t.bolt);
+        if (bl.fan) {
+          for (const a of [-bl.fan, 0, bl.fan]) {
+            fanQ.setFromAxisAngle(fanAxis, a);
+            aimQ.copy(state.q).multiply(fanQ);
+            lasers.fire(state.pos, aimQ, state.speed, gun, t.bolt, bl.size);
+          }
+        } else {
+          lasers.fire(state.pos, state.q, state.speed, gun, t.bolt, bl.size);
+        }
+        pew(t.bolt, bl.size);
       }
       for (const h of lasers.update(dt)) {
         if (h.type === "drone") {

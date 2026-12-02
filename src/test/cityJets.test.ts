@@ -180,7 +180,7 @@ describe("the carrier's flight line", () => {
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const seen = new Set<string>();
     for (let n = 0; n < 50; n++) {
-      const line = freshLine(6, rand);
+      const line = freshLine(8, rand);
       expect(line.some((s) => JET_TYPES[s.kind].space)).toBe(true);
       for (const s of line) if (JET_TYPES[s.kind].space) seen.add(`${s.kind}:${s.paint}`);
     }
@@ -195,15 +195,17 @@ describe("the carrier's flight line", () => {
       const k = rollKind(rand());
       n[k] = (n[k] ?? 0) + 1;
     }
-    expect(n.angel / 20000).toBeGreaterThan(0.28);
+    // Angels are one type among many on the deck now, not a third of it.
+    expect(n.angel / 20000).toBeGreaterThan(0.04);
+    expect(n.angel / 20000).toBeLessThan(0.14);
+    expect(n.honeybug / 20000).toBeGreaterThan(0.07);
     expect(n.starwing / 20000).toBeLessThan(0.1);
     expect(n.golden / 20000).toBeLessThan(0.04);
     expect(n.golden).toBeGreaterThan(0);
   });
 
-  it("starts a line with a Vibe Angel, never two Legendaries, and refills a lost spot only after the wait", () => {
-    const line = freshLine(6, () => 0.999);
-    expect(line[0].kind).toBe("angel");
+  it("starts a line with a star fighter second, never two Legendaries, and refills a lost spot only after the wait", () => {
+    const line = freshLine(8, () => 0.999);
     expect(JET_TYPES[line[1].kind].space).toBe(true);
     expect(line.filter((s) => s.kind === "golden").length).toBeLessThanOrEqual(1);
     line[2] = { kind: line[2].kind, readyAt: 1000 + RESPAWN_S * 1000 };

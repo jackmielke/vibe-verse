@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-odd-aircraft-2026-12-02",
+    date: "2026-12-02",
+    emoji: "🛸",
+    title: "Six new things to fly",
+    body: "The carrier in Vibe City now parks eight aircraft, and six of them are new: the buzzing Honeybug, the Manta flying wing, the Dart needle racer, the Skydisc flying saucer, a giant Origami paper plane and the Comet rocket. Blasters are different too: some pour out rapid bolts, some fire a spread of three, and the Skydisc, Comet and Nomad lob fat plasma bolts that are hard to miss with. The Vibe Angels are rarer on deck now.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-jet-crash-cam-2026-12-02",
     date: "2026-12-02",
     emoji: "💥",

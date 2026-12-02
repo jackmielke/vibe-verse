@@ -15,11 +15,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 export const BLUE = 0x1a3d9c;
 export const GOLD = 0xf3c13a;
-const DARK = 0x10131a;
-const GLASS = 0x0d1a33;
+export const DARK = 0x10131a;
+export const GLASS = 0x0d1a33;
 const STEEL = 0x50555e;
 
-function paint(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
+export function paint(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   const n = g.index ? g.toNonIndexed() : g;
   if (n !== g) g.dispose();
   for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal") n.deleteAttribute(k);
@@ -37,7 +37,7 @@ function paint(g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
 }
 
 /** A flat panel from a polygon in the body's XZ plane, `t` thick, at height `y`. */
-function panel(pts: Array<[number, number]>, t: number, y: number): THREE.BufferGeometry {
+export function panel(pts: Array<[number, number]>, t: number, y: number): THREE.BufferGeometry {
   const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
   // Shape (x, y) -> body (x, z); extrusion -> down.
@@ -46,10 +46,10 @@ function panel(pts: Array<[number, number]>, t: number, y: number): THREE.Buffer
   return g;
 }
 
-const mirror = (pts: Array<[number, number]>) => pts.map(([x, z]) => [-x, z] as [number, number]).reverse();
+export const mirror = (pts: Array<[number, number]>) => pts.map(([x, z]) => [-x, z] as [number, number]).reverse();
 
 /** A fin from a polygon in the body's YZ plane (pts are [z, y]), `t` thick. */
-function fin(pts: Array<[number, number]>, t: number): THREE.BufferGeometry {
+export function fin(pts: Array<[number, number]>, t: number): THREE.BufferGeometry {
   const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
   // Shape (x, y) -> body (z, y); extrusion along x.
@@ -182,7 +182,7 @@ export function buildJetGeometry(BLUE_ = BLUE, GOLD_ = GOLD): THREE.BufferGeomet
 }
 
 /** Merge painted parts into one geometry. */
-function done(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function done(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const merged = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
   parts.forEach((p) => p.dispose());
   merged.computeBoundingSphere();
@@ -190,7 +190,7 @@ function done(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** A tube along the body's Z, from z0 (tail) to z1 (nose). */
-function tube(r0: number, r1: number, z0: number, z1: number, seg = 14, y = 0): THREE.BufferGeometry {
+export function tube(r0: number, r1: number, z0: number, z1: number, seg = 14, y = 0): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(r1, r0, z1 - z0, seg, 1);
   g.rotateX(Math.PI / 2);
   g.translate(0, y, (z0 + z1) / 2);
