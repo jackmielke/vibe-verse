@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-loading-screen",
+    date: "2026-12-02",
+    emoji: "🌆",
+    title: "Vibe City loads in, instead of going black",
+    body: "Opening Vibe City now shows the city coming into focus while it loads, in whatever sky it is having right now: sunny, sunset, night, aurora, and snowed in if it is snowing. Come back within a few hours and it opens on the last view you saw. Your character also no longer vanishes for a second when you press Enter.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-lookalikes",
     date: "2026-12-02",
     emoji: "🕵️",

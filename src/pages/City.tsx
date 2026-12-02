@@ -213,6 +213,8 @@ import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticke
 import { applyStickers } from "@/components/city/stickerMesh";
 import CityEntryScreen, { generateFunName } from "@/components/city/CityEntryScreen";
 import CityFlyoverEntry, { EntryLookSwitcher } from "@/components/city/CityFlyoverEntry";
+import CityLoader, { endCityVisit } from "@/components/city/CityLoader";
+import { saveLastFrame } from "@/city/loader/mood";
 import { flyoverFromSearch, flyoverShot } from "@/city/flyover";
 import { generateCharacterName } from "@/lib/character-naming";
 import { CHARACTERS as UNIVERSAL_CHARACTERS } from "@/lib/characters";
@@ -499,6 +501,8 @@ function directSpawn(search: string): string | null {
 export default function City() {
   // Passport: every world records that you were here. See lib/passport.ts.
   useWorldStamp("/city", "Vibe City");
+  // Leaving ends this trip's loading screen, so the next trip in starts fresh.
+  useEffect(() => () => endCityVisit(), []);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // ?fresh=1 means the visitor was just auto-rolled into Edge Island
@@ -547,6 +551,10 @@ export default function City() {
   const flyoverRef = useRef(entryLook);
   flyoverRef.current = entryLook;
   const [flyReady, setFlyReady] = useState(false);
+  /* The loading screen (CityLoader) stays up until the city has drawn twelve
+     frames and, if you are already in, your character has arrived. */
+  const [loadFrames, setLoadFrames] = useState(0);
+  const [pilotReady, setPilotReady] = useState(false);
   const [showFreshChip, setShowFreshChip] = useState(isFreshDrop);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const [liveShot, setLiveShot] = useState("");
@@ -1111,6 +1119,9 @@ export default function City() {
   // switch is lobby-wide because everyone shares one sky, but the storm
   // is yours to summon.
   const [weatherKind, setWeatherKind] = useState<WeatherKind>("clear");
+  // For the frame loop, which saves the loading screen's "last frame".
+  const weatherKindRef = useRef<WeatherKind>("clear");
+  weatherKindRef.current = weatherKind;
   const [godPanelOpen, setGodPanelOpen] = useState(false);
   // Glitch Guard readout, only while the panel that shows it is open.
   useEffect(() => {
@@ -4675,37 +4686,49 @@ export default function City() {
     // Non-null only while Flux is equipped; the frame loop drives it
     // instead of the animation mixer.
     let procPilot: ProceduralPilot | null = null;
+    // What is standing there now (or on its way), so picking the same body
+    // again at Enter is a no-op instead of a second download.
+    let pilotKey = "";
     const loadPilot = (url: string, designId?: string) => {
+      const key = `${url}|${designId ?? ""}`;
+      if (key === pilotKey) return;
+      pilotKey = key;
       const gen = ++pilotGen;
-      if (pilotModel) {
-        modelHolder.remove(pilotModel);
-        pilotModel.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.geometry?.dispose();
-          const m = mesh.material as THREE.Material | THREE.Material[];
-          if (Array.isArray(m)) m.forEach((x) => x.dispose());
-          else m?.dispose();
-        });
-        pilotModel = null;
-      }
-      // Flux owns its own geometry, so it disposes itself rather than
-      // going through the traverse above.
-      procPilot?.dispose();
-      procPilot = null;
-      mixer?.stopAllAction();
-      mixer = null;
-      actions.clear();
-      activeAction = null;
-      activeName = "";
-      // The old skeleton belongs to a model that is on its way out; the new
-      // one binds below, from its own rest pose.
-      danceSk = null;
-      danceReleased = true;
+      /* The old body stays on screen until the new one has arrived. It used to
+         be removed here, before the fetch, which is why pressing Enter left the
+         player invisible for a second (Jack, Dec 2 2026). */
+      const swapOut = () => {
+        if (pilotModel) {
+          modelHolder.remove(pilotModel);
+          pilotModel.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            mesh.geometry?.dispose();
+            const m = mesh.material as THREE.Material | THREE.Material[];
+            if (Array.isArray(m)) m.forEach((x) => x.dispose());
+            else m?.dispose();
+          });
+          pilotModel = null;
+        }
+        // Flux owns its own geometry, so it disposes itself rather than
+        // going through the traverse above.
+        procPilot?.dispose();
+        procPilot = null;
+        mixer?.stopAllAction();
+        mixer = null;
+        actions.clear();
+        activeAction = null;
+        activeName = "";
+        // The old skeleton belongs to a model that is on its way out; the new
+        // one binds below, from its own rest pose.
+        danceSk = null;
+        danceReleased = true;
+      };
 
       // No URL means the procedural pilot — nothing to fetch, it's built
       // on the spot.
       if (!url) {
+        swapOut();
         procPilot = buildProceduralPilot(undefined, designId);
         pilotModel = procPilot.group;
         modelHolder.add(procPilot.group);
@@ -4714,11 +4737,13 @@ export default function City() {
         // the mount falls back to the fixed height it always used.
         headMount.attach(null, null, modelHolder);
         backMount.attach(null, null, modelHolder);
+        setPilotReady(true);
         return;
       }
 
       loader.load(url, (gltf) => {
         if (gen !== pilotGen) return; // superseded by a newer pick
+        swapOut();
         const model = gltf.scene;
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
@@ -4770,6 +4795,12 @@ export default function City() {
           console.debug("[city] pilot clips:", [...actions.keys()].join(", "));
           playClip([/^idle$/i, /idle/i], true);
         }
+        setPilotReady(true);
+      }, undefined, () => {
+        // A failed fetch keeps whoever was standing there, and lets the
+        // loading screen go rather than waiting on a body that is not coming.
+        if (gen === pilotGen) pilotKey = "";
+        setPilotReady(true);
       });
     };
     loadPilotRef.current = (name) => {
@@ -8173,6 +8204,24 @@ export default function City() {
     let flyActive = false;
     let flyDprDropped = false;
     let flyFrames = 0;
+    let loadFramesN = 0;
+    // The loading screen opens on the last frame this device saw, so every
+    // half minute outdoors in the city a small copy of the frame is kept.
+    let lastSnapAt = performance.now();
+    const snapIndoors = (p: THREE.Vector3) =>
+      cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
+      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p);
+    const snapCanvas = document.createElement("canvas");
+    const keepLastFrame = () => {
+      const w = 640;
+      const h = Math.max(1, Math.round((canvas.height / Math.max(1, canvas.width)) * w));
+      snapCanvas.width = w;
+      snapCanvas.height = h;
+      const ctx = snapCanvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(canvas, 0, 0, w, h);
+      saveLastFrame(snapCanvas.toDataURL("image/jpeg", 0.72), skyLookRef.current, weatherKindRef.current);
+    };
     const tick = () => {
       const now = performance.now();
       // Phones: the flyover is a backdrop, so draw it at 1x until Enter.
@@ -11352,6 +11401,24 @@ export default function City() {
         glitchGuard.end();
       }
       if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
+      if (loadFramesN < 12) setLoadFrames(++loadFramesN);
+      else if (
+        !devSkipRender &&
+        enteredRef.current &&
+        !flyActive &&
+        now - lastSnapAt > 30000 &&
+        !document.hidden
+      ) {
+        lastSnapAt = now;
+        const pp = player.position;
+        if (!undergroundActiveRef.current && pp.y > -5 && pp.y < 160 && !snapIndoors(pp)) {
+          try {
+            keepLastFrame();
+          } catch {
+            /* a tainted or lost canvas: the stills still work */
+          }
+        }
+      }
     };
     renderer.setAnimationLoop(tick);
 
@@ -11896,6 +11963,11 @@ export default function City() {
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
+      <CityLoader
+        stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
+        frames={loadFrames}
+        done={loadFrames >= 12 && (!entered || pilotReady)}
+      />
       {photoOpen && (
         <PhotoMode
           capture={() => photoCaptureRef.current?.() ?? null}

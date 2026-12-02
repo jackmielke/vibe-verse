@@ -1,4 +1,5 @@
 import { Suspense, lazy } from "react";
+import CityLoader from "@/components/city/CityLoader";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -235,6 +236,10 @@ const DEFAULT_BACKDROP = "#05060f";
  */
 const RouteFallback = () => {
   const { pathname } = useLocation();
+  // Vibe City is the heaviest download in the Verse, so it gets its loading
+  // screen from the first frame instead of a flat colour. City.tsx carries the
+  // same screen on until the city has drawn and your character has arrived.
+  if (pathname === "/city") return <CityLoader stage="download" />;
   const backdrop = worldByRoute(pathname)?.backdrop ?? DEFAULT_BACKDROP;
   return <div className="fixed inset-0" style={{ background: backdrop }} />;
 };
