@@ -21,7 +21,8 @@ export interface LaserWorld {
 
 export type LaserHit =
   | { type: "zap"; x: number; y: number; z: number; wet: boolean; color: number }
-  | { type: "drone"; x: number; y: number; z: number };
+  | { type: "drone"; x: number; y: number; z: number }
+  | { type: "target"; index: number; x: number; y: number; z: number };
 
 const SPEED = 420;
 const LIFE = 1.3;
@@ -111,6 +112,8 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
   const tmp = new THREE.Vector3();
   const Z = new THREE.Vector3(0, 0, 1);
   let clock = 0;
+  // Extra things to shoot (the dogfight's Rascals), supplied by the owner.
+  let targets: () => Array<{ pos: THREE.Vector3; r: number; alive: boolean }> = () => [];
 
   return {
     group,
@@ -177,6 +180,22 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
             break;
           }
         }
+        if (!hit) {
+          const ts = targets();
+          for (let ti = 0; ti < ts.length; ti++) {
+            const tg = ts[ti];
+            if (!tg.alive) continue;
+            tmp.copy(tg.pos).sub(a);
+            const u = Math.max(0, Math.min(1, tmp.dot(seg) / (len * len || 1)));
+            tmp.copy(a).addScaledVector(seg, u);
+            const r = tg.r + (b.size - 1) * 1.8;
+            if (tmp.distanceToSquared(tg.pos) < r * r) {
+              hits.push({ type: "target", index: ti, x: tg.pos.x, y: tg.pos.y, z: tg.pos.z });
+              hit = true;
+              break;
+            }
+          }
+        }
         // Ground, buildings and sea: march the segment in 6 m steps.
         if (!hit) {
           const steps = Math.max(1, Math.ceil(len / 6));
@@ -194,6 +213,10 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
         else b.root.position.add(seg);
       }
       return hits;
+    },
+    /** Extra targets for the bolts; hits come back as `{ type: "target", index }`. */
+    setTargets(fn: () => Array<{ pos: THREE.Vector3; r: number; alive: boolean }>) {
+      targets = fn;
     },
     /** Live drones, for photographs and tests. */
     drones: () => drones.map((d) => ({ up: d.root.visible, pos: d.pos.toArray() })),

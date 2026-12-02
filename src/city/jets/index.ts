@@ -25,6 +25,7 @@ import { solid, signTexture } from "../landmarks/common";
 import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
 import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
+import { createDogfight, PLAYER_HP, type DogfightEvent } from "./dogfight";
 import { createRings, type RingEvent, type RingUi } from "./rings";
 import { createLasers } from "./lasers";
 import { createCartoonBoom, type BoomStyle } from "./cartoonBoom";
@@ -76,10 +77,13 @@ export interface JetUi {
   wrecked: boolean;
   /** A Sky Rings run in progress. */
   rings: RingUi | null;
+  /** A dogfight in progress: your hull and how many Rascals are left. */
+  dogfight: { hp: number; max: number; left: number } | null;
 }
 
 export type JetEvent =
   | RingEvent
+  | DogfightEvent
   | { type: "zap"; x: number; y: number; z: number; wet: boolean; color: number }
   | { type: "drone"; x: number; y: number; z: number; count: number }
   | { type: "board"; kind: JetKind; livery: string | null }
@@ -109,6 +113,8 @@ export interface AngelJets {
   ui(player: THREE.Vector3): JetUi;
   cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
   events(): JetEvent[];
+  /** Call the Rascals in (or send them home). Only while flying. Returns whether a fight is on. */
+  toggleDogfight(): boolean;
   /** Where to put someone who just got out, and how they are moving. */
   exitPoint(): { pos: THREE.Vector3; vel: THREE.Vector3 } | null;
   dev: {
@@ -134,6 +140,8 @@ export interface AngelJets {
     boom(style: BoomStyle, x: number, y: number, z: number): void;
     /** Live boom particles, and whether an ejected jet is still flying. */
     booms(): { puffs: number; bits: number; words: number; ghost: boolean };
+    /** The dogfight: whether it is on, your hull, the Rascals. */
+    dogfight(): { on: boolean; hp: number; rascals: Array<{ alive: boolean; pos: number[] }> };
     /** Sky Rings: the course and the run. */
     rings(): { course: Array<{ pos: number[]; dir: number[] }>; ui: RingUi | null; best: number | null };
   };
@@ -425,7 +433,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   let dronesDown = 0;
   const booms = createCartoonBoom(group);
   const skyRings = createRings(group);
+  const dogfight = createDogfight(group, { floor: (x, z) => world.floor(x, z, 600) });
+  lasers.setTargets(dogfight.targets);
   const ringFrom = new THREE.Vector3();
+  const dogVel = new THREE.Vector3();
   /**
    * Which cartoon a wreck gets. Anywhere near the city (z < 420) it is a
    * harmless BOING with no fire or smoke, so nothing ever looks like a plane
@@ -840,9 +851,12 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       } else if (state && flyingSlot >= 0) {
         lastInput = ctx.input;
         ringFrom.copy(state.pos);
-        const out = stepJet(state, ctx.input, world, dt, flyingType().spec);
+        let out = stepJet(state, ctx.input, world, dt, flyingType().spec);
         if (!state.rolling) {
           skyRings.update(dt, ringFrom, state.pos);
+          dogVel.set(0, 0, 1).applyQuaternion(state.q).multiplyScalar(state.speed);
+          // Shot down by the Rascals: the same crash, just in mid-air.
+          if (dogfight.update(dt, { pos: state.pos, vel: dogVel }) && out !== "splash") out = "crash";
           ringFed = true;
         }
         const j = parkedJets[flyingSlot];
@@ -908,7 +922,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           camFresh = false;
         }
       }
-      if (!ringFed) skyRings.update(dt, null, null);
+      if (!ringFed) {
+        skyRings.update(dt, null, null);
+        dogfight.update(dt, null);
+      }
       if (!state) playerPuff.set(Infinity, 0, 0);
       // Blasters: about seven bolts a second, from each gun in turn.
       gunCool = Math.max(0, gunCool - dt);
@@ -933,6 +950,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           booms.boom("pow", h.x, h.y, h.z, 1);
           boomSound("pow");
           events.push({ ...h, count: ++dronesDown });
+        } else if (h.type === "target") {
+          booms.boom("kaboom", h.x, h.y, h.z, 1.1);
+          boomSound("kaboom");
+          dogfight.hit(h.index);
         } else {
           booms.boom("zap", h.x, h.y, h.z, 1);
         }
@@ -1005,6 +1026,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         fade: wreck ? Math.max(0, Math.min(1, (wreck.t - (WRECK_S - FADE_OUT)) / FADE_OUT)) : fadeIn / FADE_IN,
         wrecked: !!wreck,
         rings: skyRings.ui(),
+        dogfight: dogfight.active() ? { hp: dogfight.hp(), max: PLAYER_HP, left: dogfight.live().filter((r) => r.alive).length } : null,
         flying: !!state,
         rolling: !!state?.rolling,
         speed: state ? Math.round(state.speed * 1.944) : 0,
@@ -1025,8 +1047,18 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       return shot;
     },
 
+    toggleDogfight() {
+      if (dogfight.active()) {
+        dogfight.stop();
+        return false;
+      }
+      if (!state || state.rolling || wreck) return false;
+      dogfight.start(state.pos, dogVel.set(0, 0, 1).applyQuaternion(state.q).setY(0).normalize());
+      return true;
+    },
+
     events() {
-      events.push(...skyRings.events());
+      events.push(...skyRings.events(), ...dogfight.events());
       return events.splice(0, events.length);
     },
 
@@ -1093,10 +1125,12 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       boom: (style, x, y, z) => booms.boom(style, x, y, z, 1),
       booms: () => ({ ...booms.live(), ghost: !!ghost }),
       rings: () => ({ course: skyRings.course(), ui: skyRings.ui(), best: skyRings.best() }),
+      dogfight: () => ({ on: dogfight.active(), hp: dogfight.hp(), rascals: dogfight.live() }),
     },
 
     dispose() {
       skyRings.dispose();
+      dogfight.dispose();
       lasers.dispose();
       booms.dispose();
       trash.forEach((t) => t.dispose());

@@ -5051,6 +5051,12 @@ export default function City() {
       // picks a different one. One key, no menu — the point is that dancing
       // costs less thought than walking does.
       if (e.code === "KeyG" && !e.repeat) {
+        // In the air, G calls the Rascals in for a dogfight (or sends them home).
+        const jj = jetsRef.current;
+        if (jj && jj.ui(new THREE.Vector3(0, -9999, 0)).flying) {
+          jj.toggleDogfight();
+          return;
+        }
         mayhemCycleRef.current?.();
         return;
       }
@@ -9633,6 +9639,22 @@ export default function City() {
                   description: (ev.record ? "Your best yet." : `Your best is ${ev.best.toFixed(1)} s.`) + (pay ? ` +${pay} ✦` : ""),
                 });
               }
+            } else if (ev.type === "dogfight") {
+              if (ev.phase === "start") {
+                soundsRef.current?.chime(2);
+                toast("⚔️ Rascals inbound!", { description: "Three bandits dead ahead, and they shoot back. Five hits and you go down. Get on their tails and fire." });
+              } else if (ev.phase === "down") {
+                soundsRef.current?.chime(6);
+                toast(ev.left ? `💥 Rascal down! ${ev.left} to go` : "💥 Rascal down!");
+              } else if (ev.phase === "won") {
+                soundsRef.current?.chime(8);
+                const pay = 30;
+                vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + pay;
+                setVibeBalanceTick((k) => k + 1);
+                persistVibeBalanceRef.current?.();
+                toast(`🏆 Squadron cleared in ${ev.time.toFixed(0)} s!`, { description: `All three Rascals down. +${pay} ✦. Press G (or Dogfight) for another round.` });
+              } else if (ev.phase === "lost") toast("☠️ Shot down by the Rascals!", { description: "They got you. Grab another aircraft and get your revenge." });
+              else if (ev.phase === "off") toast("The Rascals fly home", { description: "Dogfight over. Press G (or Dogfight) in the air to call them back." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
               const onShip = player.position.z > 500;
@@ -9894,7 +9916,7 @@ export default function City() {
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
               prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
               prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
-              prev.rings?.passed === ju.rings?.passed && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
+              prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
             );
@@ -12864,6 +12886,7 @@ export default function City() {
         onExit={() => jetsRef.current?.act(new THREE.Vector3())}
         onBrake={(on) => { jetBrakeRef.current = on; }}
         onFire={(on) => { jetFireRef.current = on; }}
+        onDogfight={() => jetsRef.current?.toggleDogfight()}
       />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}

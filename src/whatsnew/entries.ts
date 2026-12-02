@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-dogfight-2026-12-02",
+    date: "2026-12-02",
+    emoji: "⚔️",
+    title: "Dogfight the Rascals",
+    body: "While flying anything from the carrier in Vibe City, press G (or tap Dogfight) and three grinning orange bandits come for you. They chase, they turn, and they shoot purple bolts back. Five hits and you go down in flames, so stay on their tails. Shoot all three down to win coins.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-sky-rings-2026-12-02",
     date: "2026-12-02",
     emoji: "🟡",
