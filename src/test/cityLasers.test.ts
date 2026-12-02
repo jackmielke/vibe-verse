@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { createLasers, droneAt, DRONES } from "@/city/jets/lasers";
-import { JET_TYPES, KINDS } from "@/city/jets/fleet";
+import { BLASTERS, JET_TYPES, KINDS } from "@/city/jets/fleet";
 
 const sea = { floor: () => 0, blocked: () => false, wet: () => true };
 
@@ -41,5 +41,27 @@ describe("jet blasters", () => {
     lasers.fire(new THREE.Vector3(0, 60, -2000), q, 0, [0, 0, 0], 0x4dff6a);
     const hits = [0, 1, 2].flatMap(() => [...lasers.update(0.1)]);
     expect(hits.some((h) => h.type === "zap" && h.wet)).toBe(true);
+  });
+
+  it("a plasma cannon bolt hits wide where a normal bolt misses", () => {
+    const t = Date.now() / 1000;
+    const shoot = (size: number) => {
+      const lasers = createLasers(new THREE.Group(), sea);
+      const d = droneAt(1, t, new THREE.Vector3());
+      // Aimed 5.5 m to the side of the drone's centre.
+      const from = d.clone().add(new THREE.Vector3(5.5, 0, -120));
+      lasers.fire(from, new THREE.Quaternion(), 60, [0, 0, 0], 0xff8a1a, size);
+      let downed = false;
+      for (let i = 0; i < 6 && !downed; i++) downed = lasers.update(0.25).some((h) => h.type === "drone");
+      return downed;
+    };
+    expect(shoot(1)).toBe(false);
+    expect(shoot(BLASTERS.heavy.size)).toBe(true);
+  });
+
+  it("every blaster kind fires faster or harder than another", () => {
+    expect(BLASTERS.rapid.cool).toBeLessThan(BLASTERS.twin.cool);
+    expect(BLASTERS.heavy.cool).toBeGreaterThan(BLASTERS.spread.cool);
+    expect(new Set(KINDS.map((k) => JET_TYPES[k].blaster ?? "twin")).size).toBe(4);
   });
 });

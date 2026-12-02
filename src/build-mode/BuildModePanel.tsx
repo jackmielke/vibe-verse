@@ -36,6 +36,7 @@ import {
 import { dictationSupported, say, useDictation } from "./voice";
 import { LOOKS, LookGlyph, setLook, useLook } from "./looks";
 import WhatsNewList from "@/whatsnew/WhatsNewList";
+import DailyReport from "./DailyReport";
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
@@ -66,7 +67,7 @@ const TAB_KEY = "vibe.buildMode.tab";
 /** What's New entries already shown inside build mode, by id. */
 const NEWS_KEY = "vibe.buildMode.newsSeen";
 
-type PanelTab = "history" | "news" | "builders";
+type PanelTab = "history" | "news" | "builders" | "daily";
 
 /**
  * What's New entries this device has not seen in build mode yet. Kept apart
@@ -677,7 +678,12 @@ export default function BuildModePanel({
           [
             ["history", "History", total > 0 ? String(total) : ""],
             ["news", "✨ What's New", ""],
-            ...(admin ? ([["builders", "Builders", ""]] as const) : []),
+            ...(admin
+              ? ([
+                  ["builders", "Builders", ""],
+                  ["daily", "Daily", ""],
+                ] as const)
+              : []),
           ] as const
         ).map(([t, label, count]) => (
           <button
@@ -702,7 +708,11 @@ export default function BuildModePanel({
         ))}
       </div>
 
-      {tab === "builders" && admin ? (
+      {tab === "daily" && admin ? (
+        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+          <DailyReport />
+        </div>
+      ) : tab === "builders" && admin ? (
         <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
           <BuildersTab />
         </div>

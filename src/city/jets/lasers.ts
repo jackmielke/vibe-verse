@@ -25,7 +25,7 @@ export type LaserHit =
 
 const SPEED = 420;
 const LIFE = 1.3;
-const POOL = 64;
+const POOL = 96;
 const DRONE_R = 4.2;
 const DRONE_BACK = 20;
 
@@ -68,6 +68,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
     vel: THREE.Vector3;
     life: number;
     color: number;
+    size: number;
   }
   const bolts: Bolt[] = [];
   for (let i = 0; i < POOL; i++) {
@@ -79,7 +80,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
     root.add(core, halo);
     root.visible = false;
     group.add(root);
-    bolts.push({ root, halo, vel: new THREE.Vector3(), life: 0, color: 0xff3030 });
+    bolts.push({ root, halo, vel: new THREE.Vector3(), life: 0, color: 0xff3030, size: 1 });
   }
   let next = 0;
 
@@ -114,7 +115,7 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
   return {
     group,
     /** Fire one bolt from `gun` (body frame) of a jet at `pos`/`q` moving at `speed`. */
-    fire(pos: THREE.Vector3, q: THREE.Quaternion, speed: number, gun: [number, number, number], color: number) {
+    fire(pos: THREE.Vector3, q: THREE.Quaternion, speed: number, gun: [number, number, number], color: number, size = 1) {
       const b = bolts[next];
       next = (next + 1) % POOL;
       const fwd = tmp.copy(Z).applyQuaternion(q);
@@ -122,6 +123,10 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
       b.root.quaternion.copy(q);
       b.vel.copy(fwd).multiplyScalar(SPEED + speed);
       b.life = LIFE;
+      b.size = size;
+      // A fat bolt is wider, not much longer, and a touch slower.
+      b.root.scale.set(size, size, Math.sqrt(size));
+      if (size > 1.5) b.vel.multiplyScalar(0.8);
       b.root.visible = true;
       if (b.color !== color) {
         b.color = color;
@@ -163,7 +168,8 @@ export function createLasers(parent: THREE.Group, world: LaserWorld) {
           tmp.copy(d.pos).sub(a);
           const u = Math.max(0, Math.min(1, tmp.dot(seg) / (len * len || 1)));
           tmp.copy(a).addScaledVector(seg, u);
-          if (tmp.distanceToSquared(d.pos) < DRONE_R * DRONE_R) {
+          const r = DRONE_R + (b.size - 1) * 1.8;
+          if (tmp.distanceToSquared(d.pos) < r * r) {
             d.downUntil = Date.now() / 1000 + DRONE_BACK;
             d.root.visible = false;
             hits.push({ type: "drone", x: d.pos.x, y: d.pos.y, z: d.pos.z });
