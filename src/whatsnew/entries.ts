@@ -69,7 +69,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-03",
     emoji: "🎬",
     title: "Vibe Life cast walks and talks",
-    body: "In the Vibe Life story, Vibey now walks, waves, cheers and jumps instead of floating, and everyone's mouth moves when they speak. The penguins got a glow up too, with beaks that open, nodding heads and glossier feathers. All seven episodes in the Vibe Cinema now have a brand new voice cast, including a new voice for Vibey.",
+    body: "In the Vibe Life story, Vibey now walks, waves, cheers and jumps instead of floating, and everyone's mouth moves when they speak. The penguins got a glow up too, with beaks that open, nodding heads and glossier feathers. All seven episodes in the Vibe Cinema now have a brand new voice cast, including a new British robot voice for Vibey.",
     tag: "update",
     route: "/city",
     world: "Vibe City",
