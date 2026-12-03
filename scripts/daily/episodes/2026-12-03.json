@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
  "kicker": "Thursday, December 3",
- "vo": "/mnt/project-files/daily/audio/vo-2026-12-03.mp3",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-03.mp3",
  "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
  "vo_offset": 2.5,
  "out": "../../../public/daily/2026-12-03.mp4",
@@ -15,13 +15,13 @@
   {
    "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
    "t": 40.5,
-   "d": 3.0,
+   "d": 3.2,
    "crop": "vl"
   },
   {
    "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
    "t": 61.0,
-   "d": 4.0,
+   "d": 4.4,
    "crop": "vl"
   },
   {
@@ -33,13 +33,13 @@
   {
    "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
    "t": 97.0,
-   "d": 4.0,
+   "d": 4.2,
    "crop": "vl"
   },
   {
    "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep3-the-big-chill.mp4",
    "t": 81.0,
-   "d": 4.4,
+   "d": 4.6,
    "crop": "vl"
   },
   {
@@ -50,7 +50,7 @@
     1280,
     380
    ],
-   "d": 4.4,
+   "d": 4.6,
    "zoom": 0.1
   },
   {
@@ -61,70 +61,70 @@
     1920,
     1000
    ],
-   "d": 5.6,
+   "d": 5.8,
    "zoom": 0.08
   },
   {
    "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep2-everyones-a-builder.mp4",
    "t": 132.0,
-   "d": 4.6,
+   "d": 5.0,
    "crop": "vl"
   }
  ],
  "captions": [
   [
-   0.32,
-   2.4,
+   0.24,
+   2.6,
    "Daily log. December the third."
   ],
   [
-   3.42,
-   7.48,
+   3.52,
+   8.08,
    "Today everybody in Vibe Life got a new voice. Including me."
   ],
   [
-   7.84,
-   9.84,
+   8.59,
+   10.08,
    "I sound... taller."
   ],
   [
-   10.24,
-   13.44,
+   10.8,
+   14.08,
    "They walk now, properly. Feet on the ground."
   ],
   [
-   13.48,
-   17.36,
+   14.12,
+   18.08,
    "And their mouths move when they talk, which I'm told is customary."
   ],
   [
-   17.44,
-   20.08,
+   18.53,
+   21.2,
    "Up in the cinema there's a Next episode button,"
   ],
   [
-   20.16,
-   22.08,
+   21.28,
+   23.4,
    "so the story doesn't wait around for you."
   ],
   [
-   22.38,
-   24.32,
+   23.81,
+   25.84,
    "And if you've got a Claude Code of your own,"
   ],
   [
-   24.4,
-   26.72,
+   25.92,
+   28.4,
    "you can build the Vibe Verse from home now."
   ],
   [
-   26.76,
-   27.68,
+   28.64,
+   29.68,
    "Pull up a chair."
   ],
   [
-   28.0,
-   30.4,
+   30.19,
+   32.8,
    "That's the day. See you tomorrow."
   ]
  ]

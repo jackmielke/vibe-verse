@@ -1,7 +1,7 @@
 {
  "date": "2026-12-02",
  "kicker": "Wednesday, December 2",
- "vo": "/mnt/project-files/daily/audio/vo-2026-12-02.mp3",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-02.mp3",
  "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
  "vo_offset": 2.5,
  "out": "../../../public/daily/2026-12-02.mp4",
@@ -15,25 +15,25 @@
   {
    "src": "/mnt/project-files/flight-films/the-deep-blue.mp4",
    "t": 8.5,
-   "d": 3.0,
+   "d": 3.2,
    "crop": "flight"
   },
   {
    "src": "/mnt/project-files/flight-films/the-deep-blue.mp4",
    "t": 29.0,
-   "d": 4.4,
+   "d": 4.6,
    "crop": "flight"
   },
   {
    "src": "/mnt/project-files/flight-films/the-deep-blue.mp4",
    "t": 12.0,
-   "d": 3.8,
+   "d": 4.0,
    "crop": "flight"
   },
   {
    "src": "/mnt/project-files/flight-films/the-deep-blue.mp4",
    "t": 16.0,
-   "d": 4.0,
+   "d": 4.4,
    "crop": "flight"
   },
   {
@@ -45,50 +45,50 @@
   {
    "src": "/mnt/project-files/flight-films/here-be-dragons.mp4",
    "t": 37.0,
-   "d": 4.6,
+   "d": 4.8,
    "crop": "flight"
   },
   {
    "src": "/mnt/project-files/flight-films/here-be-dragons.mp4",
    "t": 44.0,
-   "d": 4.6,
+   "d": 5.0,
    "crop": "flight"
   }
  ],
  "captions": [
   [
-   0.29,
-   2.8,
+   0.24,
+   2.6,
    "Daily log. December the second."
   ],
   [
-   3.36,
-   7.36,
+   3.6,
+   7.96,
    "Somebody dug a hole in the sea, and found Atlantis at the bottom of it."
   ],
   [
-   7.76,
-   11.08,
+   8.64,
+   11.95,
    "There's a submarine now. I've been asked not to steer it."
   ],
   [
-   11.54,
-   14.88,
+   12.84,
+   16.43,
    "A whale moved in off the bay. She does not pay rent."
   ],
   [
-   15.28,
-   18.76,
+   17.4,
+   21.28,
    "Under The Rock, a train runs that isn't on any map."
   ],
   [
-   19.17,
-   23.08,
+   21.7,
+   25.7,
    "And a dragon has started visiting the carrier. Nobody invited it."
   ],
   [
-   23.44,
-   25.76,
+   26.76,
+   29.04,
    "Busy day. See you tomorrow."
   ]
  ]

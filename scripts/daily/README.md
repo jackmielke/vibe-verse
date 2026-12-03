@@ -9,8 +9,8 @@ on the front page and above that day in What's New. Code: `src/whatsnew/daily.ts
    build log). Five or six short, dry lines in Vibey's voice: "Daily log.
    December the third." then one beat per change, ending "See you tomorrow."
    Cool for its own sake, never an ad: no slogans, no "check it out".
-2. **Voice.** ElevenLabs `eleven_v4`, voice `5nKWJuFC6bX0w7HcS5KI` ("this is
-   vibey"), one take, on flow `AOiUCVXhD85JBja4bZhh` (Vibe Verse Daily). The
+2. **Voice.** ElevenLabs `eleven_v4`, voice `EQC5zQOuq9t6MrkD0MPT` ("British R2",
+   Jack's pick for Vibey), one take, on flow `AOiUCVXhD85JBja4bZhh` (Vibe Verse Daily). The
    reply carries word timings; those are the caption times.
 3. **Theme.** Reuse `daily-theme.mp3` every day; the recurring tune is the
    point. Audio lives in `/mnt/project-files/daily/audio/`.
