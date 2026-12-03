@@ -1,0 +1,14 @@
+{ "title": "THE DEEP BLUE", "kicker": "a Vibe City nature film", "style": "doc",
+  "score": "wonder", "score_gain": 0.5, "amb": "deep", "amb_gain": 0.22, "xfade": 0.9,
+  "grade": "eq=contrast=1.05:saturation=1.1",
+  "shots": [
+    { "key": "deep-01-carrier", "dur": 8, "cap": [[0.6, "Beneath the carrier Daybreak, where the jets are loud and the coffee is worse..."], [5.2, "...lies another world entirely."]], "sfx": [[5.6, "whoosh", 0.5]] },
+    { "key": "deep-02-pen", "dur": 7, "cap": [[0.5, "The Vibe Nautilus."], [2.4, "Built by someone who read half a book about submarines\nand felt that was plenty."]], "sfx": [[0.4, "sonar", 0.35]] },
+    { "key": "deep-03-whale", "dur": 8, "cap": [[0.6, "The blue whale. She has been swimming laps of this city\nsince the day it was built."], [4.6, "Nobody has ever asked her how she is."]] },
+    { "key": "deep-04-gate", "dur": 8, "cap": [[2.0, "And then. The gate."]], "sfx": [[1.8, "sonar", 0.4]] },
+    { "key": "deep-05-atlantis", "dur": 9, "cap": [[0.6, "Atlantis. Lost for ten thousand years."], [4.4, "Found on a Tuesday, by a kid looking for a dropped coin."]] },
+    { "key": "deep-06-town", "dur": 8, "cap": [[0.6, "Not far away, a quieter settlement. Barnacle Bottom."], [4.6, "Property values: underwater."]] },
+    { "key": "deep-07-dome", "dur": 7, "cap": [[0.5, "Inside the Bubble Dome there is air, a palm tree, and a lawn."], [3.8, "Nobody knows who mows the lawn. Nobody asks."]] },
+    { "key": "deep-08-shark", "dur": 8, "cap": [[0.6, "The whale shark. Gentle. Enormous. Completely uninterested in you."], [4.8, "Down here, that is the nicest thing anyone can be."]] }
+  ],
+  "end": ["THE DEEP BLUE", "Filmed in Vibe City. World built by Jack and Kai Mielke."] }

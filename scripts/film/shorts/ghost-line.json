@@ -1,0 +1,175 @@
+{
+ "title": "GHOST LINE",
+ "kicker": "the last train under Vibe City",
+ "style": "board",
+ "score": "mystery",
+ "score_gain": 0.55,
+ "amb": "rumble",
+ "amb_gain": 0.25,
+ "xfade": 0.7,
+ "grade": "eq=contrast=1.08:saturation=1.05",
+ "shots": [
+  {
+   "key": "ghost-01-kiosk",
+   "dur": 6.5,
+   "cap": [
+    [
+     1.0,
+     "VIBE METRO  ·  LAST TRAIN: MIDNIGHT"
+    ]
+   ]
+  },
+  {
+   "key": "ghost-02-vibe-train",
+   "in": 1.3,
+   "dur": 7.5,
+   "cap": [
+    [
+     0.8,
+     "VIBE LINE  ·  PLAZA ⇄ PIER  ·  ON TIME"
+    ]
+   ],
+   "sfx": [
+    [
+     0.6,
+     "train",
+     0.6
+    ]
+   ]
+  },
+  {
+   "key": "ghost-03-ghost-arrives",
+   "dur": 9.5,
+   "cap": [
+    [
+     0.8,
+     "GHOST LINE  ·  NOT IN SERVICE"
+    ],
+    [
+     5.0,
+     "PLEASE BOARD ANYWAY"
+    ]
+   ],
+   "sfx": [
+    [
+     1.5,
+     "ghost",
+     0.5
+    ],
+    [
+     2.0,
+     "train",
+     0.4
+    ]
+   ]
+  },
+  {
+   "key": "ghost-04-boards",
+   "dur": 6,
+   "cap": [
+    [
+     0.5,
+     "NEXT STOP: THE ROCK"
+    ],
+    [
+     3.0,
+     "STAND CLEAR OF THE DOORS. THERE ARE NO DOORS."
+    ]
+   ]
+  },
+  {
+   "key": "ghost-05-rock",
+   "dur": 6.5,
+   "cap": [
+    [
+     0.8,
+     "THE ROCK  ·  SET THE CLOCK TO MIDNIGHT"
+    ]
+   ],
+   "sfx": [
+    [
+     3.5,
+     "bell",
+     0.35
+    ]
+   ]
+  },
+  {
+   "key": "ghost-06-hollow",
+   "dur": 8.5,
+   "cap": [
+    [
+     1.5,
+     "THE HOLLOW"
+    ]
+   ],
+   "sfx": [
+    [
+     0.3,
+     "whoosh",
+     0.4
+    ]
+   ],
+   "grade": "eq=contrast=1.12:brightness=0.05:gamma=1.35:saturation=1.25"
+  },
+  {
+   "key": "ghost-07-waterfall",
+   "dur": 6.5,
+   "grade": "eq=contrast=1.12:brightness=0.05:gamma=1.35:saturation=1.25"
+  },
+  {
+   "key": "ghost-08-cruiser",
+   "dur": 7.5,
+   "cap": [
+    [
+     1.0,
+     "NIGHT CRUISER  ·  PARKED, BRIEFLY"
+    ]
+   ],
+   "grade": "eq=contrast=1.12:brightness=0.05:gamma=1.35:saturation=1.25"
+  },
+  {
+   "key": "ghost-09-deck",
+   "dur": 6.5,
+   "cap": [
+    [
+     0.8,
+     "SIX CAMERAS. ONE CHAIR. ZERO EMAILS."
+    ]
+   ],
+   "grade": "eq=contrast=1.12:brightness=0.05:gamma=1.35:saturation=1.25"
+  },
+  {
+   "key": "ghost-10-suits",
+   "dur": 5.5,
+   "cap": [
+    [
+     0.8,
+     "DRY CLEANING: OVERDUE"
+    ]
+   ],
+   "grade": "eq=contrast=1.12:brightness=0.05:gamma=1.35:saturation=1.25"
+  },
+  {
+   "key": "ghost-11-hatch",
+   "dur": 9.5,
+   "cap": [
+    [
+     1.2,
+     "THIS WAY UP"
+    ]
+   ],
+   "sfx": [
+    [
+     0.5,
+     "whoosh",
+     0.5
+    ]
+   ]
+  }
+ ],
+ "end": [
+  "GHOST LINE",
+  "Filmed under Vibe City. World built by Jack and Kai Mielke."
+ ]
+}

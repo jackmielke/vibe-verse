@@ -1,0 +1,14 @@
+{ "title": "PLACIDA", "kicker": "Everything you need. Nothing you'd make.", "style": "village",
+  "score": "home", "score_gain": 0.5, "amb": "surf", "amb_gain": 0.15, "xfade": 0.9,
+  "grade": "eq=contrast=1.03:saturation=1.12:gamma=1.03",
+  "shots": [
+    { "key": "placida-01-boat", "dur": 9.5, "cap": [[1.4, "The boat to the city is running perfectly on time.\nNobody has ever needed it."]], "sfx": [[0.8, "chime", 0.5]] },
+    { "key": "placida-02-aerial", "dur": 9.5, "cap": [[1.4, "Good morning, Placida! The weather today is lovely.\nThe weather tomorrow is also lovely."]], "sfx": [[0.8, "chime", 0.5]] },
+    { "key": "placida-03-arch", "dur": 7.5, "cap": [[1.2, "Visitors are welcome to stay. Visitors are welcome to stay.\nVisitors are welcome to stay."]], "sfx": [[0.6, "chime", 0.5]] },
+    { "key": "placida-04-piazza", "dur": 8.5, "cap": [[1.2, "Please do not build anything.\nEverything you could possibly need has already been built."]], "sfx": [[0.6, "chime", 0.5]] },
+    { "key": "placida-05-camera", "dur": 6.5, "cap": [[1.0, "Reminder: the lamp posts are for your safety.\nPlease smile at them."]], "sfx": [[0.4, "chime", 0.5]] },
+    { "key": "placida-06-cafe", "dur": 6.5, "cap": [[1.0, "Somebody has been humming. The humming has been noted."]], "sfx": [[0.4, "chime", 0.5]] },
+    { "key": "placida-07-workshop", "dur": 7.5, "cap": [[1.6, "Lost: one idea, about this big.\nIf found, please do not open it."]], "sfx": [[1.0, "chime", 0.5]] },
+    { "key": "placida-08-leave", "dur": 9.5, "cap": [[1.6, "Thank you for choosing Placida. Not that there was a choice.\nHave an ordinary day!"]], "sfx": [[1.0, "chime", 0.5]] }
+  ],
+  "end": ["PLACIDA", "Shout out, Lionel Halvorsen.  ·  World built by Jack and Kai Mielke."] }

@@ -1,0 +1,110 @@
+{
+ "title": "HERE BE DRAGONS",
+ "kicker": "a commute",
+ "style": "action",
+ "score": "launch",
+ "score_gain": 0.6,
+ "amb": "wind",
+ "amb_gain": 0.16,
+ "xfade": 0.6,
+ "grade": "eq=contrast=1.08:saturation=1.15",
+ "shots": [
+  {
+   "key": "dragon-01-perch",
+   "dur": 8.5,
+   "cap": [
+    [
+     1.0,
+     "Every twelve minutes, the dragon goes to work."
+    ]
+   ],
+   "sfx": [
+    [
+     5.5,
+     "roar",
+     0.5
+    ]
+   ]
+  },
+  {
+   "key": "dragon-02-flight",
+   "dur": 8.5,
+   "sfx": [
+    [
+     0.5,
+     "whoosh",
+     0.6
+    ],
+    [
+     4.5,
+     "whoosh",
+     0.5
+    ]
+   ]
+  },
+  {
+   "key": "dragon-04-landing",
+   "dur": 9.5,
+   "cap": [
+    [
+     5.5,
+     "Nobody has asked what the work is."
+    ]
+   ],
+   "sfx": [
+    [
+     1.0,
+     "whoosh",
+     0.5
+    ]
+   ]
+  },
+  {
+   "key": "dragon-05-jets",
+   "dur": 6.5,
+   "sfx": [
+    [
+     0.6,
+     "jet",
+     0.7
+    ],
+    [
+     4.0,
+     "jet",
+     0.6
+    ]
+   ]
+  },
+  {
+   "key": "dragon-06-deck",
+   "dur": 9.5,
+   "cap": [
+    [
+     2.0,
+     "It seems to involve sitting on a boat."
+    ]
+   ]
+  },
+  {
+   "key": "dragon-07-wide",
+   "dur": 9.5,
+   "cap": [
+    [
+     3.0,
+     "It is very good at it."
+    ]
+   ],
+   "sfx": [
+    [
+     1.5,
+     "jet",
+     0.5
+    ]
+   ]
+  }
+ ],
+ "end": [
+  "HERE BE DRAGONS",
+  "Filmed over Vibe City. World built by Jack and Kai Mielke."
+ ]
+}
