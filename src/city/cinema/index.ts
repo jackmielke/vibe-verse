@@ -28,8 +28,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
-import { HALLS, LIBRARY, PROGRAMMES, LIBRARIES, floorOf, playlistAt, reelAt, showingAt, type Film, type Floor, type Showing } from "./films";
+import { HALLS, LIBRARY, PROGRAMMES, LIBRARIES, floorOf, nextEpisode, playlistAt, reelAt, showingAt, type Film, type Floor, type Showing } from "./films";
 
+export { nextEpisode } from "./films";
 export { FILMS, LIBRARY, LIBRARIES, PROGRAMMES, SHELVES, HALLS, KAI, SAGA, floorOf, type Film, type Floor, type Shelf } from "./films";
 
 /** Cell (8,8) of the 9×9 district: world (160, 160). */
@@ -125,6 +126,10 @@ export interface CinemaUi {
   by: string;
   /** What is on the other screen, for the lobby's "also showing" line. */
   other: { floor: Floor; hall: string; title: string };
+  /** The next episode of the series on screen, for "Next episode". */
+  nextEp: { key: string; title: string } | null;
+  /** Seconds left on a picked episode's end card before the next one rolls. */
+  endCard: number;
 }
 
 export interface Cinema {
@@ -1375,6 +1380,7 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     });
   };
 
+  const END_CARD = 15;
   let seated = false;
   let seatFloor: Floor = 1;
   const seatAt = new THREE.Vector3();
@@ -1383,6 +1389,16 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
       const at = Date.now() / 1000 - hall.picked.start;
       if (at < hall.picked.film.runtime + 1) {
         return { film: hall.picked.film, index: -1, at: Math.max(0, at), intermission: false, next: hall.picked.film, nextIn: 0 };
+      }
+      // A picked episode ends on a "Next episode" card, then rolls on by itself.
+      const nx = nextEpisode(hall.picked.film.key);
+      if (nx) {
+        const over = at - hall.picked.film.runtime;
+        if (over < END_CARD) {
+          return { film: hall.picked.film, index: -1, at: hall.picked.film.runtime, intermission: true, next: nx, nextIn: END_CARD - over };
+        }
+        hall.picked = { film: nx, start: hall.picked.start + hall.picked.film.runtime + END_CARD };
+        return nowShowing(hall);
       }
       hall.picked = null;
     }
@@ -1492,6 +1508,12 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
         hall: HALLS[floor].name,
         by: (showing.intermission ? showing.next.by : showing.film.by) ?? "",
         other: { floor: otherF, hall: HALLS[otherF].name, title: other.intermission ? other.next.title : other.film.title },
+        nextEp: (() => {
+          const playing = !showing.intermission ? playlistAt(showing.film, showing.at)?.part ?? showing.film : showing.film;
+          const nx = nextEpisode(playing.key);
+          return nx ? { key: nx.key, title: nx.title } : null;
+        })(),
+        endCard: halls[floor].picked && showing.intermission ? showing.nextIn : 0,
       };
     },
     debug() {

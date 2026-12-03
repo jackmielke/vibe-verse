@@ -563,6 +563,17 @@ export const VIBE_LIFE_SEASON: Film = {
   playlist: VIBE_LIFE_PARTS,
 };
 
+/**
+ * The episode after this one in its series, for the "Next episode" button.
+ * A series is a run of FILMS sharing a key prefix ending in "-ep<N>-". Pure.
+ */
+export function nextEpisode(key: string): Film | null {
+  const m = /^(.*-ep)(\d+)-/.exec(key);
+  if (!m) return null;
+  const want = `${m[1]}${Number(m[2]) + 1}-`;
+  return FILMS.find((f) => f.key.startsWith(want)) ?? null;
+}
+
 export interface PlaylistMoment {
   part: Film;
   index: number;

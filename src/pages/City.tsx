@@ -10310,7 +10310,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
-                  prev.key === show.key && prev.picked === show.picked && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
+                  prev.key === show.key && prev.picked === show.picked && prev.nextEp?.key === show.nextEp?.key && Math.ceil(prev.endCard) === Math.ceil(show.endCard) && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -14561,6 +14561,20 @@ export default function City() {
                     style={{ background: "rgba(30,6,12,0.55)" }}
                   >
                     🔊 Tap for sound
+                  </button>
+                )}
+                {cinemaUi.nextEp && (
+                  <button
+                    data-cinema-next
+                    onClick={(e) => {
+                      cinemaPickRef.current?.(cinemaUi.nextEp!.key);
+                      e.currentTarget.blur();
+                    }}
+                    className={`glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 backdrop-blur-md hover:bg-white/10 ${cinemaUi.endCard > 0 || cinemaUi.runtime - cinemaUi.at < 20 ? "border-amber-200 shadow-[0_0_28px_rgba(255,200,90,0.7)] animate-pulse" : "border-amber-300/70"}`}
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                    title={cinemaUi.nextEp.title}
+                  >
+                    ⏭️ Next episode{cinemaUi.endCard > 0 ? ` (${Math.ceil(cinemaUi.endCard)})` : ""}
                   </button>
                 )}
                 <button

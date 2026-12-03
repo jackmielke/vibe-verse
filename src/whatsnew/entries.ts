@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "cinema-next-episode",
+    date: "2026-12-03",
+    emoji: "⏭️",
+    title: "Next episode at the Vibe Cinema",
+    body: "Watching Vibe Life upstairs at the Vibe Cinema? Hit Next episode to jump ahead, or let an episode you picked finish and the next one rolls on by itself after a short countdown.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "vibe-life-walks-and-talks",
     date: "2026-12-03",
     emoji: "🎬",
