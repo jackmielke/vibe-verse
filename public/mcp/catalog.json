@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T21:06:56.309Z",
+ "generated": "2026-12-03T21:38:16.075Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4352,6 +4352,14 @@
  "whatsNew": [
   {
    "date": "2026-12-03",
+   "emoji": "📼",
+   "title": "The Daily, a short film of what changed",
+   "body": "Once a day, the first time you open the Vibe Verse, Vibey shows you what changed since yesterday in under a minute. Every day's film and write-up stays here in What's New, so you can scroll back through the whole story.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-03",
    "emoji": "🛠️",
    "title": "Build the Vibe Verse from your own Claude Code",
    "body": "Sign in and open Build with Claude Code to get a token, then paste one line into Claude Code. It can read every world, character, voice and line of Vibe Life, and you can send Jack ideas, film scenes and real code to bring in.",
@@ -4820,14 +4828,6 @@
    "title": "The Penguin Shop and booths that sell things",
    "body": "The booths around Vibe City are open. The Harbour Shack at the marina, the crêpe cart under the Eiffel Tower and the ferry kiosk sell treats that make you run faster or jump higher, plus balloons that float along behind you. Next to the Vibe Cinema, the new Penguin Shop sells spawn eggs: hatch Glacier, Aurora and Ember penguins and they hunt down the other colours anywhere in the city with snowballs. Buy a War Pack and stand back.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎯",
-   "title": "Snowballs that find their mark",
-   "body": "Press Z or the snowball button and your throw lobs at the nearest thing in front of you: a friend, a penguin, a local or a passing car. Penguins flop and the rest of the huddle scatters, locals shout back, and drivers hit the brakes. It is only snow, so the police never mind.",
-   "route": "/city?holiday=christmas",
    "world": "Vibe City"
   }
  ]
