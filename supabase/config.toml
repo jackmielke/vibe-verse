@@ -63,3 +63,10 @@ verify_jwt = false
 
 [functions.vibe-daily-report]
 verify_jwt = false
+
+# The Vibe Verse MCP. Claude Code sends a builder token (vvb_..., signed by
+# this function), not a Supabase JWT, so the gateway must let it through; the
+# function checks every request itself. The /connect page's mint call does
+# carry a session JWT, and the function verifies that one with auth.getUser.
+[functions.vibe-mcp]
+verify_jwt = false

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "stamp": "node scripts/stamp-worlds.mjs",
+    "mcp:catalog": "vite-node scripts/mcp-catalog.mts",
     "smoke": "node scripts/route-smoke.mjs",
     "dz:teammate": "node scripts/dz-teammate.mjs",
     "dz:selftest": "node scripts/dz-teammate.mjs --selftest",

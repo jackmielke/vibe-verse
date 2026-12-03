@@ -46,6 +46,7 @@ import NotFound from "./pages/NotFound.tsx";
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
+const Connect = lazy(() => import("./pages/Connect.tsx"));
 const VibeChats = lazy(() => import("./pages/VibeChats.tsx"));
 const Magician = lazy(() => import("./pages/Magician.tsx"));
 const Oni = lazy(() => import("./pages/Oni.tsx"));
@@ -358,6 +359,7 @@ const App = () => (
           <Route path="/chats" element={<VibeChats />} />
           <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
+          <Route path="/connect" element={<Connect />} />
           <Route path="/whatsnew" element={<Navigate to="/whats-new" replace />} />
           <Route path="/changelog" element={<Navigate to="/whats-new" replace />} />
           <Route path="/scoreboard" element={<Scores />} />

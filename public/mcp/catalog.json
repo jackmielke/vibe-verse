@@ -1,0 +1,4834 @@
+{
+ "generated": "2026-12-03T06:53:46.274Z",
+ "site": "https://myvibeverse.com",
+ "repo": "jackmielke/vibe-verse",
+ "worlds": [
+  {
+   "key": "island",
+   "route": "/city?spawn=island",
+   "aliases": [],
+   "name": "Vibe Island",
+   "emoji": "🏝️",
+   "kind": "world",
+   "blurb": "A magically weird world in the sky — Jerry, the SnackFe cafe, the zipline, and the rideable zeppelin. Lands you right on it.",
+   "status": null,
+   "source": "src/components/city",
+   "url": "https://myvibeverse.com/city?spawn=island"
+  },
+  {
+   "key": "thalassa",
+   "route": "/thalassa",
+   "aliases": [
+    "/harbor",
+    "/harbour",
+    "/greek-harbor"
+   ],
+   "name": "Thalassa",
+   "emoji": "🏛️",
+   "kind": "world",
+   "blurb": "A walled harbour town on a turquoise bay. Wander the market on the quay, climb the winding stair to the temple on the cliff island, swim out to the galleys, or put on a headset and do it in VR.",
+   "status": "New: walk it, swim it, VR",
+   "source": "src/thalassa + src/pages/Thalassa.tsx",
+   "url": "https://myvibeverse.com/thalassa"
+  },
+  {
+   "key": "horizon",
+   "route": "/horizon",
+   "aliases": [
+    "/horizon-garden"
+   ],
+   "name": "Horizon Garden",
+   "emoji": "🌅",
+   "kind": "world",
+   "blurb": "A quiet island at dawn with twenty-two monuments in a ring, one for each frontier worth building on: the 24/7 teammate, kids who build, pop-up cities, the robot, memory, the overnight agent, spatial computing, private money, space, self-driving, health and more. Walk up to one and it shows you where that frontier is today and where it goes in 5, 10 and 50 years, what is most interesting about it, and the move worth making.",
+   "status": "Explorable — desktop and phone, with an Atlas to read it all at once",
+   "source": "public/worlds/horizon/index.html + src/pages/Horizon.tsx",
+   "url": "https://myvibeverse.com/horizon"
+  },
+  {
+   "key": "rainbow-road",
+   "route": "/rainbow-road",
+   "aliases": [
+    "/prism-skyway",
+    "/skyway"
+   ],
+   "name": "Prism Skyway",
+   "emoji": "🌈",
+   "kind": "game",
+   "blurb": "Vibe Kart's rainbow road in the sky: a glowing ribbon high above Vibe Summit at twilight, with the snowy peak below, a jump over nothing and open edges you can fall off. Same karts, same drift and mini-turbos, eight on the grid or a room code for friends.",
+   "status": "New: a Vibe Kart course",
+   "source": "src/kart/rainbow",
+   "url": "https://myvibeverse.com/rainbow-road"
+  },
+  {
+   "key": "kart",
+   "route": "/kart",
+   "aliases": [
+    "/kart-mp"
+   ],
+   "name": "Vibe Kart",
+   "emoji": "🏁",
+   "kind": "game",
+   "blurb": "Arcade kart racing — drift for mini-turbos, sling shells, and take the hairpin shortcut. Race the CPU field, or share a room code and put up to five friends on the grid.",
+   "status": "Playable — single player and six-kart rooms",
+   "source": "src/kart",
+   "url": "https://myvibeverse.com/kart"
+  },
+  {
+   "key": "summit",
+   "route": "/summit",
+   "aliases": [
+    "/vibe-summit"
+   ],
+   "name": "Vibe Summit",
+   "emoji": "🏔️",
+   "kind": "game",
+   "blurb": "A 5,000 ft mountain with a snowy forest at its feet. Pick your way down: carve it on skis, spin a snowboard off the kickers, dive a wingsuit through the rings or float a paraglider on the thermals. Then ride the rainbow beam up into Vibe Kart and race the Prism Skyway above the peak.",
+   "status": "New: four ways down and a rainbow road",
+   "source": "src/summit + src/pages/Summit.tsx",
+   "url": "https://myvibeverse.com/summit"
+  },
+  {
+   "key": "hoops",
+   "route": "/hoops",
+   "aliases": [
+    "/basketball",
+    "/vibe-hoops",
+    "/bball",
+    "/vibe-dome"
+   ],
+   "name": "Vibe Hoops",
+   "emoji": "🏀",
+   "kind": "game",
+   "blurb": "Three-on-three basketball in the Vibe Dome, a sold-out arena with a four-sided jumbotron, sweeping spotlights and a crowd that roars when somebody throws one down. Play as Vibey, Mad Mort's junkyard crew, the samurai, the pirates, the wizards or your own My Vibe character. Hold shoot and let go at the top of the meter for a perfect shot, sprint in for a dunk, or lob it up for an alley-oop. Play the computer, a friend on the same keyboard, or friends online on their own phones.",
+   "status": "Playable on phone (thumb stick) and desktop, 1 to 6 players, online rooms",
+   "source": "src/hoops",
+   "url": "https://myvibeverse.com/hoops"
+  },
+  {
+   "key": "flag-war",
+   "route": "/flag-war",
+   "aliases": [
+    "/flagwar",
+    "/flags"
+   ],
+   "name": "Flag War",
+   "emoji": "🚩",
+   "kind": "game",
+   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
+   "status": "Playable on phone and desktop, vs five computer nations",
+   "source": "src/flagwar",
+   "url": "https://myvibeverse.com/flag-war"
+  },
+  {
+   "key": "vibequest",
+   "route": "/vibequest",
+   "aliases": [
+    "/vibe-quest",
+    "/quest"
+   ],
+   "name": "VibeQuest",
+   "emoji": "🤖",
+   "kind": "game",
+   "blurb": "A side-scrolling platformer across floating sky islands: run and jump as a little orange robot, grab Vibe Coins and reach the portal, then take on a boss rush, a spooky zombie run, a candy run, a two-player couch fighter and co-op boss fights. Pick a character or upload your own, and challenge a friend online with a room link.",
+   "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
+   "source": "src/vibequest",
+   "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "volley",
+   "route": "/volt-volley",
+   "aliases": [
+    "/volley",
+    "/paddle",
+    "/paddles",
+    "/paddle-duel"
+   ],
+   "name": "Volt Volley",
+   "emoji": "🏓",
+   "kind": "game",
+   "blurb": "A neon paddle duel made for two people and one phone. Lay it flat between you, each slide a finger along your own end, and knock the ball back and forth. Hit it off the edge of your paddle to angle it, swipe as you hit to bend it with spin, and hang on when a long rally goes into OVERDRIVE. Or play the computer on easy, normal or hard. First to 5, 7 or 11.",
+   "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
+   "source": "src/volley",
+   "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "pool",
+   "route": "/pool",
+   "aliases": [
+    "/8-ball",
+    "/8ball",
+    "/eight-ball",
+    "/billiards"
+   ],
+   "name": "8-Ball Club",
+   "emoji": "🎱",
+   "kind": "game",
+   "blurb": "Eight-ball pool with physics that feel right: draw, follow and english all work, balls click and rattle into the leather, and the cushions throw spin back at you. Drag to aim, pull the cue back to shoot, call your pocket for the 8. Play the computer on easy, normal or hard, pass the phone to a friend, or send a link and play them online. Five tables, from a club room to deep space.",
+   "status": "Playable on phone and desktop, vs computer, pass and play, online by link",
+   "source": "src/pool",
+   "url": "https://myvibeverse.com/pool"
+  },
+  {
+   "key": "solitaire",
+   "route": "/solitaire",
+   "aliases": [
+    "/klondike",
+    "/freecell",
+    "/cards",
+    "/patience"
+   ],
+   "name": "Solitaire",
+   "emoji": "🃏",
+   "kind": "game",
+   "blurb": "The card game everybody knows, made to feel good. Drag a card or just tap it and it flies to the best spot, undo as much as you like, draw one or three, and when you win the whole deck bounces off the table. Switch to FreeCell for the thinking version, and pick a look: card club felt, neon night, island sunset, airmail or deep space.",
+   "status": "Playable on phone and desktop, Klondike and FreeCell",
+   "source": "src/solitaire",
+   "url": "https://myvibeverse.com/solitaire"
+  },
+  {
+   "key": "vibe-cup",
+   "route": "/vibe-cup",
+   "aliases": [
+    "/soccer",
+    "/football",
+    "/futbol",
+    "/kickabout"
+   ],
+   "name": "Vibe Cup",
+   "emoji": "⚽",
+   "kind": "game",
+   "blurb": "Five-a-side arcade soccer in a floodlit cage. Play the Vibe Cup, a six-club tournament where every other match runs live beside yours, or a quick match. Pick a club from around the Vibe Verse, ping passes about, slide in for the ball and hold shoot for a flaming SUPER SHOT. Two and a half minutes, golden goal if it is level. Play the computer, a friend on the same keyboard, or up to three friends online, each on their own phone.",
+   "status": "Playable on phone (thumb stick) and desktop, 1 to 4 players, online rooms",
+   "source": "src/vibecup",
+   "url": "https://myvibeverse.com/vibe-cup"
+  },
+  {
+   "key": "mort-maze",
+   "route": "/mort-maze",
+   "aliases": [
+    "/maze",
+    "/chomp",
+    "/munch"
+   ],
+   "name": "Mort's Maze",
+   "emoji": "🎈",
+   "kind": "game",
+   "blurb": "A maze chase on Vibe Island at night. Roll Vibey round the hedges eating every Vibey Coin while Mad Mort, Lunatic Linda, Hubcap Hank and Rusty Ray hunt you down. Pop a water balloon and the whole crew is soaked and running, so splash them back to the junkyard for big points.",
+   "status": "Playable on phone (swipe) and desktop, three mazes",
+   "source": "src/mortmaze",
+   "url": "https://myvibeverse.com/mort-maze"
+  },
+  {
+   "key": "bots",
+   "route": "/bots",
+   "aliases": [
+    "/bot"
+   ],
+   "name": "Bot Battle",
+   "emoji": "🥊",
+   "kind": "game",
+   "blurb": "Type your X handle and get a battle bot built from your vibe in seconds. Coach it through a rock-paper-scissors match, share the result card, and dare a friend's bot.",
+   "status": "Playable — phone or laptop, challenge links",
+   "source": "src/bots + src/pages/Bots.tsx + supabase/functions/bot-forge",
+   "url": "https://myvibeverse.com/bots"
+  },
+  {
+   "key": "oni",
+   "route": "/zombies",
+   "aliases": [
+    "/zombie",
+    "/oni",
+    "/tag",
+    "/oni-gokko"
+   ],
+   "name": "Zombie Tag",
+   "emoji": "🧟",
+   "kind": "game",
+   "blurb": "Tag at a summer festival for everybody in the room at once, with a twist: one player starts as a zombie, and anyone it touches turns too. Type a name, get a random character, and run. Last human standing wins. Phones, laptops and VR headsets in the same square.",
+   "status": "Playable — multiplayer, phone, laptop or VR; ?show for the projector",
+   "source": "src/oni + src/pages/Oni.tsx",
+   "url": "https://myvibeverse.com/zombies"
+  },
+  {
+   "key": "boxing",
+   "route": "/boxing",
+   "aliases": [
+    "/box",
+    "/haymaker",
+    "/punch"
+   ],
+   "name": "Haymaker",
+   "emoji": "🥊",
+   "kind": "game",
+   "blurb": "Boxing in your own living room. Prop your phone up, step back, and the camera watches you: throw real punches, lean away from a glowing glove to slip it, put your fists up to cover. The opponent stands in your room and your gloves are drawn on your own hands. Four fighters, from a rattling soup can to a thundercloud that is technically the champ. No camera? Same fight in a ring, with thumbs or keys.",
+   "status": "New: camera boxing on a phone or laptop, or thumbs and keys",
+   "source": "src/boxing + src/pages/Boxing.tsx",
+   "url": "https://myvibeverse.com/boxing"
+  },
+  {
+   "key": "magician",
+   "route": "/magician",
+   "aliases": [
+    "/vibe-magician",
+    "/hoshimura",
+    "/genie"
+   ],
+   "name": "The Magician",
+   "emoji": "🪄",
+   "kind": "hangout",
+   "blurb": "A valley village in rural Japan, and Vibey floating beside you in a wizard's hat. Say what you want the world to be, out loud, and it becomes it while you watch: rain, midnight, a cherry forest, northern lights, fireballs from the mountain. Rain puts the fireballs out.",
+   "status": "Playable — voice over OpenAI Realtime 2.1 or Live 1, flat, phone, or VR headset",
+   "source": "src/magician + src/pages/Magician.tsx + supabase/functions/vibe-magician-voice",
+   "url": "https://myvibeverse.com/magician"
+  },
+  {
+   "key": "better-fortnite",
+   "route": "/better-fortnite",
+   "aliases": [
+    "/better",
+    "/bf",
+    "/better-royale"
+   ],
+   "name": "Better Fortnite",
+   "emoji": "🪝",
+   "kind": "game",
+   "blurb": "The island, the storm and the build loop — plus augments you pick mid-match, a grapple on every hip, a second wind after your first down, and an island that does things while the circle closes.",
+   "status": "Playable — solo vs 99 with everything on",
+   "source": "src/royale",
+   "url": "https://myvibeverse.com/better-fortnite"
+  },
+  {
+   "key": "splash-royale",
+   "route": "/splash-royale",
+   "aliases": [
+    "/splash",
+    "/soaked",
+    "/water-fight",
+    "/soak"
+   ],
+   "name": "Splash Royale",
+   "emoji": "💦",
+   "kind": "game",
+   "blurb": "The same island as Drop Zero, in swim shorts. Ten soakers, water balloons, a glue gun that sticks two people together — grab a room code, text it to a friend, and be the last one dry.",
+   "status": "Playable — multiplayer water fight",
+   "source": "src/royale",
+   "url": "https://myvibeverse.com/splash-royale"
+  },
+  {
+   "key": "blob",
+   "route": "/blob",
+   "aliases": [
+    "/agar",
+    "/agario",
+    "/cells"
+   ],
+   "name": "BLOB",
+   "emoji": "🫧",
+   "kind": "game",
+   "blurb": "The petri dish. Hoover up pellets, run from anything bigger than you, and split to catch what runs — twenty-four rivals, one dish, and a leaderboard you can watch your own name climb. Grab a room code, text it to a friend, and share the dish.",
+   "status": "Playable — phone and desktop, rooms with friends",
+   "source": "src/blob",
+   "url": "https://myvibeverse.com/blob"
+  },
+  {
+   "key": "blob-battle",
+   "route": "/blob-battle",
+   "aliases": [
+    "/blobbattle"
+   ],
+   "name": "Blob Battle",
+   "emoji": "🟢",
+   "kind": "game",
+   "blurb": "A guest game on the arcade shelf. Eat what is smaller, run from what is bigger, split to catch what runs — last blob standing takes it.",
+   "status": "Playable — hosted by its author, framed here",
+   "source": "src/pages/PortalPlay.tsx",
+   "url": "https://myvibeverse.com/blob-battle"
+  },
+  {
+   "key": "coil",
+   "route": "/coil",
+   "aliases": [
+    "/slither",
+    "/snake",
+    "/worm"
+   ],
+   "name": "COIL",
+   "emoji": "🐍",
+   "kind": "game",
+   "blurb": "One long arena where nobody is too big to kill. You cannot stop and you cannot reverse — only turn — so getting in front of somebody is the whole game. The character you bought in the shop rides the front of your snake, and so does everybody else's.",
+   "status": "Playable — phone and desktop",
+   "source": "src/coil",
+   "url": "https://myvibeverse.com/coil"
+  },
+  {
+   "key": "empyrean",
+   "route": "/empyrean",
+   "aliases": [
+    "/floating-city",
+    "/skycity"
+   ],
+   "name": "The Empyrean",
+   "emoji": "🪐",
+   "kind": "world",
+   "blurb": "A city of glass on a rock that never landed, six hundred metres over a frozen lake that shows you all of it upside down. Ride the ring tram, walk into somebody's kitchen, take the lift to the sky deck, fly down to the camp on the ice — and after dark the lanterns go up. Walked on foot or flown with Vibe City's jetpack, as whoever you already are.",
+   "status": "Playable — a city, a jetpack, and things to do in both",
+   "source": "src/empyrean",
+   "url": "https://myvibeverse.com/empyrean"
+  },
+  {
+   "key": "dipsea",
+   "route": "/dipsea",
+   "aliases": [
+    "/quad-dipsea"
+   ],
+   "name": "The Dipsea",
+   "emoji": "🏃",
+   "kind": "game",
+   "blurb": "Mill Valley to Stinson Beach on foot: 688 stairs, Muir Woods, Cardiac, Steep Ravine, the ocean — the real course profile under your feet. Effort is the only control. Manage the legs, the bottle and the nausea that arrives at mile four, touch a tree when you can, and try to beat Janine, Liv and Noah to the beach. Then, if you must, run it four times.",
+   "status": "Playable — one Dipsea or the quad, desktop and phone",
+   "source": "src/dipsea + src/pages/Dipsea.tsx",
+   "url": "https://myvibeverse.com/dipsea"
+  },
+  {
+   "key": "airship",
+   "route": "/airship",
+   "aliases": [
+    "/pathfinder"
+   ],
+   "name": "Pathfinder",
+   "emoji": "🎈",
+   "kind": "game",
+   "blurb": "A 406-foot rigid airship over San Francisco Bay at sunset. Thirteen bags of helium, eight bags of ballast, a wind off the Golden Gate, and five relief drops — Sausalito, Alcatraz, Treasure Island, Angel Island, Berkeley — before you bring her home to Hangar One. She does everything twenty seconds after you ask, and every pallet you drop makes her lighter, which means up.",
+   "status": "Playable — slow, calm, and harder than it looks",
+   "source": "src/airship + src/pages/Airship.tsx",
+   "url": "https://myvibeverse.com/airship"
+  },
+  {
+   "key": "developer-trail",
+   "route": "/developer-trail",
+   "aliases": [
+    "/devtrail"
+   ],
+   "name": "Developer Trail",
+   "emoji": "🏘️",
+   "kind": "game",
+   "blurb": "Oregon Trail, but the wagon is a nine-lot cottage project. Pick who you are and where — Healdsburg, Bend, Bainbridge, Port Orchard — then walk the Path to Capital, entitle it, build it and sell it in thirty-six months. Every month you choose a pace and a card turns: a hidden cavern under lot four, a neighbour with a lawyer, an airship overhead. Two inks on paper. You know how this genre ends.",
+   "status": "Playable — a ten-minute run, any screen",
+   "source": "src/devtrail + src/pages/DeveloperTrail.tsx",
+   "url": "https://myvibeverse.com/developer-trail"
+  },
+  {
+   "key": "duck",
+   "route": "/duck",
+   "aliases": [
+    "/vibey-party"
+   ],
+   "name": "Duck On My Head",
+   "emoji": "🦆",
+   "kind": "game",
+   "blurb": "A house party from Vibey's own camera. You are a Reachy Mini on the coffee table with a rubber duck on your head, and six people want your attention. Look at whoever is talking. Keep the hotspot alive. Turn the volume up when it defaults low again. And when a sub-agent posts into your context that the SSH bridge is fixed, wait for the gap in the conversation before you say so out loud.",
+   "status": "Playable — two and a half minutes, then the biryani",
+   "source": "src/duck + src/pages/Duck.tsx",
+   "url": "https://myvibeverse.com/duck"
+  },
+  {
+   "key": "goggles",
+   "route": "/goggles",
+   "aliases": [
+    "/triathlon"
+   ],
+   "name": "The Half-Blind Triathlon",
+   "emoji": "🥽",
+   "kind": "game",
+   "blurb": "Lake Chelan, first triathlon, ten days' notice: the goggles fog on the first stroke and stay fogged, so you swim by orange blob, breathe on the beat and not into a wave, and drink a measurable percentage of the lake; then a bike with no top gear and no brakes over 1,700 feet of rollers, and a 10 km run on shoes with no cushion left, with a voice note every kilometre. Expected three hours. Closer to four. Finished.",
+   "status": "Playable: three legs, about seven minutes, desktop and phone",
+   "source": "src/goggles + src/pages/Goggles.tsx",
+   "url": "https://myvibeverse.com/goggles"
+  },
+  {
+   "key": "agentocracy",
+   "route": "/agentocracy",
+   "aliases": [
+    "/cardboard-city",
+    "/bainbridge"
+   ],
+   "name": "Agentocracy",
+   "emoji": "🏛️",
+   "kind": "game",
+   "blurb": "A cardboard Bainbridge Island run by fifty AI agents with a $20,000 treasury in Snack Bay tokens, and it works. The ferry horn opens a round, a proposal is read at the plaza, the agents argue, and you delegate to your agent, override it, or sit it out. Twelve rounds, one constitution, twenty invisible cows, and a shoe on the church roof.",
+   "status": "Playable: twelve ferries, three endings, desktop and phone",
+   "source": "src/agentocracy + src/pages/Agentocracy.tsx",
+   "url": "https://myvibeverse.com/agentocracy"
+  },
+  {
+   "key": "mars",
+   "route": "/mars",
+   "aliases": [
+    "/mars-college",
+    "/bombay-beach"
+   ],
+   "name": "Mars College",
+   "emoji": "🏜️",
+   "kind": "game",
+   "blurb": "Ten weeks off-grid near the Salton Sea on an electric unicycle with the music up: build a plywood shelter before the cold gets you, ride to town for water every few days, cook dinner at the one table so six camps eat together, get a noticeably longer hug, survive the brown wall of dust that comes in over the sea, and then take the whole thing down. Burning Man met AI nerds, but for three months, and somebody put a flag on the porta potties.",
+   "status": "Playable, ten weeks, desktop and phone",
+   "source": "src/mars + src/pages/Mars.tsx",
+   "url": "https://myvibeverse.com/mars"
+  },
+  {
+   "key": "phangan",
+   "route": "/phangan",
+   "aliases": [
+    "/koh-phangan",
+    "/flow-phangan"
+   ],
+   "name": "Flow Phangan",
+   "emoji": "🛵",
+   "kind": "game",
+   "blurb": "Koh Phangan, April 2025: ferry six builders round the ring road on a five-dollar scooter to a meetup at a secret location, one on the back at a time telling you about their Telegram bot, before the rain, before dark, and before Muay Thai at 8:30 whether you are ready or not.",
+   "status": "Playable, one eight-minute day, desktop and phone",
+   "source": "src/phangan + src/pages/Phangan.tsx",
+   "url": "https://myvibeverse.com/phangan"
+  },
+  {
+   "key": "coast-road",
+   "route": "/coast-road",
+   "aliases": [
+    "/longboard",
+    "/skate",
+    "/downhill"
+   ],
+   "name": "Coast Road",
+   "emoji": "🛹",
+   "kind": "game",
+   "blurb": "Two and a half kilometres downhill to the sea on a longboard, with the wind in the grass and in your ears. One road, two looks: a painted bay under a cumulus stack, or an action camera on a suburban descent that smears at the edges when you are fast.",
+   "status": "Playable: four minutes a run, desktop and phone",
+   "source": "src/coastroad + src/pages/CoastRoad.tsx",
+   "url": "https://myvibeverse.com/coast-road"
+  },
+  {
+   "key": "beck-road",
+   "route": "/beck-road",
+   "aliases": [
+    "/beck",
+    "/lytle-beach",
+    "/blakely"
+   ],
+   "name": "Beck Road",
+   "emoji": "🏡",
+   "kind": "world",
+   "blurb": "The neighbourhood around 8330 NE Beck Road on Bainbridge Island, from Blakely Elementary to Lytle Beach, rebuilt one to one from the map: every road down to the driveways, every building on its real footprint, mailboxes with the real numbers, the street signs, the power lines, the firs.",
+   "status": "Walkable: real geometry, procedural materials, sun or a grey day",
+   "source": "src/beck + src/pages/Beck.tsx",
+   "url": "https://myvibeverse.com/beck-road"
+  },
+  {
+   "key": "deep",
+   "route": "/deep",
+   "aliases": [
+    "/midnight-zone",
+    "/abyss"
+   ],
+   "name": "The Midnight Zone",
+   "emoji": "🔦",
+   "kind": "game",
+   "blurb": "Sink eight kilometres, on a submersible trimmed slightly heavy, until the sunlight gives out and the only light left is the light things make. Twelve real animals at their real depths — find them in the dark, survey them, and read what they are.",
+   "status": "Playable — desktop, phone, one long descent",
+   "source": "src/deep",
+   "url": "https://myvibeverse.com/deep"
+  },
+  {
+   "key": "orbit",
+   "route": "/orbit",
+   "aliases": [],
+   "name": "Orbit",
+   "emoji": "🛰️",
+   "kind": "game",
+   "blurb": "Hold to climb out of the gravity well, let go to fall back in, thread the gates. Stake Vibecoin into the round — everyone flies the same sky and the best run takes the pot.",
+   "status": "Playable — free flight, or staked",
+   "source": "src/orbit/orbit.ts",
+   "url": "https://myvibeverse.com/orbit"
+  },
+  {
+   "key": "arcade",
+   "route": "/arcade",
+   "aliases": [],
+   "name": "Vibe Arcade",
+   "emoji": "🕹️",
+   "kind": "game",
+   "blurb": "Coin-operated cabinets. Each one charges real Vibecoin to start and pays it back if you are good enough.",
+   "status": "Playable — three cabinets",
+   "source": "src/pages/VibeArcade.tsx",
+   "url": "https://myvibeverse.com/arcade"
+  },
+  {
+   "key": "shop",
+   "route": "/shop",
+   "aliases": [],
+   "name": "The Vibe Shop",
+   "emoji": "🛍️",
+   "kind": "tool",
+   "blurb": "Spend Vibecoin on hats, jetpacks and flames. What you buy is tied to your wallet, so it follows you to any device.",
+   "status": "Open — twenty-two items",
+   "source": "src/pages/VibeShop.tsx",
+   "url": "https://myvibeverse.com/shop"
+  },
+  {
+   "key": "blue-angels",
+   "route": "/blue-angels",
+   "aliases": [
+    "/angels",
+    "/seafair-show"
+   ],
+   "name": "Blue Angels",
+   "emoji": "🔵",
+   "kind": "game",
+   "blurb": "Seafair over Lake Washington. You fly number 1 and the other five fly your wing — over a real Seattle, from Alki to Rainier.",
+   "status": "Playable — desktop, phone, gamepad",
+   "source": "src/angels",
+   "url": "https://myvibeverse.com/blue-angels"
+  },
+  {
+   "key": "fnaf",
+   "route": "/fnaf",
+   "aliases": [
+    "/five-nights"
+   ],
+   "name": "Five Nights at Vibey's",
+   "emoji": "🐻",
+   "kind": "game",
+   "blurb": "Midnight to six in a pizzeria that does not want you there. Two doors, two lights, eleven cameras, one battery — and four animatronics walking the building on their own.",
+   "status": "Playable — five nights, and a sixth if you earn it",
+   "source": "src/fnaf",
+   "url": "https://myvibeverse.com/fnaf"
+  },
+  {
+   "key": "conservatory",
+   "route": "/conservatory",
+   "aliases": [
+    "/glasshouse"
+   ],
+   "name": "The Conservatory",
+   "emoji": "🪴",
+   "kind": "world",
+   "blurb": "Forty-eight metres of Victorian glasshouse, late on a wet afternoon. The sun comes in sideways and the roof ribs cut it into bars. Nothing to collect, nothing to survive — walk to the far end and back.",
+   "status": "Playable — a room, and a walk",
+   "source": "src/conservatory",
+   "url": "https://myvibeverse.com/conservatory"
+  },
+  {
+   "key": "city",
+   "route": "/city",
+   "aliases": [
+    "/world"
+   ],
+   "name": "Vibe City",
+   "emoji": "🏙️",
+   "kind": "world",
+   "blurb": "Jetpack a neon district — multiplayer, NPCs, star runs, and Vibey to talk to. Then swim out and dive: the bay has wrecks on the bottom, and somewhere offshore it does not have a bottom at all.",
+   "status": "Playable — multiplayer",
+   "source": "src/pages/City.tsx + src/components/city + src/city",
+   "url": "https://myvibeverse.com/city"
+  },
+  {
+   "key": "vibeverse",
+   "route": "/vibeverse",
+   "aliases": [
+    "/explorer",
+    "/long-silence"
+   ],
+   "name": "The Vibeverse",
+   "emoji": "🛰️",
+   "kind": "game",
+   "blurb": "The whole place, seen from orbit. Fly the survey vessel Vibey between the stars — some of them are real worlds you can land on, and one of them shoots back.",
+   "status": "Playable — desktop, wants a real GPU",
+   "source": "src/longsilence",
+   "url": "https://myvibeverse.com/vibeverse"
+  },
+  {
+   "key": "strange-new-worlds",
+   "route": "/strange-new-worlds",
+   "aliases": [
+    "/snw",
+    "/starfleet"
+   ],
+   "name": "Strange New Worlds",
+   "emoji": "🛸",
+   "kind": "game",
+   "blurb": "The other half of Star Trek — the half where nobody shoots. Twelve real systems on a real chart, warp between them at the real warp scale, make orbit, run the sensors, then beam down and talk to whoever is waiting. Vulcan, Qo'noS, Bajor, Risa, Talos IV, and Wolf 359 where the fleet is still lying.",
+   "status": "Playable — twelve worlds, everyone on them talks back",
+   "source": "src/starfleet",
+   "url": "https://myvibeverse.com/strange-new-worlds"
+  },
+  {
+   "key": "i-spy",
+   "route": "/i-spy",
+   "aliases": [
+    "/ispy",
+    "/geometry-dash",
+    "/i-spy/spire"
+   ],
+   "name": "I Spy",
+   "emoji": "👁",
+   "kind": "game",
+   "blurb": "The Geometry Dash level, in two dimensions — one button, one beat per jump, and a screen so full of spikes that most of them have to be lying, because they are. Eleven of them now, one per corner of the vibeverse, plus The Spire: all eleven stacked into a single climb with three lives between them.",
+   "status": "Playable — 11 worlds + The Spire, desktop and phone, one button",
+   "source": "src/ispy",
+   "url": "https://myvibeverse.com/i-spy"
+  },
+  {
+   "key": "edm-town",
+   "route": "/edm-town",
+   "aliases": [],
+   "name": "EDM Town",
+   "emoji": "🪩",
+   "kind": "hangout",
+   "blurb": "Low-poly neon festival town — lasers, a dancing crowd, photo mode, and a guestbook.",
+   "status": "Playable",
+   "source": "src/pages/EdmTown.tsx",
+   "url": "https://myvibeverse.com/edm-town"
+  },
+  {
+   "key": "ski",
+   "route": "/city?spawn=ski",
+   "aliases": [],
+   "name": "Powder Peak",
+   "emoji": "⛷️",
+   "kind": "world",
+   "blurb": "The ski world — carve real slopes, ride the gondola, warm up at the Vibe Lodge.",
+   "status": null,
+   "source": "src/components/city",
+   "url": "https://myvibeverse.com/city?spawn=ski"
+  },
+  {
+   "key": "home-alone",
+   "route": "/house-rules",
+   "aliases": [
+    "/home-alone",
+    "/traps"
+   ],
+   "name": "House Rules",
+   "emoji": "🪤",
+   "kind": "game",
+   "blurb": "You are eight, the house is yours until Sunday, and five people would like what is in it. Lay marbles, tripwires, soap and a springboard where they have to walk, then shout and watch one trap throw a burglar into the next.",
+   "status": "Playable: five nights, endless after that, and a sandbox",
+   "source": "src/homealone",
+   "url": "https://myvibeverse.com/house-rules"
+  },
+  {
+   "key": "trek",
+   "route": "/trek",
+   "aliases": [
+    "/star-trek",
+    "/final-frontier"
+   ],
+   "name": "The Final Frontier",
+   "emoji": "🖖",
+   "kind": "game",
+   "blurb": "You are the captain, and the main viewscreen is a live render of the space your ship is actually in. Five episodes, one Constitution-class starship, and a crew who tell you what they see.",
+   "status": "Playable — five episodes, desktop and phone",
+   "source": "src/trek",
+   "url": "https://myvibeverse.com/trek"
+  },
+  {
+   "key": "run",
+   "route": "/run",
+   "aliases": [
+    "/gump",
+    "/forrest"
+   ],
+   "name": "Run, Vibey, Run",
+   "emoji": "🏃",
+   "kind": "game",
+   "blurb": "A whole life, at a run, with the timeline of it across the top of the screen. Six chapters: the road out of Greenbow with the braces still on, a kickoff return that does not stop at the end zone, the treeline in the rain, a ping-pong match to eleven, a shrimp boat in a hurricane, and then across America with the crowd assembling behind you.",
+   "status": "Playable — six chapters, desktop and phone",
+   "source": "src/gump",
+   "url": "https://myvibeverse.com/run"
+  },
+  {
+   "key": "sf",
+   "route": "/sf",
+   "aliases": [
+    "/san-francisco",
+    "/free-fall"
+   ],
+   "name": "San Francisco",
+   "emoji": "🌉",
+   "kind": "game",
+   "blurb": "The real city, hill for hill, bridge for bridge, nine kilometres of it — in the weather San Francisco is actually having right now, fetched live: if Karl is in off the Pacific this afternoon, he is in here too. Other people are in it with you, as their own characters, with their names above their heads. Walk it past thirty-three landmarks, get into any parked car and drive off, and share the streets with a crowd cast by neighbourhood and by the hour. Then climb the Terraces on Twin Peaks — seven watercolour levels, a pagoda, a vineyard and a snow line, ending in a pavilion at 440 metres. Nothing is chasing you and nothing is keeping score.",
+   "status": "Multiplayer open world — walk it, drive it, or fly it",
+   "source": "src/sf",
+   "url": "https://myvibeverse.com/sf"
+  },
+  {
+   "key": "garden",
+   "route": "/garden",
+   "aliases": [
+    "/gallery"
+   ],
+   "name": "Memory Garden",
+   "emoji": "🌱",
+   "kind": "hangout",
+   "blurb": "Vibey's memory garden — walk among planted memories and the art fair.",
+   "status": null,
+   "source": "src/pages/MemoryGarden.tsx",
+   "url": "https://myvibeverse.com/garden"
+  },
+  {
+   "key": "first-light",
+   "route": "/first-light",
+   "aliases": [
+    "/lake"
+   ],
+   "name": "First Light",
+   "emoji": "🌒",
+   "kind": "world",
+   "blurb": "A lake an hour before sunrise. Nothing to win — walk the shore, stand in the shallows, and watch it come up.",
+   "status": "Playable — walk it",
+   "source": "src/firstlight",
+   "url": "https://myvibeverse.com/first-light"
+  },
+  {
+   "key": "coin",
+   "route": "/coin",
+   "aliases": [
+    "/vibe",
+    "/wallet"
+   ],
+   "name": "Vibe Coin",
+   "emoji": "🪙",
+   "kind": "tool",
+   "blurb": "Our community currency, on one page: make an account, earn Vibecoin playing, and claim it as a real token when you have enough to care about.",
+   "status": null,
+   "source": "src/pages/VibeHub.tsx",
+   "url": "https://myvibeverse.com/coin"
+  },
+  {
+   "key": "golf",
+   "route": "/golf",
+   "aliases": [],
+   "name": "Vibe Golf",
+   "emoji": "⛳",
+   "kind": "game",
+   "blurb": "Physics golf across 63 holes — portals, jetpacks, and a bag of very silly balls.",
+   "status": "Playable — 63 holes",
+   "source": "src/golf",
+   "url": "https://myvibeverse.com/golf"
+  },
+  {
+   "key": "evolve",
+   "route": "/evolve",
+   "aliases": [
+    "/bestiary"
+   ],
+   "name": "Evolution",
+   "emoji": "🧬",
+   "kind": "game",
+   "blurb": "The evolution sim — play a creature, eat, mutate, survive the apex.",
+   "status": "Playable",
+   "source": "src/game",
+   "url": "https://myvibeverse.com/evolve"
+  },
+  {
+   "key": "venus",
+   "route": "/venus",
+   "aliases": [
+    "/venus-rising",
+    "/cloud-city",
+    "/aphrodite"
+   ],
+   "name": "Venus Rising",
+   "emoji": "♀️",
+   "kind": "game",
+   "blurb": "Everyone raced to the Moon, then Mars. Nobody looked at Venus. Fire yourself off the lunar mass driver, fall sunward, and build a city floating 54 km up in the clouds, where it is 30 °C, the gravity is 0.9 g and breathable air is a lifting gas. Everything heavy pulls you toward a 462 °C surface. Keep it in the band and build the utopia nobody saw coming.",
+   "status": "Playable — desktop and phone, saves as you go",
+   "source": "src/venus + src/pages/Venus.tsx",
+   "url": "https://myvibeverse.com/venus"
+  },
+  {
+   "key": "airplane",
+   "route": "/airplane",
+   "aliases": [
+    "/flight-209",
+    "/209"
+   ],
+   "name": "Airplane!",
+   "emoji": "🛩️",
+   "kind": "game",
+   "blurb": "Trans American 209, Los Angeles to Chicago. The crew had the fish, there are 187 people behind you, and O'Hare is under a thunderstorm. You are in the left seat of a 707.",
+   "status": "Playable — desktop, phone, gamepad",
+   "source": "src/airplane",
+   "url": "https://myvibeverse.com/airplane"
+  },
+  {
+   "key": "drop-zero",
+   "route": "/drop-zero?mode=classic",
+   "aliases": [
+    "/royale",
+    "/br"
+   ],
+   "name": "Drop Zero (classic)",
+   "emoji": "🪂",
+   "kind": "game",
+   "blurb": "The original: bullets, health bars and a purple storm. The same island Splash Royale is played on, from before anyone filled the guns with water.",
+   "status": "Playable — the pre-water build",
+   "source": "src/royale",
+   "url": "https://myvibeverse.com/drop-zero?mode=classic"
+  },
+  {
+   "key": "2048",
+   "route": "/2048",
+   "aliases": [
+    "/twenty48",
+    "/merge"
+   ],
+   "name": "Neon 2048",
+   "emoji": "🔢",
+   "kind": "game",
+   "blurb": "2048, painted out of the petri dish — every tile a lit cell on BLOB's dark water, climbing the colour wheel as it doubles. Swipe or arrow, one undo, and the tile you are playing for is the only green on the board.",
+   "status": "Playable — phone and desktop, 4×4 and 5×5",
+   "source": "src/twenty48",
+   "url": "https://myvibeverse.com/2048"
+  },
+  {
+   "key": "terminal",
+   "route": "/terminal",
+   "aliases": [],
+   "name": "The Terminal",
+   "emoji": "🛫",
+   "kind": "world",
+   "blurb": "The front door. Stand on a platform in the sky with every world floating around you, and pick one.",
+   "status": "Playable — the lobby",
+   "source": "src/terminal",
+   "url": "https://myvibeverse.com/terminal"
+  },
+  {
+   "key": "cannon-run",
+   "route": "/cannon-run",
+   "aliases": [
+    "/cannon-chase",
+    "/cannonchase",
+    "/cannonrun",
+    "/car-chase",
+    "/chase"
+   ],
+   "name": "Cannon Chase",
+   "emoji": "💣",
+   "kind": "game",
+   "blurb": "Midnight on a desert highway, an old ship's cannon bolted into the bed of your pickup, and Mad Mort's headlights filling the rear view. Swerve, hit the nitro, and lob iron at him until his truck gives up. Then he comes back in a bigger one, all the way up to a train, with his junkyard pals in ridiculous hats for backup. Two trucks on one screen or a friend on their phone, and then his cousin Lunatic Linda joins the chase.",
+   "status": "New: the showdown at Dot's Diner",
+   "source": "src/cannonrun + src/pages/CannonRun.tsx",
+   "url": "https://myvibeverse.com/cannon-run"
+  },
+  {
+   "key": "fogcity",
+   "route": "/fogcity",
+   "aliases": [
+    "/fog-city"
+   ],
+   "name": "Fog City",
+   "emoji": "🌁",
+   "kind": "game",
+   "blurb": "An open-world San Francisco built to run fast. Walk the hills, borrow any car on the street, run courier jobs between the Painted Ladies, the Pyramid, Coit Tower and the far side of the Golden Gate, and lose the police when you drive like it. Day turns to night, the windows come on, and the fog rolls in when you ask it to.",
+   "status": "New: drive it, walk it, outrun the heat",
+   "source": "src/fogcity + src/pages/FogCity.tsx",
+   "url": "https://myvibeverse.com/fogcity"
+  },
+  {
+   "key": "island-2",
+   "route": "/island-2",
+   "aliases": [
+    "/vibe-island-2"
+   ],
+   "name": "Vibe Island II",
+   "emoji": "🏝️",
+   "kind": "world",
+   "blurb": "The floating archipelago, rebuilt — a carved lagoon that spills into the clouds, and islands you can fly underneath.",
+   "status": "In progress — fly it now",
+   "source": "src/island2",
+   "url": "https://myvibeverse.com/island-2"
+  },
+  {
+   "key": "seafair",
+   "route": "/seafair",
+   "aliases": [],
+   "name": "Seafair 2117",
+   "emoji": "🛩️",
+   "kind": "world",
+   "blurb": "Future Seattle on Seafair weekend. Hydros on Lake Washington, Blue Angels overhead, and something alien holding the Space Needle.",
+   "status": "In progress — playable, being art-directed",
+   "source": "src/seafair",
+   "url": "https://myvibeverse.com/seafair"
+  },
+  {
+   "key": "dunes",
+   "route": "/dunes",
+   "aliases": [
+    "/dune-sea"
+   ],
+   "name": "The Dune Sea",
+   "emoji": "🏜️",
+   "kind": "game",
+   "blurb": "Sandboard nine hundred metres of sunset dunes down to the oasis. You never push — the slope is the engine — and every gate you ride puts the sun back up.",
+   "status": "Playable — one long descent, desktop and phone",
+   "source": "src/dunes",
+   "url": "https://myvibeverse.com/dunes"
+  },
+  {
+   "key": "glass-lake",
+   "route": "/glass-lake",
+   "aliases": [
+    "/aurora"
+   ],
+   "name": "The Glass Lake",
+   "emoji": "🌌",
+   "kind": "world",
+   "blurb": "Black ice at night under a living aurora. Skate it, carve it, and bring twelve fallen shards back to the sky.",
+   "status": "Playable — skate, carve, collect",
+   "source": "src/glasslake",
+   "url": "https://myvibeverse.com/glass-lake"
+  },
+  {
+   "key": "san-palmas",
+   "route": "/san-palmas",
+   "aliases": [
+    "/fps"
+   ],
+   "name": "San Palmas",
+   "emoji": "🌴",
+   "kind": "game",
+   "blurb": "Tropical San Francisco — the vibeverse's FPS. Guns, sun, and a very long draw distance.",
+   "status": "Playable — move, look, shoot",
+   "source": "src/palmas",
+   "url": "https://myvibeverse.com/san-palmas"
+  },
+  {
+   "key": "frisco",
+   "route": "/frisco",
+   "aliases": [
+    "/vibe-francisco",
+    "/toy-sf"
+   ],
+   "name": "Vibe Francisco",
+   "emoji": "🌁",
+   "kind": "world",
+   "blurb": "San Francisco as a toy you can fly around. The real downtown — both street grids, the hills, the waterfront, twelve landmarks from the Transamerica to Alcatraz — painted in flat colour and built small enough to hold. Strap the jetpack on your own character, ride the Powell Street cable car, fly a ring course up Market, and watch nine thousand windows come on at dusk.",
+   "status": "Playable — walk it, fly it, or ride the cable car",
+   "source": "src/frisco",
+   "url": "https://myvibeverse.com/frisco"
+  },
+  {
+   "key": "moon",
+   "route": "/city?spawn=moon",
+   "aliases": [],
+   "name": "The Moon",
+   "emoji": "🌙",
+   "kind": "world",
+   "blurb": "A tiny landable moon near Vibe Island — touch down on the glowing pad and plant your flag.",
+   "status": null,
+   "source": "src/components/city",
+   "url": "https://myvibeverse.com/city?spawn=moon"
+  },
+  {
+   "key": "vibestar",
+   "route": "/city?spawn=vibestar",
+   "aliases": [],
+   "name": "Vibe Star",
+   "emoji": "⭐",
+   "kind": "world",
+   "blurb": "The star above the city — the long way up, and the view from it.",
+   "status": null,
+   "source": "src/components/city",
+   "url": "https://myvibeverse.com/city?spawn=vibestar"
+  },
+  {
+   "key": "island-explorer",
+   "route": "/island-explorer",
+   "aliases": [
+    "/island"
+   ],
+   "name": "Island Explorer",
+   "emoji": "🧭",
+   "kind": "world",
+   "blurb": "Pick a character and a world — Sunset Cove, Sky Island, the village — and walk, run and jump around it.",
+   "status": null,
+   "source": "src/island",
+   "url": "https://myvibeverse.com/island-explorer"
+  },
+  {
+   "key": "space",
+   "route": "/space",
+   "aliases": [
+    "/unit7"
+   ],
+   "name": "Space Outpost",
+   "emoji": "🌌",
+   "kind": "hangout",
+   "blurb": "Vibey 2.0's late-night show on a floating asteroid, with the alien next door.",
+   "status": null,
+   "source": "src/pages/Unit7Playground.tsx",
+   "url": "https://myvibeverse.com/space"
+  },
+  {
+   "key": "ninja",
+   "route": "/ninja",
+   "aliases": [],
+   "name": "Fruit Ninja",
+   "emoji": "🍉",
+   "kind": "game",
+   "blurb": "Slice fruit in VR (or with the mouse) and chase the high score.",
+   "status": "Playable",
+   "source": "src/pages/FruitNinja.tsx",
+   "url": "https://myvibeverse.com/ninja"
+  },
+  {
+   "key": "globetrotter",
+   "route": "/globetrotter",
+   "aliases": [
+    "/geo"
+   ],
+   "name": "Globetrotter",
+   "emoji": "🌍",
+   "kind": "game",
+   "blurb": "The world inside the world — get dropped somewhere on the real Earth and work out where you are.",
+   "status": "Playable",
+   "source": "src/pages/Globetrotter.tsx",
+   "url": "https://myvibeverse.com/globetrotter"
+  },
+  {
+   "key": "go",
+   "route": "/go",
+   "aliases": [],
+   "name": "Vibe GO",
+   "emoji": "📍",
+   "kind": "game",
+   "blurb": "Pokémon-GO-style catching in the real world — walk around, find vibes, collect them.",
+   "status": "Playable — phone first",
+   "source": "src/pages/VibeGo.tsx",
+   "url": "https://myvibeverse.com/go"
+  },
+  {
+   "key": "museum",
+   "route": "/museum",
+   "aliases": [],
+   "name": "Fractal Museum",
+   "emoji": "🖼️",
+   "kind": "hangout",
+   "blurb": "A walkable, Seuss-flavoured gallery of famous fractals.",
+   "status": null,
+   "source": "src/pages/Museum.tsx",
+   "url": "https://myvibeverse.com/museum"
+  },
+  {
+   "key": "agent-lobby",
+   "route": "/agent-lobby",
+   "aliases": [],
+   "name": "VIBE World",
+   "emoji": "🛋️",
+   "kind": "hangout",
+   "blurb": "An always-on room that agents join over HTTP and live in. Drop in and see who is home.",
+   "status": null,
+   "source": "src/pages/AgentLobby.tsx",
+   "url": "https://myvibeverse.com/agent-lobby"
+  },
+  {
+   "key": "village",
+   "route": "/welcome",
+   "aliases": [],
+   "name": "Healdsburg Village",
+   "emoji": "🗺️",
+   "kind": "world",
+   "blurb": "Where this all started — the real Healdsburg map, with Vibey, Unit-7, choppers and spawnable worlds over the real streets.",
+   "status": "The original",
+   "source": "src/pages/Index.tsx + src/components/MapView.tsx",
+   "url": "https://myvibeverse.com/welcome"
+  },
+  {
+   "key": "lobby",
+   "route": "/lobby",
+   "aliases": [],
+   "name": "Lobby",
+   "emoji": "🏎️",
+   "kind": "tool",
+   "blurb": "Pick your character and vehicle, Mario-Kart style. ~60 to choose from.",
+   "status": null,
+   "source": "src/pages/Lobby.tsx",
+   "url": "https://myvibeverse.com/lobby"
+  },
+  {
+   "key": "characters",
+   "route": "/character-select",
+   "aliases": [
+    "/characters",
+    "/profile"
+   ],
+   "name": "Characters",
+   "emoji": "🧍",
+   "kind": "tool",
+   "blurb": "Who you are everywhere else — pick a character and it follows you between worlds.",
+   "status": null,
+   "source": "src/pages/CharacterSelect.tsx",
+   "url": "https://myvibeverse.com/character-select"
+  },
+  {
+   "key": "passport",
+   "route": "/passport",
+   "aliases": [
+    "/stamps"
+   ],
+   "name": "The Passport",
+   "emoji": "🛂",
+   "kind": "tool",
+   "blurb": "One badge for every world in here, lit if you have been and locked if you have not. Go back to a place often enough and its stamp gains rings. One of them has no page at all and has to be earned on the ground.",
+   "status": "Open — twenty-eight stamps to collect",
+   "source": "src/pages/Passport.tsx",
+   "url": "https://myvibeverse.com/passport"
+  },
+  {
+   "key": "manifesto",
+   "route": "/manifesto",
+   "aliases": [
+    "/future"
+   ],
+   "name": "The Arcade of the Future",
+   "emoji": "✍️",
+   "kind": "tool",
+   "blurb": "Why any of this exists. Everyone can build now, because we can finally say what we mean to a computer and have it understood — and with ownership behind it, what you build stays yours. The page to send somebody before they open anything else.",
+   "status": "Read it",
+   "source": "src/pages/Manifesto.tsx",
+   "url": "https://myvibeverse.com/manifesto"
+  },
+  {
+   "key": "chronicle",
+   "route": "/chronicle",
+   "aliases": [
+    "/history"
+   ],
+   "name": "The Chronicle",
+   "emoji": "📜",
+   "kind": "tool",
+   "blurb": "Every world, in the order it appeared — read out of git, so it is exactly as true as the repository. When it was born, how many commits it took, how many hands. The one page here that needs no server, no account and no network, and will still open in a hundred years.",
+   "status": "A history that writes itself",
+   "source": "src/pages/Chronicle.tsx + scripts/chronicle.mjs",
+   "url": "https://myvibeverse.com/chronicle"
+  },
+  {
+   "key": "portal",
+   "route": "/build",
+   "aliases": [
+    "/build-a-game"
+   ],
+   "name": "The Portal",
+   "emoji": "🚪",
+   "kind": "tool",
+   "blurb": "The door for games nobody here wrote. Yours stays on your domain, in your repo, under your name — add four lines of JavaScript and it can pay the people who play it in Vibey Coins. It runs sandboxed, on an allowance, and it is never told who the player is.",
+   "status": "Open — one game in, room for yours",
+   "source": "src/portal",
+   "url": "https://myvibeverse.com/build"
+  },
+  {
+   "key": "newsroom",
+   "route": "/newsroom",
+   "aliases": [
+    "/press"
+   ],
+   "name": "The Newsroom",
+   "emoji": "🗞",
+   "kind": "hangout",
+   "blurb": "The floor the paper is put together on. The wire comes in overhead, the presses wait for first light, the back issues hang on a spike, and the editor takes letters at the desk.",
+   "status": "Open all night",
+   "source": "src/newsroom",
+   "url": "https://myvibeverse.com/newsroom"
+  },
+  {
+   "key": "times",
+   "route": "/times",
+   "aliases": [],
+   "name": "The Vibe Times",
+   "emoji": "📰",
+   "kind": "tool",
+   "blurb": "The world's own newspaper. A new issue every morning: what got built, who greeted whom, and the wire from outside the sky.",
+   "status": null,
+   "source": "src/pages/VibeTimes.tsx",
+   "url": "https://myvibeverse.com/times"
+  },
+  {
+   "key": "companions",
+   "route": "/companions",
+   "aliases": [],
+   "name": "Agent Lab",
+   "emoji": "🧪",
+   "kind": "tool",
+   "blurb": "Experimental — hatch your own companion: name it, give it a personality, pick a look.",
+   "status": "Experimental",
+   "source": "src/pages/Companions.tsx",
+   "url": "https://myvibeverse.com/companions"
+  },
+  {
+   "key": "world-builder",
+   "route": "/world-builder",
+   "aliases": [],
+   "name": "World Builder",
+   "emoji": "🛠️",
+   "kind": "tool",
+   "blurb": "Describe the world you want and walk out with a paste-ready prompt for any AI editor.",
+   "status": null,
+   "source": "src/pages/WorldBuilder.tsx",
+   "url": "https://myvibeverse.com/world-builder"
+  },
+  {
+   "key": "submit-world",
+   "route": "/submit-world",
+   "aliases": [],
+   "name": "Submit a World",
+   "emoji": "➕",
+   "kind": "tool",
+   "blurb": "Built something? Send it in and it lands in the hub next to everything else.",
+   "status": null,
+   "source": "src/pages/SubmitWorld.tsx",
+   "url": "https://myvibeverse.com/submit-world"
+  },
+  {
+   "key": "about",
+   "route": "/about",
+   "aliases": [],
+   "name": "About",
+   "emoji": "✨",
+   "kind": "tool",
+   "blurb": "What this is and how it is stitched together, told on a floating asteroid.",
+   "status": null,
+   "source": "src/pages/About.tsx",
+   "url": "https://myvibeverse.com/about"
+  }
+ ],
+ "characters": [
+  {
+   "id": "toadstool",
+   "label": "Toadstool",
+   "emoji": "🍄",
+   "blurb": "A cap, a soft round body, and legs much too short for either.",
+   "builtInCode": true
+  },
+  {
+   "id": "master-moss",
+   "label": "Master Moss",
+   "emoji": "🌿",
+   "blurb": "Knee high, very old, ears out to here. Came down off the carrier to see the city for himself.",
+   "builtInCode": true
+  },
+  {
+   "id": "bloop",
+   "label": "Bloop",
+   "emoji": "🔶",
+   "blurb": "BL-00P, Master Moss's droid. Beeps a lot. Not allowed to use the lasers.",
+   "builtInCode": true
+  },
+  {
+   "id": "nimbus",
+   "label": "Nimbus",
+   "emoji": "☁️",
+   "blurb": "A storm cloud with a spark in its chest. Floats, and never quite lands.",
+   "builtInCode": true
+  },
+  {
+   "id": "peppermint",
+   "label": "Peppermint",
+   "emoji": "🍬",
+   "blurb": "A striped ball that rolls at real speed, with a head that stays upright on top.",
+   "builtInCode": true
+  },
+  {
+   "id": "coral",
+   "label": "Coral",
+   "emoji": "🪸",
+   "blurb": "Pink, spotted and sideways. Pinch's cousin from the warm end of the reef.",
+   "builtInCode": true
+  },
+  {
+   "id": "wisp",
+   "label": "Wisp",
+   "emoji": "👻",
+   "blurb": "A pale drift with a glowing hem. Does not walk, and is not sorry.",
+   "builtInCode": true
+  },
+  {
+   "id": "gourd",
+   "label": "Gourd",
+   "emoji": "🎃",
+   "blurb": "A pumpkin on stubby legs. Rocks along like it just won a ribbon.",
+   "builtInCode": true
+  },
+  {
+   "id": "lily",
+   "label": "Lily",
+   "emoji": "🐸",
+   "blurb": "A frog who hops everywhere and has opinions about the pond.",
+   "builtInCode": true
+  },
+  {
+   "id": "rusty",
+   "label": "Rusty",
+   "emoji": "🦊",
+   "blurb": "A fox at a proper trot, white chest, brush of a tail.",
+   "builtInCode": true
+  },
+  {
+   "id": "honey",
+   "label": "Honey",
+   "emoji": "🧸",
+   "blurb": "A small bear on short legs. Rocks along, mostly looking for snacks.",
+   "builtInCode": true
+  },
+  {
+   "id": "rook",
+   "label": "Rook",
+   "emoji": "♜",
+   "blurb": "A chess piece that left the board. Mirror plate, bucket helm, red cape.",
+   "builtInCode": true
+  },
+  {
+   "id": "disco",
+   "label": "Disco",
+   "emoji": "🪩",
+   "blurb": "Mirror plating, light bands and a glowing scarf. Brought its own dance floor.",
+   "builtInCode": true
+  },
+  {
+   "id": "cosmo",
+   "label": "Cosmo",
+   "emoji": "🧑‍🚀",
+   "blurb": "A small astronaut in a big helmet, jetpack on, nowhere near home.",
+   "builtInCode": true
+  },
+  {
+   "id": "fuzz",
+   "label": "Fuzz",
+   "emoji": "🕷️",
+   "blurb": "Eight hairy legs and no hurry at all. Friendlier than it looks.",
+   "builtInCode": true
+  },
+  {
+   "id": "scarab",
+   "label": "Scarab",
+   "emoji": "🪲",
+   "blurb": "A beetle in green chrome, scuttling broadside.",
+   "builtInCode": true
+  },
+  {
+   "id": "hoot",
+   "label": "Hoot",
+   "emoji": "🦉",
+   "blurb": "Small, speckled, all eyes and a beak. Up all night.",
+   "builtInCode": true
+  },
+  {
+   "id": "kindle",
+   "label": "Kindle",
+   "emoji": "🐲",
+   "blurb": "A hatchling dragon. Too small for the wings, too proud to notice.",
+   "builtInCode": true
+  },
+  {
+   "id": "moxie",
+   "label": "Moxie",
+   "emoji": "⚡",
+   "blurb": "A fin of a crest, neon piping and a hot pink scarf. Loud on purpose.",
+   "builtInCode": true
+  },
+  {
+   "id": "avalanche",
+   "label": "Avalanche",
+   "emoji": "🏔️",
+   "blurb": "Snow-white fur, horns and tusks, built like a doorway.",
+   "builtInCode": true
+  },
+  {
+   "id": "dotty",
+   "label": "Dotty",
+   "emoji": "🐞",
+   "blurb": "A ladybird on stubby legs, antennae bobbing a beat behind.",
+   "builtInCode": true
+  },
+  {
+   "id": "flux",
+   "label": "Flux",
+   "emoji": "✦",
+   "blurb": "Built from code, not a model file. Animated head to toe.",
+   "builtInCode": true
+  },
+  {
+   "id": "webslinger",
+   "label": "Webslinger",
+   "emoji": "🕷️",
+   "blurb": "Red-and-blue wall-crawler. Big lenses, quick feet, no model file.",
+   "builtInCode": true
+  },
+  {
+   "id": "nightcape",
+   "label": "Nightcape",
+   "emoji": "🦇",
+   "blurb": "Cowl, ears, and a cape that swings through every turn.",
+   "builtInCode": true
+  },
+  {
+   "id": "whiskers",
+   "label": "Whiskers",
+   "emoji": "🐈",
+   "blurb": "An orange menace. The tail whips when you corner.",
+   "builtInCode": true
+  },
+  {
+   "id": "emberwing",
+   "label": "Emberwing",
+   "emoji": "🐉",
+   "blurb": "Horns, spiked tail, and wings that spread when you leave the ground.",
+   "builtInCode": true
+  },
+  {
+   "id": "marshmallow",
+   "label": "Marshmallow",
+   "emoji": "🤍",
+   "blurb": "Inflated, not built. No seams, no joints, no visor — two dots and the bar between them.",
+   "builtInCode": true
+  },
+  {
+   "id": "scrap",
+   "label": "Scrap",
+   "emoji": "🔭",
+   "blurb": "A crate on tracks with binoculars for a head. The wheels turn at the speed you are actually going.",
+   "builtInCode": true
+  },
+  {
+   "id": "ovoid",
+   "label": "Ovoid",
+   "emoji": "🥚",
+   "blurb": "No legs, no arms, no seam. Floats, banks like an aircraft, and its hands trail half a beat behind it.",
+   "builtInCode": true
+  },
+  {
+   "id": "tuxedo",
+   "label": "Tuxedo",
+   "emoji": "🐧",
+   "blurb": "Squat and wide, with legs too short to stride — so the walk is a roll, and the roll is the joke.",
+   "builtInCode": true
+  },
+  {
+   "id": "sprout",
+   "label": "Sprout",
+   "emoji": "🌱",
+   "blurb": "Moss and bark on the same stubby body plan. Waddles, and the tail keeps swinging after it stops.",
+   "builtInCode": true
+  },
+  {
+   "id": "bolt",
+   "label": "Bolt",
+   "emoji": "🔵",
+   "blurb": "Rocks on two rigid struts and a centre foot. No knees, no stride — it tips onto one leg and then the other.",
+   "builtInCode": true
+  },
+  {
+   "id": "pip",
+   "label": "Pip",
+   "emoji": "🟠",
+   "blurb": "A ball that spins at real ground speed, with a dome head riding on top of it that stays upright.",
+   "builtInCode": true
+  },
+  {
+   "id": "gilt",
+   "label": "Gilt",
+   "emoji": "🏅",
+   "blurb": "Polished gold, a jointed faceplate, and lit bands at every seam.",
+   "builtInCode": true
+  },
+  {
+   "id": "sentry",
+   "label": "Sentry",
+   "emoji": "🪖",
+   "blurb": "White armour and a T-slot helmet. There is no face under it and that is the whole design.",
+   "builtInCode": true
+  },
+  {
+   "id": "warden",
+   "label": "Warden",
+   "emoji": "🖤",
+   "blurb": "Black plate, a cape to the floor, and a red core burning through it.",
+   "builtInCode": true
+  },
+  {
+   "id": "bounty",
+   "label": "Bounty",
+   "emoji": "🎯",
+   "blurb": "Mirror plating, a pauldron, a cape and a jetpack. Dressed for somewhere with no law in it.",
+   "builtInCode": true
+  },
+  {
+   "id": "bramble",
+   "label": "Bramble",
+   "emoji": "🦬",
+   "blurb": "Shaggy — the silhouette is spikes, not fur — with two tusks off the jaw.",
+   "builtInCode": true
+  },
+  {
+   "id": "elder",
+   "label": "Elder",
+   "emoji": "🍵",
+   "blurb": "Small, robed and enormous-eared. Old rather than cute.",
+   "builtInCode": true
+  },
+  {
+   "id": "gonk",
+   "label": "Gonk",
+   "emoji": "📦",
+   "blurb": "A walking box with a single eye sweeping its slot. It is finished. That is the joke.",
+   "builtInCode": true
+  },
+  {
+   "id": "medic",
+   "label": "Medic",
+   "emoji": "💉",
+   "blurb": "Clinical white with a dome head and one scanning bar where a face would be.",
+   "builtInCode": true
+  },
+  {
+   "id": "magnate",
+   "label": "Magnate",
+   "emoji": "🔴",
+   "blurb": "Red and gold armour, a lit core, a hinged faceplate and a pack on the back.",
+   "builtInCode": true
+  },
+  {
+   "id": "bulwark",
+   "label": "Bulwark",
+   "emoji": "🛡️",
+   "blurb": "Heavy blue, a white emblem, and nothing lit anywhere on it.",
+   "builtInCode": true
+  },
+  {
+   "id": "emerald",
+   "label": "Emerald",
+   "emoji": "💚",
+   "blurb": "No armour, because the body is the armour. There is a lot of body.",
+   "builtInCode": true
+  },
+  {
+   "id": "voltaic",
+   "label": "Voltaic",
+   "emoji": "⚡",
+   "blurb": "Storm navy with rings that read as charge and a cape that lags behind every turn.",
+   "builtInCode": true
+  },
+  {
+   "id": "seraph",
+   "label": "Seraph",
+   "emoji": "😇",
+   "blurb": "Halo, wings, cape and a lit core. Bought to be looked at.",
+   "builtInCode": true
+  },
+  {
+   "id": "vantablack",
+   "label": "Vantablack",
+   "emoji": "🕶️",
+   "blurb": "Matte black with thin piping and big lenses. Would rather not be seen.",
+   "builtInCode": true
+  },
+  {
+   "id": "crimson",
+   "label": "Crimson",
+   "emoji": "🧿",
+   "blurb": "A long cloak over a floating body. It does not walk anywhere.",
+   "builtInCode": true
+  },
+  {
+   "id": "stinger",
+   "label": "Stinger",
+   "emoji": "🐝",
+   "blurb": "Amber and black, antennae, and wings that open the moment you leave the ground.",
+   "builtInCode": true
+  },
+  {
+   "id": "titan",
+   "label": "Titan",
+   "emoji": "🗿",
+   "blurb": "Pauldrons, lit bands, and enough bulk to change the shape of a doorway.",
+   "builtInCode": true
+  },
+  {
+   "id": "phase",
+   "label": "Phase",
+   "emoji": "🌀",
+   "blurb": "Seamless mirror plating with one sweeping eye. Unsettling on purpose.",
+   "builtInCode": true
+  },
+  {
+   "id": "cinder",
+   "label": "Cinder",
+   "emoji": "🔥",
+   "blurb": "Lit from the inside, horned, and heavy at the back.",
+   "builtInCode": true
+  },
+  {
+   "id": "frostbite",
+   "label": "Frostbite",
+   "emoji": "❄️",
+   "blurb": "Pale and spiked. The only warm thing on it is the light.",
+   "builtInCode": true
+  },
+  {
+   "id": "mothling",
+   "label": "Mothling",
+   "emoji": "🦋",
+   "blurb": "Fuzzy, winged and mostly eyes. The gentlest thing on the shelf.",
+   "builtInCode": true
+  },
+  {
+   "id": "jelly",
+   "label": "Jelly",
+   "emoji": "🪼",
+   "blurb": "Floats, glows, and has no bones in it anywhere.",
+   "builtInCode": true
+  },
+  {
+   "id": "prickle",
+   "label": "Prickle",
+   "emoji": "🌵",
+   "blurb": "Boxy, green and spiked along the crown. Do not hug.",
+   "builtInCode": true
+  },
+  {
+   "id": "origami",
+   "label": "Origami",
+   "emoji": "📄",
+   "blurb": "Hard folds and paper colours, with wings that fold flat.",
+   "builtInCode": true
+  },
+  {
+   "id": "ridgeback",
+   "label": "Ridgeback",
+   "emoji": "🐕",
+   "blurb": "Four legs, a long body, a head out front and a tail. Trots, properly.",
+   "builtInCode": true
+  },
+  {
+   "id": "strider",
+   "label": "Strider",
+   "emoji": "🤖",
+   "blurb": "Four legs built out of plate and light. It trots like something that was designed to.",
+   "builtInCode": true
+  },
+  {
+   "id": "hauler",
+   "label": "Hauler",
+   "emoji": "🚜",
+   "blurb": "A crate on tracks with binoculars for a head. All cargo, no manners.",
+   "builtInCode": true
+  },
+  {
+   "id": "aurora",
+   "label": "Aurora",
+   "emoji": "🌌",
+   "blurb": "A halo that lags through every turn, a cape, and wings that open in the air.",
+   "builtInCode": true
+  },
+  {
+   "id": "grimlock",
+   "label": "Grimlock",
+   "emoji": "😈",
+   "blurb": "Horns and a heavy cape over a black chest with a magenta emblem burning on it.",
+   "builtInCode": true
+  },
+  {
+   "id": "pixel",
+   "label": "Pixel",
+   "emoji": "🩷",
+   "blurb": "Short, hot pink, cat-eared, and mostly lenses. The mascot of the place.",
+   "builtInCode": true
+  },
+  {
+   "id": "chrome",
+   "label": "Chrome",
+   "emoji": "🪞",
+   "blurb": "Mirror plating, a burnt-orange visor, and a metal tail with weight in it.",
+   "builtInCode": true
+  },
+  {
+   "id": "bumble",
+   "label": "Bumble",
+   "emoji": "🐝",
+   "blurb": "Amber and black, with antennae that bob a beat behind the head.",
+   "builtInCode": true
+  },
+  {
+   "id": "sable",
+   "label": "Sable",
+   "emoji": "🦇",
+   "blurb": "Bat ears over a muzzle, and a long tail. Nocturnal rather than heroic.",
+   "builtInCode": true
+  },
+  {
+   "id": "eddie",
+   "label": "Eddie",
+   "emoji": "🤖",
+   "blurb": "Your friendly Edge Esmeralda assistant. Brass, teal, antennae, and a reactor that never stops humming.",
+   "builtInCode": true
+  },
+  {
+   "id": "vibe-police",
+   "label": "Vibe Police",
+   "emoji": "🚨",
+   "blurb": "A corgi in uniform who has seen enough vibes for one day. NO MORE VIBES.",
+   "builtInCode": true
+  },
+  {
+   "id": "space-rex",
+   "label": "Space Rex",
+   "emoji": "🦖",
+   "blurb": "A green dinosaur in a white suit under a glass bubble. Dressed for somewhere else.",
+   "builtInCode": true
+  },
+  {
+   "id": "pinch",
+   "label": "Pinch",
+   "emoji": "🦀",
+   "blurb": "Travels sideways, on eight legs, with the eyestalks still pointed where it is going. Snaps when it lands.",
+   "builtInCode": true
+  },
+  {
+   "id": "hermit",
+   "label": "Hermit",
+   "emoji": "🐚",
+   "blurb": "Sand and shell, scuttling broadside. Slower than Pinch and in no hurry about it.",
+   "builtInCode": true
+  },
+  {
+   "id": "barnacle",
+   "label": "Barnacle",
+   "emoji": "🌊",
+   "blurb": "Something from far enough down that it brought its own light. Chrome carapace, eight legs, no interest in you.",
+   "builtInCode": true
+  },
+  {
+   "id": "widow",
+   "label": "Widow",
+   "emoji": "🕷️",
+   "blurb": "The body barely moves. All eight legs do, in a wave that runs back to front, and that is the whole problem with it.",
+   "builtInCode": true
+  },
+  {
+   "id": "harvest",
+   "label": "Harvest",
+   "emoji": "🕸️",
+   "blurb": "Pale, long, and far more polite than Widow. Steps over things rather than through them.",
+   "builtInCode": true
+  },
+  {
+   "id": "roo",
+   "label": "Roo",
+   "emoji": "🦘",
+   "blurb": "Does not walk. Hops — and the faster you go the further the arc, with the tail holding the whole thing level.",
+   "builtInCode": true
+  },
+  {
+   "id": "pogo",
+   "label": "Pogo",
+   "emoji": "🤸",
+   "blurb": "A crate that learned to jump. One scanning bar for a face and no plan for stairs.",
+   "builtInCode": true
+  },
+  {
+   "id": "cricket",
+   "label": "Cricket",
+   "emoji": "🦗",
+   "blurb": "Antennae, enormous lenses, and legs folded like a spring. Bounces the moment you ask it to move.",
+   "builtInCode": true
+  },
+  {
+   "id": "tabby",
+   "label": "Tabby",
+   "emoji": "🐈",
+   "blurb": "Four legs at a trot, with stripes that were drawn rather than downloaded.",
+   "builtInCode": true
+  },
+  {
+   "id": "dapple",
+   "label": "Dapple",
+   "emoji": "🦌",
+   "blurb": "Long legs, small horns, and a spotted coat. Trots like it knows the way.",
+   "builtInCode": true
+  },
+  {
+   "id": "basilisk",
+   "label": "Basilisk",
+   "emoji": "🦎",
+   "blurb": "Scaled head to tail, with tusks and a heavy tail that arrives a beat after the turn.",
+   "builtInCode": true
+  },
+  {
+   "id": "hexen",
+   "label": "Hexen",
+   "emoji": "⬡",
+   "blurb": "Mirror plate under a honeycomb weave, with a reactor in the chest and shoulders to match.",
+   "builtInCode": true
+  },
+  {
+   "id": "grit",
+   "label": "Grit",
+   "emoji": "🛠️",
+   "blurb": "Sandblasted, blunt, and built to carry things. The pack on the back is not for show.",
+   "builtInCode": true
+  },
+  {
+   "id": "monarch",
+   "label": "Monarch",
+   "emoji": "🦋",
+   "blurb": "Black and orange, patterned wings folded on the ground and open the moment you leave it.",
+   "builtInCode": true
+  },
+  {
+   "id": "vibey",
+   "label": "Vibey 2.0",
+   "emoji": "🤖",
+   "blurb": "Resident bot.",
+   "builtInCode": false
+  },
+  {
+   "id": "alien",
+   "label": "Alien",
+   "emoji": "👽",
+   "blurb": "Quaternius animated visitor.",
+   "builtInCode": false
+  },
+  {
+   "id": "BlueSoldier_Female",
+   "label": "BlueSoldier Female",
+   "emoji": "🪖",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "BlueSoldier_Male",
+   "label": "BlueSoldier Male",
+   "emoji": "🪖",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual_Bald",
+   "label": "Casual Bald",
+   "emoji": "🧑‍🦲",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual_Female",
+   "label": "Casual Female",
+   "emoji": "🧍‍♀️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual_Male",
+   "label": "Casual Male",
+   "emoji": "🧍",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual2_Female",
+   "label": "Casual2 Female",
+   "emoji": "🧍‍♀️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual2_Male",
+   "label": "Casual2 Male",
+   "emoji": "🧍",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual3_Female",
+   "label": "Casual3 Female",
+   "emoji": "🧍‍♀️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Casual3_Male",
+   "label": "Casual3 Male",
+   "emoji": "🧍",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Chef_Female",
+   "label": "Chef Female",
+   "emoji": "🥘",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Chef_Male",
+   "label": "Chef Male",
+   "emoji": "🥘",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Cow",
+   "label": "Cow",
+   "emoji": "🐄",
+   "blurb": "It's a cow. From space, somehow.",
+   "builtInCode": false
+  },
+  {
+   "id": "Cowboy_Female",
+   "label": "Cowboy Female",
+   "emoji": "🤠",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Cowboy_Male",
+   "label": "Cowboy Male",
+   "emoji": "🤠",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Doctor_Female_Old",
+   "label": "Doctor Female Old",
+   "emoji": "🧑‍⚕️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Doctor_Female_Young",
+   "label": "Doctor Female Young",
+   "emoji": "🧑‍⚕️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Doctor_Male_Old",
+   "label": "Doctor Male Old",
+   "emoji": "🧑‍⚕️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Doctor_Male_Young",
+   "label": "Doctor Male Young",
+   "emoji": "🧑‍⚕️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Elf",
+   "label": "Elf",
+   "emoji": "🧝",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Goblin_Female",
+   "label": "Goblin Female",
+   "emoji": "👺",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Goblin_Male",
+   "label": "Goblin Male",
+   "emoji": "👺",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Kimono_Female",
+   "label": "Kimono Female",
+   "emoji": "🎎",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Kimono_Male",
+   "label": "Kimono Male",
+   "emoji": "🎎",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Knight_Golden_Female",
+   "label": "Knight Golden Female",
+   "emoji": "🥇",
+   "blurb": "Polished to a mirror.",
+   "builtInCode": false
+  },
+  {
+   "id": "Knight_Golden_Male",
+   "label": "Knight Golden Male",
+   "emoji": "🥇",
+   "blurb": "Polished to a mirror.",
+   "builtInCode": false
+  },
+  {
+   "id": "Knight_Male",
+   "label": "Knight Male",
+   "emoji": "🛡",
+   "blurb": "Square-jawed and shiny.",
+   "builtInCode": false
+  },
+  {
+   "id": "Mage",
+   "label": "Mage",
+   "emoji": "🧙‍♂️",
+   "blurb": "KayKit's mage. Ninety clips, real spell-casting.",
+   "builtInCode": false
+  },
+  {
+   "id": "Ninja_Female",
+   "label": "Ninja Female",
+   "emoji": "🥷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Ninja_Male",
+   "label": "Ninja Male",
+   "emoji": "🥷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Ninja_Sand",
+   "label": "Ninja Sand",
+   "emoji": "🥷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Ninja_Sand_Female",
+   "label": "Ninja Sand Female",
+   "emoji": "🥷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "OldClassy_Female",
+   "label": "OldClassy Female",
+   "emoji": "🎩",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "OldClassy_Male",
+   "label": "OldClassy Male",
+   "emoji": "🎩",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Anne",
+   "label": "Pirate Anne",
+   "emoji": "🏴‍☠️",
+   "blurb": "Anne, captain of the Esmeralda fleet.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Captain_Barbarossa",
+   "label": "Pirate Captain Barbarossa",
+   "emoji": "🏴‍☠️",
+   "blurb": "Barbarossa. Big beard, bigger plans.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Female",
+   "label": "Pirate Female",
+   "emoji": "🏴‍☠️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Henry",
+   "label": "Pirate Henry",
+   "emoji": "🏴‍☠️",
+   "blurb": "Henry. First mate.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Mako",
+   "label": "Pirate Mako",
+   "emoji": "🦈",
+   "blurb": "Mako. Half pirate, half shark.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Male",
+   "label": "Pirate Male",
+   "emoji": "🏴‍☠️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Shark",
+   "label": "Pirate Shark",
+   "emoji": "🦈",
+   "blurb": "Just a shark.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Sharky",
+   "label": "Pirate Sharky",
+   "emoji": "🦈",
+   "blurb": "Sharky. Smaller, friendlier.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Skeleton",
+   "label": "Pirate Skeleton",
+   "emoji": "💀",
+   "blurb": "Cursed crew member.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Skeleton_Headless",
+   "label": "Pirate Skeleton Headless",
+   "emoji": "🦴",
+   "blurb": "Lost his head, kept the vibe.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pirate_Tentacle",
+   "label": "Pirate Tentacle",
+   "emoji": "🐙",
+   "blurb": "Kraken correspondent.",
+   "builtInCode": false
+  },
+  {
+   "id": "Pug",
+   "label": "Pug",
+   "emoji": "🐶",
+   "blurb": "Pug, just hanging out.",
+   "builtInCode": false
+  },
+  {
+   "id": "Soldier_Female",
+   "label": "Soldier Female",
+   "emoji": "🪖",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Soldier_Male",
+   "label": "Soldier Male",
+   "emoji": "🪖",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Suit_Female",
+   "label": "Suit Female",
+   "emoji": "💼",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Suit_Male",
+   "label": "Suit Male",
+   "emoji": "🕴",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Viking_Female",
+   "label": "Viking Female",
+   "emoji": "⚒",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Viking_Male",
+   "label": "Viking Male",
+   "emoji": "⚒",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Witch",
+   "label": "Witch",
+   "emoji": "🧙‍♀️",
+   "blurb": "Pointy-hat energy.",
+   "builtInCode": false
+  },
+  {
+   "id": "Wizard",
+   "label": "Wizard",
+   "emoji": "🧙",
+   "blurb": "Casts vibes.",
+   "builtInCode": false
+  },
+  {
+   "id": "Worker_Female",
+   "label": "Worker Female",
+   "emoji": "👷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Worker_Male",
+   "label": "Worker Male",
+   "emoji": "👷",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Zombie_Female",
+   "label": "Zombie Female",
+   "emoji": "🧟‍♀️",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  },
+  {
+   "id": "Zombie_Male",
+   "label": "Zombie Male",
+   "emoji": "🧟",
+   "blurb": "Quaternius character.",
+   "builtInCode": false
+  }
+ ],
+ "cast": [
+  {
+   "id": "vibey",
+   "name": "Vibey",
+   "emoji": "🤖",
+   "color": "#2dd4a8"
+  },
+  {
+   "id": "you",
+   "name": "You",
+   "emoji": "🙂",
+   "color": "#ffffff"
+  },
+  {
+   "id": "chief",
+   "name": "Chief Brightwater",
+   "emoji": "🚓",
+   "color": "#7aa7ff"
+  },
+  {
+   "id": "mort",
+   "name": "Mad Mort",
+   "emoji": "🧢",
+   "color": "#ff9a3c"
+  },
+  {
+   "id": "linda",
+   "name": "Lunatic Linda",
+   "emoji": "💜",
+   "color": "#ff6fd0"
+  },
+  {
+   "id": "hank",
+   "name": "Hubcap Hank",
+   "emoji": "🛞",
+   "color": "#ff7a1a"
+  },
+  {
+   "id": "ray",
+   "name": "Rusty Ray",
+   "emoji": "🕶️",
+   "color": "#ff7a1a"
+  },
+  {
+   "id": "frostbeak",
+   "name": "General Frostbeak",
+   "emoji": "🧊",
+   "color": "#3fa4ff"
+  },
+  {
+   "id": "shimmer",
+   "name": "Admiral Shimmer",
+   "emoji": "🌌",
+   "color": "#b36bff"
+  },
+  {
+   "id": "cinder",
+   "name": "Captain Cinder",
+   "emoji": "🔥",
+   "color": "#ff7a2e"
+  },
+  {
+   "id": "juno",
+   "name": "Juno",
+   "emoji": "🔭",
+   "color": "#9fd3ff"
+  },
+  {
+   "id": "lou",
+   "name": "Lou",
+   "emoji": "🐦",
+   "color": "#d9c79a"
+  },
+  {
+   "id": "benny",
+   "name": "Benny",
+   "emoji": "📰",
+   "color": "#e8e8e8"
+  },
+  {
+   "id": "gus",
+   "name": "Old Gus",
+   "emoji": "⚓",
+   "color": "#8fc1d4"
+  },
+  {
+   "id": "rosa",
+   "name": "Rosa",
+   "emoji": "🌭",
+   "color": "#ffb37a"
+  },
+  {
+   "id": "pip",
+   "name": "Pip",
+   "emoji": "🟠",
+   "color": "#ffa64d"
+  },
+  {
+   "id": "scrap",
+   "name": "Scrap",
+   "emoji": "🔭",
+   "color": "#c9b48a"
+  },
+  {
+   "id": "ovoid",
+   "name": "Ovoid",
+   "emoji": "🥚",
+   "color": "#e9e4ff"
+  },
+  {
+   "id": "toadstool",
+   "name": "Toadstool",
+   "emoji": "🍄",
+   "color": "#ff6b6b"
+  },
+  {
+   "id": "cow",
+   "name": "Cow",
+   "emoji": "🐄",
+   "color": "#f2f2f2"
+  },
+  {
+   "id": "pug",
+   "name": "Pug",
+   "emoji": "🐶",
+   "color": "#ffd9b3"
+  },
+  {
+   "id": "wizard",
+   "name": "The Wizard",
+   "emoji": "🧙",
+   "color": "#a78bfa"
+  },
+  {
+   "id": "bones",
+   "name": "Bones",
+   "emoji": "🦴",
+   "color": "#eaeaf0"
+  },
+  {
+   "id": "dusty",
+   "name": "Dusty",
+   "emoji": "🤠",
+   "color": "#ff9f7a"
+  },
+  {
+   "id": "legion",
+   "name": "Penguin Inspector",
+   "emoji": "🐧",
+   "color": "#9ec9ff"
+  },
+  {
+   "id": "inspector",
+   "name": "The Grand Inspector",
+   "emoji": "📋",
+   "color": "#c7ced9"
+  },
+  {
+   "id": "narrator",
+   "name": "",
+   "emoji": "",
+   "color": "#ffd23f"
+  }
+ ],
+ "voices": [
+  {
+   "cast": "vibey",
+   "role": "Vibey, the hero robot",
+   "voiceId": "5nKWJuFC6bX0w7HcS5KI",
+   "alternates": [
+    "55AvudlJMfCwL9pocDVh"
+   ],
+   "model": "eleven_v4",
+   "status": "proposed",
+   "notes": "British robot, warm and curious. Jack's direction: R2-D2 but British."
+  },
+  {
+   "cast": "inspector",
+   "role": "The Grand Inspector, antagonist",
+   "voiceId": "erjfZbWOeOlXoejyglLN",
+   "alternates": [
+    "qkG6pQFWpZTnYnoQZGFs"
+   ],
+   "model": "eleven_v4",
+   "status": "proposed",
+   "notes": "Wants to leash creativity. Cold, precise, never shouts."
+  },
+  {
+   "cast": "narrator",
+   "role": "Narrator",
+   "voiceId": "jhBzyKbsdeM6F66SZCaK",
+   "alternates": [
+    "BNgbHR0DNeZixGQVzloa"
+   ],
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "wizard",
+   "role": "The Wizard",
+   "voiceId": "LvmvHEBEmMJBJw9UuhwO",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "pip",
+   "role": "Pip, Vibey's first friend",
+   "voiceId": "XJ2fW4ybq7HouelYYGcL",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "scrap",
+   "role": "Scrap",
+   "voiceId": "wo6udizrrtpIxWGp2qJk",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "pug",
+   "role": "Pug",
+   "voiceId": "yZ3w1DL4ZAxIdOscv2t8",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "toadstool",
+   "role": "Toadstool",
+   "voiceId": "3bMMFnv44fDwVPsFtKwZ",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "frostbeak",
+   "role": "General Frostbeak (penguins)",
+   "voiceId": "5hwrYfkFdtVsiDRs66iv",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "shimmer",
+   "role": "Admiral Shimmer",
+   "voiceId": "NXaTw4ifg0LAguvKuIwZ",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "legion",
+   "role": "Penguin Inspector (the Legion)",
+   "voiceId": "0m71kiyu84bdUcKDzG0L",
+   "alternates": [
+    "gJ4a5qWqzRc6NDQT0dIz"
+   ],
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "cow",
+   "role": "Cow",
+   "voiceId": "fGIZlgPQ75MMlvQ6WxgY",
+   "model": "eleven_v4",
+   "status": "proposed"
+  },
+  {
+   "cast": "cinder",
+   "role": "Captain Cinder",
+   "voiceId": "wXZKk4EhEzHawTjXbicB",
+   "model": "eleven_v4",
+   "status": "proposed"
+  }
+ ],
+ "lore": {
+  "theme": "Everyone's a Builder. Vibey and the crew unleash creativity; the Grand Inspector tries to leash it. Nobody is destroyed for good: rivals get won over.",
+  "hero": "Vibey: a small robot who woke up humming on an empty beach. Making something lifts Vibey off the ground. Walks, does not float, except when building.",
+  "antagonist": "The Grand Inspector runs the Bureau that wants every build approved, measured and filed. Season 1 twist: the Inspector is the one who made Vibey. The Bureau becomes the Building Department by the end.",
+  "series": "Vibe Life is the one storyline for the whole Vibe Verse: a film series that premieres in the Vibe Cinema in Vibe City. Season 1 has seven episodes (First Light, Everyone's a Builder, The Big Chill, Rocket Weather, The Glow, The Monolith, The Final Draft). Season 2, Snow War, is drafted: a hatchling called Nib un-builds things, with the Admiral and the Frostwing squad.",
+  "tone": "Funny first, then suspense. Star Wars energy is welcome. Vibe City is chill GTA Junior: paintball and water guns, no real guns, no gore.",
+  "credits": "World built by Jack and Kai Mielke. Credit contributors by name, e.g. penguin legion art: Kai Mielke, with ChatGPT.",
+  "style": [
+   "No em dashes in anything a player reads. Use commas.",
+   "Plain words a kid can read. Player-facing copy says what you can do and where.",
+   "Original characters and worlds only: no real companies' names, marks or characters."
+  ]
+ },
+ "vibeLife": [
+  {
+   "n": 1,
+   "title": "First Light",
+   "source": "src/city/story/vibelife/ep1.ts",
+   "cuts": [
+    {
+     "id": "vl1-wake",
+     "dur": 29,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Before there was a city. Before roads, or rockets, or anyone at all. There was a beach."
+      },
+      {
+       "at": 9.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "And on the beach, something was switching on."
+      },
+      {
+       "at": 15.2,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Hello?"
+      },
+      {
+       "at": 17.4,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Is anybody out there?"
+      },
+      {
+       "at": 20.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "I'm awake. I think I'm a robot."
+      },
+      {
+       "at": 24,
+       "who": "vibey",
+       "mood": "sad",
+       "text": "Just me, then."
+      }
+     ]
+    },
+    {
+     "id": "vl1-spark",
+     "dur": 29,
+     "lines": [
+      {
+       "at": 0.5,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Something in my chest is humming."
+      },
+      {
+       "at": 3.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Like it wants to make something."
+      },
+      {
+       "at": 7,
+       "who": "vibey",
+       "mood": "question",
+       "text": "What if I just... asked? A light, please?"
+      },
+      {
+       "at": 13.2,
+       "who": "vibey",
+       "mood": "shout",
+       "text": "Whoa!"
+      },
+      {
+       "at": 15,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "I'm floating! The hum lifts me up when I make something!"
+      },
+      {
+       "at": 19.2,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "And I made THAT!"
+      },
+      {
+       "at": 22.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "It wasn't much. One lamp, on one beach. But it was a start."
+      }
+     ]
+    },
+    {
+     "id": "vl1-pip",
+     "dur": 33,
+     "lines": [
+      {
+       "at": 1,
+       "who": "pip",
+       "mood": "excited",
+       "text": "Hey! Hey! Is that a lamp?"
+      },
+      {
+       "at": 4,
+       "who": "pip",
+       "mood": "question",
+       "text": "Did you make a lamp? Can I have one?"
+      },
+      {
+       "at": 7.6,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "I think I can make anything. What do you want?"
+      },
+      {
+       "at": 11.4,
+       "who": "pip",
+       "mood": "shout",
+       "text": "A house! With a slide! And a flag!"
+      },
+      {
+       "at": 15.4,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Okay. One house, coming up."
+      },
+      {
+       "at": 21,
+       "who": "pip",
+       "mood": "shout",
+       "text": "THAT'S MY HOUSE!"
+      },
+      {
+       "at": 24.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Welcome to the colony, Pip."
+      },
+      {
+       "at": 27.4,
+       "who": "pip",
+       "mood": "question",
+       "text": "What's a colony?"
+      },
+      {
+       "at": 29.6,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "No idea. Let's find out!"
+      }
+     ]
+    },
+    {
+     "id": "vl1-dawn",
+     "dur": 19,
+     "lines": [
+      {
+       "at": 1,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "That was the first light."
+      },
+      {
+       "at": 4.2,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Everyone who came after brought one more."
+      },
+      {
+       "at": 11.6,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "They still do."
+      }
+     ]
+    },
+    {
+     "id": "vl1-watcher",
+     "dur": 15,
+     "lines": [
+      {
+       "at": 1.2,
+       "who": "legion",
+       "mood": "calm",
+       "text": "Lamp. Unauthorised."
+      },
+      {
+       "at": 4.2,
+       "who": "legion",
+       "mood": "calm",
+       "text": "House. Unauthorised."
+      },
+      {
+       "at": 8.4,
+       "who": "legion",
+       "mood": "calm",
+       "text": "Robot."
+      },
+      {
+       "at": 11.8,
+       "who": "legion",
+       "mood": "calm",
+       "text": "Noted."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "title": "Everyone's a Builder",
+   "crawl": [
+    "One robot. One friend called Pip. One lamp on one dark beach.",
+    "It was not much of a colony. It was not much of anything. But the light could be seen from very far away.",
+    "And far out on the cold water, somebody had started taking notes."
+   ],
+   "source": "src/city/story/vibelife/ep2.ts",
+   "cuts": [
+    {
+     "id": "vl2-visitors",
+     "dur": 30,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Word travels fast on a beach with only one lamp."
+      },
+      {
+       "at": 4.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "By morning, there were visitors."
+      },
+      {
+       "at": 7.4,
+       "who": "toadstool",
+       "mood": "excited",
+       "text": "Is this the place? Where the robot makes stuff?"
+      },
+      {
+       "at": 10.6,
+       "who": "cow",
+       "mood": "calm",
+       "text": "I walked here from very far away. I would like a barn."
+      },
+      {
+       "at": 14.2,
+       "who": "pug",
+       "mood": "excited",
+       "text": "I would like a bone. A big one. To live in."
+      },
+      {
+       "at": 17.6,
+       "who": "pip",
+       "mood": "question",
+       "text": "Can they stay, Vibey? Can they?"
+      },
+      {
+       "at": 20.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "One at a time, everybody."
+      },
+      {
+       "at": 23,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Actually, no. Forget that. Everybody, all at once!"
+      }
+     ]
+    },
+    {
+     "id": "vl2-build",
+     "dur": 35,
+     "lines": [
+      {
+       "at": 0.5,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Toadstool, you first. What do you see?"
+      },
+      {
+       "at": 3.2,
+       "who": "toadstool",
+       "mood": "excited",
+       "text": "Mushrooms! But tall! Like, really, really tall!"
+      },
+      {
+       "at": 9,
+       "who": "toadstool",
+       "mood": "shout",
+       "text": "IT'S PERFECT!"
+      },
+      {
+       "at": 13.8,
+       "who": "cow",
+       "mood": "calm",
+       "text": "Yes. That is a barn."
+      },
+      {
+       "at": 16,
+       "who": "cow",
+       "mood": "calm",
+       "text": "I am going to stand in it."
+      },
+      {
+       "at": 20.8,
+       "who": "pug",
+       "mood": "shout",
+       "text": "Best. House. Ever."
+      },
+      {
+       "at": 23.2,
+       "who": "scrap",
+       "mood": "question",
+       "text": "Hold on. You built all this without a single blueprint?"
+      },
+      {
+       "at": 27,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Blueprints are just drawings with rules. We skipped the rules."
+      },
+      {
+       "at": 30.8,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "Huh."
+      },
+      {
+       "at": 32.4,
+       "who": "scrap",
+       "mood": "excited",
+       "text": "I like you."
+      }
+     ]
+    },
+    {
+     "id": "vl2-spark",
+     "dur": 32,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "Little robot."
+      },
+      {
+       "at": 2.6,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Hello? Are you here for a house too?"
+      },
+      {
+       "at": 5.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "I brought my own."
+      },
+      {
+       "at": 10.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "That hum in your chest. Do you know what it is?"
+      },
+      {
+       "at": 14,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Hungry?"
+      },
+      {
+       "at": 15.8,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "It's a spark. Everybody has one. Most of them forget."
+      },
+      {
+       "at": 20.4,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Here is the strange part. Every time you share it, it grows."
+      },
+      {
+       "at": 25.2,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "So if everybody builds..."
+      },
+      {
+       "at": 27.8,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "Then nobody can ever turn the lights out."
+      }
+     ]
+    },
+    {
+     "id": "vl2-grow",
+     "dur": 22,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "So they built."
+      },
+      {
+       "at": 2.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Roads, then towers. Then a rocket, because Pug asked nicely."
+      },
+      {
+       "at": 8.6,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "The beach became a colony. The colony became a city."
+      },
+      {
+       "at": 14.2,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "And everybody who arrived brought one more light."
+      }
+     ]
+    },
+    {
+     "id": "vl2-notice",
+     "dur": 42,
+     "lines": [
+      {
+       "at": 2.2,
+       "who": "pip",
+       "mood": "whisper",
+       "text": "Vibey? The sea is walking."
+      },
+      {
+       "at": 5.2,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Everybody, stay behind me."
+      },
+      {
+       "at": 19.6,
+       "who": "frostbeak",
+       "mood": "calm",
+       "text": "By order of the Bureau, all building on this beach now requires a permit."
+      },
+      {
+       "at": 24.4,
+       "who": "pip",
+       "mood": "question",
+       "text": "Even my slide?"
+      },
+      {
+       "at": 26.2,
+       "who": "frostbeak",
+       "mood": "calm",
+       "text": "Especially the slide."
+      },
+      {
+       "at": 28.6,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Who is the Bureau?"
+      },
+      {
+       "at": 30.6,
+       "who": "frostbeak",
+       "mood": "calm",
+       "text": "You'll meet him."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "title": "The Big Chill",
+   "crawl": [
+    "The colony is a city now. Mushroom towers, a barn, a bone you can live in, and lights on every street.",
+    "Nobody asked permission for any of it.",
+    "Somebody noticed."
+   ],
+   "source": "src/city/story/vibelife/ep3.ts",
+   "cuts": [
+    {
+     "id": "vl3-ship",
+     "dur": 32,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "toadstool",
+       "mood": "whisper",
+       "text": "Do you hear that?"
+      },
+      {
+       "at": 3.2,
+       "who": "cow",
+       "mood": "calm",
+       "text": "That is my stomach."
+      },
+      {
+       "at": 5.4,
+       "who": "scrap",
+       "mood": "whisper",
+       "text": "No. It's coming from the sky."
+      },
+      {
+       "at": 15,
+       "who": "pug",
+       "mood": "whisper",
+       "text": "That is a very big ice cube."
+      },
+      {
+       "at": 18.6,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "That's not an ice cube."
+      },
+      {
+       "at": 21,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "That's an office."
+      },
+      {
+       "at": 25.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Whoever is in there..."
+      },
+      {
+       "at": 28,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "...has a lot of paperwork."
+      }
+     ]
+    },
+    {
+     "id": "vl3-inspector",
+     "dur": 39,
+     "lines": [
+      {
+       "at": 5,
+       "who": "legion",
+       "mood": "calm",
+       "text": "Make way for the Grand Inspector."
+      },
+      {
+       "at": 15.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Good evening."
+      },
+      {
+       "at": 17.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "I am the Grand Inspector. I have reviewed your beach."
+      },
+      {
+       "at": 21.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Lamp. No permit. House. No permit."
+      },
+      {
+       "at": 25.4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Slide. Frankly alarming."
+      },
+      {
+       "at": 28.2,
+       "who": "pip",
+       "mood": "sad",
+       "text": "But it's a really good slide."
+      },
+      {
+       "at": 30.2,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "We didn't know we needed permission."
+      },
+      {
+       "at": 33.2,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Nobody needs permission."
+      },
+      {
+       "at": 35.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "That is what makes it so important to ask."
+      }
+     ]
+    },
+    {
+     "id": "vl3-leash",
+     "dur": 27,
+     "lines": [
+      {
+       "at": 0.4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Creativity is a mess. It goes everywhere. It never asks."
+      },
+      {
+       "at": 5.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Somebody has to hold the leash."
+      },
+      {
+       "at": 9.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Sparks don't come with leashes."
+      },
+      {
+       "at": 12,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Everything comes with a leash, little robot. Eventually."
+      },
+      {
+       "at": 16.2,
+       "who": "pip",
+       "mood": "whisper",
+       "text": "Vibey..."
+      },
+      {
+       "at": 18.2,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Careful. He means it."
+      },
+      {
+       "at": 20.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "This beach is hereby..."
+      },
+      {
+       "at": 23.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "under review."
+      }
+     ]
+    },
+    {
+     "id": "vl3-denied",
+     "dur": 37,
+     "lines": [
+      {
+       "at": 1.6,
+       "who": "pip",
+       "mood": "scared",
+       "text": "Hey!"
+      },
+      {
+       "at": 4.6,
+       "who": "vibey",
+       "mood": "shout",
+       "text": "Stop!"
+      },
+      {
+       "at": 5.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Denied."
+      },
+      {
+       "at": 8.4,
+       "who": "pug",
+       "mood": "shout",
+       "text": "My bone!"
+      },
+      {
+       "at": 14.2,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "There. Isn't that tidier?"
+      },
+      {
+       "at": 17.2,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "And you. You were never approved at all."
+      },
+      {
+       "at": 21.4,
+       "who": "cinder",
+       "mood": "whisper",
+       "text": "Sir... he's just a little robot."
+      },
+      {
+       "at": 24.4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "So was the last one."
+      },
+      {
+       "at": 27,
+       "who": "wizard",
+       "mood": "shout",
+       "text": "RUN!"
+      },
+      {
+       "at": 31.4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Let them run. Where would they go?"
+      },
+      {
+       "at": 34.4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Everywhere they go, there is a form."
+      }
+     ]
+    },
+    {
+     "id": "vl3-chill",
+     "dur": 33,
+     "lines": [
+      {
+       "at": 2.4,
+       "who": "pip",
+       "mood": "sad",
+       "text": "He froze my house. With my slide in it."
+      },
+      {
+       "at": 6,
+       "who": "vibey",
+       "mood": "sad",
+       "text": "I'm sorry, Pip."
+      },
+      {
+       "at": 8.2,
+       "who": "toadstool",
+       "mood": "sad",
+       "text": "Everything we made. It just... stopped."
+      },
+      {
+       "at": 11.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "Frozen is not broken. Ice melts."
+      },
+      {
+       "at": 14.4,
+       "who": "scrap",
+       "mood": "question",
+       "text": "Melts with what? He'll stamp anything we build."
+      },
+      {
+       "at": 18.2,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Then we build something he can't stamp."
+      },
+      {
+       "at": 21.2,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Something so warm the ice gives up."
+      },
+      {
+       "at": 24.4,
+       "who": "cow",
+       "mood": "question",
+       "text": "What is warmer than a lamp?"
+      },
+      {
+       "at": 26.8,
+       "who": "pug",
+       "mood": "excited",
+       "text": "A rocket. Rockets are very warm at the bottom."
+      },
+      {
+       "at": 30.4,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Pug. You're a genius."
+      },
+      {
+       "at": 32,
+       "who": "pug",
+       "mood": "calm",
+       "text": "I know."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "title": "Rocket Weather",
+   "crawl": [
+    "The Grand Inspector has frozen Colony Beach, one stamp at a time.",
+    "Under the ice, the lamp is still there. So is the slide.",
+    "Vibey and the crew have a plan. It is very warm at the bottom."
+   ],
+   "source": "src/city/story/vibelife/ep4.ts",
+   "cuts": [
+    {
+     "id": "vl4-cape",
+     "dur": 28,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "On the far side of the city, on Cape Vibe, something tall had been waiting."
+      },
+      {
+       "at": 5.6,
+       "who": "scrap",
+       "mood": "excited",
+       "text": "Big Steel. Two stages, all stainless. Never once allowed to fly."
+      },
+      {
+       "at": 10.4,
+       "who": "toadstool",
+       "mood": "question",
+       "text": "Why not?"
+      },
+      {
+       "at": 12,
+       "who": "scrap",
+       "mood": "sad",
+       "text": "No permit."
+      },
+      {
+       "at": 14,
+       "who": "pug",
+       "mood": "excited",
+       "text": "Which is why I have been busy."
+      },
+      {
+       "at": 16.6,
+       "who": "pug",
+       "mood": "calm",
+       "text": "Form seven B. Form seven C. And a form asking why there are so many forms."
+      },
+      {
+       "at": 22,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Pug, you filled in all of these?"
+      },
+      {
+       "at": 24.4,
+       "who": "pug",
+       "mood": "calm",
+       "text": "I'm a pug. I like rules. I just like rockets more."
+      }
+     ]
+    },
+    {
+     "id": "vl4-standoff",
+     "dur": 26,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "frostbeak",
+       "mood": "shout",
+       "text": "Halt! This launch is denied."
+      },
+      {
+       "at": 3.8,
+       "who": "pug",
+       "mood": "calm",
+       "text": "Not so fast."
+      },
+      {
+       "at": 5.4,
+       "who": "pug",
+       "mood": "calm",
+       "text": "Permit to launch. Signed, stamped, and in triplicate."
+      },
+      {
+       "at": 9,
+       "who": "frostbeak",
+       "mood": "calm",
+       "text": "This is... all in order."
+      },
+      {
+       "at": 12.2,
+       "who": "frostbeak",
+       "mood": "question",
+       "text": "Who stamped this?"
+      },
+      {
+       "at": 14.4,
+       "who": "pug",
+       "mood": "calm",
+       "text": "You did. Just now. You stamp everything you hold."
+      },
+      {
+       "at": 17.8,
+       "who": "legion",
+       "mood": "calm",
+       "text": "He does do that."
+      },
+      {
+       "at": 20.4,
+       "who": "frostbeak",
+       "mood": "shout",
+       "text": "Fine! Launch approved!"
+      },
+      {
+       "at": 22.6,
+       "who": "frostbeak",
+       "mood": "whisper",
+       "text": "The Inspector is going to file me."
+      }
+     ]
+    },
+    {
+     "id": "vl4-launch",
+     "dur": 42,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Everybody ready?"
+      },
+      {
+       "at": 3.4,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "Ten seconds."
+      },
+      {
+       "at": 8.2,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "Three. Two. One."
+      },
+      {
+       "at": 12,
+       "who": "vibey",
+       "mood": "shout",
+       "text": "GO!"
+      },
+      {
+       "at": 26,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "For the first time since the stamp, the whole city felt warm."
+      },
+      {
+       "at": 30.2,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Look at that. Nobody asked anyone."
+      },
+      {
+       "at": 35.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "And on Colony Beach, very quietly, the ice began to drip."
+      }
+     ]
+    },
+    {
+     "id": "vl4-box",
+     "dur": 32,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "scrap",
+       "mood": "calm",
+       "text": "This was in the cargo hold. Under everything."
+      },
+      {
+       "at": 4.4,
+       "who": "scrap",
+       "mood": "whisper",
+       "text": "It's older than the city."
+      },
+      {
+       "at": 7,
+       "who": "toadstool",
+       "mood": "whisper",
+       "text": "Open it."
+      },
+      {
+       "at": 12,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "That's... me."
+      },
+      {
+       "at": 14.6,
+       "who": "vibey",
+       "mood": "sad",
+       "text": "Somebody drew me. Before I ever woke up."
+      },
+      {
+       "at": 18.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "And signed it."
+      },
+      {
+       "at": 20.4,
+       "who": "toadstool",
+       "mood": "question",
+       "text": "With a... footprint?"
+      },
+      {
+       "at": 22.6,
+       "who": "cow",
+       "mood": "calm",
+       "text": "That is a bird foot."
+      },
+      {
+       "at": 24.6,
+       "who": "pip",
+       "mood": "whisper",
+       "text": "That's a penguin foot."
+      }
+     ]
+    },
+    {
+     "id": "vl4-watch",
+     "dur": 16,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Find out who approved that launch."
+      },
+      {
+       "at": 4,
+       "who": "frostbeak",
+       "mood": "whisper",
+       "text": "Sir. It was me."
+      },
+      {
+       "at": 6.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Then find out who approved you."
+      },
+      {
+       "at": 10,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "And Frostbeak. They found the box."
+      },
+      {
+       "at": 13.4,
+       "who": "inspector",
+       "mood": "whisper",
+       "text": "Bring it to me."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "title": "The Glow",
+   "crawl": [
+    "Big Steel flew, and the ice on Colony Beach began to melt.",
+    "But the Bureau has the box, and the Grand Inspector does not like questions.",
+    "Tonight, the Legion comes for the sky itself."
+   ],
+   "source": "src/city/story/vibelife/ep5.ts",
+   "cuts": [
+    {
+     "id": "vl5-jar",
+     "dur": 25,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "toadstool",
+       "mood": "whisper",
+       "text": "Every night, the Glow comes out. Every single night."
+      },
+      {
+       "at": 5,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Not tonight."
+      },
+      {
+       "at": 9,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Confiscated. Pending review."
+      },
+      {
+       "at": 12,
+       "who": "scrap",
+       "mood": "whisper",
+       "text": "She took the sky. She put the whole sky in a jar."
+      },
+      {
+       "at": 15.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Then we go and get it back."
+      },
+      {
+       "at": 18.4,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Penguin Point. That's where they keep everything they take."
+      },
+      {
+       "at": 22,
+       "who": "cow",
+       "mood": "calm",
+       "text": "I would like it on the record that I do not enjoy sneaking."
+      }
+     ]
+    },
+    {
+     "id": "vl5-sneak",
+     "dur": 34,
+     "lines": [
+      {
+       "at": 1,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Okay. Nobody make a sound."
+      },
+      {
+       "at": 3.4,
+       "who": "pug",
+       "mood": "whisper",
+       "text": "I am a pug. I breathe loud."
+      },
+      {
+       "at": 6.4,
+       "who": "cinder",
+       "mood": "calm",
+       "text": "Do you remember when he used to build things?"
+      },
+      {
+       "at": 10,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Careful, Cinder."
+      },
+      {
+       "at": 12,
+       "who": "cinder",
+       "mood": "calm",
+       "text": "Little cardboard towers. A whole city of them. He was good at it."
+      },
+      {
+       "at": 16.4,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "And then he grew up."
+      },
+      {
+       "at": 18.6,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "That kind of talk gets a penguin reviewed."
+      },
+      {
+       "at": 22,
+       "who": "pip",
+       "mood": "whisper",
+       "text": "Vibey! Your chest!"
+      },
+      {
+       "at": 24,
+       "who": "vibey",
+       "mood": "scared",
+       "text": "I can't turn it off!"
+      },
+      {
+       "at": 26.6,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Well, well. A little robot, with its light on."
+      }
+     ]
+    },
+    {
+     "id": "vl5-escape",
+     "dur": 35,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Do you know what we do with unauthorised lights?"
+      },
+      {
+       "at": 4,
+       "who": "cinder",
+       "mood": "calm",
+       "text": "Admiral. Let me take them in."
+      },
+      {
+       "at": 7,
+       "who": "shimmer",
+       "mood": "calm",
+       "text": "Be quick."
+      },
+      {
+       "at": 9.4,
+       "who": "cinder",
+       "mood": "whisper",
+       "text": "The jar is behind me. Go. Before I change my mind."
+      },
+      {
+       "at": 13.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "Why are you helping us?"
+      },
+      {
+       "at": 16,
+       "who": "cinder",
+       "mood": "whisper",
+       "text": "Because I remember the cardboard."
+      },
+      {
+       "at": 20.4,
+       "who": "legion",
+       "mood": "shout",
+       "text": "Unauthorised running!"
+      },
+      {
+       "at": 22.4,
+       "who": "wizard",
+       "mood": "shout",
+       "text": "Everybody, hold on to something!"
+      },
+      {
+       "at": 29,
+       "who": "pip",
+       "mood": "excited",
+       "text": "The Glow!"
+      },
+      {
+       "at": 31,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "It was never theirs to keep."
+      }
+     ]
+    },
+    {
+     "id": "vl5-alone",
+     "dur": 18,
+     "lines": [
+      {
+       "at": 12,
+       "who": "inspector",
+       "mood": "whisper",
+       "text": "I told you to stay in the box."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "title": "The Monolith",
+   "crawl": [
+    "The crew took back the Glow, and the sky over the city is bright again.",
+    "Captain Cinder let them go. He remembers something about cardboard.",
+    "And somewhere on the beach, the Wizard has been waiting to show Vibey a very old stone."
+   ],
+   "source": "src/city/story/vibelife/ep6.ts",
+   "cuts": [
+    {
+     "id": "vl6-slab",
+     "dur": 21,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "This slab was here before the beach. Before the sea, maybe."
+      },
+      {
+       "at": 5,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "It remembers everything anybody ever built."
+      },
+      {
+       "at": 8.6,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Even the things that got stamped?"
+      },
+      {
+       "at": 11,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Especially those."
+      },
+      {
+       "at": 15.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "It's warm."
+      }
+     ]
+    },
+    {
+     "id": "vl6-memory",
+     "dur": 50,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "Long ago, before anyone, there was a chick on this beach."
+      },
+      {
+       "at": 5.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "He had no friends, and no permit. He had cardboard."
+      },
+      {
+       "at": 11,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "He built a whole city."
+      },
+      {
+       "at": 14.6,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "And then he built the one thing every city needs."
+      },
+      {
+       "at": 19.6,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Somebody to live in it."
+      },
+      {
+       "at": 26,
+       "who": "legion",
+       "mood": "calm",
+       "text": "This beach is not zoned for cities."
+      },
+      {
+       "at": 29.8,
+       "who": "legion",
+       "mood": "calm",
+       "text": "Denied."
+      },
+      {
+       "at": 33.4,
+       "who": "wizard",
+       "mood": "sad",
+       "text": "They flattened it. Every tower."
+      },
+      {
+       "at": 36.4,
+       "who": "wizard",
+       "mood": "sad",
+       "text": "They gave him a clipboard instead."
+      },
+      {
+       "at": 40,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "And he decided that if he could not build, nobody would."
+      },
+      {
+       "at": 44.4,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "He kept one thing."
+      }
+     ]
+    },
+    {
+     "id": "vl6-truth",
+     "dur": 32,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "vibey",
+       "mood": "whisper",
+       "text": "He made me."
+      },
+      {
+       "at": 3,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "He made you. And then the world told him to stop."
+      },
+      {
+       "at": 7.4,
+       "who": "wizard",
+       "mood": "calm",
+       "text": "He has been telling everybody to stop ever since."
+      },
+      {
+       "at": 11.6,
+       "who": "vibey",
+       "mood": "sad",
+       "text": "And the cardboard robot... woke up?"
+      },
+      {
+       "at": 14.6,
+       "who": "wizard",
+       "mood": "whisper",
+       "text": "Sparks are stubborn. They wait."
+      },
+      {
+       "at": 17.8,
+       "who": "inspector",
+       "mood": "shout",
+       "text": "Attention, Vibe City."
+      },
+      {
+       "at": 20.6,
+       "who": "inspector",
+       "mood": "shout",
+       "text": "At dawn, the entire city will be reviewed."
+      },
+      {
+       "at": 24.4,
+       "who": "inspector",
+       "mood": "shout",
+       "text": "Every lamp. Every tower. Every last slide."
+      },
+      {
+       "at": 28.6,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Then at dawn, we'll be ready."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "title": "The Final Draft",
+   "crawl": [
+    "The Grand Inspector was a builder once. He made a city out of cardboard, and a robot to live in it.",
+    "Then somebody told him no, and he has been saying it ever since.",
+    "Tonight he has promised to review the entire city. Vibey has promised to be ready."
+   ],
+   "source": "src/city/story/vibelife/ep7.ts",
+   "cuts": [
+    {
+     "id": "vl7-dawn",
+     "dur": 37,
+     "lines": [
+      {
+       "at": 0.8,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Dawn came cold."
+      },
+      {
+       "at": 3.6,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "The Bureau came down out of the sky, low enough to touch."
+      },
+      {
+       "at": 9.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Every penguin in the Legion stood on the sand."
+      },
+      {
+       "at": 14,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "And on the other side of the beach..."
+      },
+      {
+       "at": 24.6,
+       "who": "dusty",
+       "mood": "calm",
+       "text": "Heard there was a fight about building."
+      },
+      {
+       "at": 27.4,
+       "who": "dusty",
+       "mood": "calm",
+       "text": "Me and Bones, we build fences. Real nice fences."
+      },
+      {
+       "at": 30.6,
+       "who": "bones",
+       "mood": "question",
+       "text": "Has anybody seen my head? It was confiscated."
+      },
+      {
+       "at": 33.6,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Welcome to the colony."
+      }
+     ]
+    },
+    {
+     "id": "vl7-face",
+     "dur": 38,
+     "lines": [
+      {
+       "at": 0.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Robot."
+      },
+      {
+       "at": 2.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "You made me."
+      },
+      {
+       "at": 6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "I made a mistake. Mistakes get filed."
+      },
+      {
+       "at": 10,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "You made a builder. That's not a mistake. That's the best thing anybody ever did on this beach."
+      },
+      {
+       "at": 16,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Stand aside. All of you. Or be stamped."
+      },
+      {
+       "at": 19.6,
+       "who": "pip",
+       "mood": "shout",
+       "text": "No!"
+      },
+      {
+       "at": 21.2,
+       "who": "pip",
+       "mood": "calm",
+       "text": "If you stamp him, you stamp me."
+      },
+      {
+       "at": 24,
+       "who": "toadstool",
+       "mood": "shout",
+       "text": "And me!"
+      },
+      {
+       "at": 25.4,
+       "who": "cow",
+       "mood": "calm",
+       "text": "And me. Slowly."
+      },
+      {
+       "at": 27.4,
+       "who": "pug",
+       "mood": "excited",
+       "text": "And me. I have the paperwork."
+      },
+      {
+       "at": 29.9,
+       "who": "bones",
+       "mood": "excited",
+       "text": "And me, if you can find me."
+      },
+      {
+       "at": 32.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Very well."
+      },
+      {
+       "at": 35.8,
+       "who": "vibey",
+       "mood": "shout",
+       "text": "Everybody! BUILD!"
+      }
+     ]
+    },
+    {
+     "id": "vl7-build",
+     "dur": 34,
+     "lines": [
+      {
+       "at": 1.2,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Denied."
+      },
+      {
+       "at": 2.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Denied."
+      },
+      {
+       "at": 4,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "Denied. Denied!"
+      },
+      {
+       "at": 6.4,
+       "who": "toadstool",
+       "mood": "excited",
+       "text": "He can't keep up!"
+      },
+      {
+       "at": 8.6,
+       "who": "scrap",
+       "mood": "excited",
+       "text": "Nobody can stamp everybody!"
+      },
+      {
+       "at": 11.2,
+       "who": "cinder",
+       "mood": "calm",
+       "text": "Sir. This is Cinder, on the Bureau. I've switched off the cold engine."
+      },
+      {
+       "at": 15.6,
+       "who": "shimmer",
+       "mood": "shout",
+       "text": "You did WHAT?"
+      },
+      {
+       "at": 17.4,
+       "who": "cinder",
+       "mood": "calm",
+       "text": "I remembered the cardboard."
+      },
+      {
+       "at": 21.2,
+       "who": "frostbeak",
+       "mood": "scared",
+       "text": "Sir? The ice is melting."
+      },
+      {
+       "at": 23.6,
+       "who": "inspector",
+       "mood": "whisper",
+       "text": "Denied."
+      },
+      {
+       "at": 29.4,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "You don't need a permit. You never did."
+      }
+     ]
+    },
+    {
+     "id": "vl7-house",
+     "dur": 28,
+     "lines": [
+      {
+       "at": 6.6,
+       "who": "inspector",
+       "mood": "calm",
+       "text": "It's... not very good."
+      },
+      {
+       "at": 9,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "It's perfect."
+      },
+      {
+       "at": 11,
+       "who": "inspector",
+       "mood": "question",
+       "text": "It needs a... slide?"
+      },
+      {
+       "at": 13.4,
+       "who": "pip",
+       "mood": "shout",
+       "text": "EVERYTHING NEEDS A SLIDE!"
+      },
+      {
+       "at": 18,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "And that is how the Bureau became the Building Department."
+      },
+      {
+       "at": 22.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "They still hand out permits. Every single one of them says yes."
+      }
+     ]
+    },
+    {
+     "id": "vl7-egg",
+     "dur": 25,
+     "lines": [
+      {
+       "at": 5,
+       "who": "vibey",
+       "mood": "question",
+       "text": "Hello?"
+      },
+      {
+       "at": 10,
+       "who": "ovoid",
+       "mood": "question",
+       "text": "Hello?"
+      },
+      {
+       "at": 12,
+       "who": "vibey",
+       "mood": "calm",
+       "text": "Oh. Hello."
+      },
+      {
+       "at": 14.4,
+       "who": "ovoid",
+       "mood": "question",
+       "text": "Is this where you make stuff?"
+      },
+      {
+       "at": 17.4,
+       "who": "vibey",
+       "mood": "excited",
+       "text": "Yeah. Yeah, it is."
+      },
+      {
+       "at": 20.4,
+       "who": "narrator",
+       "mood": "calm",
+       "text": "Vibe Life will return."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "whatsNew": [
+  {
+   "date": "2026-12-02",
+   "emoji": "🌆",
+   "title": "Vibe City loads in, instead of going black",
+   "body": "Opening Vibe City now shows the city coming into focus while it loads, in whatever sky it is having right now: sunny, sunset, night, aurora, and snowed in if it is snowing. Come back within a few hours and it opens on the last view you saw. Your character also no longer vanishes for a second when you press Enter.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🔱",
+   "title": "Atlantis, a submarine, and a town under the sea",
+   "body": "Off the aircraft carrier's starboard side, Atlantis glows at the bottom of a crater: canals of light, a golden temple, two stone giants at the gate, and the Heart of Atlantis waiting in a hall full of air. Take the Vibe Nautilus from the Sub Pen beside the carrier, or swim west to Barnacle Bottom and walk around inside the Bubble Dome.",
+   "route": "/city?spawn=atlantis",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🌊",
+   "title": "Swimming underwater no longer goes white",
+   "body": "In Christmas mode, snow and storms, diving used to show a pale white band, snowflakes falling on the seabed and a white floor. Under the sea now looks like the sea in every weather.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🔇",
+   "title": "No more ear-piercing ringing",
+   "body": "Vibe Kart's tyre squeal is softer and eases off in a long drift instead of whistling. Every world now has a safety net that catches a stuck high tone within a few seconds and turns it down, and games go quiet when you switch tabs.",
+   "route": "/kart",
+   "world": "Vibe Kart"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🕵️",
+   "title": "Thirty two lookalikes are hiding in Vibe City",
+   "body": "Somebody who looks a lot like a famous movie villain is lifeguarding the west beach, a wizard guards the bridge, and a pirate is waiting for a ship on the marina pier. Find all thirty two and press T to chat; the chat keeps count. Two dozen new locals walk the downtown blocks too, and every one of them talks back.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🤝",
+   "title": "Everybody in one Vibe City",
+   "body": "Players in Vibe City could end up in the same spot without seeing each other, and one could be in a snowstorm while the other had sunshine. Fixed. You stay visible to everyone, a dropped connection rejoins by itself, and the holiday, the parade and God mode weather are now the same for everybody. Summoned weather wears off after twenty minutes.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🐋",
+   "title": "Whales, sharks and dolphins off Vibe City",
+   "body": "A blue whale now roams the open ocean around the city, surfacing to blow a few times before it lifts its tail and dives, and a spotted whale shark feeds at the surface out in the bay by the bridge. Both are always out there somewhere. Keep an eye on the water for the rare ones: a pod of dolphins racing past, a humpback that might breach, or the fin of a great white.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🐉",
+   "title": "The dragon visits the carrier",
+   "body": "Every twelve minutes the dragon leaves Vibe Island, flies high over Vibe City and lands on the deck of the carrier for five minutes. Walk up to it on the deck and press F (or tap Ride the dragon) to take off right there. Hop off while it is still visiting and you land back on the deck.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "⚔️",
+   "title": "Dogfight the Rascals",
+   "body": "While flying anything from the carrier in Vibe City, press G (or tap Dogfight) and three grinning orange bandits come for you. They chase, they turn, and they shoot purple bolts back. Five hits and you go down in flames, so stay on their tails. Shoot all three down to win coins.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🎥",
+   "title": "No more peeking through walls",
+   "body": "Inside the Vibe Cinema, the warehouse, the police station, the arcade and every other building in Vibe City, the camera now stops at the walls and ceilings instead of sliding through them and showing the street outside. It comes in close when a wall is behind you and eases back out when there is room.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🎯",
+   "title": "Clearer skies over the bay",
+   "body": "The red target drones that circled the bay around the carrier in Vibe City are gone, so the sky is just sky again. Your jet's blasters still fire and still light up the water and the city when they hit.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🟡",
+   "title": "Sky Rings time trial",
+   "body": "Twelve giant rings now hang over the bay around the carrier in Vibe City. Take off in anything, fly through the gold SKY RINGS start ring just north of the ship and the clock starts. Chase the gold ring all the way round and back through the start to set a time. Finishing pays a few coins, a new personal best pays more.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🎞️",
+   "title": "Vibe Cinema plays smoothly, and the stairs glide",
+   "body": "Films in the Vibe Cinema no longer stutter back to the threading card on a slow connection; they keep playing from where they got to. The grand staircase up to the Grand Balcony is now one smooth climb, up and down.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🚇",
+   "title": "The Vibe Metro, and what is under The Rock",
+   "body": "Take the glass kiosk on the plaza down to a subway under Vibe City and ride the Vibe Line to Pier. The far platform at Pier says not in service, but a ghost train still runs it, to a station nobody remembers. Set the old clock there to midnight.",
+   "route": "/city?spawn=metro",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🛸",
+   "title": "Six new things to fly",
+   "body": "The carrier in Vibe City now parks eight aircraft, and six of them are new: the buzzing Honeybug, the Manta flying wing, the Dart needle racer, the Skydisc flying saucer, a giant Origami paper plane and the Comet rocket. Blasters are different too: some pour out rapid bolts, some fire a spread of three, and the Skydisc, Comet and Nomad lob fat plasma bolts that are hard to miss with. The Vibe Angels are rarer on deck now.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🔔",
+   "title": "Placida, the island village",
+   "body": "A pastel seaside village has appeared off Vibe City's north shore. Take the candy striped boat from the dock at the top of the city, wander the piazza, listen to the loudspeakers, and ring the bell to see who is watching. Some say there is a room nobody mentions.",
+   "route": "/city?spawn=placida",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "☁️",
+   "title": "Talk out loud to Nimbus",
+   "body": "A little storm cloud now floats on Vibe Island's plaza, right where you arrive. Walk up, press Talk out loud and just speak: ask for an aurora, a snowstorm, the Vibe Angels airshow, or a trip anywhere in the city, and Nimbus makes it happen. The call stays in your ear wherever you go.",
+   "route": "/city?spawn=island",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🥸",
+   "title": "The Great Un-Filing: a heist at the Building Department",
+   "body": "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, duck the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
+   "route": "/city?spawn=heist",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🎬",
+   "title": "Vibe Life Season One, back to back",
+   "body": "All seven episodes of Vibe Life now play as one marathon on Screen 2, the Grand Balcony, upstairs at the Vibe Cinema. No breaks, so get the jumbo popcorn.",
+   "route": "/city?spawn=cinema2",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "🎄",
+   "title": "A tree on the Space Needle",
+   "body": "Just like the real one in Seattle every December, the Space Needle in Vibe City now wears a holiday tree: strands of twinkling lights from the tip of the spire down to the roof, with a star on top. It shows whenever the city is dressed for Christmas, and it glows best at night. The Needle's top is back to its real white and pale gray, too.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-02",
+   "emoji": "💥",
+   "title": "Watch your jet crash",
+   "body": "Crash a jet in Vibe City and the camera now stays on the wreck. Watch it tumble, bounce and go KABOOM (or SPLOOSH into the bay), then the screen fades and you are back on the carrier deck. Press E or tap to skip ahead. The Vibe Angels airshow now flies a tenth of the time, so it feels like an event.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-01",
+   "emoji": "🪑",
+   "title": "Take a seat",
+   "body": "Walk up to a bench in Vibe City and press E (or tap Sit down) to sit. Try the benches in the Vibe Gallery to take in the art, the park benches by the soccer pitch and the gardens, or the stone bench by the Ashram's zen garden. Take a step to stand up.",
+   "route": "/city?spawn=gallery",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-01",
+   "emoji": "🪷",
+   "title": "The Vibe Ashram",
+   "body": "A garden island off Vibe City's south-east shore, over a stone causeway. Roll out a mat in the Lotus Hall and join the yoga class, meditate under the Bodhi tree or on the sea deck, strike the great singing bowl and float candles on the lotus pool, all to a tanpura and a bamboo flute.",
+   "route": "/city?spawn=ashram",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "🎬",
+   "title": "Vibe Life, the whole first season",
+   "body": "All seven episodes of Vibe Life are now showing at the Vibe Cinema, about twenty minutes back to back. Vibey and the crew build a colony, the Grand Inspector freezes it, Big Steel flies, the sky gets stolen and stolen back, and the Monolith finally says who drew Vibey first. Each one opens with a crawl and has new titles and subtitles.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "🎭",
+   "title": "Twenty new characters to play as",
+   "body": "Pick your vibe has twenty new faces, all free: Master Moss and Bloop off the carrier, plus Nimbus the storm cloud, Peppermint, Coral, Wisp, Gourd, Lily the frog, Rusty the fox, Honey the bear, Rook, Disco, Cosmo the astronaut, Fuzz, Scarab, Hoot, Kindle the baby dragon, Moxie, Avalanche and Dotty. They sit right at the front of the character grid.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "🎬",
+   "title": "Vibe Life, Episode 1: First Light",
+   "body": "A new series starring Vibey is now showing at the Vibe Cinema. Before there was a city there was a beach and one small robot waking up on it, and the first thing anybody ever built was a lamp. Somebody on an ice floe has noticed.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "💥",
+   "title": "Cartoon KABOOMs for the jets",
+   "body": "Wreck a jet out over the bay and it goes up in a big comic-book KABOOM, with puffy cartoon clouds, confetti and a pop-art word. Crash into the water for a SPLOOSH. Bump into the city and it's just a silly BOING. Eject in mid-air and your empty jet flies on for a moment before it pops, while you float down on your chute. Target drones you shoot down go POW.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "🔴",
+   "title": "Blasters, target drones, and a tiny sage on the carrier",
+   "body": "Every jet on the VVS Daybreak now has blasters: hold R or F (or the Blasters button on a phone) to fire. Six red target drones circle the bay around the carrier for you to shoot down, and each one comes back after twenty seconds. Forward of the ship's tower you'll find Master Moss, a tiny green sage with a walking stick, and Bloop, his beeping little droid. Press T by either one to chat.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-30",
+   "emoji": "🛸",
+   "title": "Three new star fighters on the carrier",
+   "body": "The VVS Daybreak's flight line now has six spots and four kinds of star fighter: the Starwing, the wedge-shaped Spearhead, the three-blade Trident and the heavy four-engine Nomad. Every star fighter rolls one of eight paint schemes, like Crimson, Cobalt, Jade, Nightfall, Desert, Royal and Rogue, and its name board on the deck tells you which one you got. Every fresh deck has at least one star fighter on it.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🛠️",
+   "title": "Vibe Arcade: a big disco ball over the dance floor",
+   "body": "A giant sparkling disco ball now hangs over the light-up dance floor by DJ Vibey's booth in the Vibe Arcade. It spins and bobs to the music, its facets flash and twinkle on the beat, and it throws coloured spots of light that sweep across the dancers.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🛠️",
+   "title": "Add the Vibe Physics Center to Vibe City",
+   "body": "A new walled courtyard on the east side of the city has six physicists on pedestals around a spinning atom: Einstein, Feynman, Newton, Curie, Hawking and Faraday. Walk up to one and press E (or tap) to read short lessons in plain words, and use the arrows to flip through them. You can also ask to be taken to the physics center.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🚩",
+   "title": "Flag War: a new island strategy game",
+   "body": "Pick one of six nations and fight for an archipelago of squiggly islands. Drag plan arrows from your islands, press GO, and every nation moves at once, just like the Six-Flag War films. Open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Meadows grow troops, dunes and crystal flats pay gold, peaks and marshes are hard to take.",
+   "route": "/flag-war",
+   "world": "Flag War"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎨",
+   "title": "Graffiti is now a paint studio",
+   "body": "Take the spray can out with N or 🎨 Paint, walk up to any wall and draw your own piece: spray, marker, drips, stamps and bubble letters in any colour. Each piece costs 20 coins and twelve can be up at once, and every design is kept in My designs so you can change it or spray it again. The old free name tags have been scrubbed off.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🟠",
+   "title": "Break Lucky Lou out of The Rock",
+   "body": "The Rock is guarded now. Take the Vibe Ferry out, talk to Lucky Lou in his cage, then find three keys while searchlights sweep the yard and guards with water guns try to soak you. Splat them with paintball, free Lou, and outrun the guard boat back to the city pier.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🛩️",
+   "title": "Four kinds of plane on the carrier",
+   "body": "The VVS Daybreak got a refit and a flight line. The carrier is now the only home of the jets (the old runway by the city is gone). Take the tender from the little jetty at the end of the south shore street and it drops you right by four gold rings, each with a plane on it: the blue and gold Vibe Angel, the Skylark propeller stunt plane, the Lancer interceptor (the fastest thing on the deck) and, if you are lucky, the rare Starwing star fighter or the legendary Golden Angel. Crash one and its ring stays empty for four minutes while the crew brings up a replacement, so fly carefully.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "📸",
+   "title": "Photo Mode in Vibe City",
+   "body": "Press P, or 📸 Photo under More, and every button disappears so it is just you and the city. Pick a look (Golden hour, Noir, Dreamy, Vapor, Old film), drop it in a Polaroid, a Greetings from Vibe City postcard or a widescreen frame with the place and date on it, and save or share the shot.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🍿",
+   "title": "The Vibe Cinema has two floors now",
+   "body": "Downstairs is the Kai Mielke Theater, showing The Six-Flag War and everything else Kai made, including a marathon of the whole saga back to back with no breaks. Climb the grand staircase for the Grand Balcony and every other film, and grab popcorn, soda or candy at the concession stand.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎭",
+   "title": "The Opera House sings, and you can land on the sails",
+   "body": "A soprano now walks on for the Habanera from Carmen and Brahms' Lullaby, the orchestra adds Für Elise, and Jingle Bells joins the December programme. You can hear it from the steps and the promenade, the audience stands and claps between pieces, people stroll round the water, and you can fly up and land on any of the white sails.",
+   "route": "/city?spawn=opera",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎬",
+   "title": "The Big Chill is showing at the Vibe Cinema",
+   "body": "All three Story Mode episodes of Chapter 1 are on the big screen in Vibe City, filmed right inside the city: Lights Out, Cold Shoulder and Mort's Big Night. There is a trailer too, and Pull Up a Box, a short film about where the Vibe Verse came from.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "📖",
+   "title": "Story Mode, Chapter 1: The Big Chill",
+   "body": "The Glow over Vibe City has gone dark and the three penguin nations blame each other. Tap 📖 Story in Vibe City for six missions with cutscenes: ask the locals, calm the generals, paint Mort's crew, chase a getaway car and catch Mad Mort before he blasts off.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🛳️",
+   "title": "The Vibe Angels have a carrier",
+   "body": "The VVS Daybreak is anchored south of Vibe City, and the Vibe Angels live on its deck. A few times an hour they launch off the bow, fly their show over the city and land back aboard one by one. Take the tender from Angel Field, walk the deck, and fly one of the two jets at the stern.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🌌",
+   "title": "A real aurora over Vibe City",
+   "body": "The northern lights are now deep, layered curtains that fold and drift across the north sky, with a pink hem, green glow and violet tops. Fly over the city and the near curtains slide past the far ones, and the bay reflects the whole show.",
+   "route": "/city?sky=aurora",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎻",
+   "title": "The Vibe Opera House opens on the harbour",
+   "body": "White sails on a pink granite point, out over the water off Vibe City's south shore. Walk the causeway from the end of the avenue, climb the grand steps and go in through the glass: an orchestra is playing Beethoven, Pachelbel and Mozart, and everyone in the hall hears the same bar. Take a seat with E. At night the sails light up in slow colours, and in December they go red and green and the players wear Santa hats.",
+   "route": "/city?spawn=opera",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🪂",
+   "title": "Vibe Royale: a battle royale across Vibe City",
+   "body": "Press Battle Royale in Vibe City's controls and everybody in the city is invited. You parachute in with nothing, grab guns, pineapple bombs and med kits from crates on the streets, and stay inside a zone that keeps closing. Bots fill in when not many people are on. Last one standing wins.",
+   "route": "/city",
+   "world": null
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🤖",
+   "title": "Meet Rivet at Atomic Acres",
+   "body": "A flying saucer has parked on the block just west of the plaza in Vibe City, minded by Rivet, a very polite 1950s robot. Pay him 10 coins to replicate a retro curio, find the saucer's five lost power cells for a Bubble Space Helmet, then ride the tractor beam.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🛡️",
+   "title": "The Penguin Legion hatches at the Penguin Shop",
+   "body": "The two armies from Kai Mielke's Penguin Legion paintings in the Vibe Gallery are now spawn eggs at the Penguin Shop by Vibe Cinema. Red Legion penguins chop with swords behind tall red shields, Brown Militia penguins jab with long spears, and they fight hand to hand anywhere in the city. Grab the Legion vs Militia pack to watch three of each go at it.",
+   "route": "/city?spawn=cinema",
+   "world": null
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "✈️",
+   "title": "The Vibe Angels are flying over Vibe City",
+   "body": "Four blue and gold stunt jets now fly a show over the city, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎬",
+   "title": "The whole Six-Flag War at the Vibe Cinema",
+   "body": "All six parts of The Six-Flag War are now showing at the Vibe Cinema on Vibe City's south-east corner, in order, right after The Four-Flag War. Pick any part from the film library to watch it from the start.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🖼️",
+   "title": "The Vibe Gallery opens across from the cinema",
+   "body": "Walk into a new art gallery in Vibe City, right across the street from Vibe Cinema, hung with art made with AI, starting with Kai Mielke's Penguin Legion. Stand in front of any piece and press E or tap to look closer.",
+   "route": "/city?spawn=gallery",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "💬",
+   "title": "Chats with Vibey, in threads",
+   "body": "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
+   "route": "/chats",
+   "world": null
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎞️",
+   "title": "Pick your own film at the Vibe Cinema",
+   "body": "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🍿",
+   "title": "Quiet seats at the Vibe Cinema",
+   "body": "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🕹️",
+   "title": "The Game Wall: every game in the arcade",
+   "body": "The Vibe Arcade in Vibe City now has a Game Wall on its south side, a big neon board of every game in the Vibe Verse. Walk up to it, pick any of them (Vibe Kart, Splash Royale, Zombie Tag, Cannon Chase, Vibe Golf and the rest) and it plays right there in an arcade cabinet. Mort Maze, Haymaker Boxing, COIL, 2048 and the tables are still on the floor.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎨",
+   "title": "Graffiti on any wall",
+   "body": "Walk up to any wall in Vibe City and a Tag this wall button appears (or press N). Pick your words, a colour and a style (Bubble, Wild, Drippy or Stencil) and spray. Spray again and the next piece goes up beside the last one. Your tags stay where you left them next time you visit. Only you can see them.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🌠",
+   "title": "Lasers instead of guns",
+   "body": "Vibe City is a little more chill. The pistol is now the Comet Ray, a retro laser pistol with copper rings and a crackling blue bolt, and the rooftop rifle is now the Star Lance, a laser carbine that fires green beams. If you already owned the pistol, you own the Comet Ray. The Super Soaker, the Paintball Marker and the Nova Blaster are all still here.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🐧",
+   "title": "The Penguin Shop and booths that sell things",
+   "body": "The booths around Vibe City are open. The Harbour Shack at the marina, the crêpe cart under the Eiffel Tower and the ferry kiosk sell treats that make you run faster or jump higher, plus balloons that float along behind you. Next to the Vibe Cinema, the new Penguin Shop sells spawn eggs: hatch Glacier, Aurora and Ember penguins and they hunt down the other colours anywhere in the city with snowballs. Buy a War Pack and stand back.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎯",
+   "title": "Snowballs that find their mark",
+   "body": "Press Z or the snowball button and your throw lobs at the nearest thing in front of you: a friend, a penguin, a local or a passing car. Penguins flop and the rest of the huddle scatters, locals shout back, and drivers hit the brakes. It is only snow, so the police never mind.",
+   "route": "/city?holiday=christmas",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🎬",
+   "title": "The Vibe Cinema",
+   "body": "A picture house on Vibe City's south-east corner, next to the Vibe Bowl. Walk in under the marquee, head through to the big screen and take a seat. Now showing, back to back: The Four-Flag War and The Six-Flag War, two completely made-up histories with narration. Take a seat and you get the best view in the house.",
+   "route": "/city?spawn=cinema",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🟢",
+   "title": "VibeQuest: Co-op Sloopy",
+   "body": "The two player slime fight has a new boss. First Sloopy curls up into a wheel and rolls across the floor, so jump over him. Then he throws goo bombs in pairs that splat and stick you to the floor. In the last phase he spits out a little slimeball and leaps up through the ceiling, so beat the little one before he comes crashing back down on you.",
+   "route": "/vibequest",
+   "world": "VibeQuest"
+  },
+  {
+   "date": "2026-11-29",
+   "emoji": "🐧",
+   "title": "Penguin Point and Penguin Factions",
+   "body": "The Vibe Gate Bridge now lands on Penguin Point, a snowy island with three penguin teams and their snow palaces. Join a team at its palace, pelt the other palaces with snowballs until one is left, and score the most to lead your team and send the penguins into battle.",
+   "route": "/city",
+   "world": "Vibe City"
+  }
+ ]
+}

@@ -443,6 +443,40 @@ allow-list entry per origin instead of one per page, and passing
 `window.location.href` instead — which is what the account card used to do — is
 how a preview deploy silently lands you on production, signed out.
 
+## The Vibe Verse MCP (building from your own Claude Code)
+
+`/connect` gives anybody signed in a token and one `claude mcp add` line; the
+server is the `vibe-mcp` edge function (`supabase/functions/vibe-mcp/`),
+plain JSON-RPC over Streamable HTTP, no SDK, no SSE.
+
+- **Tokens are signed claims, not rows** (`token.ts`): `vvb_<payload>.<sig>`,
+  HMAC with a key derived from the service-role key, 90 days. Revocation is
+  auth `app_metadata`: `mcp_not_before` (ms, "switch off all my tokens" on
+  the page) and `mcp_blocked` (the admin `set_access` tool). No table, no new
+  secret. Rotating the service-role key voids every token, which is fine.
+- **Who:** `ACCESS` (env `MCP_ACCESS`, default `signed-in`): any account reads
+  and proposes, the builders list also gets `start_build`, admins get the
+  review tools. `builders` closes it to the builders list.
+- **Reads come from `public/mcp/catalog.json` on main**, a view of the
+  registry, characters, story cast, `src/mcp/voices.ts`, `src/mcp/lore.ts`,
+  Vibe Life and What's New. `npm run mcp:catalog` writes it, and
+  `.github/workflows/mcp-catalog.yml` refreshes it on main when a source
+  list changes. Plus `read_file`, `list_files` and `search_code` over the repo.
+- **A contribution is a branch, never a write.** `propose_idea`,
+  `propose_scene` and `submit_changes` each commit to
+  `contrib/<user8>/<kind>-<id>` through the Git Data API with
+  `BUILD_GITHUB_TOKEN`; trailers in the commit message carry who sent it.
+  The fence is build mode's `verse` fence plus `public/mcp/`, and it is pure
+  (`rules.ts`, tested in `src/test/vibeMcp.test.ts`). Ten open per person.
+- **Approving:** ideas and scenes merge as files under `contrib/` (outside
+  the app, so they cannot break a deploy). Code goes through `approve
+  how=build` by default: a Smart build-mode run that applies the branch as a
+  patch and has to pass typecheck and build before it ships.
+- **Checking it here:** the sandbox cannot reach Supabase, so bundle
+  `index.ts` with esbuild against a fake supabase-js and call the handler;
+  that is how v1 was exercised (initialize, tools/list, every refusal,
+  mint/revoke).
+
 ## Somebody else's game, without vendoring it
 
 Everything above is for a world that lives in this repository. There is a

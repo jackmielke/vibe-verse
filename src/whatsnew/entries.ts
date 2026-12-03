@@ -38,6 +38,15 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "build-with-claude-code",
+    date: "2026-12-03",
+    emoji: "🛠️",
+    title: "Build the Vibe Verse from your own Claude Code",
+    body: "Sign in and open Build with Claude Code to get a token, then paste one line into Claude Code. It can read every world, character, voice and line of Vibe Life, and you can send Jack ideas, film scenes and real code to bring in.",
+    tag: "new",
+    route: "/connect",
+  },
+  {
     id: "cinema-next-episode",
     date: "2026-12-03",
     emoji: "⏭️",
