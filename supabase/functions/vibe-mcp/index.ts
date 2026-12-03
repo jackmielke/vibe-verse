@@ -733,7 +733,7 @@ const INSTRUCTIONS =
 
 interface Rpc { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 
-async function handle(msg: Rpc, req: Request, who: () => Promise<Who | string>): Promise<unknown | null> {
+async function handle(msg: Rpc, who: () => Promise<Who | string>): Promise<unknown | null> {
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
   const err = (code: number, message: string) => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message } });
   if (msg.id === undefined) return null; // a notification: nothing to say back
@@ -845,7 +845,7 @@ Deno.serve(async (req) => {
   const replies = [];
   for (const m of batch) {
     if (!isRpc(m)) { replies.push({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } }); continue; }
-    const r = await handle(m as Rpc, req, who);
+    const r = await handle(m as Rpc, who);
     if (r) replies.push(r);
   }
   if (replies.length === 0) return new Response(null, { status: 202, headers: cors });
