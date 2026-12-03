@@ -19,7 +19,7 @@
  * Progress follows real stages. Inside a stage it creeps toward the stage's
  * ceiling, because a download has no honest percentage to show.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cachedMood, fetchMood, pictureFor, type CityMood } from "@/city/loader/mood";
 
 export type CityLoadStage = "download" | "build" | "frames" | "spawn";
@@ -111,10 +111,16 @@ export default function CityLoader({
   stage,
   frames = 0,
   done = false,
+  picker,
+  live = false,
 }: {
   stage: CityLoadStage;
   frames?: number;
   done?: boolean;
+  /** "Choose while it loads": a character row drawn over the picture, given the progress. */
+  picker?: (progress: number) => ReactNode;
+  /** The city is drawing behind: dissolve the picture so the live flyover shows through. */
+  live?: boolean;
 }) {
   const v = getVisit();
   if (v.stage !== stage && order(stage) > order(v.stage)) {
@@ -159,8 +165,14 @@ export default function CityLoader({
 
   return (
     <div
-      className="fixed inset-0 z-[70] overflow-hidden bg-[#05060f]"
-      style={{ opacity: fading ? 0 : 1, transition: "opacity 1.2s ease", pointerEvents: fading || UNDER_TEST ? "none" : "auto" }}
+      className={`fixed inset-0 z-[70] overflow-hidden ${picker ? "cl-iris" : ""}`}
+      style={{
+        background: live ? "transparent" : "#05060f",
+        transition: "opacity 1.2s ease, background-color 1.4s ease, --cl-r 1.3s cubic-bezier(.7,0,.2,1)",
+        opacity: fading && !picker ? 0 : 1,
+        ["--cl-r" as string]: fading && picker ? "140%" : "0%",
+        pointerEvents: fading || (UNDER_TEST && !picker) ? "none" : "auto",
+      }}
       data-testid="city-loader"
       data-progress={p.toFixed(2)}
       data-look={v.mood?.look ?? ""}
@@ -170,7 +182,7 @@ export default function CityLoader({
     >
       <style>{CSS}</style>
       {pic && (
-        <div className="cl-drift absolute inset-0" key={pic}>
+        <div className="cl-drift absolute inset-0" key={pic} style={{ opacity: live ? 0 : 1, transition: "opacity 1.4s ease" }}>
           <div
             className="absolute -inset-10 bg-cover bg-center"
             style={{ backgroundImage: `url(${pic})`, filter: "blur(26px) saturate(.55) brightness(.75)", animation: "cl-in .9s ease both" }}
@@ -185,18 +197,24 @@ export default function CityLoader({
           />
         </div>
       )}
-      {(weather === "snow" || weather === "rain" || weather === "storm") && (
+      {!live && (weather === "snow" || weather === "rain" || weather === "storm") && (
         <div className={weather === "snow" ? "cl-snow" : "cl-rain"} aria-hidden />
       )}
       <div
         className="absolute inset-0"
-        style={{ background: "linear-gradient(to top, rgba(3,4,10,.78), rgba(3,4,10,0) 48%)", opacity: done ? 0 : 1, transition: "opacity .8s" }}
+        style={{
+          background: `linear-gradient(to top, rgba(3,4,10,${picker ? 0.82 : 0.78}), rgba(3,4,10,0) ${picker ? 58 : 48}%)`,
+          opacity: done ? 0 : live ? 0.85 : 1,
+          transition: "opacity .8s",
+        }}
       />
       <div
         className="absolute"
         style={{
           left: "max(6vw, 20px)",
-          bottom: "max(9vh, calc(env(safe-area-inset-bottom, 0px) + 40px))",
+          ...(picker
+            ? { top: "max(13vh, calc(env(safe-area-inset-top, 0px) + 76px))" }
+            : { bottom: "max(9vh, calc(env(safe-area-inset-bottom, 0px) + 40px))" }),
           opacity: done ? 0 : 1,
           transition: "opacity .6s",
         }}
@@ -205,10 +223,11 @@ export default function CityLoader({
           Vibe City
         </div>
         <div className="mt-3 font-body text-white/70" style={{ fontSize: 14, fontWeight: 500 }} key={done ? "done" : stage}>
-          <span style={{ animation: "cl-in .6s ease both" }}>{LINES[v.stage]}</span>
+          <span style={{ animation: "cl-in .6s ease both" }}>{live ? "The city is ready" : LINES[v.stage]}</span>
         </div>
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/10" style={{ opacity: done ? 0 : 1, transition: "opacity .6s" }}>
+      {picker && <div style={{ opacity: fading ? 0 : 1, transition: "opacity .5s" }}>{picker(p)}</div>}
+      <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/10" style={{ opacity: done || live ? 0 : 1, transition: "opacity .6s" }}>
         <div
           className="absolute inset-0 origin-left bg-white"
           style={{ transform: `scaleX(${p})`, transition: "transform .35s linear" }}
@@ -223,6 +242,8 @@ function order(s: CityLoadStage) {
 }
 
 const CSS = `
+@property --cl-r{syntax:'<percentage>';inherits:false;initial-value:0%}
+.cl-iris{-webkit-mask:radial-gradient(circle at 50% 78%,transparent var(--cl-r),#000 calc(var(--cl-r) + 1%));mask:radial-gradient(circle at 50% 78%,transparent var(--cl-r),#000 calc(var(--cl-r) + 1%))}
 @keyframes cl-in{from{opacity:0}to{opacity:1}}
 @keyframes cl-drift{from{transform:scale(1.12)}to{transform:scale(1.0)}}
 .cl-drift{animation:cl-drift 30s cubic-bezier(.2,.6,.2,1) both;will-change:transform}
