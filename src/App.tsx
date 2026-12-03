@@ -11,6 +11,7 @@ import RatePrompt from "./components/RatePrompt.tsx";
 import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
+import DailyHost from "./whatsnew/DailyHost";
 import HomeButton from "./components/HomeButton.tsx";
 import VibeRadio from "./components/VibeRadio.tsx";
 import { VibeIdentityProvider } from "./hooks/use-vibe-identity.tsx";
@@ -273,6 +274,9 @@ const App = () => (
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />
+          {/* The Daily: a short film of what changed, once a day, on the
+              front page only. See src/whatsnew/daily.ts. */}
+          <DailyHost />
           {/* iOS app only: terms gate, report/block, App Store edition routing. */}
           <SafetyLayer />
           {/* One Suspense for the whole router. There used to be fifteen of

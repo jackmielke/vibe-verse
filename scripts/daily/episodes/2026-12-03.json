@@ -1,0 +1,131 @@
+{
+ "date": "2026-12-03",
+ "kicker": "Thursday, December 3",
+ "vo": "/mnt/project-files/daily/audio/vo-2026-12-03.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-03.mp4",
+ "shots": [
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
+   "t": 33.0,
+   "d": 3.4,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
+   "t": 40.5,
+   "d": 3.0,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
+   "t": 61.0,
+   "d": 4.0,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
+   "t": 77.0,
+   "d": 3.0,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep1-first-light.mp4",
+   "t": 97.0,
+   "d": 4.0,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep3-the-big-chill.mp4",
+   "t": 81.0,
+   "d": 4.4,
+   "crop": "vl"
+  },
+  {
+   "image": "/mnt/project-files/cinema/two-floors.jpg",
+   "box": [
+    640,
+    0,
+    1280,
+    380
+   ],
+   "d": 4.4,
+   "zoom": 0.1
+  },
+  {
+   "image": "/mnt/project-files/daily/stills/connect.png",
+   "box": [
+    640,
+    200,
+    1920,
+    1000
+   ],
+   "d": 5.6,
+   "zoom": 0.08
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/voiced/vibe-life-ep2-everyones-a-builder.mp4",
+   "t": 132.0,
+   "d": 4.6,
+   "crop": "vl"
+  }
+ ],
+ "captions": [
+  [
+   0.32,
+   2.4,
+   "Daily log. December the third."
+  ],
+  [
+   3.42,
+   7.48,
+   "Today everybody in Vibe Life got a new voice. Including me."
+  ],
+  [
+   7.84,
+   9.84,
+   "I sound... taller."
+  ],
+  [
+   10.24,
+   13.44,
+   "They walk now, properly. Feet on the ground."
+  ],
+  [
+   13.48,
+   17.36,
+   "And their mouths move when they talk, which I'm told is customary."
+  ],
+  [
+   17.44,
+   20.08,
+   "Up in the cinema there's a Next episode button,"
+  ],
+  [
+   20.16,
+   22.08,
+   "so the story doesn't wait around for you."
+  ],
+  [
+   22.38,
+   24.32,
+   "And if you've got a Claude Code of your own,"
+  ],
+  [
+   24.4,
+   26.72,
+   "you can build the Vibe Verse from home now."
+  ],
+  [
+   26.76,
+   27.68,
+   "Pull up a chair."
+  ],
+  [
+   28.0,
+   30.4,
+   "That's the day. See you tomorrow."
+  ]
+ ]
+}

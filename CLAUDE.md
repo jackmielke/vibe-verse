@@ -228,6 +228,15 @@ add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
 checks the shape.
 
+## The Daily
+
+A short film of what changed, narrated by Vibey, once a day on the front page
+(first visit of the visitor's local day, newest episode under three days old
+and not yet watched) and above each day in What's New. One JSON in
+`src/whatsnew/daily/` plus `public/daily/<date>.mp4|jpg`; how to make one is
+`scripts/daily/README.md`. `/?daily` forces the popup; it never shows under
+`navigator.webdriver` or inside a world.
+
 ## Dependencies
 
 **`three` is pinned at 0.160 and everything that draws has to agree with it.**

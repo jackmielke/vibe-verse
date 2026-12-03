@@ -4,6 +4,8 @@
  */
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import DailyFilm from "./DailyFilm";
+import { episodeFor } from "./daily";
 import { WHATS_NEW, byDay, dayLabel, isUnseen, type WhatsNewEntry, type WhatsNewTag } from "./index";
 
 const TAG: Record<WhatsNewTag, { label: string; cls: string }> = {
@@ -41,6 +43,14 @@ export default function WhatsNewList({
           <h3 className="sticky top-0 z-10 -mx-1 mb-3 bg-[#0b0f1f]/90 px-1 py-1 backdrop-blur text-[11px] font-heading font-semibold uppercase tracking-[0.14em] text-white/55">
             {dayLabel(day.date, !day.date.startsWith(thisYear))}
           </h3>
+          {(() => {
+            const ep = episodeFor(day.date);
+            return ep ? (
+              <div className="mb-3">
+                <DailyFilm ep={ep} compact />
+              </div>
+            ) : null;
+          })()}
           <ul className="space-y-2.5">
             {day.entries.map((e) => (
               <li

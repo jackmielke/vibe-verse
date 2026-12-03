@@ -38,6 +38,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "the-daily",
+    date: "2026-12-03",
+    emoji: "📼",
+    title: "The Daily, a short film of what changed",
+    body: "Once a day, the first time you open the Vibe Verse, Vibey shows you what changed since yesterday in under a minute. Every day's film and write-up stays here in What's New, so you can scroll back through the whole story.",
+    tag: "new",
+  },
+  {
     id: "build-with-claude-code",
     date: "2026-12-03",
     emoji: "🛠️",
