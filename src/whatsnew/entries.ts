@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "vibe-life-walks-and-talks",
+    date: "2026-12-03",
+    emoji: "🎬",
+    title: "Vibe Life cast walks and talks",
+    body: "In the Vibe Life story, Vibey now walks, waves, cheers and jumps instead of floating, and everyone's mouth moves when they speak. The penguins got a glow up too, with beaks that open, nodding heads and glossier feathers.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-loading-screen",
     date: "2026-12-02",
     emoji: "🌆",
@@ -212,7 +222,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-02",
     emoji: "🥸",
     title: "The Great Un-Filing: a heist at the Building Department",
-    body: "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, duck the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
+    body: "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, dodge the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
     tag: "new",
     route: "/city?spawn=heist",
     world: "Vibe City",

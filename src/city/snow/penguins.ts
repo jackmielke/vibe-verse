@@ -1,9 +1,10 @@
 /**
  * Penguins, drawn as one instanced mesh per body part.
  *
- * A penguin is ten primitives (body, belly, head, face, two eyes, beak, two
- * feet, two flippers, a scarf and an optional crown); a flock of forty is
- * therefore a dozen draw calls rather than four hundred. Each frame the
+ * A penguin is a score of primitives (body, belly, head, face, eyes with a
+ * glint, cheek patches, a beak in two halves so it can talk, feet, flippers,
+ * a tail, a scarf and an optional crown); a flock of forty is therefore
+ * about twenty draw calls rather than eight hundred. Each frame the
  * caller hands every penguin a `PenguinPose` and the flock composes one
  * matrix per part.
  *
@@ -30,6 +31,11 @@ export interface PenguinPose {
   crown: boolean;
   /** Overall size (1 is about 1.1 m tall). */
   scale: number;
+  /** 0..1 how far the beak is open (talking). */
+  talk?: number;
+  /** Head pitch (a nod, radians) and turn (radians about y). */
+  nod?: number;
+  turn?: number;
 }
 
 export function blankPose(): PenguinPose {
@@ -44,6 +50,10 @@ interface Part {
   crown?: boolean;
   scarf?: boolean;
   feet?: -1 | 1;
+  /** Turns and nods with the head. */
+  head?: boolean;
+  /** The lower half of the beak, hinged at its base. */
+  jaw?: boolean;
 }
 
 export interface Flock {
@@ -58,13 +68,16 @@ export function createFlock(max: number): Flock {
   group.name = "penguins";
   const trash: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(t: T) => (trash.push(t), t);
-  const dark = keep(new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.55 }));
-  const white = keep(new THREE.MeshStandardMaterial({ color: 0xf7f7f2, roughness: 0.7 }));
-  const orange = keep(new THREE.MeshStandardMaterial({ color: 0xff9a1f, roughness: 0.5 }));
+  // Feathers have a sheen: a little gloss on the back, a soft belly.
+  const dark = keep(new THREE.MeshStandardMaterial({ color: 0x18202b, roughness: 0.38, metalness: 0.05 }));
+  const white = keep(new THREE.MeshStandardMaterial({ color: 0xf7f6f0, roughness: 0.75 }));
+  const orange = keep(new THREE.MeshStandardMaterial({ color: 0xff9a1f, roughness: 0.45 }));
+  const cheek = keep(new THREE.MeshStandardMaterial({ color: 0xffc23d, roughness: 0.6, emissive: 0x3a2400, emissiveIntensity: 0.25 }));
   const eye = keep(new THREE.MeshBasicMaterial({ color: 0x0b0d10 }));
+  const glint = keep(new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const scarf = keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }));
   const gold = keep(new THREE.MeshStandardMaterial({ color: 0xffd34d, roughness: 0.3, metalness: 0.7, emissive: 0x6a4a00, emissiveIntensity: 0.4 }));
-  for (const m of [dark, white, orange, scarf, gold]) m.userData.noSnow = true;
+  for (const m of [dark, white, orange, cheek, scarf, gold]) m.userData.noSnow = true;
 
   const parts: Part[] = [];
   const M = (pos: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]) =>
@@ -78,17 +91,31 @@ export function createFlock(max: number): Flock {
     parts.push({ mesh, local, ...extra });
     return mesh;
   };
-  const sphere = () => new THREE.SphereGeometry(1, 14, 10);
-  add(sphere(), dark, M([0, 0.52, 0], [0.38, 0.52, 0.34]));
-  add(sphere(), white, M([0, 0.48, 0.12], [0.31, 0.42, 0.25]));
-  add(sphere(), dark, M([0, 1.02, 0.02], [0.25, 0.24, 0.24]));
-  add(sphere(), white, M([0, 1.0, 0.13], [0.18, 0.16, 0.13]));
-  const eyeGeo = new THREE.SphereGeometry(0.042, 8, 6);
-  add(eyeGeo, eye, M([-0.085, 1.07, 0.235]));
-  add(eyeGeo.clone(), eye, M([0.085, 1.07, 0.235]));
-  const beak = new THREE.ConeGeometry(0.065, 0.2, 8);
-  beak.rotateX(Math.PI / 2);
-  add(beak, orange, M([0, 0.98, 0.3]));
+  const sphere = () => new THREE.SphereGeometry(1, 22, 16);
+  // Pear-shaped: a fuller bottom, a narrower chest.
+  add(sphere(), dark, M([0, 0.5, 0], [0.39, 0.5, 0.35]));
+  add(sphere(), dark, M([0, 0.78, -0.04], [0.3, 0.26, 0.25]));
+  add(sphere(), white, M([0, 0.47, 0.12], [0.32, 0.42, 0.26]));
+  const H = { head: true } as const;
+  add(sphere(), dark, M([0, 1.02, 0.02], [0.25, 0.24, 0.24]), H);
+  add(sphere(), white, M([0, 0.99, 0.15], [0.18, 0.16, 0.13]), H);
+  // Emperor-style gold patches behind the face.
+  add(sphere(), cheek, M([-0.17, 0.97, 0.1], [0.06, 0.09, 0.08], [0, 0, 0.35]), H);
+  add(sphere(), cheek, M([0.17, 0.97, 0.1], [0.06, 0.09, 0.08], [0, 0, -0.35]), H);
+  const eyeGeo = new THREE.SphereGeometry(0.044, 10, 8);
+  add(eyeGeo, eye, M([-0.085, 1.07, 0.232]), H);
+  add(eyeGeo.clone(), eye, M([0.085, 1.07, 0.232]), H);
+  // A glint in each eye is most of what makes it look alive.
+  const glintGeo = new THREE.SphereGeometry(0.013, 6, 5);
+  add(glintGeo, glint, M([-0.072, 1.083, 0.268]), H);
+  add(glintGeo.clone(), glint, M([0.098, 1.083, 0.268]), H);
+  // The beak in two halves: the lower one hinges open to talk.
+  const upper = new THREE.ConeGeometry(0.062, 0.2, 10);
+  upper.rotateX(Math.PI / 2);
+  add(upper, orange, M([0, 0.99, 0.3], [1, 0.62, 1]), H);
+  const lower = new THREE.ConeGeometry(0.05, 0.16, 10);
+  lower.rotateX(Math.PI / 2);
+  add(lower, orange, M([0, 0.962, 0.285], [1, 0.5, 1]), { head: true, jaw: true });
   const foot = new THREE.BoxGeometry(0.15, 0.05, 0.24);
   add(foot, orange, M([-0.13, 0.025, 0.08]), { feet: -1 });
   add(foot.clone(), orange, M([0.13, 0.025, 0.08]), { feet: 1 });
@@ -103,8 +130,11 @@ export function createFlock(max: number): Flock {
   add(ring, scarf, M([0, 0.82, 0.01]), { scarf: true });
   const tail = new THREE.BoxGeometry(0.1, 0.32, 0.06);
   add(tail, scarf, M([0.12, 0.66, 0.24], [1, 1, 1], [0.15, 0, 0.2]), { scarf: true });
+  const tailGeo = new THREE.ConeGeometry(0.1, 0.18, 8);
+  tailGeo.rotateX(-Math.PI / 2 - 0.5);
+  add(tailGeo, dark, M([0, 0.12, -0.3]));
   const crown = new THREE.CylinderGeometry(0.15, 0.13, 0.15, 6, 1, true);
-  add(crown, gold, M([0, 1.31, 0.02]), { crown: true });
+  add(crown, gold, M([0, 1.31, 0.02]), { crown: true, head: true });
 
   const base = new THREE.Matrix4();
   const tmp = new THREE.Matrix4();
@@ -115,6 +145,11 @@ export function createFlock(max: number): Flock {
   const s = new THREE.Vector3();
   const zero = new THREE.Matrix4().makeScale(0, 0, 0);
   const col = new THREE.Color();
+  const headM = new THREE.Matrix4();
+  const jawM = new THREE.Matrix4();
+  const NECK = new THREE.Vector3(0, 0.86, 0.02);
+  const HINGE = new THREE.Vector3(0, 0.965, 0.22);
+  const rot = new THREE.Matrix4();
 
   return {
     group,
@@ -132,6 +167,11 @@ export function createFlock(max: number): Flock {
         s.setScalar(P.scale);
         base.compose(p, q, s);
         col.setHex(P.color);
+        // The head turns and nods about the neck; the jaw opens about the beak's root.
+        const nod = P.nod ?? 0;
+        const turn = P.turn ?? 0;
+        headM.makeTranslation(NECK.x, NECK.y, NECK.z).multiply(rot.makeRotationFromEuler(e.set(nod, turn, 0, "YXZ"))).multiply(tmp.makeTranslation(-NECK.x, -NECK.y, -NECK.z));
+        jawM.copy(headM).multiply(tmp.makeTranslation(HINGE.x, HINGE.y, HINGE.z)).multiply(rot.makeRotationX((P.talk ?? 0) * 0.55)).multiply(tmp.makeTranslation(-HINGE.x, -HINGE.y, -HINGE.z));
         for (const part of parts) {
           if (part.crown && !P.crown) {
             part.mesh.setMatrixAt(i, zero);
@@ -159,7 +199,9 @@ export function createFlock(max: number): Flock {
             part.mesh.setMatrixAt(i, tmp.premultiply(base));
             continue;
           }
-          tmp.copy(part.local);
+          if (part.jaw) tmp.copy(jawM).multiply(part.local);
+          else if (part.head) tmp.copy(headM).multiply(part.local);
+          else tmp.copy(part.local);
           part.mesh.setMatrixAt(i, tmp.premultiply(base));
           if (part.scarf) part.mesh.setColorAt(i, col);
         }

@@ -8,9 +8,9 @@
  * doc "Vibe Life: Story Arc"): before the city, there was a beach and one
  * small robot switching on, and the first thing anybody ever built was a lamp.
  *
- * Vibey starts the episode sitting on the sand like anybody else. It only
- * begins to float when it builds that lamp (the hum in its chest lifts it,
- * and it says so), which is why it hovers in every episode after this one.
+ * Vibey starts the episode lying dark on the sand. When it builds that lamp
+ * the hum in its chest flares, and it jumps for joy; that light in its chest
+ * is the creative spark the rest of the season is about.
  *
  * Everything happens on the north beach, with the camera on the dune looking
  * out to sea so the city that came later stays behind it, until the dawn cut
@@ -162,8 +162,6 @@ interface PropState {
   lit: number; // 0 dark .. 1 glowing
   house: number;
   floe: boolean;
-  /** Vibey's hover, 0 sitting on the sand .. 1 floating. Undefined leaves it alone. */
-  lift?: number;
   /** Vibey's chest light, 0 off .. 1 on. Undefined hides it. */
   core?: number;
 }
@@ -185,15 +183,13 @@ function setProps(a: CueApi, t: number, s: PropState) {
   props.floe.position.y = FLOE[1] + Math.sin(t * 0.9) * 0.08;
   props.floe.rotation.z = Math.sin(t * 0.7) * 0.025;
   const vibey = a.stage.actor("vibey");
-  const lift = s.lift ?? 1;
-  if (vibey && s.lift !== undefined) vibey.lift = s.lift;
   const core = props.core;
   if (vibey && s.core !== undefined) {
     if (core.parent !== vibey.root) vibey.root.add(core);
     core.visible = true;
-    core.position.set(0, 0.62 + 0.8 * lift, 0.32);
+    core.position.set(0, 0.78, 0.3);
     (core.material as THREE.SpriteMaterial).opacity = clamp01(s.core) * (0.55 + Math.sin(t * 4.1) * 0.08);
-    core.scale.setScalar(0.5 + clamp01(s.core) * 0.5);
+    core.scale.setScalar(0.5 + Math.min(1.6, Math.max(0, s.core)) * 0.5);
   } else core.visible = false;
 }
 
@@ -246,7 +242,7 @@ const BLOCKED: Record<string, Cut> = {
       { at: 23, run: (a) => mood(a, "vibey", "idle") },
       { at: 24, run: (a) => { { const f = at(-198, 30); a.stage.actor("vibey")?.face(f[0], f[2]); } } },
     ],
-    tick: (a, t) => setProps(a, t, { lamp: 0, lit: 0, house: 0, floe: false, lift: 0, core: flicker(t - 11.2) }),
+    tick: (a, t) => setProps(a, t, { lamp: 0, lit: 0, house: 0, floe: false, core: flicker(t - 11.2) }),
   },
 
   "vl1-spark": {
@@ -256,7 +252,7 @@ const BLOCKED: Record<string, Cut> = {
     shots: [
       { at: 0, eye: [-194.2, 0.9, 13.6], eye2: [-194.5, 0.85, 13.3], look: [-198, 0.7, 11.8], fov: 40 },
       { at: 9, eye: [-191.2, 2.4, 5.8], look: [-199, 1.2, 10.6], fov: 50 },
-      // Low, looking up: the lamp blooms and Vibey rises off the sand in front of it.
+      // Low, looking up: the lamp blooms and Vibey jumps in front of it.
       { at: 13, eye: [-194.8, 0.45, 13.2], eye2: [-194.6, 0.6, 13.6], look: [-198.8, 1.4, 11.0], look2: [-198.8, 1.8, 11.2], fov: 52 },
       { at: 22.4, eye: [-191.6, 2.0, 8.2], eye2: [-190.8, 2.4, 7.4], look: [-199, 1.3, 10.8], fov: 48 },
     ],
@@ -265,7 +261,7 @@ const BLOCKED: Record<string, Cut> = {
       { at: 3.6, who: "vibey", mood: "whisper", text: "Like it wants to make something.", dur: 3 },
       { at: 7, who: "vibey", mood: "question", text: "What if I just... asked? A light, please?", dur: 3.6 },
       { at: 13.2, who: "vibey", mood: "shout", text: "Whoa!", dur: 1.4 },
-      { at: 15, who: "vibey", mood: "excited", text: "I'm floating! The hum lifts me up when I make something!", dur: 3.6 },
+      { at: 15, who: "vibey", mood: "excited", text: "The hum! It gets brighter when I make something!", dur: 3.6 },
       { at: 19.2, who: "vibey", mood: "excited", text: "And I made THAT!", dur: 2.2 },
       { at: 22.8, who: "narrator", mood: "calm", text: "It wasn't much. One lamp, on one beach. But it was a start.", dur: 5.4 },
     ],
@@ -274,14 +270,14 @@ const BLOCKED: Record<string, Cut> = {
       { at: 3.6, run: (a) => mood(a, "vibey", "idle") },
       { at: 7, run: (a) => { a.stage.actor("vibey")?.face(LAMP[0], LAMP[2]); mood(a, "vibey", "point"); } },
       { at: 10, run: (a) => a.host.sound("chime") },
-      { at: 13.2, run: (a) => mood(a, "vibey", "idle") },
+      { at: 13.2, run: (a) => mood(a, "vibey", "jump") },
       { at: 15, run: (a) => { { const f = at(-193, 12.8); a.stage.actor("vibey")?.face(f[0], f[2]); } mood(a, "vibey", "talk"); } },
       { at: 19.2, run: (a) => { a.stage.actor("vibey")?.face(LAMP[0], LAMP[2]); mood(a, "vibey", "cheer"); } },
       { at: 22.8, run: (a) => mood(a, "vibey", "idle") },
     ],
-    // The lamp grows, lights, and the same hum lifts Vibey off the sand.
+    // The lamp grows and lights, and the hum in Vibey's chest flares with it.
     tick: (a, t) =>
-      setProps(a, t, { lamp: (t - 10) / 2.4, lit: ease((t - 12) / 1.2), house: 0, floe: false, lift: ease((t - 12.6) / 2.4), core: 1 - ease((t - 23) / 4) }),
+      setProps(a, t, { lamp: (t - 10) / 2.4, lit: ease((t - 12) / 1.2), house: 0, floe: false, core: t < 12.6 ? 1 : 1 + ease((t - 12.6) / 1.2) * 0.6 - ease((t - 23) / 4) }),
   },
 
   "vl1-pip": {

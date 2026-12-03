@@ -534,6 +534,10 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       lastT = ctx.t;
       player.copy(ctx.player);
       camYaw = ctx.camYaw;
+      // Whoever's line is up moves their mouth: a cut's timed lines, or the
+      // line on screen in a conversation.
+      const speaking = cut ? lineAt(cut.cut, cutT())?.who : dialog ? dialog.lines[dialog.i]?.who : null;
+      stage.speak(speaking ?? null);
       stage.update(ctx.t, ctx.dt);
       if (banner && ctx.t > banner.until) banner = null;
       if (mi < 0) {

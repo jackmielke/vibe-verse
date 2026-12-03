@@ -19,7 +19,34 @@ import { CHARACTERS } from "@/lib/characters";
 import { loadCharacterRig, type CharacterRig } from "@/lib/characterRig";
 import type { CastId } from "./cast";
 
-export type Mood = "idle" | "talk" | "cheer" | "flop" | "run" | "point";
+export type Mood =
+  | "idle"
+  | "talk"
+  | "cheer"
+  | "flop"
+  | "run"
+  | "point"
+  /** Gestures Vibey has real clips for; everybody else treats them as their nearest mood. */
+  | "wave"
+  | "thumbs"
+  | "jump"
+  | "dance"
+  | "yes"
+  | "no"
+  | "throw"
+  | "sit";
+
+/**
+ * A mouth that moves like speech rather than like a metronome: syllables at
+ * about six a second, louder and softer words, and a breath every so often.
+ * `seed` keeps two people talking over each other out of step.
+ */
+export function mouthAt(t: number, seed = 0): number {
+  const syl = Math.max(0, Math.sin(t * 13 + seed + Math.sin(t * 3.1 + seed) * 1.6));
+  const word = 0.55 + 0.45 * Math.abs(Math.sin(t * 4.7 + seed * 1.3));
+  const breath = Math.sin(t * 1.9 + seed * 2.1) > -0.75 ? 1 : 0.1;
+  return Math.min(1, syl * word * breath * 1.25);
+}
 
 export interface Actor {
   id: CastId | string;
@@ -39,8 +66,8 @@ export interface Actor {
   track(x: number, y: number, z: number, moving: boolean): void;
   /** Resize (penguins only: a chick, a giant). Reset by `clear()`. */
   resize?(s: number): void;
-  /** Vibey only: how far off the ground it floats, 0 (sitting on the sand) to 1 (its usual hover). Reset by `clear()`. */
-  lift?: number;
+  /** Its line is up: the mouth moves. Set every frame by the engine from the cut's lines. */
+  speaking: boolean;
 }
 
 interface Limbs {
@@ -49,6 +76,8 @@ interface Limbs {
   legL?: THREE.Object3D;
   legR?: THREE.Object3D;
   head?: THREE.Object3D;
+  /** A mouth that opens on its y scale. */
+  mouth?: THREE.Object3D;
 }
 
 const mat = (c: number, r = 0.8, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
@@ -98,9 +127,12 @@ function person(o: { suit: number; skin?: number; shoes?: number; big?: number; 
   part(head, new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 0, 0);
   const eye = new THREE.MeshBasicMaterial({ color: 0x111111 });
   for (const sx of [-0.07, 0.07]) part(head, new THREE.SphereGeometry(0.028, 8, 6), eye, sx, 0.03, 0.18);
+  const mouth = part(head, new THREE.BoxGeometry(0.09, 0.05, 0.02), mat(0x3a1414, 0.9), 0, -0.08, 0.18);
+  mouth.castShadow = false;
+  mouth.scale.y = 0.25;
   o.hat?.(head);
   o.extra?.(body);
-  return { root, limbs: { armL, armR, legL, legR, head } };
+  return { root, limbs: { armL, armR, legL, legR, head, mouth } };
 }
 
 function chiefBody() {
@@ -139,21 +171,59 @@ function crewBody(n: number) {
   return person({ suit: 0xff7a1a, big: n === 1 ? 1.18 : 1, hat: hats[Math.min(n, 2)] });
 }
 
-/** A stand-in Vibey (hovering box with a screen face) until the GLB arrives. */
-function vibeyBody(): { root: THREE.Group; limbs: Limbs } {
+/** What Vibey's body is told each frame. */
+interface VibeyDrive {
+  t: number;
+  dt: number;
+  mood: Mood;
+  /** Ground speed this frame, m/s. */
+  speed: number;
+  /** 0..1 mouth open. */
+  mouth: number;
+}
+
+/** Which of the GLB's clips plays for a mood, and how. */
+const VIBEY_CLIPS: Partial<Record<Mood, { clip: string; once?: boolean }>> = {
+  cheer: { clip: "Dance" },
+  dance: { clip: "Dance" },
+  point: { clip: "Wave" },
+  wave: { clip: "Wave" },
+  thumbs: { clip: "ThumbsUp" },
+  jump: { clip: "Jump" },
+  yes: { clip: "Yes" },
+  no: { clip: "No" },
+  throw: { clip: "Punch" },
+  sit: { clip: "Sitting", once: true },
+  flop: { clip: "Death", once: true },
+};
+
+/**
+ * Vibey: the plaza's robot GLB (three's RobotExpressive), on its own two feet
+ * and played with its own clips: Idle, Walking and Running from the ground
+ * speed, and a gesture per mood. Its face has an "open mouth" morph
+ * (Surprised), which is what moves when it talks. A procedural stand-in
+ * stands there until the file arrives.
+ */
+function vibeyBody(): { root: THREE.Group; limbs: Limbs; drive: (d: VibeyDrive) => void } {
   const root = new THREE.Group();
   const holder = new THREE.Group();
-  holder.position.y = 0.8;
   root.add(holder);
   const stand = new THREE.Group();
   holder.add(stand);
-  part(stand, new THREE.BoxGeometry(0.7, 0.6, 0.55), mat(0xf4f6fb, 0.35), 0, 0.5, 0);
-  const face = part(stand, new THREE.PlaneGeometry(0.5, 0.34), new THREE.MeshBasicMaterial({ color: 0x0d1b2a }), 0, 0.52, 0.28);
+  part(stand, new THREE.BoxGeometry(0.7, 0.6, 0.55), mat(0xf4f6fb, 0.35), 0, 0.9, 0);
+  part(stand, new THREE.BoxGeometry(0.4, 0.6, 0.3), mat(0xd9dde6, 0.4), 0, 0.3, 0);
+  const face = part(stand, new THREE.PlaneGeometry(0.5, 0.34), new THREE.MeshBasicMaterial({ color: 0x0d1b2a }), 0, 0.92, 0.28);
   face.castShadow = false;
   for (const sx of [-0.11, 0.11]) {
     const e = part(face, new THREE.CircleGeometry(0.05, 14), new THREE.MeshBasicMaterial({ color: 0x2dd4a8, toneMapped: false }), sx, 0.02, 0.001);
     e.castShadow = false;
   }
+  let mixer: THREE.AnimationMixer | null = null;
+  const actions = new Map<string, THREE.AnimationAction>();
+  let current: THREE.AnimationAction | null = null;
+  let headBone: THREE.Object3D | null = null;
+  let headOff = 0;
+  const mouths: Array<{ m: THREE.Mesh; i: number }> = [];
   new GLTFLoader().load(
     "/models/vibey.glb",
     (gltf) => {
@@ -167,8 +237,15 @@ function vibeyBody(): { root: THREE.Group; limbs: Limbs } {
       model.position.y = -scaled.min.y;
       model.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh) m.castShadow = true;
+        if (m.isMesh) {
+          m.castShadow = true;
+          const i = m.morphTargetDictionary?.Surprised;
+          if (i !== undefined && m.morphTargetInfluences) mouths.push({ m, i });
+        }
+        if ((o as THREE.Bone).isBone && o.name === "Head") headBone = o;
       });
+      mixer = new THREE.AnimationMixer(model);
+      for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
       holder.remove(stand);
       holder.add(model);
     },
@@ -177,7 +254,41 @@ function vibeyBody(): { root: THREE.Group; limbs: Limbs } {
       /* keep the stand-in */
     },
   );
-  return { root, limbs: { head: holder } };
+  const play = (name: string, once: boolean, timeScale: number) => {
+    const next = actions.get(name) ?? actions.get("Idle");
+    if (!next) return;
+    next.timeScale = timeScale;
+    if (next === current) return;
+    next.reset();
+    next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    next.clampWhenFinished = once;
+    next.fadeIn(0.25).play();
+    current?.fadeOut(0.25);
+    current = next;
+  };
+  const drive = (d: VibeyDrive) => {
+    if (!mixer) {
+      // The stand-in: a little bob so it is not a statue.
+      stand.position.y = Math.abs(Math.sin(d.t * (d.speed > 0.1 ? 9 : 1.6))) * (d.speed > 0.1 ? 0.06 : 0.02);
+      stand.rotation.x = d.mouth * 0.05;
+      return;
+    }
+    const g = VIBEY_CLIPS[d.mood];
+    if (d.mood === "flop") play("Death", true, 1);
+    else if (d.speed > 0.15) {
+      const run = d.mood === "run" || d.speed > 3.2;
+      play(run ? "Running" : "Walking", false, run ? THREE.MathUtils.clamp(d.speed / 5, 0.7, 1.6) : THREE.MathUtils.clamp(d.speed / 1.5, 0.6, 1.7));
+    } else if (g) play(g.clip, !!g.once, 1);
+    else play("Idle", false, 1);
+    // Take last frame's nod off before the mixer runs, so a bone the clip
+    // does not drive never accumulates it.
+    if (headBone) headBone.rotation.x -= headOff;
+    mixer.update(d.dt);
+    headOff = d.mouth > 0 ? Math.sin(d.t * 6.3) * 0.07 + d.mouth * 0.05 : 0;
+    if (headBone) headBone.rotation.x += headOff;
+    for (const { m, i } of mouths) m.morphTargetInfluences![i] = d.mouth * 0.85;
+  };
+  return { root, limbs: {}, drive };
 }
 
 function mortBody(linda: boolean): { root: THREE.Group; limbs: Limbs } {
@@ -204,6 +315,7 @@ export const SQUAD: Record<string, { char: string; height: number }> = {
 
 function rigBody(char: string, height: number): { root: THREE.Group; limbs: Limbs; rig: () => CharacterRig | null } {
   const root = new THREE.Group();
+  const limbs: Limbs = {};
   let rig: CharacterRig | null = null;
   const spec = CHARACTERS.find((c) => c.id === char);
   if (spec) {
@@ -211,12 +323,21 @@ function rigBody(char: string, height: number): { root: THREE.Group; limbs: Limb
       .then((r) => {
         rig = r;
         root.add(r.object);
+        // The head, so it can nod along with its lines: a bone called
+        // "...Head" in a GLB, or a part called head in one built in code.
+        let best: THREE.Object3D | null = null;
+        r.object.traverse((o) => {
+          const n = o.name.toLowerCase();
+          if (best || /end|top|neck/.test(n)) return;
+          if (((o as THREE.Bone).isBone && /head$/.test(n)) || n === "head") best = o;
+        });
+        if (best) limbs.head = best;
       })
       .catch(() => {
         /* leave the slot empty rather than break the scene */
       });
   }
-  return { root, limbs: {}, rig: () => rig };
+  return { root, limbs, rig: () => rig };
 }
 
 /** The three crystals of the Frost Crown. */
@@ -267,6 +388,8 @@ export interface Stage {
   /** Every actor hidden and stood still. */
   clear(): void;
   update(t: number, dt: number): void;
+  /** Whose line is up (a cast id, "legion" for the crowd, or null): that mouth moves. */
+  speak(id: string | null): void;
   /** A crowd penguin: index 0..CROWD-1. */
   crowd(i: number): Actor;
   readonly crowdSize: number;
@@ -282,7 +405,10 @@ export function createStage(): Stage {
   const poses: PenguinPose[] = [];
   for (let i = 0; i < LEADS + CROWD; i++) poses.push(blankPose());
 
-  const make = (id: string, body: { root: THREE.Object3D; limbs: Limbs; rig?: () => CharacterRig | null }, head: number, hover = false) => {
+  let speaker: string | null = null;
+  let seedN = 0;
+  const make = (id: string, body: { root: THREE.Object3D; limbs: Limbs; rig?: () => CharacterRig | null; drive?: (d: VibeyDrive) => void }, head: number) => {
+    const seed = (seedN++ * 2.39) % 6.28;
     const { root, limbs } = body;
     root.visible = false;
     group.add(root);
@@ -293,9 +419,11 @@ export function createStage(): Stage {
     let phase = 0;
     let yaw = 0;
     let tracked = 0;
+    let trackedDist = 0;
+    let headOff = 0;
     const a: Actor & { tick(t: number, dt: number): void } = {
       id,
-      lift: 1,
+      speaking: false,
       root,
       head,
       get visible() {
@@ -334,6 +462,7 @@ export function createStage(): Stage {
         goal.copy(pos);
         walking = false;
         tracked = mv ? 1 : 0;
+        if (mv) trackedDist += Math.min(d, 2);
         root.visible = true;
       },
       face(x, z) {
@@ -342,7 +471,9 @@ export function createStage(): Stage {
       tick(t, dt) {
         if (!root.visible) return;
         let moving = tracked;
+        let dist = trackedDist;
         tracked = 0;
+        trackedDist = 0;
         if (walking) {
           const dx = goal.x - pos.x;
           const dz = goal.z - pos.z;
@@ -355,6 +486,7 @@ export function createStage(): Stage {
             yaw = Math.atan2(dx, dz);
             moving = Math.min(1, speed / 2);
             phase += step * 3.2;
+            dist += step;
           }
         }
         // Turn smoothly toward yaw.
@@ -362,40 +494,51 @@ export function createStage(): Stage {
         while (dy > Math.PI) dy -= Math.PI * 2;
         while (dy < -Math.PI) dy += Math.PI * 2;
         root.rotation.y += dy * Math.min(1, dt * 8);
+        const m = a.mood;
+        const talking = a.speaking || speaker === id || m === "talk";
+        const mouth = talking ? mouthAt(t, seed) : 0;
+        if (body.drive) {
+          body.drive({ t, dt, mood: m, speed: moving ? Math.max(0.5, dist / Math.max(dt, 1e-3)) : 0, mouth });
+          // Vibey's Death clip lies it down itself.
+          root.position.set(pos.x, pos.y, pos.z);
+          return;
+        }
         const rg = body.rig?.();
         if (rg) {
-          rg.setLocomotion(moving ? 1 : a.mood === "talk" ? 0.15 : 0);
+          // Standing still to talk; the old 15% walk read as marching on the spot.
+          rg.setLocomotion(moving ? 1 : 0);
+          if (limbs.head) limbs.head.rotation.x -= headOff;
           rg.update(dt);
         }
         const swing = moving ? Math.sin(phase) * 0.7 : 0;
-        const m = a.mood;
         if (limbs.legL) limbs.legL.rotation.x = swing;
         if (limbs.legR) limbs.legR.rotation.x = -swing;
-        const talk = m === "talk" ? Math.sin(t * 9) * 0.25 : 0;
-        if (limbs.armL) limbs.armL.rotation.x = m === "cheer" ? -2.8 + Math.sin(t * 10) * 0.3 : -swing * 0.8 + talk * 0.6;
+        const talk = talking ? Math.sin(t * 2.6 + seed) * 0.25 : 0;
+        const cheer = m === "cheer" || m === "dance" || m === "jump";
+        if (limbs.armL) limbs.armL.rotation.x = cheer ? -2.8 + Math.sin(t * 10) * 0.3 : -swing * 0.8 + talk * 0.5;
         if (limbs.armR)
           limbs.armR.rotation.x =
-            m === "cheer" ? -2.8 + Math.sin(t * 10 + 1) * 0.3 : m === "point" ? -1.5 : m === "talk" ? -0.5 + talk : swing * 0.8;
-        if (limbs.head && !hover) {
-          limbs.head.rotation.x = m === "talk" ? Math.sin(t * 7) * 0.08 : 0;
-          limbs.head.rotation.y = m === "talk" ? Math.sin(t * 2.3) * 0.15 : 0;
-        }
-        if (hover && limbs.head) {
-          const k = Math.max(0, Math.min(1, a.lift ?? 1));
-          const bounce = m === "cheer" ? Math.abs(Math.sin(t * 6)) * (0.12 + 0.38 * k) : 0;
-          limbs.head.position.y = 0.8 * k + Math.sin(t * 1.7) * 0.15 * k + bounce;
-          limbs.head.rotation.y = m === "talk" ? Math.sin(t * 3) * 0.25 : m === "cheer" ? t * 6 : Math.sin(t * 0.6) * 0.2;
+            cheer ? -2.8 + Math.sin(t * 10 + 1) * 0.3 : m === "point" || m === "wave" ? -1.5 : m === "throw" ? -2.6 * Math.sin(((t * 0.8) % 1) * Math.PI) : talking ? -0.45 + talk : swing * 0.8;
+        if (limbs.mouth) limbs.mouth.scale.y = 0.25 + mouth * 1.6;
+        if (limbs.head) {
+          // A nod on the stressed syllables and a slow turn between thoughts.
+          headOff = talking ? Math.sin(t * 6.3 + seed) * 0.06 + mouth * 0.04 : 0;
+          if (rg) limbs.head.rotation.x += headOff;
+          else {
+            limbs.head.rotation.x = headOff;
+            limbs.head.rotation.y = talking ? Math.sin(t * 0.9 + seed) * 0.18 : 0;
+          }
         }
         // Fall over quickly; get back up over about half a second rather than snapping upright.
         root.rotation.z = m === "flop" ? Math.min(Math.PI / 2, root.rotation.z + dt * 6) : Math.max(0, root.rotation.z - dt * 3);
-        root.position.set(pos.x, pos.y + (m === "cheer" && !hover ? Math.abs(Math.sin(t * 8)) * 0.12 : 0), pos.z);
+        root.position.set(pos.x, pos.y + (cheer ? Math.abs(Math.sin(t * 8)) * 0.12 : 0), pos.z);
       },
     };
     actors.set(id, a);
     return a;
   };
 
-  make("vibey", vibeyBody(), 1.8, true);
+  make("vibey", vibeyBody(), 1.4);
   make("chief", chiefBody(), 1.6);
   make("mort", mortBody(false), 1.85);
   make("linda", mortBody(true), 1.85);
@@ -420,8 +563,10 @@ export function createStage(): Stage {
     let on = false;
     let tracked = 0;
     const holder = new THREE.Object3D();
+    const seed = (i * 1.73) % 6.28;
     const a: Actor & { tick(t: number, dt: number): void } = {
       id,
+      speaking: false,
       root: holder,
       head: 1.1 * scale,
       get visible() {
@@ -489,16 +634,17 @@ export function createStage(): Stage {
           }
         }
         const m = a.mood;
-        if (m === "talk") {
-          walk = Math.max(walk, 0.35);
-          p.phase += dt * 5;
-        }
+        // Talking is a beak and a nodding head now, not a waddle on the spot.
+        const talking = a.speaking || speaker === id || (speaker === "legion" && i >= LEADS) || m === "talk";
+        p.talk = talking ? mouthAt(t, seed) : 0;
+        p.nod = talking ? Math.sin(t * 6.3 + seed) * 0.07 + p.talk * 0.05 : 0;
+        p.turn = talking ? Math.sin(t * 0.9 + seed) * 0.2 : 0;
         p.walk = walk;
         p.down = m === "flop" ? Math.min(1, p.down + dt * 4) : Math.max(0, p.down - dt * 3);
-        p.throwT = m === "point" ? (t * 0.8) % 1 : 0;
+        p.throwT = m === "point" || m === "throw" ? (t * 0.8 + seed * 0.1) % 1 : 0;
         p.x = pos.x;
         p.z = pos.z;
-        p.y = pos.y + (m === "cheer" ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0);
+        p.y = pos.y + (m === "cheer" || m === "jump" || m === "dance" ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0);
       },
     };
     actors.set(id, a);
@@ -518,12 +664,15 @@ export function createStage(): Stage {
     actor: (id) => actors.get(id) ?? null,
     crowd: (i) => crowdActors[i % CROWD],
     crowdSize: CROWD,
+    speak(id) {
+      speaker = id;
+    },
     clear() {
       for (const a of actors.values()) {
         a.visible = false;
         a.mood = "idle";
         a.root.rotation.z = 0;
-        a.lift = 1;
+        a.speaking = false;
         const k = sizes.get(String(a.id));
         if (k !== undefined) a.resize?.(k);
       }
