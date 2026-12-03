@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T06:53:46.274Z",
+ "generated": "2026-12-03T07:36:45.696Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -2662,7 +2662,7 @@
        "at": 15,
        "who": "vibey",
        "mood": "excited",
-       "text": "I'm floating! The hum lifts me up when I make something!"
+       "text": "The hum! It gets brighter when I make something!"
       },
       {
        "at": 19.2,
@@ -4351,6 +4351,30 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-03",
+   "emoji": "🛠️",
+   "title": "Build the Vibe Verse from your own Claude Code",
+   "body": "Sign in and open Build with Claude Code to get a token, then paste one line into Claude Code. It can read every world, character, voice and line of Vibe Life, and you can send Jack ideas, film scenes and real code to bring in.",
+   "route": "/connect",
+   "world": null
+  },
+  {
+   "date": "2026-12-03",
+   "emoji": "⏭️",
+   "title": "Next episode at the Vibe Cinema",
+   "body": "Watching Vibe Life upstairs at the Vibe Cinema? Hit Next episode to jump ahead, or let an episode you picked finish and the next one rolls on by itself after a short countdown.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-03",
+   "emoji": "🎬",
+   "title": "Vibe Life cast walks and talks",
+   "body": "In the Vibe Life story, Vibey now walks, waves, cheers and jumps instead of floating, and everyone's mouth moves when they speak. The penguins got a glow up too, with beaks that open, nodding heads and glossier feathers.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-02",
    "emoji": "🌆",
    "title": "Vibe City loads in, instead of going black",
@@ -4490,7 +4514,7 @@
    "date": "2026-12-02",
    "emoji": "🥸",
    "title": "The Great Un-Filing: a heist at the Building Department",
-   "body": "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, duck the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
+   "body": "Everything the Grand Inspector confiscated in the Big Chill is still locked in his old vault, and Vibey wants it back. Put on the moustache, bluff past the penguin clerks, dodge the red tape and fly out on Pug's kite. Find Vibey north of the Vibe Arcade in Vibe City.",
    "route": "/city?spawn=heist",
    "world": "Vibe City"
   },
@@ -4804,30 +4828,6 @@
    "title": "Snowballs that find their mark",
    "body": "Press Z or the snowball button and your throw lobs at the nearest thing in front of you: a friend, a penguin, a local or a passing car. Penguins flop and the rest of the huddle scatters, locals shout back, and drivers hit the brakes. It is only snow, so the police never mind.",
    "route": "/city?holiday=christmas",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎬",
-   "title": "The Vibe Cinema",
-   "body": "A picture house on Vibe City's south-east corner, next to the Vibe Bowl. Walk in under the marquee, head through to the big screen and take a seat. Now showing, back to back: The Four-Flag War and The Six-Flag War, two completely made-up histories with narration. Take a seat and you get the best view in the house.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🟢",
-   "title": "VibeQuest: Co-op Sloopy",
-   "body": "The two player slime fight has a new boss. First Sloopy curls up into a wheel and rolls across the floor, so jump over him. Then he throws goo bombs in pairs that splat and stick you to the floor. In the last phase he spits out a little slimeball and leaps up through the ceiling, so beat the little one before he comes crashing back down on you.",
-   "route": "/vibequest",
-   "world": "VibeQuest"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🐧",
-   "title": "Penguin Point and Penguin Factions",
-   "body": "The Vibe Gate Bridge now lands on Penguin Point, a snowy island with three penguin teams and their snow palaces. Join a team at its palace, pelt the other palaces with snowballs until one is left, and score the most to lead your team and send the penguins into battle.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
