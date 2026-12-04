@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T02:45:48.787Z",
+ "generated": "2026-12-04T02:57:03.280Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4352,6 +4352,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🏗️",
+   "title": "Ask Vibey: make a thing, see it, place it yourself",
+   "body": "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🎨",
    "title": "Meet the creators",
    "body": "A new Creators page shows who built the Vibe Verse and everything each of them made. Start with Kai Mielke: the police station, the samurai bodyguards, all of the Six-Flag War and the Penguin Legion paintings. Builds made with Ask Vibey now carry their builder's name too.",
@@ -4819,14 +4827,6 @@
    "emoji": "🎞️",
    "title": "Pick your own film at the Vibe Cinema",
    "body": "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🍿",
-   "title": "Quiet seats at the Vibe Cinema",
-   "body": "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
    "route": "/city?spawn=cinema",
    "world": "Vibe City"
   }
