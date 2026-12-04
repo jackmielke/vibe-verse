@@ -32,7 +32,7 @@ export default function Editorial() {
       <div className="relative mx-auto max-w-5xl px-6 pb-24 sm:px-10">
         <nav className="flex items-baseline gap-6 border-b py-5 text-[12px]" style={{ borderColor: `${INK}22` }}>
           <span className="text-[15px] font-bold italic">Vibeverse</span>
-          <Link to="/game" className="opacity-60 hover:opacity-100">Worlds</Link>
+          <Link to="/" className="opacity-60 hover:opacity-100">Worlds</Link>
           <Link to="/arcade" className="opacity-60 hover:opacity-100">Arcade</Link>
           <Link to="/chronicle" className="opacity-60 hover:opacity-100">Chronicle</Link>
           <span className="ml-auto tabular-nums opacity-45">
@@ -65,7 +65,7 @@ export default function Editorial() {
               and an afternoon, and every one of them opens in a few seconds.
             </p>
             <Link
-              to="/game"
+              to="/"
               className="self-end whitespace-nowrap border-b-2 pb-1 text-[13px] font-bold uppercase tracking-[0.16em]"
               style={{ borderColor: INK, fontFamily: "system-ui, sans-serif" }}
             >
@@ -129,7 +129,7 @@ export default function Editorial() {
             ))}
           </ol>
           <Link
-            to="/game"
+            to="/"
             className="mt-6 inline-block border-b-2 pb-0.5 text-[12px] font-bold uppercase tracking-[0.16em]"
             style={{ borderColor: INK, fontFamily: "system-ui, sans-serif" }}
           >

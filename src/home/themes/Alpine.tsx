@@ -43,7 +43,7 @@ export default function Alpine() {
         <div className="relative mx-auto max-w-6xl px-6 pb-24 pt-6 sm:px-10 sm:pb-36">
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 font-heading text-[10px] font-bold uppercase tracking-[0.16em] text-white/85 sm:gap-x-6 sm:text-[11px] sm:tracking-[0.2em]">
             <span className="text-white">Vibeverse</span>
-            <Link to="/game" className="hover:text-white">Worlds</Link>
+            <Link to="/" className="hover:text-white">Worlds</Link>
             <Link to="/arcade" className="hover:text-white">Arcade</Link>
             <Link to="/build" className="hover:text-white">Create</Link>
             <Link
@@ -76,7 +76,7 @@ export default function Alpine() {
       <div className="mx-auto max-w-6xl px-6 pb-24 sm:px-10">
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            to="/game"
+            to="/"
             className="rounded-sm px-6 py-3 font-heading text-[12px] font-black uppercase tracking-[0.18em]"
             style={{ background: SUN, color: PAPER }}
           >

@@ -50,7 +50,7 @@ function Overlay() {
       }}
     >
       <Link
-        to="/worlds"
+        to="/"
         className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl
                    bg-black/40 px-3.5 text-[11px] font-semibold uppercase tracking-[0.18em]
                    text-white/80 backdrop-blur-sm ring-1 ring-white/15 transition

@@ -351,7 +351,7 @@ function Failed() {
         This world needs WebGL. If another tab is running a 3D world, closing it usually frees
         up what this one needs.
       </p>
-      <Link to="/worlds" className={CHIP}>
+      <Link to="/" className={CHIP}>
         ← Back to the worlds
       </Link>
     </div>
@@ -388,7 +388,7 @@ function TopChrome({
         paddingRight: "max(env(safe-area-inset-right), 10px)",
       }}
     >
-      <Link to="/worlds" className={CHIP} style={{ WebkitTapHighlightColor: "transparent" }}>
+      <Link to="/" className={CHIP} style={{ WebkitTapHighlightColor: "transparent" }}>
         ← Worlds
       </Link>
       <button onClick={onChar} className={CHIP} style={{ WebkitTapHighlightColor: "transparent" }}>

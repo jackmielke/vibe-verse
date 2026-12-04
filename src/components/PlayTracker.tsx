@@ -20,7 +20,7 @@ import { useEffect, useRef } from "react";
 import { claimGuestNumber, countActivity } from "@/lib/activity";
 import { useLocation } from "react-router-dom";
 import {
-  PENDING_KEY,
+  markRatePending,
   RATE_AFTER_SECONDS,
   claimNewPlayer,
   hasRated,
@@ -116,11 +116,7 @@ export default function PlayTracker() {
         flush();
       }
       if (v.total === RATE_AFTER_SECONDS && !hasRated(v.world) && !ratingSnoozed(v.world)) {
-        try {
-          localStorage.setItem(PENDING_KEY, v.world);
-        } catch {
-          /* no prompt then */
-        }
+        markRatePending(v.world);
       }
     }, 1000);
 

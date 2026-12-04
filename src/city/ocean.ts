@@ -102,6 +102,138 @@ export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: 
   { x: -240, z: 240, hx: 0, hz: 0, r: 24.8, name: "Vibe FM" },
   { x: 285, z: 100, hx: 0, hz: 0, r: 51.2, name: "Vibe Circus" },
 ];
+/**
+ * Calm water under docks, piers and platforms.
+ *
+ * Everything built at the waterline (the Sub Pen, the marina's pontoons,
+ * island piers, the ferry landings) sits a few tens of centimetres above
+ * mean sea level, and the open swell is well over a metre peak to trough. So
+ * the crests rose straight up through every deck, and anyone standing on one
+ * was told by the swim check that the sea had come up round their knees:
+ * they dropped into a swim stroke on dry planks.
+ *
+ * A harbour is calm because something shelters it, and that is what this
+ * is: a field, 1 on and around anything standing in the water near sea
+ * level, fading to 0 over open water, that scales the swell and the swash
+ * down to nothing. It is built from the collision boxes themselves
+ * (`calmRectsFromBoxes`), so a new pier anywhere is covered with no list to
+ * keep. The water mesh is coarse out at sea (34 m between rings past 640 m),
+ * and a deck between two vertices takes its height from both, so the fully
+ * calm pad grows with that spacing (`meshSpacing`).
+ *
+ * The field is one small texture for the shader and the same bytes on the
+ * CPU for `seaSurfaceAt`, sampled the same bilinear way, so a moored boat and
+ * the water it sits in agree.
+ */
+export interface CalmRect { minX: number; maxX: number; minZ: number; maxZ: number }
+export interface CalmField { x0: number; z0: number; cell: number; w: number; h: number; data: Uint8Array }
+
+/** Highest a crest can reach: deep swell at its shoaling peak, plus the swash. */
+export const MAX_CREST = SWELL_SUM * 1.55 + SWASH;
+
+/** Rough distance between water vertices at this distance from the origin. */
+export function meshSpacing(r: number, lowDetail = false) {
+  if (r < 380) return lowDetail ? 4.5 : 2.6;
+  if (r < 640) return lowDetail ? 18 : 10;
+  if (r < 1300) return lowDetail ? 60 : 34;
+  return 200;
+}
+
+/**
+ * The boxes that stand in the sea low enough for the swell to reach: a top
+ * between just under sea level and the highest crest, with water under some
+ * part of it. Islands and the city plate are dry by the bed, so their
+ * buildings never count; a pier off an island does.
+ */
+export function calmRectsFromBoxes(boxes: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number; height: number; base: number }>): CalmRect[] {
+  const out: CalmRect[] = [];
+  for (const b of boxes) {
+    if (!(b.height > -0.4 && b.height < MAX_CREST + 0.4)) continue;
+    const wx = b.maxX - b.minX;
+    const wz = b.maxZ - b.minZ;
+    // Degenerate (a moving deck not placed yet) or absurd (a whole world's floor).
+    if (!(wx > 0.05 && wz > 0.05) || wx > 400 || wz > 400) continue;
+    let wet = false;
+    for (let i = 0; i <= 4 && !wet; i++) {
+      for (let j = 0; j <= 4 && !wet; j++) {
+        const x = b.minX + (wx * i) / 4;
+        const z = b.minZ + (wz * j) / 4;
+        if (-bedHeight(x, z) > 0.25) wet = true;
+      }
+    }
+    if (wet) out.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
+  }
+  return out;
+}
+
+/** Bake rectangles into a calm field (null when there is nothing to calm). */
+export function buildCalmField(rects: ReadonlyArray<CalmRect>, lowDetail = false, cell = 2): CalmField | null {
+  if (!rects.length) return null;
+  const FADE = 26;
+  const pads = rects.map((r) => {
+    const far = Math.max(
+      Math.hypot(r.minX, r.minZ), Math.hypot(r.maxX, r.minZ),
+      Math.hypot(r.minX, r.maxZ), Math.hypot(r.maxX, r.maxZ),
+    );
+    return 3 + meshSpacing(far, lowDetail);
+  });
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  rects.forEach((r, i) => {
+    const m = pads[i] + FADE + cell;
+    x0 = Math.min(x0, r.minX - m); x1 = Math.max(x1, r.maxX + m);
+    z0 = Math.min(z0, r.minZ - m); z1 = Math.max(z1, r.maxZ + m);
+  });
+  const w = Math.ceil((x1 - x0) / cell);
+  const h = Math.ceil((z1 - z0) / cell);
+  const data = new Uint8Array(w * h);
+  rects.forEach((r, k) => {
+    const pad = pads[k];
+    const reach = pad + FADE;
+    const i0 = Math.max(0, Math.floor((r.minX - reach - x0) / cell));
+    const i1 = Math.min(w - 1, Math.ceil((r.maxX + reach - x0) / cell));
+    const j0 = Math.max(0, Math.floor((r.minZ - reach - z0) / cell));
+    const j1 = Math.min(h - 1, Math.ceil((r.maxZ + reach - z0) / cell));
+    for (let j = j0; j <= j1; j++) {
+      const z = z0 + (j + 0.5) * cell;
+      const dz = Math.max(r.minZ - z, 0, z - r.maxZ);
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + (i + 0.5) * cell;
+        const dx = Math.max(r.minX - x, 0, x - r.maxX);
+        const v = 1 - smoothstep(pad, reach, Math.hypot(dx, dz));
+        const b = Math.round(v * 255);
+        const o = j * w + i;
+        if (b > data[o]) data[o] = b;
+      }
+    }
+  });
+  return { x0, z0, cell, w, h, data };
+}
+
+let calmField: CalmField | null = null;
+/** Install the field `seaSurfaceAt` reads. The ocean's `setCalm` calls this. */
+export function setSeaCalm(f: CalmField | null) {
+  calmField = f;
+}
+
+/** 0 over open water, 1 at a dock. Bilinear between texel centres, like the GPU. */
+export function calmAt(x: number, z: number) {
+  const f = calmField;
+  if (!f) return 0;
+  const u = (x - f.x0) / f.cell - 0.5;
+  const v = (z - f.z0) / f.cell - 0.5;
+  if (u < -0.5 || v < -0.5 || u > f.w - 0.5 || v > f.h - 0.5) return 0;
+  const i = Math.max(0, Math.min(f.w - 1, Math.floor(u)));
+  const j = Math.max(0, Math.min(f.h - 1, Math.floor(v)));
+  const i2 = Math.min(f.w - 1, i + 1);
+  const j2 = Math.min(f.h - 1, j + 1);
+  const fu = Math.max(0, Math.min(1, u - i));
+  const fv = Math.max(0, Math.min(1, v - j));
+  const d = f.data;
+  const a = d[j * f.w + i] + (d[j * f.w + i2] - d[j * f.w + i]) * fu;
+  const b = d[j2 * f.w + i] + (d[j2 * f.w + i2] - d[j2 * f.w + i]) * fu;
+  return (a + (b - a) * fv) / 255;
+}
+
 /** Shoal slope out from an island's waterline, and its cap under the island. */
 const ISLAND_SLOPE = 0.12;
 const ISLAND_CAP = 0.4;
@@ -240,7 +372,9 @@ export function seaSurfaceAt(x: number, z: number, t: number) {
   if (depth <= 0) return 0;
   const sd = shoreDist(x, z) - beachWidth(x, z);
   let y = 0;
-  const near = 1 - smoothstep(0, 90, sd);
+  const still = 1 - calmAt(x, z);
+  if (still <= 0) return Math.max(0, -depth + 0.09);
+  const near = (1 - smoothstep(0, 90, sd)) * still;
   if (near > 0) {
     const along =
       Math.sin(x * 0.021 + z * 0.013) * 1.7 + Math.sin(x * 0.009 - z * 0.026 + 1.7) * 1.3;
@@ -250,7 +384,7 @@ export function seaSurfaceAt(x: number, z: number, t: number) {
   // The same shoaling curve the vertex shader uses: zero at the waterline,
   // taller through the surf zone, deep-water height offshore.
   const rise = 1 + 0.55 * Math.exp(-Math.pow((depth - 4.5) / 3.2, 2));
-  const att = smoothstep(0.05, 2.6, depth) * rise;
+  const att = smoothstep(0.05, 2.6, depth) * rise * still;
   for (let i = 0; i < 3; i++) {
     const w = WAVES[i];
     const k = (2 * Math.PI) / w.len;
@@ -302,6 +436,18 @@ const ISLAND_GLSL = [
   "    return min(" + ISLAND_CAP.toFixed(2) + ", -d);",
   "  }",
 ].join("\n");
+
+/** The calm field (see CalmField), for both water shaders. */
+const CALM_GLSL = /* glsl */ `
+  uniform sampler2D uCalmTex;
+  uniform vec4 uCalmBox; // x0, z0, 1 / width in metres, 1 / depth in metres
+  float calmAt(vec2 p){
+    if (uCalmBox.z <= 0.0) return 0.0;
+    vec2 uv = (p - uCalmBox.xy) * uCalmBox.zw;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+    return texture2D(uCalmTex, uv).r;
+  }
+`;
 
 const TERRAIN_GLSL = /* glsl */ `
   const float CITY_HALF = ${CITY_HALF.toFixed(1)};
@@ -538,6 +684,12 @@ export interface Ocean {
   setAurora(tex: THREE.Texture | null, amount: number): void;
   /** Sun lighting for the sand, so the beach reacts to day/night with the city. */
   setSandTint(color: THREE.ColorRepresentation): void;
+  /**
+   * Calm the sea round everything standing in it near sea level (see
+   * CalmField). Call once the world's collision boxes are all in; returns
+   * how many structures it found.
+   */
+  setCalm(boxes: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number; height: number; base: number }>): number;
   /**
    * The seabed's material, exposed so things that draw ON it — caustics, so
    * far — can patch it after the fact. Handed out rather than accepting
@@ -854,6 +1006,9 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
     // Aurora sky hands one over (src/city/aurora.ts).
     uAuroraTex: { value: BLACK_TEX as THREE.Texture },
     uAuroraAmt: { value: 0 },
+    // Calm water round docks and piers; off until `setCalm` hands a field over.
+    uCalmTex: { value: BLACK_TEX as THREE.Texture },
+    uCalmBox: { value: new THREE.Vector4(0, 0, 0, 0) },
     // Shared objects, not copies: day/night and the weather system mutate
     // these in place and the sea follows without anyone wiring it up.
     uZenith: skyUniforms.uZenith,
@@ -898,6 +1053,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       varying float vCrest;
       varying float vCamDist;
       ${TERRAIN_GLSL}
+      ${CALM_GLSL}
       ${gerstnerGLSL()}
       void main(){
         vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -905,10 +1061,12 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         float t = uTime;
         float s = shoreDist(p);
         float W = beachWidth(p);
-        float sea = seaFrom(p, t, s - W);
+        // Docks and piers shelter the water round them (see CalmField).
+        float still = 1.0 - calmAt(p);
+        float sea = seaFrom(p, t, s - W) * still;
         float bed = waterBed(p, s, W);
         float depth = sea - bed;
-        float att = shoalAtten(depth);
+        float att = shoalAtten(depth) * still;
         vCamDist = length(cameraPosition - vec3(p.x, 0.0, p.y));
         float lod = 1.0 - smoothstep(220.0, 1100.0, vCamDist);
         vec3 disp, nrm; float fold;
@@ -946,6 +1104,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       ${SKY_GLSL}
       ${noiseGLSL(lowDetail ? 3 : 4)}
       ${TERRAIN_GLSL}
+      ${CALM_GLSL}
       void main(){
         float t = uTime;
         vec2 p = vWorld.xz;
@@ -953,7 +1112,8 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         // edge and a 2.5 m triangle's worth of lerp turns it to mush.
         float sd0 = shoreDist(p);
         float W = beachWidth(p);
-        float sea = seaFrom(p, t, sd0 - W);
+        float still = 1.0 - calmAt(p);
+        float sea = seaFrom(p, t, sd0 - W) * still;
         float bed = waterBed(p, sd0, W);
         float depth = sea - bed;
 
@@ -1055,7 +1215,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         // all.
         float lace = fbm(p * 0.06 + vec2(t * 0.02, -t * 0.035));
         float lace2 = fbm(p * 0.22 - vec2(t * 0.05, t * 0.04));
-        float swell = surfSwell(surfPhase(p, t, sd0 - W));
+        float swell = surfSwell(surfPhase(p, t, sd0 - W)) * still;
 
         // Whitecaps, stretched ALONG the dominant crest direction. Sampled
         // isotropically they come out as round confetti; a 4:1 stretch across
@@ -1151,6 +1311,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       }
     `,
   });
+  let calmTex: THREE.DataTexture | null = null;
   const waterGeo = polarGrid(radialRings(lowDetail), segments, () => 1);
   waterGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 2700);
   const water = new THREE.Mesh(waterGeo, waterMat);
@@ -1186,6 +1347,25 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
     setSandTint(color) {
       sandMat.color.set(color);
     },
+    setCalm(boxes) {
+      const field = buildCalmField(calmRectsFromBoxes(boxes), lowDetail);
+      setSeaCalm(field);
+      calmTex?.dispose();
+      calmTex = null;
+      if (!field) {
+        uniforms.uCalmTex.value = BLACK_TEX;
+        uniforms.uCalmBox.value.set(0, 0, 0, 0);
+        return 0;
+      }
+      calmTex = new THREE.DataTexture(field.data, field.w, field.h, THREE.RedFormat, THREE.UnsignedByteType);
+      calmTex.magFilter = THREE.LinearFilter;
+      calmTex.minFilter = THREE.LinearFilter;
+      calmTex.generateMipmaps = false;
+      calmTex.needsUpdate = true;
+      uniforms.uCalmTex.value = calmTex;
+      uniforms.uCalmBox.value.set(field.x0, field.z0, 1 / (field.w * field.cell), 1 / (field.h * field.cell));
+      return calmRectsFromBoxes(boxes).length;
+    },
     bedMaterial: sandMat,
     setDeepBedVisible(on) {
       deepBed.visible = on;
@@ -1211,6 +1391,8 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
     },
     dispose() {
       trash.forEach((t) => t.dispose());
+      calmTex?.dispose();
+      setSeaCalm(null);
     },
   };
 }

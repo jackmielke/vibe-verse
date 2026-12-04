@@ -95,7 +95,7 @@ passport ${d.passport.visited}/${d.passport.total}`}</pre>
         </div>
 
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-1 text-[12px] opacity-60">
-          <Link to="/game" className="hover:underline">cd /game</Link>
+          <Link to="/" className="hover:underline">cd /game</Link>
           <Link to="/arcade" className="hover:underline">cd /arcade</Link>
           <Link to="/chronicle" className="hover:underline">cat /chronicle</Link>
           <Link to="/submit-game" className="hover:underline">./submit-a-game</Link>

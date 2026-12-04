@@ -91,15 +91,15 @@ export const CITY_B = [
       await t.eval(() => { const u = window.__citySnowWar.debug().units.filter((u) => !u.down).sort((a, b) => a.x - b.x)[0] ?? { x: 110 }; window.__clip.lead = u; window.__cityWarp(u.x - 10, 0.2, -20); window.__cityCam(4, 0.1, -Math.PI / 2); });
       await t.wait(2500);
     },
-    path: `const l = window.__clip.lead; return { player: true, eye: [l.x - 14, 2.0, -17.2], look: [l.x - 3, 1.2, -20], fov: 52, fog: 1 };`,
+    path: `const l = window.__clip.lead; return { player: true, eye: [l.x - 13, 1.6, -21.5], look: [l.x - 4, 1.4, -20], fov: 42, fog: 1 };`,
     input: async (t, i) => {
       if (i >= -6 && i % 8 === 0) await t.eval(() => { const u = window.__citySnowWar.debug().units.filter((u) => !u.down).sort((a, b) => a.x - b.x)[0]; if (u) window.__citySnowWar.throwAt(u.x, 1.1, u.z); });
     },
   })],
 
   /* ---------------- Vibe Cinema (two floors) ---------------- */
-  ["cinema-exterior", "The Vibe Cinema", "city", "Vibe Cinema", "cinema,movies,building", view([112, 8, 186], [147, 9, 158], 55, { route: "/city?fresh=1&spawn=cinema" })],
-  ["cinema-lobby", "The cinema lobby with popcorn", "city", "Vibe Cinema", "cinema,lobby,popcorn,inside", view([148.0, 1.7, 160], [156, 3.6, 158], 75, { route: "/city?fresh=1&spawn=cinema", push: 0.2 })],
+  ["cinema-exterior", "The Vibe Cinema", "city", "Vibe Cinema", "cinema,movies,building", view([104, 20, 204], [147, 7, 158], 50, { route: "/city?fresh=1&spawn=cinema" })],
+  ["cinema-lobby", "The cinema lobby with popcorn", "city", "Vibe Cinema", "cinema,lobby,popcorn,inside", view([154, 2.2, 157], [146, 2.4, 162], 75, { route: "/city?fresh=1&spawn=cinema", push: 0.2 })],
   ["cinema-kai-theater", "Kai Mielke Theater, a film on the big screen", "city", "Vibe Cinema", "cinema,theater,screen,film,kai", view([157.5, 4.2, 151.5], [172, 3.6, 162], 72, { route: "/city?fresh=1&spawn=cinema" })],
   ["cinema-upstairs", "Screen 2 upstairs", "city", "Vibe Cinema", "cinema,theater,screen", view([148.2, 11.2, 156.0], [155.5, 11, 149], 75, { route: "/city?fresh=1&spawn=cinema2" })],
   ["cinema-sit-watch", "Taking a seat to watch a film", "city", "Vibe Cinema", "cinema,sit,watch,film", city({
@@ -127,7 +127,7 @@ export const CITY_B = [
   })(),
 
   /* ---------------- Vibe Gallery ---------------- */
-  ["gallery-front", "The Vibe Gallery", "city", "Vibe Gallery", "gallery,art,building", view([150, 4, 176], [133, 4, 160], 60, { route: "/city?fresh=1&spawn=gallery" })],
+  ["gallery-front", "The Vibe Gallery", "city", "Vibe Gallery", "gallery,art,building", view([162, 16, 192], [133, 4, 160], 50, { route: "/city?fresh=1&spawn=gallery" })],
   ["gallery-walls", "Paintings on the gallery walls", "city", "Vibe Gallery", "gallery,art,paintings,inside,kai", view([126, 2.4, 153], [107, 3, 158], 70, { route: "/city?fresh=1&spawn=gallery", push: 0.2 })],
   ["gallery-north-wall", "Gallery north wall", "city", "Vibe Gallery", "gallery,art,paintings,inside", view([120, 2.4, 158.8], [120, 3, 147], 70, { route: "/city?fresh=1&spawn=gallery", slide: 4 })],
 
@@ -147,6 +147,6 @@ export const CITY_B = [
       await t.eval(() => window.__cityGolf.start());
       await t.wait(3000);
     },
-    input: async (t, i) => { if (i === 0) await t.eval(() => { const s = window.__cityGolf.state(); const b = s.ball, h = s.cup || s.hole_at || null; const a = h ? Math.atan2(h[0] - b[0], h[2] - b[2]) : 0; window.__cityGolf.putt(a, 0.55); }); },
+    input: async (t, i) => { if (i === 0) await t.eval(() => { const s = window.__cityGolf.state(); const b = s.ball, h = s.cup || s.hole_at || null; const a = h ? Math.atan2(h[0] - b[0], h[1] - b[1]) : 0; window.__cityGolf.putt(a, 0.55); }); },
   })],
 ];

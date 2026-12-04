@@ -91,6 +91,8 @@ import {
   beachHeightAt,
   bedHeight,
   seaSurfaceAt,
+  calmAt,
+  calmRectsFromBoxes,
   waterDepthAt,
   OCEAN_DAY,
   OCEAN_NIGHT,
@@ -99,6 +101,7 @@ import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createLawns } from "@/city/lawns";
 import { createCanvasDiet } from "@/city/canvasDiet";
+import { createWarmReveal } from "@/city/warmReveal";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
@@ -609,6 +612,11 @@ export default function City() {
      frames and, if you are already in, your character has arrived. */
   const [loadFrames, setLoadFrames] = useState(0);
   const [pilotReady, setPilotReady] = useState(false);
+  const pilotReadyRef = useRef(false);
+  pilotReadyRef.current = pilotReady;
+  /* The cover-art screen stays until the city is warm underneath it, not
+     just drawn once (src/city/warmReveal.ts, Jack Dec 4 2026). */
+  const [warmReady, setWarmReady] = useState(false);
   /* "Choose while it loads" (Jack's F, Dec 3 2026), a prototype for now:
      `?entry=carousel` puts the character row on the loading screen, and the
      full picker is one link away. Today's picker is unchanged without it. */
@@ -2301,7 +2309,34 @@ export default function City() {
       copy.getContext("2d")?.drawImage(canvas, 0, 0);
       return copy;
     };
-    const guardWarm = [3000, 15000].map((ms) => window.setTimeout(() => glitchGuard.warm(), ms));
+    /* The loading screen lifts once the city is warm (see warmReveal.ts).
+       `?warmreveal=0` lifts it on the first frame as before; scripts under
+       navigator.webdriver get that too unless they ask for `?warmreveal`. */
+    const revealParam = new URLSearchParams(window.location.search).get("warmreveal");
+    const revealOff = revealParam === "0" || (navigator.webdriver && revealParam === null);
+    const revealPhone = smallScreen && !!window.matchMedia?.("(pointer: coarse)").matches;
+    const warmReveal = createWarmReveal({
+      renderer,
+      scene,
+      warm: () => glitchGuard.warm(),
+      pilotReady: () => !enteredRef.current || pilotReadyRef.current,
+      phone: revealPhone,
+      cap: revealOff ? 0 : revealPhone ? 18 : 12,
+      loadWait: revealPhone ? 8 : 6,
+      onReady: (why) => {
+        if (why === "cap" && !revealOff) console.info("[city] loading screen lifted at the cap", warmReveal.state());
+        setWarmReady(true);
+      },
+    });
+    (window as unknown as Record<string, unknown>).__cityReveal = { state: () => warmReveal.state() };
+    // A warm reveal already compiled everything that had arrived; the late
+    // sweep is for a screen that lifted early (the cap, or scripts).
+    const guardWarm = [3000, 15000].map((ms) =>
+      window.setTimeout(() => {
+        if (ms > 3000 && warmReveal.ready && !warmReveal.state().capped && !revealOff) return;
+        void glitchGuard.warm();
+      }, ms),
+    );
     /*
      * A phone that runs out of GPU memory loses the WebGL context, and the
      * world freezes or goes black. three already asks for it back (it calls
@@ -3509,7 +3544,7 @@ export default function City() {
     setHolidayRef.current = (h: Holiday, p: boolean) => {
       applyHoliday(h, p);
       // Lights, balloons and snow bring materials nobody has compiled yet.
-      window.setTimeout(() => glitchGuard.warm(), 400);
+      window.setTimeout(() => void glitchGuard.warm(), 400);
     };
     /** The mounts you can get on right now: the turkey only while it is out. */
     /*
@@ -6486,6 +6521,16 @@ export default function City() {
       analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
     });
 
+    // Docks, piers and platforms in the sea: calm the swell round them so it
+    // stops rising through the decks. Every world's boxes are in by now; the
+    // ferry's moving deck is not placed yet and is skipped on purpose.
+    const calmCount = ocean.setCalm(boxes);
+    (window as unknown as Record<string, unknown>).__citySeaCalm = {
+      count: calmCount,
+      rects: () => calmRectsFromBoxes(boxes),
+      at: (x: number, z: number) => calmAt(x, z),
+    };
+
     // Bounciness of whichever surface won the most recent
     // supportHeightAt() call — 0 for ordinary ground. The landing code
     // reads it immediately after querying support.
@@ -8943,7 +8988,8 @@ export default function City() {
         glitchGuard.setDprCap(flyActive ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || renderer.xr.isPresenting);
-      glitchGuard.sample(now - lastTime);
+      const frameMs = now - lastTime;
+      glitchGuard.sample(frameMs);
       if (!document.hidden && !cabinetOpenRef.current) calmMotion.sample(now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -9673,8 +9719,13 @@ export default function City() {
       // In an air pocket under the sea (the Bubble Dome, the Hall of Air) you
       // walk; at the Nautilus' helm you are not in the water at all.
       const inAirPocket = !!abyss.air(pos);
+      // Standing on a deck (a dock, a pier, a pontoon) is standing, whatever
+      // the water underneath is doing. Only a real box counts: the sea-level
+      // plate is 0 and never wins this.
+      const deckUnder = collision.supportAt(pos.x, pos.z, pos.y + 0.42).height;
+      const onDeck = deckUnder > 0.02 && pos.y > deckUnder - 0.5 && pos.y < deckUnder + 0.45;
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard() && !abyss.piloting() && !inAirPocket;
+        !onDeck && deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard() && !abyss.piloting() && !inAirPocket;
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
@@ -10973,7 +11024,10 @@ export default function City() {
           bay.update(dt);
           snowPlay.update(dt, {
             me: player.position,
-            free: drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active(),
+            // No snowballs underwater, swimming, on a ride or in a seat (Jack, Dec 4).
+            free:
+              drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active() &&
+              !swimming && !underwater.submerged() && !zooRiding && !circusRiding && !partyBus.riding() && !cinemaSeatedRef.current,
             snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
@@ -12504,6 +12558,7 @@ export default function City() {
         glitchGuard.end();
       }
       if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
+      if (!devSkipRender && !warmReveal.ready) warmReveal.frame(now, frameMs);
       if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
         !devSkipRender &&
@@ -12537,6 +12592,8 @@ export default function City() {
     return () => {
       renderer.setAnimationLoop(null);
       guardWarm.forEach((t) => window.clearTimeout(t));
+      warmReveal.dispose();
+      delete (window as unknown as Record<string, unknown>).__cityReveal;
       canvas.removeEventListener("webglcontextlost", onContextLost);
       offGuard();
       glitchGuard.dispose();
@@ -13121,12 +13178,13 @@ export default function City() {
   const cityReady = loadFrames >= 12;
   // Start the quiet arrival once you are in and the city is on screen.
   useEffect(() => {
-    if (!entered || !cityReady) return;
+    // Counted from when the loading screen lifts, not from the first frame.
+    if (!entered || !cityReady || !warmReady) return;
     arrivalRef.current = { t0: performance.now(), x: NaN, z: NaN };
     setHush({ prompts: true, events: true });
     hushToasts(ARRIVAL_HUSH.toastsS * 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered, cityReady]);
+  }, [entered, cityReady, warmReady]);
   useEffect(() => {
     // Nothing to say while you choose who to be or the city loads; the
     // arrival effect above turns this into a short, fixed hush.
@@ -13154,11 +13212,11 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {/* Until the city has drawn a frame: the cover art, a bar and some
           lines, instead of a black screen (Jack, Dec 4 2026). */}
-      {!showLoader && <BigWorldLoading done={loadFrames > 0} />}
+      {!showLoader && <BigWorldLoading done={loadFrames > 0 && warmReady} />}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
-        done={cityReady && (entered ? pilotReady : !carouselShown)}
+        done={cityReady && warmReady && (entered ? pilotReady : !carouselShown)}
         carousel={carouselShown}
         ready={cityReady}
         onEnter={carouselEnter}

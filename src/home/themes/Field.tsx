@@ -38,7 +38,7 @@ export default function Field() {
       <div className="relative z-10 mx-auto max-w-3xl px-6 pb-28 pt-8 sm:px-8">
         <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em]">
           <span className="font-bold">Vibeverse Field Guide</span>
-          <Link to="/game" className="opacity-60 hover:opacity-100">Worlds</Link>
+          <Link to="/" className="opacity-60 hover:opacity-100">Worlds</Link>
           <Link to="/arcade" className="opacity-60 hover:opacity-100">Arcade</Link>
           <Link to={d.coin.signedIn ? "/shop" : "/profile"} className="ml-auto opacity-60 hover:opacity-100">
             {d.coin.signedIn ? d.coin.display : "Sign in"}
@@ -143,7 +143,7 @@ export default function Field() {
 
         <div className="relative mt-2 text-center">
           <Link
-            to="/game"
+            to="/"
             className="inline-block border-2 px-6 py-3 font-mono text-[11px] font-bold uppercase tracking-[0.16em]"
             style={{ borderColor: INK, background: KRAFT }}
           >

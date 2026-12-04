@@ -50,6 +50,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-04-city-calm-docks",
+    date: "2026-12-04",
+    emoji: "⚓",
+    title: "Dry docks",
+    body:
+      "Waves in Vibe City used to roll straight up through the Sub Pen, the piers and every other dock, and standing on one could drop you into a swim on dry planks. The water round anything built in the sea is now calm harbour water, and standing on a deck always means standing.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-jetpack-steady",
     date: "2026-12-04",
     emoji: "🚀",
