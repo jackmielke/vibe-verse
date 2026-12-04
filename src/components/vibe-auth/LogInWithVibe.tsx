@@ -56,7 +56,13 @@ function CharacterFace({ id, emoji }: { id: string; emoji: string }) {
 
 export default function LogInWithVibe({
   compact = false,
+  faceClass,
+  faceStyle,
 }: {
+  /** Signed in only: size and shape of the face button, for a bar that is
+   * not the global nav (the front page's own header). */
+  faceClass?: string;
+  faceStyle?: CSSProperties;
   /**
    * Icon only, at every width — for a row too dense to spare the word.
    *
@@ -82,8 +88,7 @@ export default function LogInWithVibe({
   }, [signedOut]);
 
   // Sized to match the chip height in GlobalNav so the pills align.
-  const iconBtn =
-    "h-7 w-7 rounded-full flex items-center justify-center transition overflow-hidden";
+  const iconBtn = `${faceClass ?? "h-7 w-7"} rounded-full flex items-center justify-center transition overflow-hidden`;
 
   if (id.loading) {
     return <div className={`${iconBtn} bg-white/5 animate-pulse`} />;
@@ -143,7 +148,7 @@ export default function LogInWithVibe({
   // everything (Jack, Dec 4): you, Ask Vibey, What's New, the builder tools,
   // Settings. A glowing dot sits on the face while a build runs.
   const display = id.profile?.name || id.profile?.username || "You";
-  const ringStyle = { boxShadow: `0 0 0 1.5px ${character.accent}80` };
+  const ringStyle = { boxShadow: `0 0 0 1.5px ${character.accent}80`, ...faceStyle };
   return (
     <ProfileMenu
       display={display}

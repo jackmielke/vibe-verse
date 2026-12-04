@@ -175,9 +175,9 @@ export default function Arcade() {
           className="h-11 rounded-[6px] px-4 text-[14px] transition-transform hover:-translate-x-px hover:-translate-y-px"
           signedOut="SIGN IN"
           style={{ fontFamily: PIXEL, background: SUN, color: NAVY, ...block(3) }}
-        >
-          {(name) => name.toUpperCase()}
-        </Account>
+          face="h-11 w-11"
+          faceStyle={{ background: SUN, ...block(3) }}
+        />
       </header>
       {/* ------------------------------------------------------ title screen */}
       <section className="mx-auto grid max-w-6xl 2xl:max-w-7xl gap-6 px-4 pt-6 sm:px-6 sm:pt-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-10">
