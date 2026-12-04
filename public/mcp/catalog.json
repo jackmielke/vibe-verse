@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T07:26:59.225Z",
+ "generated": "2026-12-04T07:29:42.570Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🛫",
+   "title": "Vibe Airport took off into the sky",
+   "body": "The airport is now a floating island, smaller and higher, hovering 40 metres over the sea on glowing thrusters. Walk the causeway off Vibe City's north-west shore and stand on the light in the Sky Lift to ride up. Planes now roll off the edge of the island when they take off, and a Vibe Air shuttle flies laps out to the aircraft carrier, lands on the deck and gets flung off the bow by the catapult.",
+   "route": "/city?spawn=airport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🕰️",
    "title": "The Missing Hands, Cloud Climb, and greener sky islands",
    "body": "Placida's tower clock has lost its hands: follow five clues round the village, then take the pieces to the hidden workshop to set it ticking again. The Cloud Kingdom trampoline on Vibe Island now starts a timed Cloud Climb to a golden crown, with your best time saved. The four sky islands have swaying grass, waterfalls and glowing rings that mark where their mini games start.",
@@ -4852,14 +4860,6 @@
    "emoji": "📖",
    "title": "Story Mode, Chapter 1: The Big Chill",
    "body": "The Glow over Vibe City has gone dark and the three penguin nations blame each other. Tap 📖 Story in Vibe City for six missions with cutscenes: ask the locals, calm the generals, paint Mort's crew, chase a getaway car and catch Mad Mort before he blasts off.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🛳️",
-   "title": "The Vibe Angels have a carrier",
-   "body": "The VVS Daybreak is anchored south of Vibe City, and the Vibe Angels live on its deck. A few times an hour they launch off the bow, fly their show over the city and land back aboard one by one. Take the tender from Angel Field, walk the deck, and fly one of the two jets at the stern.",
    "route": "/city",
    "world": "Vibe City"
   }
