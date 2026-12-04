@@ -82,7 +82,7 @@ export const WORLDS = [
   ["apartment-night-party", "Party lights in the loft at night", "apartment", "Vibe Lofts", "apartment,party,night,lights,dance", apt(() => { const a = window.__apt.state(); a.style = "party"; a.time = "night"; window.__apt.replace(a); window.__apt.teleport(0.4, 2.3, Math.PI - 0.5); window.__apt.view(0.5, 0.25, 4.2); }, {
     input: async (t, i) => { if (i % 4 === 0) await t.eval((i) => window.__apt.view(0.5 + i * 0.004, 0.25, 4.2), i); },
   })],
-  ["apartment-snow-view", "Snow over the city from the loft", "apartment", "Vibe Lofts", "apartment,snow,window,view", apt(() => { const a = window.__apt.state(); a.view = "snow"; window.__apt.replace(a); window.__apt.teleport(1.5, -2.6, Math.PI); window.__apt.view(Math.PI, 0.15, 3.5); })],
+  ["apartment-snow-view", "Snow over the city from the loft", "apartment", "Vibe Lofts", "apartment,snow,window,view", apt(() => { const a = window.__apt.state(); a.view = "snow"; window.__apt.replace(a); window.__apt.teleport(1.5, -2.6, 0); window.__apt.view(0, 0.05, 2.2); })],
 
   /* ---------------- Vibe Island (sky spawn in /city) ---------------- */
   ["island-arrival", "Landing on Vibe Island", "island", "Vibe Island", "island,sky island,floating", city({
@@ -100,11 +100,11 @@ export const WORLDS = [
 
   /* ---------------- Powder Peak, the Moon, Vibe Star ---------------- */
   ["ski-powder-peak", "Powder Peak ski slopes", "ski", "Powder Peak", "ski,snow,mountain,slopes", city({
-    route: "/city?fresh=1&spawn=ski&holiday=off", seconds: 5, before: async (t) => { await t.wait(4000); },
-    path: `const p = window.__cityPos().p; const a = 0.5 + t * 0.07; return { player: true, eye: [p[0] + Math.sin(a) * 40, p[1] + 18, p[2] + Math.cos(a) * 40], look: [p[0], p[1], p[2]], fov: 55, fog: 1 };`,
+    route: "/city?fresh=1&spawn=ski&holiday=off", sky: "sunset", seconds: 5, before: async (t) => { await t.wait(4000); },
+    path: `const p = window.__cityPos().p; const a = 0.5 + t * 0.07; return { player: true, eye: [p[0] + Math.sin(a) * 40, p[1] + 18, p[2] + Math.cos(a) * 40], look: [p[0], p[1], p[2]], fov: 55, fog: 0 };`,
   })],
   ["ski-downhill", "Skiing down Powder Peak", "ski", "Powder Peak", "ski,downhill,snow", city({
-    route: "/city?fresh=1&spawn=ski&holiday=off", seconds: 5, own: true, before: async (t) => { await t.wait(4000); await t.page.keyboard.down("KeyW"); await simulate(t, 2000); },
+    route: "/city?fresh=1&spawn=ski&holiday=off", sky: "sunset", seconds: 5, own: true, before: async (t) => { await t.wait(4000); await t.page.keyboard.down("KeyW"); await simulate(t, 2000); },
     input: async (t, i) => { if (i === -PRE) await t.page.keyboard.down("KeyW"); },
   })],
   ["moon-landing", "On the Moon", "moon", "The Moon", "moon,space,flag,low gravity", city({
