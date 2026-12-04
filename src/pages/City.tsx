@@ -292,6 +292,7 @@ import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { soundtrack } from "@/soundtrack/director";
 import { cityCue } from "@/soundtrack/scene";
 import { MusicControl } from "@/soundtrack/MusicControl";
+import { createCalmMotion, calmModeFromUrl, createLocoPicker, type LocoClip } from "@/city/calmMotion";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
@@ -8899,6 +8900,22 @@ export default function City() {
       ctx.drawImage(canvas, 0, 0, w, h);
       saveLastFrame(snapCanvas.toDataURL("image/jpeg", 0.72), skyLookRef.current, weatherKindRef.current);
     };
+    /* Calm motion: on a slow frame rate your body stops cycling its limbs and
+       glides, and the clip picker has memory so it never flickers between
+       walk, run and the jump tuck. See src/city/calmMotion.ts. */
+    const calmMotion = createCalmMotion({
+      mode: calmModeFromUrl(window.location.search, !!navigator.webdriver),
+    });
+    const locoPicker = createLocoPicker();
+    const LOCO_CLIPS: Record<LocoClip, RegExp[]> = {
+      idle: [/^idle$/i, /idle/i],
+      walk: [/^walk/i, /walk/i, /run/i],
+      run: [/^run/i, /run/i, /walk/i],
+      jump: [/jump_idle/i, /jump/i, /fall/i, /idle/i],
+    };
+    (window as unknown as { __cityCalm?: unknown }).__cityCalm = {
+      state: () => ({ calm: calmMotion.calm, fps: Math.round(calmMotion.fps), mode: calmMotion.mode, clip: locoPicker.current }),
+    };
     const tick = () => {
       const now = performance.now();
       // Phones: the flyover is a backdrop, so draw it at 1x until Enter.
@@ -8908,6 +8925,7 @@ export default function City() {
       }
       glitchGuard.setPaused(cabinetOpenRef.current || renderer.xr.isPresenting);
       glitchGuard.sample(now - lastTime);
+      if (!document.hidden && !cabinetOpenRef.current) calmMotion.sample(now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
       // At a Vibe Arcade cabinet the game in the frame gets the whole GPU;
@@ -10045,11 +10063,14 @@ export default function City() {
         // Swimming holds the idle clip underneath and lets the solved stroke
         // do the work on top. A walk cycle fighting a front crawl for the same
         // bones is a mess no blend weight rescues.
-        if (activeMountRef.current || swimming || thrusting || snowWar.riding()) playClip([/^idle$/i, /idle/i], true);
-        else if (!onGround) playClip([/jump_idle/i, /jump/i, /fall/i, /idle/i], true);
-        else if (hSpeed > 6.5) playClip([/^run/i, /run/i, /walk/i], true);
-        else if (hSpeed > 0.6) playClip([/^walk/i, /walk/i, /run/i], true);
-        else playClip([/^idle$/i, /idle/i], true);
+        const loco = locoPicker.step({
+          calm: calmMotion.calm,
+          holdIdle: !!activeMountRef.current || swimming || thrusting || snowWar.riding(),
+          onGround,
+          vy: vel.y,
+          hSpeed,
+        }, dt);
+        playClip(LOCO_CLIPS[loco], true);
       }
 
       // ---- Swimming -----------------------------------------------------
@@ -10114,7 +10135,8 @@ export default function City() {
       // Flux has no clips to pick between — it reads the same motion the
       // camera does and solves every joint from it.
       procPilot?.update(dt, {
-        speed: hSpeed,
+        // Calm: Flux glides with its limbs at rest, like everybody else.
+        speed: calmMotion.calm ? 0 : hSpeed,
         grounded: onGround,
         verticalVel: vel.y,
         yawRate: yawDelta / Math.max(dt, 1e-4),
@@ -12481,6 +12503,7 @@ export default function City() {
       glitchGuard.dispose();
       glitchGuardRef.current = null;
       delete (window as unknown as Record<string, unknown>).__cityGuard;
+      delete (window as unknown as Record<string, unknown>).__cityCalm;
       disposeVR();
       applyModeRef.current = null;
       loadPilotRef.current = null;

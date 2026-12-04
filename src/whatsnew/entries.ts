@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-calm-motion",
+    date: "2026-12-04",
+    emoji: "🧈",
+    title: "Smooth moves on slower computers",
+    body:
+      "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-phones-stay-in",
     date: "2026-12-04",
     emoji: "📱",
