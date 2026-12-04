@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T07:44:33.675Z",
+ "generated": "2026-12-04T07:51:41.338Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🎶",
+   "title": "The Vibe Verse has a soundtrack",
+   "body": "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "👥",
    "title": "Vibe City holds a whole crew now",
    "body": "Bring your friends. Vibe City now paces how often everybody's moves are shared, so a big group stays connected instead of dropping everyone at once, and players keep gliding smoothly between updates. Far away players show as a name tag until you get close.",
@@ -4853,14 +4861,6 @@
    "title": "The Vibe Cinema has two floors now",
    "body": "Downstairs is the Kai Mielke Theater, showing The Six-Flag War and everything else Kai made, including a marathon of the whole saga back to back with no breaks. Climb the grand staircase for the Grand Balcony and every other film, and grab popcorn, soda or candy at the concession stand.",
    "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎭",
-   "title": "The Opera House sings, and you can land on the sails",
-   "body": "A soprano now walks on for the Habanera from Carmen and Brahms' Lullaby, the orchestra adds Für Elise, and Jingle Bells joins the December programme. You can hear it from the steps and the promenade, the audience stands and claps between pieces, people stroll round the water, and you can fly up and land on any of the white sails.",
-   "route": "/city?spawn=opera",
    "world": "Vibe City"
   }
  ]
