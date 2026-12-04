@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { worldForLocation, overall, formatHours, type WorldStatsRow } from "@/lib/worldStats";
+import { worldForLocation, overall, formatHours, shouldAskRating, RATE_GAP_MS, type WorldStatsRow } from "@/lib/worldStats";
 import { PLAYABLE } from "@/worlds/registry";
 
 const row = (o: Partial<WorldStatsRow>): WorldStatsRow => ({
@@ -36,5 +36,38 @@ describe("scoreboard featured worlds", () => {
   it("every featured key is a playable world", async () => {
     const { FEATURED_KEYS } = await import("@/pages/Scores");
     for (const k of FEATURED_KEYS) expect(PLAYABLE.some((w) => w.key === k), k).toBe(true);
+  });
+});
+
+describe("shouldAskRating", () => {
+  const base = {
+    pathname: "/",
+    pending: "city",
+    visits: 3,
+    lastShownAt: 0,
+    now: 10 * 24 * 3600e3,
+    rated: false,
+    snoozed: false,
+  };
+  it("asks on the front page after a played world on a return visit", () => {
+    expect(shouldAskRating(base)).toBe(true);
+  });
+  it("never on a first visit", () => {
+    expect(shouldAskRating({ ...base, visits: 1 })).toBe(false);
+  });
+  it("only on the front page", () => {
+    expect(shouldAskRating({ ...base, pathname: "/scores" })).toBe(false);
+    expect(shouldAskRating({ ...base, pathname: "/city" })).toBe(false);
+  });
+  it("needs a world played this visit", () => {
+    expect(shouldAskRating({ ...base, pending: null })).toBe(false);
+  });
+  it("at most once a day", () => {
+    expect(shouldAskRating({ ...base, lastShownAt: base.now - RATE_GAP_MS + 1000 })).toBe(false);
+    expect(shouldAskRating({ ...base, lastShownAt: base.now - RATE_GAP_MS })).toBe(true);
+  });
+  it("respects rated and snoozed", () => {
+    expect(shouldAskRating({ ...base, rated: true })).toBe(false);
+    expect(shouldAskRating({ ...base, snoozed: true })).toBe(false);
   });
 });

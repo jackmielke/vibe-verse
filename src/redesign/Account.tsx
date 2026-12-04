@@ -3,21 +3,27 @@
  * direction only decides what the button looks like.
  */
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import VibeAuthDialog from "@/components/vibe-auth/VibeAuthDialog";
+import LogInWithVibe from "@/components/vibe-auth/LogInWithVibe";
 
 export default function Account({
   className,
   style,
   signedOut = "Sign in",
   children,
+  face = "h-9 w-9",
+  faceStyle,
 }: {
+  /** Signed in: the size of your character's face, which opens the profile
+   * menu (Jack, Dec 4: a photo, not a name, like everywhere else). */
+  face?: string;
+  faceStyle?: CSSProperties;
   className: string;
   style?: CSSProperties;
   signedOut?: ReactNode;
-  /** What a signed-in visitor sees, given their name. */
+  /** Unused since the face replaced the name; kept so callers still compile. */
   children?: (name: string) => ReactNode;
 }) {
   const id = useVibeIdentity();
@@ -29,11 +35,7 @@ export default function Account({
   if (id.loading) return <span className={`${className} invisible`} style={style}>{signedOut}</span>;
 
   if (!id.isGuest) {
-    return (
-      <Link to="/profile" className={className} style={style}>
-        {children ? children(id.displayName) : id.displayName}
-      </Link>
-    );
+    return <LogInWithVibe faceClass={face} faceStyle={faceStyle} />;
   }
   return (
     <>

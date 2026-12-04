@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import DailyFilm from "./DailyFilm";
-import { DAILY, dailyToShow, markDailyShown, type DailyEpisode } from "./daily";
+import { DAILY, dailyToShow, dayLabel, markDailyShown, type DailyEpisode } from "./daily";
 
 export default function DailyHost() {
   const { pathname, search } = useLocation();
@@ -52,7 +52,7 @@ export default function DailyHost() {
       onClick={close}
       role="dialog"
       aria-modal="true"
-      aria-label="Today in the Vibe Verse"
+      aria-label={`${dayLabel(ep.date)} in the Vibe Verse`}
     >
       <div
         className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#0b0f1f]/95 text-white shadow-2xl duration-300 animate-in slide-in-from-bottom-10 sm:rounded-3xl sm:zoom-in-95"
@@ -60,8 +60,8 @@ export default function DailyHost() {
       >
         <div className="flex items-center gap-3 px-5 pb-3 pt-4">
           <div className="mr-auto">
-            <h2 className="font-heading text-[17px] font-bold leading-tight">Today in the Vibe Verse</h2>
-            <p className="text-[12px] text-white/55">What changed since yesterday, in under a minute</p>
+            <h2 className="font-heading text-[17px] font-bold leading-tight">{dayLabel(ep.date)} in the Vibe Verse</h2>
+            <p className="text-[12px] text-white/55">{dayLabel(ep.date) === "Today" ? "What changed since yesterday, in under a minute" : "The latest film, in under a minute"}</p>
           </div>
           <button type="button" onClick={close} className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close">
             <X className="h-5 w-5" />

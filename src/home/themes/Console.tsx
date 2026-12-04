@@ -94,7 +94,7 @@ export default function Console() {
       <div className="mx-auto max-w-[1500px] px-5 pb-20 pt-5 sm:px-8">
         <nav className="flex flex-wrap items-center gap-x-7 gap-y-2 font-heading text-[13px]">
           <span className="text-[16px] font-black tracking-tight">VIBEVERSE</span>
-          <Link to="/game" className="text-white/55 hover:text-white">Worlds</Link>
+          <Link to="/" className="text-white/55 hover:text-white">Worlds</Link>
           <Link to="/arcade" className="text-white/55 hover:text-white">Arcade</Link>
           <Link to="/build" className="text-white/55 hover:text-white">Create</Link>
           <Link
@@ -136,7 +136,7 @@ export default function Console() {
                   ▶ Play
                 </Link>
                 <Link
-                  to="/game"
+                  to="/"
                   className="rounded-md border border-white/25 px-6 py-2.5 font-heading text-[13px] font-bold text-white/85"
                 >
                   Library

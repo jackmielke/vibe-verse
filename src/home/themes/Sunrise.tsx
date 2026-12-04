@@ -46,7 +46,7 @@ export default function Sunrise() {
       <div className="relative z-10 mx-auto max-w-5xl px-6 pb-28 pt-7 sm:px-10">
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px]">
           <span className="font-heading text-[14px] font-black tracking-tight">vibeverse</span>
-          <Link to="/game" className="opacity-70 transition-opacity hover:opacity-100">Worlds</Link>
+          <Link to="/" className="opacity-70 transition-opacity hover:opacity-100">Worlds</Link>
           <Link to="/arcade" className="opacity-70 transition-opacity hover:opacity-100">Arcade</Link>
           <Link to="/build" className="opacity-70 transition-opacity hover:opacity-100">Create</Link>
           <Link
@@ -83,7 +83,7 @@ export default function Sunrise() {
             no launcher, no account — just somewhere to go for twenty minutes.
           </p>
           <Link
-            to="/game"
+            to="/"
             className="mt-8 inline-block rounded-full bg-[#fff5ea] px-7 py-3 font-heading text-[13px] font-bold text-[#4a2350] transition-transform hover:scale-105"
           >
             Go somewhere
@@ -152,7 +152,7 @@ export default function Sunrise() {
 
           <div className="mt-12 text-center">
             <Link
-              to="/game"
+              to="/"
               className="inline-block rounded-full border-2 px-6 py-3 font-heading text-[12px] font-bold"
               style={{ borderColor: "rgba(90,42,42,0.35)" }}
             >

@@ -300,9 +300,8 @@ const App = () => (
           {/* The grid of every world is the landing page. It is the clearest
               way to see what exists in one glance, and one tap gets you in.
               The 3D lobbies (/terminal, /lobby-3d) are the second way in.
-              "/", "/game" and "/worlds" are all the same page — one grid, three
-              names, because there is no version of this where two different
-              grids of the same worlds stay in agreement. */}
+              "/" is the front door. /game is the old grid, kept as an archive; /worlds
+              and /games send you home. */}
           <Route path="/" element={<Home />} />
           <Route path="/beyond" element={<Beyond />} />
           {/* Bot Battle: X handle -> bot -> one RPS match -> share card. */}
@@ -435,7 +434,7 @@ const App = () => (
           <Route path="/hub-old" element={<Hub />} />
           {/* The landing grid, on URLs that say what it is. */}
           <Route path="/game" element={<Game />} />
-          <Route path="/games" element={<Navigate to="/game" replace />} />
+          <Route path="/games" element={<Navigate to="/" replace />} />
           {/* Community-submitted worlds. */}
           <Route path="/submit-world" element={<SubmitWorld />} />
           {/* Guided form that generates a paste-ready prompt for any AI editor. */}
@@ -468,7 +467,7 @@ const App = () => (
           {/* …and the floor it is put together on. */}
           <Route path="/newsroom" element={<Newsroom />} />
           <Route path="/press" element={<Newsroom />} />
-          <Route path="/worlds" element={<Game />} />
+          <Route path="/worlds" element={<Navigate to="/" replace />} />
           {/* San Francisco: Free Fall — open-world shooter, real SF geometry. */}
           <Route path="/sf" element={<SanFrancisco />} />
           <Route path="/san-francisco" element={<SanFrancisco />} />

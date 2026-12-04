@@ -1,22 +1,26 @@
 /**
  * "You played Cannon Chase. How was it?" Three rows of five, once per world.
  *
- * Never shown inside a world: it waits until the player is back on one of the
- * app's own pages (the front door, usually), because a card over a crosshair
- * is a card that gets you killed. `PlayTracker` marks a world as pending after
- * two minutes of active play; this shows it, sends the scores, and forgets.
+ * Never shown inside a world, and never as a greeting: only on the front page,
+ * after you played a world for two minutes in this same visit and came back,
+ * never on a device's first visit, and at most once a day (`shouldAskRating`).
+ * Jack, Dec 4: a "How was it?" card on opening the site was annoying.
  */
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { worldByKey } from "@/worlds/registry";
 import {
-  PENDING_KEY,
+  clearRatePending,
+  countVisit,
   hasRated,
+  markRateShown,
+  ratePending,
+  rateLastShown,
   ratingSnoozed,
   sendRating,
+  shouldAskRating,
   snoozeRating,
-  worldForLocation,
   type Rating,
 } from "@/lib/worldStats";
 
@@ -63,21 +67,36 @@ export default function RatePrompt() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (worldForLocation(pathname, search) || pathname.startsWith("/auth/")) {
-      setWorldKey(null);
+    const visits = countVisit();
+    if (worldKey) {
+      // Already showing: leave it up on the front page, drop it anywhere else.
+      if (pathname !== "/") setWorldKey(null);
       return;
     }
-    let k: string | null = null;
-    try {
-      k = localStorage.getItem(PENDING_KEY);
-    } catch {
-      /* ignore */
-    }
-    if (k && worldByKey(k) && !hasRated(k) && !ratingSnoozed(k)) {
+    const k = ratePending();
+    const ok =
+      !!k &&
+      !!worldByKey(k) &&
+      shouldAskRating({
+        pathname,
+        pending: k,
+        visits,
+        lastShownAt: rateLastShown(),
+        now: Date.now(),
+        rated: hasRated(k),
+        snoozed: ratingSnoozed(k),
+      });
+    if (!ok || !k) return;
+    // Let the front page settle before anything slides in.
+    const t = window.setTimeout(() => {
+      markRateShown();
+      clearRatePending();
       setWorldKey(k);
       setValue({});
       setSent(false);
-    } else setWorldKey(null);
+    }, 4000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, search]);
 
   if (!worldKey) return null;
@@ -86,11 +105,7 @@ export default function RatePrompt() {
 
   const close = () => {
     if (!sent) snoozeRating(worldKey);
-    try {
-      localStorage.removeItem(PENDING_KEY);
-    } catch {
-      /* ignore */
-    }
+    clearRatePending();
     setWorldKey(null);
   };
 

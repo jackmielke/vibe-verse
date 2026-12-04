@@ -91,7 +91,7 @@ const CLOSER =
 
 /** Where the argument stops being an argument and becomes something you can open. */
 const DOORS: { to: string; label: string; note: string }[] = [
-  { to: "/game", label: "The worlds", note: "Forty-seven of them, all in a browser" },
+  { to: "/", label: "The worlds", note: "Forty-seven of them, all in a browser" },
   { to: "/arcade", label: "The arcade", note: "Where the coins come from" },
   { to: "/build", label: "Build one", note: "Four lines, and yours pays out too" },
 ];

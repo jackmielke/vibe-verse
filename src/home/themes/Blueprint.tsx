@@ -52,7 +52,7 @@ export default function Blueprint() {
         <div className="border p-5 sm:p-8" style={{ borderColor: LINE }}>
           <nav className="flex flex-wrap items-baseline gap-x-6 gap-y-2 font-mono text-[10.5px] uppercase tracking-[0.16em]">
             <span className="font-bold tracking-[0.24em]">Vibeverse</span>
-            <Link to="/game" className="opacity-70 hover:opacity-100">Worlds</Link>
+            <Link to="/" className="opacity-70 hover:opacity-100">Worlds</Link>
             <Link to="/arcade" className="opacity-70 hover:opacity-100">Arcade</Link>
             <Link to="/build" className="opacity-70 hover:opacity-100">Create</Link>
             <Link
@@ -88,7 +88,7 @@ export default function Blueprint() {
               </p>
               <div className="mt-7 flex flex-wrap gap-2.5">
                 <Link
-                  to="/game"
+                  to="/"
                   className="px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.16em]"
                   style={{ background: CHALK, color: BLUE }}
                 >
@@ -192,7 +192,7 @@ export default function Blueprint() {
 
             <div className="mt-7 text-center">
               <Link
-                to="/game"
+                to="/"
                 className="inline-block border px-6 py-3 font-mono text-[11px] font-bold uppercase tracking-[0.16em]"
                 style={{ borderColor: LINE }}
               >

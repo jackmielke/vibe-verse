@@ -90,9 +90,84 @@ export function ratingSnoozed(worldKey: string): boolean {
   return until > Date.now();
 }
 
-/** A world played long enough to have an opinion about, waiting for one. */
+/** A world played long enough to have an opinion about, waiting for one.
+ *  Kept in sessionStorage: a world you played last week is not a reason to
+ *  greet you with a card the moment you open the site (Jack, Dec 4). */
 export const PENDING_KEY = "vv.rate.pending";
 export const RATE_AFTER_SECONDS = 120;
+/** At most one "How was it?" card per device in this long, across all worlds. */
+export const RATE_GAP_MS = 24 * 3600e3;
+const SHOWN_KEY = "vv.rate.lastShown";
+const VISITS_KEY = "vv.visits";
+const VISIT_COUNTED = "vv.visit.counted";
+
+function sessionGet(k: string): string | null {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function sessionSet(k: string, v: string | null) {
+  try {
+    if (v === null) sessionStorage.removeItem(k);
+    else sessionStorage.setItem(k, v);
+  } catch {
+    /* no prompt then */
+  }
+}
+
+export function markRatePending(worldKey: string) {
+  sessionSet(PENDING_KEY, worldKey);
+}
+export function ratePending(): string | null {
+  return sessionGet(PENDING_KEY);
+}
+export function clearRatePending() {
+  sessionSet(PENDING_KEY, null);
+  try {
+    localStorage.removeItem(PENDING_KEY); // left over from when it lived here
+  } catch {
+    /* ignore */
+  }
+}
+export function markRateShown(now = Date.now()) {
+  safeSet(SHOWN_KEY, String(now));
+}
+
+/** Counts this visit once per tab session and returns how many visits this
+ *  device has made, this one included. */
+export function countVisit(): number {
+  const n = Number(safeGet(VISITS_KEY) ?? 0) || 0;
+  if (sessionGet(VISIT_COUNTED)) return n;
+  sessionSet(VISIT_COUNTED, "1");
+  safeSet(VISITS_KEY, String(n + 1));
+  return n + 1;
+}
+
+export interface RateGate {
+  pathname: string;
+  pending: string | null;
+  visits: number;
+  lastShownAt: number;
+  now: number;
+  rated: boolean;
+  snoozed: boolean;
+}
+
+/** Whether to ask "How was X?" now. Only on the front page, only for a world
+ *  played for two minutes in this visit, never on a device's first visit, and
+ *  no more than once a day. */
+export function shouldAskRating(g: RateGate): boolean {
+  if (g.pathname !== "/") return false;
+  if (!g.pending || g.rated || g.snoozed) return false;
+  if (g.visits < 2) return false;
+  if (g.now - g.lastShownAt < RATE_GAP_MS) return false;
+  return true;
+}
+export function rateLastShown(): number {
+  return Number(safeGet(SHOWN_KEY) ?? 0) || 0;
+}
 
 async function rpc(fn: string, body: Record<string, unknown>, keepalive = false) {
   if (!URL_BASE || !ANON) return;
@@ -150,7 +225,7 @@ export async function sendRating(worldKey: string, r: Rating) {
   });
   safeSet(`vv.rated.${worldKey}`, "1");
   try {
-    if (localStorage.getItem(PENDING_KEY) === worldKey) localStorage.removeItem(PENDING_KEY);
+    if (ratePending() === worldKey) clearRatePending();
   } catch {
     /* ignore */
   }

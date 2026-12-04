@@ -55,7 +55,7 @@ export default function Riso() {
           style={{ borderColor: INK }}
         >
           <span>Vibeverse</span>
-          <Link to="/game" className="opacity-60 hover:opacity-100">Worlds</Link>
+          <Link to="/" className="opacity-60 hover:opacity-100">Worlds</Link>
           <Link to="/arcade" className="opacity-60 hover:opacity-100">Arcade</Link>
           <Link to="/build" className="opacity-60 hover:opacity-100">Create</Link>
           <Link
@@ -108,7 +108,7 @@ export default function Riso() {
 
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Link
-              to="/game"
+              to="/"
               className="px-5 py-2.5 font-heading text-[12px] font-black uppercase tracking-[0.14em]"
               style={{ background: BLUE, color: PAPER }}
             >

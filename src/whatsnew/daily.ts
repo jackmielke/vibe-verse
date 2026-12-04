@@ -77,8 +77,10 @@ function daysBetween(a: string, b: string): number {
 
 /**
  * Which episode to pop up on this visit, if any. Pure, so it is tested:
- * at most once per local day, only an episode this device has not already
- * watched, and only while it is news (three days).
+ * each episode at most once per device, and only while it is news (three
+ * days). There is no once-per-day gate any more: a film that ships in the
+ * afternoon must still reach somebody who already saw yesterday's that
+ * morning (Jack, Dec 4). `shownOn` is kept for the signature only.
  */
 export function pickDaily(
   list: DailyEpisode[],
@@ -88,7 +90,7 @@ export function pickDaily(
 ): DailyEpisode | null {
   const ep = list[0];
   if (!ep) return null;
-  if (shownOn === today) return null;
+  void shownOn;
   if (watched && watched >= ep.date) return null;
   const age = daysBetween(ep.date, today);
   if (age < -1 || age > 3) return null;
@@ -119,4 +121,13 @@ export function markDailyShown(ep: DailyEpisode): void {
   write(SHOWN, localDay());
   const w = read(WATCHED);
   if (!w || w < ep.date) write(WATCHED, ep.date);
+}
+
+/** "Today", "Yesterday" or the weekday, for the popup's heading. */
+export function dayLabel(date: string, today = localDay()): string {
+  const age = daysBetween(date, today);
+  if (age <= 0) return "Today";
+  if (age === 1) return "Yesterday";
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "long" });
 }

@@ -84,7 +84,7 @@ export default function Neon() {
 
         <nav className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-heading text-[11px] font-bold uppercase tracking-[0.18em]">
           {[
-            ["Worlds", "/game"],
+            ["Worlds", "/"],
             ["Arcade", "/arcade"],
             ["Create", "/build"],
             ["Shop", "/shop"],
@@ -227,7 +227,7 @@ export default function Neon() {
 
         <div className="mt-7 text-center">
           <Link
-            to="/game"
+            to="/"
             className="inline-block rounded px-6 py-3 font-heading text-[11.5px] font-black uppercase tracking-[0.2em] text-black"
             style={{ background: CYAN }}
           >
