@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T07:33:13.866Z",
+ "generated": "2026-12-04T07:44:33.675Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "👥",
+   "title": "Vibe City holds a whole crew now",
+   "body": "Bring your friends. Vibe City now paces how often everybody's moves are shared, so a big group stays connected instead of dropping everyone at once, and players keep gliding smoothly between updates. Far away players show as a name tag until you get close.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🎪",
    "title": "The Vibe Circus",
    "body": "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
@@ -4853,14 +4861,6 @@
    "title": "The Opera House sings, and you can land on the sails",
    "body": "A soprano now walks on for the Habanera from Carmen and Brahms' Lullaby, the orchestra adds Für Elise, and Jingle Bells joins the December programme. You can hear it from the steps and the promenade, the audience stands and claps between pieces, people stroll round the water, and you can fly up and land on any of the white sails.",
    "route": "/city?spawn=opera",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎬",
-   "title": "The Big Chill is showing at the Vibe Cinema",
-   "body": "All three Story Mode episodes of Chapter 1 are on the big screen in Vibe City, filmed right inside the city: Lights Out, Cold Shoulder and Mort's Big Night. There is a trailer too, and Pull Up a Box, a short film about where the Vibe Verse came from.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

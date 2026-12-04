@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-crowd-ready",
+    date: "2026-12-04",
+    emoji: "👥",
+    title: "Vibe City holds a whole crew now",
+    body: "Bring your friends. Vibe City now paces how often everybody's moves are shared, so a big group stays connected instead of dropping everyone at once, and players keep gliding smoothly between updates. Far away players show as a name tag until you get close.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-vibe-circus",
     date: "2026-12-04",
     emoji: "🎪",

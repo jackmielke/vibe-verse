@@ -23,6 +23,7 @@
  * one person's rain arrives a second late.
  */
 import type { Patch, WorldState } from "./state";
+import { fanoutHz } from "@/lib/realtimeBudget";
 import type { OniWire } from "@/oni/net";
 
 export type NetMode = "off" | "local" | "online";
@@ -199,10 +200,15 @@ export async function joinRoom(opts: RoomOptions): Promise<Room> {
   // one laptop do not lose each other the moment one is not in front.
   let latest: Wire | null = null;
   let dirty = false;
+  let lastPresenceAt = -Infinity;
   const pump = () => {
     if (!transport) return;
-    if (latest && dirty) { transport.send(latest); dirty = false; }
     const now = performance.now();
+    // Budgeted like Vibe City (src/lib/realtimeBudget.ts): a crowded valley
+    // slows everybody's presence so the project stays under its event ceiling.
+    if (latest && dirty && now - lastPresenceAt >= 1000 / fanoutHz(peers.size + 1, { max: 8, min: 1 })) {
+      transport.send(latest); dirty = false; lastPresenceAt = now;
+    }
     for (const [pid, peer] of peers) {
       if (now - peer.at > PEER_TIMEOUT_MS) { peers.delete(pid); opts.onLeave?.(peer.name); opts.onPeers(list()); }
     }

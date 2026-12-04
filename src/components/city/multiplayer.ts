@@ -40,6 +40,7 @@ import {
   type DanceSkeleton,
 } from "@/components/city/dances";
 
+import { fanoutHz, heartbeatSec } from "@/lib/realtimeBudget";
 import { isBlocked, blockedList, setSafetyPeers, noteSafetyContent, subscribeSafety } from "@/safety/safety";
 
 export interface PlayerState {
@@ -200,7 +201,17 @@ export function pickHubSpawn(
 
 interface Ghost {
   stickers?: Sticker[];
+  /** Sticker set last heard (serialised once, on arrival, not every frame). */
+  stickerWant?: string;
   stickerKey?: string;
+  /** Velocity the peer reported (m/s), for dead reckoning between packets. */
+  vel: { x: number; y: number; z: number };
+  /** When the peer last reported moving; counts them as a full-rate sender. */
+  movingAt: number;
+  /** Animation time saved up while a distant ghost skips frames. */
+  animAcc: number;
+  /** How much of this ghost is drawn, by distance: 0 full, 1 thinned, 2 label only, 3 hidden. */
+  lod: number;
   nameSprite: THREE.Sprite | null;
   air: boolean;
   mount: PegasusWorld | null;
@@ -259,7 +270,22 @@ const hashKey = (s: string) => {
   return Math.abs(h) % 9973;
 };
 
-const SEND_INTERVAL_MS = 125;
+/* Positions are budgeted (`realtimeBudget.ts`): the send interval is worked
+   out every frame from how many people are in the room and how many of them
+   are moving, so a crowd slows everybody down together instead of tripping
+   the project's events-per-second ceiling and disconnecting the lot. */
+const MIN_SEND_INTERVAL_MS = 125;
+/** Nobody within this many metres means nobody can see your steps in detail. */
+const NEAR_AUDIENCE_M = 150;
+/** Between packets a ghost keeps going at its last velocity for at most this long. */
+const MAX_LEAD_S = 0.9;
+/* Distance LOD for ghosts. Past THIN the skeleton animates every third
+   frame, past LABEL only the name pill is drawn, past HIDE nothing is. */
+const LOD_THIN_M = 60;
+const LOD_LABEL_M = 170;
+const LOD_HIDE_M = 520;
+const STICKER_RESEND_MS = 10000;
+const r2 = (n: number) => Math.round(n * 100) / 100;
 const EMOTE_LIFE = 2.6;
 const CHAT_BUBBLE_LIFE = 6.0;
 
@@ -533,6 +559,10 @@ export function createMultiplayer(opts: {
       prevYaw: 0,
       target: { x: 0, y: -500, z: 0, yaw: 0, scale: initialScale },
       bumpVel: new THREE.Vector3(),
+      vel: { x: 0, y: 0, z: 0 },
+      movingAt: 0,
+      animAcc: 0,
+      lod: 0,
       char,
       label,
       userId,
@@ -645,12 +675,22 @@ export function createMultiplayer(opts: {
 
   let skyEvent: SkyTag | null = null;
   let ownState: PlayerState | null = null;
+  /* Sender bookkeeping for the budget. */
+  const myVel = { x: 0, y: 0, z: 0 };
+  let prevMe: { x: number; y: number; z: number } | null = null;
+  let stickersSentKey = "";
+  let stickersSentAt = -Infinity;
+  /** Rolling counters for `window.__cityNet` (what a load test reads). */
+  const stats = { sent: 0, heard: 0, since: performance.now(), sendHz: 8, room: 1, movers: 1, updateMs: 0 };
+  let frameNo = 0;
+  const roomSize = () => Math.max(presentKeys.size, ghosts.size + 1);
   const localMode = new URLSearchParams(location.search).get("net") === "local";
   const room = new URLSearchParams(location.search).get("room") ?? "vibe-city";
   const local = localMode ? new BroadcastChannel(`city:${room}`) : null;
   function receivePosition(payload: unknown) {
         const p = payload as PlayerState & { id: string; name?: string; userId?: string | null };
         if (!p || p.id === sessionId) return;
+        stats.heard++;
         if (isBlocked(p.name, p.userId ?? undefined) || keyBlocked(p.id)) return;
         let g = ghosts.get(p.id);
         const name = remoteName(p.name, g?.label);
@@ -662,13 +702,30 @@ export function createMultiplayer(opts: {
         }
         if (g) {
           setGhostName(g, name);
+          const heardNow = performance.now();
           g.target = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, scale };
-          g.heardAt = performance.now(); g.air = !!p.air;
+          // Velocity rides the packet so the ghost can keep walking between
+          // packets; a crowd sends rarely, and a ghost that reaches its last
+          // reported spot and waits there reads as lag.
+          const v = (p as { v?: unknown }).v;
+          if (Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === "number" && Number.isFinite(n))) {
+            const sp = Math.hypot(v[0], v[1], v[2]);
+            const k = sp > 60 ? 60 / sp : 1;
+            g.vel = { x: v[0] * k, y: v[1] * k, z: v[2] * k };
+          } else {
+            g.vel = { x: 0, y: 0, z: 0 };
+          }
+          if (Math.hypot(g.vel.x, g.vel.z) > 0.3) g.movingAt = heardNow;
+          g.heardAt = heardNow; g.air = !!p.air;
           g.mountKind = p.mount === "dragon" || p.mount === "pegasus" || p.mount === "turkey" || p.mount === "helicopter" ? p.mount : null;
           g.flap = !!p.flap; g.skyTag = !!p.skyTag && !!g.mountKind;
           g.dance = typeof p.dance === "string" ? p.dance : null;
           g.ride = typeof p.ride === "string" && p.ride.length < 40 ? p.ride : null;
-          g.stickers = sanitizeStickers(p.stickers);
+          // Stickers ride only some packets now (on change, and every 10 s).
+          if (p.stickers !== undefined) {
+            g.stickers = sanitizeStickers(p.stickers);
+            g.stickerWant = JSON.stringify(g.stickers);
+          }
           if (p.userId && g.userId !== p.userId) g.userId = p.userId;
           if (p.skyEvent) receiveTag(p.skyEvent);
         }
@@ -894,6 +951,23 @@ export function createMultiplayer(opts: {
     publishSafetyPeers();
   });
 
+  /* What a load test reads (scripts/city-crowd.mjs): the room as this client
+     sees it, the rate it chose, and what it actually sent and heard. */
+  const netHook = {
+    stats() {
+      const secs = Math.max(0.001, (performance.now() - stats.since) / 1000);
+      let drawn = 0, thinned = 0, labels = 0;
+      for (const g of ghosts.values()) { if (g.lod === 0) drawn++; else if (g.lod === 1) thinned++; else if (g.lod === 2) labels++; }
+      return {
+        room: stats.room, movers: stats.movers, sendHz: +stats.sendHz.toFixed(2),
+        sentPerSec: +(stats.sent / secs).toFixed(2), heardPerSec: +(stats.heard / secs).toFixed(2),
+        ghosts: ghosts.size, drawn, thinned, labels, updateMs: +stats.updateMs.toFixed(3), online,
+      };
+    },
+    reset() { stats.sent = 0; stats.heard = 0; stats.since = performance.now(); },
+  };
+  (window as unknown as Record<string, unknown>).__cityNet = netHook;
+
   return {
     peerStates() {
       return [...ghosts.values()].map(g=>({name:g.label,char:g.char,design:g.proc?.group.userData.characterId ?? null,mount:g.mountKind,...g.target}));
@@ -904,10 +978,37 @@ export function createMultiplayer(opts: {
     },
     update(dt, me) {
       ownState = me;
+      frameNo++;
 
-      // Throttled position broadcast — only when something changed.
+      const t0 = performance.now();
+      // Our own velocity, smoothed, sent so peers can dead-reckon us.
+      if (prevMe && dt > 0) {
+        const a = 1 - Math.exp(-dt * 10);
+        const jump = Math.hypot(me.x - prevMe.x, me.z - prevMe.z) > 40; // a teleport is not a speed
+        myVel.x += ((jump ? 0 : (me.x - prevMe.x) / dt) - myVel.x) * a;
+        myVel.y += ((jump ? 0 : (me.y - prevMe.y) / dt) - myVel.y) * a;
+        myVel.z += ((jump ? 0 : (me.z - prevMe.z) / dt) - myVel.z) * a;
+      }
+      prevMe = { x: me.x, y: me.y, z: me.z };
+
+      // Budgeted position broadcast — only when something changed, and only
+      // as often as the room can afford (see realtimeBudget.ts).
       const now = performance.now();
-      if (!document.hidden && online && (channel || local) && now - lastSend > SEND_INTERVAL_MS) {
+      const room = roomSize();
+      const meMoving = Math.hypot(myVel.x, myVel.z) > 0.3 || Math.abs(myVel.y) > 0.5;
+      let movers = meMoving ? 1 : 0;
+      let nearest = Infinity;
+      for (const g of ghosts.values()) {
+        if (now - g.movingAt < 2500) movers++;
+        const d = Math.hypot(g.target.x - me.x, g.target.z - me.z);
+        if (d < nearest) nearest = d;
+      }
+      let hz = fanoutHz(room, { movers: Math.max(1, movers) });
+      // Nobody near enough to see your feet: a slower stream is plenty.
+      if (nearest > NEAR_AUDIENCE_M) hz = Math.min(hz, 2);
+      const sendGap = Math.max(MIN_SEND_INTERVAL_MS, 1000 / hz);
+      stats.sendHz = 1000 / sendGap; stats.room = room; stats.movers = Math.max(1, movers);
+      if (!document.hidden && online && (channel || local) && now - lastSend > sendGap) {
         const moved =
           !lastSent ||
           Math.abs(lastSent.x - me.x) > 0.03 ||
@@ -921,13 +1022,26 @@ export function createMultiplayer(opts: {
           // still, which is exactly the case this check would otherwise skip.
           (lastSent.dance ?? null) !== (me.dance ?? null) ||
           Math.abs((lastSent.scale ?? 1) - (me.scale ?? 1)) > 0.01 ||
-          now - lastSend > 1500; // heartbeat
+          now - lastSend > heartbeatSec(room) * 1000; // heartbeat, rarer in a crowd
         if (moved) {
           lastSend = now;
           const charChanged = lastSent?.char !== me.char;
           lastSent = { ...me };
           if (charChanged) pushPresence();
-          const packet = { type: "broadcast" as const, event: "pos", payload: { id: sessionId, name: myName, userId: myUserId, ...me, skyEvent } };
+          // Stickers only when they change, and now and then for newcomers.
+          const stickerKey = JSON.stringify(me.stickers ?? []);
+          const withStickers = stickerKey !== stickersSentKey || now - stickersSentAt > STICKER_RESEND_MS;
+          if (withStickers) { stickersSentKey = stickerKey; stickersSentAt = now; }
+          const { stickers, ...rest } = me;
+          const payload = {
+            id: sessionId, name: myName, userId: myUserId, ...rest,
+            x: r2(me.x), y: r2(me.y), z: r2(me.z), yaw: r2(me.yaw),
+            v: meMoving ? [r2(myVel.x), r2(myVel.y), r2(myVel.z)] : undefined,
+            ...(withStickers ? { stickers: stickers ?? [] } : {}),
+            skyEvent,
+          };
+          const packet = { type: "broadcast" as const, event: "pos", payload };
+          stats.sent++;
           if (local) local.postMessage(packet);
           else if (channel) void channel.send(packet);
         }
@@ -958,10 +1072,28 @@ export function createMultiplayer(opts: {
         }
         const k = 1 - Math.pow(0.002, dt);
         const wasAt = p.x;
-        if (p.distanceTo(new THREE.Vector3(g.target.x,g.target.y,g.target.z)) > 40) p.set(g.target.x,g.target.y,g.target.z);
-        p.x += (g.target.x - p.x) * k;
-        p.y += (g.target.y - p.y) * k;
-        p.z += (g.target.z - p.z) * k;
+        // Dead reckoning: where they will be by now if they kept going.
+        const lead = Math.min(MAX_LEAD_S, Math.max(0, (now - g.heardAt) / 1000));
+        // (Not on a ride: the ride's own clock already says where they are.)
+        const drift = rp ? 0 : lead;
+        const tx = g.target.x + g.vel.x * drift;
+        const ty = g.target.y + g.vel.y * drift;
+        const tz = g.target.z + g.vel.z * drift;
+        if ((p.x - tx) ** 2 + (p.y - ty) ** 2 + (p.z - tz) ** 2 > 1600) p.set(tx, ty, tz);
+        p.x += (tx - p.x) * k;
+        p.y += (ty - p.y) * k;
+        p.z += (tz - p.z) * k;
+
+        // ---- Distance LOD ------------------------------------------------
+        const dMe = Math.hypot(p.x - me.x, p.z - me.z);
+        const lod = dMe > LOD_HIDE_M ? 3 : dMe > LOD_LABEL_M ? 2 : dMe > LOD_THIN_M ? 1 : 0;
+        if (lod !== g.lod) {
+          g.lod = lod;
+          g.group.visible = lod < 3;
+          if (g.inst) g.inst.visible = lod < 2;
+          if (g.nameSprite) g.nameSprite.scale.set(lod >= 2 ? 7.2 : 3.6, lod >= 2 ? 1.58 : 0.79, 1);
+          if (g.mount) g.mount.group.visible = lod < 2;
+        }
         if (g.bumpVel.lengthSq() > 0.0001) {
           p.x += g.bumpVel.x * dt;
           p.z += g.bumpVel.z * dt;
@@ -973,8 +1105,8 @@ export function createMultiplayer(opts: {
         while (d > Math.PI) d -= Math.PI * 2;
         while (d < -Math.PI) d += Math.PI * 2;
         g.group.rotation.y += d * Math.min(1, dt * 8);
-        if (g.inst) {
-          const key = JSON.stringify(g.stickers ?? []) + g.inst.uuid;
+        if (g.inst && g.stickerWant !== undefined) {
+          const key = g.stickerWant + g.inst.uuid;
           if (key !== g.stickerKey) { g.stickerKey = key; applyStickers(g.inst, g.stickers ?? []); }
         }
 
@@ -988,17 +1120,20 @@ export function createMultiplayer(opts: {
 
         if (g.mount?.group.name !== g.mountKind) {
           g.mount?.dispose(); g.mount = g.mountKind ? buildPegasus(new THREE.Vector3(),g.mountKind) : null;
-          if (g.mount) scene.add(g.mount.group);
+          if (g.mount) { scene.add(g.mount.group); g.mount.group.visible = g.lod < 2; }
         }
         if (g.mount) {
           g.mount.pose={x:p.x,y:p.y-MOUNT_SEAT,z:p.z,yaw:g.group.rotation.y,bank:0,flap:g.flap};
           g.mount.update(dt,now);
         }
+        // A ghost too far away to be drawn has no skeleton worth posing.
+        const posing = g.lod < 2;
+        if (!posing && g.proc) { g.prevPos.copy(p); g.prevYaw = g.group.rotation.y; }
         // Walk vs idle from how far the ghost still has to travel.
         const moving =
-          Math.hypot(g.target.x - p.x, g.target.z - p.z) > 0.25 || Math.abs(wasAt - p.x) > 0.02;
+          Math.hypot(tx - p.x, tz - p.z) > 0.25 || Math.abs(wasAt - p.x) > 0.02 || Math.hypot(g.vel.x, g.vel.z) > 0.5;
         const want: "walk" | "idle" = !g.mountKind && moving && g.walk ? "walk" : "idle";
-        if (want !== g.active && g.mixer) {
+        if (want !== g.active && g.mixer && posing) {
           const from = g.active === "walk" ? g.walk : g.idle;
           const to = want === "walk" ? g.walk : g.idle;
           if (to) {
@@ -1023,22 +1158,26 @@ export function createMultiplayer(opts: {
         if (g.danceWeight > 0 && g.danceDef) evalDanceGrooved(g.danceDef, ghostPose, g.groove);
         else g.danceDef = null;
 
-        g.mixer?.update(dt);
+        // Thinned ghosts pose every third frame with the time saved up.
+        g.animAcc += dt;
+        const animDt = g.animAcc;
+        const animate = posing && (g.lod === 0 || (frameNo + hashKey(id)) % 3 === 0);
+        if (animate) { g.animAcc = 0; g.mixer?.update(animDt); }
         // Model-less peers get the same rig the local pilot uses, fed
         // from the motion we just interpolated. It reads as a real gait
         // because the speed is real — it's how far they actually moved.
-        if (g.proc) {
+        if (g.proc && animate) {
           const step = Math.hypot(p.x - g.prevPos.x, p.z - g.prevPos.z);
           let dy = g.group.rotation.y - g.prevYaw;
           while (dy > Math.PI) dy -= Math.PI * 2;
           while (dy < -Math.PI) dy += Math.PI * 2;
-          g.proc.update(dt, {
-            speed: step / Math.max(dt, 1e-4),
+          g.proc.update(animDt, {
+            speed: step / Math.max(animDt, 1e-4),
             // Peers report position, not contact — treat a clear rise as
             // airborne so jumps and jetpack climbs still read.
             grounded: !g.air && !g.mountKind,
-            verticalVel: (p.y - g.prevPos.y) / Math.max(dt, 1e-4),
-            yawRate: dy / Math.max(dt, 1e-4),
+            verticalVel: (p.y - g.prevPos.y) / Math.max(animDt, 1e-4),
+            yawRate: dy / Math.max(animDt, 1e-4),
             thrusting: false,
             dance:
               g.mountKind ? {pose:riderPose,weight:1} : g.danceWeight > 0
@@ -1047,14 +1186,14 @@ export function createMultiplayer(opts: {
           });
           g.prevPos.copy(p);
           g.prevYaw = g.group.rotation.y;
-        } else if (g.danceSk) {
+        } else if (g.danceSk && animate) {
           // GLB peers: the mixer has just written the walk/idle pose onto every
           // bone, so the dance slerps on top of a live frame and blends away
           // cleanly when the peer stops.
           if (g.mountKind) {
-            applyDancePose(g.danceSk,riderPose,1,dt); g.danceReleased=false;
+            applyDancePose(g.danceSk,riderPose,1,animDt); g.danceReleased=false;
           } else if (g.danceWeight > 0) {
-            applyDancePose(g.danceSk, ghostPose, g.danceWeight, dt, g.danceDef?.lag);
+            applyDancePose(g.danceSk, ghostPose, g.danceWeight, animDt, g.danceDef?.lag);
           }
           else if (g.danceReleased === false) {
             releaseDanceSkeleton(g.danceSk);
@@ -1094,6 +1233,8 @@ export function createMultiplayer(opts: {
           }
         }
       }
+      const spent = performance.now() - t0;
+      stats.updateMs += (spent - stats.updateMs) * 0.1;
     },
     sendChat(text) {
       const msg = { id: sessionId, name: myName, text: text.slice(0, 280) };
@@ -1233,7 +1374,7 @@ export function createMultiplayer(opts: {
         hit = true;
       }
       const now = performance.now();
-      if (hit && online && channel && now - lastBumpSend > 90) {
+      if (hit && online && channel && now - lastBumpSend > Math.max(90, 1000 / fanoutHz(roomSize(), { max: 11 }))) {
         lastBumpSend = now;
         void channel.send({
           type: "broadcast",
@@ -1244,6 +1385,8 @@ export function createMultiplayer(opts: {
     },
     dispose() {
       disposed = true;
+      const w = window as unknown as Record<string, unknown>;
+      if (w.__cityNet === netHook) delete w.__cityNet;
       unsubSafety();
       for (const key of [...ghosts.keys()]) removeGhost(key);
       if(local) { local.postMessage({event:"leave",id:sessionId}); local.close(); }
