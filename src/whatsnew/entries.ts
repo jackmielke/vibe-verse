@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "cinema-pause-full-screen",
+    date: "2026-12-04",
+    emoji: "⏸️",
+    title: "Pause the films, or watch them full screen",
+    body: "In the Vibe Cinema you can now pause any film and pick it up from the same frame, with the Pause button or K. Full screen fills your whole screen with the film, on a phone too, and Space pauses it there.",
+    tag: "update",
+    route: "/city?spawn=cinema",
+    world: "Vibe City",
+  },
+  {
     id: "the-daily",
     date: "2026-12-03",
     emoji: "📼",
