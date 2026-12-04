@@ -2447,8 +2447,8 @@ export default function City() {
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
     const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches];
-    // The Vibe Physics Center, a courtyard of physicists to learn from (7,6).
-    const physics = buildPhysicsCenter();
+    // The Vibe Science Center: Einstein and Feynman, exhibits, a dome (7,6).
+    const physics = buildPhysicsCenter({ muted: () => mutedRef.current });
     scene.add(physics.group);
     district.boxes.push(...physics.boxes);
     arcadeDiveRef.current = (st, done) => {
@@ -3605,7 +3605,7 @@ export default function City() {
       reg("great-unfiling", "The Great Un-Filing (Building Department heist)", "Vibe City", HEIST_SPAWN.clone(), ["heist", "the heist", "vault", "bank", "bank heist", "building department", "bureau", "bureau of permits", "grand inspector", "inspector", "un-filing", "unfiling", "confiscated", "red tape"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
-      reg("vibe-physics", "Vibe Physics Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
+      reg("vibe-physics", "Vibe Science Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science centre", "museum", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       {
         // The Deep Blue (src/city/abyss): positions are pure, so they can be

@@ -13,6 +13,7 @@ a git archaeology session.
 | `kits/pirate/`, `kits/crops/` | Kay Lousberg / Quaternius | CC0 |
 | `nature/` | [Quaternius](https://quaternius.com/), *Simple Nature Pack* | CC0 |
 | `robot-expressive.glb` (Vibey), `../../public/models/vibey.glb` | Tomás Laulhé, modified by Don McCurdy — the three.js example robot | CC0 |
+| `science/einstein.glb`, `science/feynman.glb` — the Science Center's figures | Generated for this project: a full-body reference made with GPT Image 2.6 from a public-domain photograph, then image-to-3D, rig and idle clip with Meshy 7 (both through Higgsfield). Einstein's source: Orren Jack Turner, 1947, Library of Congress, public domain (Wikimedia Commons, *Albert_Einstein_Head.jpg*). Feynman's source: a mid-century photograph of him at a blackboard imported from Wikimedia Commons as a reference only; it is not shipped. | ours |
 | `floating-island.glb`, `floating-astronaut.glb`, `rocky.glb`, `pixel-touch.glb`, `iridescent-arc.glb`, `nimbus-vtol.glb` | Generated with [Meshy](https://www.meshy.ai/) for this project | ours |
 
 **One thing to be careful about.** `src/island/characters.ts` loads
@@ -34,3 +35,13 @@ and **1,049,034 triangles** for a prop that renders 300 px wide behind a menu.
 `scripts/glb-verify.mjs` is the safety net: it diffs every model against a git
 ref and fails if an animation clip, channel, skin, mesh or morph target went
 missing. Run it after any bulk asset change.
+
+## The Science Center portraits (`../science/`)
+
+Public-domain photographs and paintings from Wikimedia Commons, resized:
+`portrait-einstein.jpg` (Orren Jack Turner, 1947, Library of Congress),
+`portrait-curie.jpg` (Henri Manuel, about 1920), `portrait-faraday.jpg`
+(Thomas Phillips, oil, 1842, National Portrait Gallery London),
+`portrait-newton.jpg` (Godfrey Kneller, oil, 1689, PD-Art) and
+`portrait-hawking.jpg` (NASA StarChild, about 1980, public domain as a NASA
+work). Each is credited on its plaque in the world.

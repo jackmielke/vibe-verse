@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
 import { FOLK, type FolkDef } from "./cast";
-import { buildCloud, buildDroid, buildSage, type FolkBody } from "./bodies";
+import { buildCloud, buildDroid, buildModelBody, buildSage, type FolkBody } from "./bodies";
 
 export interface Folk {
   group: THREE.Group;
@@ -149,7 +149,7 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
   // past DROP, so sixty people across the whole map cost what the handful
   // near you cost. A routine keeps running either way.
   const buildBody = (def: FolkDef): Avatar | FolkBody =>
-    def.body === "sage" ? buildSage() : def.body === "droid" ? buildDroid(muted) : def.body === "cloud" ? buildCloud() : createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
+    def.body === "sage" ? buildSage() : def.body === "droid" ? buildDroid(muted) : def.body === "cloud" ? buildCloud() : def.body === "model" && def.model ? buildModelBody(def.model.url, def.model.height) : createAvatar({ id: "folk-" + def.id, name: def.name, char: def.char, noTag: true });
 
   const people: Person[] = FOLK.map((def, i) => {
     const holder = new THREE.Group();
@@ -174,7 +174,7 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
       halo.userData.alwaysDraw = true;
       holder.add(halo);
     }
-    return { def, holder, avatar: null, tag, bubble: null, bubbleT: 0, step, wait: 2 + (i % 13), yaw: 0, speed: 0, emoted: false, halo, level: 0, glow: 0 };
+    return { def, holder, avatar: null, tag, bubble: null, bubbleT: 0, step, wait: 2 + (i % 13), yaw: def.face ?? 0, speed: 0, emoted: false, halo, level: 0, glow: 0 };
   });
 
   const dropBody = (p: Person) => {
@@ -252,6 +252,13 @@ export function createFolk(opts: { scene: THREE.Scene; ground: (x: number, z: nu
           p.yaw += d * Math.min(1, dt * 6);
         } else if (p.wait > 0) {
           p.wait -= dt;
+          // Somebody who stands at a post turns back to it after a chat.
+          if (p.def.face !== undefined) {
+            let d = p.def.face - p.yaw;
+            while (d > Math.PI) d -= Math.PI * 2;
+            while (d < -Math.PI) d += Math.PI * 2;
+            p.yaw += d * Math.min(1, dt * 2);
+          }
           const st = p.def.routine[p.step];
           if (!p.emoted && st.emote && p.wait < (st.wait ?? 0) - 1) {
             p.emoted = true;

@@ -80,7 +80,7 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
     let reply = "";
     // A voice character's personality lives in their voice agent, not in
     // folk-chat, so typed words before a call get their own lines.
-    if (!open.voice) try {
+    if (!open.voice || open.typedChat) try {
       const { data, error } = await supabase.functions.invoke("folk-chat", { body: { id: open.id, messages: next.slice(-10), look } });
       if (!error && data && typeof (data as { reply?: unknown }).reply === "string") reply = (data as { reply: string }).reply;
     } catch {

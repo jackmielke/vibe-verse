@@ -34,7 +34,13 @@ export interface FolkDef {
   lines: string[];
   routine: FolkStep[];
   /** Built in code instead of a roster body (see `bodies.ts`). */
-  body?: "sage" | "droid" | "cloud";
+  body?: "sage" | "droid" | "cloud" | "model";
+  /** For `body: "model"`: the .glb (rigged, with an idle clip) and how tall to make it. */
+  model?: { url: string; height: number };
+  /** Which way they face while nobody is talking to them (radians, 0 is +z). */
+  face?: number;
+  /** A voice character who also answers typed words through folk-chat. */
+  typedChat?: boolean;
   /** Height of the name tag; roster bodies are about 1.8 m tall. */
   tagY?: number;
   /**
@@ -50,6 +56,7 @@ export interface FolkDef {
 }
 
 import { LOCAL_FOLK, LOOKALIKE_FOLK } from "./more";
+import { SCIENCE_FOLK } from "@/city/physics/folk";
 
 const S = 0.15; // sidewalk and plaza top
 
@@ -320,4 +327,4 @@ const CORE: FolkDef[] = [
 ];
 
 /** Everybody you can talk to: the core cast, the hidden lookalikes and the locals. */
-export const FOLK: FolkDef[] = [...CORE, ...LOOKALIKE_FOLK, ...LOCAL_FOLK];
+export const FOLK: FolkDef[] = [...CORE, ...SCIENCE_FOLK, ...LOOKALIKE_FOLK, ...LOCAL_FOLK];

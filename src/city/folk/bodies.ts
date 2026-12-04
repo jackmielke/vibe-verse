@@ -7,6 +7,8 @@
  * runner uses: a group, an emoji pop, update by walking speed, dispose.
  */
 import * as THREE from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export interface FolkBody {
   group: THREE.Group;
@@ -503,5 +505,108 @@ export function buildCloud(): FolkBody {
       b.tickPops(dt);
     },
     dispose: b.dispose,
+  };
+}
+
+/**
+ * A body that is a model file: the Science Center's Einstein and Feynman,
+ * image-to-3D figures with a rig and an idle clip. The file loads once and
+ * is cloned per body (SkeletonUtils, so the skin follows its own bones).
+ * Until it arrives the holder is empty, which is fine: they stand still.
+ *
+ * `height` scales the model so its bounding box is that tall, whatever size
+ * the generator exported it at, with its feet on the holder's floor.
+ */
+const modelCache = new Map<string, Promise<GLTF>>();
+function loadModel(url: string): Promise<GLTF> {
+  let p = modelCache.get(url);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(url);
+    p.catch(() => modelCache.delete(url));
+    modelCache.set(url, p);
+  }
+  return p;
+}
+
+export function buildModelBody(url: string, height: number): FolkBody {
+  // Emoji pops float clear of the name tag.
+  const b = base(height + 0.55);
+  const { group } = b;
+  let root: THREE.Object3D | null = null;
+  // The generated idle clip retargets badly onto these bodies (knees splay,
+  // trousers balloon), so they keep their bind pose, which is the reference
+  // photo's natural stance, and get a little life in code instead: breath in
+  // the chest, a slow shift of weight, a drifting gaze, a nod when talking.
+  const bones: { spine?: THREE.Bone; chest?: THREE.Bone; neck?: THREE.Bone; head?: THREE.Bone; hips?: THREE.Bone } = {};
+  const rest = new Map<THREE.Bone, THREE.Euler>();
+  let level = 0;
+  let t = Math.random() * 10;
+  let dead = false;
+  loadModel(url)
+    .then((gltf) => {
+      if (dead) return;
+      root = cloneSkinned(gltf.scene);
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const h = Math.max(0.01, box.max.y - box.min.y);
+      const s = height / h;
+      root.scale.setScalar(s);
+      root.position.y = -box.min.y * s;
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = false;
+          // A skinned mesh's bounds are its bind pose; never cull it on them.
+          m.frustumCulled = false;
+          m.userData.alwaysDraw = true;
+        }
+        const bone = o as THREE.Bone;
+        if (!bone.isBone) return;
+        const n = bone.name.toLowerCase();
+        if (!bones.hips && /hips|pelvis/.test(n)) bones.hips = bone;
+        else if (!bones.head && /head/.test(n) && !/top|end/.test(n)) bones.head = bone;
+        else if (!bones.neck && /neck/.test(n)) bones.neck = bone;
+        else if (/spine|chest/.test(n)) {
+          if (!bones.spine) bones.spine = bone;
+          else bones.chest = bone;
+        }
+      });
+      for (const bone of Object.values(bones)) if (bone) rest.set(bone, bone.rotation.clone());
+      group.add(root);
+    })
+    .catch(() => {
+      /* no figure: the name tag and the chat still work */
+    });
+  const pose = (bone: THREE.Bone | undefined, x: number, y: number, z: number) => {
+    const r = bone && rest.get(bone);
+    if (!bone || !r) return;
+    bone.rotation.set(r.x + x, r.y + y, r.z + z);
+  };
+  return {
+    group,
+    emote: b.emote,
+    talk(l) {
+      level = l;
+    },
+    update(dt, _speed, _air, dist = 0) {
+      t += dt;
+      b.tickPops(dt);
+      if (!root || dist > 40) return;
+      const breath = Math.sin(t * 1.5);
+      const sway = Math.sin(t * 0.37);
+      const talkNod = level > 0.05 ? Math.sin(t * 8.5) * 0.05 * level : 0;
+      pose(bones.hips, 0, sway * 0.025, sway * 0.012);
+      pose(bones.spine, breath * 0.012, -sway * 0.015, -sway * 0.01);
+      pose(bones.chest, breath * 0.018, 0, 0);
+      pose(bones.neck, 0, Math.sin(t * 0.23) * 0.08, 0);
+      pose(bones.head, Math.sin(t * 0.31) * 0.04 + talkNod, Math.sin(t * 0.17 + 1) * 0.1, Math.sin(t * 0.29) * 0.025);
+    },
+    dispose() {
+      dead = true;
+      // Geometry and textures are shared with the cached file; leave them.
+      if (root) group.remove(root);
+      b.dispose();
+    },
   };
 }

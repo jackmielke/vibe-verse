@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "science-center-einstein-feynman",
+    date: "2026-12-04",
+    emoji: "🔭",
+    title: "Meet Einstein and Feynman at the Vibe Science Center",
+    body: "The Science Center in Vibe City has a new glowing dome, a star map floor, and lifelike Albert Einstein and Richard Feynman you can talk to out loud or by typing. Drop marbles into the gravity well, race two light clocks, play Feynman's bongos, and meet Newton, Curie, Hawking and Faraday along the way.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "the-daily",
     date: "2026-12-03",
     emoji: "📼",
