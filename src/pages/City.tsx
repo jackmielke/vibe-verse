@@ -333,7 +333,7 @@ const MOON_TOP = 175;
    ocean, so "somewhere quiet at ground level" does not exist — the first
    version of this put the club on open water and players spawned swimming
    inside a black box. Down here nothing else is within seven hundred metres,
-   the swim solver stops looking below -40, and the transcendence portal's
+   the swim solver stops looking below -40, and the
    fell-out-of-the-world net is told to skip it, exactly as it is for the
    mines. */
 const CLUB_X = -420;
@@ -806,9 +806,6 @@ export default function City() {
   const [shopWeaponsFirst, setShopWeaponsFirst] = useState(false);
   // Whimsical fall-damage respawn — set to a timestamp; UI shows splat for ~1.6s.
   const [respawnFx, setRespawnFx] = useState(0);
-  // Transcendence Portal — fires whenever the player falls through the
-  // world OR voluntarily steps onto the plaza portal disc.
-  const [transcendFx, setTranscendFx] = useState(0);
   /** When the last cut between the street and the platforms happened, for the fade. */
   const [metroFade, setMetroFade] = useState(0);
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
@@ -838,11 +835,6 @@ export default function City() {
     return () => window.clearTimeout(timer);
   }, [metroFade]);
 
-  useEffect(() => {
-    if (transcendFx <= 0) return;
-    const timer = window.setTimeout(() => setTranscendFx(0), 1600);
-    return () => window.clearTimeout(timer);
-  }, [transcendFx]);
 
 
   // Multiplayer lobby + community terminal.
@@ -1564,8 +1556,8 @@ export default function City() {
   });
   const [showShardReward, setShowShardReward] = useState(false);
   const [enterFx, setEnterFx] = useState(0);
-  // Clear the arrival flash on a timer, exactly like respawnFx and
-  // transcendFx above. It used to hang its cleanup off onAnimationEnd,
+  // Clear the arrival flash on a timer, exactly like respawnFx
+  // above. It used to hang its cleanup off onAnimationEnd,
   // which never fired — so the flash, and its full-screen backdrop blur,
   // stayed on top of the mines forever.
   useEffect(() => {
@@ -3719,66 +3711,11 @@ export default function City() {
     scene.add(ninjaPortalCity);
     const ninjaPortals = [ninjaPortalIsland, ninjaPortalCity];
 
-    // ---- Transcendence Portal (plaza) ---------------------------------
-    // A glowing mint vortex you can step into to "transcend" — the same
-    // FX also catches you if you ever slip through level geometry, so
-    // you're never just falling forever into the void.
-    const TRANSCEND_POS = new THREE.Vector3(14, 0.05, 14);
-    const transcendPortal = new THREE.Group();
-    transcendPortal.position.copy(TRANSCEND_POS);
-    {
-      // Mint outer ring.
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(2.4, 0.18, 12, 48),
-        new THREE.MeshStandardMaterial({
-          color: 0x7affd1,
-          emissive: 0x4dffb8,
-          emissiveIntensity: 1.6,
-          metalness: 0.4,
-          roughness: 0.25,
-        }),
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.05;
-      transcendPortal.add(ring);
-      // Inner swirling disc.
-      const swirl = new THREE.Mesh(
-        new THREE.CircleGeometry(2.2, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x4dffd1,
-          transparent: true,
-          opacity: 0.55,
-          side: THREE.DoubleSide,
-        }),
-      );
-      swirl.rotation.x = -Math.PI / 2;
-      swirl.position.y = 0.08;
-      transcendPortal.add(swirl);
-      // Glow pillar so you can see it from anywhere in the plaza.
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.9, 1.8, 26, 24, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0x9affe0,
-          transparent: true,
-          opacity: 0.18,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        }),
-      );
-      beam.position.y = 13;
-      transcendPortal.add(beam);
-      const light = new THREE.PointLight(0x6fffc4, 1.4, 22, 2);
-      light.position.y = 1.6;
-      transcendPortal.add(light);
-      (transcendPortal as unknown as { __ring: THREE.Mesh; __swirl: THREE.Mesh }).__ring = ring;
-      (transcendPortal as unknown as { __ring: THREE.Mesh; __swirl: THREE.Mesh }).__swirl = swirl;
-    }
-    scene.add(transcendPortal);
-
-    // Cooldown ref so re-entering the disc doesn't loop instantly.
-    // The physics loop (further below) reads TRANSCEND_POS / transcendState
-    // to detect both voluntary entries and out-of-world falls.
-    const transcendState = { cooldown: 0 };
+    // The out-of-world safety net (frame loop, further below) puts anybody
+    // who slips through level geometry back on the island plaza. There used
+    // to be a portal disc here that launched you into a skydive; Jack cut it
+    // (Dec 2026) as random.
+    const voidNet = { cooldown: 0 };
 
 
 
@@ -3996,8 +3933,7 @@ export default function City() {
     const STAIR = new THREE.Vector3(11, 0, 1.2);
     /* Both doors need a cooldown, or standing on the arrival pad after a
        teleport immediately satisfies the other door's test and you bounce
-       between the two worlds several times a second. The transcendence portal
-       learned this the same way. */
+       between the two worlds several times a second. */
     let clubDoorCooldown = 0;
     /** Mirror of the frame loop's `onGround`, for `__cityDebug.clubDoor`. */
     let onGroundForDebug = false;
@@ -10776,17 +10712,6 @@ export default function City() {
         if (r) r.rotation.z += dt * 1.2;
         if (sw) sw.rotation.z -= dt * 2.2;
       }
-      // Spin the transcendence portal and gently pulse it.
-      {
-        const r = (transcendPortal as unknown as { __ring?: THREE.Mesh }).__ring;
-        const sw = (transcendPortal as unknown as { __swirl?: THREE.Mesh }).__swirl;
-        if (r) r.rotation.z += dt * 0.9;
-        if (sw) {
-          sw.rotation.z -= dt * 1.6;
-          const mat = sw.material as THREE.MeshBasicMaterial;
-          mat.opacity = 0.45 + Math.sin(now * 0.004) * 0.18;
-        }
-      }
       // Detect underground transitions so jetpack toggles cleanly.
       const insideNow = inMinesNow;
       if (insideNow !== undergroundActiveRef.current) {
@@ -10794,13 +10719,9 @@ export default function City() {
         setUnderground(insideNow);
       }
 
-      // ---- Transcendence Portal: voluntary entry + void safety net ---
-      if (transcendState.cooldown > 0) transcendState.cooldown -= dt;
-      if (transcendState.cooldown <= 0 && !insideNow && !club.contains(pos)) {
-        const dxT = pos.x - TRANSCEND_POS.x;
-        const dzT = pos.z - TRANSCEND_POS.z;
-        const onDisc =
-          dxT * dxT + dzT * dzT < 2.4 * 2.4 && Math.abs(pos.y - TRANSCEND_POS.y) < 1.5;
+      // ---- Void safety net ---------------------------------------------
+      if (voidNet.cooldown > 0) voidNet.cooldown -= dt;
+      if (voidNet.cooldown <= 0 && !insideNow && !club.contains(pos)) {
         /**
          * Falling out of the world, and the one place that is just deep water.
          *
@@ -10812,15 +10733,13 @@ export default function City() {
          * stop the world losing you.
          */
         const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !abyss.inside(pos.x, pos.z) && !abyss.piloting() && !abyss.air(pos) && !metro.below(pos);
-        if (onDisc || fellOutOfWorld) {
-          transcendState.cooldown = 2.5;
-          pos.set(0, 60, 0);
+        if (fellOutOfWorld) {
+          voidNet.cooldown = 2.5;
+          pos.set(ISLAND_X + SPAWN.x, ISLAND_TOP + 0.4, ISLAND_Z + SPAWN.z);
           vel.set(0, 0, 0);
           onGround = false;
           peakY = pos.y;
           wallJumpUsed = false;
-          setTranscendFx(Date.now());
-          soundsRef.current?.chime?.(fellOutOfWorld ? 6 : 4);
         }
       }
 
@@ -13672,20 +13591,6 @@ export default function City() {
         </div>
       )}
 
-      {/* Transcendence Portal flash — voluntary entry or out-of-world catch. */}
-      {entered && transcendFx > 0 && (
-        <div
-          key={transcendFx}
-          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center animate-fade-in"
-        >
-          <div className="absolute inset-0 bg-emerald-400/20 backdrop-blur-md" />
-          <div className="relative glass-panel rounded-2xl px-6 py-4 text-center animate-scale-in border border-emerald-300/60 shadow-[0_0_40px_rgba(125,255,200,0.65)]">
-            <div className="text-5xl mb-1">✨</div>
-            <div className="text-sm font-semibold text-emerald-200">TRANSCENDED</div>
-            <div className="text-xs text-emerald-100/80">Skydiving back into the plaza…</div>
-          </div>
-        </div>
-      )}
 
 
 
