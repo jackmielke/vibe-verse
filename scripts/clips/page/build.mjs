@@ -18,6 +18,7 @@ const OUT = process.env.PAGE_OUT ?? "/tmp/clip-page";
 for (const d of ["p", "v"]) mkdirSync(join(OUT, d), { recursive: true });
 const status = existsSync(join(SRC, "status.json")) ? JSON.parse(readFileSync(join(SRC, "status.json"), "utf8")) : {};
 
+const reviews = existsSync(join(SRC, "reviews.json")) ? JSON.parse(readFileSync(join(SRC, "reviews.json"), "utf8")) : {};
 const changed = [];
 const rows = CLIPS.map((c) => {
   const s = status[c.id] ?? {};
@@ -35,7 +36,7 @@ const rows = CLIPS.map((c) => {
   }
   return {
     id: c.id, title: c.title, world: c.world, area: c.area, tags: c.tags,
-    state: filmed ? (s.review === "retake" ? "retake" : "filmed") : c.plan ? (s.status === "failed" ? "failed" : "queued") : "planned",
+    state: filmed ? (reviews[c.id]?.verdict === "retake" && reviews[c.id]?.take === s.take ? "retake" : "filmed") : c.plan ? (s.status === "failed" ? "failed" : "queued") : "planned",
     take: s.take ?? 0, secs: s.seconds ?? null,
   };
 });

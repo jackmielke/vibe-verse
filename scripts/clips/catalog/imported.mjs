@@ -9,7 +9,9 @@ import { PLANS as GTA } from "../../film/gtajr.mjs";
 import { PLANS as FLIGHT } from "../../film/flight.mjs";
 
 const cap = (p, s = 5) => ({ ...p, seconds: Math.min(p.seconds ?? 4, s) });
-const from = (book, key, s) => cap(book[key], s);
+// City takes get the holidays switched off: candy canes in front of an explosion read as clutter.
+const quiet = (p) => (p.route && p.route.startsWith("/city") && !p.route.includes("holiday") ? { ...p, route: p.route + (p.route.includes("?") ? "&" : "?") + "holiday=off" } : p);
+const from = (book, key, s) => quiet(cap(book[key], s));
 
 /** [id, title, world, area, tags, plan] */
 export const IMPORTED = [

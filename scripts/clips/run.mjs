@@ -28,21 +28,35 @@ for (const d of ["clips", "posters", "previews", "sheets"]) mkdirSync(join(OUT, 
 
 const statusPath = join(OUT, "status.json");
 const status = existsSync(statusPath) ? JSON.parse(readFileSync(statusPath, "utf8")) : {};
-const save = () => {
-  const tmp = "/tmp/clip-status.json";
-  writeFileSync(tmp, JSON.stringify(status, null, 1));
+// Merge on save: another runner may be writing the same file.
+const save = (id) => {
+  const disk = existsSync(statusPath) ? JSON.parse(readFileSync(statusPath, "utf8")) : {};
+  if (id) disk[id] = status[id];
+  Object.assign(status, disk);
+  const tmp = `/tmp/clip-status-${process.pid}.json`;
+  writeFileSync(tmp, JSON.stringify(disk, null, 1));
   copyFileSync(tmp, statusPath);
 };
 
 const byId = new Map(CLIPS.map((c) => [c.id, c]));
 let queue;
 if (ids.length) queue = ids.filter((id) => byId.get(id)?.plan);
-else queue = CLIPS.filter((c) => c.plan && (!MATCH || c.id.includes(MATCH)) && status[c.id]?.status !== "ok" && !(status[c.id]?.tries >= 2)).map((c) => c.id);
+else {
+  queue = CLIPS.filter((c) => c.plan && (!MATCH || c.id.includes(MATCH)) && status[c.id]?.status !== "ok" && !(status[c.id]?.tries >= 2)).map((c) => c.id);
+  // Then retakes: reviewed "retake" on the take that is there now (the plan has been changed since), at most 3 takes.
+  const rp = join(OUT, "reviews.json");
+  const reviews = existsSync(rp) ? JSON.parse(readFileSync(rp, "utf8")) : {};
+  for (const c of CLIPS) {
+    const r = reviews[c.id], s = status[c.id];
+    if (c.plan && r?.verdict === "retake" && s?.status === "ok" && r.take === s.take && (s.take ?? 1) < 3 && (!MATCH || c.id.includes(MATCH))) queue.push(c.id);
+  }
+}
 console.log(`${queue.length} takes, ${WORKERS} workers -> ${OUT}`);
 
 function take(id) {
   return new Promise((done) => {
     const t0 = Date.now();
+    Object.assign(status, existsSync(statusPath) ? JSON.parse(readFileSync(statusPath, "utf8")) : {});
     const kid = spawn("node", ["scripts/world-film.mjs", id, "--out", "/tmp/clips/out"], {
       env: { ...process.env, FILM_PLANS: "scripts/clips/plans.mjs", SF_PORT: PORT },
       stdio: ["ignore", "pipe", "pipe"],
@@ -74,7 +88,7 @@ function take(id) {
         writeFileSync(`/tmp/clips/log-${id}.txt`, log);
         console.log(`FAIL  ${id} (${mins} min): ${why.slice(0, 120)}`);
       }
-      save();
+      save(id);
       done();
     });
   });
@@ -84,7 +98,14 @@ mkdirSync("/tmp/clips/out", { recursive: true });
 async function worker(n) {
   // Stagger the boots: three /city loads at once starve each other.
   await new Promise((r) => setTimeout(r, n * 45000));
-  while (queue.length) await take(queue.shift());
+  while (queue.length) {
+    const id = queue.shift();
+    const disk = existsSync(statusPath) ? JSON.parse(readFileSync(statusPath, "utf8")) : {};
+    const rv = existsSync(join(OUT, "reviews.json")) ? JSON.parse(readFileSync(join(OUT, "reviews.json"), "utf8"))[id] : null;
+    const isRetake = rv?.verdict === "retake" && rv.take === disk[id]?.take;
+    if (!ids.length && disk[id]?.status === "ok" && !isRetake) continue; // another runner got it
+    await take(id);
+  }
 }
 await Promise.all(Array.from({ length: WORKERS }, (_, n) => worker(n)));
 console.log("all done");
