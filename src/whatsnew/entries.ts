@@ -40,6 +40,15 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-front-page-order",
+    date: "2026-12-04",
+    emoji: "🕹️",
+    title: "A tidier front page, with Vibe City up top",
+    body: "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
+    tag: "fix",
+    route: "/",
+  },
+  {
     id: "2026-12-04-real-grass-and-calmer-shores",
     date: "2026-12-04",
     emoji: "🌾",

@@ -179,9 +179,8 @@ describe("the running order", () => {
       .toEqual(order.slice(0, 4));
   });
 
-  it("opens on Vibe Island", () => {
-    // Not arbitrary: it is the gentlest door, it works on a phone, and it is
-    // the one to put in front of somebody who has never been here.
-    expect(WORLDS[0].key).toBe("island");
+  it("opens on Vibe City", () => {
+    // Jack's call (Dec 4 2026): Vibe City leads, then Vibe Hoops.
+    expect(WORLDS.slice(0, 2).map((w) => w.key)).toEqual(["city", "hoops"]);
   });
 });

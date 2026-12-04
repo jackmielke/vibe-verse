@@ -37,26 +37,27 @@ import { IOS_APP } from "../lib/iosApp.ts";
  * the right default.
  */
 const ORDER: string[] = [
+  "city",                // the headline: jetpack the neon city, multiplayer, the whole crew in it (Jack, Dec 4)
+  "hoops",               // three-on-three in the Vibe Dome, solo, couch or online
+  "magician",            // the valley you talk to, which rebuilds itself as you speak
+  "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
+  "kart",                // …and the racer it runs on, one tap from the front page
+  "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
+  "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
   "island",              // the front door — magical, gentle, works on a phone
+  "oni",                 // the room game: everybody's phone, one square, zombie tag
+  "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
+  "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
+  "vibe-cup",            // new: five-a-side arcade soccer, solo, couch or online
+  "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
+  "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
+  "volley",              // new: neon paddle duel, two people on one phone
+  "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
+  "films",               // new: the Film Library, every film from the Vibe Cinema to watch anywhere
   "thalassa",            // the harbour from the painting: walk it, swim it, VR
   "horizon",             // the garden where the future stands in a ring; Jack's live project, keep it on the front page
-  "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
-  "kart",                // …and the racer it runs on, one tap from the front page
-  "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
-  "hoops",               // new: three-on-three in the Vibe Dome, solo, couch or online
-  "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
-  "vibequest",           // new: the 2D platformer and boss rush from Jack's own VibeQuest
-  "volley",              // new: neon paddle duel, two people on one phone
-  "films",               // new: the Film Library, every film from the Vibe Cinema to watch anywhere
-  "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
-  "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
-  "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
-  "vibe-cup",            // new: five-a-side arcade soccer, solo, couch or online
-  "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
   "bots",                // …then the thirty-second loop: your handle becomes a bot that fights
-  "oni",                 // the room game: everybody's phone, one square, zombie tag
   "boxing",              // the other room game: your phone is the ring
-  "magician",            // …then the valley you talk to, which rebuilds itself as you speak
   "better-fortnite",     // …then the battle royale with everything in it
   "splash-royale",       // …and the water fight, which is the one you send to a friend
   "blob",                // …and the one you can explain in four words
@@ -80,7 +81,6 @@ const ORDER: string[] = [
   "blue-angels",
   "fnaf",
   "conservatory",
-  "city",
   "vibeverse",
   "strange-new-worlds",
   "i-spy",
