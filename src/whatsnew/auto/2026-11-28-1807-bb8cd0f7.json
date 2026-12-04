@@ -6,5 +6,6 @@
   "body": "The zipline now starts gentle and gets faster the longer you hang on, up to more than twice the old speed. You also get a little pulley wheel over the cable and a spray of sparks that grows with your speed.",
   "tag": "update",
   "world": "Vibe Island",
-  "route": "/city"
+  "route": "/city",
+  "by": "Jack Mielke"
 }

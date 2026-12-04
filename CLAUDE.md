@@ -220,6 +220,16 @@ violet rim, in every host that passes `avatar`. This device only.
   photographs it (`STAR=1` arrives already starborn). On /city the character
   GLB takes most of a minute to appear under SwiftShader, so the skin does too.
 
+## Creators (`/creators`)
+
+Who built what, as a gallery: `src/creators/roster.ts` plus `src/pages/Creators.tsx`.
+Hand-written credits (Kai, Jack, the crew) live in the roster; Kai's films and
+paintings are read from the cinema (`by: KAI`) and the gallery (`by` starting
+with his name), so a new part or painting credits itself. Every Ask Vibey build
+writes `by` (the builder's name from `Requested-By`) into its What's New file,
+and any name that is not in the roster gets a generated profile. Builders only,
+never an email. `node scripts/creators-shot.mjs <dir>` photographs it.
+
 ## What's New
 
 `/whats-new` is the player-facing changelog, reachable from the ✨ New chip in
