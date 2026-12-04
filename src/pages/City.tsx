@@ -91,6 +91,8 @@ import {
   beachHeightAt,
   bedHeight,
   seaSurfaceAt,
+  calmAt,
+  calmRectsFromBoxes,
   waterDepthAt,
   OCEAN_DAY,
   OCEAN_NIGHT,
@@ -6477,6 +6479,16 @@ export default function City() {
       analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
     });
 
+    // Docks, piers and platforms in the sea: calm the swell round them so it
+    // stops rising through the decks. Every world's boxes are in by now; the
+    // ferry's moving deck is not placed yet and is skipped on purpose.
+    const calmCount = ocean.setCalm(boxes);
+    (window as unknown as Record<string, unknown>).__citySeaCalm = {
+      count: calmCount,
+      rects: () => calmRectsFromBoxes(boxes),
+      at: (x: number, z: number) => calmAt(x, z),
+    };
+
     // Bounciness of whichever surface won the most recent
     // supportHeightAt() call — 0 for ordinary ground. The landing code
     // reads it immediately after querying support.
@@ -9662,8 +9674,13 @@ export default function City() {
       // In an air pocket under the sea (the Bubble Dome, the Hall of Air) you
       // walk; at the Nautilus' helm you are not in the water at all.
       const inAirPocket = !!abyss.air(pos);
+      // Standing on a deck (a dock, a pier, a pontoon) is standing, whatever
+      // the water underneath is doing. Only a real box counts: the sea-level
+      // plate is 0 and never wins this.
+      const deckUnder = collision.supportAt(pos.x, pos.z, pos.y + 0.42).height;
+      const onDeck = deckUnder > 0.02 && pos.y > deckUnder - 0.5 && pos.y < deckUnder + 0.45;
       const wantSwim =
-        deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard() && !abyss.piloting() && !inAirPocket;
+        !onDeck && deepEnough && atSeaLevel && !undergroundNow && !metro.below(pos) && !riding && !swinging && drivingKartRef.current < 0 && !landmarks.holding() && !quests.aboard() && !abyss.piloting() && !inAirPocket;
       if (wantSwim && !swimming) {
         // Hitting the water is worth a noise and a splash proportional to how
         // hard you arrived; stepping in off the sand should barely ripple.
