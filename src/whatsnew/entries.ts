@@ -40,6 +40,28 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-rock-minds",
+    date: "2026-12-04",
+    emoji: "💭",
+    title: "The Rock is thinking",
+    body:
+      "Every guard and inmate on The Rock now has a thought bubble, and they react to you: walk up, run, jump on the roof or splat a guard and see what they make of it. Six of the bay's most notorious crooks are in the yard, Mad Mort included. Stir them up (E) and the yard boils over into a Pudding Riot that keeps the guards busy while you go after Lucky Lou's keys.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-04-snowy-grass",
+    date: "2026-12-04",
+    emoji: "🌱",
+    title: "Grass that stays put",
+    body:
+      "Lawns no longer vanish in a heavy snowfall and come back in a light one; the blades frost over instead. Grass also grows in smoothly as you arrive somewhere instead of popping in, and speech cards are easy to read on snow again.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-calm-docks",
     date: "2026-12-04",
     emoji: "⚓",

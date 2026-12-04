@@ -110,10 +110,26 @@ export interface RockBreakQuest {
   aboard(): boolean;
   /** What a player's round can hit on The Rock (for mayhem's extraTargets). */
   targets(): Array<{ x: number; y?: number; z: number; hit(kind: GunKind): void }>;
+  /** Who is where and doing what, for the thought bubbles (`rockMinds.ts`). */
+  minds(): RockSnapshot;
+  /** A riot in the yard: for this long the guards hurry there and look nowhere else. */
+  ruckus(seconds: number): void;
   log(): { title: string; status: string };
   dev(op?: string, arg?: number): unknown;
   dispose(): void;
 }
+
+export interface RockSnapshot {
+  phase: Phase;
+  alarm: number;
+  soak: number;
+  keys: number;
+  guards: Array<{ x: number; y: number; z: number; yaw: number; roof: boolean; state: "patrol" | "chase" | "down" | "riot" }>;
+  lou: { x: number; y: number; z: number; out: boolean };
+}
+
+/** Where a riot happens: the north yard, between the cellhouse and Lou's cage. */
+export const ROCK_YARD = { x: X - 4, z: Z - 14.5, top: TOP, minX: X - 19, maxX: X + 12, minZ: Z - 17.5, maxZ: Z - 12 };
 
 export function buildRockBreak(host: QuestHost): RockBreakQuest {
   const group = new THREE.Group();
@@ -187,6 +203,7 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
 
   // ---- Lou -----------------------------------------------------------------------
   const lou = buildConvict();
+  lou.group.userData.lawnSkip = true;
   group.add(lou.group);
   const louPos = new THREE.Vector3(CAGE.x, TOP, CAGE.z + 0.9);
   let louYaw = 0;
@@ -234,6 +251,7 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
   const starMat = K(new THREE.MeshBasicMaterial({ color: 0xffe14d, toneMapped: false }));
   const guards: Guard[] = routes.map((r) => {
     const w = buildGuard();
+    w.group.userData.lawnSkip = true;
     group.add(w.group);
     const [x, z] = r.route[r.start];
     const stars = new THREE.Group();
@@ -360,6 +378,8 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
   let grace = 0;
   let tNow = 0;
   let night = false;
+  /** Seconds of yard riot left; the guards are busy with it. */
+  let riot = 0;
 
   const onRock = (p: THREE.Vector3) => dist2(p.x, p.z, X, Z) < PLATEAU + 3 && p.y > TOP - 0.6 && p.y < TOP + 25;
   const keysHeld = () => have.filter(Boolean).length;
@@ -550,6 +570,7 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
       if (active && dist2(p.x, p.z, X, Z) > 70) quit("You left The Rock, and Lou is still in his cage.");
 
       grace = Math.max(0, grace - dt);
+      riot = Math.max(0, riot - dt);
       const here = onRock(p) && grace <= 0;
       // ---- Searchlights ----
       const lit = active || night;
@@ -601,14 +622,15 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
           const dx = p.x - g.x;
           const dz = p.z - g.z;
           const d = Math.hypot(dx, dz);
-          if (active && sameLevel) {
+          const busy = riot > 0 && !g.roof;
+          if (active && sameLevel && (!busy || d < 2.6)) {
             const ang = Math.abs(wrap(Math.atan2(dx, dz) - g.yaw));
             if ((d < SEE && ang < 0.95) || d < 2.6) {
               seen = true;
               g.chase = Math.max(g.chase, 7);
             }
           }
-          if (spotted && sameLevel && d < 26) g.chase = Math.max(g.chase, 7);
+          if (spotted && sameLevel && d < 26 && !busy) g.chase = Math.max(g.chase, 7);
           if (alarm >= 100 && sameLevel) g.chase = Math.max(g.chase, 4);
           if (g.chase > 0 && here && Math.abs(p.y - g.y) < 4) {
             g.chase -= dt;
@@ -627,6 +649,22 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
                 soakQuiet = 1.4;
               }
             }
+          } else if (busy) {
+            // Off to the yard to break up the pudding fight, each to his own corner of it.
+            g.chase = Math.max(0, g.chase - dt);
+            const k = guards.indexOf(g);
+            let tx = ROCK_YARD.x - 10 + k * 6;
+            let tz = ROCK_YARD.z + (k % 2 ? 2 : -1.5);
+            // South of the cellhouse: out to its nearer end, then up that side, never into its wall.
+            if (g.z > CELL.minZ - 0.8) {
+              const endX = g.x < (CELL.minX + CELL.maxX) / 2 ? CELL.minX - 2 : CELL.maxX + 2;
+              const pastEnd = g.x < CELL.minX - 1.2 || g.x > CELL.maxX + 1.2;
+              tx = endX;
+              tz = pastEnd ? CELL.minZ - 1.5 : Math.max(g.z, CELL.maxZ + 1.5);
+            }
+            const moved = step(g, tx, tz, 3.4, dt);
+            if (moved < 0.3) g.yaw += wrap(Math.atan2(ROCK_YARD.x - g.x, ROCK_YARD.z - g.z) - g.yaw) * Math.min(1, dt * 4);
+            g.w.walk(t, moved > 0.3 ? 3.4 : 0, moved <= 0.3 && Math.sin(t * 2 + k) > 0.3);
           } else {
             g.chase = Math.max(0, g.chase - dt);
             const [tx, tz] = g.route[g.leg];
@@ -869,6 +907,27 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
         });
       }
       return out;
+    },
+    minds() {
+      return {
+        phase,
+        alarm,
+        soak,
+        keys: keysHeld(),
+        guards: guards.map((g) => ({
+          x: g.x,
+          y: g.y,
+          z: g.z,
+          yaw: g.yaw,
+          roof: g.roof,
+          state: g.down > 0 ? ("down" as const) : g.chase > 0 ? ("chase" as const) : riot > 0 && !g.roof ? ("riot" as const) : ("patrol" as const),
+        })),
+        lou: { x: louPos.x, y: louPos.y, z: louPos.z, out: phase === "escape" || phase === "boat" },
+      };
+    },
+    ruckus(seconds) {
+      riot = seconds <= 0 ? 0 : Math.max(riot, seconds);
+      for (const g of guards) if (!g.roof) g.chase = 0;
     },
     log() {
       const status =

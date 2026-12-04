@@ -488,3 +488,109 @@ export function buildConvict(): Walker {
     dispose: () => disposeTree(root),
   };
 }
+
+export type InmateHat = "beanie" | "top" | "chef" | "crown" | "cowboy" | "none";
+
+export interface InmateSpec {
+  skin: string;
+  hair: string;
+  /** Jumpsuit colour. Default prison orange. */
+  suit?: string;
+  hat: InmateHat;
+  hatColor?: string;
+  number: string;
+  height?: number;
+  build?: number;
+  /** A bandit mask over the eyes. */
+  mask?: boolean;
+  /** A big moustache. */
+  stache?: boolean;
+}
+
+/**
+ * The Rock's most notorious: a jumpsuit, a number and one thing on their head
+ * that tells you who they are from across the yard. `walk(t, speed, aim)`
+ * where `aim` means arms up (cheering, or a riot).
+ */
+export function buildInmate(spec: InmateSpec): Walker {
+  const p = person({ skin: spec.skin, shirt: spec.suit ?? "#ff7a1a", legs: spec.suit ?? "#ff7a1a", hair: spec.hair, height: spec.height ?? 1.7, build: spec.build ?? 1 });
+  const { g, head, armL, armR, legL, legR, s, hairM } = p;
+  const hatM = mat(spec.hatColor ?? "#1b1b1b", { roughness: 0.6 });
+  const white = mat("#f4f4f4");
+  // Hair under whatever the hat is.
+  head.add(mesh(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), hairM, 0, 0.01, -0.01));
+  if (spec.hat === "beanie") {
+    for (let i = 0; i < 3; i++) head.add(mesh(new THREE.CylinderGeometry(0.158 - i * 0.012, 0.162 - i * 0.012, 0.045, 16), i % 2 ? white : hatM, 0, 0.07 + i * 0.045, -0.005));
+    head.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), white, 0, 0.21, 0));
+  } else if (spec.hat === "top") {
+    head.add(mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 18), hatM, 0, 0.1, 0));
+    head.add(mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.26, 18), hatM, 0, 0.24, 0));
+  } else if (spec.hat === "chef") {
+    head.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16), white, 0, 0.12, 0));
+    head.add(mesh(new THREE.SphereGeometry(0.17, 14, 10), white, 0, 0.26, 0));
+  } else if (spec.hat === "crown") {
+    head.add(mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.1, 10, 1, true), mat("#ffcf3a", { metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide }), 0, 0.15, 0));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      head.add(mesh(new THREE.ConeGeometry(0.03, 0.08, 4), mat("#ffcf3a", { metalness: 0.8, roughness: 0.3 }), Math.sin(a) * 0.14, 0.23, Math.cos(a) * 0.14));
+    }
+  } else if (spec.hat === "cowboy") {
+    head.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 18), hatM, 0, 0.09, 0));
+    head.add(mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.16, 16), hatM, 0, 0.18, 0));
+  }
+  if (spec.mask) {
+    const m = mesh(new THREE.CylinderGeometry(0.153, 0.153, 0.055, 18, 1, true, -1.2, 2.4), mat("#111", { side: THREE.DoubleSide }), 0, 0.02, 0);
+    head.add(m);
+  }
+  if (spec.stache) {
+    const st = mesh(new THREE.CapsuleGeometry(0.022, 0.1, 3, 6), hairM, 0, -0.05, 0.145);
+    st.rotation.z = Math.PI / 2;
+    head.add(st);
+  }
+  // Stripes on the suit's legs if it is the old-fashioned kind, and the number.
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 64;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#ffffff";
+  x.fillRect(0, 0, 128, 64);
+  x.fillStyle = "#111";
+  x.font = "bold 40px monospace";
+  x.textAlign = "center";
+  x.fillText(spec.number, 64, 46);
+  const tag = new THREE.CanvasTexture(c);
+  tag.colorSpace = THREE.SRGBColorSpace;
+  g.add(mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshStandardMaterial({ map: tag, roughness: 0.8 }), 0.08, 1.24 * s, 0.152));
+  const muzzle = new THREE.Object3D();
+  armR.add(muzzle);
+  const body = new THREE.Group();
+  body.add(g);
+  const root = new THREE.Group();
+  root.add(body);
+  return {
+    group: root,
+    body,
+    marker: null,
+    muzzle,
+    walk(t, speed, aim) {
+      const k = Math.min(1, speed / 2);
+      const ph = t * (4 + speed * 1.6);
+      legL.rotation.x = Math.sin(ph) * 0.7 * k;
+      legR.rotation.x = -Math.sin(ph) * 0.7 * k;
+      armL.rotation.z = 0;
+      armR.rotation.z = 0;
+      if (aim) {
+        // Arms up: cheering, or a pudding riot.
+        armL.rotation.x = 0;
+        armR.rotation.x = 0;
+        armL.rotation.z = -Math.PI * 0.85 + Math.sin(t * 9) * 0.25;
+        armR.rotation.z = Math.PI * 0.85 + Math.sin(t * 9 + 1) * 0.25;
+      } else {
+        armL.rotation.x = -Math.sin(ph) * 0.6 * k;
+        armR.rotation.x = Math.sin(ph) * 0.6 * k;
+      }
+      head.rotation.y = speed < 0.2 && !aim ? Math.sin(t * 0.6 + spec.number.length) * 0.45 : 0;
+    },
+    dispose: () => disposeTree(root),
+  };
+}

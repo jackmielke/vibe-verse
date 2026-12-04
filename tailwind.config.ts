@@ -13,6 +13,11 @@ export default {
       },
     },
     extend: {
+      // Every whole-number opacity, so `bg-zinc-950/88` or `border-white/12`
+      // works. Tailwind only ships steps of 5, and an off-step modifier
+      // generated nothing at all: the quest dialog's dark panel (`/88`) was
+      // simply missing, leaving white text on snow.
+      opacity: Object.fromEntries(Array.from({ length: 99 }, (_, i) => [String(i + 1), String((i + 1) / 100)])),
       fontFamily: {
         heading: ['Sora', 'sans-serif'],
         body: ['Manrope', 'sans-serif'],

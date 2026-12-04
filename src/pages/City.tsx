@@ -15460,7 +15460,7 @@ export default function City() {
             </div>
           )}
           {snowHud?.canThrow && !isTouch && !snowHud.sledding && (
-            <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
+            <div className="vc-snow-hint glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
               ❄️ Press <b>Z</b> to throw a snowball{snowHud.hits + snowHud.splats > 0 ? ` · ${snowHud.hits} hits, ${snowHud.splats} splats` : ""}
             </div>
           )}

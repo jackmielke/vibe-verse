@@ -584,3 +584,8 @@ body.vibe-photo-mode [data-photo-keep] {
 .wn-list > li:nth-child(n + 3) { animation-delay: 80ms; }
 @keyframes wn-up { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .wn-list > li { animation: none; } }
+
+/* A quest dialog owns the bottom of the screen; the snowball hint waits. */
+body.vibe-quest-dialog .vc-snow-hint {
+  display: none;
+}
