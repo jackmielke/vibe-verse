@@ -120,6 +120,17 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
   conflict over it, and an undo takes the entry out with the change.
+- **Make a thing** is the panel's other tab, and it is not a build: it asks
+  `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
+  turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
+  nothing. **Place it** hands it to the world's placer (`placement.ts`, Vibe
+  Island registers `src/wizard/placer.ts`): a ghost that goes the way you
+  look, tilt up to push it out, turn and size it, then `action: "place"`
+  writes one `wizard_edits` row for everybody. From any other page the design
+  waits in sessionStorage and you are sent to /city. A design comes back
+  HMAC-signed over its content (`design.ts`), so the browser can choose where,
+  which way and how big, but never what. `?wizard=local` answers from
+  `samples.ts`; `node scripts/make-a-thing-shot.mjs <dir>` drives the lot.
 
 ## Glitch Guard (Vibe City's frame budget)
 
@@ -242,6 +253,16 @@ violet rim, in every host that passes `avatar`. This device only.
   `node scripts/monolith-shot.mjs <dir> [beyond|thalassa|summit|magician|island]`
   photographs it (`STAR=1` arrives already starborn). On /city the character
   GLB takes most of a minute to appear under SwiftShader, so the skin does too.
+
+## Creators (`/creators`)
+
+Who built what, as a gallery: `src/creators/roster.ts` plus `src/pages/Creators.tsx`.
+Hand-written credits (Kai, Jack, the crew) live in the roster; Kai's films and
+paintings are read from the cinema (`by: KAI`) and the gallery (`by` starting
+with his name), so a new part or painting credits itself. Every Ask Vibey build
+writes `by` (the builder's name from `Requested-By`) into its What's New file,
+and any name that is not in the roster gets a generated profile. Builders only,
+never an email. `node scripts/creators-shot.mjs <dir>` photographs it.
 
 ## What's New
 

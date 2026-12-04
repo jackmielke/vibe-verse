@@ -10,6 +10,7 @@ import ExplorerStamp from "./components/ExplorerStamp.tsx";
 import PlayTracker from "./components/PlayTracker.tsx";
 import RatePrompt from "./components/RatePrompt.tsx";
 import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
+import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
 import DailyHost from "./whatsnew/DailyHost";
@@ -49,6 +50,7 @@ const Index = lazy(() => import("./pages/Index.tsx"));
 const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
 const Connect = lazy(() => import("./pages/Connect.tsx"));
+const Creators = lazy(() => import("./pages/Creators.tsx"));
 const VibeChats = lazy(() => import("./pages/VibeChats.tsx"));
 const Magician = lazy(() => import("./pages/Magician.tsx"));
 const Oni = lazy(() => import("./pages/Oni.tsx"));
@@ -272,6 +274,7 @@ const App = () => (
               coding agent ships it. Renders nothing for anybody else, and
               nothing outside the worlds it covers. See src/build-mode. */}
           <BuildModeLauncher />
+          <PlacementHud />
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />
@@ -365,6 +368,9 @@ const App = () => (
           <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route path="/connect" element={<Connect />} />
+          <Route path="/creators" element={<Creators />} />
+          <Route path="/creators/:id" element={<Creators />} />
+          <Route path="/builders" element={<Navigate to="/creators" replace />} />
           <Route path="/whatsnew" element={<Navigate to="/whats-new" replace />} />
           <Route path="/changelog" element={<Navigate to="/whats-new" replace />} />
           <Route path="/scoreboard" element={<Scores />} />

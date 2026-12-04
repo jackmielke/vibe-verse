@@ -311,11 +311,13 @@ jobs:
               *) WORLD="" ;;
             esac
             mkdir -p src/whatsnew/auto
+            # `by` credits the builder on /creators (their builder name, never an email).
             jq -n --arg id "$ENTRY_ID" --arg date "$DAY" --arg title "$SUBJECT" --arg body "$BODY" \
-              --arg world "$WORLD" --arg route "${BUILD_ROUTE%% (*}" \
+              --arg world "$WORLD" --arg route "${BUILD_ROUTE%% (*}" --arg by "${BUILD_BY:-}" \
               '{id: $id, date: $date, emoji: "🛠️", title: $title, body: $body, tag: "update"}
                + (if $world != "" then {world: $world} else {} end)
-               + (if $route != "" then {route: $route} else {} end)' \
+               + (if $route != "" then {route: $route} else {} end)
+               + (if $by != "" then {by: $by} else {} end)' \
               > "src/whatsnew/auto/$ENTRY_ID.json"
             git add "src/whatsnew/auto/$ENTRY_ID.json"
           fi

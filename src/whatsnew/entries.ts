@@ -34,6 +34,8 @@ export interface WhatsNewEntry {
   world?: string;
   /** Filed by build mode rather than written by hand. */
   auto?: boolean;
+  /** Build mode only: the builder who asked for it. Shown on /creators. */
+  by?: string;
 }
 
 export const ENTRIES: WhatsNewEntry[] = [
@@ -46,6 +48,25 @@ export const ENTRIES: WhatsNewEntry[] = [
     tag: "new",
     route: "/city?spawn=bus",
     world: "Vibe City",
+  },
+  {
+    id: "2026-12-04-make-a-thing",
+    date: "2026-12-04",
+    emoji: "🏗️",
+    title: "Ask Vibey: make a thing, see it, place it yourself",
+    body: "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "creators-page",
+    date: "2026-12-04",
+    emoji: "🎨",
+    title: "Meet the creators",
+    body: "A new Creators page shows who built the Vibe Verse and everything each of them made. Start with Kai Mielke: the police station, the samurai bodyguards, all of the Six-Flag War and the Penguin Legion paintings. Builds made with Ask Vibey now carry their builder's name too.",
+    tag: "new",
+    route: "/creators",
   },
   {
     id: "science-center-einstein-feynman",

@@ -6,5 +6,6 @@
   "body": "The Vibe Cinema in Vibe City now also shows Vibe Verse: The Trailer, Full Throttle and Tales from the Verse. Each one is a highlight reel of real footage from the worlds, with a title card before every scene. They play after The Four-Flag War and The Six-Flag War, then the whole programme loops.",
   "tag": "update",
   "world": "Vibe City",
-  "route": "/city"
+  "route": "/city",
+  "by": "Jack Mielke"
 }
