@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T01:51:47.556Z",
+ "generated": "2026-12-04T02:45:48.787Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4352,6 +4352,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🎨",
+   "title": "Meet the creators",
+   "body": "A new Creators page shows who built the Vibe Verse and everything each of them made. Start with Kai Mielke: the police station, the samurai bodyguards, all of the Six-Flag War and the Penguin Legion paintings. Builds made with Ask Vibey now carry their builder's name too.",
+   "route": "/creators",
+   "world": null
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🔭",
    "title": "Meet Einstein and Feynman at the Vibe Science Center",
    "body": "The Science Center in Vibe City has a new glowing dome, a star map floor, and lifelike Albert Einstein and Richard Feynman you can talk to out loud or by typing. Drop marbles into the gravity well, race two light clocks, play Feynman's bongos, and meet Newton, Curie, Hawking and Faraday along the way.",
@@ -4820,14 +4828,6 @@
    "title": "Quiet seats at the Vibe Cinema",
    "body": "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
    "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🕹️",
-   "title": "The Game Wall: every game in the arcade",
-   "body": "The Vibe Arcade in Vibe City now has a Game Wall on its south side, a big neon board of every game in the Vibe Verse. Walk up to it, pick any of them (Vibe Kart, Splash Royale, Zombie Tag, Cannon Chase, Vibe Golf and the rest) and it plays right there in an arcade cabinet. Mort Maze, Haymaker Boxing, COIL, 2048 and the tables are still on the floor.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
