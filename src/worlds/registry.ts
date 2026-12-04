@@ -47,6 +47,7 @@ const ORDER: string[] = [
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "vibequest",           // new: the 2D platformer and boss rush from Jack's own VibeQuest
   "volley",              // new: neon paddle duel, two people on one phone
+  "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
   "vibe-cup",            // new: five-a-side arcade soccer, solo, couch or online
@@ -556,6 +557,24 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: false, // the passport panel is full (60 rows)
     chromeless: true,
     backdrop: "#07031a",
+  },
+  {
+    key: "apartment",
+    route: "/apartment",
+    aliases: ["/apartments", "/loft", "/lofts", "/my-place", "/apt"],
+    name: "Vibe Lofts",
+    emoji: "🏠",
+    kind: "hangout",
+    blurb:
+      "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
+    status: "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
+    accent: "#ffcf6e",
+    featured: true,
+    source: "src/apartment",
+    nav: true,
+    passport: false,
+    chromeless: true,
+    backdrop: "#1b1420",
   },
   {
     key: "pool",

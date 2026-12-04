@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T01:51:47.556Z",
+ "generated": "2026-12-04T03:13:17.178Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -151,6 +151,24 @@
    "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
    "source": "src/volley",
    "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "apartment",
+   "route": "/apartment",
+   "aliases": [
+    "/apartments",
+    "/loft",
+    "/lofts",
+    "/my-place",
+    "/apt"
+   ],
+   "name": "Vibe Lofts",
+   "emoji": "🏠",
+   "kind": "hangout",
+   "blurb": "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
+   "status": "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
+   "source": "src/apartment",
+   "url": "https://myvibeverse.com/apartment"
   },
   {
    "key": "pool",
@@ -4352,6 +4370,38 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "📻",
+   "title": "VIBE FM 88.8 is on the air",
+   "body": "DJ Vibey has a radio station on a little rock off Vibe City's south-west beach. Follow the boardwalk under the neon arch, find the blinking red mast, and step into the studio: Vibey reads today's news from around the Verse between songs, including four brand new Vibe FM Originals. Hop in any car and the radio comes with you.",
+   "route": "/city?spawn=radio",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🏠",
+   "title": "Your own apartment in Vibe Lofts",
+   "body": "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
+   "route": "/apartment",
+   "world": "Vibe Lofts"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🏗️",
+   "title": "Ask Vibey: make a thing, see it, place it yourself",
+   "body": "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🎨",
+   "title": "Meet the creators",
+   "body": "A new Creators page shows who built the Vibe Verse and everything each of them made. Start with Kai Mielke: the police station, the samurai bodyguards, all of the Six-Flag War and the Penguin Legion paintings. Builds made with Ask Vibey now carry their builder's name too.",
+   "route": "/creators",
+   "world": null
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🔭",
    "title": "Meet Einstein and Feynman at the Vibe Science Center",
    "body": "The Science Center in Vibe City has a new glowing dome, a star map floor, and lifelike Albert Einstein and Richard Feynman you can talk to out loud or by typing. Drop marbles into the gravity well, race two light clocks, play Feynman's bongos, and meet Newton, Curie, Hawking and Faraday along the way.",
@@ -4796,38 +4846,6 @@
    "title": "The Vibe Gallery opens across from the cinema",
    "body": "Walk into a new art gallery in Vibe City, right across the street from Vibe Cinema, hung with art made with AI, starting with Kai Mielke's Penguin Legion. Stand in front of any piece and press E or tap to look closer.",
    "route": "/city?spawn=gallery",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "💬",
-   "title": "Chats with Vibey, in threads",
-   "body": "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
-   "route": "/chats",
-   "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎞️",
-   "title": "Pick your own film at the Vibe Cinema",
-   "body": "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🍿",
-   "title": "Quiet seats at the Vibe Cinema",
-   "body": "Take a seat and the picture is all yours: the music fades out, your weapons and pineapple bombs and every menu tuck away, and the only button left is Stand up. Stand and everything comes right back.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🕹️",
-   "title": "The Game Wall: every game in the arcade",
-   "body": "The Vibe Arcade in Vibe City now has a Game Wall on its south side, a big neon board of every game in the Vibe Verse. Walk up to it, pick any of them (Vibe Kart, Splash Royale, Zombie Tag, Cannon Chase, Vibe Golf and the rest) and it plays right there in an arcade cabinet. Mort Maze, Haymaker Boxing, COIL, 2048 and the tables are still on the floor.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

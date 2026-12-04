@@ -43,6 +43,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
   "airship": [
     { sha: "10b01051", iso: "2026-09-03T06:49:42+00:00", subject: "Four worlds from one week: the Dipsea, Pathfinder, Developer Trail, Duck On My Head" },
   ],
+  "apartment": [
+    { sha: "bff788cc", iso: "2026-12-04T03:08:05+00:00", subject: "Vibe Lofts: your own apartment over Vibe City, decorate it and invite friends by link" },
+  ],
   "arcade": [
     { sha: "56590fb9", iso: "2026-08-10T02:02:03+00:00", subject: "The shop window shows the characters instead of naming them" },
     { sha: "88a12640", iso: "2026-08-09T07:49:03+00:00", subject: "The portal: other people's games, paying real Vibey Coins" },

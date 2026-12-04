@@ -34,6 +34,8 @@ export interface WhatsNewEntry {
   world?: string;
   /** Filed by build mode rather than written by hand. */
   auto?: boolean;
+  /** Build mode only: the builder who asked for it. Shown on /creators. */
+  by?: string;
 }
 
 export const ENTRIES: WhatsNewEntry[] = [
@@ -46,6 +48,45 @@ export const ENTRIES: WhatsNewEntry[] = [
     tag: "new",
     route: "/city?spawn=zoo",
     world: "Vibe City",
+  },
+  {
+    id: "vibe-fm-radio-station",
+    date: "2026-12-04",
+    emoji: "📻",
+    title: "VIBE FM 88.8 is on the air",
+    body: "DJ Vibey has a radio station on a little rock off Vibe City's south-west beach. Follow the boardwalk under the neon arch, find the blinking red mast, and step into the studio: Vibey reads today's news from around the Verse between songs, including four brand new Vibe FM Originals. Hop in any car and the radio comes with you.",
+    tag: "new",
+    route: "/city?spawn=radio",
+    world: "Vibe City",
+  },
+  {
+    id: "vibe-lofts",
+    date: "2026-12-04",
+    emoji: "🏠",
+    title: "Your own apartment in Vibe Lofts",
+    body: "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
+    tag: "new",
+    route: "/apartment",
+    world: "Vibe Lofts",
+  },
+  {
+    id: "2026-12-04-make-a-thing",
+    date: "2026-12-04",
+    emoji: "🏗️",
+    title: "Ask Vibey: make a thing, see it, place it yourself",
+    body: "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "creators-page",
+    date: "2026-12-04",
+    emoji: "🎨",
+    title: "Meet the creators",
+    body: "A new Creators page shows who built the Vibe Verse and everything each of them made. Start with Kai Mielke: the police station, the samurai bodyguards, all of the Six-Flag War and the Penguin Legion paintings. Builds made with Ask Vibey now carry their builder's name too.",
+    tag: "new",
+    route: "/creators",
   },
   {
     id: "science-center-einstein-feynman",

@@ -1,7 +1,11 @@
 {
-  "_howto": "Drop .mp3 files into public/audio/ and add them here — the VIBE FM deck picks this list up on load.",
+  "_howto": "Drop .mp3 files into public/audio/ and add them here. The VIBE FM deck picks this list up on load. original: true marks a Vibe FM Original.",
   "tracks": [
+    { "file": "vibefm-neon-causeway.mp3", "title": "Neon Causeway", "artist": "Vibe FM Originals", "original": true },
     { "file": "fleetwood-mac-dreams.mp3", "title": "Dreams", "artist": "Fleetwood Mac" },
-    { "file": "declan-mckenna-brazil.mp3", "title": "Brazil", "artist": "Declan McKenna" }
+    { "file": "vibefm-plaza-funk.mp3", "title": "Plaza Funk", "artist": "Vibe FM Originals", "original": true },
+    { "file": "declan-mckenna-brazil.mp3", "title": "Brazil", "artist": "Declan McKenna" },
+    { "file": "vibefm-late-shift.mp3", "title": "Late Shift", "artist": "Vibe FM Originals", "original": true },
+    { "file": "vibefm-bleep-parade.mp3", "title": "Bleep Bloop Parade", "artist": "Vibe FM Originals", "original": true }
   ]
 }

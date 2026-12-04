@@ -20,8 +20,13 @@
 import * as THREE from "three";
 
 import { supabase } from "@/integrations/supabase/client";
-import { fold, type EditRow, type Here, type Op, type WorldState } from "../../supabase/functions/vibe-wizard/spec.ts";
+import { fold, type EditRow, type Here, type Op, type Thing, type WorldState } from "../../supabase/functions/vibe-wizard/spec.ts";
+import { placedThing } from "../../supabase/functions/vibe-wizard/design.ts";
 import { createWizardLayer, type WizardLayer } from "./render";
+import { countActivity } from "@/lib/activity";
+import { deviceId } from "./device";
+
+export { deviceId };
 
 export interface WizardWorld {
   id: string;
@@ -60,6 +65,8 @@ export interface WizardController {
   wish(text: string): Promise<void>;
   undo(editId: number): Promise<void>;
   remix(name?: string): Promise<void>;
+  /** Put a signed design from Ask Vibey down here, for everybody on this world. */
+  place(design: Thing, token: string, at: [number, number, number], yaw: number, scale: number): Promise<{ ok: boolean; error?: string }>;
   switchWorld(id: string): Promise<void>;
   shareUrl(): string;
   /** Fired when a wish lands (yours or anybody's), with where. */
@@ -69,7 +76,6 @@ export interface WizardController {
   dispose(): void;
 }
 
-const DEVICE_KEY = "wizard.device";
 const MINE_KEY = "wizard.myWorlds";
 const MY_EDITS_KEY = "wizard.myEdits";
 
@@ -87,19 +93,6 @@ function writeJson(key: string, v: unknown) {
   } catch {
     /* private mode */
   }
-}
-export function deviceId(): string {
-  let id = "";
-  try {
-    id = localStorage.getItem(DEVICE_KEY) ?? "";
-    if (!id) {
-      id = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "");
-      localStorage.setItem(DEVICE_KEY, id);
-    }
-  } catch {
-    id = "ephemeral" + Math.random().toString(36).slice(2);
-  }
-  return id;
 }
 
 interface FullRow extends EditRow {
@@ -172,6 +165,8 @@ export function createWizard(opts: {
       if (fresh && !row.undone) {
         const at = centreOf((Array.isArray(row.ops) ? row.ops : []) as Op[]);
         if (at) grantListeners.forEach((l) => l(at, myEdits.has(row.id)));
+        // One of mine: the anonymous daily tally VIBE FM reads out.
+        if (myEdits.has(row.id)) countActivity("city", "wish");
       }
     }
     refold();
@@ -334,6 +329,24 @@ export function createWizard(opts: {
       writeJson(MINE_KEY, myWorlds);
       await api.switchWorld(w.id);
       say("wizard", `Behold, ${w.name}! Everything here is yours to change, and nobody else's world will notice.`);
+    },
+    async place(design, token, at, yaw, scale) {
+      if (!world.mine) return { ok: false, error: "This world belongs to somebody else. Remix it first, then build in your copy." };
+      if (offline) {
+        const thing = placedThing(design, { at, yaw, scale, prefix: "p" + (localSeq % 1000), by: opts.getName() });
+        const row: FullRow = { id: localSeq++, world_id: world.id, author: opts.getName(), prompt: `placed ${thing.name}`, reply: null, ops: [{ op: "add", thing }], tier: "place", undone: false };
+        remember(row.id);
+        ingest(row, true);
+        return { ok: true };
+      }
+      const res = await invoke({ action: "place", world: world.id, thing: design, token, at, yaw, scale });
+      if (!res.ok) return { ok: false, error: String(res.error ?? "It would not stay put. Try again?") };
+      const edit = res.edit as FullRow | undefined;
+      if (edit?.id) {
+        remember(edit.id);
+        ingest(edit, true);
+      }
+      return { ok: true };
     },
     async switchWorld(id) {
       log.push({ who: "system", text: id === "commons" ? "You are on the shared island. Everybody sees what you wish." : "" });

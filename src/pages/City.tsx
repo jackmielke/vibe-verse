@@ -134,6 +134,7 @@ import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
+import { buildRadioStation } from "@/city/radio";
 import { buildMetro, type MetroUi } from "@/city/metro";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { buildZoo, type Zoo } from "@/city/zoo";
@@ -263,6 +264,8 @@ import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/saf
 import { useWorldStamp } from "@/hooks/use-world-stamp";
 import { createWizard, type WizardController } from "@/wizard/controller";
 import { createWizardNpc } from "@/wizard/npc";
+import { createPlacer } from "@/wizard/placer";
+import { registerPlacer } from "@/build-mode/placement";
 import WizardHud from "@/wizard/WizardHud";
 import { createCitySky, isDayLook, lookFor, parseLook, SKY_LOOKS, type SkyLook } from "@/city/sky";
 import { buildNeon } from "@/city/neon";
@@ -485,6 +488,7 @@ const DIRECT_SPAWNS = new Set([
   "cinema2",
   "opera",
   "ashram",
+  "radio",
   "metro",
   "hollow",
   "placida",
@@ -655,6 +659,7 @@ export default function City() {
   const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const ashramSpawnRef = useRef<(() => void) | null>(null);
+  const radioSpawnRef = useRef<(() => void) | null>(null);
   const metroSpawnRef = useRef<((where: "metro" | "hollow") => void) | null>(null);
   const placidaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
@@ -1603,6 +1608,11 @@ export default function City() {
     if (c) mountAvatarHoloRef.current?.(c.name);
   }, [nearAvatarPortal, avatarPreviewIdx]);
 
+  // In a car, VIBE FM is the car radio: the deck turns into a strip on top.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("vibefm:car", { detail: { on: drivingKart >= 0 } }));
+  }, [drivingKart]);
+  useEffect(() => () => void window.dispatchEvent(new CustomEvent("vibefm:car", { detail: { on: false } })), []);
   // Walking away from a boombox folds the VIBE FM deck.
   useEffect(() => {
     if (!nearRadio) window.dispatchEvent(new Event("vibefm:close"));
@@ -2290,6 +2300,21 @@ export default function City() {
     let wizardWasOpen = false;
     let wizardWasNear = false;
     setWizardApi(wizard);
+    // Ask Vibey's "Make a thing": a design you steer with the camera and put
+    // down yourself, landing as a Wizard edit for everybody (src/wizard/placer.ts).
+    // Offered to Ask Vibey only once the player is actually in the world.
+    const placer = createPlacer({
+      scene,
+      camera,
+      player: () => player.position,
+      groundAt: (x, z, y) => Math.max(beachHeightAt(x, z) ?? 0, supportHeightAt(x, z, y + 0.5)),
+      place: (thing, token, at, yaw, scale) => wizard.place(thing, token, at, yaw, scale),
+      onPlaced: () => {
+        soundsRef.current?.chime(5);
+        window.setTimeout(() => soundsRef.current?.chime(8), 180);
+      },
+    });
+    let unregisterPlacer: (() => void) | null = null;
     landmarks.onEvent((ev) => {
       const snd = soundsRef.current;
       if (ev.type === "depart") snd?.chime(1);
@@ -2435,6 +2460,11 @@ export default function City() {
     scene.add(ashram.group);
     district.boxes.push(...ashram.boxes);
     ashram.setMuted(mutedRef.current);
+    // VIBE FM 88.8: the radio station on a rock off the south-west beach, a
+    // boardwalk from the corner of the sand, DJ Vibey at the desk (src/city/radio).
+    const radioStation = buildRadioStation({ lowDetail: smallScreen });
+    scene.add(radioStation.group);
+    district.boxes.push(...radioStation.boxes);
     // The Vibe Metro, 160 m under the city: two lines, three stations and The
     // Hollow under The Rock. It pushes its boxes straight into the live list,
     // so the secret wall can take its own box back out when it opens.
@@ -2472,7 +2502,7 @@ export default function City() {
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
-    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches];
+    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches, ...radioStation.benches];
     // The Vibe Science Center: Einstein and Feynman, exhibits, a dome (7,6).
     const physics = buildPhysicsCenter({ muted: () => mutedRef.current });
     scene.add(physics.group);
@@ -2777,6 +2807,7 @@ export default function City() {
     const radioAnchors = [
       new THREE.Vector3(ISLAND_X + SITE.radio.x, ISLAND_TOP + 1, ISLAND_Z + SITE.radio.z),
       new THREE.Vector3(-12, 1, 12),
+      radioStation.desk.clone(),
     ];
 
     // THE PALACE — the ninja reality show in the courtyard of Ninja's
@@ -3643,6 +3674,7 @@ export default function City() {
         reg("barnacle-bottom", "Barnacle Bottom (cartoon town under the sea)", "The Deep Blue", new THREE.Vector3(town.x, -8, town.z - 40), ["barnacle bottom", "bikini bottom", "undersea town", "town under the sea", "clam shack", "kelp burger", "krabby patty", "pineapple", "mango house", "jellyfish", "jelly meadow"]);
         reg("bubble-dome", "The Bubble Dome (air inside, walk around)", "The Deep Blue", new THREE.Vector3(town.x, town.y, town.z), ["bubble dome", "air dome", "dome", "sandy's dome", "tree dome", "treedome", "glass dome"]);
       }
+      reg("vibe-radio", "VIBE FM radio station", "Vibe City", radioStation.entrance.clone(), ["vibe fm", "vibe radio", "radio", "radio station", "radio tower", "studio", "dj", "dj vibey", "88.8", "music", "station", "broadcast", "on air", "the news"]);
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
@@ -5811,6 +5843,14 @@ export default function City() {
         sound: () => ashram.sound(),
         boxes: () => ashram.boxes.length,
       };
+      (window as unknown as Record<string, unknown>).__cityRadio = {
+        spawn: () => radioSpawnRef.current?.(),
+        entrance: () => radioStation.entrance.toArray(),
+        desk: () => radioStation.desk.toArray(),
+        debug: () => radioStation.debug(),
+        showToday: (t: Parameters<typeof radioStation.showToday>[0]) => radioStation.showToday(t),
+        boxes: () => radioStation.boxes.length,
+      };
       (window as unknown as Record<string, unknown>).__cityOpera = {
         ui: () => opera.ui(),
         sit: () => opera.toggleSeat(player.position),
@@ -7519,8 +7559,7 @@ export default function City() {
       setNearRps(player.position.distanceTo(island.rpsTable) < 4);
       setNearTv(player.position.distanceTo(island.tv) < 5.5);
       setNearRadio(
-        player.position.distanceTo(radioAnchors[0]) < 4.5 ||
-          player.position.distanceTo(radioAnchors[1]) < 4.5,
+        radioAnchors.some((a) => player.position.distanceTo(a) < 4.5),
       );
       setNearRoster(player.position.distanceTo(rosterBoard.position) < 7);
       // Either ninja portal is "near" if within ~4m.
@@ -7708,6 +7747,13 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+    };
+    // /city?spawn=radio: on the deck at VIBE FM, facing the studio door.
+    radioSpawnRef.current = () => {
+      player.position.copy(radioStation.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = radioStation.spawnYaw;
     };
     // /city?spawn=ashram: just inside the gate, looking down the lotus pool.
     ashramSpawnRef.current = () => {
@@ -9616,6 +9662,10 @@ export default function City() {
         }
       }
       wizard.update(dt, now, camera.position);
+      if (!unregisterPlacer && enteredRef.current) {
+        unregisterPlacer = registerPlacer({ where: "Vibe Island", begin: (d) => placer.begin(d) });
+      }
+      placer.update(dt, now);
       updateSpawns(spawnsGroup, dt, now);
       moonWorld.update(dt, now);
       moon2World.update(dt, now);
@@ -9733,6 +9783,7 @@ export default function City() {
           muted: mutedRef.current || cinemaSeatedRef.current,
           night: !isDayLook(citySky.get()),
         });
+        radioStation.update(dt, player.position);
         ashram.update(dt, player.position, {
           muted: mutedRef.current || cinemaSeatedRef.current,
           night: !isDayLook(citySky.get()),
@@ -11229,7 +11280,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -11756,6 +11807,8 @@ export default function City() {
       questsRef.current = null;
       window.removeEventListener("keyup", onQuestKeyUp);
       delete (window as unknown as Record<string, unknown>).__cityQuests;
+      unregisterPlacer?.();
+      placer.dispose();
       wizard.dispose();
       wizardNpc.dispose();
       setWizardApi(null);
@@ -11800,6 +11853,8 @@ export default function City() {
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
+      radioSpawnRef.current = null;
+      radioStation.dispose();
       abyss.dispose();
       abyssRef.current = null;
       abyssUiRef.current = null;
@@ -12035,6 +12090,7 @@ export default function City() {
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
+      else if (spawn === "radio") radioSpawnRef.current?.();
       else if (spawn === "atlantis" || spawn === "sub" || spawn === "dome" || spawn === "hall") abyssSpawnRef.current?.(spawn);
       else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
