@@ -1247,6 +1247,9 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
     const plinth = new THREE.Mesh(keep(new THREE.BoxGeometry(4.6, 3, 5.6)), darkSteelM);
     plinth.position.y = -1.5;
     kg.add(plinth);
+    // The canopy is solid, so you can land on it (Jack, Dec 4: you used to fall
+    // straight through the roof and into the stairs).
+    boxes.push({ minX: k.x - 2.3, maxX: k.x + 2.3, minZ: k.z - 2.8, maxZ: k.z + 2.8, base: k.y + 3.05, height: k.y + 3.35 });
     boxes.push({ minX: k.x - 2.3, maxX: k.x + 2.3, minZ: k.z + 2.5, maxZ: k.z + 2.8, base: k.y, height: k.y + 3.3 });
     boxes.push({ minX: k.x - 2.3, maxX: k.x - 2.0, minZ: k.z - 2.8, maxZ: k.z + 2.8, base: k.y, height: k.y + 3.3 });
     boxes.push({ minX: k.x + 2.0, maxX: k.x + 2.3, minZ: k.z - 2.8, maxZ: k.z + 2.8, base: k.y, height: k.y + 3.3 });
@@ -1326,6 +1329,15 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
   };
   const below = (p: THREE.Vector3) => p.y < -100 && p.y > Y0 - 30 && p.x > -330 && p.x < 45 && p.z > -8 && p.z < 100;
   const near = (p: THREE.Vector3, x: number, y: number, z: number, r: number, hy = 3) => Math.hypot(p.x - x, p.z - z) < r && p.y > y - 1 && p.y < y + hy;
+  /**
+   * Standing at the top of a kiosk's stairs: on your feet inside the glass, or
+   * in its open doorway, never on the canopy or flying past. It used to be a
+   * 3.4 m circle at any height up to 3 m, so E pressed for something else
+   * nearby (or a jetpack pass over the roof) dropped you into the station
+   * without meaning to (Jack, Dec 4).
+   */
+  const atStairs = (p: THREE.Vector3, k: { x: number; y: number; z: number }, hy: number) =>
+    Math.abs(p.x - k.x) < 2.0 && p.z > k.z - 3.4 && p.z < k.z + 2.5 && p.y > k.y - 1 && p.y < k.y + hy;
 
   const PLACES = {
     plazaBelow: { pos: V(0, Y0 + 0.2, 11), yaw: 0 },
@@ -1341,8 +1353,8 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
   const actionAt = (p: THREE.Vector3): Act | null => {
     if (riding) return null;
     if (watching) return { kind: "watch", emoji: "📺", label: watching.index < CAMS.length - 1 ? "Next camera" : "Stand up" };
-    if (near(p, KIOSK_PLAZA.x, KIOSK_PLAZA.y, KIOSK_PLAZA.z, 3.4)) return { kind: "down-plaza", emoji: "🚇", label: "Go down to the Vibe Metro" };
-    if (near(p, KIOSK_PIER.x, KIOSK_PIER.y, KIOSK_PIER.z, 3.6, 5)) return { kind: "down-pier", emoji: "🚇", label: "Go down to the Vibe Metro" };
+    if (atStairs(p, KIOSK_PLAZA, 2)) return { kind: "down-plaza", emoji: "🚇", label: "Take the stairs down to the Vibe Metro" };
+    if (atStairs(p, KIOSK_PIER, 3)) return { kind: "down-pier", emoji: "🚇", label: "Take the stairs down to the Vibe Metro" };
     if (near(p, HATCH.x, HATCH.y, HATCH.z, 2.4)) return { kind: "down-hatch", emoji: "🕳️", label: hollowOpen ? "Climb down to The Hollow" : "Open the rusty hatch" };
     const st = station(p);
     if (!st) return null;

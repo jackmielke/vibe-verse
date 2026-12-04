@@ -62,12 +62,33 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-04-city-doors-ask-first",
+    date: "2026-12-04",
+    emoji: "🚇",
+    title: "No more surprise trips underground",
+    body: "The glowing disc by the plaza now asks before it takes you down to THE BASEMENT, and the Vibe Metro stairs only start from inside the glass kiosk. You can land on the kiosk's roof too.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-calm-docks",
     date: "2026-12-04",
     emoji: "⚓",
     title: "Dry docks",
     body:
       "Waves in Vibe City used to roll straight up through the Sub Pen, the piers and every other dock, and standing on one could drop you into a swim on dry planks. The water round anything built in the sea is now calm harbour water, and standing on a deck always means standing.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-04-city-sky-smooth",
+    date: "2026-12-04",
+    emoji: "🦅",
+    title: "Smoother views from up high",
+    body:
+      "Flying high over Vibe City used to make slower laptops stall, because the whole city was being drawn at once. From up there the city now skips specks too small to see and redraws its shadows less often, about a third less work a frame, with no difference you can spot.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",
