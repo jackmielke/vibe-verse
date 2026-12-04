@@ -234,6 +234,29 @@ DJing, a groove synthesised on the city's 120 BPM beat.
   transport, one calls, one hops on. `__cityBus.freeze()` pins the clock for a
   photo, since the bus drives a body length between SwiftShader frames.
 
+## The Vibe Circus
+
+A big top on its own island east of /city (centre 285, 100, radius 50, down a
+pier along the z = 100 street from x = 176): `src/city/circus/` plus
+`CircusHud.tsx` beside it. Sir Pounce the lion and Peanut the elephant do
+tricks, take riders and jump hoops; the ringmaster's podium calls tricks
+(keys 1 to 5); Balloon Blades is a first-person knife throw at balloons.
+
+- `layout.ts` is pure and holds every number (ring, seats, hoops, booth,
+  balloons, the knife's arc, the daily coin cap of 150); it is what
+  `src/test/cityCircus.test.ts` checks. The bleachers are an analytic floor
+  (`heightAt`), not boxes.
+- No real lights: bulbs are Points, the fire and the spot beams are additive.
+  Static geometry is merged one mesh per material.
+- A tap in the knife game throws at the tapped point and leads a moving
+  balloon (it aims where the balloon will be); Space throws at the crosshair.
+  The HUD is portalled to `document.body` and `body.vibe-circus-knife` hides
+  the rest of the page's chrome while it runs.
+- `?spawn=circus` lands on the midway. `window.__cityCircus.{trick, settle,
+  mount, rideSim, throwRay, balloons, ovation}`; `node scripts/city-circus.mjs
+  <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
+  on `dt`, so use `settle` rather than waiting under SwiftShader.
+
 ## The Snow War
 
 /city's live event and the Vibe Life Season 2 opener: `src/city/snowwar/`

@@ -721,6 +721,26 @@ const REST_LIST: DanceDef[] = [
       setArm(p.armR, -1, 0.45, 0.22, 0.75);
     },
   },
+  {
+    // Astride an animal at the Vibe Circus (src/city/circus): knees out
+    // round its back, hands forward on the reins, a little bounce.
+    id: "rest-ride",
+    label: "Ride",
+    emoji: "🦁",
+    blurb: "Up on a circus star.",
+    beat: YOGA_BEAT,
+    lag: YOGA_LAG,
+    pose(b, p) {
+      const br = breathOfBeat(b);
+      p.rootY = -0.5;
+      p.torso.x = 0.16 + 0.02 * br;
+      p.head.x = -0.1;
+      setLeg(p.legL, 1, 0.95, 0.55, 1.25, 0.6);
+      setLeg(p.legR, -1, 0.95, 0.55, 1.25, 0.6);
+      setArm(p.armL, 1, 0.85, 0.2, 0.9);
+      setArm(p.armR, -1, 0.85, 0.2, 0.9);
+    },
+  },
 ];
 
 /** The resting poses (just sitting, for now). Not on the emote wheel. */

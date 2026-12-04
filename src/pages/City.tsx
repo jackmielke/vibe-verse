@@ -144,6 +144,8 @@ import { PartyBusHud, type BusInvite } from "@/components/city/PartyBusHud";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
+import { buildCircus, type Circus } from "@/city/circus";
+import { CircusHud } from "@/city/circus/CircusHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -503,6 +505,7 @@ const DIRECT_SPAWNS = new Set([
   "bus",
   "placida",
   "zoo",
+  "circus",
   "gallery",
   "heist",
   "moon",
@@ -1265,6 +1268,13 @@ export default function City() {
   const zooActRef = useRef<(() => void) | null>(null);
   const zooSnapRef = useRef<(() => void) | null>(null);
   const zooHopRef = useRef<(() => void) | null>(null);
+  // The Vibe Circus (src/city/circus): rides, the ringmaster, Balloon Blades.
+  const circusRef = useRef<Circus | null>(null);
+  const circusSpawnRef = useRef<(() => void) | null>(null);
+  const circusActRef = useRef<(() => void) | null>(null);
+  const circusHopRef = useRef<(() => void) | null>(null);
+  const circusLeapRef = useRef(0);
+  const circusKnifeLeaveRef = useRef<(() => void) | null>(null);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2551,6 +2561,20 @@ export default function City() {
     scene.add(zoo.group);
     district.boxes.push(...zoo.boxes);
     zooRef.current = zoo;
+    // The Vibe Circus, a big top on an island off the east shore at the end
+    // of the street at z = 100: ride the lion or the elephant, run the show,
+    // throw knives at balloons.
+    const circus = buildCircus({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(circus.group);
+    district.boxes.push(...circus.boxes);
+    circusRef.current = circus;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -2680,7 +2704,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3781,6 +3805,7 @@ export default function City() {
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
@@ -4810,6 +4835,9 @@ export default function City() {
     let zooRiding = false;
     let zooYaw = 0;
     let zooSpaceHeld = false;
+    let circusRiding = false;
+    let circusYaw = 0;
+    let circusSpaceWas = false;
     /** The bench spot you are sitting on, or null. Held with the `rest-bench` pose. */
     let benchSeat: BenchSpot | null = null;
     let danceWeight = 0;
@@ -6190,6 +6218,9 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
+          e.preventDefault();
+          circusActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
         else if (questsRef.current?.act()) e.preventDefault();
       }
@@ -6199,7 +6230,9 @@ export default function City() {
         e.preventDefault();
         jetsRef.current.toggleSmoke();
       }
+      if (e.code === "Escape" && circusRef.current?.knifeActive()) circusKnifeLeaveRef.current?.();
       if (e.code === "KeyF" && !e.repeat) {
+        if (circusRef.current?.riding()) { circusHopRef.current?.(); return; }
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
         if (ridingBad !== null || nearBadNow !== null) { badRideRef.current?.(); return; }
         const p = player.position;
@@ -6304,7 +6337,9 @@ export default function City() {
           );
           const ray = new THREE.Raycaster();
           ray.setFromCamera(ndc, camera);
-          if (vibeEmblemHit && ray.intersectObject(vibeEmblemHit, false).length > 0) {
+          if (circusRef.current?.knifeActive()) {
+            circusRef.current.knifeThrow(ray.ray.origin, ray.ray.direction);
+          } else if (vibeEmblemHit && ray.intersectObject(vibeEmblemHit, false).length > 0) {
             triggerEmblemFun();
           } else if (ray.intersectObject(divineHit, false).length > 0) {
             setWishOpen(true);
@@ -6352,7 +6387,7 @@ export default function City() {
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
       // so first non-null wins is enough.
-      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? beachHeightAt(x, z),
+      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
     });
 
     // Bounciness of whichever surface won the most recent
@@ -8107,6 +8142,45 @@ export default function City() {
       ensureAudioRef.current?.();
       placida.act(player.position);
     };
+    // /city?spawn=circus: on the midway inside the arch, looking at the big top.
+    circusSpawnRef.current = () => {
+      if (circus.riding()) circus.hopOff();
+      circus.knifeLeave();
+      player.position.copy(circus.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = circus.spawnYaw;
+    };
+    circusActRef.current = () => {
+      ensureAudioRef.current?.();
+      const wasKnife = circus.knifeActive();
+      if (wasKnife) {
+        circusKnifeLeaveRef.current?.();
+        return;
+      }
+      circus.act(player.position);
+      if (circus.knifeActive()) {
+        // Into your own eyes at the counter, looking at the board.
+        camYaw = 0;
+        camPitch = 0.17;
+      }
+    };
+    circusHopRef.current = () => {
+      const d = circus.hopOff();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      onGround = false;
+      if (danceId === "rest-ride") setDance(null, true);
+    };
+    circusKnifeLeaveRef.current = () => {
+      const d = circus.knifeLeave();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      camYaw = Math.PI;
+      camPitch = 0.3;
+    };
     // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
     zooSpawnRef.current = () => {
       player.position.copy(zoo.spawn);
@@ -8924,6 +8998,8 @@ export default function City() {
       // A Space still held from before the ride must not hop you straight off.
       if (!zoo.riding()) zooSpaceHeld = jetInput;
       else if (!jetInput) zooSpaceHeld = false;
+      const circusSpaceHeld = circusSpaceWas;
+      circusSpaceWas = jetInput;
       // The Gremlin Mines deaden the jetpack — you fight on foot down there.
       const undergroundNow = undergroundActiveRef.current;
       const thrusting = jetpackEquipped && jetInput && !undergroundNow && !abyss.piloting();
@@ -8982,6 +9058,39 @@ export default function City() {
           const best = snowPlay.sled.best();
           if (best !== null) toast(`🛷 Sled run: ${best.toFixed(1)} s`, { description: "Press E at the red sled to go again." });
         }
+      } else if (circus.riding()) {
+        // Astride Sir Pounce or Peanut. The animal owns your position and the
+        // view swings round behind it; Space leaps, E does a trick, F climbs off.
+        const leapPulse = circusLeapRef.current > now;
+        const s = circus.ride(dt, {
+          throttle: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - tm.y,
+          steer: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + tm.x,
+          jump: jetInput || leapPulse,
+          run: running,
+        });
+        if (!circusRiding) {
+          circusRiding = true;
+          circusYaw = s.yaw;
+          camYaw = s.yaw + Math.PI;
+        }
+        pos.set(s.x, s.y, s.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = pos.y;
+        camYaw += Math.atan2(Math.sin(s.yaw - circusYaw), Math.cos(s.yaw - circusYaw));
+        circusYaw = s.yaw;
+        modelYaw = s.yaw;
+        if (danceId !== "rest-ride") setDance("rest-ride", true);
+      } else if (circus.knifeActive()) {
+        // At Balloon Blades' counter, in your own eyes. Taps throw (see the
+        // pointer handler); Space throws at the crosshair.
+        const s = circus.knifeStand();
+        if (s) pos.set(s.x, s.y, s.z);
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
+        camYaw = THREE.MathUtils.clamp(camYaw, -0.62, 0.62);
+        if (jetInput && !circusSpaceHeld) circus.knifeThrow();
       } else if (zoo.riding()) {
         // On the safari jeep's back bench. The jeep owns your position and
         // the view turns with it; Space hops you off.
@@ -10099,6 +10208,11 @@ export default function City() {
           christmas: holidayRef.current.holiday === "christmas",
         });
         zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        circus.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
+        if (circusRiding && !circus.riding()) {
+          circusRiding = false;
+          if (danceId === "rest-ride") setDance(null, true);
+        }
         {
           // The safari ride ended on its own, back at the lodge: step off.
           const d = zoo.takeDrop();
@@ -11788,7 +11902,8 @@ export default function City() {
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
-          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect);
+          const shot = devS ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -12251,6 +12366,12 @@ export default function City() {
       placida.dispose();
       zoo.dispose();
       zooRef.current = null;
+      circus.dispose();
+      circusRef.current = null;
+      circusSpawnRef.current = null;
+      circusActRef.current = null;
+      circusHopRef.current = null;
+      circusKnifeLeaveRef.current = null;
       zooSpawnRef.current = null;
       zooActRef.current = null;
       zooSnapRef.current = null;
@@ -12511,6 +12632,7 @@ export default function City() {
       else if (spawn === "bus") busJoinRef.current?.();
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
+      else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -15344,6 +15466,18 @@ export default function City() {
               )}
             </div>
           )}
+          <CircusHud
+            circus={circusRef}
+            isTouch={isTouch}
+            onAct={() => circusActRef.current?.()}
+            onHopOff={() => circusHopRef.current?.()}
+            onLeap={() => {
+              circusLeapRef.current = performance.now() + 160;
+            }}
+            onCommand={(t) => circusRef.current?.command(t)}
+            onKnifeAgain={() => circusRef.current?.knifeAgain()}
+            onKnifeLeave={() => circusKnifeLeaveRef.current?.()}
+          />
           <ZooHud
             zoo={zooRef}
             isTouch={isTouch}

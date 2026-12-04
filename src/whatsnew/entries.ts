@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-vibe-circus",
+    date: "2026-12-04",
+    emoji: "🎪",
+    title: "The Vibe Circus",
+    body: "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
+    tag: "new",
+    route: "/city?spawn=circus",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-party-bus",
     date: "2026-12-04",
     emoji: "🚌",

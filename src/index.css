@@ -542,6 +542,16 @@ body.vibe-cinema-seated [data-cinema-keep] {
   visibility: visible;
 }
 
+/* Vibe City: the Vibe Circus knife booth (src/city/circus/CircusHud.tsx) is
+   first person, so nothing but the world and the booth's own overlay. */
+body.vibe-circus-knife {
+  visibility: hidden;
+}
+body.vibe-circus-knife [data-city-canvas],
+body.vibe-circus-knife [data-circus-keep] {
+  visibility: visible;
+}
+
 /* Vibe City Photo Mode: the world and the photo bar, nothing else. Same
    visibility trick as the cinema seat above. See src/components/city/PhotoMode.tsx. */
 body.vibe-photo-mode {
