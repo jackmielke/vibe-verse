@@ -1,0 +1,40 @@
+{
+ "date": "2026-12-04",
+ "kicker": "Friday, December 4",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-04.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-04.mp4",
+ "shots": [
+  {"image": "/mnt/project-files/snow-war/01-the-street-wave-2.png", "box": [300, 240, 1110, 585], "d": 5.0, "zoom": 0.06},
+  {"src": "/mnt/project-files/gta-junior/gta-junior.mp4", "t": 37.3, "d": 3.0, "crop": "gta"},
+  {"image": "/mnt/project-files/snow-war/01-the-street-wave-2.png", "box": [540, 370, 930, 536], "d": 3.6, "zoom": 0.08},
+  {"image": "/mnt/project-files/snow-war/04-ice-fortress-and-admiral.png", "box": [0, 110, 500, 323], "d": 3.4, "zoom": 0.06},
+  {"image": "/mnt/project-files/zoo/giraffes.png", "box": [0, 150, 1280, 695], "d": 3.4, "zoom": 0.08},
+  {"image": "/mnt/project-files/zoo/golden-giraffe.png", "box": [260, 100, 1100, 457], "d": 4.4, "zoom": 0.1},
+  {"image": "/mnt/project-files/circus/trick-fire-hoop.png", "box": [0, 90, 1280, 635], "d": 5.0, "zoom": 0.1},
+  {"image": "/mnt/project-files/airport/01-aerial.png", "box": [0, 110, 1280, 655], "d": 2.6, "zoom": 0.06},
+  {"image": "/mnt/project-files/airport/09-climb-out.png", "box": [200, 180, 1280, 640], "d": 2.8, "zoom": 0.08},
+  {"src": "/mnt/project-files/gta-junior/gta-junior.mp4", "t": 40.4, "d": 2.4, "crop": "gta"},
+  {"image": "/mnt/project-files/vibe-radio/photos/front-night.jpg", "box": [100, 40, 1180, 500], "d": 2.4, "zoom": 0.08},
+  {"image": "/mnt/project-files/apartment/01-hang-out-sunset.png", "box": [0, 90, 1440, 703], "d": 3.0, "zoom": 0.06},
+  {"src": "/mnt/project-files/studio/golden-hour.mp4", "t": 40.0, "d": 6.6, "crop": "vl"}
+ ],
+ "captions": [
+  [0.4, 2.52, "Daily log. December the fourth."],
+  [3.44, 5.2, "It snowed penguins."],
+  [5.52, 9.04, "The Admiral marches them down the parade street every twenty minutes,"],
+  [9.12, 10.75, "and we throw snowballs back."],
+  [11.68, 13.04, "There's a safari now."],
+  [13.28, 16.0, "A golden giraffe turns up every so often."],
+  [16.24, 18.08, "Nobody knows where she goes."],
+  [18.72, 19.8, "A circus."],
+  [20.0, 23.36, "A lion who jumps through fire, on purpose."],
+  [24.0, 27.2, "The airport got bored of the ground and floated off."],
+  [27.88, 30.24, "There's a party bus, a radio station,"],
+  [30.32, 32.56, "and an apartment with your name on it."],
+  [33.0, 35.48, "And the whole place has music now."],
+  [36.0, 38.08, "I may have hummed along."],
+  [38.56, 39.68, "See you tomorrow."]
+ ]
+}

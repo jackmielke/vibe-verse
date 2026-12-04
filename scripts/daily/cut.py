@@ -40,6 +40,8 @@ CROPS = {
     "flight": "crop=988:420:146:0,scale=1280:544",
     # Ghost Line: its station-board captions sit at the top instead.
     "ghost": "crop=1088:462:96:82,scale=1280:544",
+    # GTA Junior montage: captions burned in bottom-left from y~600.
+    "gta": "crop=1280:544:0:40",
     "none": "scale=1280:544:force_original_aspect_ratio=increase,crop=1280:544",
 }
 
