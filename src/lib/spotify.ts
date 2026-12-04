@@ -79,8 +79,93 @@ export async function loginWithSpotify(): Promise<void> {
     scope: SPOTIFY_SCOPES,
   });
   // Remember where we came from so the callback page can navigate back.
-  localStorage.setItem("spotify.return_to", window.location.pathname);
+  localStorage.setItem("spotify.return_to", window.location.pathname + window.location.search);
   window.location.href = `https://accounts.spotify.com/authorize?${params}`;
+}
+
+async function authorizeUrl(): Promise<string> {
+  const verifier = randomString(64);
+  const challenge = base64Url(await sha256(verifier));
+  localStorage.setItem(VERIFIER_KEY, verifier);
+  const params = new URLSearchParams({
+    client_id: SPOTIFY_CLIENT_ID,
+    response_type: "code",
+    redirect_uri: getRedirectUri(),
+    code_challenge_method: "S256",
+    code_challenge: challenge,
+    scope: SPOTIFY_SCOPES,
+    show_dialog: "false",
+  });
+  return `https://accounts.spotify.com/authorize?${params}`;
+}
+
+/** Message the callback page posts to its opener when a popup sign-in ends. */
+export const SPOTIFY_POPUP_MESSAGE = "vibe:spotify-auth";
+export const POPUP_FLAG = "spotify.popup";
+
+/**
+ * Sign in without leaving the page: Spotify's consent screen opens in a small
+ * window, the callback page there trades the code for a token (stored in this
+ * origin's localStorage, so this page can read it) and closes itself.
+ *
+ * Must be called straight from a click: the window is opened before anything
+ * is awaited, or the popup blocker eats it. Where no window can be opened
+ * (blocked, or an in-app browser), falls back to the full-page redirect and
+ * comes back to this exact URL afterwards.
+ *
+ * Resolves true once connected, false if the window was closed or refused.
+ */
+export function loginWithSpotifyPopup(): Promise<boolean> {
+  const w = 480;
+  const h = 720;
+  const left = Math.max(0, (window.screenX ?? 0) + (window.outerWidth - w) / 2);
+  const top = Math.max(0, (window.screenY ?? 0) + (window.outerHeight - h) / 2);
+  const popup = window.open("", "spotify-auth", `width=${w},height=${h},left=${left},top=${top}`);
+  if (!popup) {
+    void loginWithSpotify();
+    return new Promise(() => {});
+  }
+  try {
+    popup.document.title = "Spotify";
+    popup.document.body.style.cssText = "background:#000;color:#bbb;font:14px system-ui;display:grid;place-items:center;height:100vh;margin:0";
+    popup.document.body.textContent = "Opening Spotify...";
+  } catch {
+    /* cross-origin already; fine */
+  }
+  localStorage.setItem(POPUP_FLAG, String(Date.now()));
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("storage", onStorage);
+      clearInterval(timer);
+      localStorage.removeItem(POPUP_FLAG);
+      resolve(ok);
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data as { type?: string; ok?: boolean } | null;
+      if (d?.type === SPOTIFY_POPUP_MESSAGE) finish(!!d.ok);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TOKEN_KEY && e.newValue) finish(true);
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("storage", onStorage);
+    const timer = window.setInterval(() => {
+      if (popup.closed) finish(isConnected());
+    }, 500);
+    authorizeUrl()
+      .then((url) => {
+        popup.location.href = url;
+      })
+      .catch(() => {
+        popup.close();
+        finish(false);
+      });
+  });
 }
 
 /** Called by the callback page; exchanges the auth code for a token. */
@@ -173,6 +258,25 @@ export function logout(): void {
 
 export function isConnected(): boolean {
   return !!readStoredToken();
+}
+
+/**
+ * Like spotifyFetch, but says why it failed. A 403 from a development-mode
+ * app means this Spotify account is not on the app's user list (Spotify caps
+ * those at a handful of people), which deserves its own sentence.
+ */
+export async function spotifyGet<T = unknown>(path: string): Promise<{ ok: true; data: T } | { ok: false; status: number }> {
+  const token = await getAccessToken();
+  if (!token) return { ok: false, status: 401 };
+  try {
+    const res = await fetch(`https://api.spotify.com/v1${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    return { ok: false, status: 0 };
+  }
 }
 
 /** Tiny helper for authenticated Spotify API calls. */

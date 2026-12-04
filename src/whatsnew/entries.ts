@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "vibe-bowl-one-tap-spotify",
+    date: "2026-12-04",
+    emoji: "🎧",
+    title: "Music at the Vibe Bowl in one tap",
+    body: "Walk up to the Vibe Bowl in Vibe City and tap Play your Spotify: pick a station and it starts, no link to copy. You can still paste any playlist, album or song, and there is a paste button now too.",
+    tag: "update",
+    route: "/city?spawn=concert",
+    world: "Vibe City",
+  },
+  {
     id: "cinema-pause-full-screen",
     date: "2026-12-04",
     emoji: "⏸️",
