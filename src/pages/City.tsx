@@ -98,6 +98,7 @@ import {
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createLawns } from "@/city/lawns";
+import { createCanvasDiet } from "@/city/canvasDiet";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
@@ -558,7 +559,24 @@ export default function City() {
   // Skipped under navigator.webdriver so the island scripts land as before.
   const islandPicksFirst = firstSpawn === "island" && !(typeof navigator !== "undefined" && navigator.webdriver);
   const isDirectSpawn = !!firstSpawn && !islandPicksFirst;
-  const [entered, setEntered] = useState(isFreshDrop || isLive || isDirectSpawn);
+  /* Somebody who has already walked in twice on this browser goes straight in
+     as the character they last entered with (Jack, Dec 4 2026); the picker is
+     still in the world menu, and `?pick` brings the entry screen back. */
+  const isReturning = (() => {
+    if (typeof window === "undefined" || isFreshDrop || isLive || firstSpawn) return false;
+    if (navigator.webdriver && !new URLSearchParams(window.location.search).has("returning")) return false;
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("pick") || q.has("entry") || carouselRequested()) return false;
+    try {
+      const n = Number(localStorage.getItem("city.entries") ?? 0);
+      const last = localStorage.getItem("city.lastEntered");
+      const saved = localStorage.getItem("city.character");
+      return n >= 2 && !!last && CHARACTERS.some((c) => c.name === saved);
+    } catch {
+      return false;
+    }
+  })();
+  const [entered, setEntered] = useState(isFreshDrop || isLive || isDirectSpawn || isReturning);
   /**
    * In the water, for the UI only.
    *
@@ -567,7 +585,7 @@ export default function City() {
    * render and swimming is a state you can be in for minutes at a time.
    */
   const [inWater, setInWater] = useState(false);
-  const enteredRef = useRef(isFreshDrop || isLive || isDirectSpawn);
+  const enteredRef = useRef(isFreshDrop || isLive || isDirectSpawn || isReturning);
   /* The picker sits over a slow drone flyover of the real city
      (src/city/flyover.ts), Jack's pick on 2026-11-28. `?entry=glide|tour|classic`
      still shows the other looks, with a switcher, for comparison. */
@@ -4718,6 +4736,14 @@ export default function City() {
     // See src/city/lawns.ts. Phones run one grass tier under the frame tier.
     const grassTier = (key: string) =>
       smallScreen ? (({ high: "balanced", balanced: "low", low: "lowest", lowest: "lowest" }) as Record<string, string>)[key] ?? key : key;
+    // Phones: shrink the painted sign canvases once they are on the GPU (src/city/canvasDiet.ts).
+    // ?canvasdiet=0 turns it off, =1 turns it on anywhere.
+    const dietParam = new URLSearchParams(window.location.search).get("canvasdiet");
+    const canvasDiet =
+      dietParam === "1" || (dietParam !== "0" && smallScreen && !!window.matchMedia?.("(pointer: coarse)").matches)
+        ? createCanvasDiet(scene)
+        : null;
+    (window as unknown as Record<string, unknown>).__cityCanvasDiet = canvasDiet?.stats ?? null;
     const lawns = createLawns({ scene, quality: grassTier(glitchGuard.tier.key), snow: snowCover.uniform });
     lawns.setQuality(grassTier(glitchGuard.tier.key));
     const offLawnGuard = glitchGuard.onChange((tier) => lawns.setQuality(grassTier(tier.key)));
@@ -8431,6 +8457,7 @@ export default function City() {
         };
         snapshot: (near?: number) => string;
         census: () => unknown;
+        memory: () => unknown;
         indoorsAt: (x: number, y: number, z: number) => string | null;
         camBehindWall: () => boolean;
         camPose: () => {
@@ -8570,6 +8597,56 @@ export default function City() {
        * visible meshes. "Glitchy when you look at a lot" is a budget problem
        * before it is anything else, and this is the budget.
        */
+      /** Rough GPU bytes by top-level group (geometry buffers + textures, each counted once). */
+      memory: () => {
+        const seenGeo = new Set<unknown>();
+        const seenTex = new Set<unknown>();
+        const texBytes = (t: THREE.Texture) => {
+          const img = t.image as { width?: number; height?: number; data?: ArrayBufferView } | undefined;
+          if (!img) return 0;
+          const w = img.width ?? 0, h = img.height ?? 0;
+          const cube = Array.isArray(t.image) ? 6 : 1;
+          return Math.round(w * h * 4 * (t.generateMipmaps ? 1.33 : 1) * cube);
+        };
+        const out: Record<string, { geo: number; tex: number }> = {};
+        const big: Array<[string, number]> = [];
+        const kinds: Record<string, number> = {};
+        scene.children.forEach((top, i) => {
+          const g = (out[`${i}:${top.name || top.type}`] = { geo: 0, tex: 0 });
+          top.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.geometry && !seenGeo.has(m.geometry)) {
+              seenGeo.add(m.geometry);
+              for (const a of Object.values(m.geometry.attributes)) g.geo += (a as THREE.BufferAttribute).array?.byteLength ?? 0;
+              if (m.geometry.index) g.geo += m.geometry.index.array.byteLength;
+              const im = m as THREE.InstancedMesh;
+              if (im.isInstancedMesh) g.geo += im.instanceMatrix.array.byteLength;
+            }
+            const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+            for (const mat of mats) {
+              for (const v of Object.values(mat as unknown as Record<string, unknown>)) {
+                const t = v as THREE.Texture;
+                if (t && t.isTexture && !seenTex.has(t)) {
+                  seenTex.add(t);
+                  const b = texBytes(t);
+                  g.tex += b;
+                  const img = t.image as { width?: number; height?: number; src?: string; tagName?: string } | undefined;
+                  const kind = String(img?.tagName ?? img?.constructor?.name ?? "none");
+                  kinds[kind] = (kinds[kind] ?? 0) + b;
+                  big.push([`${top.name || i} ${t.name || ""} ${img?.tagName ?? img?.constructor?.name ?? ""} ${img?.width}x${img?.height} ${(img?.src ?? "").slice(-40)}`, b]);
+                }
+              }
+            }
+          });
+        });
+        const mb = (n: number) => +(n / 1048576).toFixed(1);
+        const rows = Object.entries(out)
+          .map(([k, v]) => [k, mb(v.geo), mb(v.tex)] as [string, number, number])
+          .filter((r) => r[1] + r[2] > 0.5)
+          .sort((a, b) => b[1] + b[2] - (a[1] + a[2]));
+        const tot = rows.reduce((s, r) => [s[0] + r[1], s[1] + r[2]], [0, 0]);
+        return { geoMB: +tot[0].toFixed(1), texMB: +tot[1].toFixed(1), textures: seenTex.size, geometries: seenGeo.size, info: { ...renderer.info.memory }, rows, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, mb(v)])), big: big.sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, b]) => [k, mb(b)]) };
+      },
       census: () => {
         renderer.info.autoReset = false;
         renderer.info.reset();
@@ -12169,6 +12246,7 @@ export default function City() {
         }
         seaLife.update(dt, { player: player.position, camera, camDepth, swimming });
         lawns.update(camera, now);
+        canvasDiet?.update(now);
         // The offshore seabed is only worth drawing to somebody who can see
         // it, which means somebody under the surface — from above, the sea is
         // opaque long before the shelf begins. A metre of margin so breaking
@@ -12924,6 +13002,12 @@ export default function City() {
           void supabase.from("users").update({ name: nm }).eq("auth_user_id", authUserId);
         }
       }
+    }
+    try {
+      localStorage.setItem("city.entries", String(Number(localStorage.getItem("city.entries") ?? 0) + 1));
+      localStorage.setItem("city.lastEntered", charRef.current);
+    } catch {
+      /* private mode: the picker simply shows next time */
     }
     enteredRef.current = true;
     setEntered(true);

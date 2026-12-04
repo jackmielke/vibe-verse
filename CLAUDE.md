@@ -160,6 +160,14 @@ the city:
   writes cull on/off pairs, `node scripts/city-flicker-sweep.mjs <dir>` runs
   the z-fighting probe over the newer areas.
 
+**Phones and memory.** iOS kills a tab that grows too big and reloads it, which
+looks like the city "sending you back" to the picker or replaying the flyover
+every ten seconds. The painted canvases (signs, posters, screens) were the
+biggest share, about 420 MB, so on a phone `src/city/canvasDiet.ts` shrinks
+each one to 384 px once it has stopped being repainted (`?canvasdiet=0|1`).
+`node scripts/city-memory.mjs [route] [seconds]` prints GPU and canvas memory
+by group on an emulated iPhone; check it before adding a big painted canvas.
+
 ## Lawns (real grass, anywhere)
 
 `src/city/lawns.ts` grows instanced grass on any surface tagged with

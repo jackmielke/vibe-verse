@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-phones-stay-in",
+    date: "2026-12-04",
+    emoji: "📱",
+    title: "Vibe City stays open on phones",
+    body:
+      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-film-library-next-previous",
     date: "2026-12-04",
     emoji: "⏭️",

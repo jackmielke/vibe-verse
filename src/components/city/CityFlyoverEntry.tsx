@@ -198,7 +198,8 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
     </div>
   );
 
-  const cta = (label = "Enter Vibe Island") => (
+  // Glide is the Vibe Island link; every other look is plain Vibe City.
+  const cta = (label = look === "glide" ? "Enter Vibe Island" : "Enter Vibe City") => (
     <div className="flex flex-col gap-1.5">
       <button
         type="button"
