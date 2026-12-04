@@ -179,8 +179,12 @@ export interface GlitchGuard {
   setDprCap(cap: number): void;
   /** Pause the auto stepping (VR, a cabinet open, the tab hidden). */
   setPaused(p: boolean): void;
-  /** Compile every material now rather than on first sight. */
-  warm(): void;
+  /**
+   * Compile every material now rather than on first sight. Resolves once the
+   * GPU says every program is linked (or after 20 s), which is what the
+   * loading screen waits on (src/city/warmReveal.ts).
+   */
+  warm(): Promise<void>;
   /**
    * The GPU gave up (the WebGL context was lost, usually a phone out of
    * memory). Drop straight to the bottom tier, and to its light budget, since
@@ -376,19 +380,23 @@ export function createGlitchGuard(opts: {
   // ---- shader warm-up ------------------------------------------------------
   const bornAt = performance.now();
   let warmedAt = -Infinity;
-  let warming = false;
+  let warming: Promise<void> | null = null;
   let disposed = false;
-  const warm = () => {
-    if (warming || disposed) return;
-    warming = true;
+  const warm = (): Promise<void> => {
+    if (disposed) return Promise.resolve();
+    if (warming) return warming;
+    let finish!: () => void;
+    warming = new Promise<void>((r) => (finish = r));
+    const pending = warming;
     warmedAt = performance.now();
     // Same light set the next frame will use, or the warm-up compiles the
     // wrong variant of every shader.
     refreshLightList();
     budgetLights();
     const done = () => {
-      warming = false;
+      warming = null;
       warmedAt = performance.now();
+      finish();
     };
     try {
       /* three's own compileAsync polls `currentProgram.isReady()` for every
@@ -416,6 +424,7 @@ export function createGlitchGuard(opts: {
       console.warn("[GlitchGuard] warm-up failed", err);
       done();
     }
+    return pending;
   };
 
   const step = (dir: -1 | 1) => {
@@ -448,7 +457,7 @@ export function createGlitchGuard(opts: {
       }
       apply("manual");
       budgetLights();
-      warm();
+      void warm();
     },
     sample(ms) {
       if (paused || document.hidden || ms <= 0) return;
