@@ -19,7 +19,7 @@ import { kindOf } from "./catalog";
 import { build, type Built } from "./furniture";
 import { buildRoom } from "./room";
 import {
-  ENTRY, ROOM, angleOf, clashes, collide, extents, footprint, freeSpot, nextId, placeAt, riders, sanitize,
+  DOOR, ENTRY, ROOM, angleOf, clashes, collide, extents, footprint, freeSpot, nextId, placeAt, riders, sanitize,
   type Apartment, type Item,
 } from "./state";
 import { openTransport, type NetMode, type Transport, type Wire, LINES } from "./net";
@@ -51,6 +51,18 @@ export interface EngineOptions {
   char: string;
   phone: boolean;
   net: NetMode;
+  /** How high up the home is, in metres: the city outside the glass sits this far below. */
+  altitude?: number;
+  /** In Vibe Heights the front door leads back to the elevator: what the prompt says, and what it does. */
+  door?: { label: string; go(): void };
+  /**
+   * Keep the keys to ourselves: listen on the document in the capture phase
+   * and stop each key there, so a host page underneath (Vibe City) does not
+   * also walk, jump or press E. Typing in a field is left alone.
+   */
+  swallowKeys?: boolean;
+  /** Walk in through the front door (arriving from the elevator) rather than starting on the sofa. */
+  atDoor?: boolean;
   /** Every accepted change, for the page to save and re-render menus. */
   onApt(a: Apartment): void;
   onHud(h: Hud): void;
@@ -123,7 +135,7 @@ export function createApartment(opts: EngineOptions): Engine {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, container.clientWidth / Math.max(1, container.clientHeight), 0.05, 900);
-  const room = buildRoom({ light: phone });
+  const room = buildRoom({ light: phone, altitude: opts.altitude });
   scene.add(room.group);
   const audio = createAudio();
 
@@ -178,7 +190,8 @@ export function createApartment(opts: EngineOptions): Engine {
   // No name tag over your own head: it would sit in the middle of your view.
   const me = createAvatar({ id: myId, name: myName, char: myChar, noTag: true });
   scene.add(me.group);
-  let px = owner ? 0.5 : ENTRY.x, pz = owner ? 2.6 : ENTRY.z, pyaw = owner ? Math.PI : ENTRY.yaw;
+  const inside = owner && !opts.atDoor;
+  let px = inside ? 0.5 : ENTRY.x, pz = inside ? Math.min(2.6, ROOM.hz - 1) : opts.atDoor ? ENTRY.z - 1.8 : ENTRY.z, pyaw = inside ? Math.PI : ENTRY.yaw;
   [px, pz] = collide(apt, px, pz);
   let speed = 0;
   let moveTo: { x: number; z: number } | null = null;
@@ -189,7 +202,7 @@ export function createApartment(opts: EngineOptions): Engine {
   let mode: Mode = "walk";
   const cam = {
     walk: { yaw: pyaw + Math.PI, pitch: 0.32, dist: phone ? 3.6 : 3.2 },
-    deco: { yaw: 0, pitch: 0.95, dist: phone ? 15 : 12.5 },
+    deco: { yaw: 0, pitch: 0.95, dist: (phone ? 15 : 12.5) * Math.max(0.8, ROOM.hx / 6) },
   };
   const camPos = new THREE.Vector3(0, 6, 12);
   const camLook = new THREE.Vector3();
@@ -448,12 +461,17 @@ export function createApartment(opts: EngineOptions): Engine {
       const d = Math.hypot(dx, dz);
       if (d < 1.1 && (!best || d < best.d)) best = { text: ACT_LABEL[k.act](!!it.o, k.name), i: it.i, d };
     }
+    if (opts.door) {
+      const d = Math.hypot(px - DOOR.x, pz - (ROOM.hz - 0.3));
+      if (d < 1.2 && (!best || d < best.d)) best = { text: opts.door.label, i: -1, d };
+    }
     const next = best ? { text: best.text, i: best.i } : null;
     if (JSON.stringify(next) !== JSON.stringify(prompt)) { prompt = next; pushHud(); }
   }
   let pianoNote = 0;
   function interact() {
     if (mode !== "walk" || !prompt) return;
+    if (prompt.i === -1) { opts.door?.go(); return; }
     const it = apt.items.find((x) => x.i === prompt!.i);
     const k = it && kindOf(it.k);
     if (!it || !k?.act) return;
@@ -623,8 +641,22 @@ export function createApartment(opts: EngineOptions): Engine {
   el.addEventListener("pointerup", onUp);
   el.addEventListener("pointercancel", onUp);
   el.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("keydown", onKey);
-  window.addEventListener("keyup", onKey);
+  const typingIn = (e: Event) => {
+    const t = e.target as HTMLElement | null;
+    return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  };
+  const onKeySwallow = (e: KeyboardEvent) => {
+    if (typingIn(e)) return;
+    onKey(e);
+    e.stopPropagation();
+  };
+  if (opts.swallowKeys) {
+    document.addEventListener("keydown", onKeySwallow, true);
+    document.addEventListener("keyup", onKeySwallow, true);
+  } else {
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+  }
   const onBlur = () => keys.clear();
   window.addEventListener("blur", onBlur);
 
@@ -863,6 +895,8 @@ export function createApartment(opts: EngineOptions): Engine {
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
+      document.removeEventListener("keydown", onKeySwallow, true);
+      document.removeEventListener("keyup", onKeySwallow, true);
       window.removeEventListener("blur", onBlur);
       ro.disconnect();
       for (const l of live.values()) l.built.dispose();

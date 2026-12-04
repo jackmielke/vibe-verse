@@ -15,7 +15,15 @@
  * and a friend sees your latest decor even while you are away. Set it back to
  * false to go local-only without touching anything else.
  */
-import { isAptId, newAptId, sanitize, starter, type Apartment } from "./state";
+import { isAptId, newAptId, sanitize, tierOf, sizeRoomFor, type Apartment, type TierId } from "./state";
+
+/*
+ * Vibe Heights homes (Studio, Penthouse) are saved exactly like the Loft, each
+ * under its own id and state key on this device and its own row in the cloud.
+ * The Loft keeps the original keys, so it is the same home as /apartment.
+ */
+import { tierStarter } from "./tiers";
+const sfx = (t: TierId) => (t === "loft" ? "" : `.${t}`);
 
 /** On: `vibe_apartments` exists in the database (applied Dec 4 2026). */
 export const CLOUD = true;
@@ -29,12 +37,13 @@ function ls(): Storage | null {
   try { return window.localStorage; } catch { return null; }
 }
 
-export function myAptId(): string {
+export function myAptId(tier: TierId = "loft"): string {
   const s = ls();
-  let id = s?.getItem(K_ID) ?? "";
+  const key = K_ID + sfx(tier);
+  let id = s?.getItem(key) ?? "";
   if (!isAptId(id)) {
     id = newAptId();
-    try { s?.setItem(K_ID, id); s?.setItem(K_KEY, newAptId() + newAptId()); } catch { /* private mode */ }
+    try { s?.setItem(key, id); if (!s?.getItem(K_KEY)) s?.setItem(K_KEY, newAptId() + newAptId()); } catch { /* private mode */ }
   }
   return id;
 }
@@ -46,20 +55,32 @@ function myKey(): string {
   return k;
 }
 
-export function loadMine(defaultName: string): Apartment {
+/** Your home of this tier, or null if this device has never saved one. Sizes the room for it. */
+export function loadMineOrNull(tier: TierId = "loft"): Apartment | null {
+  sizeRoomFor(tier);
   try {
-    const raw = ls()?.getItem(K_STATE);
-    if (raw) return sanitize(JSON.parse(raw));
+    const raw = ls()?.getItem(K_STATE + sfx(tier));
+    if (raw) return withTier(sanitize(JSON.parse(raw)), tier);
   } catch { /* corrupt: start fresh */ }
-  return starter(defaultName);
+  return null;
 }
 
-let saveTimer = 0;
-export function saveMine(apt: Apartment): void {
-  try { ls()?.setItem(K_STATE, JSON.stringify(apt)); } catch { /* full or private */ }
+export function loadMine(defaultName: string, tier: TierId = "loft"): Apartment {
+  return loadMineOrNull(tier) ?? tierStarter(tier, defaultName);
+}
+
+function withTier(a: Apartment, tier: TierId): Apartment {
+  if (tier === "loft") delete a.t; else a.t = tier;
+  return a;
+}
+
+const saveTimers: Partial<Record<TierId, number>> = {};
+export function saveMine(apt: Apartment, tier: TierId = tierOf(apt)): void {
+  apt = withTier({ ...apt }, tier);
+  try { ls()?.setItem(K_STATE + sfx(tier), JSON.stringify(apt)); } catch { /* full or private */ }
   if (!CLOUD) return;
-  window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => { void saveCloud(myAptId(), apt); }, 1500);
+  window.clearTimeout(saveTimers[tier]);
+  saveTimers[tier] = window.setTimeout(() => { void saveCloud(myAptId(tier), apt); }, 1500);
 }
 
 async function saveCloud(id: string, apt: Apartment): Promise<boolean> {
@@ -83,6 +104,8 @@ export async function loadCloud(id: string): Promise<{ apt: Apartment; updatedAt
     };
     const { data, error } = await from("vibe_apartments").select("data, updated_at").eq("id", id).maybeSingle();
     if (error || !data) return null;
+    // A Studio or a Penthouse opens a room its own size.
+    sizeRoomFor(tierOf(data.data));
     return { apt: sanitize(data.data), updatedAt: data.updated_at };
   } catch {
     return null;
@@ -98,8 +121,8 @@ function within<T>(p: Promise<T | null>, ms = 4000): Promise<T | null> {
 export function loadCloudQuick(id: string) { return within(loadCloud(id)); }
 
 /** True when this device has never saved a loft of its own. */
-export function isFreshDevice(): boolean {
-  try { return !ls()?.getItem(K_STATE); } catch { return true; }
+export function isFreshDevice(tier: TierId = "loft"): boolean {
+  try { return !ls()?.getItem(K_STATE + sfx(tier)); } catch { return true; }
 }
 
 /**
@@ -107,7 +130,7 @@ export function isFreshDevice(): boolean {
  * anywhere, to move into here. The old device keeps its own key, so this is
  * a copy that becomes this device's loft, not a shared edit of that one.
  */
-export async function loadAccountLoft(): Promise<Apartment | null> {
+export async function loadAccountLoft(tier: TierId = "loft"): Promise<Apartment | null> {
   if (!CLOUD) return null;
   return within((async () => {
     try {
@@ -118,9 +141,12 @@ export async function loadAccountLoft(): Promise<Apartment | null> {
       const from = supabase.from as unknown as (t: string) => {
         select(c: string): { eq(k: string, v: string): { order(c: string, o: { ascending: boolean }): { limit(n: number): Promise<{ data: { data: unknown }[] | null; error: unknown }> } } };
       };
-      const { data, error } = await from("vibe_apartments").select("data").eq("owner_user", uid).order("updated_at", { ascending: false }).limit(1);
-      if (error || !data?.length) return null;
-      return sanitize(data[0].data);
+      const { data, error } = await from("vibe_apartments").select("data").eq("owner_user", uid).order("updated_at", { ascending: false }).limit(12);
+      // Newest of this tier: a Penthouse save must not move into a new device's Loft.
+      const row = (data ?? []).find((r) => tierOf(r.data) === tier);
+      if (error || !row) return null;
+      sizeRoomFor(tier);
+      return withTier(sanitize(row.data), tier);
     } catch {
       return null;
     }

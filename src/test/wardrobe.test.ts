@@ -65,7 +65,7 @@ describe("cosmetic prices", () => {
     // cosmetic — it follows the opposite rule about unlisted ids and is
     // checked by `characterShop.test.ts`. Asserted as present rather than
     // ignored, so deleting it from the server fails a test somewhere.
-    expect(Object.keys(server).sort()).toEqual(["character", "flame", "hat", "jetpack", "weapon"]);
+    expect(Object.keys(server).sort()).toEqual(["character", "flame", "hat", "home", "jetpack", "weapon"]);
     for (const kind of ["hat", "flame", "jetpack"]) {
       expect(Object.keys(server[kind]).length).toBeGreaterThan(3);
     }

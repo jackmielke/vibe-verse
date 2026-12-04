@@ -28,7 +28,8 @@ export interface Room {
   dispose(): void;
 }
 
-const { hx, hz, h } = ROOM;
+// Read from ROOM when a room is built: Vibe Heights homes come in three sizes.
+let { hx, hz, h } = ROOM;
 const WALL_T = 0.2;
 
 function canvas(w: number, hgt: number, draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
@@ -145,7 +146,7 @@ function buildSky(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
 }
 
 /** Vibe City from the 30th floor: towers with lit windows, the bay, the red bridge, the needle. */
-function buildCity(): { group: THREE.Group; windowMat: THREE.MeshStandardMaterial; towerMat: THREE.MeshStandardMaterial; water: THREE.MeshStandardMaterial; snowCaps: THREE.InstancedMesh; tick(t: number): void } {
+function buildCity(altitude: number): { group: THREE.Group; windowMat: THREE.MeshStandardMaterial; towerMat: THREE.MeshStandardMaterial; water: THREE.MeshStandardMaterial; snowCaps: THREE.InstancedMesh; tick(t: number): void } {
   const group = new THREE.Group();
   const winTex = canvas(64, 128, (g) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, 64, 128);
@@ -171,14 +172,14 @@ function buildCity(): { group: THREE.Group; windowMat: THREE.MeshStandardMateria
     const x = Math.sin(ang) * dist;
     const z = -hz - Math.cos(ang) * dist;
     const w = 8 + rnd() * 14, d = 8 + rnd() * 14;
-    // Mostly below us (we are 92 m up), with a few towers that rise past the window.
+    // Mostly below us, with a few towers that rise past the window.
     const tall = rnd() < 0.14;
     const hgt = tall ? 100 + rnd() * 70 : 25 + rnd() * 62;
     towers.push([x, z, w, d, Math.max(14, hgt)]);
   }
   const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), towerMat, towers.length);
-  // The city sits below us: we are on the 30th floor, about 90 m up.
-  const BASE = -92;
+  // The city sits below us: 92 m down from the 30th floor, more or less from the others.
+  const BASE = -altitude;
   const caps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#f4f7fb", roughness: 1 }), towers.length);
   const m4 = new THREE.Matrix4();
   towers.forEach(([x, z, w, d, hgt], i) => {
@@ -245,7 +246,8 @@ function buildCity(): { group: THREE.Group; windowMat: THREE.MeshStandardMateria
 
 /* ------------------------------------------------------------------ */
 
-export function buildRoom(opts: { light?: boolean } = {}): Room {
+export function buildRoom(opts: { light?: boolean; altitude?: number } = {}): Room {
+  ({ hx, hz, h } = ROOM);
   const group = new THREE.Group();
   const disposables: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(x: T) => { disposables.push(x); return x; };
@@ -339,7 +341,7 @@ export function buildRoom(opts: { light?: boolean } = {}): Room {
   const head = new THREE.Mesh(keep(new THREE.BoxGeometry(hx * 2 + WALL_T * 2, 0.2, WALL_T)), steel);
   head.position.set(0, h - 0.1, -hz - WALL_T / 2);
   north.add(head);
-  const panes = 6;
+  const panes = Math.max(3, Math.round(hx));
   for (let i = 0; i <= panes; i++) {
     const m = new THREE.Mesh(keep(new THREE.BoxGeometry(0.08, h, 0.14)), steel);
     m.position.set(-hx + (i / panes) * hx * 2, h / 2, -hz - 0.04);
@@ -362,15 +364,16 @@ export function buildRoom(opts: { light?: boolean } = {}): Room {
   ceil.position.y = h;
   ceiling.add(ceil);
   const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#5b4636", roughness: 0.8 }));
-  for (let i = 0; i < 5; i++) {
+  const beams = Math.max(3, Math.round(hx * 0.8));
+  for (let i = 0; i < beams; i++) {
     const b = new THREE.Mesh(keep(new THREE.BoxGeometry(0.22, 0.28, hz * 2)), beamMat);
-    b.position.set(-hx + 1.2 + i * ((hx * 2 - 2.4) / 4), h - 0.14, 0);
+    b.position.set(-hx + 1.2 + i * ((hx * 2 - 2.4) / (beams - 1)), h - 0.14, 0);
     b.castShadow = true;
     ceiling.add(b);
   }
   // A couple of pendant bulbs, purely decorative.
   const bulbMat = keep(new THREE.MeshStandardMaterial({ color: "#fff2cf", emissive: new THREE.Color("#ffcf7a"), emissiveIntensity: 0.6 }));
-  for (const [bx, bz] of [[-1.5, 0.2], [2.4, 1.2]]) {
+  for (const [bx, bz] of [[-hx * 0.25, 0.2], [hx * 0.4, Math.min(1.2, hz - 1)]]) {
     const cord = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.006, 0.006, 0.9, 4)), steel);
     cord.position.set(bx, h - 0.45, bz);
     const bulb = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 12, 10)), bulbMat);
@@ -383,7 +386,7 @@ export function buildRoom(opts: { light?: boolean } = {}): Room {
   const sky = buildSky();
   keep(sky.mat); keep(sky.mesh.geometry);
   group.add(sky.mesh);
-  const city = buildCity();
+  const city = buildCity(opts.altitude ?? 92);
   group.add(city.group);
   // Falling snow outside the glass, for the snow view.
   const flakeCount = opts.light ? 300 : 900;
@@ -403,7 +406,8 @@ export function buildRoom(opts: { light?: boolean } = {}): Room {
   sun.castShadow = true;
   sun.shadow.mapSize.set(opts.light ? 1024 : 2048, opts.light ? 1024 : 2048);
   const sc = sun.shadow.camera;
-  sc.left = -9; sc.right = 9; sc.top = 9; sc.bottom = -9; sc.near = 1; sc.far = 40;
+  const reach = Math.max(9, hx + 3);
+  sc.left = -reach; sc.right = reach; sc.top = reach; sc.bottom = -reach; sc.near = 1; sc.far = 40 + hx;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
   const fill = new THREE.AmbientLight("#ffffff", 0.3);

@@ -1011,6 +1011,38 @@ The shape of it, because it is the shape the next voice world should copy:
   arc inside one visit (`milestone`, at 3, 8, 15 and 30 spells). The
   greeting waits for the arrival shot; with the voice live, the voice greets.
 
+## Vibe Heights (apartments inside /city)
+
+A 40-storey bronze glass tower on block (5, 5), between the Arcade and the
+Eiffel Tower: `src/city/heights/` (`layout.ts` numbers, `index.ts` the
+building, `HeightsHud.tsx` the elevator panel, the ride and your home).
+Marble lobby with a concierge, two elevators, and a Sky Deck on the roof that
+is open to everybody. Homes are Vibe Lofts in three sizes.
+
+- **The homes are not modelled in the tower.** Stepping out of the elevator
+  lazy-loads `src/apartment/LoftScreen.tsx` over the city with your city
+  character, and City's tick returns early while it is open
+  (`heightsPausedRef`, the same hold as an arcade cabinet). So a home costs
+  the city nothing until you are in it, and it is disposed before the ride
+  down. Its engine takes the keys at the document in the capture phase
+  (`swallowKeys`) so City's many window key handlers never see them.
+- **Three sizes, one engine.** `ROOM`, `DOOR` and `ENTRY` in
+  `src/apartment/state.ts` are mutable, and `sizeRoomFor(tier)` resizes them
+  before a home is sanitised or built (one room is ever open at a time).
+  `Apartment.t` marks a Studio or Penthouse; absent is the Loft, which is the
+  same save, cloud row and invite link as `/apartment`. Studio and Penthouse
+  have their own ids and state keys (`store.ts`), and a share link or cloud
+  row resizes the room for its tier (`?tier=` on invite links too).
+- **Prices are the server's**: `home` in `COSMETICS` (vibe-economy), bought
+  with `buy_cosmetic` like a hat, so a home is a `home:<tier>` row in
+  `vibe_inventory` on every device. `src/apartment/tiers.ts` is the board's
+  copy; `src/test/heights.test.ts` checks they agree and that each tier's
+  first-day furniture fits its room. Unbought homes open as a show home
+  (`net: off`, read only) with a Buy button.
+- `?spawn=heights` lands in the lobby. `window.__cityHeights.{near, open, go,
+  leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
+  photographs the tower and rides lobby to deck to a show home and back.
+
 ## Zombie Tag (the code says Oni)
 
 `/zombies` (also `/oni`, `/tag`) is infection tag for a whole room at once:

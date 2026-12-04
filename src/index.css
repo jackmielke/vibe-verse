@@ -552,6 +552,15 @@ body.vibe-circus-knife [data-circus-keep] {
   visibility: visible;
 }
 
+/* Vibe City: at home in Vibe Heights (src/city/heights/HeightsHud.tsx) the
+   loft screen covers everything, so nothing of the city's HUD shows through. */
+body.vibe-heights-home {
+  visibility: hidden;
+}
+body.vibe-heights-home [data-heights-keep] {
+  visibility: visible;
+}
+
 /* Vibe City Photo Mode: the world and the photo bar, nothing else. Same
    visibility trick as the cinema seat above. See src/components/city/PhotoMode.tsx. */
 body.vibe-photo-mode {

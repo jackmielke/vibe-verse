@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-vibe-heights",
+    date: "2026-12-04",
+    emoji: "🏙️",
+    title: "Vibe Heights: your own apartment in the city",
+    body:
+      "A 40 storey glass tower has gone up between the Arcade and the Eiffel Tower. Walk into the marble lobby, take the elevator and buy a Studio, a Loft or the Penthouse with your Vibey Coins, then decorate it and invite friends. Tour any of them for free first, and the Sky Deck on the roof is open to everybody.",
+    tag: "new",
+    route: "/city?spawn=heights",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-calm-docks",
     date: "2026-12-04",
     emoji: "⚓",

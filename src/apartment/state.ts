@@ -19,10 +19,47 @@ import { KINDS, KIND_ORDER, kindOf, WALL_PAINTS, FLOORS, VIEWS, type Kind, type 
 /* The room                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Half-width (x), half-depth (z) and height of the loft, in metres. */
-export const ROOM = { hx: 6, hz: 4.5, h: 3.6 } as const;
+/**
+ * Half-width (x), half-depth (z) and height of the room, in metres.
+ *
+ * The Loft's numbers by default. Vibe Heights in /city sells three sizes of
+ * home (`tiers.ts`), and every rule in this file (sanitising, placement,
+ * collision) reads these fields at call time, so `setRoom` swaps the size
+ * before a home is loaded or built and everything follows. Only one room is
+ * ever open at once, which is what makes a module-level size safe.
+ */
+export const ROOM: { hx: number; hz: number; h: number } = { hx: 6, hz: 4.5, h: 3.6 };
 /** The front door, on the south wall (z = +hz), centred here. */
-export const DOOR = { x: 4.2, w: 1.1, h: 2.3 } as const;
+export const DOOR: { x: number; w: number; h: number } = { x: 4.2, w: 1.1, h: 2.3 };
+
+export type TierId = "studio" | "loft" | "penthouse";
+/** Room sizes of the three Vibe Heights homes: half-width, half-depth, height. */
+export const TIER_ROOMS: Record<TierId, [number, number, number]> = {
+  studio: [4.2, 3.4, 3.1],
+  loft: [6, 4.5, 3.6],
+  penthouse: [8, 6, 4.4],
+};
+/** Which tier an apartment (or raw saved data) is. */
+export function tierOf(a: unknown): TierId {
+  const t = a && typeof a === "object" ? (a as { t?: unknown }).t : undefined;
+  return t === "studio" || t === "penthouse" ? t : "loft";
+}
+/** Make the room the size of this tier. Call before sanitising or building a home of that tier. */
+export function sizeRoomFor(t: TierId): void {
+  const [hx, hz, h] = TIER_ROOMS[t];
+  setRoom(hx, hz, h);
+}
+/** The tier the room is sized for right now. */
+export function currentTier(): TierId {
+  return ROOM.hx === TIER_ROOMS.studio[0] ? "studio" : ROOM.hx === TIER_ROOMS.penthouse[0] ? "penthouse" : "loft";
+}
+
+/** Resize the room (and move the door and the guest spawn with it). */
+export function setRoom(hx: number, hz: number, h: number): void {
+  ROOM.hx = hx; ROOM.hz = hz; ROOM.h = h;
+  DOOR.x = hx - 1.8;
+  ENTRY.x = DOOR.x; ENTRY.z = hz - 0.7;
+}
 export const GRID = 0.25;
 export const MAX_ITEMS = 120;
 /** How close to a wall an item may stand (its back to the wall). */
@@ -53,6 +90,8 @@ export interface Apartment {
   view: View;
   /** Friends can move things too while the owner is home. */
   coop?: 1;
+  /** A Vibe Heights home that is not Loft sized (`tiers.ts`). Absent means the Loft. */
+  t?: "studio" | "penthouse";
   items: Item[];
 }
 
@@ -125,6 +164,7 @@ export function sanitize(raw: unknown): Apartment {
     items,
   };
   if (o.coop === 1 || o.coop === true) apt.coop = 1;
+  if (o.t === "studio" || o.t === "penthouse") apt.t = o.t;
   return apt;
 }
 
@@ -319,7 +359,7 @@ export function collide(apt: Apartment, x: number, z: number, rad = 0.28): [numb
 }
 
 /** Where a guest appears: just inside the front door. */
-export const ENTRY = { x: DOOR.x, z: ROOM.hz - 0.7, yaw: Math.PI } as const;
+export const ENTRY: { x: number; z: number; readonly yaw: number } = { x: DOOR.x, z: ROOM.hz - 0.7, yaw: Math.PI };
 
 /* ------------------------------------------------------------------ */
 /* The first apartment                                                 */
@@ -369,10 +409,11 @@ export function starter(name = "My Loft"): Apartment {
  * never reaches a server log). About 300 characters for a furnished loft.
  */
 
-type Packed = [1, string, number, number, number, number, Array<number[]>];
+type Packed = [1, string, number, number, number, number, Array<number[]>] | [1, string, number, number, number, number, Array<number[]>, number];
+const PACK_TIERS = ["", "studio", "penthouse"] as const;
 
 export function pack(apt: Apartment): Packed {
-  return [
+  const out: Packed = [
     1,
     apt.name,
     apt.wall,
@@ -385,17 +426,23 @@ export function pack(apt: Apartment): Packed {
       return row;
     }),
   ];
+  if (apt.t) out.push(PACK_TIERS.indexOf(apt.t));
+  return out;
 }
 
 export function unpack(p: unknown): Apartment {
   if (!Array.isArray(p) || p[0] !== 1) return sanitize({});
   const rows = Array.isArray(p[6]) ? p[6] : [];
+  const t = PACK_TIERS[num(p[7])] || undefined;
+  // A link to a Studio or a Penthouse opens a room that size (one room is open at a time).
+  sizeRoomFor(t ?? "loft");
   return sanitize({
     name: p[1],
     wall: p[2],
     floor: p[3],
     view: VIEWS[num(p[4])]?.id,
     coop: p[5] === 1,
+    t,
     items: rows.map((r: unknown) => {
       if (!Array.isArray(r)) return null;
       return { k: KIND_ORDER[num(r[0], -1)], x: num(r[1]) / 100, z: num(r[2]) / 100, y: num(r[3]) / 100, r: r[4], c: r[5], o: r[6] === 1 };

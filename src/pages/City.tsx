@@ -150,6 +150,8 @@ import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
 import { buildCircus, type Circus } from "@/city/circus";
 import { CircusHud } from "@/city/circus/CircusHud";
+import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
+import { HeightsHud } from "@/city/heights/HeightsHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -515,6 +517,7 @@ const DIRECT_SPAWNS = new Set([
   "placida",
   "zoo",
   "circus",
+  "heights",
   "gallery",
   "heist",
   "moon",
@@ -1312,6 +1315,12 @@ export default function City() {
   const circusHopRef = useRef<(() => void) | null>(null);
   const circusLeapRef = useRef(0);
   const circusKnifeLeaveRef = useRef<(() => void) | null>(null);
+  // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
+  const heightsRef = useRef<Heights | null>(null);
+  const heightsActRef = useRef<(() => boolean) | null>(null);
+  const heightsPlayerRef = useRef<THREE.Vector3 | null>(null);
+  const heightsPausedRef = useRef(false);
+  const heightsSpawnRef = useRef<(() => void) | null>(null);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2339,7 +2348,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2638,6 +2647,14 @@ export default function City() {
     scene.add(circus.group);
     district.boxes.push(...circus.boxes);
     circusRef.current = circus;
+
+    // Vibe Heights, the apartment tower on block (5, 5) between the Arcade and
+    // the Eiffel Tower: a marble lobby, two elevators, the Sky Deck, and your
+    // home (opened by HeightsHud over the paused city).
+    const heights = buildHeights({ lowDetail: smallScreen });
+    scene.add(heights.group);
+    district.boxes.push(...heights.boxes);
+    heightsRef.current = heights;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -2767,7 +2784,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3868,6 +3885,7 @@ export default function City() {
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
@@ -6289,6 +6307,7 @@ export default function City() {
           e.preventDefault();
           snowWarRideRef.current?.();
         } else if (storyRef.current?.act()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && heightsActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
@@ -8275,6 +8294,12 @@ export default function City() {
       placida.act(player.position);
     };
     // /city?spawn=circus: on the midway inside the arch, looking at the big top.
+    heightsPlayerRef.current = player.position;
+    heightsSpawnRef.current = () => {
+      player.position.copy(heights.spawn);
+      vel.set(0, 0, 0);
+      camYaw = heights.spawnYaw;
+    };
     circusSpawnRef.current = () => {
       if (circus.riding()) circus.hopOff();
       circus.knifeLeave();
@@ -8816,6 +8841,7 @@ export default function City() {
         if (ashram.inHall(p)) return "ashram";
         if (airport.indoors(p)) return "airport";
         if (landmarks.indoors(p)) return "landmark";
+        if (heights.contains(p)) return "heights";
         return null;
       },
       camPose: () => ({
@@ -8908,7 +8934,7 @@ export default function City() {
     let lastSnapAt = performance.now();
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
-      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p);
+      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p);
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -8943,7 +8969,7 @@ export default function City() {
         flyDprDropped = flyActive;
         glitchGuard.setDprCap(flyActive ? 1 : Infinity);
       }
-      glitchGuard.setPaused(cabinetOpenRef.current || renderer.xr.isPresenting);
+      glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || renderer.xr.isPresenting);
       glitchGuard.sample(now - lastTime);
       if (!document.hidden && !cabinetOpenRef.current) calmMotion.sample(now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -8951,6 +8977,8 @@ export default function City() {
       // At a Vibe Arcade cabinet the game in the frame gets the whole GPU;
       // the city holds still underneath and picks up where it left off.
       if (cabinetOpenRef.current) return;
+      // At home in Vibe Heights the loft screen draws over the city, which holds still.
+      if (heightsPausedRef.current) { keys.clear(); return; }
 
       // VR input: read the strongest thumbstick from any connected
       // controller and feed it through the same touch refs that the
@@ -10491,6 +10519,15 @@ export default function City() {
               persistVibeBalanceRef.current?.();
             }
             soundsRef.current?.fanfare?.();
+          }
+        }
+        {
+          const hl = heights.update(dt, player.position, !isDayLook(citySky.get()));
+          if (hl) {
+            player.position.copy(hl);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = hl.y;
           }
         }
         const lock = landmarks.update(dt, now, {
@@ -12067,7 +12104,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos) || heights.contains(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -12648,6 +12685,10 @@ export default function City() {
       circus.dispose();
       circusRef.current = null;
       circusSpawnRef.current = null;
+      heightsSpawnRef.current = null;
+      heightsPlayerRef.current = null;
+      heightsRef.current?.dispose();
+      heightsRef.current = null;
       circusActRef.current = null;
       circusHopRef.current = null;
       circusKnifeLeaveRef.current = null;
@@ -12912,6 +12953,7 @@ export default function City() {
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "circus") circusSpawnRef.current?.();
+      else if (spawn === "heights") heightsSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -15166,6 +15208,17 @@ export default function City() {
       {entered && <WizardHud wizard={wizardApi} open={wizardOpen} onOpenChange={setWizardOpen} />}
       {/* Bottom-center action stack: context buttons appear as you
           approach things — the zipline, a cow, Jerry, Vibey. */}
+      {/* Vibe Heights: portalled, and outside the hushable prompt stack, because
+          your home is open inside it and must not close when a prompt hides. */}
+      <HeightsHud
+        heights={heightsRef}
+        player={heightsPlayerRef}
+        actRef={heightsActRef}
+        charId={charName}
+        name={playerName}
+        isTouch={isTouch}
+        onPause={(p) => { heightsPausedRef.current = p; }}
+      />
       {entered && npcTarget === null && !hush.prompts && (
         /*
          * On a touchscreen the joystick (bottom-left) and the jump button

@@ -759,6 +759,14 @@ const COSMETICS: Record<string, Record<string, CosmeticSpec>> = {
     pineapple: { price: 250, title: "Pineapple Bombs" },
     blaster:   { price: 500, title: "Nova Blaster" },
   },
+  // Vibe Heights, the apartment tower in Vibe City. Bought once, a home is
+  // yours on every device; the decor itself lives in vibe_apartments.
+  // See src/apartment/tiers.ts.
+  home: {
+    studio:    { price: 150,  title: "Vibe Heights Studio" },
+    loft:      { price: 400,  title: "Vibe Heights Loft" },
+    penthouse: { price: 1200, title: "Vibe Heights Penthouse" },
+  },
 };
 
 /** `hat:crown`. Namespaced because "violet" is both a flame and a jetpack. */
