@@ -862,3 +862,38 @@ join.
 - The QR encoder is vendored (`src/lib/vendor/qrcode.js`, MIT), not
   installed: bun could not reach its registry here, and a `package.json`
   entry without a matching `bun.lock` is how a deploy breaks.
+
+## Vibe Lofts (your own apartment)
+
+`/apartment` (also `/loft`, `/my-place`) is a loft on the 30th floor over
+Vibe City that every visitor gets: `src/apartment/` plus
+`src/pages/Apartment.tsx`. Decorate it in a dollhouse view, hang out in it
+with your character, and invite friends by link.
+
+- **An apartment is data** (`state.ts`): a room style and up to 120 items
+  (`{k, x, z, y, r, c, o}`), sanitised on every way in. Placement is pure
+  (`placeAt`: floor grid, wall snap that avoids the glass and the door,
+  tabletops via `surfaceAt`, riders move with their table). The engine
+  (`engine.ts`) makes the scene match the data in `sync` and only rebuilds an
+  item whose kind or colour changed.
+- **Furniture is code, not GLBs** (`furniture.ts`), 42 kinds from rounded
+  boxes and canvases. A new kind is an entry in `KINDS`, a builder, and an
+  **append** to `KIND_ORDER`, which is the share-link format: never reorder
+  or remove from it. The test checks every kind is in it once.
+- **Lights are a fixed pool** of 6 + 3 party PointLights, repositioned to the
+  brightest switched-on things; the count never changes, so nothing recompiles.
+- **Invites**: `?visit=<id>#s=<snapshot>`. The fragment is the whole decor
+  (`encodeShare`, deflate + base64url, a few hundred characters), so a link
+  opens instantly with the owner offline. Live visiting is a Realtime
+  broadcast channel `apt-<id>` (`net.ts`): the owner's copy is the truth,
+  guests' edits (`ed`) are applied only by the owner's device, and only if
+  "Friends can decorate" is on or the edit just flicks a switch.
+- **Saving** is localStorage today. `store.ts` has the cloud half written
+  against `supabase/migrations/20261204030000_vibe_apartments.sql` (device
+  key capability, like the Wizard) and `CLOUD = false` until that migration is
+  applied; flip it and saves follow you and friends see your latest decor.
+- **Checking it here:** `node scripts/apartment-shot.mjs <dir>` photographs it
+  with the HUD (the WebGL frame from `window.__apt.snapshot()` laid under the
+  page) and runs an owner and a guest in two tabs on `?net=local`; `?asguest`
+  opens your own loft as a visitor sees it. Do not edit `src/` while it runs:
+  Vite hot-reloads the page and the shots come out in the wrong mode.
