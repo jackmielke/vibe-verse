@@ -95,6 +95,16 @@ export default function WhatsNewList({
                           🛠️ build mode
                         </span>
                       )}
+                      {e.auto && e.by && (
+                        <Link
+                          to="/creators"
+                          onClick={onNavigate}
+                          className="rounded-full bg-teal-400/15 px-2 py-0.5 text-[10.5px] font-medium text-teal-200 hover:bg-teal-400/25"
+                          title="See everything they built"
+                        >
+                          by {e.by}
+                        </Link>
+                      )}
                     </div>
                     {e.body && (
                       <p className={`mt-2 ${compact ? "text-[13px]" : "text-[14px]"} leading-relaxed text-white/75`}>{e.body}</p>

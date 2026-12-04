@@ -6,5 +6,6 @@
   "body": "Builders can open Vibey chats at /chats to see all their requests to Vibey as separate threads, each showing where it happened and how it is going. Replying inside a chat sends Vibey everything said so far, so it builds on its earlier work instead of starting fresh. You can start new chats, search old ones, and ship, stop, undo or retry from the thread.",
   "tag": "update",
   "world": "Vibe City",
-  "route": "/city"
+  "route": "/city",
+  "by": "Jack Mielke"
 }

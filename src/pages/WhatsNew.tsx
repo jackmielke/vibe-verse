@@ -30,6 +30,9 @@ export default function WhatsNew() {
             Every update to the Vibe Verse, newest first.
             {latest && <> Last update: {dayLabel(latest)}.</>}
           </p>
+          <Link to="/creators" className="mt-3 inline-block text-[13px] font-semibold text-teal-300 hover:text-teal-200">
+            Meet the people who built it →
+          </Link>
         </header>
         <WhatsNewList />
       </div>
