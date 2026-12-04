@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "science-center-big-ideas",
+    date: "2026-12-04",
+    emoji: "💡",
+    title: "Three new big ideas at the Science Center",
+    body: "Emmy Noether's symmetry, Vera Rubin's too-fast galaxies and David Deutsch's quantum computer now glow on lightboxes in the Vibe Science Center, with a spinning top, a turning galaxy and a qubit floating above them. Walk up and press E for the story behind each idea.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-quiet-streets",
     date: "2026-12-04",
     emoji: "🤫",
