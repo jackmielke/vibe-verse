@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-party-bus",
+    date: "2026-12-04",
+    emoji: "🚌",
+    title: "The Party Bus",
+    body: "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
+    tag: "new",
+    route: "/city?spawn=bus",
+    world: "Vibe City",
+  },
+  {
     id: "science-center-einstein-feynman",
     date: "2026-12-04",
     emoji: "🔭",

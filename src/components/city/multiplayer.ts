@@ -65,6 +65,13 @@ export interface PlayerState {
    * short string on a broadcast that was already being sent.
    */
   dance?: string | null;
+  /**
+   * Something this player is riding that every client draws in the same place
+   * from the clock, as `<what>:<where on it>` (the Party Bus sends
+   * `bus:x,z`, its spot on the deck). Peers resolve it through `rideAt` and
+   * draw the ghost there exactly, instead of chasing a moving point.
+   */
+  ride?: string | null;
 }
 
 export interface ChatMessage {
@@ -151,6 +158,8 @@ export interface Multiplayer {
    * beat behind the person who caused it.
    */
   countDancersNear(x: number, z: number, radius: number): number;
+  /** How many peers are riding something whose `ride` starts with `prefix`. */
+  countRiding(prefix: string): number;
   dispose(): void;
 }
 
@@ -239,6 +248,8 @@ interface Ghost {
   danceSk: DanceSkeleton | null;
   /** Whether the root transform has been handed back after a dance ended. */
   danceReleased: boolean;
+  /** What the peer says they are riding (see `PlayerState.ride`). */
+  ride?: string | null;
 }
 
 /** Stable small integer from a session id, for seeding a peer's groove. */
@@ -441,6 +452,8 @@ export function createMultiplayer(opts: {
   onBump?: (x: number, y: number, z: number, dirX: number, dirZ: number, speed: number) => void;
   onRebel?: (ev: RebelEvent) => void;
   onPlay?: (ev: PlayEvent, from: string) => void;
+  /** Resolve a peer's `ride` to where their ghost stands right now. */
+  rideAt?: (ride: string) => { x: number; y: number; z: number } | null;
 }): Multiplayer {
   const { scene, characterUrl, onChat, onPeers, onTimeMode, onEmote, onBump, onRebel, onPlay } = opts;
   let myName = opts.name;
@@ -654,6 +667,7 @@ export function createMultiplayer(opts: {
           g.mountKind = p.mount === "dragon" || p.mount === "pegasus" || p.mount === "turkey" || p.mount === "helicopter" ? p.mount : null;
           g.flap = !!p.flap; g.skyTag = !!p.skyTag && !!g.mountKind;
           g.dance = typeof p.dance === "string" ? p.dance : null;
+          g.ride = typeof p.ride === "string" && p.ride.length < 40 ? p.ride : null;
           g.stickers = sanitizeStickers(p.stickers);
           if (p.userId && g.userId !== p.userId) g.userId = p.userId;
           if (p.skyEvent) receiveTag(p.skyEvent);
@@ -934,6 +948,14 @@ export function createMultiplayer(opts: {
         if (local && now - g.heardAt > 60000) { removeGhost(id); continue; }
         if (!local && !presentKeys.has(id) && now - g.heardAt > 8000) { removeGhost(id); continue; }
         const p = g.group.position;
+        // Riding something drawn from the clock: stand exactly on it.
+        const rp = g.ride ? opts.rideAt?.(g.ride) : null;
+        if (rp) {
+          g.target.x = rp.x;
+          g.target.y = rp.y;
+          g.target.z = rp.z;
+          p.set(rp.x, rp.y, rp.z);
+        }
         const k = 1 - Math.pow(0.002, dt);
         const wasAt = p.x;
         if (p.distanceTo(new THREE.Vector3(g.target.x,g.target.y,g.target.z)) > 40) p.set(g.target.x,g.target.y,g.target.z);
@@ -1118,6 +1140,11 @@ export function createMultiplayer(opts: {
     showEmoteOnGhost(sid, emote) {
       const g = ghosts.get(sid);
       if (g) playEmoteOn(g, emote);
+    },
+    countRiding(prefix) {
+      let n = 0;
+      for (const g of ghosts.values()) if (g.ride && g.ride.startsWith(prefix)) n++;
+      return n;
     },
     countDancersNear(x, z, radius) {
       const r2 = radius * radius;

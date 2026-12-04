@@ -483,6 +483,13 @@ export interface Traffic {
    * centreline coordinate. Unknown streets are ignored.
    */
   closeStreet(street: { axis: 0 | 1; at: number } | null): void;
+  /**
+   * Things in the road that are not cars and not the player, which cars queue
+   * behind exactly as they do for a pedestrian: the Party Bus
+   * (`src/city/partyBus`). Axis-aligned half extents. Replaces the last list;
+   * pass [] to clear.
+   */
+  brakeFor(obstacles: ReadonlyArray<{ x: number; z: number; hx: number; hz: number }>): void;
   dispose(): void;
 }
 
@@ -929,6 +936,7 @@ export function buildTraffic(opts: {
     else lanes.set(k, [c]);
   }
 
+  let obstacles: ReadonlyArray<{ x: number; z: number; hx: number; hz: number }> = [];
   /** Clear distance from this car's nose to whatever is in front of it. */
   const clearAhead = (car: Car, player: THREE.Vector3 | null): number => {
     let best = Infinity;
@@ -954,6 +962,16 @@ export function buildTraffic(opts: {
       if (Math.abs(across - car.lane) > 2.6) continue;
       const d = wrap((along - car.t) * car.dir) - car.halfLong - other.halfLong;
       if (d > -0.5 && d < best) best = d;
+    }
+    for (const ob of obstacles) {
+      const along = car.axis === 0 ? ob.z : ob.x;
+      const across = car.axis === 0 ? ob.x : ob.z;
+      const hAcross = car.axis === 0 ? ob.hx : ob.hz;
+      const hAlong = car.axis === 0 ? ob.hz : ob.hx;
+      if (Math.abs(across - car.lane) < hAcross + 1.0) {
+        const d = wrap((along - car.t) * car.dir) - car.halfLong - hAlong;
+        if (d > -0.5 && d < best) best = d;
+      }
     }
     if (player) {
       const along = car.axis === 0 ? player.z : player.x;
@@ -1541,6 +1559,9 @@ export function buildTraffic(opts: {
     group,
     update,
     nearestRidable,
+    brakeFor(list) {
+      obstacles = list;
+    },
     closeStreet(st) {
       if (!st) { closed = null; return; }
       const index = centrelines.findIndex((c) => Math.abs(c - st.at) < 0.5);

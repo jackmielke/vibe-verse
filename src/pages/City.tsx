@@ -135,6 +135,8 @@ import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
 import { buildMetro, type MetroUi } from "@/city/metro";
+import { buildPartyBus, type PartyBusUi } from "@/city/partyBus";
+import { PartyBusHud, type BusInvite } from "@/components/city/PartyBusHud";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
@@ -485,6 +487,7 @@ const DIRECT_SPAWNS = new Set([
   "ashram",
   "metro",
   "hollow",
+  "bus",
   "placida",
   "gallery",
   "heist",
@@ -1225,6 +1228,14 @@ export default function City() {
   const abyssTouchRiseRef = useRef(0);
   const ashramActRef = useRef<(() => void) | null>(null);
   const ashramCanActRef = useRef(false);
+  // The Party Bus (src/city/partyBus): a dance floor on wheels that tours the city.
+  const [busUi, setBusUi] = useState<PartyBusUi | null>(null);
+  const [busInvite, setBusInvite] = useState<BusInvite | null>(null);
+  const busActRef = useRef<(() => void) | null>(null);
+  const busCanActRef = useRef(false);
+  const busCallRef = useRef<(() => void) | null>(null);
+  const busJoinRef = useRef<(() => void) | null>(null);
+  const dismissBusInvite = useCallback(() => setBusInvite(null), []);
   // The Vibe Metro (src/city/metro): kiosks, trains, the Ghost Line and The Hollow.
   const [metroUi, setMetroUi] = useState<MetroUi | null>(null);
   const metroActRef = useRef<(() => void) | null>(null);
@@ -2431,6 +2442,9 @@ export default function City() {
     // so the secret wall can take its own box back out when it opens.
     const metro = buildMetro({ lowDetail: smallScreen, boxes: district.boxes });
     scene.add(metro.group);
+    // The Party Bus: tours four sights on the wall clock; hop on with friends.
+    const partyBus = buildPartyBus({ traffic: district.traffic, lowDetail: smallScreen });
+    scene.add(partyBus.group);
     // Placida, a pastel village on an island off the north shore, reached by
     // its own little boat from a dock at the north end of the avenue at x = 140.
     const placida = buildPlacida({ lowDetail: smallScreen });
@@ -4015,7 +4029,17 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
+      rideAt: (r) => partyBus.rideAt(r),
       onPlay: (ev, from) => {
+        if (ev.k === "bus") {
+          // Somebody on the Party Bus is calling the crew.
+          const name = typeof ev.name === "string" ? ev.name.slice(0, 24) : "A friend";
+          if (!partyBus.riding()) {
+            setBusInvite({ name, at: Date.now() });
+            soundsRef.current?.chime?.(3);
+          }
+          return;
+        }
         if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
         else snowPlay.onPlay(ev, from);
       },
@@ -5183,6 +5207,10 @@ export default function City() {
         metroActRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && busCanActRef.current) {
+        busActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
         ashramActRef.current?.();
         return;
@@ -5735,6 +5763,19 @@ export default function City() {
         gates: () => race.devGates(),
         kiosk: () => race.kiosk.toArray(),
         grid: () => race.grid,
+      };
+      (window as unknown as Record<string, unknown>).__cityBus = {
+        state: () => partyBus.state(),
+        ui: () => partyBus.ui(player.position),
+        riding: () => partyBus.riding(),
+        ride: () => partyBus.ride(),
+        act: () => busActRef.current?.(),
+        join: () => busJoinRef.current?.(),
+        call: () => busCallRef.current?.(),
+        seek: (s: number) => partyBus.seek(s),
+        freeze: (on = true) => partyBus.freeze(on),
+        confetti: () => partyBus.confetti(),
+        riders: () => mp.countRiding("bus:"),
       };
       (window as unknown as Record<string, unknown>).__cityMetro = {
         ui: () => metro.ui(),
@@ -7725,6 +7766,53 @@ export default function City() {
       ensureAudioRef.current?.();
       const r = metro.act(player.position);
       if (r) metroGo(r.pos, r.yaw);
+    };
+    // The Party Bus: E (or the button) hops on within a few metres, and off
+    // again onto the kerb. Hopping on starts a dance; everybody's dance runs
+    // off the same clock, so a busload is a busload in step.
+    const busBoardAt = (force: boolean) => {
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return false;
+      const at = partyBus.board(player.position, force);
+      if (!at) return false;
+      ensureAudioRef.current?.();
+      player.position.copy(at);
+      vel.set(0, 0, 0);
+      onGround = true;
+      peakY = at.y;
+      modelYaw = partyBus.yaw();
+      modelHolder.rotation.y = modelYaw;
+      camYaw = partyBus.yaw() + Math.PI;
+      setDance("disco", true);
+      setBusInvite(null);
+      return true;
+    };
+    busActRef.current = () => {
+      if (partyBus.riding()) {
+        const off = partyBus.leave();
+        if (off) {
+          player.position.copy(off);
+          vel.set(0, 0, 0);
+          onGround = false;
+          peakY = off.y;
+          if (danceId) setDance(null, true);
+        }
+        return;
+      }
+      busBoardAt(false);
+    };
+    busJoinRef.current = () => {
+      if (!partyBus.riding()) busBoardAt(true);
+    };
+    let lastBusCall = 0;
+    busCallRef.current = () => {
+      if (Date.now() - lastBusCall < 8000) {
+        toast("📣 Already calling", { description: "Give them a few seconds to hop on." });
+        return;
+      }
+      lastBusCall = Date.now();
+      mp.sendPlay({ k: "bus", t: "call", name: localStorage.getItem("city.playerName") ?? "A friend" });
+      partyBus.confetti();
+      toast("📣 Calling the crew", { description: "Everybody in Vibe City just got a Hop on button." });
     };
     // /city?spawn=placida: under the arch at the top of the quay steps, looking up to the piazza.
     placidaSpawnRef.current = () => {
@@ -9864,6 +9952,29 @@ export default function City() {
           }
         }
         {
+          // The Party Bus: drive it from the clock, and keep a rider on its deck.
+          const block = lock || drivingKartRef.current >= 0 || !!activeMountRef.current || swimming || ridingZeppelin;
+          const bl = partyBus.update(dt, player.position, {
+            night: !isDayLook(citySky.get()),
+            muted: mutedRef.current || cinemaSeatedRef.current,
+            riders: mp.countRiding("bus:"),
+            busy: !!block,
+          });
+          if (bl) {
+            player.position.copy(bl.pos);
+            if (bl.grounded) {
+              vel.y = 0;
+              onGround = true;
+            }
+            peakY = bl.pos.y;
+          }
+          for (const ev of partyBus.events()) {
+            if (ev.type === "arrive" && ev.riding) toast(`🎉 ${ev.stop}`, { description: "Party Bus stop. Hop off (E) or keep dancing." });
+            else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
+            else if (ev.type === "leave" && danceId === "disco") setDance(null, true);
+          }
+        }
+        {
           // Cape Vibe: aboard the ship, or holding still for the launch camera.
           const llock = launch.update(dt, { player: player.position });
           if (llock && !lock) {
@@ -10289,6 +10400,17 @@ export default function City() {
                 prev === show || (prev && show && prev.place === show.place && prev.toast === show.toast && prev.boards.join() === show.boards.join() &&
                   prev.action?.label === show.action?.label && prev.riding?.secs === show.riding?.secs && prev.riding?.to === show.riding?.to &&
                   prev.watching?.label === show.watching?.label)
+                  ? prev
+                  : show,
+              );
+            }
+            {
+              const bu = partyBus.ui(player.position);
+              busCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (bu.canBoard || bu.riding);
+              const show = bu.canBoard || bu.riding || bu.guide ? bu : null;
+              setBusUi((prev) =>
+                prev === show || (prev && show && prev.canBoard === show.canBoard && prev.riding === show.riding && prev.at === show.at &&
+                  prev.next === show.next && prev.secs === show.secs && prev.guide === show.guide)
                   ? prev
                   : show,
               );
@@ -10888,6 +11010,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
+        ride: partyBus.ride(),
         mount: activeMountRef.current,
         flap: keys.has("Space") || touchJetRef.current,
         skyTag: skyTagRef.current && !!activeMountRef.current,
@@ -11696,6 +11819,11 @@ export default function City() {
       metroCanActRef.current = false;
       metroSpawnRef.current = null;
       metro.dispose();
+      busActRef.current = null;
+      busCanActRef.current = false;
+      busCallRef.current = null;
+      busJoinRef.current = null;
+      partyBus.dispose();
       placidaActRef.current = null;
       placidaCanActRef.current = false;
       placidaSpawnRef.current = null;
@@ -11941,6 +12069,7 @@ export default function City() {
       else if (spawn === "atlantis" || spawn === "sub" || spawn === "dome" || spawn === "hall") abyssSpawnRef.current?.(spawn);
       else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
+      else if (spawn === "bus") busJoinRef.current?.();
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
@@ -14616,6 +14745,15 @@ export default function City() {
               </div>
             </div>
           )}
+          <PartyBusHud
+            ui={busUi}
+            invite={busInvite}
+            isTouch={isTouch}
+            onAct={() => busActRef.current?.()}
+            onCall={() => busCallRef.current?.()}
+            onJoin={() => busJoinRef.current?.()}
+            onDismissInvite={dismissBusInvite}
+          />
           {metroUi && (
             <div className="flex flex-col items-center gap-2" data-metro>
               {metroUi.riding ? (

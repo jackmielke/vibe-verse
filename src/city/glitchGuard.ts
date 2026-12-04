@@ -391,11 +391,26 @@ export function createGlitchGuard(opts: {
       warmedAt = performance.now();
     };
     try {
-      const p = (renderer as unknown as { compileAsync?: (s: THREE.Scene, c: THREE.Camera) => Promise<unknown> }).compileAsync;
-      if (p) p.call(renderer, scene, opts.camera).then(done, done);
+      /* three's own compileAsync polls `currentProgram.isReady()` for every
+         material it compiled, and throws from a timer (so nothing can catch
+         it, and `warming` stays true for good) if one of them was disposed in
+         between: a spark sprite from a crash, say. So this is the same poll
+         with that case counted as ready. */
+      const mats = renderer.compile(scene, opts.camera) as unknown as Set<THREE.Material> | undefined;
+      const props = (renderer as unknown as { properties?: { get(m: THREE.Material): { currentProgram?: { isReady(): boolean } } } }).properties;
+      if (!mats || typeof mats.forEach !== "function" || !props) done();
       else {
-        renderer.compile(scene, opts.camera);
-        done();
+        const started = performance.now();
+        const check = () => {
+          if (disposed) return done();
+          mats.forEach((m) => {
+            const prog = props.get(m)?.currentProgram;
+            if (!prog || prog.isReady()) mats.delete(m);
+          });
+          if (mats.size === 0 || performance.now() - started > 20000) done();
+          else setTimeout(check, 16);
+        };
+        setTimeout(check, 16);
       }
     } catch (err) {
       console.warn("[GlitchGuard] warm-up failed", err);

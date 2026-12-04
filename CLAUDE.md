@@ -200,6 +200,29 @@ Mars pad, where the first ship stays parked.
 - The steam cloud is a sprite pool driven by `dt`, so a sandbox frame shows a
   few puffs where a real frame rate shows a cloud. Do not tune it here.
 
+## The Party Bus
+
+An open-top double-decker that tours Vibe City: `src/city/partyBus/` plus
+`src/components/city/PartyBusHud.tsx`. Four stops (Empire State, Space
+Needle, Eiffel Tower, Vibe Plaza), a light-up dance floor on the roof, Vibey
+DJing, a groove synthesised on the city's 120 BPM beat.
+
+- **Where the bus is is a pure function of the wall clock** (`route.ts`), so
+  nobody sends it anywhere. A rider adds one field to the position broadcast
+  they already send, `ride: "bus:x,z"` (their spot on the deck), and
+  `multiplayer.ts` resolves it through `rideAt` to stand their ghost exactly on
+  every copy of the bus. Interpolating a point moving at 8 m/s would trail it
+  by a body length.
+- Riders walk the deck: the frame loop moves you as usual and `update` turns
+  the step into the bus's frame and clamps it to the deck.
+- **Call the crew** is a `play` message `{ k: "bus" }`; everybody else gets a
+  Hop on card. `/city?spawn=bus` boards from anywhere, and is the invite link.
+- Traffic queues behind it through `Traffic.brakeFor`, and it shoves cars out
+  of its lane at the nose.
+- Check with `node scripts/city-bus.mjs <dir>`: two players on the `local`
+  transport, one calls, one hops on. `__cityBus.freeze()` pins the clock for a
+  photo, since the bus drives a body length between SwiftShader frames.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for
