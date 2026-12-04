@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T07:51:41.338Z",
+ "generated": "2026-12-04T08:01:45.686Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🌾",
+   "title": "Real grass all over Vibe City, and waves that stop at the shore",
+   "body": "Every lawn in the city now has real swaying grass when you walk on it: the parks, Placida's hilltop, the Rock, the radio island, the Circus, the sky airport, the sky islands and the Ashram, with tall gold grass across the Vibe Safari. The sea also knows where the islands are now, so waves turn turquoise and break white at their edges instead of washing over the Safari and the other islands. On slower devices the grass thins out on its own.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🎶",
    "title": "The Vibe Verse has a soundtrack",
    "body": "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
@@ -4853,14 +4861,6 @@
    "title": "Photo Mode in Vibe City",
    "body": "Press P, or 📸 Photo under More, and every button disappears so it is just you and the city. Pick a look (Golden hour, Noir, Dreamy, Vapor, Old film), drop it in a Polaroid, a Greetings from Vibe City postcard or a widescreen frame with the place and date on it, and save or share the shot.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🍿",
-   "title": "The Vibe Cinema has two floors now",
-   "body": "Downstairs is the Kai Mielke Theater, showing The Six-Flag War and everything else Kai made, including a marathon of the whole saga back to back with no breaks. Climb the grand staircase for the Grand Balcony and every other film, and grab popcorn, soda or candy at the concession stand.",
-   "route": "/city?spawn=cinema",
    "world": "Vibe City"
   }
  ]
