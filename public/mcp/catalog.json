@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T01:23:31.425Z",
+ "generated": "2026-12-04T01:25:27.581Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4352,6 +4352,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🎧",
+   "title": "Music at the Vibe Bowl in one tap",
+   "body": "Walk up to the Vibe Bowl in Vibe City and tap Play your Spotify: pick a station and it starts, no link to copy. You can still paste any playlist, album or song, and there is a paste button now too.",
+   "route": "/city?spawn=concert",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "⏸️",
    "title": "Pause the films, or watch them full screen",
    "body": "In the Vibe Cinema you can now pause any film and pick it up from the same frame, with the Pause button or K. Full screen fills your whole screen with the film, on a phone too, and Space pauses it there.",
@@ -4819,14 +4827,6 @@
    "emoji": "🎨",
    "title": "Graffiti on any wall",
    "body": "Walk up to any wall in Vibe City and a Tag this wall button appears (or press N). Pick your words, a colour and a style (Bubble, Wild, Drippy or Stencil) and spray. Spray again and the next piece goes up beside the last one. Your tags stay where you left them next time you visit. Only you can see them.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🌠",
-   "title": "Lasers instead of guns",
-   "body": "Vibe City is a little more chill. The pistol is now the Comet Ray, a retro laser pistol with copper rings and a crackling blue bolt, and the rooftop rifle is now the Star Lance, a laser carbine that fires green beams. If you already owned the pistol, you own the Comet Ray. The Super Soaker, the Paintball Marker and the Nova Blaster are all still here.",
    "route": "/city",
    "world": "Vibe City"
   }
