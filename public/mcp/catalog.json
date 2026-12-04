@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T15:23:40.371Z",
+ "generated": "2026-12-04T15:35:20.480Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "📱",
+   "title": "Vibe City stays open on phones",
+   "body": "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🤖",
    "title": "No more black screen on the way into Vibe City",
    "body": "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker.",
@@ -4854,14 +4862,6 @@
    "body": "A new walled courtyard on the east side of the city has six physicists on pedestals around a spinning atom: Einstein, Feynman, Newton, Curie, Hawking and Faraday. Walk up to one and press E (or tap) to read short lessons in plain words, and use the arrows to flip through them. You can also ask to be taken to the physics center.",
    "route": "/city",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🚩",
-   "title": "Flag War: a new island strategy game",
-   "body": "Pick one of six nations and fight for an archipelago of squiggly islands. Drag plan arrows from your islands, press GO, and every nation moves at once, just like the Six-Flag War films. Open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Meadows grow troops, dunes and crystal flats pay gold, peaks and marshes are hard to take.",
-   "route": "/flag-war",
-   "world": "Flag War"
   }
  ]
 }
