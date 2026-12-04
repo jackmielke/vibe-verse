@@ -1357,7 +1357,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         uniforms.uCalmBox.value.set(0, 0, 0, 0);
         return 0;
       }
-      calmTex = new THREE.DataTexture(field.data, field.w, field.h, THREE.RedFormat, THREE.UnsignedByteType);
+      calmTex = new THREE.DataTexture(new Uint8Array(field.data), field.w, field.h, THREE.RedFormat, THREE.UnsignedByteType);
       calmTex.magFilter = THREE.LinearFilter;
       calmTex.minFilter = THREE.LinearFilter;
       calmTex.generateMipmaps = false;
