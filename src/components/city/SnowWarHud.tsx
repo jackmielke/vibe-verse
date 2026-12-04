@@ -19,37 +19,69 @@ const RESULT = {
   frozen: { title: "FROZEN", line: "The Frostwing reached the plaza. Lovely and quiet, says the Admiral.", color: "#9fe3ff" },
 } as const;
 
-export function SnowWarHud(props: { hud: Hud; touch: boolean; onGo: () => void; onRide: () => void }) {
-  const { hud, touch } = props;
+export function SnowWarHud(props: {
+  hud: Hud;
+  touch: boolean;
+  onGo: () => void;
+  onRide: () => void;
+  /** "Not now": hide the chip, the captions and the result for this war. */
+  onDismiss: () => void;
+  /**
+   * Nothing but your own snowmobile and the ice. Set after "Not now", and in
+   * the first moments after arriving, unless you are standing in the battle.
+   */
+  muted: boolean;
+}) {
+  const { hud, touch, muted } = props;
   const k = touch ? "" : " (E)";
   return (
     <>
       {/* The chip: what is happening and how long for. */}
-      <div
+      {!muted && <div
         data-testid="snow-war"
         className="fixed top-[calc(env(safe-area-inset-top)+6.6rem)] md:top-[7.4rem] left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
       >
         <div
-          className="rounded-2xl px-3.5 py-2 text-white text-xs shadow-xl border border-sky-200/40 min-w-[15rem] max-w-[calc(100vw-2rem)]"
+          className="rounded-2xl px-3.5 py-2 text-white text-xs shadow-xl border border-sky-200/40 w-[min(21rem,calc(100vw-2rem))]"
           style={{ background: "linear-gradient(180deg, rgba(14,42,72,0.88), rgba(6,18,31,0.88))", backdropFilter: "blur(8px)" }}
         >
           <div className="flex items-center justify-between gap-3">
-            <span className="font-heading font-black tracking-[0.18em] text-sky-100">❄️ SNOW WAR</span>
-            <span className="tabular-nums font-semibold text-sky-200">
+            <span className="font-heading font-black tracking-[0.18em] text-sky-100 whitespace-nowrap">❄️ SNOW WAR</span>
+            <span className="ml-auto tabular-nums font-semibold text-sky-200 whitespace-nowrap">
               {hud.phase === "warning" ? `starts in ${mmss(hud.left)}` : hud.phase === "battle" ? mmss(hud.left) : hud.phase === "wrap" ? `next in ${mmss(hud.untilNext)}` : ""}
             </span>
+            {!hud.inField && hud.phase !== "warning" && (
+              <button
+                data-testid="snow-war-dismiss"
+                onClick={props.onDismiss}
+                aria-label="Not now"
+                title="Not now"
+                className="-mr-1.5 shrink-0 grid place-items-center w-6 h-6 rounded-full text-sky-100/70 hover:text-white hover:bg-white/15"
+              >
+                ✕
+              </button>
+            )}
           </div>
           {hud.phase === "warning" && (
-            <div className="mt-1 flex items-center justify-between gap-2">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
               <span className="text-sky-100/90">Frostwing sighted on the parade street</span>
               {!hud.inField && (
-                <button
-                  data-testid="snow-war-go"
-                  onClick={props.onGo}
-                  className="shrink-0 rounded-full bg-sky-300 text-slate-900 font-bold px-2.5 py-0.5 hover:bg-white"
-                >
-                  Go there
-                </button>
+                <span className="ml-auto shrink-0 flex items-center gap-1.5">
+                  <button
+                    data-testid="snow-war-notnow"
+                    onClick={props.onDismiss}
+                    className="rounded-full border border-sky-200/40 text-sky-100 font-semibold px-2.5 py-0.5 hover:bg-white/15"
+                  >
+                    Not now
+                  </button>
+                  <button
+                    data-testid="snow-war-go"
+                    onClick={props.onGo}
+                    className="rounded-full bg-sky-300 text-slate-900 font-bold px-2.5 py-0.5 hover:bg-white"
+                  >
+                    Go there
+                  </button>
+                </span>
               )}
             </div>
           )}
@@ -91,10 +123,10 @@ export function SnowWarHud(props: { hud: Hud; touch: boolean; onGo: () => void; 
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* The result. */}
-      {hud.outcome && (hud.phase === "wrap" || (hud.endedAgo >= 0 && hud.endedAgo < 10)) && (
+      {!muted && hud.outcome && (hud.phase === "wrap" || (hud.endedAgo >= 0 && hud.endedAgo < 10)) && (
         <div className="fixed top-[30%] left-1/2 -translate-x-1/2 z-30 pointer-events-none text-center animate-in fade-in zoom-in duration-500">
           <div
             className="font-heading font-black tracking-[0.2em] text-4xl md:text-6xl"
@@ -112,7 +144,7 @@ export function SnowWarHud(props: { hud: Hud; touch: boolean; onGo: () => void; 
       )}
 
       {/* Subtitles. */}
-      {hud.caption && (
+      {!muted && hud.caption && (
         <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] md:bottom-28 left-1/2 -translate-x-1/2 z-30 pointer-events-none w-[min(40rem,calc(100vw-2rem))] text-center">
           <span className="inline-block rounded-xl px-3 py-1.5 bg-black/60 text-white text-sm md:text-base leading-snug">
             <b className="font-heading tracking-wide mr-1.5" style={{ color: WHO[hud.caption.who]?.color }}>

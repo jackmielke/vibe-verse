@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-quiet-arrival",
+    date: "2026-12-04",
+    emoji: "🤫",
+    title: "A calmer arrival in Vibe City",
+    body: "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-film-library-next-previous",
     date: "2026-12-04",
     emoji: "⏭️",

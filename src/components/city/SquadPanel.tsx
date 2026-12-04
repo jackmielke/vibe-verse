@@ -10,7 +10,7 @@
  * `parseSquadCommand`, which makes the same calls the model would.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/city/quietToast";
 import type { Bodyguards, GuardId, GuardInfo, GuardOrder } from "@/city/bodyguards";
 import {
   runSquadCall,

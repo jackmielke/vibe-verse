@@ -28,7 +28,7 @@ import * as THREE from "three";
 import { releaseRenderer } from "@/lib/quality";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { motion, AnimatePresence } from "framer-motion";
-import { toast } from "sonner";
+import { toast, hushToasts, resetToasts } from "@/city/quietToast";
 import { Rocket } from "lucide-react";
 import { enableVR } from "@/lib/webxr";
 import { buildCardboardIsland, signTexture, VIBEVERSE_POSTER_URL, SNACK_MENU } from "@/components/city/cardboardIsland";
@@ -1500,6 +1500,26 @@ export default function City() {
   const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
   const snowWarGoRef = useRef<(() => void) | null>(null);
   const snowWarRideRef = useRef<(() => void) | null>(null);
+  // "Not now" on the Snow War chip sticks to that one war (its start in ms).
+  const [snowWarNotNow, setSnowWarNotNow] = useState<number>(() => {
+    try {
+      return Number(sessionStorage.getItem("city.snowwar.notnow") ?? 0) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  /*
+   * A quiet arrival (Jack, Dec 4 2026: on a phone the Snow War chip, a
+   * "Drive the monster truck" prompt and a toast all landed at once). For
+   * the first moments in the city nothing asks for attention: ride prompts
+   * wait until you have walked a few steps or a few seconds have passed,
+   * live events (the Snow War chip) a little longer, and toasts longest
+   * (src/city/quietToast.ts), after which they come one at a time. `arrivalRef` is when and where your
+   * feet first touched the city; the snow timer below lifts the hush.
+   */
+  const ARRIVAL_HUSH = { promptsS: 8, movedM: 3, eventsS: 12, toastsS: 20 };
+  const arrivalRef = useRef<{ t0: number; x: number; z: number } | null>(null);
+  const [hush, setHush] = useState({ prompts: true, events: true });
   const snowThrowRef = useRef<(() => void) | null>(null);
   const giftRef = useRef<Gift | null>(null);
   const openGiftRef = useRef<(() => void) | null>(null);
@@ -7722,6 +7742,22 @@ export default function City() {
         setSnowHud(h);
       }
       {
+        // The quiet arrival: lift the hush on time, or once you walk off.
+        const a = arrivalRef.current;
+        if (a) {
+          if (Number.isNaN(a.x)) {
+            a.x = player.position.x;
+            a.z = player.position.z;
+          }
+          const s = (performance.now() - a.t0) / 1000;
+          const moved = Math.hypot(player.position.x - a.x, player.position.z - a.z) > ARRIVAL_HUSH.movedM;
+          const prompts = s < ARRIVAL_HUSH.promptsS && !moved;
+          const events = s < ARRIVAL_HUSH.eventsS;
+          setHush((h) => (h.prompts === prompts && h.events === events ? h : { prompts, events }));
+          if (!prompts && !events) arrivalRef.current = null;
+        }
+      }
+      {
         const w = snowWar.hud();
         const show = w.phase !== "quiet" || w.riding;
         const wr = show ? { ...w, left: Math.ceil(w.left), untilNext: Math.ceil(w.untilNext), frozen: Math.round(w.frozen * 4) / 4, forts: w.forts.map((f) => Math.round(f * 20) / 20), fortress: Math.round(w.fortress * 50) / 50 } : null;
@@ -10738,7 +10774,7 @@ export default function City() {
             heistToastShown = true;
             toast("🪙 Zeppelin Heist", {
               description:
-                "A sky coin appears on the zeppelin every few minutes — look for the golden beacon and grab it for +15 ✦.",
+                "A sky coin appears on the zeppelin every few minutes. Look for the golden beacon and grab it for +15 ✦.",
             });
           }
         }
@@ -12936,6 +12972,21 @@ export default function City() {
   };
 
   const cityReady = loadFrames >= 12;
+  // Start the quiet arrival once you are in and the city is on screen.
+  useEffect(() => {
+    if (!entered || !cityReady) return;
+    arrivalRef.current = { t0: performance.now(), x: NaN, z: NaN };
+    setHush({ prompts: true, events: true });
+    hushToasts(ARRIVAL_HUSH.toastsS * 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entered, cityReady]);
+  useEffect(() => {
+    // Nothing to say while you choose who to be or the city loads; the
+    // arrival effect above turns this into a short, fixed hush.
+    hushToasts(Infinity);
+    return () => resetToasts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const carouselEnter = useCallback(
     (id: string) => {
       if (enteredRef.current) return;
@@ -14904,8 +14955,18 @@ export default function City() {
         <SnowWarHud
           hud={snowWarHud}
           touch={isTouch}
+          muted={!snowWarHud.inField && !snowWarHud.riding && (hush.events || snowWarNotNow === snowWarHud.id)}
           onGo={() => snowWarGoRef.current?.()}
           onRide={() => snowWarRideRef.current?.()}
+          onDismiss={() => {
+            const id = snowWarHud.id;
+            setSnowWarNotNow(id);
+            try {
+              sessionStorage.setItem("city.snowwar.notnow", String(id));
+            } catch {
+              /* private mode: it still holds for this visit */
+            }
+          }}
         />
       )}
 
@@ -14961,7 +15022,7 @@ export default function City() {
       {entered && <WizardHud wizard={wizardApi} open={wizardOpen} onOpenChange={setWizardOpen} />}
       {/* Bottom-center action stack: context buttons appear as you
           approach things — the zipline, a cow, Jerry, Vibey. */}
-      {entered && npcTarget === null && (
+      {entered && npcTarget === null && !hush.prompts && (
         /*
          * On a touchscreen the joystick (bottom-left) and the jump button
          * (bottom-right) live at this same height, and a full-width panel of
