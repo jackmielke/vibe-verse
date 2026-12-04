@@ -540,6 +540,15 @@ export const FILMS: Film[] = [
     poster: "/films/vibeverse-action-reel.jpg",
     runtime: 46.1,
   },
+  {
+    key: "golden-hour",
+    shelf: "feature",
+    title: "Golden Hour",
+    blurb: "Vibey and Pip on Colony Beach at sunset, and the worst thing Vibey ever built. A Vibe Life short.",
+    src: "/films/golden-hour.mp4",
+    poster: "/films/golden-hour.jpg",
+    runtime: 51.8,
+  },
   reel("vibe-verse-trailer", "Vibe Verse: The Trailer", "Every world worth the trip, in about a minute and a half. Bring popcorn.", [
     { clip: "city", title: "Vibe City", line: "One town. Every door opens.", seconds: 7 },
     { clip: "kart", title: "Vibe Kart", line: "Somewhere, a banana peel waits.", seconds: 7 },

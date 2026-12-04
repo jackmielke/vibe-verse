@@ -26,6 +26,13 @@ export interface Shot {
   fov?: number;
   /** Eye and look are offsets from the player's feet at the start of the cut. */
   rel?: boolean;
+  /**
+   * A camera move that is not a straight ease (an orbit, a crane, a track):
+   * a pure function of `k` (0..1 across the shot, already eased) and `t`
+   * (seconds into the cut). Overrides eye/look while it runs. `src/studio/camera.ts`
+   * builds these.
+   */
+  cam?: (k: number, t: number) => { eye: Vec3; look: Vec3; fov?: number };
 }
 
 export interface Line {

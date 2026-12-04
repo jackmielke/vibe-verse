@@ -25,9 +25,10 @@ import { createStage, type Actor, type Mood } from "./actors";
 import { lineDur, type Chapter, type Cut, type CueApi, type Mission, type Step, type StoryHostLike, type TalkTarget, type Vec3 } from "./script";
 import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
 import { SEASON_CUTS, hideSeason } from "./vibelife/season";
+import { STUDIO_CUTS } from "@/studio/films";
 
-/** Film-only cuts (the Vibe Life episodes): playable through the dev hook, never a mission. */
-const FILM_CUTS: Record<string, Cut> = SEASON_CUTS;
+/** Film-only cuts (the Vibe Life episodes and the studio's films): playable through the dev hook, never a mission. */
+const FILM_CUTS: Record<string, Cut> = { ...SEASON_CUTS, ...STUDIO_CUTS };
 
 export { CHAPTER1, CUTS };
 
@@ -572,6 +573,11 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       const l2 = s.look2 ?? s.look;
       shotEye.set(s.eye[0] + (e2[0] - s.eye[0]) * k, s.eye[1] + (e2[1] - s.eye[1]) * k, s.eye[2] + (e2[2] - s.eye[2]) * k);
       shotLook.set(s.look[0] + (l2[0] - s.look[0]) * k, s.look[1] + (l2[1] - s.look[1]) * k, s.look[2] + (l2[2] - s.look[2]) * k);
+      const custom = s.cam?.(k, t);
+      if (custom) {
+        shotEye.set(custom.eye[0], custom.eye[1], custom.eye[2]);
+        shotLook.set(custom.look[0], custom.look[1], custom.look[2]);
+      }
       if (s.rel) {
         shotEye.x += cut.anchor[0];
         shotEye.y += cut.anchor[1];
@@ -580,7 +586,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
         shotLook.y += cut.anchor[1];
         shotLook.z += cut.anchor[2];
       }
-      shotFov = s.fov ?? 50;
+      shotFov = custom?.fov ?? s.fov ?? 50;
       shotPlayer = c.player !== false;
       keyLight.position.copy(shotLook).lerp(shotEye, 0.45);
       keyLight.position.y += 2.2;

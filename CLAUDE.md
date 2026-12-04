@@ -311,6 +311,29 @@ writes `by` (the builder's name from `Requested-By`) into its What's New file,
 and any name that is not in the roster gets a generated profile. Builders only,
 never an email. `node scripts/creators-shot.mjs <dir>` photographs it.
 
+## The Studio (making films)
+
+Episodes, trailers, the Daily and short films all go through one pipeline:
+`src/studio/` (the bible, camera moves, the script format, one file per film)
+plus `scripts/studio/` (dump, shoot, cut). `scripts/studio/README.md` is the
+whole how-to; `src/studio/films/golden-hour.ts` is the worked example.
+
+- **The bible (`src/studio/bible.ts`) is where voice ids live.** Vibey is
+  British R2 `EQC5zQOuq9t6MrkD0MPT` and nothing else. Colours come from the
+  game's own `CAST`, so a subtitle and a nameplate agree.
+- **A scene is a Story Mode `Cut`**, registered through
+  `src/studio/films/index.ts` into the dev hook's film cuts, so the recorder
+  films it with `__cityStory.playCut` exactly like a Vibe Life episode.
+  `Shot.cam` (a pure function of the eased shot progress) is what lets an
+  orbit or a crane be a real curve; `src/studio/camera.ts` builds them.
+- **Clean capture** (`shoot.mjs`): only the largest canvas is grabbed (no
+  HUD, no minimap), every scene is rehearsed before the take so bodies and
+  shaders are loaded, and a frame that jumps or goes blank inside a shot is
+  re-rendered at the same moment. Its report says how many; look at the sheet.
+- **Voices** come from the ElevenLabs connector and reach the container only
+  through Jack's Mac (Remote Control curl into `~/dev/clips/studio/<film>`,
+  then `device_stage_files`). Time lines to the real takes.
+
 ## What's New
 
 `/whats-new` is the player-facing changelog, reachable from the ✨ New chip in
