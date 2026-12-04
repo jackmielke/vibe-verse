@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T07:29:42.570Z",
+ "generated": "2026-12-04T07:33:13.866Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🎪",
+   "title": "The Vibe Circus",
+   "body": "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
+   "route": "/city?spawn=circus",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🛫",
    "title": "Vibe Airport took off into the sky",
    "body": "The airport is now a floating island, smaller and higher, hovering 40 metres over the sea on glowing thrusters. Walk the causeway off Vibe City's north-west shore and stand on the light in the Sky Lift to ride up. Planes now roll off the edge of the island when they take off, and a Vibe Air shuttle flies laps out to the aircraft carrier, lands on the deck and gets flung off the bow by the catapult.",
@@ -4852,14 +4860,6 @@
    "emoji": "🎬",
    "title": "The Big Chill is showing at the Vibe Cinema",
    "body": "All three Story Mode episodes of Chapter 1 are on the big screen in Vibe City, filmed right inside the city: Lights Out, Cold Shoulder and Mort's Big Night. There is a trailer too, and Pull Up a Box, a short film about where the Vibe Verse came from.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "📖",
-   "title": "Story Mode, Chapter 1: The Big Chill",
-   "body": "The Glow over Vibe City has gone dark and the three penguin nations blame each other. Tap 📖 Story in Vibe City for six missions with cutscenes: ask the locals, calm the generals, paint Mort's crew, chase a getaway car and catch Mad Mort before he blasts off.",
    "route": "/city",
    "world": "Vibe City"
   }
