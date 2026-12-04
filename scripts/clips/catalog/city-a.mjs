@@ -132,17 +132,29 @@ export const CITY_A = [
     const A = [300, -160];
     const at = (x, y, z) => [A[0] + x, y, A[1] + z];
     const R = "/city?fresh=1&spawn=zoo&golden&holiday=off";
+    const herd = (sp, r, h) => city({
+      route: R, seconds: 5,
+      before: async (t) => { await t.wait(3000); const a = await t.eval((sp) => window.__cityZoo.animals().find((x) => x.species === sp), sp); const c = a.at[0]; await t.eval((c) => window.__cityWarp(c[0] + 12, 3, c[1] + 12), c); await t.wait(2500); },
+      path: `const hs = window.__cityZoo.animals().find((x) => x.species === "${sp}"); const n = hs.at.length; let cx = 0, cz = 0; for (const q of hs.at) { cx += q[0] / n; cz += q[1] / n; }
+        window.__clip.c = window.__clip.c || [cx, cz]; const c = window.__clip.c; c[0] += (cx - c[0]) * 0.05; c[1] += (cz - c[1]) * 0.05; const a = 0.7 + t * 0.1;
+        return { player: false, eye: [c[0] + Math.sin(a) * ${r}, ${h}, c[1] + Math.cos(a) * ${r}], look: [c[0], 1.2, c[1]], fov: 50, fog: 1 };`,
+    });
     return [
       ["zoo-aerial", "The safari island from the air", "city", "Vibe Zoo", "zoo,safari,animals,aerial", view(at(-110, 70, 70), at(0, 0, -5), 50, { route: R, slide: 8 })],
       ["zoo-gate", "The safari gate", "city", "Vibe Zoo", "zoo,safari,gate", view(at(-92, 4.5, 20), at(-60, 5, 20), 55, { route: R, push: 0.25 })],
       ["zoo-giraffes", "Giraffes", "city", "Vibe Zoo", "zoo,giraffe,animals", view(at(-46, 5, -16), at(-28, 3.5, -34), 55, { route: R })],
       ["zoo-waterhole", "The waterhole", "city", "Vibe Zoo", "zoo,waterhole,animals,elephant", view(at(-18, 6, -50), at(4, 1.5, -30), 55, { route: R })],
-      ["zoo-lions", "The lion pride", "city", "Vibe Zoo", "zoo,lion,animals", view(at(56, 6, 4), at(36, 3, -6), 50, { route: R })],
-      ["zoo-zebras", "Zebras on the plains", "city", "Vibe Zoo", "zoo,zebra,animals,plains", view(at(-30, 4, 54), at(-6, 1, 36), 55, { route: R })],
+      ["zoo-lions", "The lion pride", "city", "Vibe Zoo", "zoo,lion,animals", herd("lion", 12, 3)],
+      ["zoo-zebras", "Zebras on the plains", "city", "Vibe Zoo", "zoo,zebra,animals,plains", herd("zebra", 14, 3)],
+      ["zoo-elephants", "Elephants", "city", "Vibe Zoo", "zoo,elephant,animals", herd("elephant", 16, 4)],
+      ["zoo-rhinos", "Rhinos", "city", "Vibe Zoo", "zoo,rhino,animals", herd("rhino", 12, 3)],
+      ["zoo-hippos", "Hippos", "city", "Vibe Zoo", "zoo,hippo,animals,water", herd("hippo", 12, 3)],
+      ["zoo-flamingos", "Flamingos", "city", "Vibe Zoo", "zoo,flamingo,birds,pink", herd("flamingo", 9, 2)],
+      ["zoo-ostriches", "Ostriches", "city", "Vibe Zoo", "zoo,ostrich,birds", herd("ostrich", 10, 2.5)],
       ["zoo-golden-animal", "The rare golden animal", "city", "Vibe Zoo", "zoo,golden,rare,animals", city({
         route: R, seconds: 4,
-        before: async (t) => { await t.wait(3000); const g = await t.eval(() => window.__cityZoo.golden()); await t.eval((g) => { window.__clip.g = g; const p = g?.pos ?? [g?.x, g?.y, g?.z]; window.__cityWarp(p[0] + 8, 3, p[2] + 8); }, g); await t.wait(2500); },
-        path: `const g = window.__cityZoo.golden(); const p = (g && (g.pos || [g.x, g.y, g.z])) || [300, 2, -160]; const a = 0.8 + t * 0.15;
+        before: async (t) => { await t.wait(3000); const g = await t.eval(() => window.__cityZoo.golden()); await t.eval((g) => { window.__clip.g = g; const p = g?.at ?? [300, 2, -160]; window.__cityWarp(p[0] + 8, 3, p[2] + 8); }, g); await t.wait(2500); },
+        path: `const g = window.__cityZoo.golden(); const p = (g && g.at) || [300, 2, -160]; const a = 0.8 + t * 0.15;
           return { player: false, eye: [p[0] + Math.sin(a) * 9, 4, p[2] + Math.cos(a) * 9], look: [p[0], 2.6, p[2]], fov: 50, fog: 1 };`,
       })],
       ["zoo-jeep-safari", "Riding the safari jeep", "city", "Vibe Zoo", "zoo,jeep,safari,ride,animals", city({
