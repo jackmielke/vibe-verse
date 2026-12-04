@@ -4,19 +4,44 @@
  * seventh (Dec 2); each is an SVG on a disc drawn by
  * launcher.css, which also gives each its own motion while a build runs and
  * a mint glow when it goes live. The pick is per device.
+ *
+ * Dec 4: "Vibey" is now Vibey's own face from the Vibe Life show (the gold
+ * goggle robot, cropped from its portrait), the show's Wizard joins him, and
+ * any photographed roster character can be summoned as `char:<id>`, drawn as
+ * a round profile photo. The id stays `robot` so an old pick carries over.
  */
 import { useEffect, useState } from "react";
 
+import { CHARACTER_FACES } from "@/lib/characterFaces";
+import vibeyFace from "@/assets/build-mode/vibey-face.png";
+import wizardFace from "@/assets/build-mode/wizard-face.png";
+
 export const LOOKS = [
+  { id: "robot", name: "Vibey" },
+  { id: "wizard", name: "The Wizard" },
   { id: "halo", name: "Halo" },
   { id: "star", name: "Star buddy" },
   { id: "wave", name: "Waveform" },
   { id: "terminal", name: "Terminal" },
   { id: "bulb", name: "Light bulb" },
   { id: "magic", name: "Magic wand" },
-  { id: "robot", name: "Vibey robot" },
 ] as const;
-export type Look = (typeof LOOKS)[number]["id"];
+/** One of LOOKS, or `char:<roster id>` for a summoned character. */
+export type Look = (typeof LOOKS)[number]["id"] | `char:${string}`;
+
+/** A summoned character's id, or null for a built-in look. */
+export const charOf = (look: Look): string | null => (look.startsWith("char:") ? look.slice(5) : null);
+
+/** The round photo a look shows, if it is a photo rather than a glyph. */
+export function lookPhoto(look: Look): string | undefined {
+  if (look === "robot") return vibeyFace;
+  if (look === "wizard") return wizardFace;
+  const id = charOf(look);
+  return id ? CHARACTER_FACES[id] : undefined;
+}
+
+const isLook = (v: string | null): v is Look =>
+  !!v && (LOOKS.some((l) => l.id === v) || (v.startsWith("char:") && !!CHARACTER_FACES[v.slice(5)]));
 
 const KEY = "vibe.buildMode.look";
 const EVENT = "vibe-build-look";
@@ -24,11 +49,11 @@ const EVENT = "vibe-build-look";
 function read(): Look {
   try {
     const v = localStorage.getItem(KEY);
-    if (LOOKS.some((l) => l.id === v)) return v as Look;
+    if (isLook(v)) return v;
   } catch {
     /* private mode */
   }
-  return "halo";
+  return "robot";
 }
 
 export function setLook(look: Look) {
@@ -59,6 +84,8 @@ const SPARK = "M8 1.5c.5 3.2 1.8 4.6 5 5-3.2.5-4.5 1.8-5 5-.5-3.2-1.8-4.5-5-5 3.
 
 /** The glyph inside the disc, 24 units square. */
 export function LookGlyph({ look }: { look: Look }) {
+  const photo = lookPhoto(look);
+  if (photo) return <img className="vbl-photo" src={photo} alt="" draggable={false} decoding="async" loading="lazy" />;
   switch (look) {
     case "halo":
       return (
@@ -141,19 +168,7 @@ export function LookGlyph({ look }: { look: Look }) {
           </g>
         </svg>
       );
-    case "robot":
-      return (
-        <svg className="vbl-glyph" viewBox="0 0 24 24">
-          <line x1="12" y1="2.5" x2="12" y2="5.5" stroke="#efeaff" strokeWidth="1.4" />
-          <circle className="vbl-ant" cx="12" cy="2.4" r="1.6" fill="#5ef2c2" />
-          <rect x="4" y="5.5" width="16" height="13.5" rx="5" fill="#efeaff" />
-          <rect x="6" y="8" width="12" height="8" rx="3.5" fill="#1b1840" />
-          <g className="vbl-eyes">
-            <rect className="vbl-eye" x="8.2" y="10" width="2.4" height="3.6" rx="1.2" fill="#7ef0d0" />
-            <rect className="vbl-eye" x="13.4" y="10" width="2.4" height="3.6" rx="1.2" fill="#7ef0d0" />
-          </g>
-          <path className="vbl-happy" d="M8 12.6q1.4-1.8 2.8 0M13.2 12.6q1.4-1.8 2.8 0" fill="none" stroke="#7ef0d0" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      );
+    default:
+      return null;
   }
 }

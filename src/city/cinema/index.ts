@@ -130,6 +130,10 @@ export interface CinemaUi {
   nextEp: { key: string; title: string } | null;
   /** Seconds left on a picked episode's end card before the next one rolls. */
   endCard: number;
+  /** The film on your floor is held on a frame (yours only). */
+  paused: boolean;
+  /** There is a film rolling (or held) that Pause can act on. */
+  canPause: boolean;
 }
 
 export interface Cinema {
@@ -156,6 +160,19 @@ export interface Cinema {
   pick(key: string | null): void;
   /** Turn the sound on from a click, for browsers that blocked it. */
   unmute(): void;
+  /**
+   * Hold the film on your floor, or roll it on from where it stopped. The
+   * programme is the shared wall clock, so pausing it turns it into a private
+   * screening from that frame, exactly like a pick; it rejoins the programme
+   * when it ends.
+   */
+  togglePause(): void;
+  /**
+   * Show the projector's own video in `host` (the full screen view), or put
+   * it back out of sight with null. The same element feeds the 3D screen, so
+   * nothing reloads and both stay in step.
+   */
+  attachScreen(host: HTMLElement | null): void;
   ui(): CinemaUi;
   /** The projector's state, for scripts. */
   debug(): { src: string; paused: boolean; time: number; ready: number; muted: boolean; onScreen: "film" | "card"; floor: Floor; curtains: [number, number] } | null;
@@ -770,7 +787,8 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     beamMat: THREE.MeshBasicMaterial;
     curtains: THREE.Mesh[];
     open: number;
-    picked: { film: Film; start: number } | null;
+    /** `pausedAt` set: held on that frame, in seconds into the film. */
+    picked: { film: Film; start: number; pausedAt?: number } | null;
     showing: Showing;
   }
 
@@ -1278,11 +1296,29 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   let video: HTMLVideoElement | null = null;
   let videoTex: THREE.VideoTexture | null = null;
   let loadedSrc = "";
+  // The decks live in the page (out of sight) so the full screen view can
+  // borrow the one on screen: moving a connected <video> does not pause it.
+  let holder: HTMLDivElement | null = null;
+  let screenHost: HTMLElement | null = null;
+  const placeDecks = () => {
+    decks.forEach((d, i) => {
+      const parent = screenHost ?? holder;
+      if (parent && d.el.parentElement !== parent) parent.appendChild(d.el);
+      const st = d.el.style;
+      if (screenHost) {
+        st.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;";
+        st.opacity = i === cur ? "1" : "0";
+      } else {
+        st.cssText = "position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;";
+      }
+    });
+  };
   const syncDeck = () => {
     const d = decks[cur];
     video = d?.el ?? null;
     videoTex = d?.tex ?? null;
     loadedSrc = d?.src ?? "";
+    if (screenHost) placeDecks();
   };
   let needsTap = false;
   let mutedNow = false;
@@ -1317,6 +1353,13 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     el.preload = "auto";
     el.crossOrigin = "anonymous";
     const d: Deck = { el, tex: null, src: "", startAt: 0, slip: 0, shown: false, seekedAt: -99 };
+    if (!holder && typeof document !== "undefined") {
+      holder = document.createElement("div");
+      holder.setAttribute("data-cinema-decks", "");
+      holder.style.cssText = "position:fixed;left:-8px;top:-8px;width:2px;height:2px;overflow:hidden;pointer-events:none;";
+      document.body.appendChild(holder);
+    }
+    holder?.appendChild(el);
     el.addEventListener("loadedmetadata", () => {
       if (d.startAt > 0) {
         try { el.currentTime = d.startAt; } catch { /* not seekable yet */ }
@@ -1341,7 +1384,10 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   };
   /** Put `src` on screen: from the spare deck if it is already threaded there. */
   const thread = (src: string, at = 0) => {
-    if (!decks.length) decks.push(makeDeck(), makeDeck());
+    if (!decks.length) {
+      decks.push(makeDeck(), makeDeck());
+      placeDecks();
+    }
     const a = decks[cur];
     if (a.src === src) return;
     const b = decks[1 - cur];
@@ -1365,9 +1411,13 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
     b.el.pause();
     loadDeck(b, src, at);
   };
+  const held = () => halls[floor].picked?.pausedAt != null;
+  /** Where the projector on your floor is aiming this frame (a full-length
+   *  film only, not a reel's loop), so Pause can tell how far behind it is. */
+  const aim = { floor: 0 as Floor | 0, src: "", at: 0 };
   const tryPlay = () => {
     const v = video;
-    if (!v || !v.paused) return;
+    if (!v || !v.paused || held()) return;
     v.play().catch((e: unknown) => {
       // No sound without a gesture: play silently and offer a tap. Any other
       // rejection (a pause() landing first, say) is not about sound.
@@ -1385,6 +1435,9 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
   let seatFloor: Floor = 1;
   const seatAt = new THREE.Vector3();
   const nowShowing = (hall: HallRt): Showing => {
+    if (hall.picked?.pausedAt != null) {
+      return { film: hall.picked.film, index: -1, at: hall.picked.pausedAt, intermission: false, next: hall.picked.film, nextIn: 0 };
+    }
     if (hall.picked) {
       const at = Date.now() / 1000 - hall.picked.start;
       if (at < hall.picked.film.runtime + 1) {
@@ -1479,8 +1532,42 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
       needsTap = false;
       if (video) {
         video.muted = mutedNow;
-        void video.play().catch(() => undefined);
+        if (!held()) void video.play().catch(() => undefined);
       }
+    },
+    togglePause() {
+      const hall = halls[floor];
+      const now = Date.now() / 1000;
+      const p = hall.picked;
+      if (p?.pausedAt != null) {
+        hall.picked = { film: p.film, start: now - p.pausedAt };
+      } else {
+        const showing = (hall.showing = nowShowing(hall));
+        if (showing.intermission) return;
+        // Hold the frame you are actually looking at, which is not always the
+        // clock's: a deck that stalled to buffer (or is still catching up
+        // after a load) runs behind it, so take how far behind from the deck.
+        const deck = inside && decks.length ? decks[cur] : null;
+        let lag = deck?.slip ?? 0;
+        if (deck && video && aim.floor === floor && aim.src === loadedSrc && video.readyState >= 1) {
+          const behind = aim.at - video.currentTime;
+          if (Math.abs(behind) < 600) lag = behind;
+        }
+        const at = Math.max(0, Math.min(showing.film.runtime, showing.at - lag));
+        if (deck) deck.slip = 0;
+        hall.picked = { film: showing.film, start: now - at, pausedAt: at };
+        if (video && !video.paused) video.pause();
+      }
+      hall.showing = nowShowing(hall);
+      // A click: the moment to ask for sound.
+      if (video && video.muted && !mutedNow) {
+        video.muted = false;
+        needsTap = false;
+      }
+    },
+    attachScreen(host) {
+      screenHost = host;
+      placeDecks();
     },
     ui() {
       const showing = hallUi(floor);
@@ -1514,6 +1601,8 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
           return nx ? { key: nx.key, title: nx.title } : null;
         })(),
         endCard: halls[floor].picked && showing.intermission ? showing.nextIn : 0,
+        paused: halls[floor].picked?.pausedAt != null,
+        canPause: !showing.intermission,
       };
     },
     debug() {
@@ -1599,7 +1688,22 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
           showCard(hall, "NOW SHOWING", piece.title, active ? "Threading the projector..." : piece.blurb, credit(piece), posterImgs.get(piece.key) ?? null);
         }
 
-        if (v && !showing.intermission && !moment?.card && loadedSrc === filmSrc) {
+        if (active) {
+          aim.floor = moment || showing.intermission ? 0 : f;
+          aim.src = filmSrc;
+          aim.at = filmAt;
+        }
+        const hold = hall.picked?.pausedAt != null;
+        if (v && hold && !showing.intermission && loadedSrc === filmSrc) {
+          // Paused: hold the frame, and only move it if it is not the one
+          // the pause asked for (paused before the reel had caught up).
+          if (!v.paused) v.pause();
+          if (!moment && v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - filmAt) > 1.5 && clock - (deck?.seekedAt ?? -99) > 2) {
+            if (deck) deck.seekedAt = clock;
+            try { v.currentTime = filmAt; } catch { /* not seekable yet */ }
+          }
+          if (!needsTap) v.muted = muted;
+        } else if (v && !showing.intermission && !moment?.card && loadedSrc === filmSrc) {
           if (moment) {
             // The loop is a few seconds long: keep it in step, wrapping round.
             const d = v.duration;
@@ -1624,7 +1728,7 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
             }
           }
           if (!needsTap) v.muted = muted;
-          v.volume = inAud ? 1 : 0.3;
+          v.volume = inAud || screenHost ? 1 : 0.3;
           tryPlay();
         }
         if (rolling && videoTex && hall.screenMat.map !== videoTex) {
@@ -1674,6 +1778,9 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
       }
       decks.length = 0;
       video = null;
+      holder?.remove();
+      holder = null;
+      screenHost = null;
       for (const r of regulars) {
         group.remove(r.avatar.group);
         r.avatar.dispose();

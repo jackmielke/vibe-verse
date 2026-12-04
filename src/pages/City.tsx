@@ -129,6 +129,7 @@ import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
+import CinemaFullScreen from "@/components/city/CinemaFullScreen";
 import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
@@ -1208,7 +1209,11 @@ export default function City() {
   const cinemaCanSitRef = useRef(false);
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
   const cinemaPickRef = useRef<((key: string | null) => void) | null>(null);
+  const cinemaPauseRef = useRef<(() => void) | null>(null);
+  const cinemaAttachRef = useRef<((host: HTMLElement | null) => void) | null>(null);
+  const cinemaAttach = useCallback((host: HTMLElement | null) => cinemaAttachRef.current?.(host), []);
   const [cinemaLibrary, setCinemaLibrary] = useState(false);
+  const [cinemaFull, setCinemaFull] = useState(false);
   // The Vibe Opera House (src/city/opera): what the orchestra is playing, and the seat.
   const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
   const operaSeatRef = useRef<(() => void) | null>(null);
@@ -1252,8 +1257,20 @@ export default function City() {
   }, []);
   const cinemaInside = !!cinemaUi;
   useEffect(() => {
-    if (!cinemaInside) setCinemaLibrary(false);
+    if (!cinemaInside) {
+      setCinemaLibrary(false);
+      setCinemaFull(false);
+    }
   }, [cinemaInside]);
+  // K pauses the film anywhere in the cinema (Space and K inside full screen).
+  useEffect(() => {
+    if (!cinemaInside || cinemaFull) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyK" && !e.repeat) cinemaPauseRef.current?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cinemaInside, cinemaFull]);
   useEffect(() => {
     if (!cinemaLibrary) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1262,7 +1279,8 @@ export default function City() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [cinemaLibrary]);
-  const cinemaSeated = !!cinemaUi?.seated;
+  // Full screen is a seat too, as far as the rest of the city's sound goes.
+  const cinemaSeated = !!cinemaUi?.seated || cinemaFull;
   useEffect(() => {
     cinemaSeatedRef.current = cinemaSeated;
     const hush = mutedRef.current || cinemaSeated;
@@ -2401,6 +2419,8 @@ export default function City() {
     cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
     cinemaUnmuteRef.current = () => cinema.unmute();
     cinemaPickRef.current = (key) => cinema.pick(key);
+    cinemaPauseRef.current = () => cinema.togglePause();
+    cinemaAttachRef.current = (host) => cinema.attachScreen(host);
     // The Vibe Opera House, out on the water off the south shore at the end
     // of the avenue at x = -60.
     const opera = buildOperaHouse({ lowDetail: smallScreen });
@@ -5848,6 +5868,7 @@ export default function City() {
         debug: () => cinema.debug(),
         sit: () => cinema.toggleSeat(player.position),
         pick: (key: string | null) => cinema.pick(key),
+        pause: () => cinema.togglePause(),
         spawn: (floor?: 1 | 2) => (floor === 2 ? cinemaUpstairsRef.current?.() : cinemaSpawnRef.current?.()),
         entrance: () => cinema.entrance.toArray(),
         goto: (x: number, y: number, z: number, yaw = -Math.PI / 2) => {
@@ -10318,7 +10339,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
-                  prev.key === show.key && prev.picked === show.picked && prev.nextEp?.key === show.nextEp?.key && Math.ceil(prev.endCard) === Math.ceil(show.endCard) && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
+                  prev.key === show.key && prev.picked === show.picked && prev.paused === show.paused && prev.canPause === show.canPause && prev.nextEp?.key === show.nextEp?.key && Math.ceil(prev.endCard) === Math.ceil(show.endCard) && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -11743,6 +11764,8 @@ export default function City() {
       cinemaSeatRef.current = null;
       cinemaUnmuteRef.current = null;
       cinemaPickRef.current = null;
+      cinemaPauseRef.current = null;
+      cinemaAttachRef.current = null;
       cinemaCanSitRef.current = false;
       cinema.dispose();
       operaSeatRef.current = null;
@@ -12235,7 +12258,31 @@ export default function City() {
         // Seated, this is the whole HUD (see the vibe-cinema-seated body
         // class): Stand up and the film library, up in the corner and off
         // the film's subtitles.
-        <div data-cinema-keep className="fixed right-4 z-[60] flex gap-2" style={{ top: "max(16px, env(safe-area-inset-top))" }}>
+        <div data-cinema-keep className="fixed right-4 z-[60] flex flex-wrap justify-end gap-2" style={{ top: "max(16px, env(safe-area-inset-top))", left: 16 }}>
+          {cinemaUi.canPause && (
+            <button
+              data-cinema-pause
+              onClick={(e) => {
+                cinemaPauseRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+              style={{ background: "rgba(30,6,12,0.55)" }}
+            >
+              {cinemaUi.paused ? "▶ Play" : "⏸ Pause"}{isTouch ? "" : " (K)"}
+            </button>
+          )}
+          <button
+            data-cinema-fullscreen
+            onClick={(e) => {
+              setCinemaFull(true);
+              e.currentTarget.blur();
+            }}
+            className="rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+            style={{ background: "rgba(30,6,12,0.55)" }}
+          >
+            ⛶ Full screen
+          </button>
           <button
             onClick={(e) => {
               setCinemaLibrary(true);
@@ -12257,6 +12304,9 @@ export default function City() {
             🚶 Stand up{isTouch ? "" : " (E)"}
           </button>
         </div>
+      )}
+      {cinemaFull && cinemaUi && (
+        <CinemaFullScreen ui={cinemaUi} attach={cinemaAttach} onPause={() => cinemaPauseRef.current?.()} onClose={() => setCinemaFull(false)} isTouch={isTouch} />
       )}
       {cinemaLibrary && cinemaUi && (
         <div
@@ -14566,7 +14616,7 @@ export default function City() {
                 style={{ background: "rgba(30,6,12,0.6)" }}
               >
                 <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
-                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
+                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.paused ? "Paused" : cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
                 </div>
                 <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
                 {cinemaUi.by && <div className="text-[11px] italic text-teal-200/90">by {cinemaUi.by}</div>}
@@ -14581,7 +14631,7 @@ export default function City() {
                   </div>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-center gap-2 max-w-[94vw]">
                 {cinemaUi.needsTap && (
                   <button
                     data-cinema-keep="sound"
@@ -14619,6 +14669,33 @@ export default function City() {
                 >
                   🎞️ Pick a film
                 </button>
+                {cinemaUi.inAuditorium && cinemaUi.canPause && (
+                  <button
+                    data-cinema-pause
+                    onClick={(e) => {
+                      cinemaPauseRef.current?.();
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                  >
+                    {cinemaUi.paused ? "▶ Play" : "⏸ Pause"}
+                  </button>
+                )}
+                {cinemaUi.inAuditorium && (
+                  <button
+                    data-cinema-fullscreen
+                    onClick={(e) => {
+                      setCinemaFull(true);
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                    aria-label="Full screen"
+                  >
+                    ⛶{isTouch ? "" : " Full screen"}
+                  </button>
+                )}
                 {cinemaUi.canSit && !cinemaUi.seated && (
                   <button
                     onClick={(e) => {
@@ -15420,7 +15497,7 @@ export default function City() {
       {/* Keyboard hints mean nothing on a touchscreen, and a landscape phone is
           wide enough for `sm:` to show them right under the ride buttons. */}
       {entered && !isLive && !isTouch && (
-        <div className="absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
+        <div className="vbl-clear absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
           WASD move · Shift run · <span className="text-primary">Space hold = jetpack</span> ·{" "}
           <span className="text-primary">T dance</span> · drag look · pinch / scroll zoom
         </div>

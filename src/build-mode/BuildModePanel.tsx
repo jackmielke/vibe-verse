@@ -25,6 +25,8 @@ import {
   discardBuild,
   cancelBuild,
   listBuilds,
+  cachedBuilds,
+  cachedStatus,
   retryBuild,
   undoBuild,
   shipBuild,
@@ -34,7 +36,9 @@ import {
   type BuildScope,
 } from "./api";
 import { dictationSupported, say, useDictation } from "./voice";
-import { LOOKS, LookGlyph, setLook, useLook } from "./looks";
+import { LookFace, LookPicker, lookName } from "./LookPicker";
+import { useLook } from "./looks";
+import { introStyle, sinceOpen } from "./opening";
 import WhatsNewList from "@/whatsnew/WhatsNewList";
 import DailyReport from "./DailyReport";
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
@@ -95,6 +99,8 @@ function freshNews(): Set<string> {
 const DOCK_W = 380;
 /** Matches the exit animations in launcher.css. */
 const LEAVE_MS = 320;
+/** The sidebar's slide-in (launcher.css, vbp-in); the world narrows after it. */
+const SLIDE_MS = 300;
 /** Below this the world would be too narrow to play beside a sidebar. */
 const DOCK_MIN_VIEWPORT = 820;
 
@@ -143,7 +149,13 @@ export default function BuildModePanel({
   const leave = useCallback(() => {
     if (leaving) return;
     setLeaving(true);
-    document.documentElement.style.setProperty("--vb-dock", "0px");
+    // The world widens back in one step and the sidebar slides off over it.
+    const html = document.documentElement;
+    if (html.classList.contains("vb-docked")) {
+      html.classList.remove("vb-docked");
+      html.style.removeProperty("--vb-dock");
+      window.dispatchEvent(new Event("resize"));
+    }
     window.setTimeout(onClose, LEAVE_MS);
   }, [leaving, onClose]);
   const [prompt, setPrompt] = useState("");
@@ -199,26 +211,44 @@ export default function BuildModePanel({
   const docked = layout === "dock" && wide;
   useEffect(() => {
     if (!docked) return;
-    // The world eases narrower instead of snapping: dock at zero width, then
-    // let `right` transition out to the sidebar's width (index.css).
+    // The sidebar slides in over the world, and only once it has landed does
+    // the world narrow, in a single step. Easing the world's width instead
+    // resized Vibe City's canvas and every render target behind it on each
+    // frame of the slide, which is what made opening feel like it hung.
     const html = document.documentElement;
-    html.style.setProperty("--vb-dock", "0px");
-    html.classList.add("vb-docked");
-    const raf = requestAnimationFrame(() =>
-      requestAnimationFrame(() => html.style.setProperty("--vb-dock", `${DOCK_W}px`)),
-    );
-    const settle = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 480);
+    const t = window.setTimeout(() => {
+      html.style.setProperty("--vb-dock", `${DOCK_W}px`);
+      html.classList.add("vb-docked");
+      window.dispatchEvent(new Event("resize"));
+    }, Math.max(0, SLIDE_MS - sinceOpen()));
     return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(settle);
+      window.clearTimeout(t);
+      if (!html.classList.contains("vb-docked")) return;
       html.classList.remove("vb-docked");
       html.style.removeProperty("--vb-dock");
       window.dispatchEvent(new Event("resize"));
     };
   }, [docked]);
-  const [builds, setBuilds] = useState<Build[]>([]);
-  const [configured, setConfigured] = useState<boolean | null>(null);
-  const [admin, setAdmin] = useState(false);
+  /** The slide-in, picked up from wherever the shell had got to. */
+  const [intro] = useState(introStyle);
+  /**
+   * Everything under the prompt (history, What's New, Daily) waits until the
+   * slide has landed and the browser has a moment, so the part you came for,
+   * the box you type in, is there at once.
+   */
+  const [lowerReady, setLowerReady] = useState(false);
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const t = window.setTimeout(() => {
+      if (w.requestIdleCallback) w.requestIdleCallback(() => setLowerReady(true), { timeout: 300 });
+      else setLowerReady(true);
+    }, Math.max(0, SLIDE_MS + 40 - sinceOpen()));
+    return () => window.clearTimeout(t);
+  }, []);
+  const [picking, setPicking] = useState(false);
+  const [builds, setBuilds] = useState<Build[]>(() => cachedBuilds()?.builds ?? []);
+  const [configured, setConfigured] = useState<boolean | null>(() => cachedStatus()?.configured ?? null);
+  const [admin, setAdmin] = useState(() => cachedStatus()?.admin ?? false);
   const here = whereAmI(location.pathname, location.search);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -234,7 +264,7 @@ export default function BuildModePanel({
 
   /** How much history is on screen; Show more raises it. */
   const [shown, setShown] = useState(20);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState(() => cachedBuilds()?.total ?? 0);
 
   const refresh = useCallback(async () => {
     try {
@@ -513,6 +543,7 @@ export default function BuildModePanel({
     const latest = builds.find((b) => LIVE_STATUSES.includes(b.status)) ?? builds[0];
     return createPortal(
       <div
+        style={leaving ? undefined : intro}
         className={`vbm ${leaving ? "vbm-out" : "vbm-in"} fixed bottom-4 right-4 z-[9999] w-[min(320px,calc(100vw-2rem))] space-y-2 rounded-xl border border-white/10 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur`}
         {...swallowAll}
         role="dialog"
@@ -585,7 +616,7 @@ export default function BuildModePanel({
       className={`vbp ${leaving ? "vbp-out" : "vbp-in"} fixed right-0 top-0 z-[9999] flex h-full w-full flex-col border-l border-white/10 bg-[#0b0d18] text-white ${
         docked ? "" : "max-w-[380px] bg-[#0b0d18]/95 shadow-2xl backdrop-blur"
       }`}
-      style={docked ? { width: DOCK_W } : undefined}
+      style={{ ...(docked ? { width: DOCK_W } : null), ...(leaving ? null : intro) }}
       {...swallowAll}
       role={docked ? "complementary" : "dialog"}
       aria-label="Build mode"
@@ -611,25 +642,22 @@ export default function BuildModePanel({
 
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-white/50">Vibey looks like</span>
-          <div className="flex gap-1" role="radiogroup" aria-label="How Vibey looks">
-            {LOOKS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="radio"
-                aria-checked={look === l.id}
-                aria-label={l.name}
-                title={l.name}
-                onClick={() => setLook(l.id)}
-                className={`rounded-lg p-0.5 ${look === l.id ? "ring-2 ring-white/80" : "opacity-70 hover:opacity-100"}`}
-              >
-                <span className="vbl-ic vbl-mini" data-look={l.id}>
-                  <LookGlyph look={l.id} />
-                </span>
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="vbl group flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-0.5 pl-0.5 pr-3 hover:bg-white/[0.09]"
+            style={{ position: "static", animation: "none" }}
+            title="Change how Vibey looks"
+            aria-haspopup="dialog"
+          >
+            <LookFace look={look} size={30} />
+            <span className="font-medium text-white/85">{lookName(look)}</span>
+            <span className="text-white/35 group-hover:text-white/70" aria-hidden>
+              ▾
+            </span>
+          </button>
         </div>
+        {picking && <LookPicker current={look} onClose={() => setPicking(false)} />}
 
         {admin && (
         <div className="flex items-center justify-between gap-2 text-xs">
@@ -708,20 +736,26 @@ export default function BuildModePanel({
         ))}
       </div>
 
-      {tab === "daily" && admin ? (
-        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+      {!lowerReady ? (
+        <div className="flex-1 space-y-2 px-4 py-3" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 animate-pulse rounded-md border border-white/5 bg-white/[0.03]" />
+          ))}
+        </div>
+      ) : tab === "daily" && admin ? (
+        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
           <DailyReport />
         </div>
       ) : tab === "builders" && admin ? (
-        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
           <BuildersTab />
         </div>
       ) : tab === "news" ? (
-        <div className="flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
-          <WhatsNewList compact fresh={news} onNavigate={leave} />
+        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+          <WhatsNewList compact days={2} fresh={news} onNavigate={leave} />
         </div>
       ) : (
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-3" role="tabpanel">
+      <div className="vbn-fade flex-1 space-y-2 overflow-y-auto px-4 py-3" role="tabpanel">
         {builds.length === 0 && <div className="text-xs text-white/40">Nothing built yet.</div>}
         {builds.map((b) => (
           <div key={b.id} className="rounded-md border border-white/10 bg-white/[0.03] p-3">

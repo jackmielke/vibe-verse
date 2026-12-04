@@ -517,9 +517,19 @@ html.vb-docked #root {
   right: var(--vb-dock, 380px);
   transform: translateZ(0);
   overflow: hidden;
-  /* eases narrower as the sidebar glides in, and back as it leaves */
-  transition: right 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  /* No transition on purpose: easing `right` resized every world's canvas
+     (and its render targets) on every frame of the slide, which in Vibe City
+     was most of a second of stutter. The sidebar glides in over the world
+     and the world narrows once, when it lands. */
 }
+
+/*
+ * The Ask Vibey sparkle sits in the bottom-right corner for builders. A HUD
+ * pinned to that corner adds `vbl-clear` and steps left of it while it is
+ * there (BuildModeLauncher sets `vbl-on` on <html>).
+ */
+html.vbl-on { --vbl-gap: 54px; }
+.vbl-clear { margin-right: var(--vbl-gap, 0px); transition: margin-right 0.25s ease; }
 
 /* Vibe City: seated in the Vibe Cinema, nothing but the film and the Stand up
    button. Visibility (not display) so a kept button deep inside a hidden
@@ -554,3 +564,13 @@ body.vibe-photo-mode [data-photo-keep] {
 .vibe-photo-chips::-webkit-scrollbar {
   display: none;
 }
+@media (pointer: coarse) and (max-width: 900px) {
+  html.vbl-on { --vbl-gap: 0px; }
+}
+
+/* What's New days settle in quickly, one after the other (WhatsNewList). */
+.wn-list > li { animation: wn-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wn-list > li:nth-child(2) { animation-delay: 40ms; }
+.wn-list > li:nth-child(n + 3) { animation-delay: 80ms; }
+@keyframes wn-up { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .wn-list > li { animation: none; } }

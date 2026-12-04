@@ -1,6 +1,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { exchangeCodeForToken } from "@/lib/spotify";
+import { exchangeCodeForToken, POPUP_FLAG, SPOTIFY_POPUP_MESSAGE } from "@/lib/spotify";
+
+/** True when this page is the small sign-in window a world opened. */
+function inPopup(): boolean {
+  try {
+    return !!window.opener && window.opener.location.origin === window.location.origin && !!localStorage.getItem(POPUP_FLAG);
+  } catch {
+    return false;
+  }
+}
+
+function tellOpener(ok: boolean) {
+  try {
+    window.opener.postMessage({ type: SPOTIFY_POPUP_MESSAGE, ok }, window.location.origin);
+  } catch {
+    /* opener gone; it also watches localStorage and the window closing */
+  }
+  window.close();
+}
 
 export default function SpotifyCallback() {
   const [params] = useSearchParams();
@@ -10,7 +28,9 @@ export default function SpotifyCallback() {
   useEffect(() => {
     const code = params.get("code");
     const err = params.get("error");
+    const popup = inPopup();
     if (err) {
+      if (popup) return tellOpener(false);
       setError(err);
       return;
     }
@@ -21,10 +41,18 @@ export default function SpotifyCallback() {
     (async () => {
       try {
         await exchangeCodeForToken(code);
+        if (popup) return tellOpener(true);
         const back = localStorage.getItem("spotify.return_to") || "/space";
         localStorage.removeItem("spotify.return_to");
         navigate(back, { replace: true });
       } catch (e) {
+        if (popup) {
+          try {
+            window.opener.postMessage({ type: SPOTIFY_POPUP_MESSAGE, ok: false }, window.location.origin);
+          } catch {
+            /* ignore */
+          }
+        }
         setError((e as Error).message);
       }
     })();
@@ -46,7 +74,7 @@ export default function SpotifyCallback() {
               Spotify · Connecting
             </p>
             <p className="text-sm text-foreground">
-              Talking to Spotify… you'll be back at the village in a sec.
+              Talking to Spotify… you'll be back in a sec.
             </p>
           </>
         )}
