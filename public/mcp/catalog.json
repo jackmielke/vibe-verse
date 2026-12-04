@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T15:21:53.100Z",
+ "generated": "2026-12-04T15:23:40.371Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🤖",
+   "title": "No more black screen on the way into Vibe City",
+   "body": "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🤫",
    "title": "A calmer arrival in Vibe City",
    "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
@@ -4854,14 +4862,6 @@
    "body": "Pick one of six nations and fight for an archipelago of squiggly islands. Drag plan arrows from your islands, press GO, and every nation moves at once, just like the Six-Flag War films. Open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Meadows grow troops, dunes and crystal flats pay gold, peaks and marshes are hard to take.",
    "route": "/flag-war",
    "world": "Flag War"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎨",
-   "title": "Graffiti is now a paint studio",
-   "body": "Take the spray can out with N or 🎨 Paint, walk up to any wall and draw your own piece: spray, marker, drips, stamps and bubble letters in any colour. Each piece costs 20 coins and twelve can be up at once, and every design is kept in My designs so you can change it or spray it again. The old free name tags have been scrubbed off.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
