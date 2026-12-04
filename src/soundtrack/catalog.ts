@@ -43,7 +43,7 @@ export interface Cue {
 }
 
 export const CUES: Record<CueId, Cue> = {
-  "main-theme": { id: "main-theme", title: "The Vibe Verse (Main Theme)", where: "not playing anywhere right now (it was the front door)", loop: false, then: "menu-hub", gain: 0.7 },
+  "main-theme": { id: "main-theme", title: "The Vibe Verse (Main Theme, take B)", where: "films, trailers and big moments (Jack picked take B, Dec 4)", loop: false, then: "menu-hub", gain: 0.7 },
   "menu-hub": { id: "menu-hub", title: "Every World at Once", where: "not playing anywhere right now (it was the menus)", loop: true, gain: 0.85 },
   /* What the menus and the character pickers play since Jack's note (Dec 4):
      "more peaceful and calm, and only loud if we go to a loud place". It is
