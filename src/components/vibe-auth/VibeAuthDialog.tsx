@@ -1,9 +1,11 @@
 /**
  * VibeAuthDialog — code-first sign in, no app-switching required. Enter
  * your email, get a 6-digit code, paste it right here. The same email
- * also carries a magic link for people who prefer tapping it. Password
- * mode is hidden behind a toggle, and below the divider are the two doors
- * that skip the email entirely: MetaMask and Google.
+ * also carries a magic link for people who prefer tapping it. A password
+ * is the second door, a full-size button right under the first (it used to
+ * be a faint text link, and Jack could not find it). Below the divider are
+ * the doors that skip the email entirely: Google, GitHub and MetaMask, all
+ * shown as coming soon until they are switched on.
  *
  * All four end in the same place — a Supabase session — so nothing
  * downstream (`useVibeIdentity`, Vibecoin, the wardrobe, RLS) has to know
@@ -15,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { OTP_LENGTH, normalizeOtp, shouldAutoSubmit } from "@/lib/otp";
 import { signInWithGoogle } from "@/lib/oauth";
@@ -73,7 +75,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
      every wallet extension installed. Doing that to somebody who never opens
      the dialog is rude, and doing it on every page load is rude repeatedly. */
   useEffect(() => {
-    if (!open || IOS_APP) return;
+    if (!open || IOS_APP || WALLET_SOON) return;
     let live = true;
     void findWallets().then((found) => {
       if (live) setWallets(found);
@@ -114,7 +116,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
       if (error) throw error;
       setSent(true);
       setCode("");
-      toast.success("Code sent — check your email ✨");
+      toast.success("Code sent, check your email ✨");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not send the code");
     } finally {
@@ -142,7 +144,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
         toast.success("Welcome to the Vibe ✨");
         handleClose(false);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "That code didn't match — try again");
+        toast.error(err instanceof Error ? err.message : "That code didn't match, try again");
       } finally {
         setLoading(false);
       }
@@ -233,7 +235,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
       toast.info(onPhone ? "Opening MetaMask…" : "No wallet found in this browser", {
         description: onPhone
           ? "Continuing in the MetaMask app's browser."
-          : "Install MetaMask (or any wallet) and try again — or use your email above.",
+          : "Install MetaMask (or any wallet) and try again, or use your email above.",
       });
       window.open(
         onPhone ? metamaskDeepLink() : "https://metamask.io/download/",
@@ -294,7 +296,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-md p-0 overflow-hidden border border-white/10 bg-[#0b1220] text-white rounded-2xl">
+      <DialogContent className="max-w-md max-h-[94dvh] overflow-y-auto p-0 border border-white/10 bg-[#0b1220] text-white rounded-2xl">
         <div className="relative px-6 pt-6 pb-7">
           <button
             onClick={() => handleClose(false)}
@@ -324,7 +326,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
             {mode === "magic"
               ? sent
                 ? "Enter the 6-digit code we emailed you"
-                : "Enter your email — we'll send you a 6-digit code"
+                : "Enter your email and we'll send you a 6-digit code"
               : isSignUp
               ? "Create an account with a password"
               : "Sign in with your password"}
@@ -335,7 +337,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
               <form onSubmit={handleVerifyCode} className="mt-7 space-y-4">
                 <p className="text-sm text-white/70 text-center">
                   We emailed <span className="text-white">{email}</span>. Paste
-                  the code below — or just tap the link in the email, either
+                  the code below, or just tap the link in the email, either
                   works.
                 </p>
                 <Input
@@ -413,8 +415,10 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
                 <button
                   type="button"
                   onClick={() => setMode("password")}
-                  className="w-full text-xs text-white/50 hover:text-white transition"
+                  disabled={busy}
+                  className="w-full h-12 rounded-xl border border-white/25 bg-white/[0.04] hover:bg-white/10 transition flex items-center justify-center gap-2 text-sm font-semibold text-white disabled:opacity-40"
                 >
+                  <KeyRound className="h-4 w-4" />
                   Use a password instead
                 </button>
               </form>
@@ -487,87 +491,83 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
                 )}
               </Button>
 
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSignUp(!isSignUp);
-                    setConfirmPassword("");
-                  }}
-                  className="text-white/60 hover:text-white transition"
-                >
-                  {isSignUp ? "Have an account? Sign in" : "New here? Sign up"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("magic")}
-                  className="text-white/60 hover:text-white transition"
-                >
-                  ← Back to magic link
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setMode("magic")}
+                disabled={busy}
+                className="w-full h-12 rounded-xl border border-white/25 bg-white/[0.04] hover:bg-white/10 transition flex items-center justify-center gap-2 text-sm font-semibold text-white disabled:opacity-40"
+              >
+                <Mail className="h-4 w-4" />
+                Email me a code instead
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(!isSignUp);
+                  setConfirmPassword("");
+                }}
+                className="w-full text-sm text-white/70 hover:text-white transition"
+              >
+                {isSignUp ? "Have an account? Sign in" : "New here? Create an account"}
+              </button>
             </form>
           )}
 
-          {/* Email is the only door for now. MetaMask and Google stay on the
-              page as "Coming soon" (Jack, 2026-10-01: a live-looking button
-              that leads nowhere is worse than an honest one), and the App Store
-              edition drops them entirely: no wallet there (3.1.5 / 5.3), and
-              Google refuses OAuth inside a WKWebView. The handlers stay wired
-              so turning one back on is deleting `soon`. */}
+          {/* Email and password are the only doors for now. Google, GitHub and
+              MetaMask stay on the page as honest "coming soon" buttons (Jack,
+              2026-10-01: a live-looking button that leads nowhere is worse than
+              an honest one; Dec 4: Google and GitHub soon, MetaMask later). The
+              App Store edition drops them entirely: no wallet there (3.1.5 /
+              5.3), and Google refuses OAuth inside a WKWebView. The Google and
+              wallet handlers stay wired, so turning one on is flipping its flag. */}
           {!IOS_APP && (<>
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-px bg-white/10" />
             <span className="text-[10px] uppercase tracking-[0.18em] text-white/40">
-              Or continue with
+              More ways, on the way
             </span>
             <div className="flex-1 h-px bg-white/10" />
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2">
             <button
               type="button"
-              onClick={() => void handleWallet()}
-              disabled={busy || SOON}
-              title="Coming soon"
-              className="w-full h-12 rounded-xl border border-white/15 bg-transparent hover:bg-white/5 transition flex items-center justify-center gap-2.5 text-sm font-medium text-white/80 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              onClick={() => void handleGoogle()}
+              disabled={busy || GOOGLE_SOON}
+              title={GOOGLE_SOON ? "Coming soon" : undefined}
+              className={SOCIAL_BTN}
             >
-              {social === "wallet" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <span className="text-lg leading-none">🦊</span>
-              )}
-              {social === "wallet" ? "Check your wallet…" : walletLabel}
-              {SOON && <SoonTag />}
+              <GoogleIcon />
+              {social === "google" ? "Taking you to Google…" : "Continue with Google"}
+              {GOOGLE_SOON && <SoonTag>Coming soon</SoonTag>}
             </button>
 
             <button
               type="button"
-              onClick={() => void handleGoogle()}
-              disabled={busy || SOON}
+              disabled
               title="Coming soon"
-              className="w-full h-12 rounded-xl border border-white/15 bg-transparent hover:bg-white/5 transition flex items-center justify-center gap-2.5 text-sm font-medium text-white/80 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              className={SOCIAL_BTN}
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path
-                  fill="currentColor"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                />
-                <path
-                  fill="currentColor"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                />
-              </svg>
-              {social === "google" ? "Taking you to Google…" : "Continue with Google"}
-              {SOON && <SoonTag />}
+              <GitHubIcon />
+              Continue with GitHub
+              <SoonTag>Coming soon</SoonTag>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleWallet()}
+              disabled={busy || WALLET_SOON}
+              title={WALLET_SOON ? "Coming later" : undefined}
+              className={SOCIAL_BTN}
+            >
+              {social === "wallet" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <span className="text-base leading-none">🦊</span>
+              )}
+              {social === "wallet" ? "Check your wallet…" : walletLabel}
+              {WALLET_SOON && <SoonTag>Coming later</SoonTag>}
             </button>
           </div>
           </>)}
@@ -577,11 +577,45 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
   );
 }
 
-/** MetaMask and Google sign-in are switched off until they are set up properly. */
-const SOON = true;
+/** Each sign-in door that is not switched on yet. Flip one to open it. */
+const GOOGLE_SOON = true;
+const WALLET_SOON = true;
 
-const SoonTag = () => (
+const SOCIAL_BTN =
+  "w-full h-11 rounded-xl border border-white/10 bg-transparent hover:bg-white/5 transition flex items-center justify-center gap-2.5 text-sm font-medium text-white/80 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+
+const SoonTag = ({ children }: { children: string }) => (
   <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-white/60">
-    Coming soon
+    {children}
   </span>
+);
+
+const GoogleIcon = () => (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden>
+    <path
+      fill="currentColor"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="currentColor"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="currentColor"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+    />
+    <path
+      fill="currentColor"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden>
+    <path
+      fill="currentColor"
+      d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"
+    />
+  </svg>
 );

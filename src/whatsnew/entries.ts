@@ -40,6 +40,13 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-sign-in-clearer",
+    date: "2026-12-04",
+    emoji: "🔑",
+    title: "A clearer, faster sign in",
+    body:
+      "Tap Log in and the sign in window is ready straight away, spinning logo and all. Signing in with a password is now a big button right under the email one, and Google, GitHub and MetaMask are listed as on the way.",
+    tag: "update",
     id: "science-center-big-ideas",
     date: "2026-12-04",
     emoji: "💡",

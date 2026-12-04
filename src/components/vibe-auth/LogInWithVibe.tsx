@@ -6,12 +6,13 @@
  *             "Choose your character" link to the full /profile page
  *             (replaces the old inline color popover) + sign out.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { useActiveCharacter } from "@/hooks/use-active-character";
 import VibeAvatar from "@/components/vibe-auth/VibeAvatar";
 import VibeAuthDialog from "@/components/vibe-auth/VibeAuthDialog";
+import { preloadAuthArt, preloadAuthArtWhenIdle } from "@/components/vibe-auth/preloadAuthArt";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,6 +71,14 @@ export default function LogInWithVibe({
   const { character } = useActiveCharacter();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const signedOut = !id.loading && !id.session;
+
+  /* Signed out means this button is the way in, so get the dialog's 3D arch
+     ready in the background rather than on the tap that opens it. */
+  useEffect(() => {
+    if (!signedOut) return;
+    return preloadAuthArtWhenIdle();
+  }, [signedOut]);
 
   // Sized to match the chip height in GlobalNav so the pills align.
   const iconBtn =
@@ -91,6 +100,9 @@ export default function LogInWithVibe({
       <>
         <button
           onClick={() => setOpen(true)}
+          onPointerEnter={preloadAuthArt}
+          onFocus={preloadAuthArt}
+          onTouchStart={preloadAuthArt}
           className={`group relative flex h-7 items-center gap-1.5 rounded-full bg-primary/10 pl-0.5 transition hover:bg-primary/20 shadow-[0_0_12px_-2px_hsl(var(--primary)/0.6)] hover:shadow-[0_0_18px_-1px_hsl(var(--primary)/0.85)] ${
             compact ? "w-7 justify-center pl-0" : "pr-2.5"
           }`}
