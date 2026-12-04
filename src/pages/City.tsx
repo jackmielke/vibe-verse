@@ -10962,7 +10962,10 @@ export default function City() {
           bay.update(dt);
           snowPlay.update(dt, {
             me: player.position,
-            free: drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active(),
+            // No snowballs underwater, swimming, on a ride or in a seat (Jack, Dec 4).
+            free:
+              drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active() &&
+              !swimming && !underwater.submerged() && !zooRiding && !circusRiding && !partyBus.riding() && !cinemaSeatedRef.current,
             snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
