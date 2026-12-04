@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-film-library",
+    date: "2026-12-04",
+    emoji: "🎬",
+    title: "The Film Library",
+    body: "Every film from the Vibe Cinema is now in one place to watch on any screen: Vibe Life Season One, the new Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap a film to play it, share a link straight to it, or press Watch in the Vibe Cinema to see it on the big screen in Vibe City.",
+    tag: "new",
+    route: "/films",
+    world: "Film Library",
+  },
+  {
     id: "2026-12-04-party-bus",
     date: "2026-12-04",
     emoji: "🚌",

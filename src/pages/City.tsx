@@ -7940,11 +7940,18 @@ export default function City() {
       camYaw = -Math.PI / 2;
     };
     // /city?spawn=cinema drops visitors halfway up the Vibe Cinema's seats, facing the screen.
+    // `&film=<key>` (the film library's "Watch in the Cinema") also puts that
+    // film on the screen, from the top.
+    const pickFromUrl = () => {
+      const film = new URLSearchParams(window.location.search).get("film");
+      if (film) cinema.pick(film);
+    };
     cinemaSpawnRef.current = () => {
       player.position.copy(cinema.spawn);
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+      pickFromUrl();
     };
     // /city?spawn=cinema2: the same, upstairs on Screen 2.
     cinemaUpstairsRef.current = () => {
@@ -7952,6 +7959,7 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+      pickFromUrl();
     };
     // /city?spawn=radio: on the deck at VIBE FM, facing the studio door.
     radioSpawnRef.current = () => {
@@ -12835,6 +12843,7 @@ export default function City() {
               <p className="pt-3 text-xs text-white/60">
                 {CINEMA_HALLS[cinemaUi.floor].line}. Your pick plays on this screen from the beginning. When it ends, the regular programme picks back up.
                 {" "}{cinemaUi.floor === 1 ? "Everything else is upstairs on Screen 2." : "The Six-Flag War is downstairs on Screen 1."}
+                {" "}<a href="/films" className="text-amber-200 underline underline-offset-2 hover:text-amber-100">Every film is also in the Film Library</a>, to watch on any screen.
               </p>
               {CINEMA_SHELVES.map((shelf) => {
                 const films = CINEMA_LIBRARIES[cinemaUi.floor].filter((f) => f.shelf === shelf.key);

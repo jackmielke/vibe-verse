@@ -47,6 +47,7 @@ const ORDER: string[] = [
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "vibequest",           // new: the 2D platformer and boss rush from Jack's own VibeQuest
   "volley",              // new: neon paddle duel, two people on one phone
+  "films",               // new: the Film Library, every film from the Vibe Cinema to watch anywhere
   "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
@@ -557,6 +558,20 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: false, // the passport panel is full (60 rows)
     chromeless: true,
     backdrop: "#07031a",
+  },
+  {
+    key: "films",
+    route: "/films",
+    aliases: ["/movies", "/film-library"],
+    name: "Film Library",
+    emoji: "🎬",
+    kind: "hangout",
+    blurb:
+      "Every film from the Vibe Cinema in one place, to watch on any screen: Vibe Life Season One and the Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap one to play it, share a link to it, or walk into the Cinema in Vibe City and watch it on the big screen.",
+    status: "Watchable on phone and desktop",
+    accent: "#ffcf7a",
+    source: "src/pages/Films.tsx + src/films + src/city/cinema/films.ts",
+    nav: true,
   },
   {
     key: "apartment",

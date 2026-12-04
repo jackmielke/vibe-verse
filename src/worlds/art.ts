@@ -13,6 +13,7 @@
  */
 import aboutArt from "@/assets/worlds/about.jpg";
 import cityArt from "@/assets/worlds/city.jpg";
+import filmsArt from "@/assets/worlds/films.jpg";
 import edmTownArt from "@/assets/worlds/edm-town.jpg";
 import evolveArt from "@/assets/worlds/evolve.jpg";
 import gardenArt from "@/assets/worlds/garden.jpg";
@@ -137,6 +138,7 @@ export const WORLD_ART: Record<string, string> = {
   kart: kartArt,
   trek: trekArt,
   city: cityArt,
+  films: filmsArt,
   "edm-town": edmTownArt,
   evolve: evolveArt,
   garden: gardenArt,
