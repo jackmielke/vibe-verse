@@ -1,0 +1,438 @@
+/**
+ * Vibe Airport, as numbers: where everything stands, where Vibe Air flies,
+ * and every flight's path as a pure function of the flight clock.
+ *
+ * Nothing in here touches three's scene graph (it only borrows Vector3), so
+ * the whole flight can be checked in node: `src/test/cityAirport.test.ts`.
+ *
+ * The airport is an island off Vibe City's north-west shore, reached by a
+ * causeway from the end of the street at x = -100. North is -z here, the
+ * same as everywhere in the city.
+ *
+ *                       N (-z)
+ *     runway 36/18      taxiway    apron   terminal  tower
+ *     x -240..-210      x -182..   x -165  x -114..
+ *     z -335..-650       -168      ..-114  -82
+ *
+ * Every flight leaves the same way: push back from Gate 1, taxi south down
+ * the taxiway, line up at the south end and take off north, out over open
+ * sea, then turn for wherever you bought a ticket to.
+ */
+import * as THREE from "three";
+
+/** Height of the island's top: the apron, the runway, the terminal floor. */
+export const GY = 2.2;
+
+/** The island slab, world space. */
+export const ISLE = { x0: -292, x1: -66, z0: -676, z1: -300 } as const;
+
+/** Runway 36/18: centre line, ends, half width. */
+export const RUNWAY = { x: -225, z0: -650, z1: -335, half: 15 } as const;
+/** The parallel taxiway. */
+export const TAXI = { x: -175, half: 7 } as const;
+/** The apron in front of the gates. */
+export const APRON = { x0: -168, x1: -114, z0: -560, z1: -380 } as const;
+
+/** The terminal's footprint and inner sections (north is -z). */
+export const TERM = {
+  x0: -114,
+  x1: -82,
+  /** South wall: the front doors. */
+  zFront: -420,
+  /** Check-in hall ends at the security partition. */
+  zSecA: -438,
+  /** The scanner wall: the one way airside. */
+  zSecB: -456,
+  /** North wall. */
+  zBack: -500,
+  h: 9,
+} as const;
+/** The doors in the front wall. */
+export const DOORS = { x0: -104, x1: -92 } as const;
+/** The queue's way in, west end of the first partition. */
+export const QUEUE_IN = { x0: -113, x1: -106 } as const;
+/** The walk-through scanner: the only gap in the scanner wall. */
+export const SCANNER = { x0: -93.2, x1: -88.8, z: TERM.zSecB } as const;
+/** Gate 1's desk, airside by the west windows. */
+export const GATE_DESK = { x: -108.5, z: -484 } as const;
+/** The duty-free counter, airside on the east side. */
+export const DUTY_FREE_AT = { x: -86.2, z: -467 } as const;
+/** The check-in desk where you can also buy a ticket (landside). */
+export const CHECKIN = { x: -85.8, z: -428 } as const;
+/** The control tower's base. */
+export const TOWER = { x: -74, z: -398, h: 40 } as const;
+
+/** The causeway from the city street to the forecourt. */
+export const CAUSEWAY = { x: -100, half: 4.5, z0: -181, z1: ISLE.z1 + 2 } as const;
+/** Steps up from the city plate to GY. */
+export const RAMP = { steps: 14, d: 1.0 } as const;
+
+/** Gate 1: the parked airliner's centre and the way it faces (+x, nose in). */
+export const GATE_PLANE = { x: -134, z: -484 } as const;
+/** A second airliner parked for show at Gate 2. */
+export const GATE2_PLANE = { x: -134, z: -420 } as const;
+
+/** Airliner size. The model is built to these. */
+export const PLANE = { length: 34, span: 32, cabinY: 2.9 } as const;
+
+// ---- Where Vibe Air flies -------------------------------------------------------
+
+export interface Destination {
+  /** worldIndex POI key. */
+  key: string;
+  name: string;
+  emoji: string;
+  flight: string;
+  /** Economy fare in ✦. Cargo is always free. */
+  fare: number;
+  /** One line on the board's blurb and the booking card. */
+  blurb: string;
+  /** What the captain says on the way down. */
+  arrival: string;
+  /** Where the plane levels off before the fade, relative to the destination. */
+  approachUp: number;
+}
+
+export const DESTINATIONS: Destination[] = [
+  { key: "mars", name: "Mars", emoji: "🔴", flight: "VA 404", fare: 40, blurb: "Red Planet International. Gremlins on the tarmac.", arrival: "Welcome to Mars. Local time is Tuesday, probably.", approachUp: 40 },
+  { key: "moon", name: "The Moon", emoji: "🌕", flight: "VA 238", fare: 25, blurb: "Low gravity, high vibes. Jump responsibly.", arrival: "We have landed on the Moon. Please float to the exit.", approachUp: 34 },
+  { key: "atlantis", name: "Atlantis", emoji: "🔱", flight: "VA 20K", fare: 30, blurb: "Seaplane service to the drowned city. Hold your breath.", arrival: "Splashdown! Atlantis is straight down. Swim safe.", approachUp: 30 },
+  { key: "powder-peak", name: "Powder Peak", emoji: "⛷️", flight: "VA 6", fare: 15, blurb: "The ski world. Skis not included, snow included.", arrival: "Welcome to Powder Peak. It is cold. You were warned.", approachUp: 40 },
+  { key: "vvs-daybreak", name: "VVS Daybreak", emoji: "🛳️", flight: "VA 77", fare: 15, blurb: "The carrier, where the jets are. Hold on to something.", arrival: "Carrier deck! The jets are this way. Do not touch the dragon.", approachUp: 34 },
+  { key: "vibe-star", name: "The Vibe Star", emoji: "⭐", flight: "VA 501", fare: 30, blurb: "Rebel defense station, second moon. Bring a blaster.", arrival: "Docking at the Vibe Star. May the vibes be with you.", approachUp: 36 },
+  { key: "traders-galaxy", name: "Trader's Galaxy", emoji: "🌌", flight: "VA 99", fare: 35, blurb: "Groceries among the stars. Bring your own bag.", arrival: "Welcome to the galaxy. Aisle seven has the snacks.", approachUp: 36 },
+  { key: "cardboard-island", name: "Vibe Island", emoji: "🏝️", flight: "VA 1", fare: 10, blurb: "Back to the lobby in the sky. The scenic route.", arrival: "Home sweet floating home. Jerry says hi.", approachUp: 38 },
+];
+
+/** Free if you cannot pay: you ride with the luggage. */
+export const CARGO_LINE = "Cargo class: free, cozy, smells like suitcases.";
+
+// ---- The flight ------------------------------------------------------------------
+
+/** Seconds from boarding. */
+export const T_PUSH = 3;
+export const T_TAXI = 7;
+export const T_LINEUP = 19;
+export const T_ROLL = 22;
+export const T_AIR = 30;
+
+/** Where the plane leaves the ground and how it is going. */
+const ROLL_LEN = 230;
+const LIFTOFF_V = (2 * ROLL_LEN) / (T_AIR - T_ROLL); // m/s at rotate
+const CLIMB = 0.22;
+
+const smooth = (a: number, b: number, x: number) => {
+  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+
+/** The ground route from the gate to the runway's south end, as a polyline. */
+const TAXI_PTS: Array<[number, number]> = [
+  [GATE_PLANE.x - 16, GATE_PLANE.z], // after the push, nose to the south
+  [GATE_PLANE.x - 16, -410],
+  [TAXI.x, -382],
+  [TAXI.x, -352],
+  [TAXI.x - 12, -339],
+  [RUNWAY.x + 14, -339],
+  [RUNWAY.x + 3, -337],
+  [RUNWAY.x, RUNWAY.z1 - 9],
+];
+
+function polyAt(pts: Array<[number, number]>, u: number, out: THREE.Vector3) {
+  let total = 0;
+  const seg: number[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    seg.push(l);
+    total += l;
+  }
+  let d = Math.min(1, Math.max(0, u)) * total;
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) {
+      const k = seg[i] > 0 ? Math.min(1, d / seg[i]) : 0;
+      out.set(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, GY, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k);
+      return out;
+    }
+    d -= seg[i];
+  }
+  return out.set(pts[pts.length - 1][0], GY, pts[pts.length - 1][1]);
+}
+
+function hermite(out: THREE.Vector3, p0: THREE.Vector3, m0: THREE.Vector3, p1: THREE.Vector3, m1: THREE.Vector3, u: number) {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1;
+  const h10 = u3 - 2 * u2 + u;
+  const h01 = -2 * u3 + 3 * u2;
+  const h11 = u3 - u2;
+  return out.set(
+    p0.x * h00 + m0.x * h10 + p1.x * h01 + m1.x * h11,
+    p0.y * h00 + m0.y * h10 + p1.y * h01 + m1.y * h11,
+    p0.z * h00 + m0.z * h10 + p1.z * h01 + m1.z * h11,
+  );
+}
+
+export interface FlightPlan {
+  dest: Destination;
+  /** Where the passenger steps out. */
+  arrive: THREE.Vector3;
+  /** The airborne leg. */
+  p0: THREE.Vector3;
+  m0: THREE.Vector3;
+  p1: THREE.Vector3;
+  m1: THREE.Vector3;
+  /** Seconds of airborne leg. */
+  cruise: number;
+  /** When the fade starts and when you are there. */
+  tFade: number;
+  tEnd: number;
+}
+
+/** Plan a flight to `arrive` (the destination's spot on the ground). */
+export function planFlight(dest: Destination, arrive: THREE.Vector3): FlightPlan {
+  const p0 = new THREE.Vector3(RUNWAY.x, GY + 0.5, RUNWAY.z1 - 9 - ROLL_LEN);
+  const m0dir = new THREE.Vector3(0, CLIMB, -1).normalize();
+  // Level off a little short of the destination, coming at it from the airport's side.
+  const to = new THREE.Vector3(arrive.x - p0.x, 0, arrive.z - p0.z);
+  const flat = Math.max(1, to.length());
+  to.divideScalar(flat);
+  const back = Math.min(140, flat * 0.3);
+  const p1 = new THREE.Vector3(arrive.x - to.x * back, Math.max(arrive.y, 2) + dest.approachUp, arrive.z - to.z * back);
+  const dist = p0.distanceTo(p1);
+  const cruise = Math.min(26, Math.max(14, dist / 75));
+  const speed = dist / cruise;
+  const m0 = m0dir.multiplyScalar(Math.max(LIFTOFF_V, speed) * cruise * 0.9);
+  const m1 = to.clone().setY(-0.08).normalize().multiplyScalar(speed * cruise * 0.7);
+  const tFade = T_AIR + cruise;
+  return { dest, arrive: arrive.clone(), p0, m0, p1, m1, cruise, tFade, tEnd: tFade + 3.2 };
+}
+
+export type FlightPhase = "boarding" | "pushback" | "taxi" | "lineup" | "takeoff" | "cruise" | "arriving" | "done";
+
+export function phaseAt(plan: FlightPlan, t: number): FlightPhase {
+  if (t < T_PUSH) return "boarding";
+  if (t < T_TAXI) return "pushback";
+  if (t < T_LINEUP) return "taxi";
+  if (t < T_ROLL) return "lineup";
+  if (t < T_AIR) return "takeoff";
+  if (t < plan.tFade) return "cruise";
+  if (t < plan.tEnd) return "arriving";
+  return "done";
+}
+
+/**
+ * Where the plane's centre is at flight time `t`, and which way its nose
+ * points (`fwd`, unit). Pure: seeking is the same as waiting.
+ */
+export function planeAt(plan: FlightPlan, t: number, pos: THREE.Vector3, fwd: THREE.Vector3) {
+  if (t < T_PUSH) {
+    pos.set(GATE_PLANE.x, GY, GATE_PLANE.z);
+    fwd.set(1, 0, 0);
+  } else if (t < T_TAXI) {
+    // Tail first away from the gate, swinging the nose round to the south.
+    const u = smooth(T_PUSH, T_TAXI, t);
+    pos.set(GATE_PLANE.x - 16 * u, GY, GATE_PLANE.z - 6 * Math.sin(u * Math.PI));
+    fwd.set(Math.cos(u * Math.PI * 0.5), 0, Math.sin(u * Math.PI * 0.5));
+  } else if (t < T_LINEUP) {
+    const u = (t - T_TAXI) / (T_LINEUP - T_TAXI);
+    const e = u * u * (3 - 2 * u) * 0.5 + u * 0.5;
+    polyAt(TAXI_PTS, e, pos);
+    // Aim at a point a little ahead, so the nose rounds each corner.
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    polyAt(TAXI_PTS, Math.max(0, e - 0.01), b);
+    polyAt(TAXI_PTS, Math.min(1, e + 0.03), a);
+    if (a.distanceToSquared(b) > 1e-6) fwd.copy(a).sub(b).normalize();
+    if (e < 0.02) fwd.set(0, 0, 1);
+    // Swing onto the centre line facing north for the last stretch.
+    const k = smooth(0.94, 1, e);
+    if (k > 0) fwd.lerp(new THREE.Vector3(0, 0, -1), k).normalize();
+  } else if (t < T_ROLL) {
+    pos.set(RUNWAY.x, GY, RUNWAY.z1 - 9);
+    fwd.set(0, 0, -1);
+  } else if (t < T_AIR) {
+    const s = t - T_ROLL;
+    const a = (2 * ROLL_LEN) / ((T_AIR - T_ROLL) * (T_AIR - T_ROLL));
+    const d = 0.5 * a * s * s;
+    // Rotate over the last second and a half of the roll.
+    const lift = smooth(T_AIR - 1.5, T_AIR, t) * 0.5;
+    pos.set(RUNWAY.x, GY + lift, RUNWAY.z1 - 9 - d);
+    fwd.set(0, smooth(T_AIR - 1.5, T_AIR, t) * CLIMB, -1).normalize();
+  } else {
+    const u = Math.min(1, (t - T_AIR) / plan.cruise);
+    hermite(pos, plan.p0, plan.m0, plan.p1, plan.m1, u);
+    const a = new THREE.Vector3();
+    hermite(a, plan.p0, plan.m0, plan.p1, plan.m1, Math.min(1.0001, u + 0.002));
+    if (u >= 1) {
+      // Past the end: glide on along the final tangent while the screen fades.
+      const extra = t - plan.tFade;
+      fwd.copy(plan.m1).normalize();
+      pos.addScaledVector(fwd, extra * (plan.m1.length() / plan.cruise) * 0.6);
+    } else fwd.copy(a).sub(pos).normalize();
+  }
+  return pos;
+}
+
+/** Bank angle (radians, right wing down positive) from how fast the heading is turning. */
+export function bankAt(plan: FlightPlan, t: number) {
+  if (t < T_AIR + 0.5) return 0;
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const fa = new THREE.Vector3();
+  const fb = new THREE.Vector3();
+  planeAt(plan, t - 0.4, a, fa);
+  planeAt(plan, t + 0.4, b, fb);
+  const ya = Math.atan2(fa.x, fa.z);
+  const yb = Math.atan2(fb.x, fb.z);
+  let d = yb - ya;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return THREE.MathUtils.clamp(-d * 2.2, -0.6, 0.6) * smooth(T_AIR, T_AIR + 3, t);
+}
+
+// ---- The plane that flies circuits for show --------------------------------------
+
+/** One lap of the show plane, seconds. */
+export const CIRCUIT_S = 110;
+
+/**
+ * The show plane, from `Date.now()`, so everyone sees it in the same place.
+ * It comes in from the north, lands southbound, turns on the pad at the south
+ * end, takes off north again and climbs away out of sight. `visible` is false
+ * while it is far out over the sea between laps.
+ */
+export function circuitAt(nowSec: number, pos: THREE.Vector3, fwd: THREE.Vector3): boolean {
+  const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
+  const x = RUNWAY.x;
+  const north = RUNWAY.z0;
+  const south = RUNWAY.z1;
+  if (t < 26) {
+    // Final approach, 3.5 degrees, from 1.4 km out.
+    const u = t / 26;
+    const z = north - 1400 * (1 - u) + 10;
+    const y = GY + 0.5 + Math.max(0, (1 - u)) * 1400 * 0.06;
+    pos.set(x, y, z);
+    fwd.set(0, -0.06, 1).normalize();
+    return true;
+  }
+  if (t < 40) {
+    // Roll out, braking from 70 m/s to taxi speed, edging right for the turn.
+    const s = (t - 26) / 14;
+    const d = (north + 10) + (south - 24 - (north + 10)) * (1 - (1 - s) * (1 - s));
+    pos.set(x + 10 * smooth(0.6, 1, s), GY, d);
+    fwd.set(0, 0, 1);
+    return true;
+  }
+  if (t < 50) {
+    // A U-turn on the pad at the south end.
+    const a = smooth(40, 50, t) * Math.PI;
+    pos.set(x + Math.cos(a) * 10, GY, south - 24 + Math.sin(a) * 10);
+    fwd.set(-Math.sin(a), 0, Math.cos(a));
+    return true;
+  }
+  if (t < 60) {
+    const s = t - 50;
+    const d = 0.5 * 5.5 * s * s;
+    const lift = Math.max(0, d - 190) * CLIMB;
+    pos.set(x - 10 * (1 - smooth(0, 4, s)), GY + lift, south - 24 - d);
+    fwd.set(0, lift > 0 ? CLIMB : 0, -1).normalize();
+    return true;
+  }
+  // Climb away north, out of sight by the end of the lap.
+  const s = t - 60;
+  const z0 = south - 24 - 0.5 * 5.5 * 100;
+  pos.set(x, GY + (275 - 190) * CLIMB + s * 12, z0 - s * 62);
+  fwd.set(0, 12 / 62, -1).normalize();
+  return s < 38;
+}
+
+// ---- The security line -------------------------------------------------------------
+
+export interface ScanResult {
+  line: string;
+  items: string[];
+  extra: boolean;
+}
+
+const SCANS: ScanResult[] = [
+  { line: "Sir, is that a cannon in your carry-on?", items: ["1 cannon (pocket size)", "3 snowballs, suspiciously round"], extra: false },
+  { line: "Liquids over 100 ml? This is an entire ocean.", items: ["1 ocean", "1 rubber duck, wet"], extra: false },
+  { line: "The scanner says you are 40% vibes. That is within limits.", items: ["40% vibes", "60% snacks"], extra: false },
+  { line: "Please remove your shoes, your belt and your sense of urgency.", items: ["2 shoes", "1 belt", "1 sense of urgency (confiscated)"], extra: false },
+  { line: "We found a penguin. He says he is with you.", items: ["1 penguin, calm", "1 fish, for the penguin"], extra: false },
+  { line: "Random extra screening! Officer Beepo would like a closer look.", items: ["1 traveller", "0 problems"], extra: true },
+  { line: "Fourteen rubber ducks. Carry on, captain.", items: ["14 rubber ducks"], extra: false },
+  { line: "That pineapple is ticking. Oh, it is a watch. Carry on.", items: ["1 pineapple watch", "1 normal pineapple"], extra: false },
+  { line: "Your bag contains a smaller bag, which contains a smaller bag.", items: ["bag", "bag", "bag", "a single grape"], extra: false },
+  { line: "Beep. Boop. You are clear. Have a vibey flight.", items: ["nothing weird", "suspiciously nothing weird"], extra: false },
+];
+
+/** The scan for the n-th time somebody walks through, deterministic per seed. */
+export function scanFor(n: number, seed = 0): ScanResult {
+  const i = Math.abs((n * 7 + seed * 3) | 0) % SCANS.length;
+  return SCANS[i];
+}
+
+export const SCAN_COUNT = SCANS.length;
+
+// ---- The departures board ---------------------------------------------------------
+
+const STATUSES = [
+  "BOARDING",
+  "ON TIME",
+  "ON TIME",
+  "DELAYED · GREMLINS",
+  "GATE CHANGE · GATE ∞",
+  "PILOT NAPPING",
+  "ON TIME-ISH",
+  "BOARDING · ALL VIBES",
+  "DELAYED · MOON FULL",
+  "NOW BOARDING ROW 1",
+  "LAST CALL",
+];
+
+export interface BoardRow {
+  time: string;
+  flight: string;
+  dest: string;
+  gate: string;
+  status: string;
+}
+
+/** The board's rows at wall-clock `ms` (local time on the page). */
+export function boardRows(ms: number, n = 8): BoardRow[] {
+  const d = new Date(ms);
+  const base = Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 5) * 5;
+  const slot = Math.floor(ms / 300000);
+  const rows: BoardRow[] = [];
+  for (let i = 0; i < n; i++) {
+    const dest = DESTINATIONS[(slot + i) % DESTINATIONS.length];
+    const m = (base + i * 6) % 1440;
+    const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const status = i === 0 ? "BOARDING" : STATUSES[(slot * 5 + i * 3) % STATUSES.length];
+    rows.push({ time, flight: dest.flight, dest: dest.name.toUpperCase(), gate: i % 3 === 2 ? "2" : "1", status });
+  }
+  return rows;
+}
+
+// ---- What the captain says ----------------------------------------------------------
+
+export function captainLine(plan: FlightPlan, t: number, cargo: boolean): { headline: string; caption: string } {
+  const d = plan.dest;
+  const ph = phaseAt(plan, t);
+  if (ph === "boarding") return { headline: `${d.flight} to ${d.name}`, caption: cargo ? "Boarding... the cargo hold. Mind the suitcases." : "Now boarding. Please find your seat, any seat, it is a vibe." };
+  if (ph === "pushback") return { headline: "Pushback", caption: "Doors closed. Phones in airplane mode, or at least in vibe mode." };
+  if (ph === "taxi") {
+    if (t < 12) return { headline: "Taxiing", caption: "This is your captain speaking. I have done this many times. In a game." };
+    return { headline: "Taxiing", caption: cargo ? "A suitcase has started talking to you. Ignore it." : "Your safety card is the one with the cartoon penguin on it." };
+  }
+  if (ph === "lineup") return { headline: "Cleared for takeoff", caption: "Vibe Tower: VA, runway three six, cleared for takeoff. Have fun." };
+  if (ph === "takeoff") return { headline: "Takeoff!", caption: "Full power. Hold on to your snacks." };
+  if (ph === "cruise") {
+    const u = (t - T_AIR) / plan.cruise;
+    if (u < 0.35) return { headline: `Climbing out`, caption: "We will be cruising at an altitude of very high." };
+    if (u < 0.7) return { headline: `En route to ${d.name}`, caption: cargo ? "The in-flight meal in cargo is one peanut. It is a big peanut." : "Snacks are coming down the aisle. The pretzels are free. The vibes are free." };
+    return { headline: `Descending`, caption: "Please return your seat to the upright and vibey position." };
+  }
+  return { headline: `${d.emoji} ${d.name}`, caption: d.arrival };
+}

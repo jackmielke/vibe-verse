@@ -14,6 +14,7 @@ import { CARRIER } from "@/city/jets/show";
 import { ROCK_X, ROCK_Z, PENGUIN_R, PRISON_X, PRISON_Z } from "@/city/bay";
 import { ASHRAM_AT } from "@/city/ashram";
 import { OPERA_AT } from "@/city/opera";
+import { ZOO_AT } from "@/city/zoo/layout";
 
 export interface Disc {
   x: number;
@@ -31,6 +32,7 @@ export const OBSTACLES: Disc[] = [
   { x: PRISON_X, z: PRISON_Z, r: 34 + 24, name: "The Rock" },
   { x: ASHRAM_AT[0], z: ASHRAM_AT[1], r: 62, name: "Ashram" },
   { x: OPERA_AT[0], z: OPERA_AT[1], r: 62, name: "Opera" },
+  { x: ZOO_AT[0], z: ZOO_AT[1], r: 92, name: "Vibe Safari" },
   // Bridge towers (the deck is 11 m up, so swimming under it is fine).
   { x: -262, z: -140, r: 16, name: "Bridge east tower" },
   { x: -402, z: -140, r: 16, name: "Bridge west tower" },

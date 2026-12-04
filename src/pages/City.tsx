@@ -104,6 +104,9 @@ import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { createGraffiti, MAX_PIECES, PAINT_PRICE, paintTag, type Graffiti, type PaintArt, type WallHit } from "@/city/graffiti";
 import { PaintStudio } from "@/components/city/PaintStudio";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
+import { createSnowWar, type SnowWar, type SnowWarHud as SnowWarHudState } from "@/city/snowwar/snowWar";
+import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
+import { SnowWarHud } from "@/components/city/SnowWarHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
 import { CHUTE_FALL } from "@/city/royale/rules";
 import { RoyaleHud } from "@/components/city/RoyaleHud";
@@ -134,10 +137,13 @@ import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
+import { buildRadioStation } from "@/city/radio";
 import { buildMetro, type MetroUi } from "@/city/metro";
 import { buildPartyBus, type PartyBusUi } from "@/city/partyBus";
 import { PartyBusHud, type BusInvite } from "@/components/city/PartyBusHud";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
+import { buildZoo, type Zoo } from "@/city/zoo";
+import { ZooHud } from "@/city/zoo/ZooHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -149,6 +155,9 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
+import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
+import { dutyFreeShop } from "@/city/airport/dutyFree";
+import { AirportHud } from "@/components/city/AirportHud";
 import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
 import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
@@ -487,10 +496,13 @@ const DIRECT_SPAWNS = new Set([
   "cinema2",
   "opera",
   "ashram",
+  "radio",
+  "airport",
   "metro",
   "hollow",
   "bus",
   "placida",
+  "zoo",
   "gallery",
   "heist",
   "moon",
@@ -657,6 +669,7 @@ export default function City() {
   const cinemaUpstairsRef = useRef<(() => void) | null>(null);
   const operaSpawnRef = useRef<(() => void) | null>(null);
   const ashramSpawnRef = useRef<(() => void) | null>(null);
+  const radioSpawnRef = useRef<(() => void) | null>(null);
   const metroSpawnRef = useRef<((where: "metro" | "hollow") => void) | null>(null);
   const placidaSpawnRef = useRef<(() => void) | null>(null);
   const gallerySpawnRef = useRef<(() => void) | null>(null);
@@ -1246,6 +1259,12 @@ export default function City() {
   const [placidaUi, setPlacidaUi] = useState<PlacidaUi | null>(null);
   const placidaActRef = useRef<(() => void) | null>(null);
   const placidaCanActRef = useRef(false);
+  // The Vibe Safari (src/city/zoo): the jeep, the Safari Log, the Golden Giraffe.
+  const zooRef = useRef<Zoo | null>(null);
+  const zooSpawnRef = useRef<(() => void) | null>(null);
+  const zooActRef = useRef<(() => void) | null>(null);
+  const zooSnapRef = useRef<(() => void) | null>(null);
+  const zooHopRef = useRef<(() => void) | null>(null);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -1428,6 +1447,14 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  // Vibe Airport, the island off the north-west shore (src/city/airport).
+  const airportRef = useRef<Airport | null>(null);
+  const [airportUi, setAirportUi] = useState<AirportUi | null>(null);
+  const [airportOpen, setAirportOpen] = useState(false);
+  const airportCanActRef = useRef(false);
+  const airportActRef = useRef<(() => void) | null>(null);
+  const airportBookRef = useRef<((dest: number, cargo: boolean) => void) | null>(null);
+  const airportSpawnRef = useRef<(() => void) | null>(null);
   // The Vibe Angels stunt jets and Angel Field (src/city/jets).
   const jetsRef = useRef<AngelJets | null>(null);
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
@@ -1443,6 +1470,11 @@ export default function City() {
   const [royaleCardHidden, setRoyaleCardHidden] = useState(false);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
   const snowPlayRef = useRef<SnowPlay | null>(null);
+  // The Snow War live event (src/city/snowwar): its HUD, and the buttons that drive it.
+  const snowWarRef = useRef<SnowWar | null>(null);
+  const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
+  const snowWarGoRef = useRef<(() => void) | null>(null);
+  const snowWarRideRef = useRef<(() => void) | null>(null);
   const snowThrowRef = useRef<(() => void) | null>(null);
   const giftRef = useRef<Gift | null>(null);
   const openGiftRef = useRef<(() => void) | null>(null);
@@ -1607,6 +1639,11 @@ export default function City() {
     if (c) mountAvatarHoloRef.current?.(c.name);
   }, [nearAvatarPortal, avatarPreviewIdx]);
 
+  // In a car, VIBE FM is the car radio: the deck turns into a strip on top.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("vibefm:car", { detail: { on: drivingKart >= 0 } }));
+  }, [drivingKart]);
+  useEffect(() => () => void window.dispatchEvent(new CustomEvent("vibefm:car", { detail: { on: false } })), []);
   // Walking away from a boombox folds the VIBE FM deck.
   useEffect(() => {
     if (!nearRadio) window.dispatchEvent(new Event("vibefm:close"));
@@ -2454,6 +2491,21 @@ export default function City() {
     scene.add(ashram.group);
     district.boxes.push(...ashram.boxes);
     ashram.setMuted(mutedRef.current);
+    // VIBE FM 88.8: the radio station on a rock off the south-west beach, a
+    // boardwalk from the corner of the sand, DJ Vibey at the desk (src/city/radio).
+    const radioStation = buildRadioStation({ lowDetail: smallScreen });
+    scene.add(radioStation.group);
+    district.boxes.push(...radioStation.boxes);
+    // Vibe Airport: an island off the north-west shore, by causeway from the
+    // street at x = -100. Vibe Air flies to the far-off places.
+    const airport = buildAirport({
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+      where: (key) => findPOI(key)?.position.clone() ?? null,
+    });
+    scene.add(airport.group);
+    district.boxes.push(...airport.boxes);
+    airportRef.current = airport;
     // The Vibe Metro, 160 m under the city: two lines, three stations and The
     // Hollow under The Rock. It pushes its boxes straight into the live list,
     // so the secret wall can take its own box back out when it opens.
@@ -2468,12 +2520,33 @@ export default function City() {
     scene.add(placida.group);
     district.boxes.push(...placida.boxes);
     placida.setMuted(mutedRef.current);
+    // The Vibe Safari, a savanna island off the north-east shore at the east
+    // end of the street at z = -140: a jeep loop, eight species and a Golden Giraffe.
+    const zoo = buildZoo({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "fanfare") snd.fanfare();
+        else if (k === "coin") snd.chime(5);
+        else if (k === "snap") snd.chime(9);
+        else snd.chime(3);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(zoo.group);
+    district.boxes.push(...zoo.boxes);
+    zooRef.current = zoo;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
-    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches];
+    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches, ...radioStation.benches];
     // The Vibe Science Center: Einstein and Feynman, exhibits, a dome (7,6).
     const physics = buildPhysicsCenter({ muted: () => mutedRef.current });
     scene.add(physics.group);
@@ -2597,7 +2670,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -2609,6 +2682,51 @@ export default function City() {
     });
     scene.add(war.group);
     warRef.current = war;
+
+    // ---- The Snow War: the live event on the parade street -------------
+    // See src/city/snowwar/snowWar.ts. Every twenty minutes the Frostwing
+    // march from an Ice Fortress at the east end; everybody gets the same war.
+    const snowWarForce = (() => {
+      const q = new URLSearchParams(window.location.search);
+      return q.has("snowwar") ? q.get("snowwar") ?? "" : null;
+    })();
+    const snowWar = createSnowWar({
+      scene,
+      lowDetail: smallScreen,
+      force: snowWarForce,
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      blocked: (x, z, y) => blockedAt(x, z, y),
+      onSplat: (dir) => {
+        if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+        vel.x += dir.x * 2.2;
+        vel.z += dir.z * 2.2;
+        setSplatAt(performance.now());
+      },
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      toast: (title, description) => toast(title, { description }),
+      closeStreet: (closed) => {
+        const paradeOut = holidayRef.current.parade && holidayRef.current.holiday !== "off";
+        district.traffic.closeStreet(closed || paradeOut ? { axis: 1, at: PARADE_ROUTE.z } : null);
+      },
+      sound: (k) => {
+        const s = soundsRef.current;
+        if (!s) return;
+        if (k === "honk") s.chime(2);
+        else if (k === "freeze") s.chime(5);
+        else if (k === "thaw") s.chime(3);
+        else if (k === "crash") s.boom(0.8, 0.6);
+        else if (k === "cheer") s.fanfare();
+        else if (k === "horn") s.chime(0);
+        else if (k === "engine") s.thud(0.3);
+        else if (k === "throw") s.thud(0.15);
+      },
+    });
+    snowWarRef.current = snowWar;
 
     // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
     // See src/city/snow/snowPlay.ts. Built before collision exists, so the
@@ -2639,6 +2757,7 @@ export default function City() {
       // nothing here calls mayhem.crime, so the police never care.
       world: {
         aim(out) {
+          snowWar.aim(out);
           war.aim(out);
           for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
           for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
@@ -2648,6 +2767,8 @@ export default function City() {
           }
         },
         hit(b, mine) {
+          // The Snow War: Frostwing, the Admiral, the Ice Fortress, the forts.
+          if (snowWar.hit(b, mine)) return true;
           // A war penguin: three of these and it is out cold.
           if (war.hit(b)) return true;
           // A car: a thump, and the driver brakes for a moment.
@@ -2696,7 +2817,7 @@ export default function City() {
           marinaZ: 60,
           crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
           ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
-        }),
+        }).concat(dutyFreeShop()),
       });
       scene.add(shops.group);
       shopsRef.current = shops;
@@ -2778,6 +2899,7 @@ export default function City() {
     const radioAnchors = [
       new THREE.Vector3(ISLAND_X + SITE.radio.x, ISLAND_TOP + 1, ISLAND_Z + SITE.radio.z),
       new THREE.Vector3(-12, 1, 12),
+      radioStation.desk.clone(),
     ];
 
     // THE PALACE — the ninja reality show in the courtyard of Ninja's
@@ -3625,6 +3747,7 @@ export default function City() {
       reg("plaza", "Plaza Spawn", "Plaza", new THREE.Vector3(0, 0, 0), ["spawn", "lobby", "start"]);
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
+      reg("vibe-airport", "Vibe Airport", "Vibe City", airport.entrance.clone(), ["vibe airport", "airport", "vibe air", "terminal", "flights", "flight", "departures", "duty free", "runway", "control tower", "fly somewhere", "plane ticket", "tickets", "airline", "airliner"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
@@ -3644,9 +3767,11 @@ export default function City() {
         reg("barnacle-bottom", "Barnacle Bottom (cartoon town under the sea)", "The Deep Blue", new THREE.Vector3(town.x, -8, town.z - 40), ["barnacle bottom", "bikini bottom", "undersea town", "town under the sea", "clam shack", "kelp burger", "krabby patty", "pineapple", "mango house", "jellyfish", "jelly meadow"]);
         reg("bubble-dome", "The Bubble Dome (air inside, walk around)", "The Deep Blue", new THREE.Vector3(town.x, town.y, town.z), ["bubble dome", "air dome", "dome", "sandy's dome", "tree dome", "treedome", "glass dome"]);
       }
+      reg("vibe-radio", "VIBE FM radio station", "Vibe City", radioStation.entrance.clone(), ["vibe fm", "vibe radio", "radio", "radio station", "radio tower", "studio", "dj", "dj vibey", "88.8", "music", "station", "broadcast", "on air", "the news"]);
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -4671,6 +4796,10 @@ export default function City() {
     let danceId: string | null = null;
     /** The yoga pose the ashram last put the player in, so a change of dance from anywhere else ends the session. */
     let ashramPose: string | null = null;
+    /** On the safari jeep last frame, its heading, and a Space held from before boarding. */
+    let zooRiding = false;
+    let zooYaw = 0;
+    let zooSpaceHeld = false;
     /** The bench spot you are sitting on, or null. Held with the `rest-bench` pose. */
     let benchSeat: BenchSpot | null = null;
     let danceWeight = 0;
@@ -5226,6 +5355,10 @@ export default function City() {
       }
       if (e.code === "KeyE" && !e.repeat && busCanActRef.current) {
         busActRef.current?.();
+        return;
+      }
+      if (e.code === "KeyE" && !e.repeat && airportCanActRef.current) {
+        airportActRef.current?.();
         return;
       }
       if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
@@ -5824,6 +5957,20 @@ export default function City() {
         air: () => abyss.air(player.position)?.key ?? null,
         swimming: () => swimming,
       };
+      (window as unknown as Record<string, unknown>).__cityAirport = {
+        state: () => airport.devState(),
+        ui: () => airport.ui(player.position),
+        board: (dest = 0, cargo = false) => airport.devBoard(dest, cargo),
+        seek: (t: number) => airport.devSeek(t),
+        skip: () => airport.skip(),
+        clear: () => airport.devClear(),
+        act: () => airportActRef.current?.(),
+        book: (dest: number, cargo = false) => airportBookRef.current?.(dest, cargo),
+        spawn: () => airportSpawnRef.current?.(),
+        entrance: () => airport.entrance.toArray(),
+        boxes: () => airport.boxes.length,
+        player: () => player.position.toArray(),
+      };
       (window as unknown as Record<string, unknown>).__cityAshram = {
         ui: () => ashram.ui(),
         act: () => ashramActRef.current?.(),
@@ -5833,6 +5980,14 @@ export default function City() {
         entrance: () => ashram.entrance.toArray(),
         sound: () => ashram.sound(),
         boxes: () => ashram.boxes.length,
+      };
+      (window as unknown as Record<string, unknown>).__cityRadio = {
+        spawn: () => radioSpawnRef.current?.(),
+        entrance: () => radioStation.entrance.toArray(),
+        desk: () => radioStation.desk.toArray(),
+        debug: () => radioStation.debug(),
+        showToday: (t: Parameters<typeof radioStation.showToday>[0]) => radioStation.showToday(t),
+        boxes: () => radioStation.boxes.length,
       };
       (window as unknown as Record<string, unknown>).__cityOpera = {
         ui: () => opera.ui(),
@@ -6003,7 +6158,10 @@ export default function City() {
       // E: the landmarks' elevators and binoculars.
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (storyRef.current?.act()) e.preventDefault();
+        if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
+          e.preventDefault();
+          snowWarRideRef.current?.();
+        } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
@@ -6022,7 +6180,8 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
-        } else if (questsRef.current?.act()) e.preventDefault();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
+        else if (questsRef.current?.act()) e.preventDefault();
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
       // Space in a jet is the smoke.
@@ -6230,7 +6389,8 @@ export default function City() {
       extraTargets: () => {
         const st = storyRef.current?.targets() ?? [];
         const rk = questsRef.current?.targets() ?? [];
-        return rk.length ? [...st, ...rk] : st;
+        const sw = snowWarRef.current?.shotTargets() ?? [];
+        return rk.length || sw.length ? [...st, ...rk, ...sw] : st;
       },
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
@@ -6812,7 +6972,7 @@ export default function City() {
       airshow: () => angelJets.dev.airshow(),
       places: () => ["Vibe Island (the lobby, where you arrived)", ...listPOIs("landmark").map((p) => p.name)],
       goTo: (place) => {
-        if (drivingKartRef.current >= 0 || angelJets.flying() || activeMountRef.current) {
+        if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current) {
           return { ok: false, reason: "the player is driving or flying, ask them to hop out first" };
         }
         const q = place.toLowerCase();
@@ -7229,6 +7389,48 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
+    // The Snow War: get on or off a snowmobile, and the chip's "Go there".
+    snowWarRideRef.current = () => {
+      if (!enteredRef.current) return;
+      if (snowWar.riding()) {
+        const off = snowWar.dismount();
+        if (off) player.position.set(off.x, off.y, off.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        return;
+      }
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+      const on = snowWar.board(player.position);
+      if (!on) return;
+      ensureAudioRef.current?.();
+      setDance(null, true);
+      player.position.set(on.x, on.y, on.z);
+      vel.set(0, 0, 0);
+      modelYaw = on.yaw;
+      camYaw = on.yaw + Math.PI;
+    };
+    snowWarGoRef.current = () => {
+      if (!enteredRef.current || drivingKartRef.current >= 0 || activeMountRef.current) return;
+      player.position.set(SNOW_WAR_FIELD.depotX + 3, 0.2, SNOW_WAR_FIELD.z + 1.5);
+      vel.set(0, 0, 0);
+      onGround = false;
+      modelYaw = Math.PI / 2;
+      camYaw = -Math.PI / 2;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__citySnowWar = {
+      seek: (what: string | null) => snowWar.seek(what),
+      hurtFortress: (n: number) => snowWar.hurtFortress(n),
+      peace: (on: boolean) => snowWar.peace(on),
+      debug: () => snowWar.debug(),
+      hud: () => snowWar.hud(),
+      go: () => snowWarGoRef.current?.(),
+      ride: () => snowWarRideRef.current?.(),
+      throwAt: (x: number, y: number, z: number) => {
+        snowDir.set(x - player.position.x, y - player.position.y - 1.5, z - player.position.z).normalize();
+        return snowPlay.throw(player.position, snowDir);
+      },
+    };
     // Graffiti: open the studio on the wall ahead, and pay for a piece.
     openStudioRef.current = () => {
       if (drivingKartRef.current >= 0 || activeMountRef.current) return false;
@@ -7416,6 +7618,7 @@ export default function City() {
     let lastShopKey = "";
     let nearGiftNow = false;
     let lastSnowKey = "";
+    let lastSnowWarKey = "";
     let lastFerryKey = "";
     let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
@@ -7433,6 +7636,16 @@ export default function City() {
       if (key !== lastSnowKey) {
         lastSnowKey = key;
         setSnowHud(h);
+      }
+      {
+        const w = snowWar.hud();
+        const show = w.phase !== "quiet" || w.riding;
+        const wr = show ? { ...w, left: Math.ceil(w.left), untilNext: Math.ceil(w.untilNext), frozen: Math.round(w.frozen * 4) / 4, forts: w.forts.map((f) => Math.round(f * 20) / 20), fortress: Math.round(w.fortress * 50) / 50 } : null;
+        const wk = wr ? JSON.stringify(wr) : "";
+        if (wk !== lastSnowWarKey) {
+          lastSnowWarKey = wk;
+          setSnowWarHud(wr);
+        }
       }
       const f = bay.ferry.info(player.position);
       const fk = f.at || f.aboard ? `${f.at}|${Math.ceil(f.eta)}|${f.aboard}|${f.heading}` : "";
@@ -7541,8 +7754,7 @@ export default function City() {
       setNearRps(player.position.distanceTo(island.rpsTable) < 4);
       setNearTv(player.position.distanceTo(island.tv) < 5.5);
       setNearRadio(
-        player.position.distanceTo(radioAnchors[0]) < 4.5 ||
-          player.position.distanceTo(radioAnchors[1]) < 4.5,
+        radioAnchors.some((a) => player.position.distanceTo(a) < 4.5),
       );
       setNearRoster(player.position.distanceTo(rosterBoard.position) < 7);
       // Either ninja portal is "near" if within ~4m.
@@ -7731,6 +7943,49 @@ export default function City() {
       onGround = false;
       camYaw = -Math.PI / 2;
     };
+    // /city?spawn=radio: on the deck at VIBE FM, facing the studio door.
+    radioSpawnRef.current = () => {
+      player.position.copy(radioStation.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = radioStation.spawnYaw;
+    };
+    // /city?spawn=airport: in the forecourt, looking at the terminal.
+    airportSpawnRef.current = () => {
+      arrivalStart = 0;
+      player.position.copy(airport.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = airport.spawn.y;
+      camYaw = airport.spawnYaw;
+      camSnap = true;
+    };
+    // E at a Vibe Air desk: open the booking card, or board with a ticket.
+    airportActRef.current = () => {
+      const r = airport.act(player.position);
+      if (r === "book") {
+        setAirportOpen(true);
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    };
+    // Buying a seat: the page owns the coins, the airport owns the flight.
+    airportBookRef.current = (dest, cargo) => {
+      const d = AIR_DESTINATIONS[dest];
+      if (!d) return;
+      if (!cargo) {
+        if (vibeBalanceRef.current < d.fare) {
+          toast(`A seat to ${d.name} is ${d.fare} ✦`, { description: "Cargo is free, if you do not mind the suitcases." });
+          return;
+        }
+      }
+      if (!airport.book(dest, cargo, player.position)) return;
+      if (!cargo) {
+        vibeBalanceRef.current -= d.fare;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      }
+      setAirportOpen(false);
+    };
     // /city?spawn=ashram: just inside the gate, looking down the lotus pool.
     ashramSpawnRef.current = () => {
       player.position.copy(ashram.spawn);
@@ -7841,6 +8096,27 @@ export default function City() {
     placidaActRef.current = () => {
       ensureAudioRef.current?.();
       placida.act(player.position);
+    };
+    // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
+    zooSpawnRef.current = () => {
+      player.position.copy(zoo.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = zoo.spawnYaw;
+    };
+    zooActRef.current = () => {
+      ensureAudioRef.current?.();
+      zoo.act(player.position);
+    };
+    zooSnapRef.current = () => {
+      zoo.snap(player.position);
+    };
+    zooHopRef.current = () => {
+      const d = zoo.hopOff();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      if (danceId === "rest-bench") setDance(null, true);
     };
     // E at the ashram: a mat, a cushion, the bowl or the pool. Starting a
     // session puts you on your spot, facing the right way, camera behind.
@@ -8271,6 +8547,7 @@ export default function City() {
         if (opera.contains(p)) return "opera";
         if (gallery.contains(p)) return "gallery";
         if (ashram.inHall(p)) return "ashram";
+        if (airport.indoors(p)) return "airport";
         if (landmarks.indoors(p)) return "landmark";
         return null;
       },
@@ -8364,7 +8641,7 @@ export default function City() {
     let lastSnapAt = performance.now();
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
-      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p);
+      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p);
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -8634,6 +8911,9 @@ export default function City() {
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       const jetInput = enteredRef.current && !piloting && !activeMountRef.current && (keys.has("Space") || touchJetRef.current);
+      // A Space still held from before the ride must not hop you straight off.
+      if (!zoo.riding()) zooSpaceHeld = jetInput;
+      else if (!jetInput) zooSpaceHeld = false;
       // The Gremlin Mines deaden the jetpack — you fight on foot down there.
       const undergroundNow = undergroundActiveRef.current;
       const thrusting = jetpackEquipped && jetInput && !undergroundNow && !abyss.piloting();
@@ -8644,6 +8924,8 @@ export default function City() {
       // not get to change its mind about which way it is going, and letting it
       // is what turns the whole thing from a consequence into a bump.
       if (knockdown > 0) intent.set(0, 0, 0);
+      // A Frostwing blaster froze you in a block of ice for a moment.
+      if (snowWar.frozen() > 0) intent.set(0, 0, 0);
       if (intent.lengthSq() > 0) intent.normalize();
       const matchCap = landmarksRef.current?.speedCap() ?? null;
       const targetSpeed = Math.min(
@@ -8660,7 +8942,25 @@ export default function City() {
       if (onGround && drivingKartRef.current < 0) {
         if (!bay.ferry.carry(pos)) placida.ferry.carry(pos);
       }
-      if (snowPlay.sled.active()) {
+      if (snowWar.riding()) {
+        // On a Snow War snowmobile: the same keys and stick drive it.
+        const r = snowWar.ride(dt, {
+          throttle: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - tm.y,
+          steer: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + tm.x,
+          hop: keys.has("Space"),
+        });
+        pos.set(r.x, r.y, r.z);
+        vel.set(0, 0, 0);
+        modelYaw = r.yaw;
+        modelHolder.rotation.y = modelYaw;
+        onGround = true;
+        peakY = pos.y;
+        if (r.bumped > 6) crashFx.kick(Math.min(0.5, r.bumped / 40));
+        // The chase camera swings round behind the sled.
+        let turn = r.yaw + Math.PI - camYaw;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        camYaw += turn * (1 - Math.exp(-3 * dt));
+      } else if (snowPlay.sled.active()) {
         // The sled run owns your position from the tow rope to the bottom.
         const r = snowPlay.sled.step(dt);
         pos.set(r.x, r.y, r.z);
@@ -8672,6 +8972,24 @@ export default function City() {
           const best = snowPlay.sled.best();
           if (best !== null) toast(`🛷 Sled run: ${best.toFixed(1)} s`, { description: "Press E at the red sled to go again." });
         }
+      } else if (zoo.riding()) {
+        // On the safari jeep's back bench. The jeep owns your position and
+        // the view turns with it; Space hops you off.
+        const s = zoo.seat();
+        if (!zooRiding) {
+          zooRiding = true;
+          zooYaw = s.yaw;
+          camYaw = s.yaw + Math.PI;
+        }
+        pos.set(s.x, s.y, s.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = pos.y;
+        camYaw += Math.atan2(Math.sin(s.yaw - zooYaw), Math.cos(s.yaw - zooYaw));
+        zooYaw = s.yaw;
+        modelYaw = s.yaw;
+        if (danceId !== "rest-bench") setDance("rest-bench", true);
+        if (jetInput && !zooSpaceHeld) zooHopRef.current?.();
       } else if (mountFlight && activeMountRef.current) {
         const control={
           throttle:(keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)-(keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0)-tm.y,
@@ -9446,7 +9764,7 @@ export default function City() {
         // Swimming holds the idle clip underneath and lets the solved stroke
         // do the work on top. A walk cycle fighting a front crawl for the same
         // bones is a mess no blend weight rescues.
-        if (activeMountRef.current || swimming || thrusting) playClip([/^idle$/i, /idle/i], true);
+        if (activeMountRef.current || swimming || thrusting || snowWar.riding()) playClip([/^idle$/i, /idle/i], true);
         else if (!onGround) playClip([/jump_idle/i, /jump/i, /fall/i, /idle/i], true);
         else if (hSpeed > 6.5) playClip([/^run/i, /run/i, /walk/i], true);
         else if (hSpeed > 0.6) playClip([/^walk/i, /walk/i, /run/i], true);
@@ -9764,11 +10082,25 @@ export default function City() {
           muted: mutedRef.current || cinemaSeatedRef.current,
           night: !isDayLook(citySky.get()),
         });
+        radioStation.update(dt, player.position);
         ashram.update(dt, player.position, {
           muted: mutedRef.current || cinemaSeatedRef.current,
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
+        zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        {
+          // The safari ride ended on its own, back at the lodge: step off.
+          const d = zoo.takeDrop();
+          if (d) {
+            player.position.copy(d);
+            vel.set(0, 0, 0);
+          }
+          if (zooRiding && !zoo.riding()) {
+            zooRiding = false;
+            if (danceId === "rest-bench") setDance(null, true);
+          }
+        }
         {
           // The ashram says which pose to hold; the dance rig holds it. If
           // anything else changes the dance (walking off, T, a car), the
@@ -9798,6 +10130,7 @@ export default function City() {
           }
         }
         gallery.update(dt, player.position);
+        if (!snowWar.riding()) snowWar.pushOut(player.position);
         physics.update(dt, player.position);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
@@ -9993,6 +10326,40 @@ export default function City() {
             if (ev.type === "arrive" && ev.riding) toast(`🎉 ${ev.stop}`, { description: "Party Bus stop. Hop off (E) or keep dancing." });
             else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
             else if (ev.type === "leave" && danceId === "disco") setDance(null, true);
+          }
+        }
+        {
+          // Vibe Airport: aboard a Vibe Air flight your feet ride in the cabin.
+          const alock = airport.update(dt, { player: player.position });
+          if (alock && !lock) {
+            player.position.copy(alock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = alock.y;
+          }
+          for (const ev of airport.events()) {
+            if (ev.type === "scan") {
+              toast(ev.result.extra ? "🚨 Beep beep beep" : "🛂 Beep", { description: ev.result.line });
+            } else if (ev.type === "refused") toast("🛂 Gate 1", { description: ev.reason });
+            else if (ev.type === "ticket") {
+              soundsRef.current?.chime(2);
+              toast.success(`🎫 ${ev.dest.flight} to ${ev.dest.name}`, { description: (ev.cargo ? "Cargo class, free. " : "") + "Security is through the queue, then Gate 1." });
+            } else if (ev.type === "board") {
+              setAirportOpen(false);
+              soundsRef.current?.chime(4);
+            } else if (ev.type === "takeoff") soundsRef.current?.chime(6);
+            else if (ev.type === "arrived") {
+              arrivalStart = 0;
+              const to = ev.at.clone();
+              to.y += 1.5;
+              player.position.copy(to);
+              vel.set(0, 0, 0);
+              onGround = false;
+              peakY = to.y;
+              camSnap = true;
+              soundsRef.current?.fanfare?.();
+              toast.success(`${ev.dest.emoji} Welcome to ${ev.dest.name}`, { description: ev.dest.arrival + " The airport is one flight or one walk away." });
+            }
           }
         }
         {
@@ -10268,9 +10635,16 @@ export default function City() {
           snowPlay.update(dt, {
             me: player.position,
             free: drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active(),
-            snowy: snowCover.depth() > 0.3,
+            snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
+          {
+            let peers = 0;
+            mpRef.current?.forEachPeer(() => {
+              peers++;
+            });
+            snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
+          }
           if (touchSnowRef.current) snowThrowRef.current?.();
           shopsRef.current?.update(dt, player.position, modelYaw);
           graffiti.update(dt);
@@ -10347,6 +10721,19 @@ export default function City() {
               prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
+            );
+          }
+          {
+            const au = airport.ui(pp);
+            airportCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && !!au.spot;
+            setAirportUi((prev) =>
+              prev && prev.here === au.here && prev.spot === au.spot && prev.cleared === au.cleared &&
+              prev.ticket?.dest === au.ticket?.dest && prev.ticket?.cargo === au.ticket?.cargo &&
+              prev.flight?.headline === au.flight?.headline && prev.flight?.caption === au.flight?.caption &&
+              prev.flight?.phase === au.flight?.phase && Math.abs((prev.flight?.fade ?? 0) - (au.flight?.fade ?? 0)) < 0.04 &&
+              !!prev.flight === !!au.flight
+                ? prev
+                : au,
             );
           }
           {
@@ -11282,7 +11669,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -11378,6 +11765,7 @@ export default function City() {
         {
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot();
+          const airShot = airport.cameraShot();
           const jetShot = angelJets.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
@@ -11390,7 +11778,7 @@ export default function City() {
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
-          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -11851,9 +12239,22 @@ export default function City() {
       placidaCanActRef.current = false;
       placidaSpawnRef.current = null;
       placida.dispose();
+      zoo.dispose();
+      zooRef.current = null;
+      zooSpawnRef.current = null;
+      zooActRef.current = null;
+      zooSnapRef.current = null;
+      zooHopRef.current = null;
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
+      radioSpawnRef.current = null;
+      radioStation.dispose();
+      airport.dispose();
+      airportRef.current = null;
+      airportActRef.current = null;
+      airportBookRef.current = null;
+      airportCanActRef.current = false;
       abyss.dispose();
       abyssRef.current = null;
       abyssUiRef.current = null;
@@ -11913,6 +12314,9 @@ export default function City() {
       window.clearInterval(snowTimer);
       snowPlay.dispose();
       snowPlayRef.current = null;
+      snowWar.dispose();
+      snowWarRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__citySnowWar;
       war.dispose();
       warRef.current = null;
       graffiti.dispose();
@@ -12089,11 +12493,14 @@ export default function City() {
       else if (spawn === "cinema2") cinemaUpstairsRef.current?.();
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
+      else if (spawn === "radio") radioSpawnRef.current?.();
+      else if (spawn === "airport") airportSpawnRef.current?.();
       else if (spawn === "atlantis" || spawn === "sub" || spawn === "dome" || spawn === "hall") abyssSpawnRef.current?.(spawn);
       else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
       else if (spawn === "bus") busJoinRef.current?.();
       else if (spawn === "placida") placidaSpawnRef.current?.();
+      else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -13526,6 +13933,14 @@ export default function City() {
         }}
       />
       <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
+      <AirportHud
+        ui={airportUi}
+        open={airportOpen}
+        balance={vibeBalanceRef.current}
+        onBook={(d, cargo) => airportBookRef.current?.(d, cargo)}
+        onClose={() => setAirportOpen(false)}
+        onSkip={() => airportRef.current?.skip()}
+      />
       <JetHud
         ui={jetUi}
         touch={isTouch}
@@ -14241,6 +14656,14 @@ export default function City() {
           onCommand={(t) => snowPlayRef.current?.command(t)}
         />
       )}
+      {entered && snowWarHud && (
+        <SnowWarHud
+          hud={snowWarHud}
+          touch={isTouch}
+          onGo={() => snowWarGoRef.current?.()}
+          onRide={() => snowWarRideRef.current?.()}
+        />
+      )}
 
       {/* Rebel Defense battle HUD + FIRE button + hit vignette. */}
       {entered && rebelHud?.active && (
@@ -14632,6 +15055,20 @@ export default function City() {
               ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to shore"}{isTouch ? "" : " (E)"}
             </button>
           )}
+          {airportUi?.spot && !airportOpen && (
+            <button
+              onClick={(e) => {
+                airportActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(150,110,255,0.5)] hover:bg-white/10"
+            >
+              {airportUi.spot === "gate" && airportUi.ticket
+                ? `🛫 Board ${AIR_DESTINATIONS[airportUi.ticket.dest].flight} to ${AIR_DESTINATIONS[airportUi.ticket.dest].name}`
+                : "✈️ Vibe Air: buy a ticket"}
+              {isTouch ? "" : " (E)"}
+            </button>
+          )}
           {launchUi?.near && (
             <>
               <button
@@ -14895,6 +15332,13 @@ export default function City() {
               )}
             </div>
           )}
+          <ZooHud
+            zoo={zooRef}
+            isTouch={isTouch}
+            onAct={() => zooActRef.current?.()}
+            onSnap={() => zooSnapRef.current?.()}
+            onHopOff={() => zooHopRef.current?.()}
+          />
           {placidaUi && (
             <div className="flex flex-col items-center gap-2" data-placida>
               {placidaUi.announcement && (

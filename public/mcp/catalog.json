@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T02:57:03.280Z",
+ "generated": "2026-12-04T03:35:36.771Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -151,6 +151,24 @@
    "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
    "source": "src/volley",
    "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "apartment",
+   "route": "/apartment",
+   "aliases": [
+    "/apartments",
+    "/loft",
+    "/lofts",
+    "/my-place",
+    "/apt"
+   ],
+   "name": "Vibe Lofts",
+   "emoji": "🏠",
+   "kind": "hangout",
+   "blurb": "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
+   "status": "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
+   "source": "src/apartment",
+   "url": "https://myvibeverse.com/apartment"
   },
   {
    "key": "pool",
@@ -4352,6 +4370,46 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "✈️",
+   "title": "Vibe Airport is open",
+   "body": "Walk the causeway off Vibe City's north-west shore to a real airport with a runway, a control tower and Vibe Air. Buy a seat to Mars, the Moon, Atlantis, Powder Peak and more (or ride free in the cargo hold), get through a security line that always finds something funny, grab a giant chocolate bar at duty free, and watch your plane push back, taxi and take off.",
+   "route": "/city?spawn=airport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🦒",
+   "title": "The Vibe Safari is open",
+   "body": "Walk the boardwalk off Vibe City's north-east shore to a savanna island full of giraffes, elephants, lions, zebras, rhinos, hippos, flamingos and ostriches. Hop in the jeep for Ranger Kiki's tour, snap every species for your Safari Log, feed the giraffes from the tower, and hunt for the rare Golden Giraffe, who turns up about every half hour and pays 100 vibes for a photo.",
+   "route": "/city?spawn=zoo",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "❄️",
+   "title": "The Snow War comes to Vibe City every 20 minutes",
+   "body": "The Admiral's Frostwing penguins march down the parade street from an Ice Fortress with snowball blasters. Hold the three crew forts, knock the fortress down with snowballs (Z), and grab a snowmobile by the plaza. Paint and water thaw a frozen fort, and everybody in the city fights the same war.",
+   "route": "/city?snowwar",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "📻",
+   "title": "VIBE FM 88.8 is on the air",
+   "body": "DJ Vibey has a radio station on a little rock off Vibe City's south-west beach. Follow the boardwalk under the neon arch, find the blinking red mast, and step into the studio: Vibey reads today's news from around the Verse between songs, including four brand new Vibe FM Originals. Hop in any car and the radio comes with you.",
+   "route": "/city?spawn=radio",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🏠",
+   "title": "Your own apartment in Vibe Lofts",
+   "body": "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
+   "route": "/apartment",
+   "world": "Vibe Lofts"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🏗️",
    "title": "Ask Vibey: make a thing, see it, place it yourself",
    "body": "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
@@ -4789,46 +4847,6 @@
    "body": "The two armies from Kai Mielke's Penguin Legion paintings in the Vibe Gallery are now spawn eggs at the Penguin Shop by Vibe Cinema. Red Legion penguins chop with swords behind tall red shields, Brown Militia penguins jab with long spears, and they fight hand to hand anywhere in the city. Grab the Legion vs Militia pack to watch three of each go at it.",
    "route": "/city?spawn=cinema",
    "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "✈️",
-   "title": "The Vibe Angels are flying over Vibe City",
-   "body": "Four blue and gold stunt jets now fly a show over the city, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎬",
-   "title": "The whole Six-Flag War at the Vibe Cinema",
-   "body": "All six parts of The Six-Flag War are now showing at the Vibe Cinema on Vibe City's south-east corner, in order, right after The Four-Flag War. Pick any part from the film library to watch it from the start.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🖼️",
-   "title": "The Vibe Gallery opens across from the cinema",
-   "body": "Walk into a new art gallery in Vibe City, right across the street from Vibe Cinema, hung with art made with AI, starting with Kai Mielke's Penguin Legion. Stand in front of any piece and press E or tap to look closer.",
-   "route": "/city?spawn=gallery",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "💬",
-   "title": "Chats with Vibey, in threads",
-   "body": "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
-   "route": "/chats",
-   "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎞️",
-   "title": "Pick your own film at the Vibe Cinema",
-   "body": "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
   }
  ]
 }

@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fold, type EditRow, type Here, type Op, type Thing, type WorldState } from "../../supabase/functions/vibe-wizard/spec.ts";
 import { placedThing } from "../../supabase/functions/vibe-wizard/design.ts";
 import { createWizardLayer, type WizardLayer } from "./render";
+import { countActivity } from "@/lib/activity";
 import { deviceId } from "./device";
 
 export { deviceId };
@@ -164,6 +165,8 @@ export function createWizard(opts: {
       if (fresh && !row.undone) {
         const at = centreOf((Array.isArray(row.ops) ? row.ops : []) as Op[]);
         if (at) grantListeners.forEach((l) => l(at, myEdits.has(row.id)));
+        // One of mine: the anonymous daily tally VIBE FM reads out.
+        if (myEdits.has(row.id)) countActivity("city", "wish");
       }
     }
     refold();
