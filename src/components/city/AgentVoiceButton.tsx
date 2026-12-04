@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Conversation, type Conversation as ElevenLabsConversation } from "@elevenlabs/client";
 import { supabase } from "@/integrations/supabase/client";
+import { voiceRefusal } from "@/lib/vibeyVoice";
 import { Button } from "@/components/ui/button";
 import { Mic, MicOff, Loader2 } from "lucide-react";
 import { toast } from "@/city/quietToast";
@@ -47,7 +48,7 @@ export function AgentVoiceButton({ agentName }: { agentName: string }) {
         "elevenlabs-conversation-token",
         { body: { agentId } },
       );
-      if (error) throw error;
+      if (error) throw new Error(await voiceRefusal(error, "voice unavailable"));
       if (!data?.token) throw new Error("no token");
       const conv = await Conversation.startSession({
         conversationToken: data.token,

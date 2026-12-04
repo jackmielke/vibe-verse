@@ -76,6 +76,9 @@ jobs:
       BUILD_BY: ${{ inputs.requested_by }}
       BUILD_BILLING: ${{ inputs.billing }}
       REVERT_SHA: ${{ inputs.revert_sha }}
+      # One build may be at most about the size of the Vibe Circus (4,426 lines in 13 files).
+      MAX_LINES: "5000"
+      MAX_FILES: "25"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -172,10 +175,13 @@ jobs:
             exit 1
           fi
 
+          # The spend ceiling for one build (Jack, Dec 4): the agent stops
+          # when it reaches it, whatever the prompt asked for. Smart is sized
+          # for the biggest build allowed, about the Vibe Circus.
           if [ "$BUILD_MODE" = "smart" ]; then
-            MODEL=claude-opus-5-5; TURNS=120
+            MODEL=claude-opus-5-5; TURNS=120; BUDGET=12
           else
-            MODEL=claude-sonnet-5-5; TURNS=45
+            MODEL=claude-sonnet-5-5; TURNS=45; BUDGET=3
           fi
 
           RULES="$RUNNER_TEMP/rules.txt"
@@ -191,6 +197,10 @@ jobs:
             echo "- Never print, read or write secrets or .env files."
             echo "- Never touch the database: no migrations, no SQL, no Supabase calls that write. Data is out of bounds."
             echo "- Never delete an existing file, world or feature. Add and change; do not remove what others built."
+            echo "- Size limit: the biggest build allowed is about the size of the Vibe Circus (src/city/circus: one new"
+            echo "  place with a few things to do, roughly 4,000 lines). A diff over $MAX_LINES changed lines or $MAX_FILES"
+            echo "  files fails the whole build. If the request is bigger, build the best Circus-sized piece of it and say"
+            echo "  in the commit message what you left for another build."
             echo "- \"Here\", \"this\" and \"the world\" mean the page they were on (below). Its code is listed with it; start there."
             echo "- Last of all, write the commit message to the file $RUNNER_TEMP/commit-message.txt (outside the repo):"
             echo "  a first line under 70 characters saying what changed, a blank line, then two or three plain"
@@ -209,6 +219,7 @@ jobs:
           claude -p "$(cat "$ASK")" \
             --model "$MODEL" \
             --max-turns "$TURNS" \
+            --max-budget-usd "$BUDGET" \
             --append-system-prompt "$(cat "$RULES")" \
             --dangerously-skip-permissions \
             --output-format json > "$RUNNER_TEMP/claude.json" || {
@@ -262,6 +273,17 @@ jobs:
             if [ -n "$GONE" ]; then
               echo "::error::Build mode may not delete existing files:"
               echo "$GONE"
+              exit 1
+            fi
+          fi
+          # The size limit (Jack, Dec 4): nothing bigger than about the Vibe
+          # Circus ships from a prompt. An undo is exempt, it only takes back.
+          if [ -z "$REVERT_SHA" ]; then
+            LINES="$(git diff --cached --numstat | awk '{ a += ($1 == "-" ? 0 : $1); d += ($2 == "-" ? 0 : $2) } END { print a + d + 0 }')"
+            FILES="$(echo "$CHANGED" | wc -l | tr -d ' ')"
+            echo "Size: $LINES changed lines in $FILES files (limit $MAX_LINES lines, $MAX_FILES files)" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$LINES" -gt "$MAX_LINES" ] || [ "$FILES" -gt "$MAX_FILES" ]; then
+              echo "::error::This build is bigger than one build may be (about the size of the Vibe Circus). Ask for one piece of it."
               exit 1
             fi
           fi

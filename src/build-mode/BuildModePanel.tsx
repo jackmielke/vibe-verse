@@ -30,6 +30,9 @@ import {
   retryBuild,
   undoBuild,
   shipBuild,
+  askVibey,
+  type AskTurn,
+  type Credits,
   type Build,
   type BuildBilling,
   type BuildMode,
@@ -69,8 +72,6 @@ const SHIP_KEY = "vibe.buildMode.ship";
 const BILLING_KEY = "vibe.buildMode.billing";
 const LAYOUT_KEY = "vibe.buildMode.layout";
 const TAB_KEY = "vibe.buildMode.tab";
-/** Make a thing (preview, then place) or change the world (a code build). */
-const KIND_KEY = "vibe.buildMode.kind";
 /** What's New entries already shown inside build mode, by id. */
 const NEWS_KEY = "vibe.buildMode.newsSeen";
 
@@ -249,13 +250,19 @@ export default function BuildModePanel({
     return () => window.clearTimeout(t);
   }, []);
   const [picking, setPicking] = useState(false);
-  const [kind, setKindState] = useState<"thing" | "change">(() =>
-    readPref(KIND_KEY, "thing") === "change" ? "change" : "thing",
-  );
-  const setKind = (k: "thing" | "change") => {
-    setKindState(k);
-    writePref(KIND_KEY, k);
-  };
+  /**
+   * One box (Jack, Dec 4): you just say it, and Vibey decides whether it is a
+   * thing to sketch and place, a code change to build, or a chat. The turns
+   * of that conversation, and the sketch it started if it picked "thing".
+   */
+  const [turns, setTurns] = useState<AskTurn[]>([]);
+  const [thingAsk, setThingAsk] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [credits, setCredits] = useState<Credits | null>(() => cachedStatus()?.credits ?? null);
+  const turnsEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    turnsEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [turns, asking]);
   const [builds, setBuilds] = useState<Build[]>(() => cachedBuilds()?.builds ?? []);
   const [configured, setConfigured] = useState<boolean | null>(() => cachedStatus()?.configured ?? null);
   const [admin, setAdmin] = useState(() => cachedStatus()?.admin ?? false);
@@ -298,6 +305,7 @@ export default function BuildModePanel({
       .then((s) => {
         setConfigured(s.configured);
         setAdmin(s.admin);
+        if (s.credits) setCredits(s.credits);
       })
       .catch((e) => setError((e as Error).message));
     void refresh();
@@ -310,8 +318,8 @@ export default function BuildModePanel({
     return () => window.clearInterval(t);
   }, [anyLive, refresh]);
 
-  const send = async (override?: string) => {
-    const text = (override ?? prompt).trim();
+  /** Start a code build. Vibey's router calls this when it picks "code". */
+  const build = async (text: string) => {
     if (text.length < 3 || sending) return;
     setSending(true);
     setError(null);
@@ -325,11 +333,40 @@ export default function BuildModePanel({
         route: here.route,
       });
       setBuilds((bs) => [build, ...bs]);
-      setPrompt("");
+      setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
+      setTab("history");
     } catch (e) {
-      setError((e as Error).message);
+      // The server's no (out of credits, too big) reads best as Vibey talking.
+      setTurns((t) => [...t, { who: "vibey", text: (e as Error).message }]);
     } finally {
       setSending(false);
+    }
+  };
+
+  /** The one box: Vibey decides what to do with whatever you typed. */
+  const send = async (override?: string) => {
+    const text = (override ?? prompt).trim();
+    if (text.length < 2 || asking || sending) return;
+    setAsking(true);
+    setError(null);
+    const history = turns;
+    setTurns((t) => [...t, { who: "you", text }]);
+    setPrompt("");
+    try {
+      const r = await askVibey(text, history, here.route);
+      if (r.credits) setCredits(r.credits);
+      if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
+      if (usedVoice.current && r.say) say(r.say);
+      if (r.route === "thing") setThingAsk(r.prompt || text);
+      else if (r.route === "code") {
+        setThingAsk(null);
+        await build(r.prompt || text);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+      setPrompt(text);
+    } finally {
+      setAsking(false);
     }
   };
 
@@ -337,7 +374,7 @@ export default function BuildModePanel({
     usedVoice.current = true;
     spoken.current = text;
     setPrompt(text);
-    say(`Got it. ${text}. Building it now.`);
+    say("Got it.");
     setCountdown(4);
   });
 
@@ -364,7 +401,7 @@ export default function BuildModePanel({
   const cancelSpoken = () => {
     setCountdown(null);
     spoken.current = null;
-    say("Okay, not building that.");
+    say("Okay, never mind.");
   };
 
   const act = async (b: Build, what: "ship" | "discard" | "cancel" | "retry" | "undo") => {
@@ -418,8 +455,8 @@ export default function BuildModePanel({
           maxLength={4000}
           placeholder={
             layout === "mini"
-              ? "What should change here?"
-              : "Make the zipline twice as fast, and put a lighthouse on the east edge."
+              ? "Ask Vibey anything…"
+              : "Make a lighthouse, make the zipline twice as fast, or just ask me something."
           }
           className="w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 pr-11 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
         />
@@ -437,11 +474,11 @@ export default function BuildModePanel({
           </button>
         )}
       </div>
-      {dictation.listening && <div className="text-[11px] text-rose-200">Listening. Say what you want to change.</div>}
+      {dictation.listening && <div className="text-[11px] text-rose-200">Listening. Just say it.</div>}
       {dictation.error && <div className="text-[11px] text-amber-200">{dictation.error}</div>}
       {countdown !== null && (
         <div className="flex items-center justify-between rounded-md bg-white/10 px-3 py-2 text-xs">
-          <span>Building this in {countdown}…</span>
+          <span>Sending in {countdown}…</span>
           <button type="button" onClick={cancelSpoken} className="font-semibold underline">
             Cancel
           </button>
@@ -524,27 +561,67 @@ export default function BuildModePanel({
     </div>
   );
 
-  const kindTabs = (
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-white/[0.05] p-1 text-xs" role="tablist" aria-label="What to ask for">
-      {(
-        [
-          ["thing", "🏗️ Make a thing", "Vibey draws it in seconds, you see it, then you place it"],
-          ["change", "🛠️ Change the code", "Vibey edits the world's code, a few minutes, then it ships"],
-        ] as const
-      ).map(([k, label, hint]) => (
-        <button
-          key={k}
-          type="button"
-          role="tab"
-          aria-selected={kind === k}
-          title={hint}
-          onClick={() => setKind(k)}
-          className={`rounded-md py-1.5 font-semibold ${kind === k ? "bg-white text-black" : "text-white/60 hover:text-white"}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+  const IDEAS = [
+    "🗼 A red and white lighthouse",
+    "🐉 A friendly dragon statue",
+    "⚡ Make the zipline twice as fast",
+    "💬 What can you build?",
+  ];
+
+  /** The conversation: what you said, what Vibey said, and any sketch it started. */
+  const conversation = (compact: boolean) => (
+    <>
+      {turns.length === 0 && !thingAsk && (
+        <div className="flex flex-wrap gap-1.5">
+          {IDEAS.slice(0, compact ? 3 : 4).map((idea) => (
+            <button
+              key={idea}
+              type="button"
+              onClick={() => void send(idea.replace(/^\S+\s/, ""))}
+              className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/75 hover:bg-white/[0.1] hover:text-white"
+            >
+              {idea}
+            </button>
+          ))}
+        </div>
+      )}
+      {turns.length > 0 && (
+        <div className={`space-y-1.5 overflow-y-auto ${compact ? "max-h-28" : "max-h-56"}`}>
+          {turns.slice(compact ? -4 : -12).map((t, i) => (
+            <div
+              key={i}
+              className={`max-w-[88%] rounded-lg px-2.5 py-1.5 text-[12px] leading-snug ${
+                t.who === "you" ? "ml-auto bg-white/90 text-black" : "bg-white/[0.07] text-white/85"
+              }`}
+            >
+              {t.text}
+            </div>
+          ))}
+          {asking && <div className="w-fit rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-[12px] text-white/50">Vibey is thinking…</div>}
+          <div ref={turnsEnd} />
+        </div>
+      )}
+    </>
+  );
+
+  /** The sketch Vibey started, under the box so the box stays in reach. */
+  const sketch = (compact: boolean) => (
+    <>
+      {thingAsk && (
+        <div className="space-y-1">
+          <ThingMaker speed={mode} onPlace={leave} compact={compact} initial={thingAsk} />
+          <button type="button" onClick={() => setThingAsk(null)} className="text-[11px] text-white/45 underline hover:text-white">
+            Put the sketch away
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  const creditLine = credits && (
+    <span className="text-[11px] text-white/45" title={`A Fast build costs ${credits.cost.fast}, a Smart build ${credits.cost.smart}. Sketching a thing and chatting are free.`}>
+      {credits.left} of {credits.perDay} build credits left today
+    </span>
   );
 
   const layoutButtons = (
@@ -591,27 +668,20 @@ export default function BuildModePanel({
         {configured === false && (
           <div className="rounded-md bg-amber-400/15 px-2 py-1.5 text-[11px] text-amber-100">Not switched on yet.</div>
         )}
-        {kindTabs}
-        {kind === "thing" ? (
-          <ThingMaker speed={mode} onPlace={leave} compact />
-        ) : (
-        <>
+        {conversation(true)}
         {promptBox(2)}
-        {audience}
         <div className="flex items-center gap-2">
           {speed}
           <button
             type="button"
             onClick={() => void send()}
-            disabled={sending || prompt.trim().length < 3}
+            disabled={asking || sending || prompt.trim().length < 2}
             className="flex-1 rounded-md bg-white py-1.5 text-xs font-semibold text-black disabled:opacity-40"
-            title={ship ? "Lands on main once typecheck and build pass" : "Waits on its branch for Ship it"}
           >
-            {sending ? "Sending…" : ship ? "Build for everyone" : "Build for me"}
+            {asking ? "Thinking…" : sending ? "Starting…" : "Ask Vibey"}
           </button>
         </div>
-        </>
-        )}
+        {sketch(true)}
         {notes}
         {unreadNews > 0 && (
           <button
@@ -675,64 +745,60 @@ export default function BuildModePanel({
             Not switched on yet: the GitHub token for build mode has not been added.
           </div>
         )}
-        {kindTabs}
-        {kind === "thing" ? (
-          <>
-            <ThingMaker speed={mode} onPlace={leave} />
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-white/50">Detail</span>
-              {speed}
-            </div>
-          </>
-        ) : (
-        <>
-        {promptBox(4)}
-
-        {audience}
-        <div className="flex items-center justify-between gap-2">{speed}</div>
-
-
-        {admin && (
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-white/50">Pays with</span>
-          <div className="flex rounded-md border border-white/15 p-0.5" role="radiogroup" aria-label="Pays with">
-            {(["api", "plan"] as const).map((b) => (
-              <button
-                key={b}
-                type="button"
-                role="radio"
-                aria-checked={billing === b}
-                onClick={() => {
-                  setBilling(b);
-                  writePref(BILLING_KEY, b);
-                }}
-                title={b === "api" ? "Anthropic console credits (ANTHROPIC_API_KEY)" : "Your Claude plan (CLAUDE_CODE_OAUTH_TOKEN)"}
-                className={`rounded px-3 py-1 ${billing === b ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
-              >
-                {b === "api" ? "💳 API credits" : "✳️ Claude plan"}
-              </button>
-            ))}
-          </div>
-        </div>
-        )}
-
+        {conversation(false)}
+        {promptBox(3)}
         <button
           type="button"
           onClick={() => void send()}
-          disabled={sending || prompt.trim().length < 3}
+          disabled={asking || sending || prompt.trim().length < 2}
           className="w-full rounded-md bg-white py-2 text-sm font-semibold text-black disabled:opacity-40"
         >
-          {sending ? "Sending…" : ship ? "Build it for everyone" : "Build it just for me"}
+          {asking ? "Vibey is thinking…" : sending ? "Starting the build…" : "Ask Vibey"}
         </button>
+        {sketch(false)}
+        <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-white/45">If it changes the code</span>
+            {creditLine}
+          </div>
+          {audience}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-white/50">Speed</span>
+            {speed}
+          </div>
+          {admin && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-white/50">Pays with</span>
+            <div className="flex rounded-md border border-white/15 p-0.5" role="radiogroup" aria-label="Pays with">
+              {(["api", "plan"] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  role="radio"
+                  aria-checked={billing === b}
+                  onClick={() => {
+                    setBilling(b);
+                    writePref(BILLING_KEY, b);
+                  }}
+                  title={b === "api" ? "Anthropic console credits (ANTHROPIC_API_KEY)" : "Your Claude plan (CLAUDE_CODE_OAUTH_TOKEN)"}
+                  className={`rounded px-3 py-1 ${billing === b ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                >
+                  {b === "api" ? "💳 API credits" : "✳️ Claude plan"}
+                </button>
+              ))}
+            </div>
+          </div>
+          )}
+
+        </div>
         <p className="text-[11px] leading-snug text-white/40">
-          {ship
-            ? "Goes live for everybody once the checks pass, and shows up in What's New."
-            : "Builds on its own branch and waits. Nobody else sees it until you press Ship it."}{" "}
-          Vibey can never touch the database or delete what is already here, and every change can be undone.{" "}
+          Ask for one thing (a lighthouse) and Vibey sketches it for you to place. Ask for a change to how something
+          works and Vibey builds it, which uses credits. Or just chat. {ship
+            ? "Code changes go live for everybody once the checks pass."
+            : "Code changes wait on their own branch until you press Ship it."}{" "}
+          Vibey never touches the database or deletes what is already here, and every change can be undone.{" "}
           {canListen ? "Tap the mic and just say it, or Ctrl/Cmd+Enter to send." : "Ctrl/Cmd+Enter sends."}
         </p>
-        </>
-        )}
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-white/50">Vibey looks like</span>
           <button

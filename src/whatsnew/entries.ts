@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-ask-vibey-one-box",
+    date: "2026-12-04",
+    emoji: "💬",
+    title: "Ask Vibey is one box now",
+    body: "Builders just type or say what they want. Vibey works out whether to sketch a thing for you to place, build a change to the code, or simply answer you. Code changes use daily build credits, and the biggest build is about the size of the Vibe Circus.",
+    tag: "update",
+  },
+  {
     id: "2026-12-04-city-quiet-streets",
     date: "2026-12-04",
     emoji: "🤫",

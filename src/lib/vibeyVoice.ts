@@ -2,9 +2,10 @@
  * vibeyVoice — talk to Vibey out loud.
  *
  * Real-time voice conversation through ElevenLabs Conversational AI:
- * the `elevenlabs-session` edge function mints a signed WebSocket URL
- * for Vibey's agent (key stays server-side), and the @elevenlabs/client
- * SDK handles the microphone, streaming, and playback.
+ * the `elevenlabs-conversation-token` edge function mints a token for
+ * Vibey's agent (key stays server-side, and that function holds the daily
+ * call caps), and the @elevenlabs/client SDK handles the microphone,
+ * streaming, and playback.
  *
  * Vibey's agent id lives in the `agents` table; we look it up at call
  * time and fall back to the known production id if the row isn't
@@ -44,16 +45,17 @@ export async function startVibeyVoice(handlers: {
     // Table not readable from the client — the fallback id is fine.
   }
 
-  const { data, error } = await supabase.functions.invoke("elevenlabs-session", {
+  const { data, error } = await supabase.functions.invoke("elevenlabs-conversation-token", {
     body: { agentId },
   });
-  const signedUrl = (data as { signed_url?: string } | null)?.signed_url;
-  if (error || !signedUrl) {
-    throw new Error("Couldn't open a voice line to Vibey.");
+  const token = (data as { token?: string } | null)?.token;
+  if (error || !token) {
+    throw new Error(await voiceRefusal(error, "Couldn't open a voice line to Vibey."));
   }
 
   const conversation = await Conversation.startSession({
-    signedUrl,
+    conversationToken: token,
+    connectionType: "webrtc",
     onModeChange: ({ mode }) => handlers.onMode(mode),
     onMessage: ({ message, source }) =>
       handlers.onMessage(source === "user" ? "user" : "ai", message),
@@ -64,4 +66,22 @@ export async function startVibeyVoice(handlers: {
   return {
     end: () => conversation.endSession(),
   };
+}
+
+/**
+ * The reason the voice line said no, in words a player can read: the daily
+ * caps answer 429 with a friendly line, which `functions.invoke` hides
+ * behind a generic error unless we read the response ourselves.
+ */
+export async function voiceRefusal(error: unknown, fallback: string): Promise<string> {
+  const ctx = (error as { context?: Response } | null)?.context;
+  if (ctx && typeof ctx.json === "function") {
+    try {
+      const body = (await ctx.clone().json()) as { error?: string; code?: string };
+      if (ctx.status === 429 && body?.error) return body.error;
+    } catch {
+      /* not JSON */
+    }
+  }
+  return fallback;
 }

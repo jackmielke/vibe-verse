@@ -24,19 +24,55 @@
 //   cancel   { id }                               -> stop a queued or running build
 //   retry    { id, prompt? }                      -> the same ask again (optionally edited)
 //   undo     { id }                               -> a checked revert of a shipped build
+//   ask      { text, history?, route? }           -> { route: thing|code|chat|too_big, say, prompt }
+//
+// THE BUDGET (Jack, Dec 4 2026)
+// Every builder has a daily allowance of build credits: a Fast build costs 1,
+// a Smart build 3, an undo nothing. `allowance()` is the one place that says
+// how many a person gets, so tying it to Vibey Coins later is one function.
+// And no build may be bigger than about the Vibe Circus (one new place with a
+// few things to do, ~4,000 lines): `tooBig()` turns away "remake the whole
+// Vibe Verse" here, and the workflow enforces a hard cap on the diff and on
+// the agent's spend (--max-budget-usd) whatever the prompt said.
 //
 // Secrets: BUILD_GITHUB_TOKEN, a fine-grained token on the repo with
 // Actions: read and write, Contents: read and write. It never leaves here.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { TOO_BIG_SAY, tooBig } from "./limits.ts";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
 const WORKFLOW = "build-mode.yml";
 const SCOPES = new Set(["island", "verse"]);
-const DAILY_LIMIT = 30;
+/** Build credits a day: Fast costs 1, Smart costs 3, undo is free. */
+const COST = { fast: 1, smart: 3 } as const;
+const ADMIN_CREDITS = 60;
 /** A builder who is not an admin spends somebody else's credits. */
-const BUILDER_DAILY_LIMIT = 10;
+const BUILDER_CREDITS = 10;
+/** Ask Vibey messages (chat and routing) a day. */
+const ASKS_PER_DAY = 150;
+/** Longest prompt a build takes. A Circus-sized ask fits in a paragraph. */
+const MAX_PROMPT = 1500;
+
+/**
+ * How many build credits somebody gets a day. V1 is a flat number per role;
+ * the plan is that Vibey Coins buy more, which is a change here and nowhere
+ * else.
+ */
+function allowance(who: { admin: boolean }): number {
+  return who.admin ? ADMIN_CREDITS : BUILDER_CREDITS;
+}
+
+async function creditsUsed(supabase: Supa, userId: string): Promise<number> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data } = await supabase.from("vibe_builds").select("mode, prompt")
+    .eq("requested_by", userId).gte("created_at", since).limit(500);
+  return (data ?? []).reduce((n: number, b: { mode: string; prompt: string }) =>
+    n + (String(b.prompt).startsWith("Undo: ") ? 0 : b.mode === "smart" ? COST.smart : COST.fast), 0);
+}
+
+
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -282,7 +318,10 @@ async function create(
 ) {
   const prompt = String(body.prompt ?? "").trim();
   if (prompt.length < 3) throw new Error("Say what to change.");
-  if (prompt.length > 4000) throw new Error("Keep it under 4,000 characters.");
+  if (!revertSha && prompt.length > MAX_PROMPT) {
+    throw new Error(`Keep it under ${MAX_PROMPT.toLocaleString("en-US")} characters. One idea at a time builds best.`);
+  }
+  if (!revertSha && tooBig(prompt)) throw new Error(TOO_BIG_SAY);
   const scope = String(body.scope ?? "island");
   if (!SCOPES.has(scope)) throw new Error(`Build mode does not cover "${scope}" yet.`);
   const mode = body.mode === "smart" ? "smart" : "fast";
@@ -291,11 +330,19 @@ async function create(
   const billing = who.admin && body.billing === "plan" ? "plan" : "api";
   const route = typeof body.route === "string" ? body.route.slice(0, 300) : null;
 
-  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const { count } = await supabase.from("vibe_builds").select("id", { count: "exact", head: true })
-    .eq("requested_by", who.id).gte("created_at", since);
-  const cap = who.admin ? DAILY_LIMIT : BUILDER_DAILY_LIMIT;
-  if ((count ?? 0) >= cap) throw new Error(`That is ${cap} builds today. Tomorrow.`);
+  if (!revertSha) {
+    const cap = allowance(who);
+    const used = await creditsUsed(supabase, who.id);
+    const cost = COST[mode];
+    if (used + cost > cap) {
+      const left = Math.max(0, cap - used);
+      throw new Error(
+        left > 0 && mode === "smart"
+          ? `A Smart build costs ${COST.smart} credits and you have ${left} left today. Try Fast, or come back tomorrow.`
+          : `That is all ${cap} build credits for today. They come back tomorrow.`,
+      );
+    }
+  }
 
   const id = crypto.randomUUID();
   const branch = `build/${id.slice(0, 8)}`;
@@ -409,9 +456,107 @@ async function undo(supabase: Supa, who: Who, body: Record<string, unknown>) {
   mine(who, old);
   if (old.status !== "shipped" || !old.head_sha) throw new Error("Only a build that shipped can be undone.");
   return await create(supabase, who, {
-    prompt: `Undo: ${old.prompt}`.slice(0, 4000), mode: "fast", ship: true,
+    prompt: `Undo: ${old.prompt}`.slice(0, 1600), mode: "fast", ship: true,
     scope: old.scope, route: old.route,
   }, old.head_sha);
+}
+
+// ---------------------------------------------------------------------------
+// Ask Vibey: one box, and Vibey decides what to do with it
+// ---------------------------------------------------------------------------
+
+const ROUTER = `You are Vibey, the friendly robot who lives in the Vibe Verse, a hub of playable 3D worlds in the browser (Vibe City and its islands, kart racing, a circus, a magician's valley and more).
+A player typed into the Ask Vibey box. Decide what to do with it and answer with JSON only:
+{"route": "thing" | "code" | "chat" | "too_big", "say": "...", "prompt": "..."}
+
+route:
+- "thing": they want ONE object, prop, statue, building or decoration to exist in the world ("a lighthouse", "put a dragon statue here", "make a treehouse"). Vibey sketches it in seconds and they place it. Cheapest; prefer it whenever a single static thing would satisfy them.
+- "code": they want behaviour or gameplay changed or added: something that moves, reacts, can be ridden, played, scored, a new mini game, a change to how an existing feature works, a fix, a UI change, a new small area with things to do. This starts a real code build that takes minutes.
+- "chat": a question, a greeting, an idea to talk through, asking what something does, asking for suggestions, or anything that is not a request to make or change something.
+- "too_big": a rewrite of the whole Vibe Verse or several worlds at once, cloning another game, or anything far bigger than the Vibe Circus (one new island with a big top, two rideable animals and one mini game). Offer one smaller piece they could ask for instead.
+
+say: what Vibey says back, one to three short warm sentences, plain words, no markdown, never an em dash. For chat, actually answer. For thing or code, say briefly what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece.
+prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".`;
+
+async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
+  const text = String(body.text ?? "").trim().slice(0, MAX_PROMPT);
+  if (text.length < 2) throw new Error("Say something to Vibey.");
+  const hash = await sha(`ask:${who.id}`);
+  if (!who.admin) {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { count } = await supabase.from("wizard_requests").select("id", { count: "exact", head: true })
+      .eq("world_id", "ask").eq("device_hash", hash).gte("created_at", since);
+    if ((count ?? 0) >= ASKS_PER_DAY) {
+      return { route: "chat", say: "My circuits need a rest after all that. Talk tomorrow?", prompt: "" };
+    }
+  }
+  const started = Date.now();
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-8)
+    .map((m: { who?: string; text?: string }) => `${m.who === "vibey" ? "Vibey" : "Player"}: ${String(m.text ?? "").slice(0, 400)}`)
+    .join("\n");
+  const here = typeof body.route === "string" ? body.route.slice(0, 300) : "";
+
+  // The cheap guard runs first and needs no model.
+  let out: { route: string; say: string; prompt: string } | null = tooBig(text)
+    ? { route: "too_big", say: TOO_BIG_SAY, prompt: "" }
+    : null;
+  let model = out ? "rule" : "";
+  if (!out) {
+    const key = Deno.env.get("OPENAI_API_KEY");
+    if (!key) {
+      out = { route: "code", say: "On it.", prompt: text };
+      model = "none";
+    } else {
+      for (const m of ["gpt-5.4-mini", "gpt-5-mini", "gpt-4.1-mini"]) {
+        try {
+          const r = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: m,
+              messages: [
+                { role: "system", content: ROUTER },
+                { role: "user", content: JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text }) },
+              ],
+              response_format: { type: "json_object" },
+              max_completion_tokens: 1200,
+              ...(m.startsWith("gpt-5") ? { reasoning_effort: "low" } : {}),
+            }),
+            signal: AbortSignal.timeout(25000),
+          });
+          if (!r.ok) continue;
+          const j = await r.json();
+          const parsed = JSON.parse(j?.choices?.[0]?.message?.content ?? "{}");
+          const route = ["thing", "code", "chat", "too_big"].includes(parsed.route) ? parsed.route : "chat";
+          out = {
+            route,
+            say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 600),
+            prompt: String(parsed.prompt ?? "").slice(0, MAX_PROMPT) || text,
+          };
+          model = m;
+          break;
+        } catch {
+          /* next model */
+        }
+      }
+      if (!out) out = { route: "chat", say: "I lost my train of thought. Say that again?", prompt: "" };
+    }
+  }
+  // A rewritten prompt is checked again: the model can be talked into anything.
+  if (out.route === "code" && tooBig(out.prompt)) out = { route: "too_big", say: TOO_BIG_SAY, prompt: "" };
+
+  await supabase.from("wizard_requests").insert({
+    world_id: "ask", device_hash: hash, author: who.name.slice(0, 32), prompt: text, tier: "fast",
+    verdict: out.route, reply: out.say, model, ms: Date.now() - started,
+  }).then(() => {}, () => {});
+
+  const used = await creditsUsed(supabase, who.id);
+  return { ...out, credits: { left: Math.max(0, allowance(who) - used), perDay: allowance(who), cost: COST } };
+}
+
+async function sha(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req) => {
@@ -426,7 +571,10 @@ Deno.serve(async (req) => {
     const action = String(body.action ?? "list");
     let data: unknown;
     if (action === "status") {
-      return reply({ ok: true, data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO } });
+      const credits = who.builder
+        ? { left: Math.max(0, allowance(who) - (await creditsUsed(supabase, who.id))), perDay: allowance(who), cost: COST }
+        : null;
+      return reply({ ok: true, data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO, credits } });
     }
     if (!who.builder) throw new Error("Build mode is for builders. Ask Jack to add you.");
     if (["builders", "addBuilder", "removeBuilder"].includes(action) && !who.admin) {
@@ -442,6 +590,7 @@ Deno.serve(async (req) => {
     else if (action === "cancel") data = await cancel(supabase, who, body);
     else if (action === "retry") data = await retry(supabase, who, body);
     else if (action === "undo") data = await undo(supabase, who, body);
+    else if (action === "ask") data = await ask(supabase, who, body);
     else throw new Error(`Unknown action ${action}`);
     return reply({ ok: true, data });
   } catch (e) {

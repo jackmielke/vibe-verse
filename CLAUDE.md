@@ -105,9 +105,27 @@ except `src/integrations/`, `src/build-mode/`, `src/whatsnew/auto/` and
 excepted). Database, functions, CI and dependencies are outside every fence
 on purpose. "Everyone" pushes to `main` once typecheck and build pass; "Just
 me" waits on its branch for **Ship it**. Builders who are not admins bill the
-console key, get ten builds a day, and can only steer their own builds.
+console key, get ten build credits a day, and can only steer their own builds.
 Nothing writes back from the runner: `list` polls the GitHub API.
 
+- **One box, and a budget** (Jack, Dec 4). There is no Make a thing / Change
+  the code choice any more: the panel sends whatever was typed to `vibe-build`
+  `action: "ask"`, a cheap router (gpt-5.4-mini) that answers `thing` (the
+  sketch-and-place flow, `ThingMaker initial=`), `code` (a build), `chat` or
+  `too_big`. Builds spend daily credits (Fast 1, Smart 3, undo free;
+  `allowance()` in the function is the one place to tie it to Vibey Coins).
+  Nothing bigger than about the Vibe Circus ships: `tooBig()` in
+  `supabase/functions/vibe-build/limits.ts` (tested in
+  `src/test/buildLimits.test.ts`) refuses rewrites, and the workflow caps the
+  diff (`MAX_LINES` 5000, `MAX_FILES` 25) and the agent's spend
+  (`--max-budget-usd`, Fast 3, Smart 12).
+- **Voice is metered too.** `elevenlabs-conversation-token` only mints for
+  our own agents and holds daily call caps (per caller and for everybody, in
+  `vibe_spend` via `vibe_spend_take`); each city agent stops at five minutes
+  (`max_duration_seconds` in ElevenLabs). `soaked-commentary` keeps every line
+  it renders in the `voice-cache` bucket and never takes a voice id from the
+  caller. A new voice feature goes through one of those two, never a new
+  open text-to-speech endpoint.
 - Secrets: `BUILD_GITHUB_TOKEN` (Supabase function secret, fine-grained, this
   repo, Actions + Contents read/write) and `CLAUDE_CODE_OAUTH_TOKEN` or
   `ANTHROPIC_API_KEY` (GitHub Actions secret). Neither is ever in the bundle.
@@ -120,7 +138,7 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
   conflict over it, and an undo takes the entry out with the change.
-- **Make a thing** is the panel's other tab, and it is not a build: it asks
+- **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
   nothing. **Place it** hands it to the world's placer (`placement.ts`, Vibe

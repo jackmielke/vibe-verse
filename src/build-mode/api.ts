@@ -100,7 +100,14 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
   return data.data as T;
 }
 
-type StatusReply = { admin: boolean; builder?: boolean; configured: boolean; repo: string };
+/** Build credits: a Fast build costs 1, a Smart build 3, an undo nothing. */
+export interface Credits {
+  left: number;
+  perDay: number;
+  cost: { fast: number; smart: number };
+}
+
+type StatusReply = { admin: boolean; builder?: boolean; configured: boolean; repo: string; credits?: Credits | null };
 /**
  * Who you are does not change while a page is open, so the launcher's answer
  * is the panel's too: opening Ask Vibey used to wait on a second cold call
@@ -162,3 +169,39 @@ export const retryBuild = (id: string, billing: BuildBilling) =>
   call<{ build: Build }>("retry", { id, billing });
 
 export const undoBuild = (id: string) => call<{ build: Build }>("undo", { id });
+
+/**
+ * Ask Vibey's one box: Vibey reads the message and decides whether it is one
+ * thing to sketch and place, a code change to build, or just a chat (or too
+ * big for any single build, in which case it says so).
+ */
+export type AskRoute = "thing" | "code" | "chat" | "too_big";
+export interface AskReply {
+  route: AskRoute;
+  say: string;
+  prompt: string;
+  credits?: Credits;
+}
+export interface AskTurn {
+  who: "you" | "vibey";
+  text: string;
+}
+
+export const askVibey = (text: string, history: AskTurn[], route: string) => {
+  if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("wizard") === "local") {
+    return Promise.resolve(localAsk(text));
+  }
+  return call<AskReply>("ask", { text, history: history.slice(-8), route });
+};
+
+/** `?wizard=local`: a keyword stand-in for the router, so the box runs offline. */
+function localAsk(text: string): AskReply {
+  const t = text.toLowerCase();
+  if (/\?$|^(hi|hey|hello|what|how|why|who|can you)\b/.test(t)) {
+    return { route: "chat", say: "Hello! Ask me to make a thing, or to change how something works.", prompt: "" };
+  }
+  if (/\b(fast|faster|slower|ride|play|game|score|when|make it (move|spin|jump)|fix|button)\b/.test(t)) {
+    return { route: "code", say: "That needs a real change to the code. Building it now.", prompt: text };
+  }
+  return { route: "thing", say: "Sketching that for you.", prompt: text };
+}

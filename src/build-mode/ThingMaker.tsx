@@ -29,11 +29,18 @@ export default function ThingMaker({
   speed,
   onPlace,
   compact = false,
+  initial,
 }: {
   speed: "fast" | "smart";
   /** Called once the design is handed over, so the panel can get out of the way. */
   onPlace: () => void;
   compact?: boolean;
+  /**
+   * What Ask Vibey's one box was asked. When set, the sketch starts at once
+   * and this component's own prompt box stays hidden: the panel's box is
+   * where you type.
+   */
+  initial?: string;
 }) {
   const navigate = useNavigate();
   const placer = usePlacer();
@@ -47,8 +54,8 @@ export default function ThingMaker({
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    box.current?.focus();
-  }, []);
+    if (!initial) box.current?.focus();
+  }, [initial]);
 
   const run = async (text: string, base: Design | null, tier: "fast" | "smart" = speed): Promise<void> => {
     const t = text.trim();
@@ -78,6 +85,15 @@ export default function ThingMaker({
     }
   };
 
+  // A new ask from the one box starts a fresh sketch.
+  useEffect(() => {
+    if (!initial) return;
+    setDesign(null);
+    setPrompt(initial);
+    void run(initial, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial]);
+
   const place = () => {
     if (!design) return;
     const p = currentPlacer();
@@ -105,7 +121,7 @@ export default function ThingMaker({
 
   return (
     <div className="space-y-2.5">
-      {!design && !busy && (
+      {!design && !busy && !initial && (
         <>
           <textarea
             ref={box}
@@ -217,7 +233,7 @@ export default function ThingMaker({
       {!design && !busy && line && <div className="rounded-md bg-white/[0.05] px-3 py-2 text-[11px] text-white/70">“{line}”</div>}
       {error && <div className="rounded-md bg-rose-500/15 px-3 py-2 text-xs text-rose-100">{error}</div>}
 
-      {!compact && recent.length > 0 && !busy && (
+      {!compact && !initial && recent.length > 0 && !busy && (
         <div>
           <div className="mb-1 text-[10px] uppercase tracking-wide text-white/35">Your designs</div>
           <div className="flex flex-wrap gap-1.5">
@@ -240,7 +256,7 @@ export default function ThingMaker({
           </div>
         </div>
       )}
-      {!compact && (
+      {!compact && !initial && (
         <p className="text-[11px] leading-snug text-white/40">
           Ready in seconds, and only you see it until you place it. Once it is down, everybody on Vibe Island sees it too.
         </p>

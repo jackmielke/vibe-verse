@@ -17,6 +17,7 @@
  */
 import { Conversation } from "@elevenlabs/client";
 import { supabase } from "@/integrations/supabase/client";
+import { voiceRefusal } from "@/lib/vibeyVoice";
 import type { FolkDef } from "./cast";
 
 export type GuideSky = "day" | "sunset" | "night" | "aurora";
@@ -94,7 +95,7 @@ export const voiceCall = {
         throw new Error("Your microphone is blocked. Allow it in the address bar to talk out loud.");
       }
       const { data, error } = await supabase.functions.invoke("elevenlabs-conversation-token", { body: { agentId: def.voice.agentId } });
-      if (error) throw new Error("The voice line is busy right now. Try again in a moment.");
+      if (error) throw new Error(await voiceRefusal(error, "The voice line is busy right now. Try again in a moment."));
       const token = (data as { token?: string } | null)?.token;
       if (!token) throw new Error("The voice line did not answer. Try again in a moment.");
       if (cancelled) return;
