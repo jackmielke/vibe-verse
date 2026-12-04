@@ -104,6 +104,9 @@ import { MiniShopPanel } from "@/components/city/MiniShopPanel";
 import { createGraffiti, MAX_PIECES, PAINT_PRICE, paintTag, type Graffiti, type PaintArt, type WallHit } from "@/city/graffiti";
 import { PaintStudio } from "@/components/city/PaintStudio";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
+import { createSnowWar, type SnowWar, type SnowWarHud as SnowWarHudState } from "@/city/snowwar/snowWar";
+import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
+import { SnowWarHud } from "@/components/city/SnowWarHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
 import { CHUTE_FALL } from "@/city/royale/rules";
 import { RoyaleHud } from "@/components/city/RoyaleHud";
@@ -1435,6 +1438,11 @@ export default function City() {
   const [royaleCardHidden, setRoyaleCardHidden] = useState(false);
   const [ferryUi, setFerryUi] = useState<FerryInfo | null>(null);
   const snowPlayRef = useRef<SnowPlay | null>(null);
+  // The Snow War live event (src/city/snowwar): its HUD, and the buttons that drive it.
+  const snowWarRef = useRef<SnowWar | null>(null);
+  const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
+  const snowWarGoRef = useRef<(() => void) | null>(null);
+  const snowWarRideRef = useRef<(() => void) | null>(null);
   const snowThrowRef = useRef<(() => void) | null>(null);
   const giftRef = useRef<Gift | null>(null);
   const openGiftRef = useRef<(() => void) | null>(null);
@@ -2609,6 +2617,51 @@ export default function City() {
     scene.add(war.group);
     warRef.current = war;
 
+    // ---- The Snow War: the live event on the parade street -------------
+    // See src/city/snowwar/snowWar.ts. Every twenty minutes the Frostwing
+    // march from an Ice Fortress at the east end; everybody gets the same war.
+    const snowWarForce = (() => {
+      const q = new URLSearchParams(window.location.search);
+      return q.has("snowwar") ? q.get("snowwar") ?? "" : null;
+    })();
+    const snowWar = createSnowWar({
+      scene,
+      lowDetail: smallScreen,
+      force: snowWarForce,
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      blocked: (x, z, y) => blockedAt(x, z, y),
+      onSplat: (dir) => {
+        if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+        vel.x += dir.x * 2.2;
+        vel.z += dir.z * 2.2;
+        setSplatAt(performance.now());
+      },
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      toast: (title, description) => toast(title, { description }),
+      closeStreet: (closed) => {
+        const paradeOut = holidayRef.current.parade && holidayRef.current.holiday !== "off";
+        district.traffic.closeStreet(closed || paradeOut ? { axis: 1, at: PARADE_ROUTE.z } : null);
+      },
+      sound: (k) => {
+        const s = soundsRef.current;
+        if (!s) return;
+        if (k === "honk") s.chime(2);
+        else if (k === "freeze") s.chime(5);
+        else if (k === "thaw") s.chime(3);
+        else if (k === "crash") s.boom(0.8, 0.6);
+        else if (k === "cheer") s.fanfare();
+        else if (k === "horn") s.chime(0);
+        else if (k === "engine") s.thud(0.3);
+        else if (k === "throw") s.thud(0.15);
+      },
+    });
+    snowWarRef.current = snowWar;
+
     // ---- Snow play: snowball fights, penguins, Penguin Factions, sled run ----
     // See src/city/snow/snowPlay.ts. Built before collision exists, so the
     // ball's ground test reaches for it lazily.
@@ -2638,6 +2691,7 @@ export default function City() {
       // nothing here calls mayhem.crime, so the police never care.
       world: {
         aim(out) {
+          snowWar.aim(out);
           war.aim(out);
           for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
           for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
@@ -2647,6 +2701,8 @@ export default function City() {
           }
         },
         hit(b, mine) {
+          // The Snow War: Frostwing, the Admiral, the Ice Fortress, the forts.
+          if (snowWar.hit(b, mine)) return true;
           // A war penguin: three of these and it is out cold.
           if (war.hit(b)) return true;
           // A car: a thump, and the driver brakes for a moment.
@@ -5985,7 +6041,10 @@ export default function City() {
       // E: the landmarks' elevators and binoculars.
       if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (storyRef.current?.act()) e.preventDefault();
+        if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
+          e.preventDefault();
+          snowWarRideRef.current?.();
+        } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
@@ -6212,7 +6271,8 @@ export default function City() {
       extraTargets: () => {
         const st = storyRef.current?.targets() ?? [];
         const rk = questsRef.current?.targets() ?? [];
-        return rk.length ? [...st, ...rk] : st;
+        const sw = snowWarRef.current?.shotTargets() ?? [];
+        return rk.length || sw.length ? [...st, ...rk, ...sw] : st;
       },
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
@@ -7211,6 +7271,48 @@ export default function City() {
         if (camModeRef.current !== "first") modelYaw = Math.atan2(snowDir.x, snowDir.z);
       }
     };
+    // The Snow War: get on or off a snowmobile, and the chip's "Go there".
+    snowWarRideRef.current = () => {
+      if (!enteredRef.current) return;
+      if (snowWar.riding()) {
+        const off = snowWar.dismount();
+        if (off) player.position.set(off.x, off.y, off.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        return;
+      }
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+      const on = snowWar.board(player.position);
+      if (!on) return;
+      ensureAudioRef.current?.();
+      setDance(null, true);
+      player.position.set(on.x, on.y, on.z);
+      vel.set(0, 0, 0);
+      modelYaw = on.yaw;
+      camYaw = on.yaw + Math.PI;
+    };
+    snowWarGoRef.current = () => {
+      if (!enteredRef.current || drivingKartRef.current >= 0 || activeMountRef.current) return;
+      player.position.set(SNOW_WAR_FIELD.depotX + 3, 0.2, SNOW_WAR_FIELD.z + 1.5);
+      vel.set(0, 0, 0);
+      onGround = false;
+      modelYaw = Math.PI / 2;
+      camYaw = -Math.PI / 2;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__citySnowWar = {
+      seek: (what: string | null) => snowWar.seek(what),
+      hurtFortress: (n: number) => snowWar.hurtFortress(n),
+      peace: (on: boolean) => snowWar.peace(on),
+      debug: () => snowWar.debug(),
+      hud: () => snowWar.hud(),
+      go: () => snowWarGoRef.current?.(),
+      ride: () => snowWarRideRef.current?.(),
+      throwAt: (x: number, y: number, z: number) => {
+        snowDir.set(x - player.position.x, y - player.position.y - 1.5, z - player.position.z).normalize();
+        return snowPlay.throw(player.position, snowDir);
+      },
+    };
     // Graffiti: open the studio on the wall ahead, and pay for a piece.
     openStudioRef.current = () => {
       if (drivingKartRef.current >= 0 || activeMountRef.current) return false;
@@ -7398,6 +7500,7 @@ export default function City() {
     let lastShopKey = "";
     let nearGiftNow = false;
     let lastSnowKey = "";
+    let lastSnowWarKey = "";
     let lastFerryKey = "";
     let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
@@ -7415,6 +7518,16 @@ export default function City() {
       if (key !== lastSnowKey) {
         lastSnowKey = key;
         setSnowHud(h);
+      }
+      {
+        const w = snowWar.hud();
+        const show = w.phase !== "quiet" || w.riding;
+        const wr = show ? { ...w, left: Math.ceil(w.left), untilNext: Math.ceil(w.untilNext), frozen: Math.round(w.frozen * 4) / 4, forts: w.forts.map((f) => Math.round(f * 20) / 20), fortress: Math.round(w.fortress * 50) / 50 } : null;
+        const wk = wr ? JSON.stringify(wr) : "";
+        if (wk !== lastSnowWarKey) {
+          lastSnowWarKey = wk;
+          setSnowWarHud(wr);
+        }
       }
       const f = bay.ferry.info(player.position);
       const fk = f.at || f.aboard ? `${f.at}|${Math.ceil(f.eta)}|${f.aboard}|${f.heading}` : "";
@@ -8585,6 +8698,8 @@ export default function City() {
       // not get to change its mind about which way it is going, and letting it
       // is what turns the whole thing from a consequence into a bump.
       if (knockdown > 0) intent.set(0, 0, 0);
+      // A Frostwing blaster froze you in a block of ice for a moment.
+      if (snowWar.frozen() > 0) intent.set(0, 0, 0);
       if (intent.lengthSq() > 0) intent.normalize();
       const matchCap = landmarksRef.current?.speedCap() ?? null;
       const targetSpeed = Math.min(
@@ -8601,7 +8716,25 @@ export default function City() {
       if (onGround && drivingKartRef.current < 0) {
         if (!bay.ferry.carry(pos)) placida.ferry.carry(pos);
       }
-      if (snowPlay.sled.active()) {
+      if (snowWar.riding()) {
+        // On a Snow War snowmobile: the same keys and stick drive it.
+        const r = snowWar.ride(dt, {
+          throttle: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - tm.y,
+          steer: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + tm.x,
+          hop: keys.has("Space"),
+        });
+        pos.set(r.x, r.y, r.z);
+        vel.set(0, 0, 0);
+        modelYaw = r.yaw;
+        modelHolder.rotation.y = modelYaw;
+        onGround = true;
+        peakY = pos.y;
+        if (r.bumped > 6) crashFx.kick(Math.min(0.5, r.bumped / 40));
+        // The chase camera swings round behind the sled.
+        let turn = r.yaw + Math.PI - camYaw;
+        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        camYaw += turn * (1 - Math.exp(-3 * dt));
+      } else if (snowPlay.sled.active()) {
         // The sled run owns your position from the tow rope to the bottom.
         const r = snowPlay.sled.step(dt);
         pos.set(r.x, r.y, r.z);
@@ -9387,7 +9520,7 @@ export default function City() {
         // Swimming holds the idle clip underneath and lets the solved stroke
         // do the work on top. A walk cycle fighting a front crawl for the same
         // bones is a mess no blend weight rescues.
-        if (activeMountRef.current || swimming || thrusting) playClip([/^idle$/i, /idle/i], true);
+        if (activeMountRef.current || swimming || thrusting || snowWar.riding()) playClip([/^idle$/i, /idle/i], true);
         else if (!onGround) playClip([/jump_idle/i, /jump/i, /fall/i, /idle/i], true);
         else if (hSpeed > 6.5) playClip([/^run/i, /run/i, /walk/i], true);
         else if (hSpeed > 0.6) playClip([/^walk/i, /walk/i, /run/i], true);
@@ -9740,6 +9873,7 @@ export default function City() {
           }
         }
         gallery.update(dt, player.position);
+        if (!snowWar.riding()) snowWar.pushOut(player.position);
         physics.update(dt, player.position);
         {
           // The Kart GP rides kart 0, the red one on the plaza.
@@ -10187,9 +10321,16 @@ export default function City() {
           snowPlay.update(dt, {
             me: player.position,
             free: drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active(),
-            snowy: snowCover.depth() > 0.3,
+            snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
+          {
+            let peers = 0;
+            mpRef.current?.forEachPeer(() => {
+              peers++;
+            });
+            snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
+          }
           if (touchSnowRef.current) snowThrowRef.current?.();
           shopsRef.current?.update(dt, player.position, modelYaw);
           graffiti.update(dt);
@@ -11817,6 +11958,9 @@ export default function City() {
       window.clearInterval(snowTimer);
       snowPlay.dispose();
       snowPlayRef.current = null;
+      snowWar.dispose();
+      snowWarRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__citySnowWar;
       war.dispose();
       warRef.current = null;
       graffiti.dispose();
@@ -14143,6 +14287,14 @@ export default function City() {
           onJoin={(f) => snowPlayRef.current?.join(f)}
           onLeave={() => snowPlayRef.current?.leave()}
           onCommand={(t) => snowPlayRef.current?.command(t)}
+        />
+      )}
+      {entered && snowWarHud && (
+        <SnowWarHud
+          hud={snowWarHud}
+          touch={isTouch}
+          onGo={() => snowWarGoRef.current?.()}
+          onRide={() => snowWarRideRef.current?.()}
         />
       )}
 

@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-snow-war",
+    date: "2026-12-04",
+    emoji: "❄️",
+    title: "The Snow War comes to Vibe City every 20 minutes",
+    body: "The Admiral's Frostwing penguins march down the parade street from an Ice Fortress with snowball blasters. Hold the three crew forts, knock the fortress down with snowballs (Z), and grab a snowmobile by the plaza. Paint and water thaw a frozen fort, and everybody in the city fights the same war.",
+    tag: "event",
+    route: "/city?snowwar",
+    world: "Vibe City",
+  },
+  {
     id: "vibe-fm-radio-station",
     date: "2026-12-04",
     emoji: "📻",
