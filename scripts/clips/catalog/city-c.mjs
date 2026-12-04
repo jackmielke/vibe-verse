@@ -20,8 +20,8 @@ const lift = (k, which = "car", r = 16, h = 2, extraWarp = [0, 0, 0]) => city({
 });
 
 /** Walk up to a mount and press F, then fly/ride with held keys on the game camera. */
-const mount = (name, hold, cam = [9, 0.2, 0.4], offset = [3, 0.5, 0]) => city({
-  route: HUB, seconds: 5, own: true,
+const mount = (name, hold, cam = [9, 0.2, 0.4], offset = [3, 0.5, 0], route = HUB) => city({
+  route, seconds: 5, own: true,
   before: async (t) => {
     await t.wait(3000);
     const m = await t.eval((n) => window.__cityMounts()[n], name);
@@ -124,7 +124,7 @@ export const CITY_C = [
   /* ---------------- Mounts ---------------- */
   ["ride-pegasus", "Flying the pegasus", "city", "Mounts", "pegasus,flying,mount,horse,wings", mount("pegasus", ["KeyW", "Space"])],
   ["ride-dragon", "Riding the dragon", "city", "Mounts", "dragon,flying,mount,ride", mount("dragon", ["KeyW", "Space"], [12, 0.2, 0.4], [4, 0, 5])],
-  ["ride-turkey", "Riding the giant turkey", "city", "Mounts", "turkey,thanksgiving,mount,funny", mount("turkey", ["Space"], [9, 0.2, 0.4], [-2, -2, 4])],
+  ["ride-turkey", "Riding the giant turkey", "city", "Mounts", "turkey,thanksgiving,mount,funny", mount("turkey", ["Space"], [9, 0.2, 0.4], [3, 0.5, 0], "/city?fresh=1&spawn=hub&holiday=thanksgiving")],
   ["ride-helicopter", "Flying the helicopter", "city", "Mounts", "helicopter,flying,vehicle", mount("helicopter", ["KeyW", "Space"], [12, 0.25, 0.4])],
 
   /* ---------------- Getting around ---------------- */
@@ -136,7 +136,7 @@ export const CITY_C = [
   })],
   ["jetpack-first-person", "Jetpack, first person", "city", "Getting Around", "jetpack,flying,first person", city({
     route: "/city?fresh=1&cam=first", sky: "day", seconds: 5, warp: [0, 30, 60], own: true,
-    before: async (t) => { await t.eval(() => window.__cityCam(5, -0.1, Math.PI)); await t.page.keyboard.down("Space"); await t.page.keyboard.down("KeyW"); await simulate(t, 1000); },
+    before: async (t) => { await t.eval(() => window.__cityCam(5, 0.4, Math.PI)); await t.page.keyboard.down("Space"); await t.page.keyboard.down("KeyW"); await simulate(t, 1000); },
     input: async (t, i) => { if (i === -PRE) { await t.page.keyboard.down("Space"); await t.page.keyboard.down("KeyW"); } },
   })],
   ["run-through-plaza", "Running through the plaza", "city", "Getting Around", "run,walk,plaza,character", city({
@@ -162,13 +162,13 @@ export const CITY_C = [
   })],
   ["dive-shipwreck", "Diving down to a shipwreck", "city", "Underwater", "dive,shipwreck,wreck,underwater", city({
     seconds: 5,
-    before: async (t) => { await t.wait(2000); const w = await t.eval(() => window.__cityWrecks()[0]); await t.eval((w) => { const p = w.pos || [w.x, w.y, w.z]; window.__clip.w = p; window.__cityWarp(p[0] + 6, -3, p[2] + 6); window.__cityDive(1); }, w); await simulate(t, 2500); },
-    path: `const w = window.__clip.w; const a = 0.8 + t * 0.1; return { player: true, eye: [w[0] + Math.sin(a) * 18, (w[1] ?? -12) + 6, w[2] + Math.cos(a) * 18], look: [w[0], (w[1] ?? -12) + 1, w[2]], fov: 58, fog: 1 };`,
+    before: async (t) => { await t.wait(2000); const w = await t.eval(() => window.__cityWrecks()[0]); await t.eval((w) => { const p = [w.x, w.y, w.z]; window.__clip.w = p; window.__cityWarp(p[0] + 4, (w.y ?? -12) + 2, p[2] + 4); window.__cityDive(1); }, w); await simulate(t, 2500); },
+    path: `const w = window.__clip.w; const a = 0.8 + t * 0.1; return { player: true, eye: [w[0] + Math.sin(a) * 9, (w[1] ?? -12) + 2.5, w[2] + Math.cos(a) * 9], look: [w[0], (w[1] ?? -12) + 0.6, w[2]], fov: 58, fog: 1 };`,
   })],
 
   /* ---------------- Weapons (kid-friendly: paint, water, blaster) ---------------- */
   ["weapon-blaster-traffic", "Laser blaster at the kerb", "city", "Weapons", "blaster,laser,gun,weapon,sci-fi", gun("blaster", "sunset")],
-  ["weapon-paint-night", "Paintball gun at night", "city", "Weapons", "paintball,gun,weapon,night", gun("paint", "night")],
+  ["weapon-paint-night", "Paintball gun at sunset", "city", "Weapons", "paintball,gun,weapon,night", gun("paint", "sunset")],
   ["weapon-pineapple-throw", "Throwing a pineapple bomb", "city", "Weapons", "pineapple,throw,explosion,funny", city({
     seconds: 4.5, warp: [-14.3, 1, -6],
     before: async (t) => { await t.eval(() => { window.__cityMayhem.loot(null, 6); window.__cityCam(5, 0.15, Math.PI / 2); }); await simulate(t, 1500); },
