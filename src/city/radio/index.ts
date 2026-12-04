@@ -20,6 +20,7 @@
  * Nothing else lives in x -300..-175, z 170..285.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import type { Bench } from "../seats";
@@ -195,6 +196,7 @@ export function buildRadioStation(opts: { lowDetail?: boolean } = {}): RadioStat
   const walkMat = mat(new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.85 }));
   const timber = mat(new THREE.MeshStandardMaterial({ color: 0x6e4c30, roughness: 0.9 }));
   const grass = mat(new THREE.MeshStandardMaterial({ color: 0x7fb35a, roughness: 1 }));
+  markLawn(grass);
   const concrete = mat(new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.8 }));
   const charcoal = mat(new THREE.MeshStandardMaterial({ color: 0x23222b, roughness: 0.6, metalness: 0.2 }));
   const steel = mat(new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.35, metalness: 0.8 }));

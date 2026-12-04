@@ -25,6 +25,7 @@
  * hidden workshop. No real lights (Glitch Guard rule); every glow is emissive.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/proceduralPilot";
 import { buildDock, buildIslet } from "../bay/islet";
@@ -140,6 +141,7 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
   // ---- The island and its quay ----------------------------------------------------
   const cliff = std(0xc9a77c, { roughness: 1, flatShading: true });
   const lawn = std(0x8fbf6a, { roughness: 1 });
+  markLawn(lawn);
   buildIslet({ group, boxes, keep, x: VX, z: VZ, top: TOP, r: R, cliff, cap: lawn, seed: 4.1 });
   const quay = buildDock({ group, boxes, keep, x: VX, z: VZ, top: TOP, r: R, side: 1, wood, stone });
 

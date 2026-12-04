@@ -160,6 +160,31 @@ the city:
   writes cull on/off pairs, `node scripts/city-flicker-sweep.mjs <dir>` runs
   the z-fighting probe over the newer areas.
 
+## Lawns (real grass, anywhere)
+
+`src/city/lawns.ts` grows instanced grass on any surface tagged with
+`markLawn(meshOrMaterial, { tint, height, density, grow, mapTint })`, streamed
+in 16 m cells around the camera (64 m on High, none on Lowest, phones one tier
+down) and thrown away behind you, so memory follows the radius, not how much
+lawn there is. Tag the material when a world merges geometry by material.
+
+- **Paths and floors need no work.** Anything lying on a lawn (an upward face
+  1 to 35 cm above it) is "cover" and nothing is planted under it. Higher
+  things (benches, cars, animals) get grass under them, as grass does.
+- Vibe Island keeps its own field in `islandGrass.ts`; do not tag it twice.
+- `window.__cityLawns.debug()` and `.probe(x, z)`; `node scripts/city-quality.mjs
+  <dir> [W]` shoots the lawns, the Safari and the shoreline with the census.
+  A window under 700 px tall counts as a small screen here, so use W=1280 for
+  the desktop tiers.
+
+## Islands in the sea
+
+`SEA_ISLANDS` in `src/city/ocean.ts` makes each island a shoal in the analytic
+seabed, CPU and GLSL alike, so the swell shrinks, turns turquoise and breaks
+against its cliff instead of running through it (it used to show as blue
+puddles on the Safari). A new island in the water is one entry there; sea life,
+boats and the treasure walk read the same bed.
+
 ## The Wizard
 
 A Mage on a rune circle on Vibe Island's lawn, north-west of the plaza (walk within 6 m

@@ -12,6 +12,7 @@
  * tower with a searchlight, a fence line and a dock.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { beam, canvas, merge, signTexture, tex } from "../landmarks/common";
 import { buildDock, buildIslet } from "./islet";
@@ -45,6 +46,7 @@ export function buildPrison(o: {
 
   const rockMat = keep(new THREE.MeshStandardMaterial({ color: 0x766c61, roughness: 1, flatShading: true }));
   const grassMat = keep(new THREE.MeshStandardMaterial({ color: 0x5a7a48, roughness: 1 }));
+  markLawn(grassMat, { tint: "#6a8a52" });
   buildIslet({ group, boxes, keep, x: X, z: Z, top: TOP, r: PRISON_R, cliff: rockMat, cap: grassMat, seed: 2.7 });
 
   // ---- Cellhouse ----------------------------------------------------------

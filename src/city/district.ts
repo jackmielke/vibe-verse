@@ -52,6 +52,7 @@
  * things you *can* walk into — bulkheads, water tanks — do get boxes.
  */
 import * as THREE from "three";
+import { markLawn } from "./lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createCollapse, type BuildingRec, type Collapse } from "@/city/collapse";
 import type { WorldBox } from "@/components/city/cardboardIsland";
@@ -1012,9 +1013,13 @@ export function buildDistrict(opts: DistrictOpts): District {
     mesh.receiveShadow = true;
     group.add(mesh);
     trash.push(m);
+    return mesh;
   };
   addSlabs(walkGeos, paveMat);
-  addSlabs(parkGeos, parkMat);
+  const parkMesh = addSlabs(parkGeos, parkMat);
+  // Real grass on the park blocks (src/city/lawns.ts). The material's colour
+  // swaps to a near-black at night, so the tint is the daytime one.
+  if (parkMesh) markLawn(parkMesh, { tint: "#4f8f57" });
   addSlabs(plazaGeos, plazaMat);
   trash.push(paveMat, parkMat, plazaMat, paveNight, paveDay);
 

@@ -23,6 +23,7 @@
  * emissive, so the city's materials never recompile.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/proceduralPilot";
@@ -333,6 +334,7 @@ export function buildAshram(opts: { lowDetail?: boolean } = {}): Ashram {
 
   // ---- Materials ---------------------------------------------------------------------
   const grass = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: grassTex, roughness: 0.95 }));
+  markLawn(grass, { tint: "#7fb25a" });
   const paver = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: paverTex, roughness: 0.85 }));
   const stone = mat(new THREE.MeshStandardMaterial({ color: 0xe8dcc2, roughness: 0.85 }));
   const stoneDark = mat(new THREE.MeshStandardMaterial({ color: 0xbfae8c, roughness: 0.9 }));

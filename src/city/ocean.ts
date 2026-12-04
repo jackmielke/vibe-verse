@@ -74,6 +74,50 @@ function scallop(x: number, z: number) {
   );
 }
 
+/**
+ * The islands standing in the sea, as rounded rectangles: centre, half size,
+ * corner radius. The radius is where each island's cliff or sea wall meets
+ * the water (its top radius plus how far the cliff flares by sea level).
+ *
+ * The analytic bed above knew only the city plate, so out at the islands the
+ * sea was as deep as open water and the swell ran at full height straight
+ * through them: on the Vibe Safari the crests rose past the savanna (1.6 m)
+ * and showed as blue puddles on the grass. Each island is now a shoal in the
+ * bed, rising at 12% to its waterline, so waves feel the island, shrink
+ * through a ring of shallow turquoise, break white against the cliff and
+ * never reach the top. Sea life and the marina boats read the same bed, so
+ * they keep off the shoals for free.
+ *
+ * Hard-coded rather than imported: this module is loaded by pure tests and
+ * the islands' modules are not. Keep in step with ZOO_AT, ASHRAM_AT,
+ * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT and the airport's ISLE.
+ */
+export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: number; r: number; name: string; slope?: number }> = [
+  { x: 300, z: -160, hx: 0, hz: 0, r: 70.6, name: "Vibe Safari" },
+  { x: 140, z: 252, hx: 0, hz: 0, r: 36, name: "Ashram" },
+  { x: 140, z: -400, hx: 0, hz: 0, r: 45.8, name: "Placida" },
+  { x: -340, z: -300, hx: 0, hz: 0, r: 35.5, name: "The Rock" },
+  { x: -492, z: -134, hx: 0, hz: 0, r: 47.5, name: "Penguin Point" },
+  { x: -240, z: 240, hx: 0, hz: 0, r: 24.8, name: "Vibe FM" },
+  // A built slab with a sea wall, so its bed drops away far faster.
+  { x: -179, z: -488, hx: 112.5, hz: 187.5, r: 0.5, name: "Vibe Airport", slope: 0.6 },
+];
+/** Shoal slope out from an island's waterline, and its cap under the island. */
+const ISLAND_SLOPE = 0.12;
+const ISLAND_CAP = 0.4;
+
+/** The bed as the islands alone would make it; -Infinity far from all of them. */
+export function islandBed(x: number, z: number) {
+  // d is metres of depth the slope has gained by here, per island.
+  let d = Infinity;
+  for (const i of SEA_ISLANDS) {
+    const qx = Math.max(Math.abs(x - i.x) - i.hx, 0);
+    const qz = Math.max(Math.abs(z - i.z) - i.hz, 0);
+    d = Math.min(d, (Math.hypot(qx, qz) - i.r) * (i.slope ?? ISLAND_SLOPE));
+  }
+  return Math.min(ISLAND_CAP, -d);
+}
+
 /** Signed distance out past the city plate's edge, in metres. */
 export function shoreDist(x: number, z: number) {
   const qx = Math.abs(x) / CITY_HALF;
@@ -110,6 +154,13 @@ const smoothstep = (a: number, b: number, x: number) => {
 export function bedHeight(x: number, z: number) {
   const s = shoreDist(x, z);
   if (s <= 0) return 0.8;
+  const plate = plateBed(x, z, s);
+  // Far out (past the berm) the islands raise the floor. Never inside the
+  // beach: the plate's own profile is the truth there.
+  return s > beachWidth(x, z) ? Math.max(plate, islandBed(x, z)) : plate;
+}
+
+function plateBed(x: number, z: number, s: number) {
   const W = beachWidth(x, z);
   const u = s / W;
   // The berm: flush with the road, up to a crest around a third of the way
@@ -238,6 +289,20 @@ const WAVES: Array<{ len: number; amp: number; steep: number; dx: number; dz: nu
  * The terrain functions again, in GLSL. Same constants, same sines, same
  * order of operations — if you change one side, change the other.
  */
+/** The islands' shoals (see SEA_ISLANDS), baked in as constants. */
+const ISLAND_GLSL = [
+  "  float islandBed(vec2 p){",
+  "    float d = 1e6;",
+  "    vec2 q;",
+  ...SEA_ISLANDS.map(
+    (i) =>
+      "    q = max(abs(p - vec2(" + i.x.toFixed(1) + ", " + i.z.toFixed(1) + ")) - vec2(" + i.hx.toFixed(1) + ", " + i.hz.toFixed(1) +
+      "), 0.0); d = min(d, (length(q) - " + i.r.toFixed(2) + ") * " + (i.slope ?? ISLAND_SLOPE).toFixed(3) + ");",
+  ),
+  "    return min(" + ISLAND_CAP.toFixed(2) + ", -d);",
+  "  }",
+].join("\n");
+
 const TERRAIN_GLSL = /* glsl */ `
   const float CITY_HALF = ${CITY_HALF.toFixed(1)};
   const float BEACH_BASE = ${BEACH_BASE.toFixed(1)};
@@ -278,6 +343,7 @@ const TERRAIN_GLSL = /* glsl */ `
   float bedHeight(vec2 p){
     return bedFrom(shoreDist(p), beachWidth(p));
   }
+${ISLAND_GLSL}
   /**
    * The bed as the water must see it: the dune is a barrier. The berm comes
    * back down to road level where it meets the asphalt, and the swash lift
@@ -286,8 +352,9 @@ const TERRAIN_GLSL = /* glsl */ `
    * stands between it and the sea; here that is the crest, so seal everything
    * shorewards of it.
    */
-  float waterBed(float s, float W){
+  float waterBed(vec2 p, float s, float W){
     if (s <= 0.0) return 0.8;
+    if (s > W) return max(bedFrom(s, W), islandBed(p));
     // 1 landward of the crest, 0 seaward. Guarded rather than a bare max:
     // seaward of the crest the bed is NEGATIVE, and max(bed, 0.0) would
     // flatten the entire sea floor up to the waterline.
@@ -839,7 +906,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         float s = shoreDist(p);
         float W = beachWidth(p);
         float sea = seaFrom(p, t, s - W);
-        float bed = waterBed(s, W);
+        float bed = waterBed(p, s, W);
         float depth = sea - bed;
         float att = shoalAtten(depth);
         vCamDist = length(cameraPosition - vec3(p.x, 0.0, p.y));
@@ -887,7 +954,7 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
         float sd0 = shoreDist(p);
         float W = beachWidth(p);
         float sea = seaFrom(p, t, sd0 - W);
-        float bed = waterBed(sd0, W);
+        float bed = waterBed(p, sd0, W);
         float depth = sea - bed;
 
         // ---- normal ----------------------------------------------------

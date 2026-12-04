@@ -24,6 +24,7 @@
  * lights (Glitch Guard): every glow is emissive.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import {
@@ -267,6 +268,8 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
   for (const m of mats) m.userData.noSnow = true;
   // Snow may settle on the grass and the roofs.
   M.grass.userData.noSnow = false;
+  // Real grass on the infield (src/city/lawns.ts).
+  markLawn(M.grass, { tint: "#7a9c58" });
   M.roof.userData.noSnow = false;
 
   // ---- The island: a slab with a hull band, rock hanging under it, thrusters --------

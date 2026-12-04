@@ -15,7 +15,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { CITY_HALF, bedHeight, shoreDist, beachHeightAt, waterBedHeight } from "@/city/ocean";
+import { CITY_HALF, bedHeight, shoreDist, beachHeightAt, waterBedHeight, islandBed, seaSurfaceAt, SEA_ISLANDS } from "@/city/ocean";
+import { ZOO_AT, ZOO_R, GY as ZOO_GY } from "@/city/zoo/layout";
 
 const src = readFileSync(join(process.cwd(), "src", "city", "ocean.ts"), "utf8");
 
@@ -72,6 +73,10 @@ describe("the ocean's terrain", () => {
       const a = Math.atan2(z, x);
       const r = Math.hypot(x, z);
       const at = (s: number) => bedHeight(Math.cos(a) * (r + s), Math.sin(a) * (r + s));
+      // An island's shoal rises out of the floor on purpose (SEA_ISLANDS);
+      // this is about the open bed, so skip the bearings that cross one.
+      const crosses = [90, 200, 600].some((s) => islandBed(Math.cos(a) * (r + s), Math.sin(a) * (r + s)) > -60);
+      if (crosses) continue;
       // Sampled well past the widest possible beach (30 m mean, up to 68%
       // modulation) so these are all genuinely offshore.
       expect(at(90)).toBeLessThan(-1);
@@ -239,3 +244,28 @@ describe("the city's shaders", () => {
     expect(CITY_HALF).toBe(180);
   });
 });
+
+describe("the islands in the sea", () => {
+  it("lifts the bed to dry land under every island", () => {
+    for (const i of SEA_ISLANDS) expect(bedHeight(i.x, i.z)).toBeGreaterThan(0);
+  });
+  it("keeps the swell off the Vibe Safari's savanna", () => {
+    // Jack, Dec 4: the waves were washing over the safari island. Anywhere a
+    // metre inside its rim, at any moment, the sea must stay under the grass.
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = ZOO_AT[0] + Math.cos(a) * (ZOO_R - 1);
+      const z = ZOO_AT[1] + Math.sin(a) * (ZOO_R - 1);
+      for (let t = 0; t < 120; t += 0.7) expect(seaSurfaceAt(x, z, t)).toBeLessThan(ZOO_GY - 0.5);
+    }
+  });
+  it("shoals into open water within a hundred metres", () => {
+    const i = SEA_ISLANDS[0];
+    expect(bedHeight(i.x + i.r + 120, i.z)).toBeLessThan(-6);
+    expect(islandBed(i.x + i.r + 20, i.z)).toBeLessThan(-2);
+  });
+  it("bakes the same islands into the shader", () => {
+    for (const i of SEA_ISLANDS) expect(src.includes(i.name)).toBe(true);
+  });
+});
+

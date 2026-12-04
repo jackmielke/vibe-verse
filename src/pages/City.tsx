@@ -97,6 +97,7 @@ import {
 } from "@/city/ocean";
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
+import { createLawns } from "@/city/lawns";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
@@ -4712,6 +4713,15 @@ export default function City() {
     seaLife.setQuality(glitchGuard.tier.key);
     const offSeaGuard = glitchGuard.onChange((tier) => seaLife.setQuality(tier.key));
     (window as unknown as Record<string, unknown>).__citySea = seaLife.debug;
+
+    // ---- Real grass on every tagged lawn, streamed in around the camera.
+    // See src/city/lawns.ts. Phones run one grass tier under the frame tier.
+    const grassTier = (key: string) =>
+      smallScreen ? (({ high: "balanced", balanced: "low", low: "lowest", lowest: "lowest" }) as Record<string, string>)[key] ?? key : key;
+    const lawns = createLawns({ scene, quality: grassTier(glitchGuard.tier.key), snow: snowCover.uniform });
+    lawns.setQuality(grassTier(glitchGuard.tier.key));
+    const offLawnGuard = glitchGuard.onChange((tier) => lawns.setQuality(grassTier(tier.key)));
+    (window as unknown as Record<string, unknown>).__cityLawns = lawns;
 
     // ---- The Deep Blue: Atlantis in its crater off the carrier, Barnacle
     // Bottom on the shelf, and the Vibe Nautilus at the Sub Pen. See
@@ -12158,6 +12168,7 @@ export default function City() {
           }
         }
         seaLife.update(dt, { player: player.position, camera, camDepth, swimming });
+        lawns.update(camera, now);
         // The offshore seabed is only worth drawing to somebody who can see
         // it, which means somebody under the surface — from above, the sea is
         // opaque long before the shelf begins. A metre of margin so breaking
@@ -12402,6 +12413,8 @@ export default function City() {
       birds.dispose();
       offSeaGuard();
       seaLife.dispose();
+      offLawnGuard();
+      lawns.dispose();
       bay.dispose();
       folk.dispose();
       folkRef.current = null;

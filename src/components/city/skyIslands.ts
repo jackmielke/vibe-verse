@@ -26,6 +26,7 @@
  * could never land on them.)
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import type { WorldBox } from "./cardboardIsland";
 
 /** Live ride state for the circling zeppelin's walkable deck. */
@@ -147,6 +148,7 @@ function makeIslandBase(
     capGeo,
     new THREE.MeshStandardMaterial({ color: 0x74c94e, roughness: 0.95, flatShading: true }),
   );
+  markLawn(cap);
   cap.position.y = -CAP_H / 2; // top surface sits exactly at local y=0
   cap.castShadow = true;
   cap.receiveShadow = true;
@@ -159,6 +161,7 @@ function makeIslandBase(
     patchGeo,
     new THREE.MeshStandardMaterial({ color: 0x8fdb6a, roughness: 1 }),
   );
+  markLawn(patch);
   patch.rotation.x = -Math.PI / 2;
   patch.position.y = 0.03;
   patch.receiveShadow = true;

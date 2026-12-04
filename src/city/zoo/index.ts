@@ -29,6 +29,7 @@
  * The animals stop thinking when nobody is within 500 m.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { softDot } from "@/city/softDot";
@@ -446,6 +447,57 @@ export function buildZoo(host: ZooHost, opts: { lowDetail?: boolean } = {}): Zoo
 
   // ---- Materials ------------------------------------------------------------------------
   const ground = mat(new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTex, roughness: 0.97 }));
+  /*
+   * Tall savanna grass (src/city/lawns.ts), coloured from the painted ground
+   * underneath so the gold and green patches stand up as they lie. Bare where
+   * the ground is worn: the road and its verges, the plaza, the mud round the
+   * waterhole, the footpaths, and trampled thin inside the lion fence. A 1 m
+   * raster, made the first time anything asks, so a visitor who never comes
+   * near the island never pays for it.
+   */
+  let growMask: Float32Array | null = null;
+  const MASK = Math.ceil(ZOO_R * 2);
+  const segDist = (x: number, z: number, pts: Array<[number, number]>) => {
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1];
+      const [bx, bz] = pts[i];
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return best;
+  };
+  const FOOTPATHS: Array<Array<[number, number]>> = [
+    [[-56, CAUSE_Z], [-44, 8], [-38, -2], [TOWER.x, TOWER.z + 13]],
+    [[TOWER.x + 3, TOWER.z], [-20, -20], [POND.x - POND.rx - 2, POND.z]],
+  ];
+  const growLocal = (x: number, z: number) => {
+    if (Math.hypot(x, z) > ZOO_R - 1.2) return 0;
+    if (inEllipse(x, z, POND, 3.4)) return 0;
+    if (((x + 56) / 14) ** 2 + ((z - CAUSE_Z) / 10) ** 2 < 1) return 0;
+    const road = roadDist(x, z) - TRACK_W / 2;
+    if (road < 0.6) return 0;
+    let g = Math.min(1, (road - 0.6) / 2.5);
+    for (const fp of FOOTPATHS) g = Math.min(g, Math.max(0, (segDist(x, z, fp) - 1.4) / 1.5));
+    if (x > LION_FENCE.x0 && x < LION_FENCE.x1 && z > LION_FENCE.z0 && z < LION_FENCE.z1) g *= 0.3;
+    return g;
+  };
+  markLawn(ground, {
+    mapTint: true,
+    height: 1.9,
+    density: 1.4,
+    grow: (wx, wz) => {
+      if (!growMask) {
+        growMask = new Float32Array(MASK * MASK);
+        for (let j = 0; j < MASK; j++) for (let i = 0; i < MASK; i++) growMask[j * MASK + i] = growLocal(i + 0.5 - ZOO_R, j + 0.5 - ZOO_R);
+      }
+      const i = Math.floor(wx - ZX + ZOO_R);
+      const j = Math.floor(wz - ZZ + ZOO_R);
+      if (i < 0 || j < 0 || i >= MASK || j >= MASK) return 0;
+      return growMask[j * MASK + i];
+    },
+  });
   const cliff = mat(new THREE.MeshStandardMaterial({ color: 0xa8875e, roughness: 0.95, flatShading: true }));
   const wood = mat(new THREE.MeshStandardMaterial({ color: 0x8a5e36, roughness: 0.85 }));
   const darkWood = mat(new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.9 }));
