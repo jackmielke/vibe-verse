@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T14:47:46.309Z",
+ "generated": "2026-12-04T15:23:40.371Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,30 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🤖",
+   "title": "No more black screen on the way into Vibe City",
+   "body": "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🤫",
+   "title": "A calmer arrival in Vibe City",
+   "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "⏭️",
+   "title": "Previous and Next in the Film Library",
+   "body": "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🕹️",
    "title": "A tidier front page, with Vibe City up top",
    "body": "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
@@ -4838,30 +4862,6 @@
    "body": "Pick one of six nations and fight for an archipelago of squiggly islands. Drag plan arrows from your islands, press GO, and every nation moves at once, just like the Six-Flag War films. Open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Meadows grow troops, dunes and crystal flats pay gold, peaks and marshes are hard to take.",
    "route": "/flag-war",
    "world": "Flag War"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎨",
-   "title": "Graffiti is now a paint studio",
-   "body": "Take the spray can out with N or 🎨 Paint, walk up to any wall and draw your own piece: spray, marker, drips, stamps and bubble letters in any colour. Each piece costs 20 coins and twelve can be up at once, and every design is kept in My designs so you can change it or spray it again. The old free name tags have been scrubbed off.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🟠",
-   "title": "Break Lucky Lou out of The Rock",
-   "body": "The Rock is guarded now. Take the Vibe Ferry out, talk to Lucky Lou in his cage, then find three keys while searchlights sweep the yard and guards with water guns try to soak you. Splat them with paintball, free Lou, and outrun the guard boat back to the city pier.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🛩️",
-   "title": "Four kinds of plane on the carrier",
-   "body": "The VVS Daybreak got a refit and a flight line. The carrier is now the only home of the jets (the old runway by the city is gone). Take the tender from the little jetty at the end of the south shore street and it drops you right by four gold rings, each with a plane on it: the blue and gold Vibe Angel, the Skylark propeller stunt plane, the Lancer interceptor (the fastest thing on the deck) and, if you are lucky, the rare Starwing star fighter or the legendary Golden Angel. Crash one and its ring stays empty for four minutes while the crew brings up a replacement, so fly carefully.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }

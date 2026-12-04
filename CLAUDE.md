@@ -1040,10 +1040,11 @@ with your character, and invite friends by link.
   broadcast channel `apt-<id>` (`net.ts`): the owner's copy is the truth,
   guests' edits (`ed`) are applied only by the owner's device, and only if
   "Friends can decorate" is on or the edit just flicks a switch.
-- **Saving** is localStorage today. `store.ts` has the cloud half written
-  against `supabase/migrations/20261204030000_vibe_apartments.sql` (device
-  key capability, like the Wizard) and `CLOUD = false` until that migration is
-  applied; flip it and saves follow you and friends see your latest decor.
+- **Saving** is localStorage first, then (debounced 1.5 s) the cloud:
+  `vibe_apartments`, written only through `vibe_apartment_save` (device key
+  capability, like the Wizard; applied Dec 4 2026, `CLOUD = true` in
+  `store.ts`). A visit with no `#s=` fragment loads the owner's latest decor
+  from the table, and the link still works offline when it has one.
 - **Checking it here:** `node scripts/apartment-shot.mjs <dir>` photographs it
   with the HUD (the WebGL frame from `window.__apt.snapshot()` laid under the
   page) and runs an owner and a guest in two tabs on `?net=local`; `?asguest`

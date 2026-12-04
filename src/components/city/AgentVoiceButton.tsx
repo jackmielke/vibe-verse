@@ -3,7 +3,7 @@ import { Conversation, type Conversation as ElevenLabsConversation } from "@elev
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Mic, MicOff, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/city/quietToast";
 
 /**
  * Subtle in-chat voice toggle for an AI agent. Uses the server-configured

@@ -21,7 +21,7 @@ import { CATEGORIES, FLOORS, KINDS, VIEWS, WALL_PAINTS, kindOf, type Category } 
 import { createApartment, type Engine, type FeedLine, type Hud, type Mode } from "@/apartment/engine";
 import { EMOTES, LINES, readNetMode } from "@/apartment/net";
 import { cleanName, decodeShare, encodeShare, isAptId, sanitize, unitLabel, type Apartment as Apt } from "@/apartment/state";
-import { loadCloud, loadMine, myAptId, readVisited, rememberVisit, saveMine, type Visited } from "@/apartment/store";
+import { isFreshDevice, loadAccountLoft, loadCloudQuick, loadMine, myAptId, readVisited, rememberVisit, saveMine, type Visited } from "@/apartment/store";
 
 function isPhone(): boolean {
   try {
@@ -42,12 +42,15 @@ async function boot(defaultName: string): Promise<Boot> {
   const visit = q.get("visit");
   // `?asguest` opens your own place the way a visitor sees it (and lets two tabs of one browser play owner and guest).
   if (!visit || !isAptId(visit) || (visit === mine && !q.has("asguest"))) {
-    return { apt: loadMine(defaultName), aptId: mine, owner: true, stale: false, waiting: false };
+    // A signed-in player on a new device moves into the loft their account saved elsewhere.
+    const carried = isFreshDevice() ? await loadAccountLoft() : null;
+    if (carried) saveMine(carried);
+    return { apt: carried ?? loadMine(defaultName), aptId: mine, owner: true, stale: false, waiting: false };
   }
   const hash = new URLSearchParams(window.location.hash.slice(1));
   const code = hash.get("s");
   const fromLink = code ? await decodeShare(code) : null;
-  const fromCloud = await loadCloud(visit);
+  const fromCloud = await loadCloudQuick(visit);
   const apt = fromCloud?.apt ?? fromLink;
   if (apt) return { apt, aptId: visit, owner: false, stale: !fromCloud, waiting: false };
   return { apt: sanitize({ name: "A friend's loft", view: "night" }), aptId: visit, owner: false, stale: false, waiting: true };

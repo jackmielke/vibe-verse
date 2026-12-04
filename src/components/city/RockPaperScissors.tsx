@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, ShieldCheck, ShieldAlert, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/city/quietToast";
 import VibeCoinMark from "@/components/VibeCoinMark";
 import { useVibecoin } from "@/hooks/use-vibecoin";
 import { VIBECOIN_GLYPH } from "@/lib/vibecoin";

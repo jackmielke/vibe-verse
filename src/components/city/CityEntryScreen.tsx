@@ -21,7 +21,8 @@ import { characterArt } from "@/lib/characterArt";
 import { ArrowRight, Check, Copy, Dices, Lock, Shuffle } from "lucide-react";
 
 const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
-import loginBg from "@/assets/island-explorer/new-login-bg.jpg";
+// The Vibe Verse cover art, robot and dog, without its wordmark (Jack, Dec 4 2026).
+import loginBg from "@/assets/redesign/cover-clean.webp";
 
 export type CityChar = {
   name: string;
@@ -196,7 +197,7 @@ export default function CityEntryScreen({
       style={{
         backgroundColor: "#b7dceb",
         backgroundImage: `linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.08)), url(${loginBg})`,
-        backgroundPosition: "center",
+        backgroundPosition: "43% center",
         backgroundSize: "cover",
       }}
     >

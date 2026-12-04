@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import CityLoader from "@/components/city/CityLoader";
 import { carouselRequested, loaderRequested } from "@/city/loader/cast";
+import BigWorldLoading from "@/components/city/BigWorldLoading";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -247,6 +248,8 @@ const RouteFallback = () => {
   // Vibe City's loading screen is opt-in (?loader, ?entry=carousel) since
   // Dec 4 2026; by default it opens on its backdrop like every other world.
   if (pathname === "/city" && loaderRequested()) return <CityLoader stage="download" carousel={carouselRequested()} />;
+  // Vibe City is a big download; show the cover art and a bar, never black.
+  if (pathname === "/city") return <BigWorldLoading fixed />;
   const backdrop = worldByRoute(pathname)?.backdrop ?? DEFAULT_BACKDROP;
   return <div className="fixed inset-0" style={{ background: backdrop }} />;
 };

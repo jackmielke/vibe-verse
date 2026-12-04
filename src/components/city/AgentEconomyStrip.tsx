@@ -19,7 +19,7 @@ import { VibeEconomy, type AgentShop, type OwnerKind } from "@/lib/vibeEconomy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
+import { toast } from "@/city/quietToast";
 
 type Tab = "services" | "items" | "bounties" | "tip";
 

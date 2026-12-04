@@ -45,6 +45,8 @@ export interface Caption { who: "ADMIRAL" | "VIBEY" | "INSPECTOR" | "FROSTWING";
 
 export interface SnowWarHud {
   phase: WarClock["phase"];
+  /** Which war this is (its start in ms), so a "Not now" can stick to it. */
+  id: number;
   left: number;
   untilNext: number;
   wave: number;
@@ -1340,6 +1342,7 @@ export function createSnowWar(o: {
       const cap = caption && performance.now() - caption.at < 7000 ? caption : null;
       return {
         phase: clock.phase,
+        id: clock.id,
         left: clock.left,
         untilNext: clock.untilNext,
         wave: clock.wave,
