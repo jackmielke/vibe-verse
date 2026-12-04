@@ -53,7 +53,7 @@ const gun = (kind, sky = "day", z = -6) => city({
 export const CITY_C = [
   /* ---------------- Landmarks ---------------- */
   ["space-needle-day", "The Space Needle", "city", "Landmarks", "space needle,landmark,tower,seattle", city({
-    seconds: 5, path: `const s = (${site("needle")}); const c = s.look; const a = -0.9 + t * 0.07; return { player: false, eye: [c[0] + Math.sin(a) * 120, 22 + t * 2, c[2] + Math.cos(a) * 120], look: [c[0], 55, c[2]], fov: 50, fog: 1 };`,
+    seconds: 5, path: `const s = (${site("needle")}); const c = s.look; const a = -0.9 + t * 0.07; return { player: false, eye: [c[0] + Math.sin(a) * 150, 70 + t * 2, c[2] + Math.cos(a) * 150], look: [c[0], 55, c[2]], fov: 50, fog: 1 };`,
   })],
   ["space-needle-elevator", "Riding the Space Needle elevator", "city", "Landmarks", "space needle,elevator,ride,tower,view", lift("needle", "car", 14, 1)],
   ["space-needle-binoculars", "Binoculars on the Space Needle deck", "city", "Landmarks", "space needle,binoculars,view,deck", city({
@@ -66,13 +66,16 @@ export const CITY_C = [
     path: `const s = (${site("empire")}); const a = 0.4 + t * 0.06; const c = s.look; return { player: false, eye: [c[0] + Math.sin(a) * 160, 40 + t * 3, c[2] + Math.cos(a) * 160], look: [c[0], 80, c[2]], fov: 50, fog: 1 };`,
   })],
   ["empire-state-express", "Empire State express elevator", "city", "Landmarks", "empire state,elevator,ride,skyscraper", city({
-    route: HUB, seconds: 5, own: true,
+    route: HUB, seconds: 5, 
     before: async (t) => { await t.wait(3000); const s = await t.eval((src) => eval(src), site("empire")); await t.eval(([x, y, z]) => window.__cityWarp(x, y + 0.3, z), s.car); await t.wait(2500); await t.eval(() => window.__cityLandmarks.act()); await t.wait(800); },
+    path: `const q = window.__cityPos().p; return { player: false, eye: [q[0] + 46, q[1] + 6, q[2] + 52], look: [q[0], q[1] + 2, q[2]], fov: 50, fog: 1 };`,
   })],
   ["empire-state-observation-deck", "View from the Empire State observation deck", "city", "Landmarks", "empire state,deck,view,skyline", city({
     route: HUB, seconds: 5,
     before: async (t) => { await t.wait(3000); const s = await t.eval((src) => eval(src), site("empire")); await t.eval(([x, y, z]) => window.__cityWarp(x, y + 0.3, z), s.binoculars); await t.wait(3000); },
-    path: orbitPlayer(5, 1.2, 0, 0.18, 0.8, 60),
+    path: `const c = (${site("empire")}).look; const q = window.__cityPos().p; let dx = q[0] - c[0], dz = q[2] - c[2]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const sw = Math.sin(t * 0.15) * 0.3;
+      const ex = dx * Math.cos(sw) - dz * Math.sin(sw), ez = dx * Math.sin(sw) + dz * Math.cos(sw);
+      return { player: false, eye: [q[0] + dx * 0.8, q[1] + 1.6, q[2] + dz * 0.8], look: [q[0] + ex * 40, q[1] - 8, q[2] + ez * 40], fov: 62, fog: 1 };`,
   })],
   ["eiffel-tower-day", "The Eiffel Tower", "city", "Landmarks", "eiffel tower,landmark,paris", city({
     seconds: 5, before: async (t) => { await t.wait(2000); },
@@ -82,7 +85,7 @@ export const CITY_C = [
   ["eiffel-tower-summit", "Up to the Eiffel Tower summit", "city", "Landmarks", "eiffel tower,summit,elevator,view", lift("eiffel", "central", 12, 1, [3.4, 0, 0])],
   ["eiffel-tower-night", "The Eiffel Tower sparkling at night", "city", "Landmarks", "eiffel tower,night,lights,paris", city({
     sky: "night", seconds: 5, before: async (t) => { await t.wait(2000); },
-    path: `const s = (${site("eiffel")}); const c = s.look; const a = 2.0 + t * 0.06; return { player: false, eye: [c[0] + Math.sin(a) * 120, 14, c[2] + Math.cos(a) * 120], look: [c[0], 55, c[2]], fov: 52, fog: 1 };`,
+    path: `const s = (${site("eiffel")}); const c = s.look; const a = 2.0 + t * 0.06; return { player: false, eye: [c[0] + Math.sin(a) * 140, 48, c[2] + Math.cos(a) * 140], look: [c[0], 40, c[2]], fov: 50, fog: 1 };`,
   })],
   ["park-aerial", "Vibe Commons park from above", "city", "Vibe Commons", "park,soccer,garden,aerial", city({
     seconds: 5, path: `const s = (${site("park")}); return { player: false, eye: [s.eye[0] + t * 3, s.eye[1] - t * 2, s.eye[2]], look: s.look, fov: 52, fog: 1 };`,
