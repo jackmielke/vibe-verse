@@ -136,6 +136,8 @@ import { buildOperaHouse, type OperaUi } from "@/city/opera";
 import { buildAshram, type AshramUi } from "@/city/ashram";
 import { buildMetro, type MetroUi } from "@/city/metro";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
+import { buildZoo, type Zoo } from "@/city/zoo";
+import { ZooHud } from "@/city/zoo/ZooHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -486,6 +488,7 @@ const DIRECT_SPAWNS = new Set([
   "metro",
   "hollow",
   "placida",
+  "zoo",
   "gallery",
   "heist",
   "moon",
@@ -1233,6 +1236,12 @@ export default function City() {
   const [placidaUi, setPlacidaUi] = useState<PlacidaUi | null>(null);
   const placidaActRef = useRef<(() => void) | null>(null);
   const placidaCanActRef = useRef(false);
+  // The Vibe Safari (src/city/zoo): the jeep, the Safari Log, the Golden Giraffe.
+  const zooRef = useRef<Zoo | null>(null);
+  const zooSpawnRef = useRef<(() => void) | null>(null);
+  const zooActRef = useRef<(() => void) | null>(null);
+  const zooSnapRef = useRef<(() => void) | null>(null);
+  const zooHopRef = useRef<(() => void) | null>(null);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2437,6 +2446,27 @@ export default function City() {
     scene.add(placida.group);
     district.boxes.push(...placida.boxes);
     placida.setMuted(mutedRef.current);
+    // The Vibe Safari, a savanna island off the north-east shore at the east
+    // end of the street at z = -140: a jeep loop, eight species and a Golden Giraffe.
+    const zoo = buildZoo({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "fanfare") snd.fanfare();
+        else if (k === "coin") snd.chime(5);
+        else if (k === "snap") snd.chime(9);
+        else snd.chime(3);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(zoo.group);
+    district.boxes.push(...zoo.boxes);
+    zooRef.current = zoo;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -2566,7 +2596,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3616,6 +3646,7 @@ export default function City() {
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
       reg("vibe-bowl", "The Vibe Bowl", "Vibe City", concert.entrance.clone(), ["vibe bowl", "concert", "the concert", "amphitheater", "amphitheatre", "stage", "gig", "show", "live music", "band", "static bloom"]);
@@ -4630,6 +4661,10 @@ export default function City() {
     let danceId: string | null = null;
     /** The yoga pose the ashram last put the player in, so a change of dance from anywhere else ends the session. */
     let ashramPose: string | null = null;
+    /** On the safari jeep last frame, its heading, and a Space held from before boarding. */
+    let zooRiding = false;
+    let zooYaw = 0;
+    let zooSpaceHeld = false;
     /** The bench spot you are sitting on, or null. Held with the `rest-bench` pose. */
     let benchSeat: BenchSpot | null = null;
     let danceWeight = 0;
@@ -5964,7 +5999,8 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
-        } else if (questsRef.current?.act()) e.preventDefault();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
+        else if (questsRef.current?.act()) e.preventDefault();
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
       // Space in a jet is the smoke.
@@ -7737,6 +7773,27 @@ export default function City() {
       ensureAudioRef.current?.();
       placida.act(player.position);
     };
+    // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
+    zooSpawnRef.current = () => {
+      player.position.copy(zoo.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = zoo.spawnYaw;
+    };
+    zooActRef.current = () => {
+      ensureAudioRef.current?.();
+      zoo.act(player.position);
+    };
+    zooSnapRef.current = () => {
+      zoo.snap(player.position);
+    };
+    zooHopRef.current = () => {
+      const d = zoo.hopOff();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      if (danceId === "rest-bench") setDance(null, true);
+    };
     // E at the ashram: a mat, a cushion, the bowl or the pool. Starting a
     // session puts you on your spot, facing the right way, camera behind.
     ashramActRef.current = () => {
@@ -8529,6 +8586,9 @@ export default function City() {
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       const jetInput = enteredRef.current && !piloting && !activeMountRef.current && (keys.has("Space") || touchJetRef.current);
+      // A Space still held from before the ride must not hop you straight off.
+      if (!zoo.riding()) zooSpaceHeld = jetInput;
+      else if (!jetInput) zooSpaceHeld = false;
       // The Gremlin Mines deaden the jetpack — you fight on foot down there.
       const undergroundNow = undergroundActiveRef.current;
       const thrusting = jetpackEquipped && jetInput && !undergroundNow && !abyss.piloting();
@@ -8567,6 +8627,24 @@ export default function City() {
           const best = snowPlay.sled.best();
           if (best !== null) toast(`🛷 Sled run: ${best.toFixed(1)} s`, { description: "Press E at the red sled to go again." });
         }
+      } else if (zoo.riding()) {
+        // On the safari jeep's back bench. The jeep owns your position and
+        // the view turns with it; Space hops you off.
+        const s = zoo.seat();
+        if (!zooRiding) {
+          zooRiding = true;
+          zooYaw = s.yaw;
+          camYaw = s.yaw + Math.PI;
+        }
+        pos.set(s.x, s.y, s.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = pos.y;
+        camYaw += Math.atan2(Math.sin(s.yaw - zooYaw), Math.cos(s.yaw - zooYaw));
+        zooYaw = s.yaw;
+        modelYaw = s.yaw;
+        if (danceId !== "rest-bench") setDance("rest-bench", true);
+        if (jetInput && !zooSpaceHeld) zooHopRef.current?.();
       } else if (mountFlight && activeMountRef.current) {
         const control={
           throttle:(keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)-(keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0)-tm.y,
@@ -9660,6 +9738,19 @@ export default function City() {
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
+        zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        {
+          // The safari ride ended on its own, back at the lodge: step off.
+          const d = zoo.takeDrop();
+          if (d) {
+            player.position.copy(d);
+            vel.set(0, 0, 0);
+          }
+          if (zooRiding && !zoo.riding()) {
+            zooRiding = false;
+            if (danceId === "rest-bench") setDance(null, true);
+          }
+        }
         {
           // The ashram says which pose to hold; the dance rig holds it. If
           // anything else changes the dance (walking off, T, a car), the
@@ -11700,6 +11791,12 @@ export default function City() {
       placidaCanActRef.current = false;
       placidaSpawnRef.current = null;
       placida.dispose();
+      zoo.dispose();
+      zooRef.current = null;
+      zooSpawnRef.current = null;
+      zooActRef.current = null;
+      zooSnapRef.current = null;
+      zooHopRef.current = null;
       benchSitRef.current = null;
       benchCanSitRef.current = false;
       ashram.dispose();
@@ -11942,6 +12039,7 @@ export default function City() {
       else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
       else if (spawn === "placida") placidaSpawnRef.current?.();
+      else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -14734,6 +14832,13 @@ export default function City() {
               )}
             </div>
           )}
+          <ZooHud
+            zoo={zooRef}
+            isTouch={isTouch}
+            onAct={() => zooActRef.current?.()}
+            onSnap={() => zooSnapRef.current?.()}
+            onHopOff={() => zooHopRef.current?.()}
+          />
           {placidaUi && (
             <div className="flex flex-col items-center gap-2" data-placida>
               {placidaUi.announcement && (

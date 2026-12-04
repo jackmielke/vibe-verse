@@ -38,6 +38,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-vibe-safari",
+    date: "2026-12-04",
+    emoji: "🦒",
+    title: "The Vibe Safari is open",
+    body: "Walk the boardwalk off Vibe City's north-east shore to a savanna island full of giraffes, elephants, lions, zebras, rhinos, hippos, flamingos and ostriches. Hop in the jeep for Ranger Kiki's tour, snap every species for your Safari Log, feed the giraffes from the tower, and hunt for the rare Golden Giraffe, who turns up about every half hour and pays 100 vibes for a photo.",
+    tag: "new",
+    route: "/city?spawn=zoo",
+    world: "Vibe City",
+  },
+  {
     id: "science-center-einstein-feynman",
     date: "2026-12-04",
     emoji: "🔭",
