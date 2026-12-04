@@ -39,7 +39,8 @@ import { useVibecoin } from "@/hooks/use-vibecoin";
 import { useWardrobe } from "@/hooks/use-wardrobe";
 import { supabase } from "@/integrations/supabase/client";
 import { CHARACTERS, findCharacter, type CharSpec } from "@/lib/characters";
-import { accessTier } from "@/lib/characterAccess";
+import { accessTier, lockFor } from "@/lib/characterAccess";
+import type { UnlockTarget } from "@/components/city/CharacterUnlockDialog";
 import { characterArt } from "@/lib/characterArt";
 import { characterFace } from "@/lib/characterFaces";
 import { SHOP_CHARACTERS, TIER_STYLE, byShelfOrder, shopCharacter } from "@/lib/characterShop";
@@ -120,6 +121,7 @@ function Portrait({ c, size = "card" }: { c: CharSpec; size?: "card" | "chip" })
 }
 
 const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
 
 export default function VibeProfile() {
   const id = useVibeIdentity();
@@ -193,6 +195,7 @@ export default function VibeProfile() {
   const openRoster = useMemo(() => freeRoster.filter((c) => accessTier(c.id) === "open"), [freeRoster]);
   const memberRoster = useMemo(() => freeRoster.filter((c) => accessTier(c.id) === "members"), [freeRoster]);
   const [authOpen, setAuthOpen] = useState(false);
+  const [unlocking, setUnlocking] = useState<UnlockTarget | null>(null);
   const originals = useMemo(() => [...SHOP_CHARACTERS].sort(byShelfOrder).reverse(), []);
 
   const ownedItems = useMemo(() => {
@@ -214,12 +217,9 @@ export default function VibeProfile() {
   );
 
   const wear = (c: CharSpec) => {
-    if (!ownsCharacter(c.id)) {
-      navigate(`/arcade/characters?c=${c.id}`);
-      return;
-    }
-    if (id.isGuest && !id.loading && accessTier(c.id) === "members") {
-      setAuthOpen(true);
+    const lock = lockFor(c.id, !id.isGuest || id.loading, owned);
+    if (lock) {
+      setUnlocking({ id: c.id, name: c.label, description: c.blurb, lock });
       return;
     }
     setCharId(c.id);
@@ -749,6 +749,22 @@ export default function VibeProfile() {
           {authOpen && (
             <Suspense fallback={null}>
               <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
+            </Suspense>
+          )}
+          {unlocking && (
+            <Suspense fallback={null}>
+              <CharacterUnlockDialog
+                target={unlocking}
+                onClose={() => setUnlocking(null)}
+                onSignIn={() => {
+                  setUnlocking(null);
+                  setAuthOpen(true);
+                }}
+                onUnlocked={(cid) => {
+                  setUnlocking(null);
+                  setCharId(cid);
+                }}
+              />
             </Suspense>
           )}
         </div>

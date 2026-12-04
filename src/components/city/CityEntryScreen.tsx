@@ -11,9 +11,9 @@
  * "Jet in".
  */
 import { lazy, Suspense, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import LockTag from "@/components/city/CharacterLockTag";
-import { shopLink, useCharacterAccess } from "@/lib/characterAccess";
+import { useCharacterAccess } from "@/lib/characterAccess";
+import type { UnlockTarget } from "@/components/city/CharacterUnlockDialog";
 import { CharacterPreview } from "@/island/CharacterPreview";
 import type { CharacterOption } from "@/island/characters";
 import { generateCharacterName } from "@/lib/character-naming";
@@ -21,6 +21,7 @@ import { characterArt } from "@/lib/characterArt";
 import { ArrowRight, Check, Copy, Dices, Lock, Shuffle } from "lucide-react";
 
 const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
 // The Vibe Verse cover art, robot and dog, without its wordmark (Jack, Dec 4 2026).
 import { coverArt } from "./coverArt";
 
@@ -116,9 +117,13 @@ export default function CityEntryScreen({
   ctaLabel,
   agentInviteUrl,
 }: Props) {
-  const navigate = useNavigate();
   const { lockOf, canPlay } = useCharacterAccess();
   const [authOpen, setAuthOpen] = useState(false);
+  const [unlocking, setUnlocking] = useState<UnlockTarget | null>(null);
+  const askUnlock = (c: CharacterOption) => {
+    const l = lockOf(c.id);
+    if (l) setUnlocking({ id: c.id, name: c.name, description: c.description, lock: l });
+  };
   const options = useMemo(() => characters.map((c, i) => toOption(c, i)), [characters]);
   const playable = useMemo(() => options.filter((o) => canPlay(o.id)), [options, canPlay]);
   const [picked, setPicked] = useState<string>(() =>
@@ -306,8 +311,7 @@ export default function CityEntryScreen({
 
               <button
                 onClick={() => {
-                  if (currentLock?.kind === "signin") return setAuthOpen(true);
-                  if (currentLock) return navigate(shopLink(currentOption.id));
+                  if (currentLock) return askUnlock(currentOption);
                   const cleanName = name.trim() || generateCharacterName(currentOption?.name);
                   onEnter({ character: currentOption?.id ?? picked, name: cleanName });
                 }}
@@ -370,7 +374,10 @@ export default function CityEntryScreen({
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => pickCharacter(c)}
+                  onClick={() => {
+                    pickCharacter(c);
+                    askUnlock(c);
+                  }}
                   className={`group rounded-2xl border p-3 text-left backdrop-blur-md transition duration-200 ${
                     isPicked
                       ? "scale-[1.015] border-white/90 bg-white/34 shadow-2xl"
@@ -467,6 +474,24 @@ export default function CityEntryScreen({
       {authOpen && (
         <Suspense fallback={null}>
           <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
+        </Suspense>
+      )}
+      {unlocking && (
+        <Suspense fallback={null}>
+          <CharacterUnlockDialog
+            target={unlocking}
+            onClose={() => setUnlocking(null)}
+            onSignIn={() => {
+              setUnlocking(null);
+              setAuthOpen(true);
+            }}
+            onUnlocked={(id) => {
+              setUnlocking(null);
+              setPicked(id);
+              const o = options.find((x) => x.id === id);
+              if (o) setName(generateCharacterName(o.name));
+            }}
+          />
         </Suspense>
       )}
     </div>
