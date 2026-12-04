@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-doors-ask-first",
+    date: "2026-12-04",
+    emoji: "🚇",
+    title: "No more surprise trips underground",
+    body: "The glowing disc by the plaza now asks before it takes you down to THE BASEMENT, and the Vibe Metro stairs only start from inside the glass kiosk. You can land on the kiosk's roof too.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-jetpack-steady",
     date: "2026-12-04",
     emoji: "🚀",

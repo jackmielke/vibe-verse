@@ -853,6 +853,7 @@ export default function City() {
   const [respawnFx, setRespawnFx] = useState(0);
   /** When the last cut between the street and the platforms happened, for the fade. */
   const [metroFade, setMetroFade] = useState(0);
+  const metroFadeLabel = useRef("");
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
     if (typeof window === "undefined") return false;
     const saved = localStorage.getItem("city.fallDamage");
@@ -1293,6 +1294,10 @@ export default function City() {
   const [metroUi, setMetroUi] = useState<MetroUi | null>(null);
   const metroActRef = useRef<(() => void) | null>(null);
   const metroCanActRef = useRef(false);
+  /** THE BASEMENT's stairwell disc on the plaza: a prompt, never a trapdoor. */
+  const clubActRef = useRef<(() => void) | null>(null);
+  const clubCanActRef = useRef(false);
+  const [clubPrompt, setClubPrompt] = useState(false);
   // Placida (src/city/village): the island village off the north shore.
   const [placidaUi, setPlacidaUi] = useState<PlacidaUi | null>(null);
   const placidaActRef = useRef<(() => void) | null>(null);
@@ -5465,6 +5470,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && clubCanActRef.current) {
+        clubActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && metroCanActRef.current) {
         metroActRef.current?.();
         return;
@@ -8200,6 +8209,8 @@ export default function City() {
     };
     metroActRef.current = () => {
       ensureAudioRef.current?.();
+      const kind = metro.ui().action?.kind;
+      metroFadeLabel.current = kind?.startsWith("down") ? (kind === "down-hatch" ? "🕳️ Down the hatch" : "🚇 Down to the Vibe Metro") : kind?.startsWith("up") ? "☀️ Back up to the street" : "";
       const r = metro.act(player.position);
       if (r) metroGo(r.pos, r.yaw);
     };
@@ -11739,16 +11750,31 @@ export default function City() {
       onGroundForDebug = onGround;
       const clubDancers = club.update(dt, pos, dancingNow);
       if (clubDoorCooldown > 0) clubDoorCooldown -= dt;
-      else if (pos.distanceTo(STAIR) < 1.9 && onGround) {
+      /* The way down is a prompt now (E or the button), not a trapdoor:
+         Jack walked onto the disc beside the spawn and found himself in a
+         nightclub with no warning (Dec 4). The way out stays a walk-on pad,
+         since inside the room nobody steps on it by accident. */
+      const atClubStair = clubDoorCooldown <= 0 && pos.distanceTo(STAIR) < 1.9 && onGround && drivingKartRef.current < 0 && !activeMountRef.current;
+      if (atClubStair !== clubCanActRef.current) {
+        clubCanActRef.current = atClubStair;
+        setClubPrompt(atClubStair);
+      }
+      clubActRef.current = () => {
+        if (!clubCanActRef.current) return;
         clubDoorCooldown = 2.5;
-        pos.copy(club.spawn);
+        player.position.copy(club.spawn);
         vel.set(0, 0, 0);
         /* Face into the room. You come in through the back wall, so whatever
            way you happened to be looking in the plaza, the first thing on
            screen is a blank wall and twenty people behind you. */
         camYaw = 0;
         soundsRef.current?.chime?.(4);
-      } else if (pos.distanceTo(club.exit) < 1.9 && onGround) {
+        clubCanActRef.current = false;
+        setClubPrompt(false);
+        metroFadeLabel.current = "🪩 Down to THE BASEMENT";
+        setMetroFade(Date.now());
+      };
+      if (clubDoorCooldown <= 0 && pos.distanceTo(club.exit) < 1.9 && onGround) {
         clubDoorCooldown = 2.5;
         pos.set(STAIR.x, 0.2, STAIR.z + 3);
         vel.set(0, 0, 0);
@@ -14571,9 +14597,12 @@ export default function City() {
         <div
           key={metroFade}
           className="pointer-events-none fixed inset-0 z-40 bg-black"
-          style={{ animation: "metro-fade 0.9s ease-out forwards" }}
+          style={{ animation: `metro-fade ${metroFadeLabel.current ? 1.6 : 0.9}s ease-out forwards` }}
         >
-          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 35% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 45% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+          {metroFadeLabel.current && (
+            <div className="absolute inset-0 flex items-center justify-center text-white/90 text-lg tracking-[0.2em] uppercase">{metroFadeLabel.current}</div>
+          )}
         </div>
       )}
 
@@ -15643,6 +15672,19 @@ export default function City() {
             onJoin={() => busJoinRef.current?.()}
             onDismissInvite={dismissBusInvite}
           />
+          {clubPrompt && (
+            <button
+              data-club-door
+              onClick={(e) => {
+                clubActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md hover:bg-white/10 shadow-[0_0_24px_rgba(157,123,255,0.35)]"
+              style={{ background: "rgba(30,18,70,0.55)" }}
+            >
+              🪩 Go down to THE BASEMENT (club){isTouch ? "" : " (E)"}
+            </button>
+          )}
           {metroUi && (
             <div className="flex flex-col items-center gap-2" data-metro>
               {metroUi.riding ? (

@@ -143,7 +143,9 @@ console.log(
 await page.waitForFunction(() => (window.__cityDebug?.clubDoor?.().cool ?? 1) <= 0, null, {
   timeout: 300000,
 });
-await page.evaluate(() => window.__cityWarp(22.5, 0.3, 4));
+// The stairwell disc asks first now (Dec 4), so stand on it and press the prompt.
+await page.evaluate(() => window.__cityWarp(11, 0.3, 1.2));
+await page.waitForSelector("[data-club-door]", { timeout: 120000 }).then((b) => b.click()).catch(() => {});
 await page.waitForFunction(() => (window.__cityDebug?.player?.()[1] ?? 0) < -50, null, {
   timeout: 120000,
 }).catch(() => {});
