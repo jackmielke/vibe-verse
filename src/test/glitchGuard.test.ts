@@ -73,3 +73,20 @@ describe("tiers", () => {
     expect(GUARD_MODES.map((m) => m.mode)).toEqual(["auto", ...TIERS.map((t) => t.key)]);
   });
 });
+
+import { altitudeRelief } from "@/city/glitchGuard";
+
+describe("altitudeRelief", () => {
+  it("changes nothing on the ground or a low rooftop", () => {
+    expect(altitudeRelief(2, 0)).toEqual({ cull: 1, shadowCull: 1, shadowEvery: 1 });
+    expect(altitudeRelief(30, 0)).toEqual({ cull: 1, shadowCull: 1, shadowEvery: 1 });
+  });
+  it("raises the size bar with the camera, capped at 2.5x", () => {
+    expect(altitudeRelief(90, 0).cull).toBeCloseTo(2);
+    expect(altitudeRelief(400, 0).cull).toBe(2.5);
+  });
+  it("only slows the shadow when the player is well off the ground", () => {
+    expect(altitudeRelief(95, 0).shadowEvery).toBe(1); // standing on a tall tower
+    expect(altitudeRelief(95, 60).shadowEvery).toBe(3);
+  });
+});

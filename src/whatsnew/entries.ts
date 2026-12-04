@@ -51,6 +51,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-04-city-sky-smooth",
+    date: "2026-12-04",
+    emoji: "🦅",
+    title: "Smoother views from up high",
+    body:
+      "Flying high over Vibe City used to make slower laptops stall, because the whole city was being drawn at once. From up there the city now skips specks too small to see and redraws its shadows less often, about a third less work a frame, with no difference you can spot.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-jetpack-steady",
     date: "2026-12-04",
     emoji: "🚀",
