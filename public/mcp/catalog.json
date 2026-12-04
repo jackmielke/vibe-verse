@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T06:51:36.829Z",
+ "generated": "2026-12-04T07:16:47.503Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🔓",
+   "title": "Characters now unlock as you go",
+   "body": "Anybody can play as 36 characters right away. Sign in and the rest of the free roster opens up, and the rare Arcade Originals unlock with Vibey Coins in the shop. Locked faces show a padlock in Pick your vibe and on My Vibe, so you can see who is waiting for you.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🍿",
    "title": "Vibe Life: the Season One movie and two trailers",
    "body": "All seven Vibe Life episodes now play as one nineteen minute movie with the new voices. There's a Season One trailer, and the Season Two trailer now has real Snow War footage from the parade street. Watch them in the Film Library or on the big screen in the Vibe Cinema.",
@@ -4403,7 +4411,7 @@
    "date": "2026-12-04",
    "emoji": "🚌",
    "title": "The Party Bus",
-   "body": "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
+   "body": "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, or just land on the roof with your jetpack and ride along, then jump or fly off whenever you like. Walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
    "route": "/city?spawn=bus",
    "world": "Vibe City"
   },
@@ -4853,14 +4861,6 @@
    "title": "A real aurora over Vibe City",
    "body": "The northern lights are now deep, layered curtains that fold and drift across the north sky, with a pink hem, green glow and violet tops. Fly over the city and the near curtains slide past the far ones, and the bay reflects the whole show.",
    "route": "/city?sky=aurora",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎻",
-   "title": "The Vibe Opera House opens on the harbour",
-   "body": "White sails on a pink granite point, out over the water off Vibe City's south shore. Walk the causeway from the end of the avenue, climb the grand steps and go in through the glass: an orchestra is playing Beethoven, Pachelbel and Mozart, and everyone in the hall hears the same bar. Take a seat with E. At night the sails light up in slow colours, and in December they go red and green and the players wear Santa hats.",
-   "route": "/city?spawn=opera",
    "world": "Vibe City"
   }
  ]
