@@ -172,7 +172,7 @@ export const CITY_C = [
   ["weapon-pineapple-throw", "Throwing a pineapple bomb", "city", "Weapons", "pineapple,throw,explosion,funny", city({
     seconds: 4.5, warp: [-14.3, 1, -6],
     before: async (t) => { await t.eval(() => { window.__cityMayhem.loot(null, 6); window.__cityCam(5, 0.15, Math.PI / 2); }); await simulate(t, 1500); },
-    path: `return { player: true, eye: [-11.5, 2.4, 0.5], look: [-19, 1, -8], fov: 52, fog: 1 };`,
+    path: `return { player: true, eye: [-10.5, 3.4, -1.5], look: [-19, 1, -8], fov: 52, fog: 1 };`,
     input: async (t, i) => { if (i === 0 || i === 50) await t.eval(() => { const p = window.__cityPos().p; window.__cityMayhem.throwFrom(p[0], p[1] + 1.4, p[2], -Math.PI / 2 - 0.5, 12); }); },
   })],
 

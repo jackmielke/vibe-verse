@@ -22,7 +22,7 @@ const shot = (route, { hold = [], warmup = 12000, click = true, ready, setup } =
 });
 
 /* The Magician: enter, then cast a spell and let it land. */
-const spell = (words, { before = "make it day", hold = ["w"], at = 0 } = {}) => world({
+const spell = (words, { before = "make it day", hold = [], at = 0 } = {}) => world({
   route: "/magician", warmup: 2000, seconds: 5,
   setup: async (t) => {
     await t.page.getByRole("button", { name: /enter (the valley|hoshimura)/i }).click({ timeout: 90000 });
