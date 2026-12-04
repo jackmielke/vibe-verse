@@ -5218,6 +5218,31 @@ export type Database = {
         }
         Relationships: []
       }
+      vibe_spend: {
+        Row: {
+          day: string
+          kind: string
+          updated_at: string
+          used: number
+          who: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          kind: string
+          updated_at?: string
+          used?: number
+          who: string
+        }
+        Update: {
+          day?: string
+          kind?: string
+          updated_at?: string
+          used?: number
+          who?: string
+        }
+        Relationships: []
+      }
       vibe_times_issues: {
         Row: {
           created_at: string
@@ -6949,6 +6974,10 @@ export type Database = {
           best_score: number
           plays: number
         }[]
+      }
+      vibe_spend_take: {
+        Args: { _amount: number; _cap: number; _kind: string; _who: string }
+        Returns: boolean
       }
       vibey_x_gate_ok: { Args: { k: string }; Returns: boolean }
       viewer_shares_community_with_user: {
