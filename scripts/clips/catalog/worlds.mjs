@@ -109,7 +109,7 @@ export const WORLDS = [
   })],
   ["moon-landing", "On the Moon", "moon", "The Moon", "moon,space,flag,low gravity", city({
     route: "/city?fresh=1&spawn=moon&holiday=off", seconds: 5, before: async (t) => { await t.wait(4000); },
-    path: orbitPlayer(9, 3, 0.4, 0.12, 0.8, 55),
+    path: orbitPlayer(28, 10, 0.4, 0.1, -2, 55),
   })],
   ["moon-jump", "Low-gravity moon jump", "moon", "The Moon", "moon,jump,low gravity,space", city({
     route: "/city?fresh=1&spawn=moon&holiday=off", seconds: 5, before: async (t) => { await t.wait(4000); },
@@ -144,8 +144,8 @@ export const WORLDS = [
   ["island-explorer", "Island Explorer", "island-explorer", "Island Explorer", "island,walk,character", walk("/island-explorer", { warmup: 20000 })],
   ["space-outpost", "Space Outpost asteroid show", "space", "Space Outpost", "space,asteroid,alien,show", walk("/space", { warmup: 20000, keys: [] })],
   ["evolve-creature", "Evolution creature sim", "evolve", "Evolution", "creature,evolve,eat", walk("/evolve", { warmup: 20000 })],
-  ["fractal-museum", "Fractal Museum", "museum", "Fractal Museum", "fractals,museum,art", walk("/museum", { warmup: 20000 })],
-  ["terminal-front-door", "The Terminal: every world floating around you", "terminal", "The Terminal", "hub,worlds,sky,platform", walk("/terminal", { warmup: 20000, keys: [] })],
+  ["fractal-museum", "Fractal Museum", "museum", "Fractal Museum", "fractals,museum,art", walk("/museum", { warmup: 20000, turn: 12 })],
+  ["terminal-front-door", "The Terminal: every world floating around you", "terminal", "The Terminal", "hub,worlds,sky,platform", walk("/terminal", { warmup: 20000, keys: [], turn: 12 })],
   ["orbit-gravity", "Orbit: threading the gates", "orbit", "Orbit", "gravity,gates,arcade", shot("/orbit", { hold: ["Space"] })],
   ["bot-battle", "Bot Battle", "bots", "Bot Battle", "robots,battle,rock paper scissors", shot("/bots", { click: false })],
   ["village-healdsburg", "Healdsburg Village", "village", "Healdsburg Village", "map,village,vibey", walk("/welcome", { warmup: 20000, keys: [] })],
