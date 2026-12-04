@@ -77,7 +77,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-04",
     emoji: "🤖",
     title: "No more black screen on the way into Vibe City",
-    body: "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker.",
+    body: "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker, now sharper and made for tall phone screens, and it follows your clock: sunrise in the morning, blue sky by day, sunset in the evening and the aurora at night.",
     tag: "fix",
   },
   {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import cover from "@/assets/redesign/cover-clean.webp";
+import { coverArt } from "./coverArt";
 
 /**
  * What a phone shows while Vibe City downloads and builds, instead of a black
@@ -59,6 +59,7 @@ export default function BigWorldLoading({ done = false, fixed = false }: { done?
   // Seconds since the first loading screen appeared, as a negative delay, so
   // the city page's copy picks up where the route fallback's left off.
   const [since] = useState(() => Math.max(0, (performance.now() - startedAt()) / 1000));
+  const [cover] = useState(coverArt);
   const [gone, setGone] = useState(false);
   useEffect(() => {
     if (!done) return;
@@ -71,15 +72,15 @@ export default function BigWorldLoading({ done = false, fixed = false }: { done?
   return (
     <div
       data-big-world-loading
-      className={`${fixed ? "fixed" : "absolute"} inset-0 z-30 overflow-hidden bg-[#3d8fe0] text-white transition-opacity duration-700`}
-      style={{ opacity: done ? 0 : 1, pointerEvents: done ? "none" : "auto" }}
+      className={`${fixed ? "fixed" : "absolute"} inset-0 z-30 overflow-hidden text-white transition-opacity duration-700`}
+      style={{ backgroundColor: cover.color, opacity: done ? 0 : 1, pointerEvents: done ? "none" : "auto" }}
     >
       <style>{CSS}</style>
       <div
         className="absolute inset-0 bg-cover"
         style={{
-          backgroundImage: `url(${cover})`,
-          backgroundPosition: "40% 60%",
+          backgroundImage: `url(${cover.url})`,
+          backgroundPosition: cover.position,
           transformOrigin: "42% 75%",
           animation: "bwl-drift 40s ease-out both",
           animationDelay: `-${since}s`,
@@ -88,7 +89,7 @@ export default function BigWorldLoading({ done = false, fixed = false }: { done?
       <div className="absolute inset-0 bg-gradient-to-b from-sky-900/10 via-transparent to-slate-950/80" />
 
       <div
-        className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md px-6"
+        className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md px-6 landscape:md:mr-[5vw]"
         style={{ paddingBottom: "max(40px, calc(env(safe-area-inset-bottom) + 28px))" }}
       >
         <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.42em] text-white/85 drop-shadow">
