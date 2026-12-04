@@ -70,3 +70,6 @@ verify_jwt = false
 # carry a session JWT, and the function verifies that one with auth.getUser.
 [functions.vibe-mcp]
 verify_jwt = false
+
+[functions.vibey-x]
+verify_jwt = false

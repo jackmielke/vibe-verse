@@ -26,11 +26,15 @@ await page.evaluate(() => window.__cityDay?.(true));
 const snap = async (name) => { const url = await page.evaluate(() => window.__cityDebug.snapshot()); writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(",")[1], "base64")); console.log("→", name); };
 const shot = (s) => page.evaluate((s) => window.__cityLandmarks.shot(s), s);
 const A = [300, -160];
-const at = (x, y, z) => [A[0] + x, y, A[1] + z];
+// y is above the island's turf (GY = 3.4), not above the sea.
+const at = (x, y, z) => [A[0] + x, y + 1.8, A[1] + z];
+const sea = (x, y, z) => [A[0] + x, y, A[1] + z];
 const ui = async (label) => console.log(label, JSON.stringify(await page.evaluate(() => window.__cityZoo.ui())));
 
 if (want("views")) {
   const views = [
+    ["shore", { eye: sea(-62, 2.2, -72), look: sea(-30, 2.5, -40), fov: 55 }],
+    ["shore2", { eye: sea(80, 3.5, 30), look: sea(40, 3, 10), fov: 55 }],
     ["aerial", { eye: at(-110, 70, 70), look: at(0, 0, -5), fov: 50 }],
     ["gate", { eye: at(-92, 4.5, 20), look: at(-60, 5, 20), fov: 55 }],
     ["giraffes", { eye: at(-46, 5, -16), look: at(-28, 3.5, -34), fov: 55 }],

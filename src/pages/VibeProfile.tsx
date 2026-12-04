@@ -23,7 +23,7 @@
  * One WebGL context, like the shop: the stage is the only canvas, and every
  * grid on this page is still images.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Loader2, Lock, LogOut, Pencil } from "lucide-react";
@@ -39,6 +39,7 @@ import { useVibecoin } from "@/hooks/use-vibecoin";
 import { useWardrobe } from "@/hooks/use-wardrobe";
 import { supabase } from "@/integrations/supabase/client";
 import { CHARACTERS, findCharacter, type CharSpec } from "@/lib/characters";
+import { accessTier } from "@/lib/characterAccess";
 import { characterArt } from "@/lib/characterArt";
 import { characterFace } from "@/lib/characterFaces";
 import { SHOP_CHARACTERS, TIER_STYLE, byShelfOrder, shopCharacter } from "@/lib/characterShop";
@@ -118,6 +119,8 @@ function Portrait({ c, size = "card" }: { c: CharSpec; size?: "card" | "chip" })
   );
 }
 
+const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+
 export default function VibeProfile() {
   const id = useVibeIdentity();
   const navigate = useNavigate();
@@ -185,6 +188,11 @@ export default function VibeProfile() {
     [owned],
   );
   const freeRoster = useMemo(() => CHARACTERS.filter((c) => !shopCharacter(c.id)), []);
+  // Same tiers as the /city picker (src/lib/characterAccess.ts): a quarter of
+  // the roster is open to guests, signing in unlocks the rest of the free roster.
+  const openRoster = useMemo(() => freeRoster.filter((c) => accessTier(c.id) === "open"), [freeRoster]);
+  const memberRoster = useMemo(() => freeRoster.filter((c) => accessTier(c.id) === "members"), [freeRoster]);
+  const [authOpen, setAuthOpen] = useState(false);
   const originals = useMemo(() => [...SHOP_CHARACTERS].sort(byShelfOrder).reverse(), []);
 
   const ownedItems = useMemo(() => {
@@ -208,6 +216,10 @@ export default function VibeProfile() {
   const wear = (c: CharSpec) => {
     if (!ownsCharacter(c.id)) {
       navigate(`/arcade/characters?c=${c.id}`);
+      return;
+    }
+    if (id.isGuest && !id.loading && accessTier(c.id) === "members") {
+      setAuthOpen(true);
       return;
     }
     setCharId(c.id);
@@ -518,10 +530,37 @@ export default function VibeProfile() {
                   </div>
                 </section>
                 <section>
-                  <SectionHead title={`Free roster · ${freeRoster.length}`} right={<span>tap to wear</span>} />
+                  <SectionHead title={`Free for everyone · ${openRoster.length}`} right={<span>tap to wear</span>} />
                   <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6">
-                    {freeRoster.map((c) => (
+                    {openRoster.map((c) => (
                       <CharCard key={c.id} c={c} worn={charId === c.id} owned small onClick={() => wear(c)} />
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <SectionHead
+                    title={`Members · ${memberRoster.length}`}
+                    right={
+                      id.isGuest && !id.loading ? (
+                        <button type="button" onClick={() => setAuthOpen(true)} className="hover:text-foreground">
+                          Sign in to unlock →
+                        </button>
+                      ) : (
+                        <span>tap to wear</span>
+                      )
+                    }
+                  />
+                  <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                    {memberRoster.map((c) => (
+                      <CharCard
+                        key={c.id}
+                        c={c}
+                        worn={charId === c.id}
+                        owned={!id.isGuest || id.loading}
+                        signIn={id.isGuest && !id.loading}
+                        small
+                        onClick={() => wear(c)}
+                      />
                     ))}
                   </div>
                 </section>
@@ -707,6 +746,11 @@ export default function VibeProfile() {
               </p>
             )}
           </section>
+          {authOpen && (
+            <Suspense fallback={null}>
+              <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
+            </Suspense>
+          )}
         </div>
       </div>
     </div>
@@ -731,6 +775,7 @@ function CharCard({
   price,
   tierColor,
   small = false,
+  signIn = false,
   onClick,
 }: {
   c: CharSpec;
@@ -739,13 +784,15 @@ function CharCard({
   price?: number;
   tierColor?: string;
   small?: boolean;
+  /** Locked until you sign in, rather than for sale. */
+  signIn?: boolean;
   onClick: () => void;
 }) {
   const color = tierColor ?? c.accent ?? MINT;
   return (
     <button
       onClick={onClick}
-      title={owned ? `Wear ${c.label}` : `${c.label} · ${price} Vibey Coins in the shop`}
+      title={owned ? `Wear ${c.label}` : signIn ? `${c.label} · sign in to unlock` : `${c.label} · ${price} Vibey Coins in the shop`}
       className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-black/45 text-left transition-transform hover:-translate-y-0.5 ${
         worn ? "ring-2" : ""
       }`}
@@ -781,6 +828,9 @@ function CharCard({
             <Lock className="h-2.5 w-2.5 opacity-70" />
             {price}
           </span>
+        )}
+        {!owned && signIn && (
+          <Lock className="h-2.5 w-2.5 shrink-0 text-foreground/70" aria-label="Sign in to unlock" />
         )}
       </div>
     </button>

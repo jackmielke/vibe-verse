@@ -51,6 +51,7 @@ const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
 const Connect = lazy(() => import("./pages/Connect.tsx"));
 const Creators = lazy(() => import("./pages/Creators.tsx"));
+const Films = lazy(() => import("./pages/Films.tsx"));
 const VibeChats = lazy(() => import("./pages/VibeChats.tsx"));
 const Magician = lazy(() => import("./pages/Magician.tsx"));
 const Oni = lazy(() => import("./pages/Oni.tsx"));
@@ -368,6 +369,9 @@ const App = () => (
           <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route path="/connect" element={<Connect />} />
+          <Route path="/films" element={<Films />} />
+          <Route path="/movies" element={<Navigate to="/films" replace />} />
+          <Route path="/film-library" element={<Navigate to="/films" replace />} />
           <Route path="/creators" element={<Creators />} />
           <Route path="/creators/:id" element={<Creators />} />
           <Route path="/builders" element={<Navigate to="/creators" replace />} />

@@ -2540,6 +2540,12 @@ export default function City() {
     scene.add(placida.group);
     district.boxes.push(...placida.boxes);
     placida.setMuted(mutedRef.current);
+    placida.onReward = (coins) => {
+      vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + coins;
+      setVibeBalanceTick((n) => n + 1);
+      persistVibeBalanceRef.current?.();
+      soundsRef.current?.fanfare?.();
+    };
     // The Vibe Safari, a savanna island off the north-east shore at the east
     // end of the street at z = -140: a jeep loop, eight species and a Golden Giraffe.
     const zoo = buildZoo({
@@ -5974,6 +5980,12 @@ export default function City() {
         hollowOpen: () => metro.hollowOpen(),
         boxes: () => metro.boxes.length,
       };
+      (window as unknown as Record<string, unknown>).__cityClouds = {
+        pad: () => cloudKingdom.launchPad.toArray(),
+        crown: () => cloudKingdom.crown.toArray(),
+        rings: () => cloudKingdom.ringSpots().map((v) => v.toArray()),
+        hud: () => cloudKingdom.hudLine(),
+      };
       (window as unknown as Record<string, unknown>).__cityPlacida = {
         ui: () => placida.ui(),
         act: () => placidaActRef.current?.(),
@@ -5984,6 +5996,8 @@ export default function City() {
         seekBoat: (i: number) => placida.ferry.seek(i),
         boatAt: () => placida.ferry.group.children[0].position.toArray(),
         me: () => player.position.toArray(),
+        hunt: (set?: number) => placida.huntStep(set),
+        piece: () => placida.huntPiece(),
       };
       (window as unknown as Record<string, unknown>).__cityAbyss = {
         ui: () => abyss.ui(player.position),
@@ -6000,6 +6014,7 @@ export default function City() {
         ui: () => airport.ui(player.position),
         board: (dest = 0, cargo = false) => airport.devBoard(dest, cargo),
         seek: (t: number) => airport.devSeek(t),
+        shuttle: (t: number | null) => airport.devShuttle(t),
         skip: () => airport.skip(),
         clear: () => airport.devClear(),
         act: () => airportActRef.current?.(),
@@ -7738,7 +7753,7 @@ export default function City() {
       // Sky-island mini games: start prompt + live status line.
       const ng = skyGames.nearGame(player.position);
       setNearGamePrompt((prev) => (prev?.key === ng?.key ? prev : ng));
-      setGameHud(skyGames.hudLine());
+      setGameHud(skyGames.hudLine() ?? cloudKingdom.hudLine());
       setNearVibey(player.position.distanceTo(vibey.position) < 8);
       setNearJerry(player.position.distanceTo(island.jerry) < 8);
       // Nearest Palace housemate in talk range.
@@ -7975,11 +7990,18 @@ export default function City() {
       camYaw = -Math.PI / 2;
     };
     // /city?spawn=cinema drops visitors halfway up the Vibe Cinema's seats, facing the screen.
+    // `&film=<key>` (the film library's "Watch in the Cinema") also puts that
+    // film on the screen, from the top.
+    const pickFromUrl = () => {
+      const film = new URLSearchParams(window.location.search).get("film");
+      if (film) cinema.pick(film);
+    };
     cinemaSpawnRef.current = () => {
       player.position.copy(cinema.spawn);
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+      pickFromUrl();
     };
     // /city?spawn=cinema2: the same, upstairs on Screen 2.
     cinemaUpstairsRef.current = () => {
@@ -7987,6 +8009,7 @@ export default function City() {
       vel.set(0, 0, 0);
       onGround = false;
       camYaw = -Math.PI / 2;
+      pickFromUrl();
     };
     // /city?spawn=radio: on the deck at VIBE FM, facing the studio door.
     radioSpawnRef.current = () => {
@@ -8121,6 +8144,7 @@ export default function City() {
       if (!partyBus.riding()) busBoardAt(true);
     };
     let lastBusCall = 0;
+    let busLandToastAt = -1e9;
     busCallRef.current = () => {
       if (Date.now() - lastBusCall < 8000) {
         toast("📣 Already calling", { description: "Give them a few seconds to hop on." });
@@ -10448,7 +10472,13 @@ export default function City() {
           }
           for (const ev of partyBus.events()) {
             if (ev.type === "arrive" && ev.riding) toast(`🎉 ${ev.stop}`, { description: "Party Bus stop. Hop off (E) or keep dancing." });
-            else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
+            else if (ev.type === "board" && ev.landed) {
+              // Touchdown on the roof. Say so once in a while, not every hop.
+              if (performance.now() - busLandToastAt > 20000) {
+                busLandToastAt = performance.now();
+                toast("🎉 Landed on the Party Bus!", { description: "Ride along, dance (T), or jump or fly off any time." });
+              }
+            } else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
             else if (ev.type === "leave" && danceId === "disco") setDance(null, true);
           }
         }
@@ -10465,6 +10495,7 @@ export default function City() {
             if (ev.type === "scan") {
               toast(ev.result.extra ? "🚨 Beep beep beep" : "🛂 Beep", { description: ev.result.line });
             } else if (ev.type === "refused") toast("🛂 Gate 1", { description: ev.reason });
+            else if (ev.type === "lift") toast(ev.up ? "🛗 Sky Lift: going up" : "🛗 Sky Lift: going down", { description: ev.up ? "Vibe Airport floats 40 metres over the sea. Hold on." : "Back down to the causeway." });
             else if (ev.type === "ticket") {
               soundsRef.current?.chime(2);
               toast.success(`🎫 ${ev.dest.flight} to ${ev.dest.name}`, { description: (ev.cargo ? "Cargo class, free. " : "") + "Security is through the queue, then Gate 1." });
@@ -10954,6 +10985,7 @@ export default function City() {
               setPlacidaUi((prev) =>
                 prev === show || (prev && show && prev.near === show.near && prev.toast === show.toast && prev.announcement === show.announcement &&
                   prev.action?.kind === show.action?.kind && prev.onIsland === show.onIsland &&
+                  (prev.hunt ? `${prev.hunt.found}|${prev.hunt.clue}` : "") === (show.hunt ? `${show.hunt.found}|${show.hunt.clue}` : "") &&
                   (prev.boat ? `${prev.boat.at}|${Math.ceil(prev.boat.eta)}|${prev.boat.aboard}|${prev.boat.heading}` : "") ===
                     (show.boat ? `${show.boat.at}|${Math.ceil(show.boat.eta)}|${show.boat.aboard}|${show.boat.heading}` : ""))
                   ? prev
@@ -11112,14 +11144,33 @@ export default function City() {
           superBounceUntil = now + 4200; // covers the whole 3.4s ascent
           peakY = pp.y;
           cloudKingdom.squashPad();
+          cloudKingdom.startRun(now);
           soundsRef.current?.chime(8);
-          toast("☁️ To the Cloud Kingdom!", {
-            description: "Bounce cloud to cloud — collect all nine golden rings.",
+          toast("☁️ Cloud Climb! The clock is running.", {
+            description: "Bounce cloud to cloud, grab the golden rings, and touch the crown on top.",
           });
         }
-        const remaining = cloudKingdom.tryCollect(pp);
+        const run = cloudKingdom.tickRun(now, pp);
+        if (run) {
+          if (run.finished) {
+            const coins = 10 + run.rings * 2 + (run.rings === 9 ? 10 : 0) + (run.best ? 10 : 0);
+            vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + coins;
+            setVibeBalanceTick((n) => n + 1);
+            persistVibeBalanceRef.current?.();
+            soundsRef.current?.fanfare?.();
+            const secs = run.time.toFixed(1);
+            toast.success(`👑 Crowned in ${secs} s! +${coins} ✦`, {
+              description: `${run.rings} of 9 rings.${run.best ? " A new best on this device." : run.bestTime ? ` Your best is ${run.bestTime.toFixed(1)} s.` : ""}`,
+            });
+          } else {
+            toast(`☁️ You fell from the clouds with ${run.rings} of 9 rings.`, {
+              description: "The trampoline by the lawn sends you back up for another go.",
+            });
+          }
+        }
+        const remaining = run ? null : cloudKingdom.tryCollect(pp);
         if (remaining !== null) {
-          if (remaining === 0) {
+          if (remaining === 0 && !cloudKingdom.hudLine()) {
             vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + 30;
             setVibeBalanceTick((n) => n + 1);
             persistVibeBalanceRef.current?.();
@@ -12957,6 +13008,7 @@ export default function City() {
               <p className="pt-3 text-xs text-white/60">
                 {CINEMA_HALLS[cinemaUi.floor].line}. Your pick plays on this screen from the beginning. When it ends, the regular programme picks back up.
                 {" "}{cinemaUi.floor === 1 ? "Everything else is upstairs on Screen 2." : "The Six-Flag War is downstairs on Screen 1."}
+                {" "}<a href="/films" className="text-amber-200 underline underline-offset-2 hover:text-amber-100">Every film is also in the Film Library</a>, to watch on any screen.
               </p>
               {CINEMA_SHELVES.map((shelf) => {
                 const films = CINEMA_LIBRARIES[cinemaUi.floor].filter((f) => f.shelf === shelf.key);
@@ -15504,6 +15556,12 @@ export default function City() {
               )}
               {placidaUi.toast && (
                 <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-white/30 max-w-[22rem] text-center">{placidaUi.toast}</div>
+              )}
+              {placidaUi.hunt && !placidaUi.toast && (
+                <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-amber-200/60 max-w-[22rem] text-center" style={{ background: "rgba(60,44,20,0.55)" }}>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-amber-100/90">🕰️ The Missing Hands · {placidaUi.hunt.found} of {placidaUi.hunt.of}</div>
+                  <div>{placidaUi.hunt.clue}</div>
+                </div>
               )}
               {placidaUi.action && (
                 <button

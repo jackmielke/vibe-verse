@@ -58,8 +58,8 @@ export interface PartyBusUi {
 export type PartyBusEvent =
   | { type: "arrive"; stop: string; riding: boolean }
   | { type: "depart"; riding: boolean }
-  | { type: "board" }
-  | { type: "leave" };
+  | { type: "board"; landed?: boolean }
+  | { type: "leave"; flew?: boolean };
 
 export interface PartyBus {
   group: THREE.Group;
@@ -98,6 +98,12 @@ export interface PartyBus {
 }
 
 const BOARD_RADIUS = 7.5;
+/** How far past the dance floor's edge a landing still counts (out to the rails). */
+const LAND_PAD = 0.35;
+/** In the air, this far past the floor's edge (over the rail) and you have left. */
+const LEAVE_PAD = 0.45;
+/** Climb this high over the deck (a jetpack, not a jump) and you have flown off. */
+const FLY_OFF = 3.5;
 const CONFETTI = 220;
 
 export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: boolean } = {}): PartyBus {
@@ -175,6 +181,8 @@ export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: bool
 
   // ---- Riding -------------------------------------------------------------------
   let aboard = false;
+  /** Your height last frame while not aboard, to catch a landing. */
+  let prevY = 0;
   /** Where you stand on the deck, in the bus's frame (x across, z along). */
   const local = new THREE.Vector2();
   const lastWorld = new THREE.Vector3();
@@ -265,13 +273,38 @@ export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: bool
       music.setMuted(o.muted);
       music.setLevel(level);
 
-      if (!aboard) return null;
+      if (!aboard) {
+        // Coming down onto the roof (a jetpack, a jump off a building, a fall
+        // from the sky) lands you on the deck: no button needed. Checked
+        // against where you were last frame too, so a slow frame that carries
+        // you straight through the floor still counts.
+        const was = prevY;
+        prevY = player.y;
+        if (o.busy || was < BUS.deckY - 0.05 || player.y > BUS.deckY + 0.5 || player.y > was + 0.01) return null;
+        const c0 = Math.cos(st.yaw);
+        const s0 = Math.sin(st.yaw);
+        const rx = player.x - st.x;
+        const rz = player.z - st.z;
+        const lx = rx * c0 - rz * s0;
+        const lz = rx * s0 + rz * c0;
+        const dk = BUS.deck;
+        if (lx < dk.x0 - LAND_PAD || lx > dk.x1 + LAND_PAD || lz < dk.z0 - LAND_PAD || lz > dk.z1 + LAND_PAD) return null;
+        local.set(lx, lz);
+        clampDeck();
+        toWorld(local.x, local.y, st, out);
+        lastWorld.copy(out);
+        aboard = true;
+        events.push({ type: "board", landed: true });
+        music.whoop();
+        return { pos: out, grounded: true };
+      }
       // Something else moved you a long way (fast travel, a car, a portal):
       // you are not on the bus any more.
       const dx = player.x - lastWorld.x;
       const dz = player.z - lastWorld.z;
       if (o.busy || Math.hypot(dx, dz) > 4 || Math.abs(player.y - lastWorld.y) > 6) {
         aboard = false;
+        prevY = player.y;
         events.push({ type: "leave" });
         return null;
       }
@@ -280,11 +313,25 @@ export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: bool
       const sn = Math.sin(st.yaw);
       local.x += dx * c - dz * sn;
       local.y += dx * sn + dz * c;
+      const airborne = player.y > BUS.deckY + 0.04;
+      const dk = BUS.deck;
+      const over =
+        local.x < dk.x0 - LEAVE_PAD || local.x > dk.x1 + LEAVE_PAD || local.y < dk.z0 - LEAVE_PAD || local.y > dk.z1 + LEAVE_PAD;
+      // In the air you can go: jump over the rail, or light the jetpack and
+      // climb away. On your feet the rails keep you aboard.
+      if (airborne && (over || player.y > BUS.deckY + FLY_OFF)) {
+        aboard = false;
+        // From where the bus carried you to this frame, on your own from here.
+        toWorld(local.x, local.y, st, out);
+        out.y = player.y;
+        prevY = player.y;
+        events.push({ type: "leave", flew: true });
+        return { pos: out, grounded: false };
+      }
       clampDeck();
       toWorld(local.x, local.y, st, out);
-      // Jumping is allowed: keep your height while you are above the deck.
-      const grounded = player.y <= out.y + 0.02;
-      if (!grounded) out.y = Math.min(player.y, out.y + 3);
+      const grounded = !airborne;
+      if (airborne) out.y = player.y;
       lastWorld.copy(out);
       return { pos: out, grounded };
     },

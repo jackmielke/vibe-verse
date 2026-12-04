@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T03:58:00.470Z",
+ "generated": "2026-12-04T07:26:59.225Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -151,6 +151,21 @@
    "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
    "source": "src/volley",
    "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "films",
+   "route": "/films",
+   "aliases": [
+    "/movies",
+    "/film-library"
+   ],
+   "name": "Film Library",
+   "emoji": "🎬",
+   "kind": "hangout",
+   "blurb": "Every film from the Vibe Cinema in one place, to watch on any screen: Vibe Life Season One and the Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap one to play it, share a link to it, or walk into the Cinema in Vibe City and watch it on the big screen.",
+   "status": "Watchable on phone and desktop",
+   "source": "src/pages/Films.tsx + src/films + src/city/cinema/films.ts",
+   "url": "https://myvibeverse.com/films"
   },
   {
    "key": "apartment",
@@ -4370,9 +4385,41 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🕰️",
+   "title": "The Missing Hands, Cloud Climb, and greener sky islands",
+   "body": "Placida's tower clock has lost its hands: follow five clues round the village, then take the pieces to the hidden workshop to set it ticking again. The Cloud Kingdom trampoline on Vibe Island now starts a timed Cloud Climb to a golden crown, with your best time saved. The four sky islands have swaying grass, waterfalls and glowing rings that mark where their mini games start.",
+   "route": "/city?spawn=placida",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🔓",
+   "title": "Characters now unlock as you go",
+   "body": "Anybody can play as 36 characters right away. Sign in and the rest of the free roster opens up, and the rare Arcade Originals unlock with Vibey Coins in the shop. Locked faces show a padlock in Pick your vibe and on My Vibe, so you can see who is waiting for you.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🍿",
+   "title": "Vibe Life: the Season One movie and two trailers",
+   "body": "All seven Vibe Life episodes now play as one nineteen minute movie with the new voices. There's a Season One trailer, and the Season Two trailer now has real Snow War footage from the parade street. Watch them in the Film Library or on the big screen in the Vibe Cinema.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
+   "emoji": "🎬",
+   "title": "The Film Library",
+   "body": "Every film from the Vibe Cinema is now in one place to watch on any screen: Vibe Life Season One, the new Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap a film to play it, share a link straight to it, or press Watch in the Vibe Cinema to see it on the big screen in Vibe City.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🚌",
    "title": "The Party Bus",
-   "body": "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
+   "body": "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, or just land on the roof with your jetpack and ride along, then jump or fly off whenever you like. Walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
    "route": "/city?spawn=bus",
    "world": "Vibe City"
   },
@@ -4813,38 +4860,6 @@
    "emoji": "🛳️",
    "title": "The Vibe Angels have a carrier",
    "body": "The VVS Daybreak is anchored south of Vibe City, and the Vibe Angels live on its deck. A few times an hour they launch off the bow, fly their show over the city and land back aboard one by one. Take the tender from Angel Field, walk the deck, and fly one of the two jets at the stern.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🌌",
-   "title": "A real aurora over Vibe City",
-   "body": "The northern lights are now deep, layered curtains that fold and drift across the north sky, with a pink hem, green glow and violet tops. Fly over the city and the near curtains slide past the far ones, and the bay reflects the whole show.",
-   "route": "/city?sky=aurora",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎻",
-   "title": "The Vibe Opera House opens on the harbour",
-   "body": "White sails on a pink granite point, out over the water off Vibe City's south shore. Walk the causeway from the end of the avenue, climb the grand steps and go in through the glass: an orchestra is playing Beethoven, Pachelbel and Mozart, and everyone in the hall hears the same bar. Take a seat with E. At night the sails light up in slow colours, and in December they go red and green and the players wear Santa hats.",
-   "route": "/city?spawn=opera",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🪂",
-   "title": "Vibe Royale: a battle royale across Vibe City",
-   "body": "Press Battle Royale in Vibe City's controls and everybody in the city is invited. You parachute in with nothing, grab guns, pineapple bombs and med kits from crates on the streets, and stay inside a zone that keeps closing. Bots fill in when not many people are on. Last one standing wins.",
-   "route": "/city",
-   "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🤖",
-   "title": "Meet Rivet at Atomic Acres",
-   "body": "A flying saucer has parked on the block just west of the plaza in Vibe City, minded by Rivet, a very polite 1950s robot. Pay him 10 coins to replicate a retro curio, find the saucer's five lost power cells for a Bubble Space Helmet, then ride the tractor beam.",
    "route": "/city",
    "world": "Vibe City"
   }

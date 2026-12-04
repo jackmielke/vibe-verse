@@ -107,12 +107,22 @@ export function buildSkyGames(): SkyGamesWorld {
 
   // ---- start totems: a slowly-bobbing 🎮 marker at each island -------
   const totems: THREE.Sprite[] = [];
+  const startRings: THREE.Mesh[] = [];
   (Object.keys(GAME_META) as SkyGameKey[]).forEach((key) => {
     const m = GAME_META[key];
     const s = textSprite(`🎮 ${m.name}`, 44);
     s.position.set(m.anchor.x, m.anchor.y + 3.4, m.anchor.z + m.zone * 0.35);
     group.add(s);
     totems.push(s);
+    // A glowing ring on the ground under the sign, so the game reads from the air.
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.7, 2.1, 40),
+      new THREE.MeshBasicMaterial({ color: 0x7affd1, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(m.anchor.x, m.anchor.y + 0.08, m.anchor.z + m.zone * 0.35);
+    group.add(ring);
+    startRings.push(ring);
   });
 
   // =========================================================================
@@ -399,6 +409,12 @@ export function buildSkyGames(): SkyGamesWorld {
       // Idle dressing: totems bob gently.
       totems.forEach((t, i) => {
         t.position.y = GAME_META[(Object.keys(GAME_META) as SkyGameKey[])[i]].anchor.y + 3.4 + Math.sin(now * 0.0012 + i) * 0.25;
+      });
+      startRings.forEach((r, i) => {
+        r.visible = !active;
+        const k = 1 + Math.sin(now * 0.003 + i) * 0.08;
+        r.scale.set(k, k, 1);
+        (r.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(now * 0.003 + i) * 0.25;
       });
 
       if (!active) return;
