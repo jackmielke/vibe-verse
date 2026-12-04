@@ -119,7 +119,7 @@ export interface SpeciesGeo {
 function giraffe(gold: boolean): SpeciesGeo {
   const b = new Kit();
   const h = new Kit();
-  const coat = gold ? 0xffd25a : 0xd99a4e;
+  const coat = gold ? 0xffc23a : 0xd99a4e;
   const pat = gold ? PAT_GOLD : PAT_GIRAFFE;
   const leg = gold ? 0xf5d98a : 0xe8c79a;
   const hoof = gold ? 0x9a6a1e : 0x3a2a20;
@@ -389,7 +389,7 @@ export function createCoatMaterial(): CoatMaterial {
           "      diffuseColor.rgb = mix(vec3(0.98, 0.9, 0.74), diffuseColor.rgb * vec3(0.95, 0.62, 0.36), edge);",
           "    } else {",
           "      zooGold = 1.0;",
-          "      diffuseColor.rgb = mix(vec3(1.0, 0.96, 0.78), vec3(1.0, 0.72, 0.18), edge);",
+          "      diffuseColor.rgb = mix(vec3(1.0, 0.86, 0.45), vec3(0.95, 0.5, 0.04), edge);",
           "    }",
           "  }",
           "}",
@@ -408,7 +408,7 @@ export function createCoatMaterial(): CoatMaterial {
         [
           "#include <emissivemap_fragment>",
           "float zooSheen = 0.5 + 0.5 * sin(uZooTime * 2.4 + vZooP.y * 3.0 + vZooP.z * 2.0);",
-          "totalEmissiveRadiance += zooGold * vec3(0.55, 0.36, 0.06) * (0.35 + 0.45 * zooSheen);",
+          "totalEmissiveRadiance += zooGold * vec3(0.4, 0.22, 0.02) * (0.25 + 0.4 * zooSheen);",
         ].join("\n"),
       );
   };

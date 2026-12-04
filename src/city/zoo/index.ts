@@ -31,6 +31,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
+import { softDot } from "@/city/softDot";
 import { buildSpecies, createCoatMaterial, Herd, lionessHead, type AnimalState } from "./animals";
 import {
   BAOBAB,
@@ -475,7 +476,7 @@ export function buildZoo(host: ZooHost, opts: { lowDetail?: boolean } = {}): Zoo
   const lamp = mat(new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xffe2a0, emissiveIntensity: 0.9 }));
   const doorMat = mat(new THREE.MeshStandardMaterial({ map: doorTex, transparent: true, roughness: 0.6, depthWrite: false }));
   const people = mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-  const sparkMat = mat(new THREE.PointsMaterial({ color: 0xffe08a, size: 0.35, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sparkMat = mat(new THREE.PointsMaterial({ color: 0xffd060, size: 0.22, map: softDot(), transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
   const coat = createCoatMaterial();
   mats.push(coat.material);
 
