@@ -5,31 +5,35 @@
  * Nothing in here touches three's scene graph (it only borrows Vector3), so
  * the whole flight can be checked in node: `src/test/cityAirport.test.ts`.
  *
- * The airport is an island off Vibe City's north-west shore, reached by a
- * causeway from the end of the street at x = -100. North is -z here, the
- * same as everywhere in the city.
+ * The airport is a sky island floating 40 m over the sea off Vibe City's
+ * north-west shore. A causeway runs north from the end of the street at
+ * x = -100 to the Sky Lift, a glass shaft that carries you up to the
+ * forecourt. North is -z here, the same as everywhere in the city.
  *
  *                       N (-z)
- *     runway 36/18      taxiway    apron   terminal  tower
- *     x -240..-210      x -182..   x -165  x -114..
- *     z -335..-650       -168      ..-114  -82
+ *     runway 36/18      apron        terminal  tower
+ *     x -200..-176      x -168..-114 x -114..  -74
+ *     z -376..-556                   -82
  *
- * Every flight leaves the same way: push back from Gate 1, taxi south down
- * the taxiway, line up at the south end and take off north, out over open
- * sea, then turn for wherever you bought a ticket to.
+ * Every flight leaves the same way: push back from Gate 1, taxi across the
+ * apron to the south end of the runway and take off north, off the edge of
+ * the island and out over open sea, then turn for wherever you bought a
+ * ticket to. Between whiles a shuttle flies laps to the carrier and back.
  */
 import * as THREE from "three";
 
 /** Height of the island's top: the apron, the runway, the terminal floor. */
-export const GY = 2.2;
+export const GY = 42;
+/** The causeway's deck down at sea level, where the Sky Lift starts. */
+export const DECK = 2.2;
 
 /** The island slab, world space. */
-export const ISLE = { x0: -292, x1: -66, z0: -676, z1: -300 } as const;
+export const ISLE = { x0: -206, x1: -66, z0: -566, z1: -366 } as const;
+/** How far the rock under the island hangs (it stops well above the sea). */
+export const UNDER = 26;
 
 /** Runway 36/18: centre line, ends, half width. */
-export const RUNWAY = { x: -225, z0: -650, z1: -335, half: 15 } as const;
-/** The parallel taxiway. */
-export const TAXI = { x: -175, half: 7 } as const;
+export const RUNWAY = { x: -188, z0: -556, z1: -376, half: 12 } as const;
 /** The apron in front of the gates. */
 export const APRON = { x0: -168, x1: -114, z0: -560, z1: -380 } as const;
 
@@ -62,15 +66,17 @@ export const CHECKIN = { x: -85.8, z: -428 } as const;
 /** The control tower's base. */
 export const TOWER = { x: -74, z: -398, h: 40 } as const;
 
-/** The causeway from the city street to the forecourt. */
-export const CAUSEWAY = { x: -100, half: 4.5, z0: -181, z1: ISLE.z1 + 2 } as const;
+/** The Sky Lift: a glass shaft just off the island's south edge. */
+export const LIFT = { x: -100, z: -358, r: 2.4, ride: 6.5 } as const;
+/** The causeway from the city street to the foot of the Sky Lift. */
+export const CAUSEWAY = { x: -100, half: 4.5, z0: -181, z1: LIFT.z - 5 } as const;
 /** Steps up from the city plate to GY. */
 export const RAMP = { steps: 14, d: 1.0 } as const;
 
 /** Gate 1: the parked airliner's centre and the way it faces (+x, nose in). */
 export const GATE_PLANE = { x: -134, z: -484 } as const;
 /** A second airliner parked for show at Gate 2. */
-export const GATE2_PLANE = { x: -134, z: -420 } as const;
+export const GATE2_PLANE = { x: -134, z: -535 } as const;
 
 /** Airliner size. The model is built to these. */
 export const PLANE = { length: 34, span: 32, cabinY: 2.9 } as const;
@@ -117,7 +123,7 @@ export const T_ROLL = 22;
 export const T_AIR = 30;
 
 /** Where the plane leaves the ground and how it is going. */
-const ROLL_LEN = 230;
+const ROLL_LEN = 160;
 const LIFTOFF_V = (2 * ROLL_LEN) / (T_AIR - T_ROLL); // m/s at rotate
 const CLIMB = 0.22;
 
@@ -129,12 +135,9 @@ const smooth = (a: number, b: number, x: number) => {
 /** The ground route from the gate to the runway's south end, as a polyline. */
 const TAXI_PTS: Array<[number, number]> = [
   [GATE_PLANE.x - 16, GATE_PLANE.z], // after the push, nose to the south
-  [GATE_PLANE.x - 16, -410],
-  [TAXI.x, -382],
-  [TAXI.x, -352],
-  [TAXI.x - 12, -339],
-  [RUNWAY.x + 14, -339],
-  [RUNWAY.x + 3, -337],
+  [GATE_PLANE.x - 16, -400],
+  [GATE_PLANE.x - 28, RUNWAY.z1 - 10],
+  [RUNWAY.x + 6, RUNWAY.z1 - 9],
   [RUNWAY.x, RUNWAY.z1 - 9],
 ];
 
@@ -290,60 +293,132 @@ export function bankAt(plan: FlightPlan, t: number) {
   return THREE.MathUtils.clamp(-d * 2.2, -0.6, 0.6) * smooth(T_AIR, T_AIR + 3, t);
 }
 
-// ---- The plane that flies circuits for show --------------------------------------
-
-/** One lap of the show plane, seconds. */
-export const CIRCUIT_S = 110;
+// ---- The carrier shuttle ---------------------------------------------------------
 
 /**
- * The show plane, from `Date.now()`, so everyone sees it in the same place.
- * It comes in from the north, lands southbound, turns on the pad at the south
- * end, takes off north again and climbs away out of sight. `visible` is false
- * while it is far out over the sea between laps.
+ * The carrier VVS Daybreak's flight deck (src/city/jets/show.ts CARRIER),
+ * copied as numbers so this file stays free of the jets' code: the port
+ * landing lane with its arresting wires, a bow catapult, the deck's height.
+ */
+export const DECK_LANE = { land: 190, cat: 194, bow: 520, stern: 800, top: 16 } as const;
+
+/** One lap of the shuttle, seconds: sky airport, carrier, sky airport. */
+export const CIRCUIT_S = 188;
+
+const AIR_FINAL = 1100;
+const legA = { p0: new THREE.Vector3(), m0: new THREE.Vector3(), p1: new THREE.Vector3(), m1: new THREE.Vector3() };
+function leg(t: number, t0: number, t1: number, p0: THREE.Vector3, d0: THREE.Vector3, v0: number, p1: THREE.Vector3, d1: THREE.Vector3, v1: number, pos: THREE.Vector3, fwd: THREE.Vector3) {
+  const dur = t1 - t0;
+  legA.p0.copy(p0);
+  legA.p1.copy(p1);
+  legA.m0.copy(d0).normalize().multiplyScalar(v0 * dur);
+  legA.m1.copy(d1).normalize().multiplyScalar(v1 * dur);
+  const u = Math.min(1, Math.max(0, (t - t0) / dur));
+  hermite(pos, legA.p0, legA.m0, legA.p1, legA.m1, u);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  hermite(a, legA.p0, legA.m0, legA.p1, legA.m1, Math.min(1, u + 0.002));
+  hermite(b, legA.p0, legA.m0, legA.p1, legA.m1, Math.max(0, u - 0.002));
+  fwd.copy(a).sub(b).normalize();
+}
+
+// Fixed points of the lap.
+const S_TAKEOFF_END = new THREE.Vector3(RUNWAY.x, GY + 15.4, RUNWAY.z1 - 24 - 180);
+const S_WEST = new THREE.Vector3(-460, 140, 150);
+const S_CARRIER_FINAL = new THREE.Vector3(DECK_LANE.land, DECK_LANE.top + 60, DECK_LANE.stern + 1000);
+const S_TOUCH = new THREE.Vector3(DECK_LANE.land, DECK_LANE.top, DECK_LANE.stern - 30);
+const S_BOW = new THREE.Vector3(DECK_LANE.cat, DECK_LANE.top, DECK_LANE.bow);
+const S_EAST = new THREE.Vector3(600, 210, -560);
+const S_AIR_FINAL = new THREE.Vector3(RUNWAY.x, GY + 0.5 + AIR_FINAL * 0.06, RUNWAY.z0 + 8 - AIR_FINAL);
+const NORTH = new THREE.Vector3(0, 0, -1);
+const SOUTH = new THREE.Vector3(0, 0, 1);
+
+/**
+ * The shuttle, from `Date.now()`, so everyone sees it in the same place.
+ * It lands southbound on the sky airport's runway, turns on the pad, takes
+ * off north off the island's edge, swings round the west of the city to the
+ * carrier, traps on the deck, is flung off the bow by the catapult, and loops
+ * back north round the east to land again. Always visible.
  */
 export function circuitAt(nowSec: number, pos: THREE.Vector3, fwd: THREE.Vector3): boolean {
   const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
   const x = RUNWAY.x;
   const north = RUNWAY.z0;
   const south = RUNWAY.z1;
-  if (t < 26) {
-    // Final approach, 3.5 degrees, from 1.4 km out.
-    const u = t / 26;
-    const z = north - 1400 * (1 - u) + 10;
-    const y = GY + 0.5 + Math.max(0, (1 - u)) * 1400 * 0.06;
-    pos.set(x, y, z);
+  if (t < 24) {
+    // Final approach to the sky airport, 3.5 degrees.
+    const u = t / 24;
+    pos.lerpVectors(S_AIR_FINAL, new THREE.Vector3(x, GY + 0.5, north + 8), u);
     fwd.set(0, -0.06, 1).normalize();
     return true;
   }
-  if (t < 40) {
-    // Roll out, braking from 70 m/s to taxi speed, edging right for the turn.
-    const s = (t - 26) / 14;
-    const d = (north + 10) + (south - 24 - (north + 10)) * (1 - (1 - s) * (1 - s));
-    pos.set(x + 10 * smooth(0.6, 1, s), GY, d);
+  if (t < 34) {
+    const s = (t - 24) / 10;
+    const d = north + 8 + (south - 24 - (north + 8)) * (1 - (1 - s) * (1 - s));
+    pos.set(x + 9 * smooth(0.6, 1, s), GY, d);
     fwd.set(0, 0, 1);
     return true;
   }
-  if (t < 50) {
-    // A U-turn on the pad at the south end.
-    const a = smooth(40, 50, t) * Math.PI;
-    pos.set(x + Math.cos(a) * 10, GY, south - 24 + Math.sin(a) * 10);
+  if (t < 44) {
+    const a = smooth(34, 44, t) * Math.PI;
+    pos.set(x + Math.cos(a) * 9, GY, south - 24 + Math.sin(a) * 9);
     fwd.set(-Math.sin(a), 0, Math.cos(a));
     return true;
   }
-  if (t < 60) {
-    const s = t - 50;
-    const d = 0.5 * 5.5 * s * s;
-    const lift = Math.max(0, d - 190) * CLIMB;
-    pos.set(x - 10 * (1 - smooth(0, 4, s)), GY + lift, south - 24 - d);
+  if (t < 54) {
+    // Takeoff roll north, rotating near the island's far edge.
+    const s = t - 44;
+    const d = 0.5 * 3.6 * s * s;
+    const lift = Math.max(0, d - 110) * CLIMB;
+    pos.set(x - 9 * (1 - smooth(0, 4, s)), GY + lift, south - 24 - d);
     fwd.set(0, lift > 0 ? CLIMB : 0, -1).normalize();
     return true;
   }
-  // Climb away north, out of sight by the end of the lap.
-  const s = t - 60;
-  const z0 = south - 24 - 0.5 * 5.5 * 100;
-  pos.set(x, GY + (275 - 190) * CLIMB + s * 12, z0 - s * 62);
-  fwd.set(0, 12 / 62, -1).normalize();
-  return s < 38;
+  if (t < 70) {
+    leg(t, 54, 70, S_TAKEOFF_END, new THREE.Vector3(0, CLIMB, -1), 36, S_WEST, SOUTH, 60, pos, fwd);
+    return true;
+  }
+  if (t < 100) {
+    leg(t, 70, 100, S_WEST, SOUTH, 60, S_CARRIER_FINAL, new THREE.Vector3(0, -0.06, -1), 57, pos, fwd);
+    return true;
+  }
+  if (t < 118) {
+    pos.lerpVectors(S_CARRIER_FINAL, S_TOUCH, (t - 100) / 18);
+    fwd.set(0, -0.06, -1).normalize();
+    return true;
+  }
+  if (t < 121) {
+    // Trapped by the wires.
+    const s = (t - 118) / 3;
+    pos.set(DECK_LANE.land, DECK_LANE.top, S_TOUCH.z - 70 * (1 - (1 - s) * (1 - s)));
+    fwd.set(0, 0, -1);
+    return true;
+  }
+  if (t < 133) {
+    // Taxi forward onto the catapult and wait for the shooter.
+    const s = smooth(121, 129, t);
+    pos.set(DECK_LANE.land + (DECK_LANE.cat - DECK_LANE.land) * s, DECK_LANE.top, S_TOUCH.z - 70 + (DECK_LANE.bow + 120 - (S_TOUCH.z - 70)) * s);
+    fwd.set(0, 0, -1);
+    return true;
+  }
+  if (t < 138) {
+    const s = t - 133;
+    pos.set(DECK_LANE.cat, DECK_LANE.top, DECK_LANE.bow + 120 - 0.5 * 9.6 * s * s);
+    fwd.set(0, 0, -1);
+    return true;
+  }
+  if (t < 158) {
+    leg(t, 138, 158, S_BOW, new THREE.Vector3(0, 0.12, -1), 48, S_EAST, NORTH, 55, pos, fwd);
+    return true;
+  }
+  leg(t, 158, CIRCUIT_S, S_EAST, NORTH, 55, S_AIR_FINAL, new THREE.Vector3(0, -0.06, 1), 46, pos, fwd);
+  return true;
+}
+
+/** Whether the shuttle has its wheels down (near either deck). */
+export function circuitGear(nowSec: number): boolean {
+  const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
+  return t < 58 || (t > 104 && t < 142);
 }
 
 // ---- The security line -------------------------------------------------------------

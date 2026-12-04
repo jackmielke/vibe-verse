@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-sky-airport",
+    date: "2026-12-04",
+    emoji: "🛫",
+    title: "Vibe Airport took off into the sky",
+    body: "The airport is now a floating island, smaller and higher, hovering 40 metres over the sea on glowing thrusters. Walk the causeway off Vibe City's north-west shore and stand on the light in the Sky Lift to ride up. Planes now roll off the edge of the island when they take off, and a Vibe Air shuttle flies laps out to the aircraft carrier, lands on the deck and gets flung off the bow by the catapult.",
+    tag: "new",
+    route: "/city?spawn=airport",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-missing-hands-cloud-climb",
     date: "2026-12-04",
     emoji: "🕰️",

@@ -5986,6 +5986,7 @@ export default function City() {
         ui: () => airport.ui(player.position),
         board: (dest = 0, cargo = false) => airport.devBoard(dest, cargo),
         seek: (t: number) => airport.devSeek(t),
+        shuttle: (t: number | null) => airport.devShuttle(t),
         skip: () => airport.skip(),
         clear: () => airport.devClear(),
         act: () => airportActRef.current?.(),
@@ -10380,6 +10381,7 @@ export default function City() {
             if (ev.type === "scan") {
               toast(ev.result.extra ? "🚨 Beep beep beep" : "🛂 Beep", { description: ev.result.line });
             } else if (ev.type === "refused") toast("🛂 Gate 1", { description: ev.reason });
+            else if (ev.type === "lift") toast(ev.up ? "🛗 Sky Lift: going up" : "🛗 Sky Lift: going down", { description: ev.up ? "Vibe Airport floats 40 metres over the sea. Hold on." : "Back down to the causeway." });
             else if (ev.type === "ticket") {
               soundsRef.current?.chime(2);
               toast.success(`🎫 ${ev.dest.flight} to ${ev.dest.name}`, { description: (ev.cargo ? "Cargo class, free. " : "") + "Security is through the queue, then Gate 1." });

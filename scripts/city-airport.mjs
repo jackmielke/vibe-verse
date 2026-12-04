@@ -29,16 +29,19 @@ await page.waitForTimeout(8000);
 await page.evaluate(() => window.__cityDay(true));
 const snap = async (name) => { const url = await page.evaluate(() => window.__cityDebug.snapshot()); writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(",")[1], "base64")); console.log("→", name); };
 const shot = (s) => page.evaluate((s) => window.__cityLandmarks.shot(s), s);
-const GY = 2.2;
+const GY = 42;
 const views = [
-  ["aerial", { eye: [-30, 120, -260], look: [-170, 0, -470], fov: 55 }],
-  ["from-city", { eye: [-100, 8, -170], look: [-110, 8, -380], fov: 55 }],
-  ["forecourt", { eye: [-108, GY + 5, -326], look: [-96, GY + 5, -420], fov: 60 }],
+  ["aerial", { eye: [-10, 150, -240], look: [-135, 20, -465], fov: 55 }],
+  ["from-city", { eye: [-100, 9, -170], look: [-112, 34, -400], fov: 58 }],
+  ["lift-foot", { eye: [-90, 4.5, -332], look: [-100, 22, -362], fov: 62 }],
+  ["underside", { eye: [-20, 14, -330], look: [-136, 26, -466], fov: 55 }],
+  ["forecourt", { eye: [-108, GY + 5, -362], look: [-96, GY + 5, -420], fov: 60 }],
   ["checkin-hall", { eye: [-108, GY + 3.2, -423], look: [-92, GY + 3.8, -438], fov: 66 }],
   ["security", { eye: [-110, GY + 4.5, -440], look: [-90, GY + 1.2, -455], fov: 66 }],
   ["duty-free", { eye: [-97, GY + 3, -462], look: [-84, GY + 1.5, -472], fov: 64 }],
   ["gate-1", { eye: [-100, GY + 3.2, -497], look: [-125, GY + 3, -482], fov: 64 }],
-  ["apron", { eye: [-170, GY + 9, -455], look: [-128, GY + 4, -486], fov: 55 }],
+  ["apron", { eye: [-172, GY + 12, -420], look: [-128, GY + 3, -500], fov: 58 }],
+  ["runway", { eye: [-188, GY + 22, -350], look: [-188, GY, -520], fov: 58 }],
   ["tower", { eye: [-50, GY + 20, -360], look: [-74, GY + 30, -398], fov: 55 }],
 ];
 await shot(null);
@@ -49,10 +52,35 @@ for (const [name, v] of views) {
   await page.waitForTimeout(2500);
   await snap(name);
 }
+// The carrier shuttle: on the sky runway, trapped on the carrier, off the bow.
+for (const [name, t, v] of [
+  ["shuttle-landing", 20, { eye: [-150, GY + 14, -600], look: [-188, GY + 10, -760], fov: 55 }],
+  ["shuttle-carrier", 126, { eye: [250, 45, 760], look: [192, 16, 680], fov: 55 }],
+  ["shuttle-catapult", 137, { eye: [240, 30, 480], look: [194, 18, 540], fov: 55 }],
+  ["shuttle-leaving", 52, { eye: [-140, GY + 6, -600], look: [-188, GY + 10, -560], fov: 60 }],
+]) {
+  await page.evaluate((t) => window.__cityAirport.shuttle(t), t);
+  await shot(v);
+  await page.waitForTimeout(2500);
+  await snap(name);
+}
+await page.evaluate(() => window.__cityAirport.shuttle(null));
 await shot(null);
 const warp = (x, y, z) => page.evaluate(([x, y, z]) => window.__cityWarp(x, y, z), [x, y, z]);
 const ui = async (label) => console.log(label, JSON.stringify(await page.evaluate(() => window.__cityAirport.ui())));
 await ui("spawn");
+// Ride the Sky Lift up from the causeway: step off the pad, step on, wait.
+const liftState = () => page.evaluate(() => window.__cityAirport.state().lift);
+await page.evaluate(() => window.__cityWarp(-100, 2.5, -345));
+await page.waitForTimeout(3000);
+await page.evaluate(() => window.__cityWarp(-100, 2.5, -358));
+let ride = null;
+for (let i = 0; i < 60 && !ride; i++) { await page.waitForTimeout(1000); ride = await liftState(); }
+console.log("lift started", JSON.stringify(ride));
+await page.waitForTimeout(4000);
+await snap("lift-ride");
+for (let i = 0; i < 180 && (await liftState()); i++) await page.waitForTimeout(1000);
+console.log("after lift up", JSON.stringify(await page.evaluate(() => window.__cityAirport.player())));
 // Walk through the scanner: stand just south of it, then just north.
 await warp(-91, GY + 0.2, -454);
 await page.waitForTimeout(1500);

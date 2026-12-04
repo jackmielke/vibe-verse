@@ -1,13 +1,13 @@
 /**
- * Vibe Airport: an island off Vibe City's north-west shore with a runway, a
- * terminal, a control tower and Vibe Air, which flies you to Mars, the Moon,
- * Atlantis and the rest of the far-off places for a few ✦ (or free, in the
- * cargo hold).
+ * Vibe Airport: a sky island floating over the sea off Vibe City's north-west
+ * shore with a runway, a terminal, a control tower and Vibe Air, which flies
+ * you to Mars, the Moon, Atlantis and the rest of the far-off places for a
+ * few ✦ (or free, in the cargo hold). A shuttle flies laps to the carrier.
  *
  * ## Getting a flight
  *
- * Walk the causeway from the north end of the street at x = -100, through the
- * front doors, and either buy a ticket at the Vibe Air desk or go straight
+ * Walk the causeway from the north end of the street at x = -100, stand on
+ * the Sky Lift's glowing pad to ride up, walk through the front doors, and either buy a ticket at the Vibe Air desk or go straight
  * through security (the queue, then the beeping arch; it always finds
  * something) to Gate 1, where the desk sells tickets too. With a ticket and
  * security behind you, E at Gate 1 boards.
@@ -35,6 +35,8 @@ import {
   CAUSEWAY,
   CHECKIN,
   circuitAt,
+  circuitGear,
+  DECK,
   DESTINATIONS,
   DOORS,
   DUTY_FREE_AT,
@@ -43,6 +45,7 @@ import {
   GATE_PLANE,
   GY,
   ISLE,
+  LIFT,
   phaseAt,
   planeAt,
   planFlight,
@@ -56,9 +59,9 @@ import {
   T_PUSH,
   T_ROLL,
   T_TAXI,
-  TAXI,
   TERM,
   TOWER,
+  UNDER,
   type Destination,
   type FlightPhase,
   type FlightPlan,
@@ -97,12 +100,13 @@ export type AirportEvent =
   | { type: "ticket"; dest: Destination; cargo: boolean }
   | { type: "board"; dest: Destination; cargo: boolean }
   | { type: "takeoff"; dest: Destination }
-  | { type: "arrived"; dest: Destination; at: THREE.Vector3; cargo: boolean };
+  | { type: "arrived"; dest: Destination; at: THREE.Vector3; cargo: boolean }
+  | { type: "lift"; up: boolean };
 
 export interface Airport {
   group: THREE.Group;
   boxes: WorldBox[];
-  /** City end of the causeway, for "take me to the airport". */
+  /** The forecourt at the top of the Sky Lift, for "take me to the airport". */
   entrance: THREE.Vector3;
   /** In the forecourt facing the terminal, for ?spawn=airport. */
   spawn: THREE.Vector3;
@@ -122,6 +126,8 @@ export interface Airport {
   /** Where Gate 1's desk and the duty-free counter are (for the shop list). */
   dutyFreeAt: THREE.Vector3;
   devSeek(t: number): void;
+  /** Pin the carrier shuttle's lap clock (seconds), or null for the wall clock. */
+  devShuttle(t: number | null): void;
   devState(): unknown;
   devBoard(dest: number, cargo?: boolean): void;
   devClear(): void;
@@ -246,6 +252,8 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     rubber: std(0x222326, 0.9),
     choc: std(0x5a3420, 0.5),
     gold: std(0xe8b73a, 0.3, 0.8),
+    under: std(0x6e6153, 0.95, 0, { flatShading: true }),
+    earth: std(0x7a5a3c, 0.95, 0, { flatShading: true }),
   };
   const glass = mat(new THREE.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.26, depthWrite: false }));
   const cabGlass = std(0x1c3a52, 0.1, 0.6, { emissive: 0x2a6f9a, emissiveIntensity: 0.55 });
@@ -254,56 +262,128 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
   const glowGreen = mat(new THREE.MeshBasicMaterial({ color: 0x3cff7a }));
   const glowRed = mat(new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
   const glowAmber = mat(new THREE.MeshBasicMaterial({ color: 0xffb648 }));
+  const glowTeal = mat(new THREE.MeshBasicMaterial({ color: 0x46f2ee }));
+  const beamMat = mat(new THREE.MeshBasicMaterial({ color: 0x46f2ee, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   for (const m of mats) m.userData.noSnow = true;
   // Snow may settle on the grass and the roofs.
   M.grass.userData.noSnow = false;
   M.roof.userData.noSnow = false;
 
-  // ---- The island ---------------------------------------------------------------------
+  // ---- The island: a slab with a hull band, rock hanging under it, thrusters --------
   {
     const { x0, x1, z0, z1 } = ISLE;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const hw = (x1 - x0) / 2;
+    const hd = (z1 - z0) / 2;
     flat(M.grass, x0, x1, z0, z1, GY, 0);
-    // The seawall faces and a rubble toe at the waterline.
-    const H = 7;
-    box(M.seawall, x0, x1, GY - H, GY - 0.02, z0, z0 + 0.6);
-    box(M.seawall, x0, x1, GY - H, GY - 0.02, z1 - 0.6, z1);
-    box(M.seawall, x0, x0 + 0.6, GY - H, GY - 0.02, z0, z1);
-    box(M.seawall, x1 - 0.6, x1, GY - H, GY - 0.02, z0, z1);
-    const coping = (a: [number, number], b: [number, number]) => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const g = new THREE.BoxGeometry(len + 1.2, 0.35, 1.2);
-      g.rotateY(-Math.atan2(b[1] - a[1], b[0] - a[0]));
-      g.translate((a[0] + b[0]) / 2, GY + 0.12, (a[1] + b[1]) / 2);
-      put(M.white, g);
+    // The hull band round the edge, white with a glowing teal stripe.
+    const HB = 3;
+    box(M.white, x0, x1, GY - HB, GY - 0.02, z0, z0 + 0.6);
+    box(M.white, x0, x1, GY - HB, GY - 0.02, z1 - 0.6, z1);
+    box(M.white, x0, x0 + 0.6, GY - HB, GY - 0.02, z0, z1);
+    box(M.white, x1 - 0.6, x1, GY - HB, GY - 0.02, z0, z1);
+    box(glowTeal, x0 - 0.05, x1 + 0.05, GY - 1.7, GY - 1.35, z0 - 0.05, z0 + 0.2);
+    box(glowTeal, x0 - 0.05, x1 + 0.05, GY - 1.7, GY - 1.35, z1 - 0.2, z1 + 0.05);
+    box(glowTeal, x0 - 0.05, x0 + 0.2, GY - 1.7, GY - 1.35, z0, z1);
+    box(glowTeal, x1 - 0.2, x1 + 0.05, GY - 1.7, GY - 1.35, z0, z1);
+    box(M.earth, x0 + 0.4, x1 - 0.4, GY - HB - 2, GY - HB, z0 + 0.4, z1 - 0.4);
+    // The rock: a rounded-square cone with its point far below, roughened
+    // with a hash of each vertex's place so shared corners stay shut.
+    const hash = (x: number, y: number, z: number) => {
+      const h = Math.sin(Math.round(x * 10) * 12.9898 + Math.round(y * 10) * 78.233 + Math.round(z * 10) * 37.719) * 43758.5453;
+      return h - Math.floor(h);
     };
-    coping([x0, z0], [x1, z0]);
-    coping([x0, z1], [CAUSEWAY.x - CAUSEWAY.half, z1]);
-    coping([CAUSEWAY.x + CAUSEWAY.half, z1], [x1, z1]);
-    coping([x0, z0], [x0, z1]);
-    coping([x1, z0], [x1, z1]);
-    // Rubble.
-    const rock = new THREE.DodecahedronGeometry(1, 0);
+    const rock = new THREE.CylinderGeometry(1, 0.05, 1, low ? 20 : 32, low ? 6 : 9, false);
+    {
+      const p = rock.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        let x = p.getX(i);
+        let z = p.getZ(i);
+        const y = p.getY(i); // -0.5 (point) .. 0.5 (top)
+        const r = Math.hypot(x, z);
+        if (r > 1e-6) {
+          // Circle to rounded square.
+          const ca = x / r;
+          const sa = z / r;
+          const sq = 1 / Math.max(Math.abs(ca), Math.abs(sa));
+          const k = THREE.MathUtils.lerp(1, sq, 0.75);
+          x *= k;
+          z *= k;
+        }
+        const top = y > 0.49;
+        const n = top ? 0 : hash(x, y, z) - 0.5;
+        const m = hash(z + 3, x, y);
+        const wob = top ? 1 : 1 + n * 0.28;
+        p.setXYZ(i, cx + x * hw * 0.99 * wob, GY - HB - 2 - (0.5 - y) * UNDER * (top ? 1 : 0.9 + m * 0.25), cz + z * hd * 0.99 * wob);
+      }
+      rock.deleteAttribute("normal");
+      rock.deleteAttribute("uv");
+    }
+    const rockNI = rock.toNonIndexed();
+    rock.dispose();
+    rockNI.computeVertexNormals();
+    put(M.under, rockNI);
+    // Loose rocks drifting under the island.
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const perim = 2 * (x1 - x0 + (z1 - z0));
-    const n = low ? 70 : 150;
-    for (let i = 0; i < n; i++) {
-      let d = (i / n) * perim;
-      let x: number, z: number, nx: number, nz: number;
-      if (d < x1 - x0) { x = x0 + d; z = z0; nx = 0; nz = -1; }
-      else if ((d -= x1 - x0) < z1 - z0) { x = x1; z = z0 + d; nx = 1; nz = 0; }
-      else if ((d -= z1 - z0) < x1 - x0) { x = x1 - d; z = z1; nx = 0; nz = 1; }
-      else { d -= x1 - x0; x = x0; z = z1 - d; nx = -1; nz = 0; }
-      if (nz === 1 && Math.abs(x - CAUSEWAY.x) < CAUSEWAY.half + 2) continue;
-      const g = rock.clone();
-      const s = 1.2 + rnd() * 1.6;
-      g.scale(s, s * 0.7, s);
+    const lump = new THREE.DodecahedronGeometry(1, 0);
+    for (let i = 0; i < (low ? 6 : 12); i++) {
+      const a = rnd() * Math.PI * 2;
+      const g = lump.clone();
+      const sz = 1.5 + rnd() * 3;
+      g.scale(sz, sz * 1.3, sz);
       g.rotateY(rnd() * 6);
-      g.translate(x + nx * (1.2 + rnd() * 1.5), -0.6 + rnd() * 0.8, z + nz * (1.2 + rnd() * 1.5));
-      put(M.rock, g);
+      g.translate(cx + Math.cos(a) * (hw + 8 + rnd() * 14), GY - 12 - rnd() * 18, cz + Math.sin(a) * (hd + 8 + rnd() * 14));
+      put(M.under, g);
     }
-    rock.dispose();
-    collide(x0, x1, z0, z1, -6, GY);
+    lump.dispose();
+    // Four hover thrusters under the corners, each with a soft beam.
+    for (const [tx, tz] of [[x0 + 22, z0 + 26], [x1 - 22, z0 + 26], [x0 + 22, z1 - 26], [x1 - 22, z1 - 26]]) {
+      cyl(M.chrome, tx, tz, GY - HB - 9, GY - HB, 4.2, 20, 3.4);
+      cyl(M.dark, tx, tz, GY - HB - 9.6, GY - HB - 9, 4.4, 20);
+      const ring = new THREE.TorusGeometry(3.7, 0.35, 8, 28);
+      ring.rotateX(Math.PI / 2);
+      ring.translate(tx, GY - HB - 9.8, tz);
+      put(glowTeal, ring);
+      const beam = new THREE.CylinderGeometry(3.6, 8, 26, 20, 1, true);
+      beam.translate(tx, GY - HB - 9.8 - 13, tz);
+      put(beamMat, beam);
+    }
+    collide(x0, x1, z0, z1, GY - HB, GY);
+    // A glass balustrade all round, open where the runway runs off each end
+    // and where the Sky Lift's balcony joins; the colliders run unbroken
+    // except at the lift, so nobody strolls off the edge.
+    const rail = (ax: number, az: number, bx: number, bz: number) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const g = new THREE.BoxGeometry(len, 0.08, 0.12);
+      g.rotateY(-Math.atan2(bz - az, bx - ax));
+      g.translate((ax + bx) / 2, GY + 1.1, (az + bz) / 2);
+      put(M.chrome, g);
+      const pg = new THREE.PlaneGeometry(len, 0.95);
+      pg.rotateY(-Math.atan2(bz - az, bx - ax));
+      pg.translate((ax + bx) / 2, GY + 0.55, (az + bz) / 2);
+      put(glass, pg);
+      for (let d = 0; d <= len; d += 4) {
+        const k = d / len;
+        cyl(M.chrome, ax + (bx - ax) * k, az + (bz - az) * k, GY, GY + 1.1, 0.05, 6);
+      }
+    };
+    const rwA = RUNWAY.x - RUNWAY.half - 1;
+    const rwB = RUNWAY.x + RUNWAY.half + 1;
+    const e = 0.4;
+    rail(x0 + e, z0 + e, rwA, z0 + e);
+    rail(rwB, z0 + e, x1 - e, z0 + e);
+    rail(x0 + e, z1 - e, rwA, z1 - e);
+    rail(rwB, z1 - e, LIFT.x - 4.5, z1 - e);
+    rail(LIFT.x + 4.5, z1 - e, x1 - e, z1 - e);
+    rail(x0 + e, z0 + e, x0 + e, z1 - e);
+    rail(x1 - e, z0 + e, x1 - e, z1 - e);
+    collide(x0 - 0.3, x1 + 0.3, z0 - 0.3, z0 + 0.3, GY, GY + 2.6);
+    collide(x0 - 0.3, x0 + 0.3, z0, z1, GY, GY + 2.6);
+    collide(x1 - 0.3, x1 + 0.3, z0, z1, GY, GY + 2.6);
+    collide(x0, LIFT.x - 4.5, z1 - 0.3, z1 + 0.3, GY, GY + 2.6);
+    collide(LIFT.x + 4.5, x1, z1 - 0.3, z1 + 0.3, GY, GY + 2.6);
   }
 
   // ---- Runway 36/18 ---------------------------------------------------------------------
@@ -369,21 +449,28 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     m.receiveShadow = true;
     group.add(m);
     // Turn pads and blast pads past each end.
-    flat(M.asphalt, RUNWAY.x - 24, RUNWAY.x + 24, RUNWAY.z1, RUNWAY.z1 + 22, GY + 0.04);
-    flat(M.asphalt, RUNWAY.x - 18, RUNWAY.x + 18, RUNWAY.z0 - 16, RUNWAY.z0, GY + 0.04);
+    flat(M.asphalt, RUNWAY.x - 17, RUNWAY.x + 17, RUNWAY.z1, ISLE.z1 - 0.6, GY + 0.04);
+    flat(M.asphalt, RUNWAY.x - 14, RUNWAY.x + 14, ISLE.z0 + 0.6, RUNWAY.z0, GY + 0.04);
     // Shoulders.
     flat(M.apron, RUNWAY.x - RUNWAY.half - 4, RUNWAY.x - RUNWAY.half, RUNWAY.z0, RUNWAY.z1, GY + 0.03);
     flat(M.apron, RUNWAY.x + RUNWAY.half, RUNWAY.x + RUNWAY.half + 4, RUNWAY.z0, RUNWAY.z1, GY + 0.03);
-    // Taxiway, its links, and the yellow centre line.
-    flat(M.asphalt, TAXI.x - TAXI.half, TAXI.x + TAXI.half, -646, -332, GY + 0.04);
-    flat(M.asphalt, RUNWAY.x, TAXI.x, -346, -332, GY + 0.04);
-    flat(M.asphalt, RUNWAY.x, TAXI.x, -646, -632, GY + 0.04);
-    flat(M.asphalt, TAXI.x, APRON.x0, -400, -370, GY + 0.04);
-    flat(M.paint, TAXI.x - 0.15, TAXI.x + 0.15, -640, -339, GY + 0.07);
-    flat(M.paint, RUNWAY.x + RUNWAY.half + 4, TAXI.x, -339.15, -338.85, GY + 0.07);
-    flat(M.paint, RUNWAY.x + RUNWAY.half + 4, TAXI.x, -639.15, -638.85, GY + 0.07);
-    // Hold short bars.
-    for (const z of [-339, -639]) flat(M.paint, RUNWAY.x + RUNWAY.half + 6, RUNWAY.x + RUNWAY.half + 6.6, z - 7, z + 7, GY + 0.07);
+    // The link from the apron to the runway's south end, and its yellow line.
+    const LZ = RUNWAY.z1 - 9;
+    flat(M.asphalt, RUNWAY.x + RUNWAY.half, APRON.x0, LZ - 12, LZ + 8, GY + 0.04);
+    flat(M.paint, GATE_PLANE.x - 16.15, GATE_PLANE.x - 15.85, -400, GATE_PLANE.z, GY + 0.07);
+    flat(M.paint, RUNWAY.x + RUNWAY.half + 1, GATE_PLANE.x - 28, LZ - 0.15, LZ + 0.15, GY + 0.07);
+    {
+      const ax = GATE_PLANE.x - 16;
+      const bx = GATE_PLANE.x - 28;
+      const len = Math.hypot(bx - ax, LZ - 1 + 400);
+      const g = new THREE.PlaneGeometry(0.3, len);
+      g.rotateX(-Math.PI / 2);
+      g.rotateY(Math.atan2(bx - ax, LZ - 1 + 400));
+      g.translate((ax + bx) / 2, GY + 0.07, (-400 + LZ - 1) / 2);
+      put(M.paint, g);
+    }
+    // Hold short bar.
+    flat(M.paint, RUNWAY.x + RUNWAY.half + 3, RUNWAY.x + RUNWAY.half + 3.6, LZ - 7, LZ + 7, GY + 0.07);
     // Edge lights: white along the runway, green at the south threshold, red at the north end, blue on the taxiway.
     const dot = new THREE.BoxGeometry(0.35, 0.3, 0.35);
     const light = (m: THREE.Material, x: number, z: number) => {
@@ -396,17 +483,17 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
       light(glowGreen, RUNWAY.x + x, RUNWAY.z1 + 0.5);
       light(glowRed, RUNWAY.x + x, RUNWAY.z0 - 0.5);
     }
-    for (let z = -640; z <= -345; z += 25) for (const s of [-1, 1]) light(glowBlue, TAXI.x + s * (TAXI.half + 0.6), z);
-    // Approach light bars off the south end, on the grass.
-    for (let i = 1; i <= 5; i++) for (let x = -6; x <= 6; x += 2) light(glowWhite, RUNWAY.x + x * (1 + i * 0.12), RUNWAY.z1 + 22 + i * 10 > ISLE.z1 - 2 ? ISLE.z1 - 2 : RUNWAY.z1 + 22 + i * 10);
+    for (let x = RUNWAY.x + RUNWAY.half + 2; x < APRON.x0; x += 4) for (const dz of [-12.6, 8.6]) light(glowBlue, x, LZ + dz);
+    // Rabbit lights hung off the island's north edge, so the runway seems to run on into the sky.
+    for (let i = 1; i <= 6; i++) light(glowWhite, RUNWAY.x, ISLE.z0 - i * 1.6);
     dot.dispose();
     // Runway signs: black and yellow.
     const sTex = tex(signTex([{ text: "36  ←  A", size: 120, color: "#ffd84a" }], "#141414", 512, 192));
     const sMat = mat(new THREE.MeshStandardMaterial({ map: sTex, emissive: 0xffffff, emissiveMap: sTex, emissiveIntensity: 0.45 }));
-    for (const z of [-344]) {
+    for (const z of [LZ - 15]) {
       const g = new THREE.BoxGeometry(2.6, 1.0, 0.25);
       const m2 = new THREE.Mesh(geo(g), [M.dark, M.dark, M.dark, M.dark, sMat, sMat]);
-      m2.position.set(RUNWAY.x + RUNWAY.half + 9, GY + 0.8, z);
+      m2.position.set(RUNWAY.x + RUNWAY.half + 3, GY + 0.8, z);
       group.add(m2);
     }
   }
@@ -456,53 +543,116 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     }
   }
 
-  // ---- The causeway and the forecourt ------------------------------------------------------
+  // ---- The causeway, the Sky Lift and the forecourt -----------------------------------------
+  let liftCar: THREE.Group;
   {
     const { x, half, z0, z1 } = CAUSEWAY;
     // Steps up from the street.
-    const stepH = GY / RAMP.steps;
+    const stepH = DECK / RAMP.steps;
     for (let i = 0; i < RAMP.steps; i++) {
       const za = z0 - i * RAMP.d;
       box(M.paver, x - half, x + half, -2, stepH * (i + 1), za - RAMP.d, za);
       collide(x - half, x + half, za - RAMP.d, za, -2, stepH * (i + 1));
     }
     const deckZ0 = z0 - RAMP.steps * RAMP.d;
-    box(M.paver, x - half, x + half, GY - 0.6, GY, z1, deckZ0);
-    collide(x - half, x + half, z1, deckZ0, GY - 0.6, GY);
+    const end = LIFT.z - 6;
+    box(M.paver, x - half, x + half, DECK - 0.6, DECK, end, deckZ0);
+    collide(x - half, x + half, end, deckZ0, DECK - 0.6, DECK);
     // Piers into the sea.
-    for (let z = deckZ0 - 6; z > z1 + 3; z -= 14) for (const s of [-1, 1]) box(M.seawall, x + s * (half - 0.8) - 0.5, x + s * (half - 0.8) + 0.5, -6, GY - 0.6, z - 0.5, z + 0.5);
-    // Rails with a lamp every 12 m.
+    for (let z = deckZ0 - 6; z > end + 3; z -= 14) for (const s of [-1, 1]) box(M.seawall, x + s * (half - 0.8) - 0.5, x + s * (half - 0.8) + 0.5, -6, DECK - 0.6, z - 0.5, z + 0.5);
+    // Rails with a lamp every 12 m, closed across the far end.
     for (const s of [-1, 1]) {
-      box(M.chrome, x + s * half - 0.08, x + s * half + 0.08, GY + 1.0, GY + 1.12, z1, deckZ0);
-      collide(x + s * half - 0.15, x + s * half + 0.15, z1, deckZ0, GY, GY + 1.1);
-      for (let z = deckZ0 - 2; z > z1; z -= 4) cyl(M.chrome, x + s * half, z, GY, GY + 1.05, 0.05, 6);
-      for (let z = deckZ0 - 6; z > z1 + 2; z -= 12) {
-        cyl(M.dark, x + s * (half - 0.3), z, GY, GY + 4.2, 0.09, 8);
-        box(glowWhite, x + s * (half - 0.3) - 0.25, x + s * (half - 0.3) + 0.25, GY + 4.1, GY + 4.35, z - 0.25, z + 0.25);
+      box(M.chrome, x + s * half - 0.08, x + s * half + 0.08, DECK + 1.0, DECK + 1.12, end, deckZ0);
+      collide(x + s * half - 0.15, x + s * half + 0.15, end, deckZ0, DECK, DECK + 1.1);
+      for (let z = deckZ0 - 2; z > end; z -= 4) cyl(M.chrome, x + s * half, z, DECK, DECK + 1.05, 0.05, 6);
+      for (let z = deckZ0 - 6; z > end + 2; z -= 12) {
+        cyl(M.dark, x + s * (half - 0.3), z, DECK, DECK + 4.2, 0.09, 8);
+        box(glowWhite, x + s * (half - 0.3) - 0.25, x + s * (half - 0.3) + 0.25, DECK + 4.1, DECK + 4.35, z - 0.25, z + 0.25);
       }
     }
+    box(M.chrome, x - half, x + half, DECK + 1.0, DECK + 1.12, end - 0.08, end + 0.08);
+    collide(x - half, x + half, end - 0.3, end + 0.3, DECK, DECK + 2.4);
+
+    // The Sky Lift: a glass shaft with chrome hoops and a beam inside, a
+    // lit pad at each end, and a balcony at the top that joins the island.
+    const R = 3.4;
+    const shaft = new THREE.CylinderGeometry(R, R, GY - DECK + 3, low ? 18 : 28, 1, true);
+    shaft.translate(x, (GY + DECK + 3) / 2, LIFT.z);
+    put(glass, shaft);
+    for (let y = DECK + 3; y < GY + 3; y += 4.5) {
+      const hoop = new THREE.TorusGeometry(R + 0.05, 0.12, 6, low ? 18 : 28);
+      hoop.rotateX(Math.PI / 2);
+      hoop.translate(x, y, LIFT.z);
+      put(M.chrome, hoop);
+    }
+    for (const a of [0.6, 2.4, 3.9, 5.5]) cyl(M.chrome, x + Math.cos(a) * R, LIFT.z + Math.sin(a) * R, DECK, GY + 3, 0.14, 6);
+    const shaftBeam = new THREE.CylinderGeometry(1.6, 1.6, GY - DECK, 16, 1, true);
+    shaftBeam.translate(x, (GY + DECK) / 2, LIFT.z);
+    put(beamMat, shaftBeam);
+    const cap = new THREE.CylinderGeometry(R + 0.6, R + 0.6, 0.5, low ? 18 : 28);
+    cap.translate(x, GY + 3.25, LIFT.z);
+    put(M.purple, cap);
+    for (const y of [DECK + 0.03, GY + 0.06]) {
+      const pad = new THREE.CircleGeometry(LIFT.r, 32);
+      pad.rotateX(-Math.PI / 2);
+      pad.translate(x, y, LIFT.z);
+      put(glowTeal, pad);
+    }
+    // The balcony at the top, out from the island's south edge.
+    const bal = { x0: x - 6, x1: x + 6, z0: ISLE.z1, z1: LIFT.z + 5 };
+    box(M.white, bal.x0, bal.x1, GY - 1.2, GY, bal.z0 - 0.6, bal.z1);
+    box(glowTeal, bal.x0 - 0.05, bal.x1 + 0.05, GY - 0.8, GY - 0.5, bal.z1 - 0.05, bal.z1 + 0.05);
+    collide(bal.x0, bal.x1, bal.z0 - 0.6, bal.z1, GY - 1.2, GY);
+    for (const [ax, az, bx, bz] of [[bal.x0, bal.z0, bal.x0, bal.z1], [bal.x1, bal.z0, bal.x1, bal.z1], [bal.x0, bal.z1, bal.x1, bal.z1]]) {
+      const len = Math.hypot(bx - ax, bz - az);
+      const g = new THREE.BoxGeometry(len, 0.08, 0.12);
+      g.rotateY(-Math.atan2(bz - az, bx - ax));
+      g.translate((ax + bx) / 2, GY + 1.1, (az + bz) / 2);
+      put(M.chrome, g);
+      const pg = new THREE.PlaneGeometry(len, 0.95);
+      pg.rotateY(-Math.atan2(bz - az, bx - ax));
+      pg.translate((ax + bx) / 2, GY + 0.55, (az + bz) / 2);
+      put(glass, pg);
+      collide(Math.min(ax, bx) - 0.3, Math.max(ax, bx) + 0.3, Math.min(az, bz) - 0.3, Math.max(az, bz) + 0.3, GY, GY + 2.6);
+    }
+    // A sign at the foot: SKY LIFT, with an arrow up.
+    const lt = tex(signTex([{ text: "▲ SKY LIFT", size: 110, color: "#ffffff" }, { text: "stand on the light", size: 56, color: "#bff8f6", weight: 600 }], "#5a33c8", 1024, 256));
+    const lm = new THREE.Mesh(geo(new THREE.PlaneGeometry(6, 1.5)), mat(new THREE.MeshStandardMaterial({ map: lt, emissive: 0xffffff, emissiveMap: lt, emissiveIntensity: 0.4, side: THREE.DoubleSide })));
+    lm.position.set(x, DECK + 5.4, LIFT.z + R + 0.3);
+    group.add(lm);
+    // The car: a disc and a halo that ride with you.
+    liftCar = new THREE.Group();
+    const disc = new THREE.Mesh(geo(new THREE.CylinderGeometry(LIFT.r + 0.4, LIFT.r + 0.4, 0.18, 28)), M.chrome);
+    disc.position.y = -0.1;
+    const halo = new THREE.Mesh(geo(new THREE.TorusGeometry(LIFT.r + 0.5, 0.1, 6, 28).rotateX(Math.PI / 2)), glowTeal);
+    halo.position.y = 0.05;
+    liftCar.add(disc, halo);
+    liftCar.position.set(x, DECK, LIFT.z);
+    liftCar.visible = false;
+    group.add(liftCar);
+
     // Forecourt.
-    const F = { x0: -128, x1: -68, z0: TERM.zFront, z1: ISLE.z1 + 0.5 };
+    const F = { x0: -128, x1: -68, z0: TERM.zFront };
     // Paving by the doors, then lawns either side of a broad path.
-    flat(M.paver, F.x0, F.x1, F.z0, -376, GY + 0.03, 0);
-    flat(M.paver, x - 6, x + 6, -376, ISLE.z1 + 0.6, GY + 0.03);
+    flat(M.paver, F.x0, F.x1, F.z0, -404, GY + 0.03, 0);
+    flat(M.paver, x - 6, x + 6, -404, ISLE.z1 - 0.6, GY + 0.03);
     // A pond with a fountain jet on each lawn.
     for (const sx of [-1, 1]) {
       const pg = new THREE.CylinderGeometry(6, 6, 0.4, low ? 20 : 36);
-      pg.translate(x + sx * 24, GY + 0.1, -350);
+      pg.translate(x + sx * 24, GY + 0.1, -385);
       put(M.white, pg);
       const wg = new THREE.CircleGeometry(5.5, low ? 20 : 36);
       wg.rotateX(-Math.PI / 2);
-      wg.translate(x + sx * 24, GY + 0.32, -350);
+      wg.translate(x + sx * 24, GY + 0.32, -385);
       put(M.teal, wg);
-      cyl(glowWhite, x + sx * 24, -350, GY + 0.3, GY + 2.6, 0.12, 8, 0.3);
-      collide(x + sx * 24 - 5, x + sx * 24 + 5, -355, -345, GY, GY + 0.4);
+      cyl(glowWhite, x + sx * 24, -385, GY + 0.3, GY + 2.6, 0.12, 8, 0.3);
+      collide(x + sx * 24 - 5, x + sx * 24 + 5, -390, -380, GY, GY + 0.4);
     }
     // A walkway inlay from the causeway to the doors.
     flat(M.white, x - 2, x + 2, TERM.zFront, ISLE.z1 + 1, GY + 0.05);
     // Planters with trees down both sides.
     for (const sx of [-1, 1]) {
-      for (let z = -318; z > TERM.zFront + 12; z -= 18) {
+      for (let z = -374; z > TERM.zFront + 10; z -= 17) {
         const px = x + sx * 11;
         box(M.seawall, px - 1.6, px + 1.6, GY, GY + 0.7, z - 1.6, z + 1.6);
         collide(px - 1.6, px + 1.6, z - 1.6, z + 1.6, GY, GY + 0.7);
@@ -522,7 +672,7 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     }
     // The big sign over the forecourt: a purple arch with lit letters.
     const arch = new THREE.TorusGeometry(10, 0.55, 8, low ? 24 : 48, Math.PI);
-    arch.translate(x, GY, -306);
+    arch.translate(x, GY, ISLE.z1 - 3);
     put(M.purple, arch);
     const sTex = tex(
       canvasTex(1024, 192, (c) => {
@@ -539,7 +689,7 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     const sMat = mat(new THREE.MeshBasicMaterial({ map: sTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     const sg = new THREE.PlaneGeometry(15, 2.8);
     const sm = new THREE.Mesh(geo(sg), sMat);
-    sm.position.set(x, GY + 7.6, -306);
+    sm.position.set(x, GY + 7.6, ISLE.z1 - 3);
     group.add(sm);
   }
 
@@ -951,8 +1101,8 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
   // ---- A hangar north of the apron, and a windsock by the runway --------------------------
   let sock: THREE.Group;
   {
-    const hx = -142;
-    const hz = -606;
+    const hx = -90;
+    const hz = -538;
     const half = new THREE.CylinderGeometry(16, 16, 36, low ? 16 : 28, 1, true, -Math.PI / 2, Math.PI);
     half.rotateX(Math.PI / 2);
     half.rotateZ(0);
@@ -975,7 +1125,7 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     put(M.dark, door);
 
     sock = new THREE.Group();
-    sock.position.set(RUNWAY.x - RUNWAY.half - 12, GY, -470);
+    sock.position.set(RUNWAY.x - RUNWAY.half - 4, GY, -470);
     group.add(sock);
     const pole = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.08, 0.1, 6, 6)), M.white);
     pole.position.y = 3;
@@ -1102,6 +1252,12 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
   const showPos = new THREE.Vector3();
   const showFwd = new THREE.Vector3();
   let clock = 0;
+  // The Sky Lift: -1 when parked, else seconds into a ride.
+  let liftT = -1;
+  let liftUp = true;
+  let liftArmed = true;
+  let liftWait = 0;
+  let shuttleAt: number | null = null;
   const seed = Math.floor(Math.random() * 1000);
 
   const inTerminal = (p: THREE.Vector3) => p.x > TERM.x0 && p.x < TERM.x1 && p.z > TERM.zBack && p.z < TERM.zFront && p.y > GY - 1 && p.y < GY + TERM.h;
@@ -1186,8 +1342,8 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
   const api: Airport = {
     group,
     boxes,
-    entrance: new THREE.Vector3(CAUSEWAY.x, 0.2, CAUSEWAY.z0 + 5),
-    spawn: new THREE.Vector3(CAUSEWAY.x, GY + 0.3, -330),
+    entrance: new THREE.Vector3(CAUSEWAY.x, GY + 0.3, ISLE.z1 - 8),
+    spawn: new THREE.Vector3(CAUSEWAY.x, GY + 0.3, ISLE.z1 - 8),
     spawnYaw: 0,
     dutyFreeAt: new THREE.Vector3(DUTY_FREE_AT.x - 1.6, GY, DUTY_FREE_AT.z),
     update(dt, { player }) {
@@ -1218,15 +1374,46 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
         const on = lampT > 0 && Math.floor(lampT * 6) % 2 === 0;
         (scannerLamp.material as THREE.MeshBasicMaterial).color.setHex(lampT > 0 ? (lampBad ? (on ? 0xff3030 : 0x401010) : 0x3cff7a) : 0x3cff7a);
       }
-      // The show plane, hidden while a flight of yours is on the ground.
-      const vis = circuitAt(now / 1000, showPos, showFwd);
+      // The carrier shuttle, hidden while a flight of yours is on the ground.
+      const lap = shuttleAt ?? now / 1000;
+      const vis = circuitAt(lap, showPos, showFwd);
       const busy = !!flight && flight.t < T_AIR + 8;
       show.group.visible = vis && !busy;
       if (show.group.visible) {
         placePlane(show, showPos, showFwd, 0);
-        show.setGear(showPos.y < GY + 40);
+        show.setGear(circuitGear(lap));
       }
-      if (!flight) return null;
+      // The Sky Lift: stand on either pad for a moment and it carries you.
+      if (!flight) {
+        if (liftT >= 0) {
+          liftT += dt;
+          const u = smooth(0, LIFT.ride, liftT);
+          const y = liftUp ? DECK + (GY - DECK) * u : GY - (GY - DECK) * u;
+          liftCar.position.y = y;
+          liftCar.visible = true;
+          lock.set(LIFT.x, y + 0.05, LIFT.z);
+          if (liftT >= LIFT.ride) {
+            liftT = -1;
+            liftCar.visible = false;
+          }
+          return lock;
+        }
+        const d = Math.hypot(player.x - LIFT.x, player.z - LIFT.z);
+        if (d > LIFT.r + 1) liftArmed = true;
+        const atFoot = Math.abs(player.y - DECK) < 1.5;
+        const atTop = Math.abs(player.y - GY) < 1.5;
+        if (liftArmed && d < LIFT.r && (atFoot || atTop)) {
+          liftWait += dt;
+          if (liftWait > 0.5) {
+            liftUp = atFoot;
+            liftT = 0;
+            liftArmed = false;
+            liftWait = 0;
+            pending.push({ type: "lift", up: liftUp });
+          }
+        } else liftWait = 0;
+        return null;
+      }
       flight.t += dt;
       const f = flight;
       const t = f.t;
@@ -1281,7 +1468,7 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
     },
     flying: () => !!flight,
     ui(player) {
-      const here = player.x > ISLE.x0 - 4 && player.x < ISLE.x1 + 4 && player.z > ISLE.z0 - 4 && player.z < CAUSEWAY.z0 + 2;
+      const here = player.x > ISLE.x0 - 4 && player.x < ISLE.x1 + 4 && player.z > ISLE.z0 - 4 && player.z < CAUSEWAY.z0 + 2 && (player.z < CAUSEWAY.z1 + 10 || Math.abs(player.x - CAUSEWAY.x) < 12);
       let fl: AirportUi["flight"] = null;
       if (flight) {
         const c = captainLine(flight.plan, flight.t, flight.cargo);
@@ -1315,7 +1502,7 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
         shot.eye.y = GY + 15;
         shot.look.copy(pos).addScaledVector(fwd, 12).setY(GY + 3);
       } else if (ph === "lineup" || (ph === "takeoff" && t < T_ROLL + 5.5)) {
-        shot.eye.set(RUNWAY.x + RUNWAY.half + 16, GY + 2.2, RUNWAY.z1 - 150);
+        shot.eye.set(RUNWAY.x + RUNWAY.half + 9, GY + 2.4, RUNWAY.z0 + 22);
         shot.look.copy(pos).setY(pos.y + 3);
         shot.fov = ph === "lineup" ? 32 : 45;
       } else {
@@ -1355,7 +1542,11 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
         flight: flight ? { t: flight.t, dest: flight.plan.dest.key, phase: phaseAt(flight.plan, flight.t), tEnd: flight.plan.tEnd, at: flight.plan.arrive.toArray() } : null,
         plane: mine.group.position.toArray(),
         show: show.group.visible ? show.group.position.toArray() : null,
+        lift: liftT >= 0 ? { t: liftT, up: liftUp } : null,
       };
+    },
+    devShuttle(t) {
+      shuttleAt = t;
     },
     devBoard(dest, cargo = false) {
       cleared = true;

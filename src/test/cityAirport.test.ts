@@ -6,6 +6,7 @@ import {
   captainLine,
   CIRCUIT_S,
   circuitAt,
+  DECK_LANE,
   DESTINATIONS,
   GY,
   ISLE,
@@ -95,19 +96,32 @@ describe("Vibe Airport", () => {
     }
   });
 
-  it("flies the show circuit smoothly and lands on the runway", () => {
+  it("flies the carrier shuttle smoothly, landing on the runway and on the carrier", () => {
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     const f = new THREE.Vector3();
     circuitAt(0, a, f);
     let landed = false;
-    for (let t = 0.05; t < CIRCUIT_S; t += 0.05) {
-      const vis = circuitAt(t, b, f);
-      if (vis && a.distanceTo(b) > 0) expect(a.distanceTo(b), `t=${t}`).toBeLessThan(8);
+    let trapped = false;
+    for (let t = 0.05; t < CIRCUIT_S + 0.1; t += 0.05) {
+      circuitAt(t, b, f);
+      expect(Number.isFinite(b.x + b.y + b.z), `t=${t}`).toBe(true);
+      expect(a.distanceTo(b), `t=${t}`).toBeLessThan(8);
+      expect(Math.abs(f.length() - 1), `t=${t}`).toBeLessThan(1e-3);
       if (b.y < GY + 0.1 && Math.abs(b.z - (RUNWAY.z0 + RUNWAY.z1) / 2) < 100) landed = true;
+      if (b.y < DECK_LANE.top + 0.1 && Math.abs(b.x - DECK_LANE.land) < 6 && b.z > DECK_LANE.bow && b.z < DECK_LANE.stern) trapped = true;
+      // Never underwater or into the city's towers while airborne.
+      expect(b.y).toBeGreaterThan(DECK_LANE.top - 0.01);
       a.copy(b);
     }
     expect(landed).toBe(true);
+    expect(trapped).toBe(true);
+  });
+
+  it("floats the island well above the sea", () => {
+    expect(GY).toBeGreaterThan(30);
+    expect(ISLE.x1 - ISLE.x0).toBeLessThan(160);
+    expect(ISLE.z1 - ISLE.z0).toBeLessThan(220);
   });
 
   it("writes a board and finds something at security every time", () => {
