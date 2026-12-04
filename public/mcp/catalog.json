@@ -1,8 +1,113 @@
 {
- "generated": "2026-12-04T08:01:45.686Z",
+ "generated": "2026-12-04T14:47:46.309Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
+  {
+   "key": "city",
+   "route": "/city",
+   "aliases": [
+    "/world"
+   ],
+   "name": "Vibe City",
+   "emoji": "🏙️",
+   "kind": "world",
+   "blurb": "Jetpack a neon district — multiplayer, NPCs, star runs, and Vibey to talk to. Then swim out and dive: the bay has wrecks on the bottom, and somewhere offshore it does not have a bottom at all.",
+   "status": "Playable — multiplayer",
+   "source": "src/pages/City.tsx + src/components/city + src/city",
+   "url": "https://myvibeverse.com/city"
+  },
+  {
+   "key": "hoops",
+   "route": "/hoops",
+   "aliases": [
+    "/basketball",
+    "/vibe-hoops",
+    "/bball",
+    "/vibe-dome"
+   ],
+   "name": "Vibe Hoops",
+   "emoji": "🏀",
+   "kind": "game",
+   "blurb": "Three-on-three basketball in the Vibe Dome, a sold-out arena with a four-sided jumbotron, sweeping spotlights and a crowd that roars when somebody throws one down. Play as Vibey, Mad Mort's junkyard crew, the samurai, the pirates, the wizards or your own My Vibe character. Hold shoot and let go at the top of the meter for a perfect shot, sprint in for a dunk, or lob it up for an alley-oop. Play the computer, a friend on the same keyboard, or friends online on their own phones.",
+   "status": "Playable on phone (thumb stick) and desktop, 1 to 6 players, online rooms",
+   "source": "src/hoops",
+   "url": "https://myvibeverse.com/hoops"
+  },
+  {
+   "key": "magician",
+   "route": "/magician",
+   "aliases": [
+    "/vibe-magician",
+    "/hoshimura",
+    "/genie"
+   ],
+   "name": "The Magician",
+   "emoji": "🪄",
+   "kind": "hangout",
+   "blurb": "A valley village in rural Japan, and Vibey floating beside you in a wizard's hat. Say what you want the world to be, out loud, and it becomes it while you watch: rain, midnight, a cherry forest, northern lights, fireballs from the mountain. Rain puts the fireballs out.",
+   "status": "Playable — voice over OpenAI Realtime 2.1 or Live 1, flat, phone, or VR headset",
+   "source": "src/magician + src/pages/Magician.tsx + supabase/functions/vibe-magician-voice",
+   "url": "https://myvibeverse.com/magician"
+  },
+  {
+   "key": "vibequest",
+   "route": "/vibequest",
+   "aliases": [
+    "/vibe-quest",
+    "/quest"
+   ],
+   "name": "VibeQuest",
+   "emoji": "🤖",
+   "kind": "game",
+   "blurb": "A side-scrolling platformer across floating sky islands: run and jump as a little orange robot, grab Vibe Coins and reach the portal, then take on a boss rush, a spooky zombie run, a candy run, a two-player couch fighter and co-op boss fights. Pick a character or upload your own, and challenge a friend online with a room link.",
+   "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
+   "source": "src/vibequest",
+   "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "kart",
+   "route": "/kart",
+   "aliases": [
+    "/kart-mp"
+   ],
+   "name": "Vibe Kart",
+   "emoji": "🏁",
+   "kind": "game",
+   "blurb": "Arcade kart racing — drift for mini-turbos, sling shells, and take the hairpin shortcut. Race the CPU field, or share a room code and put up to five friends on the grid.",
+   "status": "Playable — single player and six-kart rooms",
+   "source": "src/kart",
+   "url": "https://myvibeverse.com/kart"
+  },
+  {
+   "key": "rainbow-road",
+   "route": "/rainbow-road",
+   "aliases": [
+    "/prism-skyway",
+    "/skyway"
+   ],
+   "name": "Prism Skyway",
+   "emoji": "🌈",
+   "kind": "game",
+   "blurb": "Vibe Kart's rainbow road in the sky: a glowing ribbon high above Vibe Summit at twilight, with the snowy peak below, a jump over nothing and open edges you can fall off. Same karts, same drift and mini-turbos, eight on the grid or a room code for friends.",
+   "status": "New: a Vibe Kart course",
+   "source": "src/kart/rainbow",
+   "url": "https://myvibeverse.com/rainbow-road"
+  },
+  {
+   "key": "summit",
+   "route": "/summit",
+   "aliases": [
+    "/vibe-summit"
+   ],
+   "name": "Vibe Summit",
+   "emoji": "🏔️",
+   "kind": "game",
+   "blurb": "A 5,000 ft mountain with a snowy forest at its feet. Pick your way down: carve it on skis, spin a snowboard off the kickers, dive a wingsuit through the rings or float a paraglider on the thermals. Then ride the rainbow beam up into Vibe Kart and race the Prism Skyway above the peak.",
+   "status": "New: four ways down and a rainbow road",
+   "source": "src/summit + src/pages/Summit.tsx",
+   "url": "https://myvibeverse.com/summit"
+  },
   {
    "key": "island",
    "route": "/city?spawn=island",
@@ -14,6 +119,155 @@
    "status": null,
    "source": "src/components/city",
    "url": "https://myvibeverse.com/city?spawn=island"
+  },
+  {
+   "key": "oni",
+   "route": "/zombies",
+   "aliases": [
+    "/zombie",
+    "/oni",
+    "/tag",
+    "/oni-gokko"
+   ],
+   "name": "Zombie Tag",
+   "emoji": "🧟",
+   "kind": "game",
+   "blurb": "Tag at a summer festival for everybody in the room at once, with a twist: one player starts as a zombie, and anyone it touches turns too. Type a name, get a random character, and run. Last human standing wins. Phones, laptops and VR headsets in the same square.",
+   "status": "Playable — multiplayer, phone, laptop or VR; ?show for the projector",
+   "source": "src/oni + src/pages/Oni.tsx",
+   "url": "https://myvibeverse.com/zombies"
+  },
+  {
+   "key": "pool",
+   "route": "/pool",
+   "aliases": [
+    "/8-ball",
+    "/8ball",
+    "/eight-ball",
+    "/billiards"
+   ],
+   "name": "8-Ball Club",
+   "emoji": "🎱",
+   "kind": "game",
+   "blurb": "Eight-ball pool with physics that feel right: draw, follow and english all work, balls click and rattle into the leather, and the cushions throw spin back at you. Drag to aim, pull the cue back to shoot, call your pocket for the 8. Play the computer on easy, normal or hard, pass the phone to a friend, or send a link and play them online. Five tables, from a club room to deep space.",
+   "status": "Playable on phone and desktop, vs computer, pass and play, online by link",
+   "source": "src/pool",
+   "url": "https://myvibeverse.com/pool"
+  },
+  {
+   "key": "apartment",
+   "route": "/apartment",
+   "aliases": [
+    "/apartments",
+    "/loft",
+    "/lofts",
+    "/my-place",
+    "/apt"
+   ],
+   "name": "Vibe Lofts",
+   "emoji": "🏠",
+   "kind": "hangout",
+   "blurb": "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
+   "status": "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
+   "source": "src/apartment",
+   "url": "https://myvibeverse.com/apartment"
+  },
+  {
+   "key": "vibe-cup",
+   "route": "/vibe-cup",
+   "aliases": [
+    "/soccer",
+    "/football",
+    "/futbol",
+    "/kickabout"
+   ],
+   "name": "Vibe Cup",
+   "emoji": "⚽",
+   "kind": "game",
+   "blurb": "Five-a-side arcade soccer in a floodlit cage. Play the Vibe Cup, a six-club tournament where every other match runs live beside yours, or a quick match. Pick a club from around the Vibe Verse, ping passes about, slide in for the ball and hold shoot for a flaming SUPER SHOT. Two and a half minutes, golden goal if it is level. Play the computer, a friend on the same keyboard, or up to three friends online, each on their own phone.",
+   "status": "Playable on phone (thumb stick) and desktop, 1 to 4 players, online rooms",
+   "source": "src/vibecup",
+   "url": "https://myvibeverse.com/vibe-cup"
+  },
+  {
+   "key": "flag-war",
+   "route": "/flag-war",
+   "aliases": [
+    "/flagwar",
+    "/flags"
+   ],
+   "name": "Flag War",
+   "emoji": "🚩",
+   "kind": "game",
+   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
+   "status": "Playable on phone and desktop, vs five computer nations",
+   "source": "src/flagwar",
+   "url": "https://myvibeverse.com/flag-war"
+  },
+  {
+   "key": "mort-maze",
+   "route": "/mort-maze",
+   "aliases": [
+    "/maze",
+    "/chomp",
+    "/munch"
+   ],
+   "name": "Mort's Maze",
+   "emoji": "🎈",
+   "kind": "game",
+   "blurb": "A maze chase on Vibe Island at night. Roll Vibey round the hedges eating every Vibey Coin while Mad Mort, Lunatic Linda, Hubcap Hank and Rusty Ray hunt you down. Pop a water balloon and the whole crew is soaked and running, so splash them back to the junkyard for big points.",
+   "status": "Playable on phone (swipe) and desktop, three mazes",
+   "source": "src/mortmaze",
+   "url": "https://myvibeverse.com/mort-maze"
+  },
+  {
+   "key": "volley",
+   "route": "/volt-volley",
+   "aliases": [
+    "/volley",
+    "/paddle",
+    "/paddles",
+    "/paddle-duel"
+   ],
+   "name": "Volt Volley",
+   "emoji": "🏓",
+   "kind": "game",
+   "blurb": "A neon paddle duel made for two people and one phone. Lay it flat between you, each slide a finger along your own end, and knock the ball back and forth. Hit it off the edge of your paddle to angle it, swipe as you hit to bend it with spin, and hang on when a long rally goes into OVERDRIVE. Or play the computer on easy, normal or hard. First to 5, 7 or 11.",
+   "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
+   "source": "src/volley",
+   "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "solitaire",
+   "route": "/solitaire",
+   "aliases": [
+    "/klondike",
+    "/freecell",
+    "/cards",
+    "/patience"
+   ],
+   "name": "Solitaire",
+   "emoji": "🃏",
+   "kind": "game",
+   "blurb": "The card game everybody knows, made to feel good. Drag a card or just tap it and it flies to the best spot, undo as much as you like, draw one or three, and when you win the whole deck bounces off the table. Switch to FreeCell for the thinking version, and pick a look: card club felt, neon night, island sunset, airmail or deep space.",
+   "status": "Playable on phone and desktop, Klondike and FreeCell",
+   "source": "src/solitaire",
+   "url": "https://myvibeverse.com/solitaire"
+  },
+  {
+   "key": "films",
+   "route": "/films",
+   "aliases": [
+    "/movies",
+    "/film-library"
+   ],
+   "name": "Film Library",
+   "emoji": "🎬",
+   "kind": "hangout",
+   "blurb": "Every film from the Vibe Cinema in one place, to watch on any screen: Vibe Life Season One and the Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap one to play it, share a link to it, or walk into the Cinema in Vibe City and watch it on the big screen.",
+   "status": "Watchable on phone and desktop",
+   "source": "src/pages/Films.tsx + src/films + src/city/cinema/films.ts",
+   "url": "https://myvibeverse.com/films"
   },
   {
    "key": "thalassa",
@@ -46,213 +300,6 @@
    "url": "https://myvibeverse.com/horizon"
   },
   {
-   "key": "rainbow-road",
-   "route": "/rainbow-road",
-   "aliases": [
-    "/prism-skyway",
-    "/skyway"
-   ],
-   "name": "Prism Skyway",
-   "emoji": "🌈",
-   "kind": "game",
-   "blurb": "Vibe Kart's rainbow road in the sky: a glowing ribbon high above Vibe Summit at twilight, with the snowy peak below, a jump over nothing and open edges you can fall off. Same karts, same drift and mini-turbos, eight on the grid or a room code for friends.",
-   "status": "New: a Vibe Kart course",
-   "source": "src/kart/rainbow",
-   "url": "https://myvibeverse.com/rainbow-road"
-  },
-  {
-   "key": "kart",
-   "route": "/kart",
-   "aliases": [
-    "/kart-mp"
-   ],
-   "name": "Vibe Kart",
-   "emoji": "🏁",
-   "kind": "game",
-   "blurb": "Arcade kart racing — drift for mini-turbos, sling shells, and take the hairpin shortcut. Race the CPU field, or share a room code and put up to five friends on the grid.",
-   "status": "Playable — single player and six-kart rooms",
-   "source": "src/kart",
-   "url": "https://myvibeverse.com/kart"
-  },
-  {
-   "key": "summit",
-   "route": "/summit",
-   "aliases": [
-    "/vibe-summit"
-   ],
-   "name": "Vibe Summit",
-   "emoji": "🏔️",
-   "kind": "game",
-   "blurb": "A 5,000 ft mountain with a snowy forest at its feet. Pick your way down: carve it on skis, spin a snowboard off the kickers, dive a wingsuit through the rings or float a paraglider on the thermals. Then ride the rainbow beam up into Vibe Kart and race the Prism Skyway above the peak.",
-   "status": "New: four ways down and a rainbow road",
-   "source": "src/summit + src/pages/Summit.tsx",
-   "url": "https://myvibeverse.com/summit"
-  },
-  {
-   "key": "hoops",
-   "route": "/hoops",
-   "aliases": [
-    "/basketball",
-    "/vibe-hoops",
-    "/bball",
-    "/vibe-dome"
-   ],
-   "name": "Vibe Hoops",
-   "emoji": "🏀",
-   "kind": "game",
-   "blurb": "Three-on-three basketball in the Vibe Dome, a sold-out arena with a four-sided jumbotron, sweeping spotlights and a crowd that roars when somebody throws one down. Play as Vibey, Mad Mort's junkyard crew, the samurai, the pirates, the wizards or your own My Vibe character. Hold shoot and let go at the top of the meter for a perfect shot, sprint in for a dunk, or lob it up for an alley-oop. Play the computer, a friend on the same keyboard, or friends online on their own phones.",
-   "status": "Playable on phone (thumb stick) and desktop, 1 to 6 players, online rooms",
-   "source": "src/hoops",
-   "url": "https://myvibeverse.com/hoops"
-  },
-  {
-   "key": "flag-war",
-   "route": "/flag-war",
-   "aliases": [
-    "/flagwar",
-    "/flags"
-   ],
-   "name": "Flag War",
-   "emoji": "🚩",
-   "kind": "game",
-   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
-   "status": "Playable on phone and desktop, vs five computer nations",
-   "source": "src/flagwar",
-   "url": "https://myvibeverse.com/flag-war"
-  },
-  {
-   "key": "vibequest",
-   "route": "/vibequest",
-   "aliases": [
-    "/vibe-quest",
-    "/quest"
-   ],
-   "name": "VibeQuest",
-   "emoji": "🤖",
-   "kind": "game",
-   "blurb": "A side-scrolling platformer across floating sky islands: run and jump as a little orange robot, grab Vibe Coins and reach the portal, then take on a boss rush, a spooky zombie run, a candy run, a two-player couch fighter and co-op boss fights. Pick a character or upload your own, and challenge a friend online with a room link.",
-   "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
-   "source": "src/vibequest",
-   "url": "https://myvibeverse.com/vibequest"
-  },
-  {
-   "key": "volley",
-   "route": "/volt-volley",
-   "aliases": [
-    "/volley",
-    "/paddle",
-    "/paddles",
-    "/paddle-duel"
-   ],
-   "name": "Volt Volley",
-   "emoji": "🏓",
-   "kind": "game",
-   "blurb": "A neon paddle duel made for two people and one phone. Lay it flat between you, each slide a finger along your own end, and knock the ball back and forth. Hit it off the edge of your paddle to angle it, swipe as you hit to bend it with spin, and hang on when a long rally goes into OVERDRIVE. Or play the computer on easy, normal or hard. First to 5, 7 or 11.",
-   "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
-   "source": "src/volley",
-   "url": "https://myvibeverse.com/volt-volley"
-  },
-  {
-   "key": "films",
-   "route": "/films",
-   "aliases": [
-    "/movies",
-    "/film-library"
-   ],
-   "name": "Film Library",
-   "emoji": "🎬",
-   "kind": "hangout",
-   "blurb": "Every film from the Vibe Cinema in one place, to watch on any screen: Vibe Life Season One and the Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap one to play it, share a link to it, or walk into the Cinema in Vibe City and watch it on the big screen.",
-   "status": "Watchable on phone and desktop",
-   "source": "src/pages/Films.tsx + src/films + src/city/cinema/films.ts",
-   "url": "https://myvibeverse.com/films"
-  },
-  {
-   "key": "apartment",
-   "route": "/apartment",
-   "aliases": [
-    "/apartments",
-    "/loft",
-    "/lofts",
-    "/my-place",
-    "/apt"
-   ],
-   "name": "Vibe Lofts",
-   "emoji": "🏠",
-   "kind": "hangout",
-   "blurb": "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
-   "status": "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
-   "source": "src/apartment",
-   "url": "https://myvibeverse.com/apartment"
-  },
-  {
-   "key": "pool",
-   "route": "/pool",
-   "aliases": [
-    "/8-ball",
-    "/8ball",
-    "/eight-ball",
-    "/billiards"
-   ],
-   "name": "8-Ball Club",
-   "emoji": "🎱",
-   "kind": "game",
-   "blurb": "Eight-ball pool with physics that feel right: draw, follow and english all work, balls click and rattle into the leather, and the cushions throw spin back at you. Drag to aim, pull the cue back to shoot, call your pocket for the 8. Play the computer on easy, normal or hard, pass the phone to a friend, or send a link and play them online. Five tables, from a club room to deep space.",
-   "status": "Playable on phone and desktop, vs computer, pass and play, online by link",
-   "source": "src/pool",
-   "url": "https://myvibeverse.com/pool"
-  },
-  {
-   "key": "solitaire",
-   "route": "/solitaire",
-   "aliases": [
-    "/klondike",
-    "/freecell",
-    "/cards",
-    "/patience"
-   ],
-   "name": "Solitaire",
-   "emoji": "🃏",
-   "kind": "game",
-   "blurb": "The card game everybody knows, made to feel good. Drag a card or just tap it and it flies to the best spot, undo as much as you like, draw one or three, and when you win the whole deck bounces off the table. Switch to FreeCell for the thinking version, and pick a look: card club felt, neon night, island sunset, airmail or deep space.",
-   "status": "Playable on phone and desktop, Klondike and FreeCell",
-   "source": "src/solitaire",
-   "url": "https://myvibeverse.com/solitaire"
-  },
-  {
-   "key": "vibe-cup",
-   "route": "/vibe-cup",
-   "aliases": [
-    "/soccer",
-    "/football",
-    "/futbol",
-    "/kickabout"
-   ],
-   "name": "Vibe Cup",
-   "emoji": "⚽",
-   "kind": "game",
-   "blurb": "Five-a-side arcade soccer in a floodlit cage. Play the Vibe Cup, a six-club tournament where every other match runs live beside yours, or a quick match. Pick a club from around the Vibe Verse, ping passes about, slide in for the ball and hold shoot for a flaming SUPER SHOT. Two and a half minutes, golden goal if it is level. Play the computer, a friend on the same keyboard, or up to three friends online, each on their own phone.",
-   "status": "Playable on phone (thumb stick) and desktop, 1 to 4 players, online rooms",
-   "source": "src/vibecup",
-   "url": "https://myvibeverse.com/vibe-cup"
-  },
-  {
-   "key": "mort-maze",
-   "route": "/mort-maze",
-   "aliases": [
-    "/maze",
-    "/chomp",
-    "/munch"
-   ],
-   "name": "Mort's Maze",
-   "emoji": "🎈",
-   "kind": "game",
-   "blurb": "A maze chase on Vibe Island at night. Roll Vibey round the hedges eating every Vibey Coin while Mad Mort, Lunatic Linda, Hubcap Hank and Rusty Ray hunt you down. Pop a water balloon and the whole crew is soaked and running, so splash them back to the junkyard for big points.",
-   "status": "Playable on phone (swipe) and desktop, three mazes",
-   "source": "src/mortmaze",
-   "url": "https://myvibeverse.com/mort-maze"
-  },
-  {
    "key": "bots",
    "route": "/bots",
    "aliases": [
@@ -265,23 +312,6 @@
    "status": "Playable — phone or laptop, challenge links",
    "source": "src/bots + src/pages/Bots.tsx + supabase/functions/bot-forge",
    "url": "https://myvibeverse.com/bots"
-  },
-  {
-   "key": "oni",
-   "route": "/zombies",
-   "aliases": [
-    "/zombie",
-    "/oni",
-    "/tag",
-    "/oni-gokko"
-   ],
-   "name": "Zombie Tag",
-   "emoji": "🧟",
-   "kind": "game",
-   "blurb": "Tag at a summer festival for everybody in the room at once, with a twist: one player starts as a zombie, and anyone it touches turns too. Type a name, get a random character, and run. Last human standing wins. Phones, laptops and VR headsets in the same square.",
-   "status": "Playable — multiplayer, phone, laptop or VR; ?show for the projector",
-   "source": "src/oni + src/pages/Oni.tsx",
-   "url": "https://myvibeverse.com/zombies"
   },
   {
    "key": "boxing",
@@ -298,22 +328,6 @@
    "status": "New: camera boxing on a phone or laptop, or thumbs and keys",
    "source": "src/boxing + src/pages/Boxing.tsx",
    "url": "https://myvibeverse.com/boxing"
-  },
-  {
-   "key": "magician",
-   "route": "/magician",
-   "aliases": [
-    "/vibe-magician",
-    "/hoshimura",
-    "/genie"
-   ],
-   "name": "The Magician",
-   "emoji": "🪄",
-   "kind": "hangout",
-   "blurb": "A valley village in rural Japan, and Vibey floating beside you in a wizard's hat. Say what you want the world to be, out loud, and it becomes it while you watch: rain, midnight, a cherry forest, northern lights, fireballs from the mountain. Rain puts the fireballs out.",
-   "status": "Playable — voice over OpenAI Realtime 2.1 or Live 1, flat, phone, or VR headset",
-   "source": "src/magician + src/pages/Magician.tsx + supabase/functions/vibe-magician-voice",
-   "url": "https://myvibeverse.com/magician"
   },
   {
    "key": "better-fortnite",
@@ -649,20 +663,6 @@
    "status": "Playable — a room, and a walk",
    "source": "src/conservatory",
    "url": "https://myvibeverse.com/conservatory"
-  },
-  {
-   "key": "city",
-   "route": "/city",
-   "aliases": [
-    "/world"
-   ],
-   "name": "Vibe City",
-   "emoji": "🏙️",
-   "kind": "world",
-   "blurb": "Jetpack a neon district — multiplayer, NPCs, star runs, and Vibey to talk to. Then swim out and dive: the bay has wrecks on the bottom, and somewhere offshore it does not have a bottom at all.",
-   "status": "Playable — multiplayer",
-   "source": "src/pages/City.tsx + src/components/city + src/city",
-   "url": "https://myvibeverse.com/city"
   },
   {
    "key": "vibeverse",
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🕹️",
+   "title": "A tidier front page, with Vibe City up top",
+   "body": "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
+   "route": "/",
+   "world": null
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🌾",
    "title": "Real grass all over Vibe City, and waves that stop at the shore",
    "body": "Every lawn in the city now has real swaying grass when you walk on it: the parks, Placida's hilltop, the Rock, the radio island, the Circus, the sky airport, the sky islands and the Ashram, with tall gold grass across the Vibe Safari. The sea also knows where the islands are now, so waves turn turquoise and break white at their edges instead of washing over the Safari and the other islands. On slower devices the grass thins out on its own.",
@@ -4852,14 +4860,6 @@
    "emoji": "🛩️",
    "title": "Four kinds of plane on the carrier",
    "body": "The VVS Daybreak got a refit and a flight line. The carrier is now the only home of the jets (the old runway by the city is gone). Take the tender from the little jetty at the end of the south shore street and it drops you right by four gold rings, each with a plane on it: the blue and gold Vibe Angel, the Skylark propeller stunt plane, the Lancer interceptor (the fastest thing on the deck) and, if you are lucky, the rare Starwing star fighter or the legendary Golden Angel. Crash one and its ring stays empty for four minutes while the crew brings up a replacement, so fly carefully.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "📸",
-   "title": "Photo Mode in Vibe City",
-   "body": "Press P, or 📸 Photo under More, and every button disappears so it is just you and the city. Pick a look (Golden hour, Noir, Dreamy, Vapor, Old film), drop it in a Polaroid, a Greetings from Vibe City postcard or a widescreen frame with the place and date on it, and save or share the shot.",
    "route": "/city",
    "world": "Vibe City"
   }
