@@ -214,3 +214,15 @@ export function carouselRequested(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("entry") === "carousel";
 }
+
+/**
+ * Whether /city shows the in-between loading screen at all. Off by default
+ * since Dec 4 2026: Jack found the plain entry (painted backdrop, then the
+ * live flyover picker) smoother on his phone than any screen in between.
+ * `?entry=carousel` (choose while it loads) and `?loader` (the "Developing"
+ * picture) keep both prototypes reachable for comparing.
+ */
+export function loaderRequested(): boolean {
+  if (typeof window === "undefined") return false;
+  return carouselRequested() || new URLSearchParams(window.location.search).has("loader");
+}

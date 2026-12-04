@@ -229,7 +229,7 @@ import { applyStickers } from "@/components/city/stickerMesh";
 import CityEntryScreen, { generateFunName } from "@/components/city/CityEntryScreen";
 import CityFlyoverEntry, { EntryLookSwitcher } from "@/components/city/CityFlyoverEntry";
 import CityLoader, { carouselActive, carouselPickSoFar, endCityVisit } from "@/components/city/CityLoader";
-import { carouselRequested, loaderCast } from "@/city/loader/cast";
+import { carouselRequested, loaderCast, loaderRequested } from "@/city/loader/cast";
 import { saveLastFrame } from "@/city/loader/mood";
 import { flyoverFromSearch, flyoverShot } from "@/city/flyover";
 import { generateCharacterName } from "@/lib/character-naming";
@@ -1944,6 +1944,16 @@ export default function City() {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    /* Phones: no picture bigger than 1024 px on the GPU. The city's painted
+       canvases (signs, posters, screens) and a few photos run to 2048 px; on a
+       phone they draw a few hundred pixels wide, and the extra resolution was
+       about 50 MB of memory, which is where iOS starts reloading the tab (that
+       reload is what an Enter that "bounces you back" to the picker looks
+       like, Jack Dec 4 2026). three reads this cap on every upload and scales
+       the image down to fit; the shadow map read its own copy at creation. */
+    if (Math.min(window.innerWidth, window.innerHeight) < 700 && window.matchMedia?.("(pointer: coarse)").matches) {
+      renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 1024);
+    }
 
     /**
      * Tone mapping. The city rendered with none at all, which is why every
@@ -12708,11 +12718,13 @@ export default function City() {
     [charName, playerName],
   );
   const carouselShown = carouselOn;
+  // The in-between loading screen is opt-in now (see loaderRequested).
+  const [showLoader] = useState(loaderRequested);
 
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
-      <CityLoader
+      {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
         done={cityReady && (entered ? pilotReady : !carouselShown)}
@@ -12723,7 +12735,7 @@ export default function City() {
           setCarouselPick(id);
           setCarouselOn(false);
         }}
-      />
+      />}
       {photoOpen && (
         <PhotoMode
           capture={() => photoCaptureRef.current?.() ?? null}
