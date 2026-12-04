@@ -41,7 +41,7 @@ export function createBusMusic(): BusMusic {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
-  let buf: Float32Array | null = null;
+  let buf: Float32Array<ArrayBuffer> | null = null;
   let noise: AudioBuffer | null = null;
   let level = 0;
   let muted = false;

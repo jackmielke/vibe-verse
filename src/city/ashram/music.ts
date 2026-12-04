@@ -37,7 +37,7 @@ export function createAshramMusic(): AshramMusic {
   let dry: GainNode | null = null;
   let verb: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
-  let meterBuf: Float32Array | null = null;
+  let meterBuf: Float32Array<ArrayBuffer> | null = null;
   let noise: AudioBuffer | null = null;
   let level = 0;
   let muted = false;

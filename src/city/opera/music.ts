@@ -27,7 +27,7 @@ export function createOperaMusic(): OperaMusic {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let analyser: AnalyserNode | null = null;
-  let meterBuf: Float32Array | null = null;
+  let meterBuf: Float32Array<ArrayBuffer> | null = null;
   let dry: GainNode | null = null;
   let verb: GainNode | null = null;
   let noise: AudioBuffer | null = null;
