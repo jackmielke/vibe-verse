@@ -41,6 +41,7 @@ import { useLook } from "./looks";
 import { introStyle, sinceOpen } from "./opening";
 import WhatsNewList from "@/whatsnew/WhatsNewList";
 import DailyReport from "./DailyReport";
+import ThingMaker from "./ThingMaker";
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
@@ -68,6 +69,8 @@ const SHIP_KEY = "vibe.buildMode.ship";
 const BILLING_KEY = "vibe.buildMode.billing";
 const LAYOUT_KEY = "vibe.buildMode.layout";
 const TAB_KEY = "vibe.buildMode.tab";
+/** Make a thing (preview, then place) or change the world (a code build). */
+const KIND_KEY = "vibe.buildMode.kind";
 /** What's New entries already shown inside build mode, by id. */
 const NEWS_KEY = "vibe.buildMode.newsSeen";
 
@@ -246,6 +249,13 @@ export default function BuildModePanel({
     return () => window.clearTimeout(t);
   }, []);
   const [picking, setPicking] = useState(false);
+  const [kind, setKindState] = useState<"thing" | "change">(() =>
+    readPref(KIND_KEY, "thing") === "change" ? "change" : "thing",
+  );
+  const setKind = (k: "thing" | "change") => {
+    setKindState(k);
+    writePref(KIND_KEY, k);
+  };
   const [builds, setBuilds] = useState<Build[]>(() => cachedBuilds()?.builds ?? []);
   const [configured, setConfigured] = useState<boolean | null>(() => cachedStatus()?.configured ?? null);
   const [admin, setAdmin] = useState(() => cachedStatus()?.admin ?? false);
@@ -514,6 +524,29 @@ export default function BuildModePanel({
     </div>
   );
 
+  const kindTabs = (
+    <div className="grid grid-cols-2 gap-1 rounded-lg bg-white/[0.05] p-1 text-xs" role="tablist" aria-label="What to ask for">
+      {(
+        [
+          ["thing", "🏗️ Make a thing", "Vibey draws it in seconds, you see it, then you place it"],
+          ["change", "🛠️ Change the code", "Vibey edits the world's code, a few minutes, then it ships"],
+        ] as const
+      ).map(([k, label, hint]) => (
+        <button
+          key={k}
+          type="button"
+          role="tab"
+          aria-selected={kind === k}
+          title={hint}
+          onClick={() => setKind(k)}
+          className={`rounded-md py-1.5 font-semibold ${kind === k ? "bg-white text-black" : "text-white/60 hover:text-white"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   const layoutButtons = (
     <div className="flex items-center gap-0.5">
       <button
@@ -558,6 +591,11 @@ export default function BuildModePanel({
         {configured === false && (
           <div className="rounded-md bg-amber-400/15 px-2 py-1.5 text-[11px] text-amber-100">Not switched on yet.</div>
         )}
+        {kindTabs}
+        {kind === "thing" ? (
+          <ThingMaker speed={mode} onPlace={leave} compact />
+        ) : (
+        <>
         {promptBox(2)}
         {audience}
         <div className="flex items-center gap-2">
@@ -572,6 +610,8 @@ export default function BuildModePanel({
             {sending ? "Sending…" : ship ? "Build for everyone" : "Build for me"}
           </button>
         </div>
+        </>
+        )}
         {notes}
         {unreadNews > 0 && (
           <button
@@ -629,35 +669,28 @@ export default function BuildModePanel({
         {layoutButtons}
       </div>
 
-      <div className="space-y-3 border-b border-white/10 px-4 py-4">
+      <div className="max-h-[72vh] shrink-0 space-y-3 overflow-y-auto border-b border-white/10 px-4 py-4">
         {configured === false && (
           <div className="rounded-md bg-amber-400/15 px-3 py-2 text-xs text-amber-100">
             Not switched on yet: the GitHub token for build mode has not been added.
           </div>
         )}
+        {kindTabs}
+        {kind === "thing" ? (
+          <>
+            <ThingMaker speed={mode} onPlace={leave} />
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-white/50">Detail</span>
+              {speed}
+            </div>
+          </>
+        ) : (
+        <>
         {promptBox(4)}
 
         {audience}
         <div className="flex items-center justify-between gap-2">{speed}</div>
 
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-white/50">Vibey looks like</span>
-          <button
-            type="button"
-            onClick={() => setPicking(true)}
-            className="vbl group flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-0.5 pl-0.5 pr-3 hover:bg-white/[0.09]"
-            style={{ position: "static", animation: "none" }}
-            title="Change how Vibey looks"
-            aria-haspopup="dialog"
-          >
-            <LookFace look={look} size={30} />
-            <span className="font-medium text-white/85">{lookName(look)}</span>
-            <span className="text-white/35 group-hover:text-white/70" aria-hidden>
-              ▾
-            </span>
-          </button>
-        </div>
-        {picking && <LookPicker current={look} onClose={() => setPicking(false)} />}
 
         {admin && (
         <div className="flex items-center justify-between gap-2 text-xs">
@@ -698,6 +731,26 @@ export default function BuildModePanel({
           Vibey can never touch the database or delete what is already here, and every change can be undone.{" "}
           {canListen ? "Tap the mic and just say it, or Ctrl/Cmd+Enter to send." : "Ctrl/Cmd+Enter sends."}
         </p>
+        </>
+        )}
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="text-white/50">Vibey looks like</span>
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="vbl group flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] py-0.5 pl-0.5 pr-3 hover:bg-white/[0.09]"
+            style={{ position: "static", animation: "none" }}
+            title="Change how Vibey looks"
+            aria-haspopup="dialog"
+          >
+            <LookFace look={look} size={30} />
+            <span className="font-medium text-white/85">{lookName(look)}</span>
+            <span className="text-white/35 group-hover:text-white/70" aria-hidden>
+              ▾
+            </span>
+          </button>
+        </div>
+        {picking && <LookPicker current={look} onClose={() => setPicking(false)} />}
         {notes}
       </div>
 

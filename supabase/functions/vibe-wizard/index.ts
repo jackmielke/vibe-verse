@@ -4,6 +4,11 @@
  * POST { action: "wish",  world, device, author, text, here: {x,y,z,yaw}, tier?: "fast"|"smart", history? }
  * POST { action: "fork",  world, device, author, name? }      → a new world you own, copied from `world`
  * POST { action: "undo",  edit, device }                       → takes one of your wishes back
+ * POST { action: "design", device, author, text, tier?, base?, token? } → ONE thing, not stored, signed
+ * POST { action: "place", world, device, author, thing, token, at, yaw, scale } → a signed design, put down
+ *
+ * Design and place are Ask Vibey's "Make a thing": a preview first, then the
+ * player chooses the spot (see design.ts for why the design comes back signed).
  *
  * A wish becomes data, never code (see spec.ts), and lands as a row in
  * `wizard_edits`. Every browser on that world is subscribed to the table and
@@ -25,6 +30,7 @@ import {
   cleanOps, fold, LIMITS, placeOps, snapshotOps, toLocal, WISH_SCHEMA_HELP,
   type EditRow, type Here, type Op, type Thing,
 } from "./spec.ts";
+import { designBrief, normaliseDesign, placedThing, signDesign, verifyDesign } from "./design.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -34,6 +40,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const PER_HOUR = { fast: 40, smart: 10 };
+/** Designs put down per device per hour. */
+const PLACES_PER_HOUR = 40;
 const PER_DAY_ALL = 4000;
 
 const FAST: Array<{ model: string; extra: Record<string, unknown> }> = [
@@ -231,6 +239,86 @@ Deno.serve(async (req) => {
         });
       }
       return json({ ok: true, world: { id, name, parent_id: worldId, owner_name: author } });
+    }
+
+    const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    if (action === "design") {
+      const text = String(body.text ?? "").trim().slice(0, 600);
+      if (!text) return json({ ok: false, error: "Tell Vibey what to make" }, 400);
+      const tier: "fast" | "smart" = body.tier === "smart" ? "smart" : "fast";
+      const started = Date.now();
+      const logDesign = (verdict: string, reply: string, model?: string, why?: string) =>
+        db.from("wizard_requests").insert({
+          world_id: "design", device_hash: deviceHash, author, prompt: text, tier, verdict, reply, model, why, ms: Date.now() - started,
+        }).then(() => {}, () => {});
+      if (!admin) {
+        const since = new Date(Date.now() - 3600000).toISOString();
+        const { count } = await db.from("wizard_requests").select("id", { count: "exact", head: true })
+          .eq("device_hash", deviceHash).eq("tier", tier).gte("created_at", since);
+        if ((count ?? 0) >= PER_HOUR[tier]) {
+          return json({ ok: true, verdict: "tired", say: "Phew, I need a breather. Come back in a little while!" });
+        }
+      }
+      const flagged = await moderate(text);
+      if (flagged) {
+        await logDesign("refuse", "", "moderation", flagged);
+        return json({ ok: true, verdict: "refuse", say: REFUSALS[Math.floor(Math.random() * REFUSALS.length)], why: flagged });
+      }
+      // A revision starts from the design on screen, but only one we signed.
+      const baseRaw = normaliseDesign(body.base);
+      const base = baseRaw && (await verifyDesign(secret, baseRaw, body.token)) ? baseRaw : null;
+      const user = JSON.stringify({ player: author, ask: text, CURRENT_DESIGN: base ?? undefined });
+      let out: Record<string, unknown>, model: string;
+      try {
+        ({ out, model } = await think(tier, persona(tier, admin) + designBrief(!!base), user));
+      } catch (e) {
+        await logDesign("error", "", undefined, String((e as Error)?.message ?? e).slice(0, 300));
+        throw e;
+      }
+      const verdict = String(out.verdict ?? "grant");
+      const say = String(out.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 400) || "Here you go!";
+      if (verdict === "escalate" && tier === "fast") {
+        await logDesign("escalate", say, model);
+        return json({ ok: true, verdict: "escalate", say, model });
+      }
+      if (verdict === "refuse") {
+        await logDesign("refuse", say, model, "wizard");
+        return json({ ok: true, verdict: "refuse", say, model });
+      }
+      const add = cleanOps(out.ops, LIMITS[tier].parts).find((o) => o.op === "add") as { op: "add"; thing: Thing } | undefined;
+      const thing = add ? normaliseDesign(add.thing, LIMITS[tier].parts) : null;
+      if (!thing) {
+        await logDesign("fizzle", say, model);
+        return json({ ok: true, verdict: "fizzle", say: out.say ? say : "Hmm, that one fizzled. Tell me a little more about it?", model });
+      }
+      await logDesign("design", say, model);
+      return json({ ok: true, verdict: "grant", say, model, tier, thing, token: await signDesign(secret, thing) });
+    }
+
+    if (action === "place") {
+      const design = normaliseDesign(body.thing);
+      if (!design || !(await verifyDesign(secret, design, body.token))) {
+        return json({ ok: false, error: "That design did not come from Vibey. Ask for it again?" }, 400);
+      }
+      const { data: w } = await db.from("wizard_worlds").select("id, owner_hash").eq("id", worldId).maybeSingle();
+      if (!w) return json({ ok: false, error: "no such world" }, 404);
+      if (w.owner_hash && w.owner_hash !== deviceHash && !admin) {
+        return json({ ok: false, error: "This world belongs to somebody else. Remix it to make your own!", code: "not_owner" }, 403);
+      }
+      if (!admin) {
+        const { count } = await db.from("wizard_edits").select("id", { count: "exact", head: true })
+          .eq("device_hash", deviceHash).eq("tier", "place").gte("created_at", new Date(Date.now() - 3600000).toISOString());
+        if ((count ?? 0) >= PLACES_PER_HOUR) return json({ ok: false, error: "That's a lot of building for one hour! Have a rest and come back." }, 429);
+      }
+      const thing = placedThing(design, { at: body.at, yaw: body.yaw, scale: body.scale, prefix: slug().slice(0, 4), by: author });
+      const { data: row, error } = await db.from("wizard_edits").insert({
+        world_id: worldId, device_hash: deviceHash, author, prompt: `placed ${thing.name}`, reply: null,
+        ops: [{ op: "add", thing }], tier: "place", model: null,
+      }).select("id, world_id, author, prompt, reply, ops, tier, model, undone, created_at").single();
+      if (error) throw error;
+      await db.from("wizard_worlds").update({ updated_at: new Date().toISOString() }).eq("id", worldId);
+      return json({ ok: true, edit: row });
     }
 
     if (action !== "wish") return json({ ok: false, error: "unknown action" }, 400);

@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-04-make-a-thing",
+    date: "2026-12-04",
+    emoji: "🏗️",
+    title: "Ask Vibey: make a thing, see it, place it yourself",
+    body: "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "creators-page",
     date: "2026-12-04",
     emoji: "🎨",

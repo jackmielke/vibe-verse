@@ -262,6 +262,8 @@ import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/saf
 import { useWorldStamp } from "@/hooks/use-world-stamp";
 import { createWizard, type WizardController } from "@/wizard/controller";
 import { createWizardNpc } from "@/wizard/npc";
+import { createPlacer } from "@/wizard/placer";
+import { registerPlacer } from "@/build-mode/placement";
 import WizardHud from "@/wizard/WizardHud";
 import { createCitySky, isDayLook, lookFor, parseLook, SKY_LOOKS, type SkyLook } from "@/city/sky";
 import { buildNeon } from "@/city/neon";
@@ -2289,6 +2291,21 @@ export default function City() {
     let wizardWasOpen = false;
     let wizardWasNear = false;
     setWizardApi(wizard);
+    // Ask Vibey's "Make a thing": a design you steer with the camera and put
+    // down yourself, landing as a Wizard edit for everybody (src/wizard/placer.ts).
+    // Offered to Ask Vibey only once the player is actually in the world.
+    const placer = createPlacer({
+      scene,
+      camera,
+      player: () => player.position,
+      groundAt: (x, z, y) => Math.max(beachHeightAt(x, z) ?? 0, supportHeightAt(x, z, y + 0.5)),
+      place: (thing, token, at, yaw, scale) => wizard.place(thing, token, at, yaw, scale),
+      onPlaced: () => {
+        soundsRef.current?.chime(5);
+        window.setTimeout(() => soundsRef.current?.chime(8), 180);
+      },
+    });
+    let unregisterPlacer: (() => void) | null = null;
     landmarks.onEvent((ev) => {
       const snd = soundsRef.current;
       if (ev.type === "depart") snd?.chime(1);
@@ -9567,6 +9584,10 @@ export default function City() {
         }
       }
       wizard.update(dt, now, camera.position);
+      if (!unregisterPlacer && enteredRef.current) {
+        unregisterPlacer = registerPlacer({ where: "Vibe Island", begin: (d) => placer.begin(d) });
+      }
+      placer.update(dt, now);
       updateSpawns(spawnsGroup, dt, now);
       moonWorld.update(dt, now);
       moon2World.update(dt, now);
@@ -11695,6 +11716,8 @@ export default function City() {
       questsRef.current = null;
       window.removeEventListener("keyup", onQuestKeyUp);
       delete (window as unknown as Record<string, unknown>).__cityQuests;
+      unregisterPlacer?.();
+      placer.dispose();
       wizard.dispose();
       wizardNpc.dispose();
       setWizardApi(null);
