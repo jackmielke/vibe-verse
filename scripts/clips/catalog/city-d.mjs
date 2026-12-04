@@ -62,9 +62,9 @@ export const CITY_D = [
     before: async (t) => { await t.wait(4000); await t.eval(() => window.__cityWarp(212, 16.5, 784)); await t.wait(5000); await J("act")(t); await t.wait(2500); await t.page.keyboard.down("KeyW"); await simulate(t, 2500); },
     input: async (t, i) => { if (i === -PRE) await t.page.keyboard.down("KeyW"); },
   })],
-  ["jets-crash-kaboom", "Jet crash: cartoon KABOOM over the bay", "city", "Vibe Angels", "jet,crash,explosion,kaboom,funny,airplane", fly([300, 30, 760, 0, 60], { hold: ["KeyS"], seconds: 5 })],
+  ["jets-crash-kaboom", "Jet crash: cartoon KABOOM on the carrier deck", "city", "Vibe Angels", "jet,crash,explosion,kaboom,funny,airplane", fly([200, 26, 640, 0, 40], { hold: ["KeyS"], seconds: 5 })],
   ["jets-crash-splash", "Jet nosedives into the sea: SPLASH", "city", "Vibe Angels", "jet,crash,splash,sea,funny,airplane", fly([300, 6, 760, 0, 60], { hold: ["KeyS"], seconds: 5 })],
-  ["jets-crash-boing", "Jet bounces off a tower: BOING", "city", "Vibe Angels", "jet,crash,boing,funny,airplane", fly([40, 22, 120, Math.PI, 70], { seconds: 5 })],
+  ["jets-crash-boing", "Jet bounces off the street: BOING", "city", "Vibe Angels", "jet,crash,boing,funny,airplane", fly([40, 22, 120, Math.PI, 50], { hold: ["KeyS"], seconds: 5 })],
   ["jets-eject", "Ejecting: the empty jet flies on and pops", "city", "Vibe Angels", "jet,eject,parachute,explosion,airplane", fly([320, 80, 700, 0, 70], { seconds: 5, own: false,
     path: `const g = ${jetPos}; window.__clip.lastJet = g; const p = window.__cityPos().p; return { player: true, eye: [p[0] - 25, p[1] + 8, p[2] - 20], look: [p[0] + 10, p[1], p[2] + 40], fov: 60, fog: 1 };`,
     extra: async (t) => { await J("act")(t); await t.wait(500); } })],
@@ -73,12 +73,11 @@ export const CITY_D = [
   ["boom-splash", "Cartoon SPLASH", "city", "Cartoon Booms", "splash,cartoon,water,boom", boom("splash", 0.5)],
   ["boom-boing", "Cartoon BOING", "city", "Cartoon Booms", "boing,cartoon,funny,boom", boom("boing", 40)],
   ["boom-pow", "Cartoon POW", "city", "Cartoon Booms", "pow,cartoon,comic,boom", boom("pow", 40)],
-  ["boom-zap", "Cartoon ZAP", "city", "Cartoon Booms", "zap,cartoon,laser,boom", boom("zap", 40)],
 
   /* ---------------- Sea life ---------------- */
-  ["sea-dolphins", "Dolphins leaping by the marina", "city", "Sea Life", "dolphins,sea life,ocean,jump", sea("dolphins", 18, 4)],
-  ["sea-humpback-breach", "A humpback whale breaches", "city", "Sea Life", "whale,humpback,breach,sea life,splash", sea("humpback", 45, 6, 0.3)],
-  ["sea-great-white", "A great white shark circles", "city", "Sea Life", "shark,great white,sea life", sea("greatWhite", 16, 3)],
+  ["sea-dolphins", "Dolphins leaping by the marina", "city", "Sea Life", "dolphins,sea life,ocean,jump", sea("dolphins", 9, 2.2)],
+  ["sea-humpback-breach", "A humpback whale breaches", "city", "Sea Life", "whale,humpback,breach,sea life,splash", sea("humpback", 26, 3, 0.3)],
+  ["sea-great-white", "A great white shark circles", "city", "Sea Life", "shark,great white,sea life", sea("greatWhite", 10, 2)],
 
   /* ---------------- Quests ---------------- */
   ["quest-fishing-golden", "Fishing off the pier: a golden fish", "city", "Side Quests", "fishing,pier,golden fish,quest", city({
