@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T06:40:59.882Z",
+ "generated": "2026-12-04T06:51:36.829Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🍿",
+   "title": "Vibe Life: the Season One movie and two trailers",
+   "body": "All seven Vibe Life episodes now play as one nineteen minute movie with the new voices. There's a Season One trailer, and the Season Two trailer now has real Snow War footage from the parade street. Watch them in the Film Library or on the big screen in the Vibe Cinema.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🎬",
    "title": "The Film Library",
    "body": "Every film from the Vibe Cinema is now in one place to watch on any screen: Vibe Life Season One, the new Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap a film to play it, share a link straight to it, or press Watch in the Vibe Cinema to see it on the big screen in Vibe City.",
@@ -4854,14 +4862,6 @@
    "body": "White sails on a pink granite point, out over the water off Vibe City's south shore. Walk the causeway from the end of the avenue, climb the grand steps and go in through the glass: an orchestra is playing Beethoven, Pachelbel and Mozart, and everyone in the hall hears the same bar. Take a seat with E. At night the sails light up in slow colours, and in December they go red and green and the players wear Santa hats.",
    "route": "/city?spawn=opera",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🪂",
-   "title": "Vibe Royale: a battle royale across Vibe City",
-   "body": "Press Battle Royale in Vibe City's controls and everybody in the city is invited. You parachute in with nothing, grab guns, pineapple bombs and med kits from crates on the streets, and stay inside a zone that keeps closing. Bots fill in when not many people are on. Last one standing wins.",
-   "route": "/city",
-   "world": null
   }
  ]
 }
