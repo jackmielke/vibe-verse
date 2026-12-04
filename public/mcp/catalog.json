@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T03:58:00.470Z",
+ "generated": "2026-12-04T06:40:59.882Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -151,6 +151,21 @@
    "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
    "source": "src/volley",
    "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "films",
+   "route": "/films",
+   "aliases": [
+    "/movies",
+    "/film-library"
+   ],
+   "name": "Film Library",
+   "emoji": "🎬",
+   "kind": "hangout",
+   "blurb": "Every film from the Vibe Cinema in one place, to watch on any screen: Vibe Life Season One and the Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap one to play it, share a link to it, or walk into the Cinema in Vibe City and watch it on the big screen.",
+   "status": "Watchable on phone and desktop",
+   "source": "src/pages/Films.tsx + src/films + src/city/cinema/films.ts",
+   "url": "https://myvibeverse.com/films"
   },
   {
    "key": "apartment",
@@ -4370,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🎬",
+   "title": "The Film Library",
+   "body": "Every film from the Vibe Cinema is now in one place to watch on any screen: Vibe Life Season One, the new Season Two trailer, all of Kai Mielke's Six-Flag War, Cannon Chase, The Big Chill and every Vibe Verse trailer. Tap a film to play it, share a link straight to it, or press Watch in the Vibe Cinema to see it on the big screen in Vibe City.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🚌",
    "title": "The Party Bus",
    "body": "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
@@ -4839,14 +4862,6 @@
    "body": "Press Battle Royale in Vibe City's controls and everybody in the city is invited. You parachute in with nothing, grab guns, pineapple bombs and med kits from crates on the streets, and stay inside a zone that keeps closing. Bots fill in when not many people are on. Last one standing wins.",
    "route": "/city",
    "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🤖",
-   "title": "Meet Rivet at Atomic Acres",
-   "body": "A flying saucer has parked on the block just west of the plaza in Vibe City, minded by Rivet, a very polite 1950s robot. Pay him 10 coins to replicate a retro curio, find the saucer's five lost power cells for a Bubble Space Helmet, then ride the tractor beam.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
