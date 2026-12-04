@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "vibe-fm-radio-station",
+    date: "2026-12-04",
+    emoji: "📻",
+    title: "VIBE FM 88.8 is on the air",
+    body: "DJ Vibey has a radio station on a little rock off Vibe City's south-west beach. Follow the boardwalk under the neon arch, find the blinking red mast, and step into the studio: Vibey reads today's news from around the Verse between songs, including four brand new Vibe FM Originals. Hop in any car and the radio comes with you.",
+    tag: "new",
+    route: "/city?spawn=radio",
+    world: "Vibe City",
+  },
+  {
     id: "creators-page",
     date: "2026-12-04",
     emoji: "🎨",

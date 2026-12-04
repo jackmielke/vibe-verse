@@ -28,6 +28,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isShotMode, type KartEngine } from "../engine/core";
+import { countActivity } from "@/lib/activity";
 import createNetplay from "../net/netplay";
 import {
   makePeerId,
@@ -224,7 +225,11 @@ export default function KartUI({
 
   // -- transitions ----------------------------------------------------------
   useEffect(() => {
-    const off = ctx.on("race:results", (() => setScreen("results")) as (p: never) => void);
+    const off = ctx.on("race:results", (() => {
+      setScreen("results");
+      // The anonymous daily tally VIBE FM reads out ("kart races today").
+      if (!isShotMode()) countActivity("kart", "kart_race");
+    }) as (p: never) => void);
     const offPause = ctx.on("ui:pause", (() => {
       if (screenRef.current === "race") setScreen("paused");
     }) as (p: never) => void);
