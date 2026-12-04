@@ -55,7 +55,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "🤫",
     title: "Quieter streets in Vibe City",
     body:
-      "The beat that followed you everywhere in the city is gone. The open streets are calm now, and music comes from places you can find: the Safari, the Snow War, the cinema lobby, the Moon and Mars, under the sea, the Bowl, the club and wherever people are dancing.",
+      "The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",

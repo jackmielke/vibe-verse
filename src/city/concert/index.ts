@@ -70,7 +70,8 @@ export interface Concert {
   nowPlaying(): NowPlaying;
   /** The visitor's own music is playing (Spotify): the band mimes, quietly. */
   setExternal(on: boolean): void;
-  update(dt: number, player: THREE.Vector3): void;
+  /** `hush` silences the band (the cinema: inside it, nothing outside is heard). */
+  update(dt: number, player: THREE.Vector3, hush?: boolean): void;
   dispose(): void;
 }
 
@@ -593,10 +594,13 @@ export function buildConcert(opts: { lowDetail?: boolean } = {}): Concert {
     setExternal(on) {
       external = on;
     },
-    update(dt, player) {
+    update(dt, player, hush = false) {
       const d = Math.hypot(player.x - FX, player.z - FZ);
-      // Sound: full in the bowl, gone a few blocks away.
-      music.setLevel(external ? 0 : THREE.MathUtils.clamp(1 - (d - 26) / 90, 0, 1));
+      /* Sound: full in the bowl, gone by the end of the block. It used to
+         carry 116 m, which put a rock band in the cinema lobby and halfway
+         down the parade street; Jack asked for it to be heard only at the
+         concert (Dec 4). `hush` is the cinema: inside it, nothing outside. */
+      music.setLevel(external || hush ? 0 : THREE.MathUtils.clamp(1 - (d - 22) / 28, 0, 1));
       if (d > 260) return; // nothing here is worth animating from across the map
       const beats = cityBeats();
       const st = showAt(beats);

@@ -10374,25 +10374,28 @@ export default function City() {
         const tmL = touchMoveRef.current;
         const tmLen = Math.hypot(tmL.x, tmL.y);
         arcade.update(dt, now, player.position);
-        concert.update(dt, player.position);
+        /* Inside the cinema you hear the cinema and nothing else: no band
+           from the Bowl next door, no opera, no circus, no bus going past. */
+        const inCinema = cinema.contains(player.position);
+        concert.update(dt, player.position, inCinema);
         cinema.update(dt, player.position, mutedRef.current);
         opera.update(dt, player.position, {
-          muted: mutedRef.current || cinemaSeatedRef.current,
+          muted: mutedRef.current || cinemaSeatedRef.current || inCinema,
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
         placida.update(dt, player.position, {
-          muted: mutedRef.current || cinemaSeatedRef.current,
+          muted: mutedRef.current || cinemaSeatedRef.current || inCinema,
           night: !isDayLook(citySky.get()),
         });
         radioStation.update(dt, player.position);
         ashram.update(dt, player.position, {
-          muted: mutedRef.current || cinemaSeatedRef.current,
+          muted: mutedRef.current || cinemaSeatedRef.current || inCinema,
           night: !isDayLook(citySky.get()),
           christmas: holidayRef.current.holiday === "christmas",
         });
         zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
-        circus.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
+        circus.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current || inCinema });
         if (circusRiding && !circus.riding()) {
           circusRiding = false;
           if (danceId === "rest-ride") setDance(null, true);
@@ -10618,7 +10621,7 @@ export default function City() {
           const block = lock || drivingKartRef.current >= 0 || !!activeMountRef.current || swimming || ridingZeppelin;
           const bl = partyBus.update(dt, player.position, {
             night: !isDayLook(citySky.get()),
-            muted: mutedRef.current || cinemaSeatedRef.current,
+            muted: mutedRef.current || cinemaSeatedRef.current || cinema.contains(player.position),
             riders: mp.countRiding("bus:"),
             busy: !!block,
           });

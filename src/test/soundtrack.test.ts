@@ -36,7 +36,7 @@ describe("cityCue", () => {
   it("areas", () => {
     expect(cityCue({ ...base, safari: true })).toBe("safari");
     expect(cityCue({ ...base, snowWar: true, safari: true })).toBe("snow-war");
-    expect(cityCue({ ...base, cinemaLobby: true })).toBe("cinema-lobby");
+    expect(cityCue({ ...base, cinemaLobby: true })).toBeNull(); // the cinema is quiet but for its films
     expect(cityCue({ ...base, y: -12 })).toBe("deep-blue");
     expect(cityCue({ ...base, y: -160 })).toBeNull(); // the Metro is not the sea
     expect(cityCue({ ...base, x: 820, z: -640, y: 241 })).toBe("space");

@@ -989,7 +989,7 @@ void main() {
       const d = Math.hypot(Math.max(0, HALL.x0 - l.x, l.x - HALL.x1), Math.max(0, FOYER_Z0 - l.z, l.z - HALL.z1));
       // Outside it carries across the steps, the promenade and up on the
       // sails, the way a hall with its doors open does on a summer night.
-      levelNow = inside ? 1 : Math.max(0, 1 - d / 90) * 0.6;
+      levelNow = inside ? 1 : Math.max(0, 1 - d / 30) * 0.5; // the steps, not the block (Jack, Dec 4)
       music.setLevel(levelNow);
 
       const st = operaAt(Date.now() / 1000, christmasNow);

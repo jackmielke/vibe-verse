@@ -80,7 +80,8 @@ export function cityCue(w: CityWhere): CueId | null {
   }
   if (w.snowWar) return "snow-war";
   if (w.safari) return "safari";
-  if (w.cinemaLobby) return "cinema-lobby";
+  // The cinema is quiet apart from its films (Jack, Dec 4): no lobby jazz.
+  if (w.cinemaLobby) return null;
   /* The open streets stay quiet. They used to loop "Plaza Sunshine" and "Neon
      After Dark", and a beat under everything, everywhere, with no source you
      could walk up to, was the one sound Jack asked to have taken out (Dec 4).

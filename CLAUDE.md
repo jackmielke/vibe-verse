@@ -394,7 +394,11 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
   space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
   circus, a film, a dance crowd and the party bus. **The open streets are
   silent on purpose**: a looping street score read as a beat with no source,
-  everywhere, and Jack asked for it gone (Dec 4). Music belongs to a place.
+  everywhere, and Jack asked for it gone (Dec 4). Music belongs to a place,
+  and stays there: venue music fades out within about 25 to 30 m of the
+  venue (the Bowl's band was audible 116 m away, in the cinema), and inside
+  the cinema nothing from outside plays, nor any lobby music. Keep new
+  venues to that radius.
   Every other world is left alone.
   VIBE FM, the city's mute and any `<video>`/`<audio>` playing with sound
   claim the floor (`soundtrack().claim(key, on)`) and it fades under them.
