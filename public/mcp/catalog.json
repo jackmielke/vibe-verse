@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T15:35:20.480Z",
+ "generated": "2026-12-04T19:53:05.405Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🧈",
+   "title": "Smooth moves on slower computers",
+   "body": "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "📱",
    "title": "Vibe City stays open on phones",
    "body": "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
@@ -4852,14 +4860,6 @@
    "emoji": "🛠️",
    "title": "Vibe Arcade: a big disco ball over the dance floor",
    "body": "A giant sparkling disco ball now hangs over the light-up dance floor by DJ Vibey's booth in the Vibe Arcade. It spins and bobs to the music, its facets flash and twinkle on the beat, and it throws coloured spots of light that sweep across the dancers.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🛠️",
-   "title": "Add the Vibe Physics Center to Vibe City",
-   "body": "A new walled courtyard on the east side of the city has six physicists on pedestals around a spinning atom: Einstein, Feynman, Newton, Curie, Hawking and Faraday. Walk up to one and press E (or tap) to read short lessons in plain words, and use the arrows to flip through them. You can also ask to be taken to the physics center.",
    "route": "/city",
    "world": "Vibe City"
   }
