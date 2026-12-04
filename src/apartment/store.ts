@@ -11,14 +11,14 @@
  * same capability pattern as the Wizard's device ids: no account needed, and
  * the table is public to read because an apartment is meant to be visited.
  *
- * `CLOUD` stays false until that migration has been applied, so nothing here
- * makes a request that would fail. Flip it and links get short, saves follow
- * you, and a friend sees your latest decor even while you are away.
+ * The migration was applied on Dec 4 2026, so `CLOUD` is on: saves follow you
+ * and a friend sees your latest decor even while you are away. Set it back to
+ * false to go local-only without touching anything else.
  */
 import { isAptId, newAptId, sanitize, starter, type Apartment } from "./state";
 
-/** Set to true once `vibe_apartments` exists in the database. */
-export const CLOUD = false;
+/** On: `vibe_apartments` exists in the database (applied Dec 4 2026). */
+export const CLOUD = true;
 
 const K_ID = "apartment.id";
 const K_KEY = "apartment.key";
@@ -87,6 +87,44 @@ export async function loadCloud(id: string): Promise<{ apt: Apartment; updatedAt
   } catch {
     return null;
   }
+}
+
+/** Resolve to null after `ms`, so a slow network never holds the loft's door shut. */
+function within<T>(p: Promise<T | null>, ms = 4000): Promise<T | null> {
+  return Promise.race([p, new Promise<null>((r) => window.setTimeout(() => r(null), ms))]);
+}
+
+/** Somebody's apartment, but never waiting more than four seconds for it. */
+export function loadCloudQuick(id: string) { return within(loadCloud(id)); }
+
+/** True when this device has never saved a loft of its own. */
+export function isFreshDevice(): boolean {
+  try { return !ls()?.getItem(K_STATE); } catch { return true; }
+}
+
+/**
+ * A signed-in player on a new device: the newest loft their account saved
+ * anywhere, to move into here. The old device keeps its own key, so this is
+ * a copy that becomes this device's loft, not a shared edit of that one.
+ */
+export async function loadAccountLoft(): Promise<Apartment | null> {
+  if (!CLOUD) return null;
+  return within((async () => {
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u?.user?.id;
+      if (!uid) return null;
+      const from = supabase.from as unknown as (t: string) => {
+        select(c: string): { eq(k: string, v: string): { order(c: string, o: { ascending: boolean }): { limit(n: number): Promise<{ data: { data: unknown }[] | null; error: unknown }> } } };
+      };
+      const { data, error } = await from("vibe_apartments").select("data").eq("owner_user", uid).order("updated_at", { ascending: false }).limit(1);
+      if (error || !data?.length) return null;
+      return sanitize(data[0].data);
+    } catch {
+      return null;
+    }
+  })());
 }
 
 /** Places you have visited, newest first, for the "Friends' places" list. */
