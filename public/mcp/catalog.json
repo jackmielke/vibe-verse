@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T19:53:05.405Z",
+ "generated": "2026-12-04T20:03:56.946Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🤫",
+   "title": "Quieter streets in Vibe City",
+   "body": "The beat that followed you everywhere in the city is gone. The open streets are calm now, and music comes from places you can find: the Safari, the Snow War, the cinema lobby, the Moon and Mars, under the sea, the Bowl, the club and wherever people are dancing.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🧈",
    "title": "Smooth moves on slower computers",
    "body": "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
@@ -4852,14 +4860,6 @@
    "emoji": "🛸",
    "title": "Three new star fighters on the carrier",
    "body": "The VVS Daybreak's flight line now has six spots and four kinds of star fighter: the Starwing, the wedge-shaped Spearhead, the three-blade Trident and the heavy four-engine Nomad. Every star fighter rolls one of eight paint schemes, like Crimson, Cobalt, Jade, Nightfall, Desert, Royal and Rogue, and its name board on the deck tells you which one you got. Every fresh deck has at least one star fighter on it.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🛠️",
-   "title": "Vibe Arcade: a big disco ball over the dance floor",
-   "body": "A giant sparkling disco ball now hangs over the light-up dance floor by DJ Vibey's booth in the Vibe Arcade. It spins and bobs to the music, its facets flash and twinkle on the beat, and it throws coloured spots of light that sweep across the dancers.",
    "route": "/city",
    "world": "Vibe City"
   }
