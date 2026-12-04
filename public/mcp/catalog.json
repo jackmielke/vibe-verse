@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T14:59:02.168Z",
+ "generated": "2026-12-04T15:21:53.100Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🤫",
+   "title": "A calmer arrival in Vibe City",
+   "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "⏭️",
    "title": "Previous and Next in the Film Library",
    "body": "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
@@ -4852,14 +4860,6 @@
    "emoji": "🎨",
    "title": "Graffiti is now a paint studio",
    "body": "Take the spray can out with N or 🎨 Paint, walk up to any wall and draw your own piece: spray, marker, drips, stamps and bubble letters in any colour. Each piece costs 20 coins and twelve can be up at once, and every design is kept in My designs so you can change it or spray it again. The old free name tags have been scrubbed off.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🟠",
-   "title": "Break Lucky Lou out of The Rock",
-   "body": "The Rock is guarded now. Take the Vibe Ferry out, talk to Lucky Lou in his cage, then find three keys while searchlights sweep the yard and guards with water guns try to soak you. Splat them with paintball, free Lou, and outrun the guard boat back to the city pier.",
    "route": "/city",
    "world": "Vibe City"
   }
