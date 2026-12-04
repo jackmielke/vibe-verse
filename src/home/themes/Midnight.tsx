@@ -38,7 +38,7 @@ export default function Midnight() {
           </span>
           <div className="hidden items-center gap-1 sm:flex">
             {[
-              ["Worlds", "/game"],
+              ["Worlds", "/"],
               ["Arcade", "/arcade"],
               ["Create", "/build"],
             ].map(([label, to], i) => (
@@ -80,7 +80,7 @@ export default function Midnight() {
 
           <div className="mt-7 flex flex-wrap gap-2.5">
             <Link
-              to="/game"
+              to="/"
               className="rounded-full bg-white px-5 py-2.5 font-heading text-[12.5px] font-bold text-black transition-transform hover:scale-[1.03]"
             >
               Explore worlds
@@ -137,7 +137,7 @@ export default function Midnight() {
         <section className="mt-12">
           <div className="flex items-baseline gap-3">
             <h2 className="font-heading text-sm font-black uppercase tracking-wider">Featured</h2>
-            <Link to="/game" className="ml-auto text-[11px] text-white/45 hover:text-white">
+            <Link to="/" className="ml-auto text-[11px] text-white/45 hover:text-white">
               all {d.counts.worlds} →
             </Link>
           </div>

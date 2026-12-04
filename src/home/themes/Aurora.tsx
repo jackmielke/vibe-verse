@@ -44,7 +44,7 @@ export default function Aurora() {
       <div className="relative z-10 mx-auto max-w-6xl px-5 pb-24 pt-8 sm:px-8">
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
           <span className="font-heading text-[15px] font-black tracking-tight">vibeverse</span>
-          <Link to="/game" className="text-white/60 transition-colors hover:text-white">
+          <Link to="/" className="text-white/60 transition-colors hover:text-white">
             Worlds
           </Link>
           <Link to="/arcade" className="text-white/60 transition-colors hover:text-white">
@@ -76,7 +76,7 @@ export default function Aurora() {
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link
-              to="/game"
+              to="/"
               className="rounded-xl bg-white px-5 py-2.5 font-heading text-[13px] font-bold text-[#0a0716] transition-transform hover:scale-[1.03]"
             >
               Start exploring
@@ -136,7 +136,7 @@ export default function Aurora() {
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
-            to="/game"
+            to="/"
             className="rounded-xl border border-white/15 bg-white/5 px-5 py-3 font-heading text-[13px] font-bold backdrop-blur transition-colors hover:bg-white/10"
           >
             All {d.counts.worlds} worlds →

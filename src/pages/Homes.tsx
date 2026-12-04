@@ -290,8 +290,8 @@ export default function Homes() {
 
         <footer className="mt-12 border-t border-border/40 pt-6 text-[11.5px] leading-relaxed text-muted-foreground">
           The live front door is still{" "}
-          <Link to="/game" className="text-primary hover:underline">
-            /game
+          <Link to="/" className="text-primary hover:underline">
+            home
           </Link>
           . These are candidates.
         </footer>

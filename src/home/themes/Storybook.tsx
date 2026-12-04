@@ -66,7 +66,7 @@ export default function Storybook() {
           <div className="relative px-6 py-9 sm:px-12 sm:py-14">
             <nav className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-[12px]">
               <span className="font-heading text-[13px] font-black">The Vibeverse</span>
-              <Link to="/game" className="opacity-60 hover:opacity-100">Worlds</Link>
+              <Link to="/" className="opacity-60 hover:opacity-100">Worlds</Link>
               <Link to="/arcade" className="opacity-60 hover:opacity-100">Arcade</Link>
               <Link to="/build" className="opacity-60 hover:opacity-100">Create</Link>
               <Link
@@ -206,7 +206,7 @@ export default function Storybook() {
 
               <div className="mt-10 text-center">
                 <Link
-                  to="/game"
+                  to="/"
                   className="inline-block rounded-full border-2 px-6 py-3 font-heading text-[12px] font-bold"
                   style={{ borderColor: INK }}
                 >

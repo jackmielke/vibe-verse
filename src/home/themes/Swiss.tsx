@@ -35,7 +35,7 @@ export default function Swiss() {
           style={{ borderColor: INK }}
         >
           <span className="col-span-6 font-bold sm:col-span-3">Vibeverse</span>
-          <Link to="/game" className="col-span-2 hidden sm:block">Worlds</Link>
+          <Link to="/" className="col-span-2 hidden sm:block">Worlds</Link>
           <Link to="/arcade" className="col-span-2 hidden sm:block">Arcade</Link>
           <Link to="/build" className="col-span-2 hidden sm:block">Create</Link>
           <Link
@@ -79,7 +79,7 @@ export default function Swiss() {
               ))}
             </dl>
             <Link
-              to="/game"
+              to="/"
               className="mt-8 inline-block px-6 py-3 text-[11px] font-bold uppercase tracking-[0.14em]"
               style={{ background: RED, color: PAPER }}
             >

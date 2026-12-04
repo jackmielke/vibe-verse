@@ -39,7 +39,7 @@ export interface LobbyProps {
 
 /** Real destinations only. A button that does nothing is worse than no button. */
 const LINKS: { label: string; to: string }[] = [
-  { label: "Worlds", to: "/game" },
+  { label: "Worlds", to: "/" },
   { label: "People", to: "/agent-lobby" },
   { label: "News", to: "/times" },
   { label: "Create", to: "/world-builder" },
@@ -106,7 +106,7 @@ export default function Lobby({ focusedIndex, onFocus, online }: LobbyProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "ArrowLeft" || e.code === "KeyA") move(-1);
       else if (e.code === "ArrowRight" || e.code === "KeyD") move(1);
-      else if (e.code === "Escape") navigate("/game");
+      else if (e.code === "Escape") navigate("/");
       else if (e.code === "Enter" || e.code === "Space") {
         e.preventDefault();
         enter();

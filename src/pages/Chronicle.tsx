@@ -348,7 +348,7 @@ export default function Chronicle() {
           <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">
             It is also not finished, and cannot be: add a world and it writes
             itself a line here.{" "}
-            <Link to="/game" className="text-primary hover:underline">
+            <Link to="/" className="text-primary hover:underline">
               Go and see them
             </Link>
             , or{" "}

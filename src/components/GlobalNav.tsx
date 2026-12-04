@@ -2,7 +2,7 @@
  * GlobalNav — 🌐 Worlds pill (top-left) + wallet/Vibe Profile pill (top-right).
  *
  * The old center chip row of primary destinations is gone: it was a permanent
- * banner across the top of every world. The Worlds pill goes to /game and the
+ * banner across the top of every world. The Worlds pill goes home (/) and the
  * WorldPicker still covers the full list.
  */
 import { useEffect, useState } from "react";
@@ -80,14 +80,13 @@ export default function GlobalNav() {
             WebkitBackdropFilter: "blur(10px)",
           }}
         >
-          {/* Points at /game, not at "/". The hub is beautiful and slow; this
-              chip is the one people press when they want to *see what's here*,
-              and that deserves the flat index that loads in a frame. */}
+          {/* Goes home. /game is kept as an archive but nothing links to it
+              any more (Jack, Dec 4): the front page is the one place to land. */}
           <Link
-            to="/game"
-            className={chipClass(location.pathname === "/game")}
+            to="/"
+            className={chipClass(location.pathname === "/")}
             title="Every world and game, on one page"
-            aria-current={location.pathname === "/game" ? "page" : undefined}
+            aria-current={location.pathname === "/" ? "page" : undefined}
           >
             {/* Same mark as the home button that stands in for this pill
                 inside fullscreen worlds — one corner, one thing, everywhere. */}

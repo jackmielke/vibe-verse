@@ -36,7 +36,7 @@ export default function Zine() {
       <div className="relative z-10 mx-auto max-w-6xl px-5 pb-28 pt-6 sm:px-8">
         <nav className="flex items-center gap-5 font-mono text-[11px] uppercase tracking-[0.18em] text-white/50">
           <span className="text-white">vibeverse</span>
-          <Link to="/game" className="hover:text-white">worlds</Link>
+          <Link to="/" className="hover:text-white">worlds</Link>
           <Link to="/arcade" className="hover:text-white">arcade</Link>
           <Link to={d.coin.signedIn ? "/shop" : "/profile"} className="ml-auto hover:underline">
             {d.coin.signedIn ? d.coin.display : "Sign in"}
@@ -65,7 +65,7 @@ export default function Zine() {
             Pull one down and you are in it.
           </p>
           <Link
-            to="/game"
+            to="/"
             className="mt-6 inline-block -rotate-1 bg-white px-5 py-2.5 font-heading text-[12px] font-black uppercase tracking-[0.16em] text-black transition-transform hover:rotate-0"
           >
             Take me somewhere
@@ -123,7 +123,7 @@ export default function Zine() {
         <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[11px] text-white/40">
           <span>{d.counts.worlds} worlds</span>
           <span>{d.passport.visited}/{d.passport.total} stamped</span>
-          <Link to="/game" className="underline hover:text-white">see all of them →</Link>
+          <Link to="/" className="underline hover:text-white">see all of them →</Link>
         </div>
       </div>
     </div>

@@ -125,14 +125,14 @@ export default function Thalassa() {
       {phase === "failed" && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-[#123] p-6 text-center">
           <p className="max-w-sm text-sm text-white/80">This harbour needs WebGL, and this browser would not give us any. Try another browser or device.</p>
-          <Link to="/worlds" className="rounded-xl bg-white/15 px-4 py-3 text-xs uppercase tracking-[0.2em] ring-1 ring-white/30">Back to the worlds</Link>
+          <Link to="/" className="rounded-xl bg-white/15 px-4 py-3 text-xs uppercase tracking-[0.2em] ring-1 ring-white/30">Back to the worlds</Link>
         </div>
       )}
 
       {phase === "playing" && (
         <div className="pointer-events-none absolute inset-0 z-10 select-none" style={{ padding: "max(env(safe-area-inset-top), 12px) max(env(safe-area-inset-right), 12px) max(env(safe-area-inset-bottom), 12px) max(env(safe-area-inset-left), 12px)" }}>
           <div className="flex items-start justify-between gap-2">
-            <Link to="/worlds" data-ui="1" className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0e2a44]/45 px-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/90 ring-1 ring-white/25 backdrop-blur-sm">← Worlds</Link>
+            <Link to="/" data-ui="1" className="pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0e2a44]/45 px-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/90 ring-1 ring-white/25 backdrop-blur-sm">← Worlds</Link>
             <div className="flex items-center gap-2" data-ui="1">
               <div ref={vrRef} className="pointer-events-auto" />
               <button data-ui="1" onClick={() => setMuted((m) => !m)} className="pointer-events-auto min-h-[44px] rounded-xl bg-[#0e2a44]/45 px-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/90 ring-1 ring-white/25 backdrop-blur-sm">{muted ? "🔇" : "🔊"}</button>
@@ -215,7 +215,7 @@ function Splash({ onEnter, vr, phone }: { onEnter(): void; vr: boolean; phone: b
       <p className="relative z-10 mt-4 text-[11px] tracking-wide text-white/85">
         {phone ? "Left stick walks, drag to look." : "Mouse to look, WASD to walk."}{vr ? " Headset ready: press VR once inside." : ""}
       </p>
-      <Link to="/worlds" className="relative z-10 mt-6 text-[11px] uppercase tracking-[0.25em] text-white/80 underline-offset-4 hover:underline">← all worlds</Link>
+      <Link to="/" className="relative z-10 mt-6 text-[11px] uppercase tracking-[0.25em] text-white/80 underline-offset-4 hover:underline">← all worlds</Link>
     </div>
   );
 }

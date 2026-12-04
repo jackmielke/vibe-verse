@@ -46,7 +46,7 @@ export default function Gallery() {
           <span className="font-heading text-[12px] font-bold uppercase tracking-[0.2em]">
             Vibeverse
           </span>
-          <Link to="/game" className="opacity-55 transition-opacity hover:opacity-100">Worlds</Link>
+          <Link to="/" className="opacity-55 transition-opacity hover:opacity-100">Worlds</Link>
           <Link to="/arcade" className="opacity-55 transition-opacity hover:opacity-100">Arcade</Link>
           <Link to="/build" className="opacity-55 transition-opacity hover:opacity-100">Create</Link>
           <Link
@@ -155,7 +155,7 @@ export default function Gallery() {
               The rest of the collection
             </h2>
             <Link
-              to="/game"
+              to="/"
               className="ml-auto font-heading text-[10px] uppercase tracking-[0.18em]"
               style={{ color: BRASS }}
             >
