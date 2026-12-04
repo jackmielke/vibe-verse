@@ -100,8 +100,27 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
   return data.data as T;
 }
 
-export const buildStatus = () =>
-  call<{ admin: boolean; builder?: boolean; configured: boolean; repo: string }>("status");
+type StatusReply = { admin: boolean; builder?: boolean; configured: boolean; repo: string };
+/**
+ * Who you are does not change while a page is open, so the launcher's answer
+ * is the panel's too: opening Ask Vibey used to wait on a second cold call
+ * before it knew whether to show the admin rows. Kept five minutes; a failure
+ * is never kept.
+ */
+let statusMemo: { at: number; p: Promise<StatusReply> } | null = null;
+export const buildStatus = (): Promise<StatusReply> => {
+  if (statusMemo && Date.now() - statusMemo.at < 5 * 60_000) return statusMemo.p;
+  const p = call<StatusReply>("status");
+  p.then((s) => (statusLast = s)).catch(() => {});
+  statusMemo = { at: Date.now(), p };
+  p.catch(() => {
+    if (statusMemo?.p === p) statusMemo = null;
+  });
+  return p;
+};
+/** The last status answer, if one has arrived, for drawing before asking. */
+let statusLast: StatusReply | null = null;
+export const cachedStatus = () => statusLast;
 
 export interface Builder {
   user_id: string;
@@ -123,8 +142,15 @@ export const createBuild = (input: {
   route: string;
 }) => call<{ build: Build }>("create", input);
 
-export const listBuilds = (limit = 20, offset = 0) =>
-  call<{ builds: Build[]; total: number }>("list", { limit, offset });
+/** The latest list anybody on this page fetched, so history draws at once. */
+let buildsLast: { builds: Build[]; total: number } | null = null;
+export const cachedBuilds = () => buildsLast;
+
+export const listBuilds = async (limit = 20, offset = 0) => {
+  const r = await call<{ builds: Build[]; total: number }>("list", { limit, offset });
+  if (offset === 0 && (!buildsLast || r.builds.length >= buildsLast.builds.length || limit >= 20)) buildsLast = r;
+  return r;
+};
 
 export const shipBuild = (id: string) => call<{ build: Build }>("ship", { id });
 

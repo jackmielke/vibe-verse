@@ -89,7 +89,12 @@ stored in `vibe_builders`) see a sparkle in the bottom right of every page
 (`src/build-mode/BuildModeLauncher.tsx`, Ctrl/Cmd+Shift+B; on phones it sits
 on the right edge, higher up, clear of jump and fire buttons). It opens to
 "Ask Vibey" on hover, and while a build runs it stays open with a progress
-ring. A prompt goes to `supabase/functions/vibe-build`, which checks the
+ring. It must open instantly: its code is prefetched on idle and on hover,
+a click draws a shell at once (`opening.ts` keeps the slide in step), the
+world narrows in one step after the slide lands (never animate `#root`'s
+width, it resizes /city's canvas every frame), and history/What's New mount
+after. A HUD in the bottom-right corner adds `vbl-clear` to step left of the
+sparkle. A prompt goes to `supabase/functions/vibe-build`, which checks the
 caller is a builder, files a `vibe_builds` row and dispatches
 `.github/workflows/build-mode.yml` with the page they were on, written as
 `/kart (Vibe Kart; code: src/kart + ...)` from the registry (`whereAmI`).

@@ -83,13 +83,31 @@
 .vbl[data-s="live"] .vbl-glass { fill: rgba(94, 242, 194, 0.4); stroke: #9ff7da; }
 .vbl[data-s="live"] .vbl-rays { opacity: 1; }
 
-.vbl-ic[data-look="robot"]::before { background: radial-gradient(circle at 35% 30%, #a99cff, #5a49e6 75%); box-shadow: 0 0 14px rgba(139, 123, 255, 0.6); }
-.vbl-happy { opacity: 0; }
-.vbl[data-s="build"] .vbl-ic[data-look="robot"] .vbl-eyes { animation: vbl-look 2.4s ease-in-out infinite; }
-.vbl[data-s="build"] .vbl-ant { animation: vbl-ant 0.8s steps(2) infinite; }
-.vbl[data-s="live"] .vbl-ic[data-look="robot"] .vbl-eyes { opacity: 0; }
-.vbl[data-s="live"] .vbl-happy { opacity: 1; }
-.vbl:hover .vbl-ic[data-look="robot"] .vbl-glyph { animation: vbl-hop 0.5s ease; }
+/* Photo looks: Vibey from the show, the Wizard, and any summoned character,
+   as a round profile picture on a disc that breathes a little. */
+.vbl-ic[data-photo]::before { inset: 3px; background: radial-gradient(circle at 50% 35%, #8f80ff, #3b2fa8 78%); box-shadow: 0 0 12px rgba(139, 123, 255, 0.55); }
+.vbl-ic[data-look="robot"]::before { background: radial-gradient(circle at 50% 30%, #6a5cf0, #241a6e 80%); box-shadow: 0 0 14px rgba(255, 199, 94, 0.45); }
+.vbl-ic[data-look="wizard"]::before { background: radial-gradient(circle at 50% 30%, #3e4f9e, #121633 80%); box-shadow: 0 0 14px rgba(167, 139, 250, 0.55); }
+.vbl-photo {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  pointer-events: none;
+  animation: vbl-idle 5s ease-in-out infinite;
+  transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.vbl:hover .vbl-photo { transform: rotate(-6deg) scale(1.08); animation: vbl-hop 0.5s ease; }
+.vbl[data-s="build"] .vbl-photo { animation: vbl-bob 0.9s ease-in-out infinite; }
+.vbl[data-s="live"] .vbl-photo { animation: vbl-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.vbl-mini .vbl-photo { width: 100%; height: 100%; }
+/* Roster faces are framed loosely (whole head and shoulders, lots of air), so
+   they sit zoomed in a round window to read as a profile photo. */
+.vbl-ic[data-look^="char:"] { border-radius: 50%; overflow: hidden; }
+.vbl-ic[data-look^="char:"]::before { inset: 0; }
+.vbl-ic[data-look^="char:"] .vbl-photo { border-radius: 0; scale: 1.45; object-position: 50% 40%; }
 
 .vbl-ic[data-look="magic"]::before { background: radial-gradient(circle at 35% 30%, #4a3a9e, #1b1440 75%); box-shadow: 0 0 14px rgba(200, 188, 255, 0.45); }
 .vbl-wand { transform-box: fill-box; transform-origin: 30% 80%; }
@@ -115,11 +133,22 @@
 @keyframes vbl-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.25; transform: scale(0.6); } }
 @keyframes vbl-wave { 50% { transform: rotate(-18deg); } }
 @keyframes vbl-hop { 40% { transform: translateY(-4px) rotate(-6deg); } }
+@keyframes vbl-idle { 0%, 80%, 100% { transform: none; } 86% { transform: translateY(-1.5px) rotate(-4deg); } 93% { transform: translateY(0) rotate(3deg); } }
 @keyframes vbl-in { from { opacity: 0; transform: scale(0.6); } }
+
+/* The look picker (LookPicker.tsx) pops down from the sidebar; its grid of
+   faces holds still until hovered, only the preview keeps breathing. */
+.vlp-in { transform-origin: 90% 0; animation: vlp-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.vlp-in .grid .vbl-photo { animation: none; }
+.vlp-in .grid .vbl:hover .vbl-photo { animation: vbl-hop 0.5s ease; }
+@keyframes vlp-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+/* History and What's New fade in once the slide has landed. */
+.vbn-fade { animation: vbn-fade 0.18s ease-out both; }
+@keyframes vbn-fade { from { opacity: 0; } }
 
 /* The sidebar glides in from the right and fades up; leaving, it slips back
    out a little faster. The mini widget rises out of the corner. */
-.vbp-in { animation: vbp-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vbp-in { animation: vbp-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .vbp-out { animation: vbp-out 0.32s cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
 .vbm { transform-origin: 100% 100%; }
 .vbm-in { animation: vbm-in 0.36s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
@@ -145,5 +174,5 @@
 @media (prefers-reduced-motion: reduce) {
   .vbl-arc { animation: none !important; stroke-dashoffset: 40; }
   .vbl-pill { transition: none; }
-  .vbl, .vbl-glyph, .vbl-ic, .vbl-ic::before, .vbl-eye, .vbl-eyes, .vbl-wv, .vbl-cur, .vbl-glass, .vbl-rays, .vbl-ant, .vbp-in, .vbp-out, .vbm-in, .vbm-out { animation: none !important; }
+  .vbl, .vbl-glyph, .vbl-photo, .vbl-ic, .vbl-ic::before, .vbl-eye, .vbl-eyes, .vbl-wv, .vbl-cur, .vbl-glass, .vbl-rays, .vbl-ant, .vbp-in, .vbp-out, .vbm-in, .vbm-out, .vlp-in, .vbn-fade { animation: none !important; }
 }

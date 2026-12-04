@@ -15522,7 +15522,7 @@ export default function City() {
       {/* Keyboard hints mean nothing on a touchscreen, and a landscape phone is
           wide enough for `sm:` to show them right under the ride buttons. */}
       {entered && !isLive && !isTouch && (
-        <div className="absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
+        <div className="vbl-clear absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
           WASD move · Shift run · <span className="text-primary">Space hold = jetpack</span> ·{" "}
           <span className="text-primary">T dance</span> · drag look · pinch / scroll zoom
         </div>
