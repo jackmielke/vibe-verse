@@ -216,10 +216,8 @@ import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticke
 import { applyStickers } from "@/components/city/stickerMesh";
 import CityEntryScreen, { generateFunName } from "@/components/city/CityEntryScreen";
 import CityFlyoverEntry, { EntryLookSwitcher } from "@/components/city/CityFlyoverEntry";
-import CityLoader, { endCityVisit } from "@/components/city/CityLoader";
-import LoaderPicker, { type LoaderPick } from "@/components/city/LoaderPicker";
-import { FEATURED_CHARACTER_IDS, toOption } from "@/components/city/CityEntryScreen";
-import { characterArt } from "@/lib/characterArt";
+import CityLoader, { carouselActive, carouselPickSoFar, endCityVisit } from "@/components/city/CityLoader";
+import { carouselRequested, loaderCast } from "@/city/loader/cast";
 import { saveLastFrame } from "@/city/loader/mood";
 import { flyoverFromSearch, flyoverShot } from "@/city/flyover";
 import { generateCharacterName } from "@/lib/character-naming";
@@ -569,10 +567,9 @@ export default function City() {
   /* "Choose while it loads" (Jack's F, Dec 3 2026), a prototype for now:
      `?entry=carousel` puts the character row on the loading screen, and the
      full picker is one link away. Today's picker is unchanged without it. */
-  const carouselMode =
-    !enteredRef.current && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("entry") === "carousel";
-  const [carouselOn, setCarouselOn] = useState(carouselMode);
-  const [queuedPick, setQueuedPick] = useState<string | null>(null);
+  const carouselMode = !enteredRef.current && carouselRequested();
+  // The row may already have been set aside (or a pick queued) on the shell's loader, before this mounted.
+  const [carouselOn, setCarouselOn] = useState(() => carouselMode && carouselActive());
   const [showFreshChip, setShowFreshChip] = useState(isFreshDrop);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const [liveShot, setLiveShot] = useState("");
@@ -1282,20 +1279,7 @@ export default function City() {
   }, [cinemaSeated]);
   ensureAudioRef.current = ensureAudio;
   const [charName, setCharName] = useState(initialCharacter);
-  const [carouselPick, setCarouselPick] = useState(charName);
-  const carouselCast = useMemo<LoaderPick[]>(() => {
-    if (!carouselMode) return [];
-    const options = CHARACTERS.map((c, i) => toOption(c, i));
-    const byId = new Map(options.map((o) => [o.id, o]));
-    const top = FEATURED_CHARACTER_IDS.map((id) => byId.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
-    const seen = new Set(top.map((o) => o.id));
-    const list = [...top, ...options.filter((o) => !seen.has(o.id) && characterArt(o.id))];
-    // Whoever you were last time goes first, so Enter alone keeps you.
-    const mine = byId.get(charName);
-    const rest = list.filter((o) => o.id !== charName);
-    return (mine ? [mine, ...rest] : rest).map((o) => ({ id: o.id, name: o.name, art: characterArt(o.id) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carouselMode]);
+  const [carouselPick, setCarouselPick] = useState(() => carouselPickSoFar() ?? charName);
   const [charPanelOpen, setCharPanelOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [stickerArt, setStickerArt] = useState<string>(STICKER_ART[0]);
@@ -12178,6 +12162,9 @@ export default function City() {
       // Persist the picked character so the 3D pilot loader picks it up.
       const ch = pick.character;
       if (ch && CHARACTERS.some((c) => c.name === ch)) {
+        // A different body is on its way: the loading screen waits for it
+        // rather than fading onto the old one for a second.
+        if (ch !== charRef.current) setPilotReady(false);
         setCharName(ch);
         charRef.current = ch;
         localStorage.setItem("city.character", ch);
@@ -12208,20 +12195,18 @@ export default function City() {
   };
 
   const cityReady = loadFrames >= 12;
-  const carouselEnter = () => {
-    if (queuedPick) return;
-    setQueuedPick(carouselPick);
-    ensureAudio();
-  };
-  useEffect(() => {
-    if (!queuedPick || !cityReady || enteredRef.current) return;
-    const c = carouselCast.find((o) => o.id === queuedPick);
-    // Same character as last time keeps your name; a new one gets a new name, as the picker does.
-    const name = queuedPick === charName ? playerName : generateCharacterName(c?.name ?? queuedPick);
-    enter({ character: queuedPick, name });
+  const carouselEnter = useCallback(
+    (id: string) => {
+      if (enteredRef.current) return;
+      const c = loaderCast().find((o) => o.id === id);
+      // Same character as last time keeps your name; a new one gets a new name, as the full picker does.
+      const name = id === charName ? playerName : generateCharacterName(c?.name ?? id);
+      enter({ character: id, name });
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queuedPick, cityReady]);
-  const carouselShown = carouselOn && carouselCast.length > 0;
+    [charName, playerName],
+  );
+  const carouselShown = carouselOn;
 
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
@@ -12230,23 +12215,13 @@ export default function City() {
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
         done={cityReady && (entered ? pilotReady : !carouselShown)}
-        live={carouselShown && cityReady && !entered}
-        picker={
-          carouselShown
-            ? (p) => (
-                <LoaderPicker
-                  cast={carouselCast}
-                  picked={carouselPick}
-                  progress={p}
-                  ready={cityReady}
-                  queued={!!queuedPick}
-                  onPick={setCarouselPick}
-                  onEnter={carouselEnter}
-                  onMore={() => setCarouselOn(false)}
-                />
-              )
-            : undefined
-        }
+        carousel={carouselShown}
+        ready={cityReady}
+        onEnter={carouselEnter}
+        onMore={(id) => {
+          setCarouselPick(id);
+          setCarouselOn(false);
+        }}
       />
       {photoOpen && (
         <PhotoMode

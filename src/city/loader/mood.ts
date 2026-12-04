@@ -21,6 +21,7 @@ import night from "@/assets/city-loader/night.jpg";
 import nightSnow from "@/assets/city-loader/night-snow.jpg";
 import aurora from "@/assets/city-loader/aurora.jpg";
 import auroraSnow from "@/assets/city-loader/aurora-snow.jpg";
+import { TINY } from "./tiny";
 
 export type LoaderLook = "day" | "sunset" | "night" | "aurora";
 export type LoaderWeather = "clear" | "rain" | "snow" | "storm";
@@ -146,4 +147,10 @@ export function saveLastFrame(url: string, look: string, weather: string): void 
 /** The picture to sit behind: your own last frame, else the matching still. */
 export function pictureFor(mood: CityMood): string {
   return lastFrameFor(mood) ?? stillFor(mood);
+}
+
+/** The inlined 40 px version of the matching still: there on the first paint. */
+export function tinyFor(mood: CityMood): string {
+  const look = STILLS[mood.look] ? mood.look : "night";
+  return TINY[mood.weather === "snow" ? `${look}-snow` : look] ?? TINY.night;
 }

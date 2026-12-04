@@ -5,13 +5,13 @@
  * cast; the ring round the chosen face is the city's loading progress, and
  * Enter can be pressed at any time (pressed early, it waits for the city).
  *
- * Rendered by CityLoader, which hands it the progress. Once the city has
+ * Rendered by CityLoader (from the app shell's fallback too, so it is up
+ * within a second or two of clicking), which hands it the progress. Once the city has
  * drawn, the loader's picture dissolves into the live flyover behind and this
  * row stays on top of it, so the real city is still what you choose over.
  */
 import { useEffect } from "react";
-
-export type LoaderPick = { id: string; name: string; art?: string };
+import type { LoaderPick } from "@/city/loader/cast";
 
 export default function LoaderPicker({
   cast,
@@ -72,7 +72,7 @@ export default function LoaderPicker({
           type="button"
           aria-label="Previous character"
           onClick={() => step(-1)}
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/25 text-xl text-white backdrop-blur-sm transition hover:bg-white/15 sm:h-10 sm:w-10"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/25 text-xl text-white transition hover:bg-white/15 sm:h-10 sm:w-10"
         >
           &#8249;
         </button>
@@ -103,7 +103,6 @@ export default function LoaderPicker({
                         opacity: far ? 0.5 : 0.8,
                         background: "rgba(10,12,24,.45)",
                         boxShadow: "inset 0 0 0 1px rgba(255,255,255,.22)",
-                        backdropFilter: "blur(6px)",
                       }
                 }
               >
@@ -125,7 +124,7 @@ export default function LoaderPicker({
           type="button"
           aria-label="Next character"
           onClick={() => step(1)}
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/25 text-xl text-white backdrop-blur-sm transition hover:bg-white/15 sm:h-10 sm:w-10"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/25 bg-black/25 text-xl text-white transition hover:bg-white/15 sm:h-10 sm:w-10"
         >
           &#8250;
         </button>
@@ -140,10 +139,9 @@ export default function LoaderPicker({
         data-testid="loader-enter"
         className="rounded-full px-6 py-2.5 font-body text-sm font-semibold transition-all duration-500"
         style={{
-          background: ready || queued ? "#fff" : "rgba(255,255,255,.14)",
+          background: ready || queued ? "#fff" : "rgba(10,12,24,.5)",
           color: ready || queued ? "#05060f" : "rgba(255,255,255,.85)",
           border: "1px solid rgba(255,255,255,.35)",
-          backdropFilter: "blur(6px)",
         }}
       >
         {queued ? `Arriving as ${current.name}` : `Enter as ${current.name}`}
