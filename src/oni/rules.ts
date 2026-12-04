@@ -18,6 +18,7 @@
  *  - A player's own presence also says whether they are oni, so a lost tag
  *    message heals itself on the next presence packet.
  */
+import { fanoutHz } from "@/lib/realtimeBudget";
 
 // ---------------------------------------------------------------------------
 // Timing
@@ -254,10 +255,12 @@ export function spawnFor(id: string, round: Round): { x: number; z: number; yaw:
 }
 
 /**
- * How often to send presence so the whole room stays under a safe message
- * rate: about seventy packets a second across everybody, between three and
- * ten per player.
+ * How often to send presence so the whole room stays under the project's
+ * Realtime ceiling. Supabase counts every delivery, so a room of N sending at
+ * r Hz costs N * N * r events a second, not N * r: the old "seventy packets a
+ * second across everybody" was 1,700 events a second at twenty-four players,
+ * three times the Pro limit. See `src/lib/realtimeBudget.ts`.
  */
 export function presenceHz(players: number): number {
-  return Math.max(3, Math.min(10, 72 / Math.max(1, players)));
+  return fanoutHz(players, { max: 10, min: 1.5 });
 }

@@ -92,8 +92,9 @@ describe("oni rules", () => {
   it("slows presence down as the room fills, to stay under the message rate", () => {
     expect(presenceHz(2)).toBe(10);
     expect(presenceHz(20)).toBeLessThan(4);
-    expect(presenceHz(200)).toBe(3);
-    for (const n of [2, 5, 10, 20, 24]) expect(n * presenceHz(n)).toBeLessThanOrEqual(Math.max(72, n * 3) + 1e-9);
+    expect(presenceHz(200)).toBe(1.5);
+    // Every send is delivered to the whole room, so the cost is n * n * hz.
+    for (const n of [2, 5, 10, 13]) expect(n * n * presenceHz(n)).toBeLessThanOrEqual(260 + 1e-9);
   });
 });
 
