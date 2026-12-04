@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe Verse Clip Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an editor's bin at 2am, everything in reach, quick to scan.
+   IDEA: a film bin: rows of trims with sprocket edges, a light table to view one.
+   PICTURE: the clips themselves, playing on hover; the viewer is the hero.
+   COLOUR and TYPE: night bin #0e0b16, hot pink picks #ff4f9a, cyan #5fe3ff state; Sora + Inter.
+   LAYOUT: sticky search bar, auto grid of 16:9 trims, coverage table on #coverage. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3fb,#0e0b16);--panel:light-dark(#ffffff,#171324);--ink:light-dark(#18122a,#f3eefc);--mute:light-dark(#625a78,#a59cbd);--line:light-dark(#e2dcef,#2a2340);--pink:#ff4f9a;--cyan:light-dark(#0a8fb0,#5fe3ff);--amber:light-dark(#b36b00,#ffc35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:800 clamp(30px,4.4vw,48px)/1.05 Sora,Inter,sans-serif;margin:0;text-wrap:balance;letter-spacing:-.02em}
+.top{padding:clamp(22px,3.5vw,44px) max(4vw,16px) 14px;display:flex;flex-wrap:wrap;gap:18px 32px;align-items:end;justify-content:space-between}
+.top p{margin:8px 0 0;color:var(--mute);max-width:62ch}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stat b{display:block;font:800 30px/1 Sora,sans-serif}.stat span{color:var(--mute);font-size:13px}
+.stat.pk b{color:var(--pink)}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=search]{flex:1 1 260px;font:16px Inter,sans-serif;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 14px;min-height:40px;cursor:pointer}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:thin}.chips button{flex:none;padding:6px 12px;min-height:34px;font-size:13px}
+.chips .n{color:var(--mute);margin-left:5px}.chips .on .n{color:inherit;opacity:.7}
+main{padding:18px max(4vw,16px) 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.film{position:relative;aspect-ratio:16/9;background:#000;cursor:pointer;border:0;padding:0;border-radius:0;width:100%;display:block}
+.film img,.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.film::before,.film::after{content:"";position:absolute;left:0;right:0;height:7px;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.28) 6px 11px);pointer-events:none}
+.film::before{top:3px}.film::after{bottom:3px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#a59cbd;font-size:13px;background:repeating-linear-gradient(135deg,#171324 0 12px,#1d1830 12px 24px)}
+.meta{padding:10px 12px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:start}
+.meta h3{margin:0;font:600 15px/1.3 Inter,sans-serif}
+.meta small{color:var(--mute);font-size:13px;grid-column:1}
+.star{grid-row:1/3;grid-column:2;width:40px;height:40px;padding:0;font-size:19px;line-height:1;display:grid;place-items:center}
+.star.on{background:var(--pink);border-color:var(--pink);color:#fff}
+.tag{position:absolute;top:14px;left:8px;z-index:3;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff}
+.tag.retake{background:var(--amber);color:#1a1200}.tag.queued,.tag.planned{background:#2a2340;color:#cfc6e6}.tag.failed{background:#7a1f3d}
+.more{display:block;margin:22px auto 0}
+.none{color:var(--mute);padding:40px 0;text-align:center}
+dialog{border:0;padding:0;background:var(--panel);color:var(--ink);border-radius:16px;width:min(1100px,94vw);max-height:94vh;overflow:auto}
+dialog::backdrop{background:rgba(5,3,10,.82)}
+dialog video{width:100%;display:block;background:#000;aspect-ratio:16/9}
+.dl{padding:14px 18px 18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.dl h2{margin:0;font:800 22px/1.2 Sora,sans-serif}.dl p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.dl code{font-size:13px;color:var(--cyan)}
+.cov{width:100%;border-collapse:collapse;font-size:14px}
+.cov th,.cov td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}.cov td.r{text-align:right;white-space:nowrap}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;min-width:80px}.meter i{display:block;height:100%;background:var(--cyan)}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.meta h3{font-size:14px}.top{padding-bottom:6px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Vibe Verse clip library</h1>
+    <p>Every thing you can do in the Vibe Verse, one clip each. Hover to play, click to watch big, tap the star to pick a clip for trailers.</p>
+  </div>
+  <div class="stats"><div class="stat"><b id="sFilmed">0</b><span>clips filmed</span></div><div class="stat"><b id="sTotal">0</b><span>features listed</span></div><div class="stat pk"><b id="sPicks">0</b><span>your picks</span></div></div>
+</header>
+<div class="bar">
+  <div class="row">
+    <input id="q" type="search" placeholder="Search clips: explosion, submarine, jetpack, circus..." autocomplete="off">
+    <button id="fAll" class="on">All</button><button id="fFilmed">Filmed</button><button id="fTodo">To film</button><button id="fPicks">★ Picks</button><button id="fCov">Coverage</button><button id="copy">Copy picks</button>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+<main>
+  <div id="view"><p class="none">Loading the library...</p></div>
+  <p class="note" id="note"></p>
+</main>
+<dialog id="dlg">
+  <video id="dv" muted loop playsinline autoplay controls></video>
+  <div class="dl"><div><h2 id="dt"></h2><p id="dm"></p><p><code id="did"></code></p></div>
+  <div class="row"><button id="prev">← Prev</button><button id="dstar" class="star" style="width:auto;padding:0 16px">☆ Pick</button><button id="next">Next →</button><button id="close">Close</button></div></div>
+</dialog>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+let clips = [], picks = new Set(), world = "", filter = "all", shown = 60, list = [], cur = -1, db = null;
+const WORLD_NAMES = {};
+
+function matches(c, q) {
+  if (!q) return true;
+  const hay = (c.title + " " + c.world + " " + c.area + " " + c.tags.join(" ") + " " + c.id).toLowerCase();
+  return q.split(/\s+/).every((w) => hay.includes(w));
+}
+function filtered() {
+  const q = $("#q").value.trim().toLowerCase();
+  const rank = (c) => (c.state === "filmed" || c.state === "retake" ? 0 : 1);
+  return clips.slice().sort((a, b) => rank(a) - rank(b)).filter((c) => (!world || c.area === world) && matches(c, q) &&
+    (filter === "all" || (filter === "filmed" && (c.state === "filmed" || c.state === "retake")) ||
+     (filter === "todo" && !(c.state === "filmed" || c.state === "retake")) || (filter === "picks" && picks.has(c.id))));
+}
+function chips() {
+  const q = $("#q").value.trim().toLowerCase();
+  const counts = {};
+  for (const c of clips) if (matches(c, q)) counts[c.area] = (counts[c.area] || 0) + 1;
+  const areas = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  $("#chips").innerHTML = `<button data-a="" class="${world ? "" : "on"}">Everything</button>` +
+    areas.map((a) => `<button data-a="${esc(a)}" class="${a === world ? "on" : ""}">${esc(a)}<span class="n">${counts[a]}</span></button>`).join("");
+}
+const label = { filmed: "", retake: "Retake soon", queued: "Filming soon", planned: "On the list", failed: "Needs a new plan" };
+function card(c, i) {
+  const has = c.state === "filmed" || c.state === "retake";
+  return `<article class="card"><button class="film" data-i="${i}" aria-label="Watch ${esc(c.title)}">
+    ${has ? `<img loading="lazy" src="p/${esc(c.id)}.jpg" alt="">` : `<span class="empty">${esc(label[c.state])}</span>`}
+    ${label[c.state] && has ? `<span class="tag ${c.state}">${esc(label[c.state])}</span>` : ""}</button>
+    <div class="meta"><h3>${esc(c.title)}</h3><small>${esc(c.area)}</small>
+    <button class="star ${picks.has(c.id) ? "on" : ""}" data-star="${esc(c.id)}" aria-label="Pick">${picks.has(c.id) ? "★" : "☆"}</button></div></article>`;
+}
+function render() {
+  $("#sFilmed").textContent = clips.filter((c) => c.state === "filmed" || c.state === "retake").length;
+  $("#sTotal").textContent = clips.length;
+  $("#sPicks").textContent = picks.size;
+  if (filter === "cov") return coverage();
+  list = filtered();
+  $("#view").innerHTML = list.length
+    ? `<div class="grid">${list.slice(0, shown).map(card).join("")}</div>${list.length > shown ? `<button class="more" id="more">Show more (${list.length - shown} left)</button>` : ""}`
+    : `<p class="none">No clips match. Try fewer words.</p>`;
+}
+function coverage() {
+  const by = {};
+  for (const c of clips) { const b = by[c.area] ||= { n: 0, f: 0, p: 0 }; b.n++; if (c.state === "filmed" || c.state === "retake") b.f++; if (picks.has(c.id)) b.p++; }
+  const rows = Object.entries(by).sort((a, b) => b[1].n - a[1].n);
+  $("#view").innerHTML = `<table class="cov stack"><thead><tr><th>Area</th><th>Filmed</th><th>Progress</th><th>Picks</th></tr></thead><tbody>` +
+    rows.map(([a, b]) => `<tr><td><button data-cov="${esc(a)}" style="border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline">${esc(a)}</button></td><td class="r">${b.f} of ${b.n}</td><td><div class="meter"><i style="width:${Math.round(100 * b.f / b.n)}%"></i></div></td><td class="r">${b.p || ""}</td></tr>`).join("") + `</tbody></table>`;
+}
+function setFilter(f) {
+  filter = f; shown = 60;
+  for (const [id, k] of [["#fAll", "all"], ["#fFilmed", "filmed"], ["#fTodo", "todo"], ["#fPicks", "picks"], ["#fCov", "cov"]]) $(id).classList.toggle("on", k === f);
+  location.hash = f === "cov" ? "coverage" : f === "picks" ? "picks" : "";
+  render();
+}
+function open(i) {
+  const c = list[i]; if (!c) return;
+  const has = c.state === "filmed" || c.state === "retake";
+  if (!has) return;
+  cur = i;
+  $("#dv").src = has ? `v/${c.id}.mp4` : ""; $("#dv").poster = has ? `p/${c.id}.jpg` : "";
+  $("#dt").textContent = c.title;
+  $("#dm").textContent = `${c.area} · ${c.tags.join(", ")}${has ? "" : " · not filmed yet"}`;
+  $("#did").textContent = c.id + (c.take > 1 ? ` (take ${c.take})` : "");
+  starBtn();
+  if (!$("#dlg").open) $("#dlg").showModal();
+}
+function starBtn() { const c = list[cur]; if (!c) return; const on = picks.has(c.id); $("#dstar").textContent = on ? "★ Picked" : "☆ Pick"; $("#dstar").classList.toggle("on", on); }
+async function toggle(id) {
+  const on = !picks.has(id);
+  on ? picks.add(id) : picks.delete(id);
+  try { localStorage.setItem("clipPicks", JSON.stringify([...picks])); } catch {}
+  render(); starBtn();
+  if (db) {
+    try { const d = db.collection("picks").doc(id); on ? await d.set({ on: true, at: new Date().toISOString() }) : await d.delete(); }
+    catch (e) { $("#note").textContent = "Could not save that pick to the library just now; it is kept on this device."; }
+  }
+}
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-star]"); if (s) return toggle(s.dataset.star);
+  const f = e.target.closest(".film"); if (f) return open(Number(f.dataset.i));
+  const a = e.target.closest("[data-a]"); if (a) { world = a.dataset.a; shown = 60; chips(); if (filter === "cov") setFilter("all"); else render(); return; }
+  const cv = e.target.closest("[data-cov]"); if (cv) { world = cv.dataset.cov; chips(); setFilter("all"); return; }
+  if (e.target.id === "more") { shown += 60; render(); }
+});
+document.addEventListener("pointerover", (e) => {
+  const f = e.target.closest(".film"); if (!f || f.querySelector("video") || !f.querySelector("img")) return;
+  const c = list[Number(f.dataset.i)]; if (!c) return;
+  const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.src = `v/${c.id}.mp4`;
+  v.play().catch(() => {}); f.appendChild(v);
+  f.addEventListener("pointerleave", () => v.remove(), { once: true });
+});
+$("#q").addEventListener("input", () => { shown = 60; chips(); if (filter === "cov") setFilter("all"); else render(); });
+$("#fAll").onclick = () => setFilter("all"); $("#fFilmed").onclick = () => setFilter("filmed"); $("#fTodo").onclick = () => setFilter("todo");
+$("#fPicks").onclick = () => setFilter("picks"); $("#fCov").onclick = () => setFilter("cov");
+$("#copy").onclick = async () => {
+  const txt = clips.filter((c) => picks.has(c.id)).map((c) => `${c.id}  ${c.title}`).join("\n") || "(no picks yet)";
+  try { await navigator.clipboard.writeText(txt); $("#copy").textContent = "Copied"; } catch { $("#note").textContent = txt; }
+  setTimeout(() => ($("#copy").textContent = "Copy picks"), 1600);
+};
+const filmedAt = (from, step) => { for (let k = 1; k <= list.length; k++) { const j = (from + step * k + list.length * k) % list.length; if (list[j].state === "filmed" || list[j].state === "retake") return j; } return from; };
+$("#prev").onclick = () => open(filmedAt(cur, -1));
+$("#next").onclick = () => open(filmedAt(cur, 1));
+$("#dstar").onclick = () => list[cur] && toggle(list[cur].id);
+$("#close").onclick = () => $("#dlg").close();
+$("#dlg").addEventListener("close", () => { $("#dv").removeAttribute("src"); $("#dv").load(); });
+document.addEventListener("keydown", (e) => {
+  if (!$("#dlg").open) return;
+  if (e.key === "ArrowRight") $("#next").click(); else if (e.key === "ArrowLeft") $("#prev").click(); else if (e.key === "p" || e.key === "s") $("#dstar").click();
+});
+try { for (const id of JSON.parse(localStorage.getItem("clipPicks") || "[]")) picks.add(id); } catch {}
+const h = location.hash.slice(1); if (h === "coverage") filter = "cov"; else if (h === "picks") filter = "picks";
+fetch("catalog.json").then((r) => r.json()).then((d) => {
+  clips = d.clips;
+  $("#note").textContent = `Library updated ${new Date(d.built).toLocaleString()}. Clips are 1280x720 originals in the project's clip-library folder; these are web previews.`;
+  chips(); setFilter(filter);
+}).catch(() => { $("#view").innerHTML = `<p class="none">The catalog did not load. Reload the page.</p>`; });
+(async () => {
+  try {
+    if (!window.claude?.use) return;
+    db = await claude.use("db");
+    if (!db) return;
+    const timer = setTimeout(() => {}, 10000);
+    const snap = await db.collection("picks").get();
+    clearTimeout(timer);
+    const docs = snap.docs || snap;
+    for (const d of docs) { const id = d.id; const data = typeof d.data === "function" ? d.data() : d.data; if (data?.on) picks.add(id); }
+    try { localStorage.setItem("clipPicks", JSON.stringify([...picks])); } catch {}
+    render();
+  } catch {}
+})();
+}
+</script>
+</body>
+</html>
