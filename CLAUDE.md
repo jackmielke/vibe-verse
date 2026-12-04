@@ -412,8 +412,12 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 (flow "Vibe Verse Soundtrack", `Cy5MC1X6SGonGR2WakIy`) live in
 `public/music/` and stream, one file at a time, only when wanted.
 
-- **It fills silence and never fights other music.** Menus get `menu-hub`
-  (the main theme plays once first, per session); `/city` picks a cue every
+- **It fills silence and never fights other music.** Menus, the front
+  door and the /city picker ("Pick your vibe") get `calm`: Low Orbit at
+  half volume, reusing `space.mp3` through the cue's `file` alias. Jack
+  found `menu-hub` and the main-theme intro too funky there (Dec 4) and
+  wants calm unless you go somewhere loud; the listening page lets him pick
+  which cues he likes. `/city` picks a cue every
   frame from where you stand (`cityCue`: Safari, Snow War,
   space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
   circus, a film, a dance crowd and the party bus. **The open streets are

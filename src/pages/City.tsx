@@ -11785,7 +11785,8 @@ export default function City() {
          calliope, a film, a dance crowd, the party bus) it steps aside. The director dedups, so
          calling it every frame costs a comparison. */
       soundtrack().setWorldCue(
-        cityCue({
+        // Pick your vibe (and the flyover behind it) gets the soft menu music.
+        !enteredRef.current ? "calm" : cityCue({
           x: pos.x,
           y: pos.y,
           z: pos.z,

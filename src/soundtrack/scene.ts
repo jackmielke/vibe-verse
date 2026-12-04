@@ -37,7 +37,9 @@ const MENU_ROUTES = new Set([
  */
 export function routeCue(pathname: string): CueId | null {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (MENU_ROUTES.has(p)) return "menu-hub";
+  // Calm and quiet on every menu (Jack, Dec 4): no main theme fanfare, no
+  // busy hub track. Loud music is for loud places.
+  if (MENU_ROUTES.has(p)) return "calm";
   return null;
 }
 

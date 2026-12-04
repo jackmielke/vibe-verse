@@ -16,6 +16,7 @@
 export type CueId =
   | "main-theme"
   | "menu-hub"
+  | "calm"
   | "loader"
   | "city-day"
   | "city-night"
@@ -37,17 +38,23 @@ export interface Cue {
   then?: CueId;
   /** Per-cue trim so the quiet ambient cues and the brass sit at one level. */
   gain: number;
+  /** Plays another cue's file (a softer use of the same recording). */
+  file?: CueId;
 }
 
 export const CUES: Record<CueId, Cue> = {
-  "main-theme": { id: "main-theme", title: "The Vibe Verse (Main Theme)", where: "the front door, first visit", loop: false, then: "menu-hub", gain: 0.7 },
-  "menu-hub": { id: "menu-hub", title: "Every World at Once", where: "the front door and menus", loop: true, gain: 0.85 },
+  "main-theme": { id: "main-theme", title: "The Vibe Verse (Main Theme)", where: "not playing anywhere right now (it was the front door)", loop: false, then: "menu-hub", gain: 0.7 },
+  "menu-hub": { id: "menu-hub", title: "Every World at Once", where: "not playing anywhere right now (it was the menus)", loop: true, gain: 0.85 },
+  /* What the menus and the character pickers play since Jack's note (Dec 4):
+     "more peaceful and calm, and only loud if we go to a loud place". It is
+     Low Orbit, the gentlest thing in the score, well under the other cues. */
+  calm: { id: "calm", title: "Low Orbit (soft)", where: "the front door, menus and Pick your vibe", loop: true, gain: 0.5, file: "space" },
   loader: { id: "loader", title: "Almost There", where: "loading screens", loop: true, gain: 0.85 },
-  "city-day": { id: "city-day", title: "Plaza Sunshine", where: "Vibe City by day", loop: true, gain: 0.85 },
-  "city-night": { id: "city-night", title: "Neon After Dark", where: "Vibe City by night", loop: true, gain: 0.85 },
+  "city-day": { id: "city-day", title: "Plaza Sunshine", where: "not playing anywhere right now (it was the city streets by day)", loop: true, gain: 0.85 },
+  "city-night": { id: "city-night", title: "Neon After Dark", where: "not playing anywhere right now (it was the city streets by night)", loop: true, gain: 0.85 },
   safari: { id: "safari", title: "Golden Giraffe", where: "Vibe Safari", loop: true, gain: 0.85 },
   "snow-war": { id: "snow-war", title: "March of the Frostwing", where: "the Snow War", loop: true, gain: 0.85 },
-  "cinema-lobby": { id: "cinema-lobby", title: "Popcorn Swing", where: "the Vibe Cinema lobby", loop: true, gain: 0.85 },
+  "cinema-lobby": { id: "cinema-lobby", title: "Popcorn Swing", where: "not playing anywhere right now (it was the cinema lobby)", loop: true, gain: 0.85 },
   space: { id: "space", title: "Low Orbit", where: "the Moon, Mars and the sky worlds", loop: true, gain: 0.85 },
   "deep-blue": { id: "deep-blue", title: "The Deep Blue", where: "under the sea", loop: true, gain: 0.85 },
 };
@@ -59,4 +66,7 @@ export const STINGERS: Record<StingerId, { id: StingerId; title: string }> = {
   "stinger-outro": { id: "stinger-outro", title: "Outro" },
 };
 
-export const cueUrl = (id: CueId | StingerId): string => `/music/${id}.mp3`;
+export const cueUrl = (id: CueId | StingerId): string => {
+  const file = (CUES as Record<string, Cue | undefined>)[id]?.file ?? id;
+  return `/music/${file}.mp3`;
+};

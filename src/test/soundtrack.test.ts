@@ -21,8 +21,9 @@ describe("soundtrack catalog", () => {
 
 describe("routeCue", () => {
   it("menus get the menu theme, worlds are left alone", () => {
-    expect(routeCue("/")).toBe("menu-hub");
-    expect(routeCue("/whats-new/")).toBe("menu-hub");
+    expect(routeCue("/")).toBe("calm");
+    expect(routeCue("/whats-new/")).toBe("calm");
+    expect(routeCue("/character-select")).toBe("calm");
     expect(routeCue("/kart")).toBeNull();
     expect(routeCue("/city")).toBeNull();
   });

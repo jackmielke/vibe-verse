@@ -14,7 +14,8 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, Dices, Lock, Shuffle } from "lucide-react";
 import LockTag from "@/components/city/CharacterLockTag";
 import VibeCoinMark from "@/components/VibeCoinMark";
-import { shopLink, useCharacterAccess } from "@/lib/characterAccess";
+import { useCharacterAccess } from "@/lib/characterAccess";
+import type { UnlockTarget } from "@/components/city/CharacterUnlockDialog";
 import { CharacterPreview } from "@/island/CharacterPreview";
 import type { CharacterOption } from "@/island/characters";
 import { generateCharacterName } from "@/lib/character-naming";
@@ -26,6 +27,7 @@ import { coverArt } from "./coverArt";
 
 // Only fetched when somebody presses Sign in, so the picker opens as fast as before.
 const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
 
 export type EntryLook = FlyoverId | "classic";
 
@@ -83,6 +85,17 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
   const access = useCharacterAccess();
   const { lockOf, canPlay } = access;
   const [authOpen, setAuthOpen] = useState(false);
+  const [unlocking, setUnlocking] = useState<UnlockTarget | null>(null);
+  // Fetch the pop-up's code while the visitor looks around, so the first tap on
+  // a locked face opens it at once.
+  useEffect(() => {
+    const t = window.setTimeout(() => void import("@/components/city/CharacterUnlockDialog"), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
+  const askUnlock = (c: CharacterOption) => {
+    const l = lockOf(c.id);
+    if (l) setUnlocking({ id: c.id, name: c.name, description: c.description, lock: l });
+  };
   const options = useMemo(() => characters.map((c, i) => toOption(c, i)), [characters]);
   const playable = useMemo(() => options.filter((o) => canPlay(o.id)), [options, canPlay]);
   // Playable first, then what signing in unlocks, then the rares: a guest sees
@@ -136,8 +149,7 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
   };
   const enter = () => {
     if (!currentLock) return enterAs(current);
-    if (currentLock.kind === "signin") return setAuthOpen(true);
-    navigate(shopLink(current.id));
+    askUnlock(current);
   };
 
   const preview = current ? (
@@ -257,11 +269,34 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
 
   const lockBadge = currentLock ? <LockTag lock={currentLock} className="ml-2 align-middle text-[10px]" /> : null;
 
-  const authDialog = authOpen ? (
-    <Suspense fallback={null}>
-      <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
-    </Suspense>
-  ) : null;
+  const authDialog = (
+    <>
+      {authOpen && (
+        <Suspense fallback={null}>
+          <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
+        </Suspense>
+      )}
+      {unlocking && (
+        <Suspense fallback={null}>
+          <CharacterUnlockDialog
+            target={unlocking}
+            onClose={() => setUnlocking(null)}
+            onSignIn={() => {
+              setUnlocking(null);
+              setAuthOpen(true);
+            }}
+            onUnlocked={(id) => {
+              setUnlocking(null);
+              setPicked(id);
+              setLastPlayable(id);
+              const o = options.find((x) => x.id === id);
+              if (o) setName(generateCharacterName(o.name));
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  );
 
   const portrait = (c: CharacterOption, size: string) => {
     const on = c.id === picked;
@@ -271,7 +306,10 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
       <button
         key={c.id}
         type="button"
-        onClick={() => pick(c)}
+        onClick={() => {
+          pick(c);
+          askUnlock(c);
+        }}
         title={lock ? (lock.kind === "signin" ? `${c.name} · sign in to unlock` : `${c.name} · ${lock.label}, ${lock.price} Vibey Coins`) : c.name}
         aria-label={lock ? `${c.name}, locked` : `Play as ${c.name}`}
         aria-pressed={on}
