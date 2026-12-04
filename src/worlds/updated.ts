@@ -15,6 +15,7 @@ export const WORLD_UPDATED: Record<string, string> = {
   "agentocracy": "2026-09-04T09:21:30+00:00",
   "airplane": "2026-08-18T22:28:17+00:00",
   "airship": "2026-09-03T06:49:42+00:00",
+  "apartment": "2026-12-04T03:08:05+00:00",
   "arcade": "2026-08-10T02:02:03+00:00",
   "beck-road": "2026-09-09T04:04:33+00:00",
   "better-fortnite": "2026-10-01T16:56:25-07:00",
