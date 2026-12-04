@@ -229,6 +229,17 @@ function onVisibility(): void {
   }
 }
 
+/**
+ * Contexts that play finished, mastered recordings (the soundtrack) and so
+ * skip the chain: a held orchestral note is exactly what the stuck tone
+ * detector is built to catch, and a limiter on a mastered mix only squashes
+ * it. Mark a context before anything reads its `destination`.
+ */
+const trusted = new WeakSet<object>();
+export function trustAudioContext(ctx: BaseAudioContext): void {
+  trusted.add(ctx);
+}
+
 export function installAudioSafety(): void {
   if (typeof window === "undefined") return;
   const w = window as Win;
@@ -254,7 +265,7 @@ export function installAudioSafety(): void {
       enumerable: desc?.enumerable ?? true,
       get(this: AudioContext) {
         const real = realGet.call(this) as AudioNode;
-        if (!(this instanceof AC)) return real;
+        if (!(this instanceof AC) || trusted.has(this)) return real;
         let c = byCtx.get(this);
         if (c === undefined) {
           try {

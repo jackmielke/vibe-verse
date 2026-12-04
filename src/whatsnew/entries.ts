@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-soundtrack",
+    date: "2026-12-04",
+    emoji: "🎶",
+    title: "The Vibe Verse has a soundtrack",
+    body: "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "city-crowd-ready",
     date: "2026-12-04",
     emoji: "👥",

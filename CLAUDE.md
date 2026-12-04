@@ -347,6 +347,32 @@ add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
 checks the shape.
 
+## The soundtrack
+
+One music player for the whole Vibe Verse: `src/soundtrack/` (catalog, the
+pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
+🎶 `MusicControl`). Fourteen original cues composed with ElevenLabs Music
+(flow "Vibe Verse Soundtrack", `Cy5MC1X6SGonGR2WakIy`) live in
+`public/music/` and stream, one file at a time, only when wanted.
+
+- **It fills silence and never fights other music.** Menus get `menu-hub`
+  (the main theme plays once first, per session); `/city` picks a cue every
+  frame from where you stand (`cityCue`: day/night, Safari, Snow War, cinema
+  lobby, space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
+  circus, a film, a dance crowd and the party bus. Every other world is left alone.
+  VIBE FM, the city's mute and any `<video>`/`<audio>` playing with sound
+  claim the floor (`soundtrack().claim(key, on)`) and it fades under them.
+- **Its AudioContext is trusted by `audioSafety`** (`trustAudioContext`): a
+  held horn note is exactly what the stuck tone detector ducks.
+- **Loops are cut, not looped raw.** The end of each area cue is crossfaded
+  into its start at the point whose beat pattern best matches the head, and
+  every file is loudness matched (-17 LUFS loops). Rebuilding from new takes:
+  `python3 scripts/soundtrack/build-loops.py <raw dir> <out dir>`.
+- A new place is a cue in `catalog.ts`, its file, and a branch in `cityCue`
+  or `routeCue`; `src/test/soundtrack.test.ts` checks every file exists.
+- `window.__soundtrackState` is the live state for a script; the director
+  is `window.__soundtrack`.
+
 ## The Daily
 
 A short film of what changed, narrated by Vibey, once a day on the front page

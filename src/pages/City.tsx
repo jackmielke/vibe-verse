@@ -286,6 +286,9 @@ import { createFolk, type Folk } from "@/city/folk";
 import { FOLK, type FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
 import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
+import { soundtrack } from "@/soundtrack/director";
+import { cityCue } from "@/soundtrack/scene";
+import { MusicControl } from "@/soundtrack/MusicControl";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
@@ -1175,6 +1178,17 @@ export default function City() {
    *  handler starts at the right level without re-creating the callback. */
   const mutedRef = useRef(false);
   mutedRef.current = muted;
+  // The world's mute button silences the soundtrack too; leaving hands it back.
+  useEffect(() => {
+    soundtrack().claim("city-mute", muted);
+  }, [muted]);
+  useEffect(
+    () => () => {
+      soundtrack().claim("city-mute", false);
+      soundtrack().setWorldCue(undefined);
+    },
+    [],
+  );
   const soundsRef = useRef<CitySounds | null>(null);
   const landmarksRef = useRef<Landmarks | null>(null);
   /** Side quests: Granny's pets, fishing, street races, the Sky Sprint. See src/city/quests. */
@@ -11612,6 +11626,36 @@ export default function City() {
         ? 0
         : (dancingNow ? 1 : 0) + peerDancers + floorDancers + (club.contains(pos) ? clubDancers : 0);
       musicRef.current?.update(crowd);
+
+      // ---- The soundtrack (src/soundtrack) -------------------------------
+      /* The city's own score, chosen from where you stand: day or night in
+         the streets, marimbas at the Safari, the Frostwing march while the
+         Snow War is on, jazz in the cinema lobby, space up on the Moon and
+         Mars, the Deep Blue under the sea. Anywhere that already makes music
+         (the Bowl, the club, the opera, the arcade, the ashram, the circus's
+         calliope, a film, a dance crowd, the party bus) it steps aside. The director dedups, so
+         calling it every frame costs a comparison. */
+      soundtrack().setWorldCue(
+        cityCue({
+          x: pos.x,
+          y: pos.y,
+          z: pos.z,
+          night: !isDayLook(citySky.get()),
+          snowWar: snowWar.active() && snowWar.inZone(pos),
+          safari: zoo.contains(pos),
+          cinemaLobby: cinema.contains(pos) && !cinemaSeatedRef.current,
+          otherMusic:
+            crowd > 0 ||
+            concert.near(pos) ||
+            club.contains(pos) ||
+            opera.contains(pos) ||
+            arcade.contains(pos) ||
+            ashram.contains(pos) ||
+            circus.contains(pos) ||
+            partyBus.riding() ||
+            cinemaSeatedRef.current,
+        }),
+      );
       if (crowd !== crowdShown) {
         crowdShown = crowd;
         setDanceCrowd(crowd);
@@ -13290,6 +13334,7 @@ export default function City() {
             >
               {muted ? "🔇" : "🔊"}
             </button>
+            <MusicControl />
             <button
               onClick={(e) => {
                 // Day, Sunset, Night, Aurora, round and round.

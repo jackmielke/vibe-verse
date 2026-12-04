@@ -16,6 +16,7 @@ import WhatsNewHost from "./whatsnew/WhatsNewHost";
 import DailyHost from "./whatsnew/DailyHost";
 import HomeButton from "./components/HomeButton.tsx";
 import VibeRadio from "./components/VibeRadio.tsx";
+import SoundtrackHost from "./soundtrack/SoundtrackHost";
 import { VibeIdentityProvider } from "./hooks/use-vibe-identity.tsx";
 import { CHROMELESS_ROUTES, worldByRoute } from "./worlds/registry.ts";
 
@@ -266,6 +267,10 @@ const App = () => (
               takes no pointer events and sits above everything, so it can play
               over a crosshair without becoming part of the game. */}
           <ExplorerStamp />
+          {/* The Vibe Verse soundtrack: menus get their theme, Vibe City picks
+              its own cue from where you stand, and it all steps aside for any
+              other music. See src/soundtrack. */}
+          <SoundtrackHost />
           {/* Anonymous playtime and frame rate for whichever world is on
               screen, and the lore / fun / smooth card once you are back out.
               See src/lib/worldStats.ts. */}
