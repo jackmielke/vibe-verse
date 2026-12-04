@@ -21,11 +21,14 @@ export default function WhatsNewSheet({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // Quick and quiet on purpose (Jack, Dec 4): a short fade and a small rise,
+  // no blur over the world (backdrop-filter on a live WebGL canvas costs a
+  // frame every frame), and only the latest days drawn until asked.
   // Portalled to <body>: a HUD with backdrop-filter would otherwise become
   // the containing block for `fixed` and trap the sheet inside a pill.
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 backdrop-blur-sm duration-200 animate-in fade-in sm:items-center"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 duration-150 animate-in fade-in sm:items-center"
       onClick={onClose}
       onKeyDown={(e) => e.stopPropagation()}
       onKeyUp={(e) => e.stopPropagation()}
@@ -34,7 +37,7 @@ export default function WhatsNewSheet({ onClose }: { onClose: () => void }) {
       aria-label="What's New"
     >
       <div
-        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl duration-300 animate-in slide-in-from-bottom-10 sm:zoom-in-95 sm:slide-in-from-bottom-4 border border-white/10 bg-[#0b0f1f]/95 text-white shadow-2xl sm:rounded-3xl"
+        className="flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl duration-200 ease-out animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-[0.98] sm:slide-in-from-bottom-1 border border-white/10 bg-[#0b0f1f]/95 text-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">

@@ -20,6 +20,7 @@ export default function WhatsNewList({
   onNavigate,
   compact = false,
   fresh: freshOverride,
+  days: initialDays = compact ? 3 : Infinity,
 }: {
   entries?: WhatsNewEntry[];
   /** Called when a "Try it" link is followed, so a sheet can close itself. */
@@ -27,20 +28,25 @@ export default function WhatsNewList({
   compact?: boolean;
   /** Which entries get the "new" dot. Defaults to unseen on this device. */
   fresh?: Set<string>;
+  /** How many days to draw before "Show older updates". */
+  days?: number;
 }) {
   // Read once, before the parent marks everything seen, so the dots stay put
   // for this visit.
   const [fresh] = useState(() => freshOverride ?? new Set(entries.filter((e) => isUnseen(e.id)).map((e) => e.id)));
-  const days = byDay(entries);
+  const allDays = byDay(entries);
+  const [limit, setLimit] = useState(initialDays);
+  const days = allDays.slice(0, limit);
   const thisYear = String(new Date().getFullYear());
   // "Try it" for the world you are already standing in would just reload it.
   const here = useLocation().pathname;
 
   return (
-    <ol className="space-y-7">
+    <>
+    <ol className="wn-list space-y-7">
       {days.map((day) => (
         <li key={day.date}>
-          <h3 className="sticky top-0 z-10 -mx-1 mb-3 bg-[#0b0f1f]/90 px-1 py-1 backdrop-blur text-[11px] font-heading font-semibold uppercase tracking-[0.14em] text-white/55">
+          <h3 className={`sticky top-0 z-10 -mx-1 mb-3 px-1 py-1 text-[11px] ${compact ? "bg-[#0b0d18]" : "bg-[#0b0f1f]/90 backdrop-blur"} font-heading font-semibold uppercase tracking-[0.14em] text-white/55`}>
             {dayLabel(day.date, !day.date.startsWith(thisYear))}
           </h3>
           {(() => {
@@ -110,5 +116,15 @@ export default function WhatsNewList({
         </li>
       ))}
     </ol>
+    {allDays.length > days.length && (
+      <button
+        type="button"
+        onClick={() => setLimit((n) => n + 5)}
+        className="mt-5 w-full rounded-xl border border-white/10 py-2 text-[12px] font-medium text-white/60 hover:bg-white/5 hover:text-white"
+      >
+        Show older updates
+      </button>
+    )}
+    </>
   );
 }

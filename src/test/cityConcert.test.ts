@@ -83,3 +83,15 @@ describe("pasting a Spotify link", () => {
     expect(parseSpotify("https://open.spotify.com/playlist/../../x")).toBeNull();
   });
 });
+
+import { JACK_PICKS, STATIONS, shelves } from "@/city/concert/picks";
+
+describe("the Vibe Bowl's one-tap shelves", () => {
+  it("every shelf entry is a real Spotify link", () => {
+    for (const s of [...JACK_PICKS, ...STATIONS]) expect(parseSpotify(s.link), s.title).not.toBeNull();
+  });
+  it("never shows an empty shelf", () => {
+    for (const s of shelves()) expect(s.items.length).toBeGreaterThan(0);
+    expect(shelves().length).toBeGreaterThan(0);
+  });
+});

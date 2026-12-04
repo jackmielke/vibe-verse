@@ -129,6 +129,7 @@ import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
+import CinemaFullScreen from "@/components/city/CinemaFullScreen";
 import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
 import { buildOperaHouse, type OperaUi } from "@/city/opera";
@@ -216,10 +217,8 @@ import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticke
 import { applyStickers } from "@/components/city/stickerMesh";
 import CityEntryScreen, { generateFunName } from "@/components/city/CityEntryScreen";
 import CityFlyoverEntry, { EntryLookSwitcher } from "@/components/city/CityFlyoverEntry";
-import CityLoader, { endCityVisit } from "@/components/city/CityLoader";
-import LoaderPicker, { type LoaderPick } from "@/components/city/LoaderPicker";
-import { FEATURED_CHARACTER_IDS, toOption } from "@/components/city/CityEntryScreen";
-import { characterArt } from "@/lib/characterArt";
+import CityLoader, { carouselActive, carouselPickSoFar, endCityVisit } from "@/components/city/CityLoader";
+import { carouselRequested, loaderCast } from "@/city/loader/cast";
 import { saveLastFrame } from "@/city/loader/mood";
 import { flyoverFromSearch, flyoverShot } from "@/city/flyover";
 import { generateCharacterName } from "@/lib/character-naming";
@@ -334,7 +333,7 @@ const MOON_TOP = 175;
    ocean, so "somewhere quiet at ground level" does not exist — the first
    version of this put the club on open water and players spawned swimming
    inside a black box. Down here nothing else is within seven hundred metres,
-   the swim solver stops looking below -40, and the transcendence portal's
+   the swim solver stops looking below -40, and the
    fell-out-of-the-world net is told to skip it, exactly as it is for the
    mines. */
 const CLUB_X = -420;
@@ -569,10 +568,9 @@ export default function City() {
   /* "Choose while it loads" (Jack's F, Dec 3 2026), a prototype for now:
      `?entry=carousel` puts the character row on the loading screen, and the
      full picker is one link away. Today's picker is unchanged without it. */
-  const carouselMode =
-    !enteredRef.current && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("entry") === "carousel";
-  const [carouselOn, setCarouselOn] = useState(carouselMode);
-  const [queuedPick, setQueuedPick] = useState<string | null>(null);
+  const carouselMode = !enteredRef.current && carouselRequested();
+  // The row may already have been set aside (or a pick queued) on the shell's loader, before this mounted.
+  const [carouselOn, setCarouselOn] = useState(() => carouselMode && carouselActive());
   const [showFreshChip, setShowFreshChip] = useState(isFreshDrop);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const [liveShot, setLiveShot] = useState("");
@@ -808,9 +806,6 @@ export default function City() {
   const [shopWeaponsFirst, setShopWeaponsFirst] = useState(false);
   // Whimsical fall-damage respawn — set to a timestamp; UI shows splat for ~1.6s.
   const [respawnFx, setRespawnFx] = useState(0);
-  // Transcendence Portal — fires whenever the player falls through the
-  // world OR voluntarily steps onto the plaza portal disc.
-  const [transcendFx, setTranscendFx] = useState(0);
   /** When the last cut between the street and the platforms happened, for the fade. */
   const [metroFade, setMetroFade] = useState(0);
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
@@ -840,11 +835,6 @@ export default function City() {
     return () => window.clearTimeout(timer);
   }, [metroFade]);
 
-  useEffect(() => {
-    if (transcendFx <= 0) return;
-    const timer = window.setTimeout(() => setTranscendFx(0), 1600);
-    return () => window.clearTimeout(timer);
-  }, [transcendFx]);
 
 
   // Multiplayer lobby + community terminal.
@@ -1211,7 +1201,11 @@ export default function City() {
   const cinemaCanSitRef = useRef(false);
   const cinemaUnmuteRef = useRef<(() => void) | null>(null);
   const cinemaPickRef = useRef<((key: string | null) => void) | null>(null);
+  const cinemaPauseRef = useRef<(() => void) | null>(null);
+  const cinemaAttachRef = useRef<((host: HTMLElement | null) => void) | null>(null);
+  const cinemaAttach = useCallback((host: HTMLElement | null) => cinemaAttachRef.current?.(host), []);
   const [cinemaLibrary, setCinemaLibrary] = useState(false);
+  const [cinemaFull, setCinemaFull] = useState(false);
   // The Vibe Opera House (src/city/opera): what the orchestra is playing, and the seat.
   const [operaUi, setOperaUi] = useState<OperaUi | null>(null);
   const operaSeatRef = useRef<(() => void) | null>(null);
@@ -1255,8 +1249,20 @@ export default function City() {
   }, []);
   const cinemaInside = !!cinemaUi;
   useEffect(() => {
-    if (!cinemaInside) setCinemaLibrary(false);
+    if (!cinemaInside) {
+      setCinemaLibrary(false);
+      setCinemaFull(false);
+    }
   }, [cinemaInside]);
+  // K pauses the film anywhere in the cinema (Space and K inside full screen).
+  useEffect(() => {
+    if (!cinemaInside || cinemaFull) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyK" && !e.repeat) cinemaPauseRef.current?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cinemaInside, cinemaFull]);
   useEffect(() => {
     if (!cinemaLibrary) return;
     const onKey = (e: KeyboardEvent) => {
@@ -1265,7 +1271,8 @@ export default function City() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [cinemaLibrary]);
-  const cinemaSeated = !!cinemaUi?.seated;
+  // Full screen is a seat too, as far as the rest of the city's sound goes.
+  const cinemaSeated = !!cinemaUi?.seated || cinemaFull;
   useEffect(() => {
     cinemaSeatedRef.current = cinemaSeated;
     const hush = mutedRef.current || cinemaSeated;
@@ -1282,20 +1289,7 @@ export default function City() {
   }, [cinemaSeated]);
   ensureAudioRef.current = ensureAudio;
   const [charName, setCharName] = useState(initialCharacter);
-  const [carouselPick, setCarouselPick] = useState(charName);
-  const carouselCast = useMemo<LoaderPick[]>(() => {
-    if (!carouselMode) return [];
-    const options = CHARACTERS.map((c, i) => toOption(c, i));
-    const byId = new Map(options.map((o) => [o.id, o]));
-    const top = FEATURED_CHARACTER_IDS.map((id) => byId.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
-    const seen = new Set(top.map((o) => o.id));
-    const list = [...top, ...options.filter((o) => !seen.has(o.id) && characterArt(o.id))];
-    // Whoever you were last time goes first, so Enter alone keeps you.
-    const mine = byId.get(charName);
-    const rest = list.filter((o) => o.id !== charName);
-    return (mine ? [mine, ...rest] : rest).map((o) => ({ id: o.id, name: o.name, art: characterArt(o.id) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [carouselMode]);
+  const [carouselPick, setCarouselPick] = useState(() => carouselPickSoFar() ?? charName);
   const [charPanelOpen, setCharPanelOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
   const [stickerArt, setStickerArt] = useState<string>(STICKER_ART[0]);
@@ -1562,8 +1556,8 @@ export default function City() {
   });
   const [showShardReward, setShowShardReward] = useState(false);
   const [enterFx, setEnterFx] = useState(0);
-  // Clear the arrival flash on a timer, exactly like respawnFx and
-  // transcendFx above. It used to hang its cleanup off onAnimationEnd,
+  // Clear the arrival flash on a timer, exactly like respawnFx
+  // above. It used to hang its cleanup off onAnimationEnd,
   // which never fired — so the flash, and its full-screen backdrop blur,
   // stayed on top of the mines forever.
   useEffect(() => {
@@ -2417,6 +2411,8 @@ export default function City() {
     cinemaSeatRef.current = () => cinema.toggleSeat(player.position);
     cinemaUnmuteRef.current = () => cinema.unmute();
     cinemaPickRef.current = (key) => cinema.pick(key);
+    cinemaPauseRef.current = () => cinema.togglePause();
+    cinemaAttachRef.current = (host) => cinema.attachScreen(host);
     // The Vibe Opera House, out on the water off the south shore at the end
     // of the avenue at x = -60.
     const opera = buildOperaHouse({ lowDetail: smallScreen });
@@ -3715,66 +3711,11 @@ export default function City() {
     scene.add(ninjaPortalCity);
     const ninjaPortals = [ninjaPortalIsland, ninjaPortalCity];
 
-    // ---- Transcendence Portal (plaza) ---------------------------------
-    // A glowing mint vortex you can step into to "transcend" — the same
-    // FX also catches you if you ever slip through level geometry, so
-    // you're never just falling forever into the void.
-    const TRANSCEND_POS = new THREE.Vector3(14, 0.05, 14);
-    const transcendPortal = new THREE.Group();
-    transcendPortal.position.copy(TRANSCEND_POS);
-    {
-      // Mint outer ring.
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(2.4, 0.18, 12, 48),
-        new THREE.MeshStandardMaterial({
-          color: 0x7affd1,
-          emissive: 0x4dffb8,
-          emissiveIntensity: 1.6,
-          metalness: 0.4,
-          roughness: 0.25,
-        }),
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.05;
-      transcendPortal.add(ring);
-      // Inner swirling disc.
-      const swirl = new THREE.Mesh(
-        new THREE.CircleGeometry(2.2, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x4dffd1,
-          transparent: true,
-          opacity: 0.55,
-          side: THREE.DoubleSide,
-        }),
-      );
-      swirl.rotation.x = -Math.PI / 2;
-      swirl.position.y = 0.08;
-      transcendPortal.add(swirl);
-      // Glow pillar so you can see it from anywhere in the plaza.
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.9, 1.8, 26, 24, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0x9affe0,
-          transparent: true,
-          opacity: 0.18,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        }),
-      );
-      beam.position.y = 13;
-      transcendPortal.add(beam);
-      const light = new THREE.PointLight(0x6fffc4, 1.4, 22, 2);
-      light.position.y = 1.6;
-      transcendPortal.add(light);
-      (transcendPortal as unknown as { __ring: THREE.Mesh; __swirl: THREE.Mesh }).__ring = ring;
-      (transcendPortal as unknown as { __ring: THREE.Mesh; __swirl: THREE.Mesh }).__swirl = swirl;
-    }
-    scene.add(transcendPortal);
-
-    // Cooldown ref so re-entering the disc doesn't loop instantly.
-    // The physics loop (further below) reads TRANSCEND_POS / transcendState
-    // to detect both voluntary entries and out-of-world falls.
-    const transcendState = { cooldown: 0 };
+    // The out-of-world safety net (frame loop, further below) puts anybody
+    // who slips through level geometry back on the island plaza. There used
+    // to be a portal disc here that launched you into a skydive; Jack cut it
+    // (Dec 2026) as random.
+    const voidNet = { cooldown: 0 };
 
 
 
@@ -3992,8 +3933,7 @@ export default function City() {
     const STAIR = new THREE.Vector3(11, 0, 1.2);
     /* Both doors need a cooldown, or standing on the arrival pad after a
        teleport immediately satisfies the other door's test and you bounce
-       between the two worlds several times a second. The transcendence portal
-       learned this the same way. */
+       between the two worlds several times a second. */
     let clubDoorCooldown = 0;
     /** Mirror of the frame loop's `onGround`, for `__cityDebug.clubDoor`. */
     let onGroundForDebug = false;
@@ -5864,6 +5804,7 @@ export default function City() {
         debug: () => cinema.debug(),
         sit: () => cinema.toggleSeat(player.position),
         pick: (key: string | null) => cinema.pick(key),
+        pause: () => cinema.togglePause(),
         spawn: (floor?: 1 | 2) => (floor === 2 ? cinemaUpstairsRef.current?.() : cinemaSpawnRef.current?.()),
         entrance: () => cinema.entrance.toArray(),
         goto: (x: number, y: number, z: number, yaw = -Math.PI / 2) => {
@@ -10334,7 +10275,7 @@ export default function City() {
               setCinemaUi((prev) =>
                 prev === show || (prev && show && prev.title === show.title && prev.seated === show.seated && prev.canSit === show.canSit &&
                   prev.inAuditorium === show.inAuditorium && prev.intermission === show.intermission && prev.needsTap === show.needsTap &&
-                  prev.key === show.key && prev.picked === show.picked && prev.nextEp?.key === show.nextEp?.key && Math.ceil(prev.endCard) === Math.ceil(show.endCard) && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
+                  prev.key === show.key && prev.picked === show.picked && prev.paused === show.paused && prev.canPause === show.canPause && prev.nextEp?.key === show.nextEp?.key && Math.ceil(prev.endCard) === Math.ceil(show.endCard) && prev.floor === show.floor && prev.by === show.by && prev.other.title === show.other.title &&
                   Math.floor(prev.at) === Math.floor(show.at) && Math.floor(prev.nextIn) === Math.floor(show.nextIn))
                   ? prev
                   : show,
@@ -10771,17 +10712,6 @@ export default function City() {
         if (r) r.rotation.z += dt * 1.2;
         if (sw) sw.rotation.z -= dt * 2.2;
       }
-      // Spin the transcendence portal and gently pulse it.
-      {
-        const r = (transcendPortal as unknown as { __ring?: THREE.Mesh }).__ring;
-        const sw = (transcendPortal as unknown as { __swirl?: THREE.Mesh }).__swirl;
-        if (r) r.rotation.z += dt * 0.9;
-        if (sw) {
-          sw.rotation.z -= dt * 1.6;
-          const mat = sw.material as THREE.MeshBasicMaterial;
-          mat.opacity = 0.45 + Math.sin(now * 0.004) * 0.18;
-        }
-      }
       // Detect underground transitions so jetpack toggles cleanly.
       const insideNow = inMinesNow;
       if (insideNow !== undergroundActiveRef.current) {
@@ -10789,13 +10719,9 @@ export default function City() {
         setUnderground(insideNow);
       }
 
-      // ---- Transcendence Portal: voluntary entry + void safety net ---
-      if (transcendState.cooldown > 0) transcendState.cooldown -= dt;
-      if (transcendState.cooldown <= 0 && !insideNow && !club.contains(pos)) {
-        const dxT = pos.x - TRANSCEND_POS.x;
-        const dzT = pos.z - TRANSCEND_POS.z;
-        const onDisc =
-          dxT * dxT + dzT * dzT < 2.4 * 2.4 && Math.abs(pos.y - TRANSCEND_POS.y) < 1.5;
+      // ---- Void safety net ---------------------------------------------
+      if (voidNet.cooldown > 0) voidNet.cooldown -= dt;
+      if (voidNet.cooldown <= 0 && !insideNow && !club.contains(pos)) {
         /**
          * Falling out of the world, and the one place that is just deep water.
          *
@@ -10807,15 +10733,13 @@ export default function City() {
          * stop the world losing you.
          */
         const fellOutOfWorld = pos.y < -25 && !trench.inside(pos.x, pos.z) && !abyss.inside(pos.x, pos.z) && !abyss.piloting() && !abyss.air(pos) && !metro.below(pos);
-        if (onDisc || fellOutOfWorld) {
-          transcendState.cooldown = 2.5;
-          pos.set(0, 60, 0);
+        if (fellOutOfWorld) {
+          voidNet.cooldown = 2.5;
+          pos.set(ISLAND_X + SPAWN.x, ISLAND_TOP + 0.4, ISLAND_Z + SPAWN.z);
           vel.set(0, 0, 0);
           onGround = false;
           peakY = pos.y;
           wallJumpUsed = false;
-          setTranscendFx(Date.now());
-          soundsRef.current?.chime?.(fellOutOfWorld ? 6 : 4);
         }
       }
 
@@ -11759,6 +11683,8 @@ export default function City() {
       cinemaSeatRef.current = null;
       cinemaUnmuteRef.current = null;
       cinemaPickRef.current = null;
+      cinemaPauseRef.current = null;
+      cinemaAttachRef.current = null;
       cinemaCanSitRef.current = false;
       cinema.dispose();
       operaSeatRef.current = null;
@@ -12178,6 +12104,9 @@ export default function City() {
       // Persist the picked character so the 3D pilot loader picks it up.
       const ch = pick.character;
       if (ch && CHARACTERS.some((c) => c.name === ch)) {
+        // A different body is on its way: the loading screen waits for it
+        // rather than fading onto the old one for a second.
+        if (ch !== charRef.current) setPilotReady(false);
         setCharName(ch);
         charRef.current = ch;
         localStorage.setItem("city.character", ch);
@@ -12208,20 +12137,18 @@ export default function City() {
   };
 
   const cityReady = loadFrames >= 12;
-  const carouselEnter = () => {
-    if (queuedPick) return;
-    setQueuedPick(carouselPick);
-    ensureAudio();
-  };
-  useEffect(() => {
-    if (!queuedPick || !cityReady || enteredRef.current) return;
-    const c = carouselCast.find((o) => o.id === queuedPick);
-    // Same character as last time keeps your name; a new one gets a new name, as the picker does.
-    const name = queuedPick === charName ? playerName : generateCharacterName(c?.name ?? queuedPick);
-    enter({ character: queuedPick, name });
+  const carouselEnter = useCallback(
+    (id: string) => {
+      if (enteredRef.current) return;
+      const c = loaderCast().find((o) => o.id === id);
+      // Same character as last time keeps your name; a new one gets a new name, as the full picker does.
+      const name = id === charName ? playerName : generateCharacterName(c?.name ?? id);
+      enter({ character: id, name });
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queuedPick, cityReady]);
-  const carouselShown = carouselOn && carouselCast.length > 0;
+    [charName, playerName],
+  );
+  const carouselShown = carouselOn;
 
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
@@ -12230,23 +12157,13 @@ export default function City() {
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
         done={cityReady && (entered ? pilotReady : !carouselShown)}
-        live={carouselShown && cityReady && !entered}
-        picker={
-          carouselShown
-            ? (p) => (
-                <LoaderPicker
-                  cast={carouselCast}
-                  picked={carouselPick}
-                  progress={p}
-                  ready={cityReady}
-                  queued={!!queuedPick}
-                  onPick={setCarouselPick}
-                  onEnter={carouselEnter}
-                  onMore={() => setCarouselOn(false)}
-                />
-              )
-            : undefined
-        }
+        carousel={carouselShown}
+        ready={cityReady}
+        onEnter={carouselEnter}
+        onMore={(id) => {
+          setCarouselPick(id);
+          setCarouselOn(false);
+        }}
       />
       {photoOpen && (
         <PhotoMode
@@ -12260,7 +12177,31 @@ export default function City() {
         // Seated, this is the whole HUD (see the vibe-cinema-seated body
         // class): Stand up and the film library, up in the corner and off
         // the film's subtitles.
-        <div data-cinema-keep className="fixed right-4 z-[60] flex gap-2" style={{ top: "max(16px, env(safe-area-inset-top))" }}>
+        <div data-cinema-keep className="fixed right-4 z-[60] flex flex-wrap justify-end gap-2" style={{ top: "max(16px, env(safe-area-inset-top))", left: 16 }}>
+          {cinemaUi.canPause && (
+            <button
+              data-cinema-pause
+              onClick={(e) => {
+                cinemaPauseRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+              style={{ background: "rgba(30,6,12,0.55)" }}
+            >
+              {cinemaUi.paused ? "▶ Play" : "⏸ Pause"}{isTouch ? "" : " (K)"}
+            </button>
+          )}
+          <button
+            data-cinema-fullscreen
+            onClick={(e) => {
+              setCinemaFull(true);
+              e.currentTarget.blur();
+            }}
+            className="rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+            style={{ background: "rgba(30,6,12,0.55)" }}
+          >
+            ⛶ Full screen
+          </button>
           <button
             onClick={(e) => {
               setCinemaLibrary(true);
@@ -12282,6 +12223,9 @@ export default function City() {
             🚶 Stand up{isTouch ? "" : " (E)"}
           </button>
         </div>
+      )}
+      {cinemaFull && cinemaUi && (
+        <CinemaFullScreen ui={cinemaUi} attach={cinemaAttach} onPause={() => cinemaPauseRef.current?.()} onClose={() => setCinemaFull(false)} isTouch={isTouch} />
       )}
       {cinemaLibrary && cinemaUi && (
         <div
@@ -13647,20 +13591,6 @@ export default function City() {
         </div>
       )}
 
-      {/* Transcendence Portal flash — voluntary entry or out-of-world catch. */}
-      {entered && transcendFx > 0 && (
-        <div
-          key={transcendFx}
-          className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center animate-fade-in"
-        >
-          <div className="absolute inset-0 bg-emerald-400/20 backdrop-blur-md" />
-          <div className="relative glass-panel rounded-2xl px-6 py-4 text-center animate-scale-in border border-emerald-300/60 shadow-[0_0_40px_rgba(125,255,200,0.65)]">
-            <div className="text-5xl mb-1">✨</div>
-            <div className="text-sm font-semibold text-emerald-200">TRANSCENDED</div>
-            <div className="text-xs text-emerald-100/80">Skydiving back into the plaza…</div>
-          </div>
-        </div>
-      )}
 
 
 
@@ -14591,7 +14521,7 @@ export default function City() {
                 style={{ background: "rgba(30,6,12,0.6)" }}
               >
                 <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90">
-                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
+                  🎬 {CINEMA_HALLS[cinemaUi.floor].short} · {cinemaUi.paused ? "Paused" : cinemaUi.picked ? "Your pick" : cinemaUi.intermission ? "Next up" : "Now showing"}
                 </div>
                 <div className="text-sm font-semibold">{cinemaUi.intermission ? cinemaUi.next : cinemaUi.title}</div>
                 {cinemaUi.by && <div className="text-[11px] italic text-teal-200/90">by {cinemaUi.by}</div>}
@@ -14606,7 +14536,7 @@ export default function City() {
                   </div>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-center gap-2 max-w-[94vw]">
                 {cinemaUi.needsTap && (
                   <button
                     data-cinema-keep="sound"
@@ -14644,6 +14574,33 @@ export default function City() {
                 >
                   🎞️ Pick a film
                 </button>
+                {cinemaUi.inAuditorium && cinemaUi.canPause && (
+                  <button
+                    data-cinema-pause
+                    onClick={(e) => {
+                      cinemaPauseRef.current?.();
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                  >
+                    {cinemaUi.paused ? "▶ Play" : "⏸ Pause"}
+                  </button>
+                )}
+                {cinemaUi.inAuditorium && (
+                  <button
+                    data-cinema-fullscreen
+                    onClick={(e) => {
+                      setCinemaFull(true);
+                      e.currentTarget.blur();
+                    }}
+                    className="glass-panel rounded-full px-4 py-2.5 text-sm text-white border-2 border-amber-300/70 backdrop-blur-md hover:bg-white/10"
+                    style={{ background: "rgba(30,6,12,0.55)" }}
+                    aria-label="Full screen"
+                  >
+                    ⛶{isTouch ? "" : " Full screen"}
+                  </button>
+                )}
                 {cinemaUi.canSit && !cinemaUi.seated && (
                   <button
                     onClick={(e) => {
@@ -15445,7 +15402,7 @@ export default function City() {
       {/* Keyboard hints mean nothing on a touchscreen, and a landscape phone is
           wide enough for `sm:` to show them right under the ride buttons. */}
       {entered && !isLive && !isTouch && (
-        <div className="absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
+        <div className="vbl-clear absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
           WASD move · Shift run · <span className="text-primary">Space hold = jetpack</span> ·{" "}
           <span className="text-primary">T dance</span> · drag look · pinch / scroll zoom
         </div>

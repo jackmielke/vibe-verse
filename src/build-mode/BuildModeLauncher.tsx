@@ -7,6 +7,11 @@
  * The panel itself is lazy, so everybody else pays for one function call
  * (and only when signed in) and not one byte of UI. The check here is a
  * courtesy; the lock is in `vibe-build`, which asks again every time.
+ *
+ * Opening has to feel instant (Jack, Dec 4: "it took forever"). So a
+ * builder's browser fetches the panel's code while it is idle, again on
+ * hover, and a click draws a shell straight away while anything left
+ * arrives (`opening.ts` keeps the two slide-ins in step).
  */
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,10 +20,66 @@ import { useLocation } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 
 import { LIVE_STATUSES, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
-import { LookGlyph, useLook, type Look } from "./looks";
+import { LookGlyph, lookPhoto, useLook, type Look } from "./looks";
+import { introStyle, markOpen } from "./opening";
 import "./launcher.css";
 
-const BuildModePanel = lazy(() => import("./BuildModePanel"));
+let panelCode: Promise<typeof import("./BuildModePanel")> | null = null;
+/** Fetch the panel's code once; every caller shares the one request. */
+const loadPanel = () => (panelCode ??= import("./BuildModePanel").catch((e) => {
+  panelCode = null;
+  throw e;
+}));
+const BuildModePanel = lazy(loadPanel);
+
+/**
+ * What a click shows in the moment before the panel's code is in: the same
+ * frame, title and slide, with the rows still settling. Usually on screen
+ * for a frame or two, if at all.
+ */
+function PanelShell() {
+  let mini = false;
+  try {
+    mini = localStorage.getItem("vibe.buildMode.layout") === "mini";
+  } catch {
+    /* default to the sidebar */
+  }
+  const [style] = useState(introStyle);
+  const bar = (w: string, h = "h-3") => <div className={`${h} ${w} animate-pulse rounded bg-white/[0.07]`} />;
+  if (mini) {
+    return createPortal(
+      <div
+        className="vbm vbm-in fixed bottom-4 right-4 z-[9999] w-[min(320px,calc(100vw-2rem))] space-y-2 rounded-xl border border-white/10 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur"
+        style={style}
+        aria-busy="true"
+      >
+        <div className="text-xs font-semibold text-white/80">Ask Vibey</div>
+        <div className="h-[60px] rounded-md border border-white/15 bg-black/40" />
+        {bar("w-full", "h-7")}
+      </div>,
+      document.body,
+    );
+  }
+  return createPortal(
+    <div
+      className="vbp vbp-in fixed right-0 top-0 z-[9999] flex h-full w-full max-w-[380px] flex-col border-l border-white/10 bg-[#0b0d18] text-white"
+      style={style}
+      aria-busy="true"
+    >
+      <div className="border-b border-white/10 px-4 py-3">
+        <div className="text-sm font-semibold">Ask Vibey</div>
+        <div className="mt-1">{bar("w-28", "h-2.5")}</div>
+      </div>
+      <div className="space-y-3 border-b border-white/10 px-4 py-4">
+        <div className="h-[100px] rounded-md border border-white/15 bg-black/40" />
+        {bar("w-full", "h-8")}
+        {bar("w-32", "h-7")}
+        {bar("w-full", "h-9")}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 /**
  * There used to be a × that hid the sparkle for the tab, and nobody who
@@ -52,7 +113,7 @@ const LABEL: Record<LauncherState, string> = {
  */
 function Face({ look }: { look: Look }) {
   return (
-    <span className="vbl-ic" data-look={look} aria-hidden>
+    <span className="vbl-ic" data-look={look} data-photo={lookPhoto(look) ? "" : undefined} aria-hidden>
       <svg className="vbl-ring" viewBox="0 0 36 36">
         <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
         <circle className="vbl-arc" cx="18" cy="18" r="17" fill="none" stroke="#ffc75e" strokeWidth="2" strokeLinecap="round" strokeDasharray="107" />
@@ -94,6 +155,24 @@ export default function BuildModeLauncher() {
 
   const allowed = (builder || devForce) && !!scope;
 
+  // A builder will open it sooner or later: fetch its code while the page is
+  // idle, so the first click does not wait on the network.
+  useEffect(() => {
+    if (!allowed) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const go = () => void loadPanel().catch(() => {});
+    if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 4000 });
+    else window.setTimeout(go, 2000);
+  }, [allowed]);
+
+  // HUDs in the same corner step aside while the sparkle is there (.vbl-clear).
+  useEffect(() => {
+    if (!allowed || open) return;
+    const html = document.documentElement;
+    html.classList.add("vbl-on");
+    return () => html.classList.remove("vbl-on");
+  }, [allowed, open]);
+
   // On arriving at a page the pill shows its words for a few seconds, so
   // nobody has to discover a small circle by hovering it.
   const [peeking, setPeeking] = useState(true);
@@ -128,7 +207,10 @@ export default function BuildModeLauncher() {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
         if (document.pointerLockElement) document.exitPointerLock();
-        setOpen((o) => !o);
+        setOpen((o) => {
+          if (!o) markOpen();
+          return !o;
+        });
       }
     };
     window.addEventListener("keydown", onKey);
@@ -148,8 +230,11 @@ export default function BuildModeLauncher() {
               onClick={() => {
                 if (document.pointerLockElement) document.exitPointerLock();
                 if (state === "live") setState("idle");
+                markOpen();
                 setOpen(true);
               }}
+              onPointerEnter={() => void loadPanel().catch(() => {})}
+              onFocus={() => void loadPanel().catch(() => {})}
               onPointerDown={(e) => e.stopPropagation()}
               title="Ask Vibey to change this world (Ctrl/Cmd+Shift+B)"
               aria-label={LABEL[state]}
@@ -161,7 +246,7 @@ export default function BuildModeLauncher() {
           document.body,
         )}
       {open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<PanelShell />}>
           <BuildModePanel scope={scope} onClose={() => setOpen(false)} />
         </Suspense>
       )}
