@@ -557,7 +557,9 @@ export function buildZoo(host: ZooHost, opts: { lowDetail?: boolean } = {}): Zoo
   {
     const z0 = CAUSE_Z - CAUSE_HALF;
     const z1 = CAUSE_Z + CAUSE_HALF;
-    const steps = 10;
+    // About 20 cm a step, so the climb from the street to the island stays a
+    // walk however high the island sits.
+    const steps = Math.ceil(GY / 0.2);
     const run = 1.0;
     for (let i = 0; i < steps; i++) {
       const x0 = CAUSE_X0 + i * run;

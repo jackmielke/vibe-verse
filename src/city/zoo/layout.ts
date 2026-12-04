@@ -15,7 +15,14 @@ import { routeCurve, type RouteCurve } from "@/city/sealife/route";
 export const ZOO_AT: [number, number] = [300, -160];
 /** The savanna's radius, and its level. */
 export const ZOO_R = 70;
-export const GY = 1.6;
+/**
+ * 3.4 m, not the 1.6 it was built at: the open sea's crests reach about
+ * 1.7 m out here (the Gerstner amplitudes in ocean.ts sum to 1.66), and the
+ * water plane runs right under the island, so at 1.6 the swell rolled up
+ * through the grass. This keeps every crest under the turf, with the pond's
+ * bowl (1.4 m deep) still clear of it.
+ */
+export const GY = 3.4;
 
 /**
  * The causeway runs east along the street at world z = -140 (local z = 20),
