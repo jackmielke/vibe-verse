@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T03:10:24.408Z",
+ "generated": "2026-12-04T03:13:17.178Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4370,6 +4370,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "📻",
+   "title": "VIBE FM 88.8 is on the air",
+   "body": "DJ Vibey has a radio station on a little rock off Vibe City's south-west beach. Follow the boardwalk under the neon arch, find the blinking red mast, and step into the studio: Vibey reads today's news from around the Verse between songs, including four brand new Vibe FM Originals. Hop in any car and the radio comes with you.",
+   "route": "/city?spawn=radio",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🏠",
    "title": "Your own apartment in Vibe Lofts",
    "body": "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
@@ -4839,14 +4847,6 @@
    "body": "Walk into a new art gallery in Vibe City, right across the street from Vibe Cinema, hung with art made with AI, starting with Kai Mielke's Penguin Legion. Stand in front of any piece and press E or tap to look closer.",
    "route": "/city?spawn=gallery",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "💬",
-   "title": "Chats with Vibey, in threads",
-   "body": "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
-   "route": "/chats",
-   "world": null
   }
  ]
 }
