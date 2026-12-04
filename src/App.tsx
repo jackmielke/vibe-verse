@@ -10,6 +10,7 @@ import ExplorerStamp from "./components/ExplorerStamp.tsx";
 import PlayTracker from "./components/PlayTracker.tsx";
 import RatePrompt from "./components/RatePrompt.tsx";
 import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
+import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
 import DailyHost from "./whatsnew/DailyHost";
@@ -272,6 +273,7 @@ const App = () => (
               coding agent ships it. Renders nothing for anybody else, and
               nothing outside the worlds it covers. See src/build-mode. */}
           <BuildModeLauncher />
+          <PlacementHud />
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />

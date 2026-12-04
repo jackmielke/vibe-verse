@@ -176,3 +176,8 @@
   .vbl-pill { transition: none; }
   .vbl, .vbl-glyph, .vbl-photo, .vbl-ic, .vbl-ic::before, .vbl-eye, .vbl-eyes, .vbl-wv, .vbl-cur, .vbl-glass, .vbl-rays, .vbl-ant, .vbp-in, .vbp-out, .vbm-in, .vbm-out, .vlp-in, .vbn-fade { animation: none !important; }
 }
+
+/* Make a thing: the pencil while Vibey sketches. */
+@keyframes vtm-sketch { 0%, 100% { transform: rotate(-14deg) translateX(-6px); } 50% { transform: rotate(10deg) translateX(6px); } }
+.vtm-spin { display: inline-block; animation: vtm-sketch 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .vtm-spin { animation: none; } }

@@ -191,6 +191,15 @@ function partMatrix(p: Part): THREE.Matrix4 {
   return m;
 }
 
+/** A thing's box in its own frame (before its scale), from its parts. */
+export function thingBounds(thing: Thing): THREE.Box3 {
+  const box = new THREE.Box3();
+  const unitBox = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5));
+  for (const p of thing.parts) box.union(unitBox.clone().applyMatrix4(partMatrix(p)));
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
+  return box;
+}
+
 export function createWizardLayer(opts: { lowDetail?: boolean; cullDistance?: number } = {}): WizardLayer {
   const group = new THREE.Group();
   group.name = "wizard-layer";
