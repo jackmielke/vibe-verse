@@ -16,7 +16,7 @@ export default function PlacementHud() {
 
   return (
     <div
-      className="pointer-events-auto fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[10000] w-[min(440px,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-emerald-200/25 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur max-sm:bottom-[9.5rem]"
+      className="pointer-events-auto fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-[10000] w-[min(440px,calc(100vw-1.5rem))] -translate-x-1/2 rounded-2xl border border-emerald-200/25 bg-[#0b0d18]/90 p-3 text-white shadow-2xl backdrop-blur max-sm:bottom-[11rem]"
       onPointerDown={stop}
       onMouseDown={stop}
       onClick={stop}
