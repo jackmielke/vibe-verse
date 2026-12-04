@@ -226,6 +226,11 @@ DJing, a groove synthesised on the city's 120 BPM beat.
   by a body length.
 - Riders walk the deck: the frame loop moves you as usual and `update` turns
   the step into the bus's frame and clamps it to the deck.
+- **No button needed either way.** Coming down onto the roof (jetpack, a jump
+  off a building) lands you aboard: `update` compares last frame's height
+  with this one so a slow frame cannot fall through. In the air, past the
+  rail or 3.5 m over the deck, and you have left. On your feet the rails hold
+  you. `node scripts/city-bus-land.mjs <dir>` drops, rides and flies off.
 - **Call the crew** is a `play` message `{ k: "bus" }`; everybody else gets a
   Hop on card. `/city?spawn=bus` boards from anywhere, and is the invite link.
 - Traffic queues behind it through `Traffic.brakeFor`, and it shoves cars out

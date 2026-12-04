@@ -74,7 +74,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-04",
     emoji: "🚌",
     title: "The Party Bus",
-    body: "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
+    body: "An open-top party bus now tours Vibe City past the Empire State, the Space Needle, the Eiffel Tower and the plaza, with a light-up dance floor on the roof and Vibey on the decks. Hop on with E, or just land on the roof with your jetpack and ride along, then jump or fly off whenever you like. Walk the deck and dance with whoever else is aboard. Tap Call the crew and everybody in the city gets a Hop on button, or share the invite link to pull a friend straight onto the bus.",
     tag: "new",
     route: "/city?spawn=bus",
     world: "Vibe City",

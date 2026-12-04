@@ -8094,6 +8094,7 @@ export default function City() {
       if (!partyBus.riding()) busBoardAt(true);
     };
     let lastBusCall = 0;
+    let busLandToastAt = -1e9;
     busCallRef.current = () => {
       if (Date.now() - lastBusCall < 8000) {
         toast("📣 Already calling", { description: "Give them a few seconds to hop on." });
@@ -10342,7 +10343,13 @@ export default function City() {
           }
           for (const ev of partyBus.events()) {
             if (ev.type === "arrive" && ev.riding) toast(`🎉 ${ev.stop}`, { description: "Party Bus stop. Hop off (E) or keep dancing." });
-            else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
+            else if (ev.type === "board" && ev.landed) {
+              // Touchdown on the roof. Say so once in a while, not every hop.
+              if (performance.now() - busLandToastAt > 20000) {
+                busLandToastAt = performance.now();
+                toast("🎉 Landed on the Party Bus!", { description: "Ride along, dance (T), or jump or fly off any time." });
+              }
+            } else if (ev.type === "board") toast("🎉 You're on the Party Bus!", { description: "Dance (T), walk the deck, or call the crew." });
             else if (ev.type === "leave" && danceId === "disco") setDance(null, true);
           }
         }
