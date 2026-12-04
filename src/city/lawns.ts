@@ -44,6 +44,11 @@ export interface LawnTag {
   tint?: THREE.ColorRepresentation;
   /** Take the tint from the material's canvas map at each tuft (painted grounds). */
   mapTint?: boolean;
+  /**
+   * Grow only where the painted map is green (implies `mapTint`): a ground
+   * with sandy paths painted on it keeps its paths bare with no extra work.
+   */
+  mapGrow?: boolean;
   /** Blade height multiplier: 1 is a lawn (10 to 50 cm), 2 is savanna. */
   height?: number;
   /** Tufts per square metre, relative to the tier's density. Default 1. */
@@ -333,7 +338,7 @@ export function createLawns(opts: {
       mesh,
       tag,
       tint,
-      texels: tag.mapTint ? readTexels(material?.map) : undefined,
+      texels: tag.mapTint || tag.mapGrow ? readTexels(material?.map) : undefined,
       box: new THREE.Box3().setFromObject(mesh),
     };
     sources.set(mesh, src);
@@ -502,24 +507,39 @@ export function createLawns(opts: {
   const col = new THREE.Color();
   const hsl = { h: 0, s: 0, l: 0 };
 
-  function tintAt(tri: LawnTri, w: readonly [number, number, number], out: THREE.Color) {
+  /** The map's texel under a tuft, 0..255 sRGB, or null without a map. */
+  const texel: [number, number, number] = [0, 0, 0];
+  function texelAt(tri: LawnTri, w: readonly [number, number, number]) {
     const src = tri.lawn;
-    if (src.texels && tri.uv) {
-      const u = w[0] * tri.uv[0] + w[1] * tri.uv[2] + w[2] * tri.uv[4];
-      const v = w[0] * tri.uv[1] + w[1] * tri.uv[3] + w[2] * tri.uv[5];
-      const { w: tw, h: th, data, repeat, offset } = src.texels;
-      const fu = u * repeat.x + offset.x;
-      const fv = v * repeat.y + offset.y;
-      const u1 = fu - Math.floor(fu);
-      const v1 = fv - Math.floor(fv);
-      const px = Math.min(tw - 1, Math.max(0, Math.floor(u1 * tw)));
-      // Canvas rows run top-down; three's flipY puts v = 1 at the top.
-      const py = Math.min(th - 1, Math.max(0, Math.floor((1 - v1) * th)));
-      const o = (py * tw + px) * 4;
-      out.setRGB(data[o] / 255, data[o + 1] / 255, data[o + 2] / 255, THREE.SRGBColorSpace);
-      return out;
-    }
-    return out.copy(src.tint);
+    if (!src.texels || !tri.uv) return null;
+    const u = w[0] * tri.uv[0] + w[1] * tri.uv[2] + w[2] * tri.uv[4];
+    const v = w[0] * tri.uv[1] + w[1] * tri.uv[3] + w[2] * tri.uv[5];
+    const { w: tw, h: th, data, repeat, offset } = src.texels;
+    const fu = u * repeat.x + offset.x;
+    const fv = v * repeat.y + offset.y;
+    const u1 = fu - Math.floor(fu);
+    const v1 = fv - Math.floor(fv);
+    const px = Math.min(tw - 1, Math.max(0, Math.floor(u1 * tw)));
+    // Canvas rows run top-down; three's flipY puts v = 1 at the top.
+    const py = Math.min(th - 1, Math.max(0, Math.floor((1 - v1) * th)));
+    const o = (py * tw + px) * 4;
+    texel[0] = data[o];
+    texel[1] = data[o + 1];
+    texel[2] = data[o + 2];
+    return texel;
+  }
+
+  function tintAt(tri: LawnTri, w: readonly [number, number, number], out: THREE.Color) {
+    const t = tri.lawn.tag.mapTint || tri.lawn.tag.mapGrow ? texelAt(tri, w) : null;
+    if (t) return out.setRGB(t[0] / 255, t[1] / 255, t[2] / 255, THREE.SRGBColorSpace);
+    return out.copy(tri.lawn.tint);
+  }
+
+  /** How green the painted map is under a tuft, for `mapGrow`. */
+  function mapGreen(tri: LawnTri, w: readonly [number, number, number]) {
+    const t = texelAt(tri, w);
+    if (!t) return 1;
+    return Math.min(1, Math.max(0, (t[1] - Math.max(t[0], t[2] * 1.05)) / 28));
   }
 
   function build(cell: Cell) {
@@ -540,7 +560,8 @@ export function createLawns(opts: {
       const tag = at.tri.lawn.tag;
       const dens = (tag.density ?? 1) / maxDens;
       if (dens < 1 && rand() > dens) continue;
-      const grow = tag.grow ? tag.grow(cx, cz) : 1;
+      let grow = tag.grow ? tag.grow(cx, cz) : 1;
+      if (tag.mapGrow) grow *= mapGreen(at.tri, at.w);
       if (grow <= 0 || rand() > grow) continue;
       if (covered(cx, at.y, cz)) continue;
       tintAt(at.tri, at.w, col).getHSL(hsl);

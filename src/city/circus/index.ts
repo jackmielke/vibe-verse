@@ -34,6 +34,7 @@
  * (`heightAt`) rather than two hundred collision boxes.
  */
 import * as THREE from "three";
+import { markLawn } from "@/city/lawns";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/proceduralPilot";
@@ -394,6 +395,9 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     }),
   );
   const lawnMat = mat(new THREE.MeshStandardMaterial({ map: lawnTex, roughness: 0.95 }));
+  // Real grass (src/city/lawns.ts), only where the map is painted green, so
+  // the sandy paths stay paths.
+  markLawn(lawnMat, { mapGrow: true });
   {
     const g = new THREE.CircleGeometry(CIRCUS_R, low ? 48 : 96).rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;

@@ -90,7 +90,8 @@ function scallop(x: number, z: number) {
  *
  * Hard-coded rather than imported: this module is loaded by pure tests and
  * the islands' modules are not. Keep in step with ZOO_AT, ASHRAM_AT,
- * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT and the airport's ISLE.
+ * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT and CIRCUS_AT. (The airport flies
+ * now, so it is not one.) `slope` overrides the 12% for a walled island.
  */
 export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: number; r: number; name: string; slope?: number }> = [
   { x: 300, z: -160, hx: 0, hz: 0, r: 70.6, name: "Vibe Safari" },
@@ -99,8 +100,7 @@ export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: 
   { x: -340, z: -300, hx: 0, hz: 0, r: 35.5, name: "The Rock" },
   { x: -492, z: -134, hx: 0, hz: 0, r: 47.5, name: "Penguin Point" },
   { x: -240, z: 240, hx: 0, hz: 0, r: 24.8, name: "Vibe FM" },
-  // A built slab with a sea wall, so its bed drops away far faster.
-  { x: -179, z: -488, hx: 112.5, hz: 187.5, r: 0.5, name: "Vibe Airport", slope: 0.6 },
+  { x: 285, z: 100, hx: 0, hz: 0, r: 51.2, name: "Vibe Circus" },
 ];
 /** Shoal slope out from an island's waterline, and its cap under the island. */
 const ISLAND_SLOPE = 0.12;
