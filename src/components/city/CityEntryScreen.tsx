@@ -10,12 +10,17 @@
  * Name is pre-filled with a fun auto-name so visitors can just hit
  * "Jet in".
  */
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import LockTag from "@/components/city/CharacterLockTag";
+import { shopLink, useCharacterAccess } from "@/lib/characterAccess";
 import { CharacterPreview } from "@/island/CharacterPreview";
 import type { CharacterOption } from "@/island/characters";
 import { generateCharacterName } from "@/lib/character-naming";
 import { characterArt } from "@/lib/characterArt";
-import { ArrowRight, Check, Copy, Dices, Shuffle } from "lucide-react";
+import { ArrowRight, Check, Copy, Dices, Lock, Shuffle } from "lucide-react";
+
+const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
 import loginBg from "@/assets/island-explorer/new-login-bg.jpg";
 
 export type CityChar = {
@@ -110,8 +115,14 @@ export default function CityEntryScreen({
   ctaLabel,
   agentInviteUrl,
 }: Props) {
+  const navigate = useNavigate();
+  const { lockOf, canPlay } = useCharacterAccess();
+  const [authOpen, setAuthOpen] = useState(false);
   const options = useMemo(() => characters.map((c, i) => toOption(c, i)), [characters]);
-  const [picked, setPicked] = useState<string>(initialCharacter);
+  const playable = useMemo(() => options.filter((o) => canPlay(o.id)), [options, canPlay]);
+  const [picked, setPicked] = useState<string>(() =>
+    canPlay(initialCharacter) ? initialCharacter : (playable[0]?.id ?? initialCharacter),
+  );
   const [name, setName] = useState<string>(initialName);
   const [copied, setCopied] = useState(false);
   const [isRandomizing, setIsRandomizing] = useState(false);
@@ -123,22 +134,29 @@ export default function CityEntryScreen({
     const byId = new Map(options.map((o) => [o.id, o]));
     const featured = FEATURED_CHARACTER_IDS.map((id) => byId.get(id)).filter(Boolean) as CharacterOption[];
     const seen = new Set(featured.map((o) => o.id));
-    return [...featured, ...options.filter((o) => !seen.has(o.id))];
-  }, [options]);
+    const all = [...featured, ...options.filter((o) => !seen.has(o.id))];
+    const rank = (id: string) => {
+      const l = lockOf(id);
+      return !l ? 0 : l.kind === "signin" ? 1 : 2;
+    };
+    return all.map((o, i) => ({ o, i, r: rank(o.id) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
+  }, [options, lockOf]);
+  const currentLock = currentOption ? lockOf(currentOption.id) : null;
 
   function pickCharacter(character: CharacterOption) {
     setPicked(character.id);
-    setName(generateCharacterName(character.name));
+    if (canPlay(character.id)) setName(generateCharacterName(character.name));
     setPreviewTick((tick) => tick + 1);
   }
 
   function randomizeCharacter() {
-    if (!options.length) return;
-    let next = options[Math.floor(Math.random() * options.length)];
-    if (options.length > 1) {
+    const pool = playable.length ? playable : options;
+    if (!pool.length) return;
+    let next = pool[Math.floor(Math.random() * pool.length)];
+    if (pool.length > 1) {
       let guard = 0;
       while (next.id === picked && guard < 6) {
-        next = options[Math.floor(Math.random() * options.length)];
+        next = pool[Math.floor(Math.random() * pool.length)];
         guard += 1;
       }
     }
@@ -263,11 +281,15 @@ export default function CityEntryScreen({
                   className="h-11 min-w-0 appearance-none rounded-2xl border border-white/30 bg-slate-950/55 px-3 text-sm font-medium text-white shadow-inner outline-none backdrop-blur-md focus:border-white/80"
                   aria-label="All characters"
                 >
-                  {options.map((c) => (
-                    <option key={c.id} value={c.id} className="text-slate-900">
-                      {c.name}
-                    </option>
-                  ))}
+                  {options.map((c) => {
+                    const l = lockOf(c.id);
+                    return (
+                      <option key={c.id} value={c.id} className="text-slate-900">
+                        {c.name}
+                        {l ? (l.kind === "signin" ? " 🔒" : ` 🔒 ${l.price}`) : ""}
+                      </option>
+                    );
+                  })}
                 </select>
                 <button
                   type="button"
@@ -283,13 +305,29 @@ export default function CityEntryScreen({
 
               <button
                 onClick={() => {
+                  if (currentLock?.kind === "signin") return setAuthOpen(true);
+                  if (currentLock) return navigate(shopLink(currentOption.id));
                   const cleanName = name.trim() || generateCharacterName(currentOption?.name);
                   onEnter({ character: currentOption?.id ?? picked, name: cleanName });
                 }}
                 className="mt-5 inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-4 text-sm font-extrabold uppercase tracking-[0.2em] text-slate-900 shadow-[0_18px_50px_rgba(255,255,255,0.28)] transition hover:-translate-y-0.5 hover:bg-white/92"
               >
-                {ctaLabel ?? `Enter Vibe Island`}
-                <ArrowRight className="h-4 w-4" />
+                {!currentLock ? (
+                  <>
+                    {ctaLabel ?? `Enter Vibe Island`}
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                ) : currentLock.kind === "signin" ? (
+                  <>
+                    <Lock className="h-4 w-4" />
+                    Sign in to play as {currentOption?.name}
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-4 w-4" />
+                    Unlock for {currentLock.price} coins
+                  </>
+                )}
               </button>
 
               {agentInviteUrl && (
@@ -326,6 +364,7 @@ export default function CityEntryScreen({
               const isPicked = c.id === picked;
               const accent = ((c as unknown as { vibeAccent?: string })?.vibeAccent ?? "#7dd3fc");
               const art = characterArt(c.id);
+              const lock = lockOf(c.id);
               return (
                 <button
                   key={c.id}
@@ -392,6 +431,12 @@ export default function CityEntryScreen({
                       </div>
                     )}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-sky-950/22 to-transparent" />
+                    {lock && (
+                      <>
+                        <div className="pointer-events-none absolute inset-0 bg-slate-950/40" aria-hidden />
+                        <LockTag lock={lock} className="absolute right-2 top-2" />
+                      </>
+                    )}
                   </div>
                   <div className="mt-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -418,6 +463,11 @@ export default function CityEntryScreen({
           </div>
         </section>
       </div>
+      {authOpen && (
+        <Suspense fallback={null}>
+          <VibeAuthDialog open={authOpen} onOpenChange={setAuthOpen} />
+        </Suspense>
+      )}
     </div>
   );
 }

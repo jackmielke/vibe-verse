@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-character-unlocks",
+    date: "2026-12-04",
+    emoji: "🔓",
+    title: "Characters now unlock as you go",
+    body: "Anybody can play as 36 characters right away. Sign in and the rest of the free roster opens up, and the rare Arcade Originals unlock with Vibey Coins in the shop. Locked faces show a padlock in Pick your vibe and on My Vibe, so you can see who is waiting for you.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-vibe-life-movie-and-trailers",
     date: "2026-12-04",
     emoji: "🍿",
