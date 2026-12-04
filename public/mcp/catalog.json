@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T01:25:27.581Z",
+ "generated": "2026-12-04T01:51:47.556Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4352,6 +4352,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🔭",
+   "title": "Meet Einstein and Feynman at the Vibe Science Center",
+   "body": "The Science Center in Vibe City has a new glowing dome, a star map floor, and lifelike Albert Einstein and Richard Feynman you can talk to out loud or by typing. Drop marbles into the gravity well, race two light clocks, play Feynman's bongos, and meet Newton, Curie, Hawking and Faraday along the way.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🎧",
    "title": "Music at the Vibe Bowl in one tap",
    "body": "Walk up to the Vibe Bowl in Vibe City and tap Play your Spotify: pick a station and it starts, no link to copy. You can still paste any playlist, album or song, and there is a paste button now too.",
@@ -4819,14 +4827,6 @@
    "emoji": "🕹️",
    "title": "The Game Wall: every game in the arcade",
    "body": "The Vibe Arcade in Vibe City now has a Game Wall on its south side, a big neon board of every game in the Vibe Verse. Walk up to it, pick any of them (Vibe Kart, Splash Royale, Zombie Tag, Cannon Chase, Vibe Golf and the rest) and it plays right there in an arcade cabinet. Mort Maze, Haymaker Boxing, COIL, 2048 and the tables are still on the floor.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎨",
-   "title": "Graffiti on any wall",
-   "body": "Walk up to any wall in Vibe City and a Tag this wall button appears (or press N). Pick your words, a colour and a style (Bubble, Wild, Drippy or Stencil) and spray. Spray again and the next piece goes up beside the last one. Your tags stay where you left them next time you visit. Only you can see them.",
    "route": "/city",
    "world": "Vibe City"
   }
