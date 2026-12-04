@@ -7395,6 +7395,8 @@ export default function City() {
        you have used the jetpack you just hang in the air, standing tall,
        until you land. */
     let jetAloft = false;
+    /** What the walker last stood over, for Glitch Guard's altitude relief. */
+    let groundBelow = 0;
     /** DEV-only synthetic forward input; see `__citySwim`. */
     let devForward = 0;
     /** DEV-only frozen stroke phase; see `__citySwimPose`. */
@@ -10019,6 +10021,7 @@ export default function City() {
       else if (!swimming && waterHere > 0 && waterHere <= SWIM_IN && support <= 0.0001) {
         support = seaBed;
       }
+      groundBelow = support;
       if (pos.y <= support && vel.y <= 0) {
         const fall = -vel.y;
         pos.y = support;
@@ -10129,6 +10132,8 @@ export default function City() {
 
       if (thrusting) jetAloft = true;
       else if (onGround || swimming || activeMountRef.current) jetAloft = false;
+      // Flying high: the guard draws less of the district (glitchGuard.ts).
+      glitchGuard.setAltitude(onGround || swimming || activeMountRef.current ? 0 : pos.y - groundBelow);
       // Animation state machine. Jetpack thrust deliberately skips the
       // jump tuck — you just rise, standing tall.
       if (actions.size) {

@@ -157,6 +157,26 @@ export function bigEnough(r: number, d2: number, k: number, px: number): boolean
   return r * r * k * k >= px * px * d2;
 }
 
+/**
+ * Up high the whole district is in view at once, and that is where Jack's
+ * laptop froze (Dec 4: "it only tends to glitch whenever I'm looking at all
+ * this stuff"). Measured at 80 m over the plaza: 3,870 draw calls and 4.6
+ * million triangles a frame, against about 2,200 calls on the ground.
+ *
+ * - `cull` multiplies the size bar. From 80 m a prop two pixels across is a
+ *   speck nobody can pick out, so the bar rises with the camera's height, up
+ *   to 2.5x at 120 m.
+ * - `shadowEvery`: once the player is well clear of the ground, their own
+ *   shadow is twenty metres below them, so a sun shadow redrawn every third
+ *   frame cannot stutter against the body (the Nov 29 problem). On the ground
+ *   or a rooftop the tier's cadence stands.
+ */
+export function altitudeRelief(cameraY: number, airborne: number): { cull: number; shadowCull: number; shadowEvery: number } {
+  const lift = Math.min(1.5, Math.max(0, (cameraY - 30) / 60));
+  const high = airborne > 20;
+  return { cull: 1 + lift, shadowCull: (1 + lift) * (high ? 1.5 : 1), shadowEvery: high ? 3 : 1 };
+}
+
 /* -------------------------------------------------------------------------- */
 
 type Cullable = THREE.Object3D & {
@@ -177,6 +197,11 @@ export interface GlitchGuard {
   end(): void;
   /** Caps the pixel ratio from outside (the phone flyover backdrop draws at 1x). */
   setDprCap(cap: number): void;
+  /**
+   * How far the player is above whatever is under them, metres. High up, the
+   * cull and the shadow relax (see `altitudeRelief`).
+   */
+  setAltitude(metres: number): void;
   /** Pause the auto stepping (VR, a cabinet open, the tab hidden). */
   setPaused(p: boolean): void;
   /**
@@ -257,6 +282,8 @@ export function createGlitchGuard(opts: {
   let culledThisFrame = 0;
   let culledLast = 0;
   let frame = 0;
+  let airborne = 0;
+  let relief = altitudeRelief(0, 0);
 
   const applyDpr = () => {
     if (renderer.xr.isPresenting) return;
@@ -312,12 +339,12 @@ export function createGlitchGuard(opts: {
     const d2 = sphere.center.distanceToSquared(camPos);
     if (shadowPass) {
       // No hysteresis needed here: a shadow that pops is far softer than a mesh.
-      const keep = bigEnough(sphere.radius, d2, k, TIERS[ti].shadowCullPx);
+      const keep = bigEnough(sphere.radius, d2, k, TIERS[ti].shadowCullPx * relief.shadowCull);
       if (!keep) culledThisFrame++;
       return keep;
     }
     // Hysteresis: once out, it has to grow a quarter bigger to come back.
-    const px = TIERS[ti].cullPx * (o.__ggOut ? 1.25 : 1);
+    const px = TIERS[ti].cullPx * relief.cull * (o.__ggOut ? 1.25 : 1);
     const keep = bigEnough(sphere.radius, d2, k, px);
     o.__ggOut = !keep;
     if (!keep) culledThisFrame++;
@@ -487,6 +514,7 @@ export function createGlitchGuard(opts: {
       camPos.copy(camera.position);
       camera.getWorldPosition(camPos);
       k = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      relief = altitudeRelief(camPos.y, airborne);
       culledThisFrame = 0;
       cullOn = true;
       lightListClock -= 1;
@@ -498,11 +526,15 @@ export function createGlitchGuard(opts: {
         lightClock = 0;
         budgetLights();
       }
-      renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || frame % TIERS[ti].shadowEvery === 0;
+      const every = Math.max(TIERS[ti].shadowEvery, relief.shadowEvery);
+      renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || frame % every === 0;
     },
     end() {
       cullOn = false;
       culledLast = culledThisFrame;
+    },
+    setAltitude(metres) {
+      airborne = Number.isFinite(metres) ? metres : 0;
     },
     setDprCap(cap) {
       if (cap === dprCap) return;
