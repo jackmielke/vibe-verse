@@ -390,7 +390,7 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 - **It fills silence and never fights other music.** Menus get `menu-hub`
   (the main theme plays once first, per session); `/city` picks a cue every
-  frame from where you stand (`cityCue`: Safari, Snow War, cinema lobby,
+  frame from where you stand (`cityCue`: Safari, Snow War,
   space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
   circus, a film, a dance crowd and the party bus. **The open streets are
   silent on purpose**: a looping street score read as a beat with no source,
