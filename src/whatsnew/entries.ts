@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-vibe-life-movie-and-trailers",
+    date: "2026-12-04",
+    emoji: "🍿",
+    title: "Vibe Life: the Season One movie and two trailers",
+    body: "All seven Vibe Life episodes now play as one nineteen minute movie with the new voices. There's a Season One trailer, and the Season Two trailer now has real Snow War footage from the parade street. Watch them in the Film Library or on the big screen in the Vibe Cinema.",
+    tag: "new",
+    route: "/films",
+    world: "Film Library",
+  },
+  {
     id: "2026-12-04-film-library",
     date: "2026-12-04",
     emoji: "🎬",
