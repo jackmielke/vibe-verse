@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "vibe-airport",
+    date: "2026-12-04",
+    emoji: "✈️",
+    title: "Vibe Airport is open",
+    body: "Walk the causeway off Vibe City's north-west shore to a real airport with a runway, a control tower and Vibe Air. Buy a seat to Mars, the Moon, Atlantis, Powder Peak and more (or ride free in the cargo hold), get through a security line that always finds something funny, grab a giant chocolate bar at duty free, and watch your plane push back, taxi and take off.",
+    tag: "new",
+    route: "/city?spawn=airport",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-vibe-safari",
     date: "2026-12-04",
     emoji: "🦒",

@@ -153,6 +153,9 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
+import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
+import { dutyFreeShop } from "@/city/airport/dutyFree";
+import { AirportHud } from "@/components/city/AirportHud";
 import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
 import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
@@ -492,6 +495,7 @@ const DIRECT_SPAWNS = new Set([
   "opera",
   "ashram",
   "radio",
+  "airport",
   "metro",
   "hollow",
   "placida",
@@ -1432,6 +1436,14 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  // Vibe Airport, the island off the north-west shore (src/city/airport).
+  const airportRef = useRef<Airport | null>(null);
+  const [airportUi, setAirportUi] = useState<AirportUi | null>(null);
+  const [airportOpen, setAirportOpen] = useState(false);
+  const airportCanActRef = useRef(false);
+  const airportActRef = useRef<(() => void) | null>(null);
+  const airportBookRef = useRef<((dest: number, cargo: boolean) => void) | null>(null);
+  const airportSpawnRef = useRef<(() => void) | null>(null);
   // The Vibe Angels stunt jets and Angel Field (src/city/jets).
   const jetsRef = useRef<AngelJets | null>(null);
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
@@ -2473,6 +2485,16 @@ export default function City() {
     const radioStation = buildRadioStation({ lowDetail: smallScreen });
     scene.add(radioStation.group);
     district.boxes.push(...radioStation.boxes);
+    // Vibe Airport: an island off the north-west shore, by causeway from the
+    // street at x = -100. Vibe Air flies to the far-off places.
+    const airport = buildAirport({
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+      where: (key) => findPOI(key)?.position.clone() ?? null,
+    });
+    scene.add(airport.group);
+    district.boxes.push(...airport.boxes);
+    airportRef.current = airport;
     // The Vibe Metro, 160 m under the city: two lines, three stations and The
     // Hollow under The Rock. It pushes its boxes straight into the live list,
     // so the secret wall can take its own box back out when it opens.
@@ -2781,7 +2803,7 @@ export default function City() {
           marinaZ: 60,
           crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
           ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
-        }),
+        }).concat(dutyFreeShop()),
       });
       scene.add(shops.group);
       shopsRef.current = shops;
@@ -3711,6 +3733,7 @@ export default function City() {
       reg("plaza", "Plaza Spawn", "Plaza", new THREE.Vector3(0, 0, 0), ["spawn", "lobby", "start"]);
       for (const site of landmarks.sites) reg(site.key, site.name, "Vibe City", site.entrance.clone(), site.aliases);
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
+      reg("vibe-airport", "Vibe Airport", "Vibe City", airport.entrance.clone(), ["vibe airport", "airport", "vibe air", "terminal", "flights", "flight", "departures", "duty free", "runway", "control tower", "fly somewhere", "plane ticket", "tickets", "airline", "airliner"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
@@ -5306,6 +5329,10 @@ export default function City() {
         metroActRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && airportCanActRef.current) {
+        airportActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && ashramCanActRef.current) {
         ashramActRef.current?.();
         return;
@@ -5888,6 +5915,20 @@ export default function City() {
         me: () => player.position.toArray(),
         air: () => abyss.air(player.position)?.key ?? null,
         swimming: () => swimming,
+      };
+      (window as unknown as Record<string, unknown>).__cityAirport = {
+        state: () => airport.devState(),
+        ui: () => airport.ui(player.position),
+        board: (dest = 0, cargo = false) => airport.devBoard(dest, cargo),
+        seek: (t: number) => airport.devSeek(t),
+        skip: () => airport.skip(),
+        clear: () => airport.devClear(),
+        act: () => airportActRef.current?.(),
+        book: (dest: number, cargo = false) => airportBookRef.current?.(dest, cargo),
+        spawn: () => airportSpawnRef.current?.(),
+        entrance: () => airport.entrance.toArray(),
+        boxes: () => airport.boxes.length,
+        player: () => player.position.toArray(),
       };
       (window as unknown as Record<string, unknown>).__cityAshram = {
         ui: () => ashram.ui(),
@@ -6890,7 +6931,7 @@ export default function City() {
       airshow: () => angelJets.dev.airshow(),
       places: () => ["Vibe Island (the lobby, where you arrived)", ...listPOIs("landmark").map((p) => p.name)],
       goTo: (place) => {
-        if (drivingKartRef.current >= 0 || angelJets.flying() || activeMountRef.current) {
+        if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current) {
           return { ok: false, reason: "the player is driving or flying, ask them to hop out first" };
         }
         const q = place.toLowerCase();
@@ -7868,6 +7909,42 @@ export default function City() {
       onGround = false;
       camYaw = radioStation.spawnYaw;
     };
+    // /city?spawn=airport: in the forecourt, looking at the terminal.
+    airportSpawnRef.current = () => {
+      arrivalStart = 0;
+      player.position.copy(airport.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = airport.spawn.y;
+      camYaw = airport.spawnYaw;
+      camSnap = true;
+    };
+    // E at a Vibe Air desk: open the booking card, or board with a ticket.
+    airportActRef.current = () => {
+      const r = airport.act(player.position);
+      if (r === "book") {
+        setAirportOpen(true);
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    };
+    // Buying a seat: the page owns the coins, the airport owns the flight.
+    airportBookRef.current = (dest, cargo) => {
+      const d = AIR_DESTINATIONS[dest];
+      if (!d) return;
+      if (!cargo) {
+        if (vibeBalanceRef.current < d.fare) {
+          toast(`A seat to ${d.name} is ${d.fare} ✦`, { description: "Cargo is free, if you do not mind the suitcases." });
+          return;
+        }
+      }
+      if (!airport.book(dest, cargo, player.position)) return;
+      if (!cargo) {
+        vibeBalanceRef.current -= d.fare;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      }
+      setAirportOpen(false);
+    };
     // /city?spawn=ashram: just inside the gate, looking down the lotus pool.
     ashramSpawnRef.current = () => {
       player.position.copy(ashram.spawn);
@@ -8382,6 +8459,7 @@ export default function City() {
         if (opera.contains(p)) return "opera";
         if (gallery.contains(p)) return "gallery";
         if (ashram.inHall(p)) return "ashram";
+        if (airport.indoors(p)) return "airport";
         if (landmarks.indoors(p)) return "landmark";
         return null;
       },
@@ -8475,7 +8553,7 @@ export default function City() {
     let lastSnapAt = performance.now();
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
-      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p);
+      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p);
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -10140,6 +10218,40 @@ export default function City() {
           }
         }
         {
+          // Vibe Airport: aboard a Vibe Air flight your feet ride in the cabin.
+          const alock = airport.update(dt, { player: player.position });
+          if (alock && !lock) {
+            player.position.copy(alock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = alock.y;
+          }
+          for (const ev of airport.events()) {
+            if (ev.type === "scan") {
+              toast(ev.result.extra ? "🚨 Beep beep beep" : "🛂 Beep", { description: ev.result.line });
+            } else if (ev.type === "refused") toast("🛂 Gate 1", { description: ev.reason });
+            else if (ev.type === "ticket") {
+              soundsRef.current?.chime(2);
+              toast.success(`🎫 ${ev.dest.flight} to ${ev.dest.name}`, { description: (ev.cargo ? "Cargo class, free. " : "") + "Security is through the queue, then Gate 1." });
+            } else if (ev.type === "board") {
+              setAirportOpen(false);
+              soundsRef.current?.chime(4);
+            } else if (ev.type === "takeoff") soundsRef.current?.chime(6);
+            else if (ev.type === "arrived") {
+              arrivalStart = 0;
+              const to = ev.at.clone();
+              to.y += 1.5;
+              player.position.copy(to);
+              vel.set(0, 0, 0);
+              onGround = false;
+              peakY = to.y;
+              camSnap = true;
+              soundsRef.current?.fanfare?.();
+              toast.success(`${ev.dest.emoji} Welcome to ${ev.dest.name}`, { description: ev.dest.arrival + " The airport is one flight or one walk away." });
+            }
+          }
+        }
+        {
           // Cape Vibe: aboard the ship, or holding still for the launch camera.
           const llock = launch.update(dt, { player: player.position });
           if (llock && !lock) {
@@ -10498,6 +10610,19 @@ export default function City() {
               prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
+            );
+          }
+          {
+            const au = airport.ui(pp);
+            airportCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && !!au.spot;
+            setAirportUi((prev) =>
+              prev && prev.here === au.here && prev.spot === au.spot && prev.cleared === au.cleared &&
+              prev.ticket?.dest === au.ticket?.dest && prev.ticket?.cargo === au.ticket?.cargo &&
+              prev.flight?.headline === au.flight?.headline && prev.flight?.caption === au.flight?.caption &&
+              prev.flight?.phase === au.flight?.phase && Math.abs((prev.flight?.fade ?? 0) - (au.flight?.fade ?? 0)) < 0.04 &&
+              !!prev.flight === !!au.flight
+                ? prev
+                : au,
             );
           }
           {
@@ -11421,7 +11546,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -11517,6 +11642,7 @@ export default function City() {
         {
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot();
+          const airShot = airport.cameraShot();
           const jetShot = angelJets.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
@@ -11529,7 +11655,7 @@ export default function City() {
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
-          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -11996,6 +12122,11 @@ export default function City() {
       ashram.dispose();
       radioSpawnRef.current = null;
       radioStation.dispose();
+      airport.dispose();
+      airportRef.current = null;
+      airportActRef.current = null;
+      airportBookRef.current = null;
+      airportCanActRef.current = false;
       abyss.dispose();
       abyssRef.current = null;
       abyssUiRef.current = null;
@@ -12235,6 +12366,7 @@ export default function City() {
       else if (spawn === "opera") operaSpawnRef.current?.();
       else if (spawn === "ashram") ashramSpawnRef.current?.();
       else if (spawn === "radio") radioSpawnRef.current?.();
+      else if (spawn === "airport") airportSpawnRef.current?.();
       else if (spawn === "atlantis" || spawn === "sub" || spawn === "dome" || spawn === "hall") abyssSpawnRef.current?.(spawn);
       else if (spawn === "barnacle") abyssSpawnRef.current?.("town");
       else if (spawn === "metro" || spawn === "hollow") metroSpawnRef.current?.(spawn);
@@ -13672,6 +13804,14 @@ export default function City() {
         }}
       />
       <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
+      <AirportHud
+        ui={airportUi}
+        open={airportOpen}
+        balance={vibeBalanceRef.current}
+        onBook={(d, cargo) => airportBookRef.current?.(d, cargo)}
+        onClose={() => setAirportOpen(false)}
+        onSkip={() => airportRef.current?.skip()}
+      />
       <JetHud
         ui={jetUi}
         touch={isTouch}
@@ -14784,6 +14924,20 @@ export default function City() {
               className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-sky-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(120,190,255,0.5)] hover:bg-white/10"
             >
               ⛴️ {jetUi.tender === "carrier" ? "Take the tender to the carrier" : "Tender back to shore"}{isTouch ? "" : " (E)"}
+            </button>
+          )}
+          {airportUi?.spot && !airportOpen && (
+            <button
+              onClick={(e) => {
+                airportActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md shadow-[0_0_24px_rgba(150,110,255,0.5)] hover:bg-white/10"
+            >
+              {airportUi.spot === "gate" && airportUi.ticket
+                ? `🛫 Board ${AIR_DESTINATIONS[airportUi.ticket.dest].flight} to ${AIR_DESTINATIONS[airportUi.ticket.dest].name}`
+                : "✈️ Vibe Air: buy a ticket"}
+              {isTouch ? "" : " (E)"}
             </button>
           )}
           {launchUi?.near && (
