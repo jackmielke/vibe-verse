@@ -107,9 +107,13 @@ export const CITY_D = [
     route: HUB, seconds: 5, own: true,
     before: async (t) => { await t.wait(3000); await t.eval(() => window.__cityQuests.choose("sprint")); await t.wait(2000); await t.page.keyboard.down("Space"); await t.page.keyboard.down("KeyW"); await simulate(t, 2000); },
   })],
-  ["quest-rock-break", "The Rock Break", "city", "Side Quests", "rock break,quest,smash", city({
+  ["quest-rock-break", "Rock Break: bust Lucky Lou out of The Rock", "city", "Side Quests", "rock break,quest,prison,escape,guards", city({
     route: HUB, seconds: 5, own: true,
-    before: async (t) => { await t.wait(3000); const d = await t.eval(() => window.__cityQuests.dev()); const r = d.rock?.pos || d.rockBreak?.pos; if (r) await t.eval((r) => window.__cityWarp(r[0] + 2, r[1] + 1, r[2] + 2), r); await t.wait(2500); await t.eval(() => window.__cityQuests.act()); await t.wait(2000); },
+    before: async (t) => { await t.wait(3000); const d = await t.eval(() => window.__cityQuests.dev().rock()); const c = d.cage; await t.eval((c) => window.__cityWarp(c[0], c[1] + 1, c[2] + 5), c); await t.wait(3000); await t.eval(() => window.__cityQuests.dev().rock("escape")); await t.wait(1500); },
+  })],
+  ["quest-rock-getaway", "Rock Break: the getaway boat with a guard boat behind", "city", "Side Quests", "rock break,quest,boat,chase,escape", city({
+    route: HUB, seconds: 5, own: true,
+    before: async (t) => { await t.wait(3000); const d = await t.eval(() => window.__cityQuests.dev().rock()); const r = d.raft; await t.eval((r) => window.__cityWarp(r[0], r[1] + 1, r[2]), r); await t.wait(3000); await t.eval(() => window.__cityQuests.dev().rock("boat")); await t.wait(1000); await t.eval(() => window.__cityQuests.dev().rock("seek", 0.35)); await t.wait(1000); },
   })],
   ["cloud-climb", "Cloud Climb from the trampoline", "island", "Vibe Island", "cloud climb,rings,jump,sky", city({
     route: "/city?fresh=1&spawn=island&holiday=off", seconds: 5,
@@ -142,8 +146,9 @@ export const CITY_D = [
       await t.eval(() => window.__cityRoyale.seek(Math.max(0, window.__cityRoyale.hud().startsIn - 2)));
       await t.wait(4000);
       await t.eval(() => window.__cityRoyale.seek(14));
-      await simulate(t, 4000);
+      await simulate(t, 14000);
     },
+    input: async (t, i) => { if (i === 10) await t.eval(() => window.__cityRoyale.take(0)); if (i === 60) await t.eval(() => window.__cityRoyale.take(1)); },
   })],
   ["penguin-legion-war", "Penguin Legion: Red Legion versus the Brown Militia", "city", "Penguin Shop", "penguins,legion,battle,kai mielke,funny", city({
     route: HUB, seconds: 5,
@@ -156,14 +161,34 @@ export const CITY_D = [
     path: `const a = 0.5 + t * 0.1; return { player: false, eye: [136 + Math.sin(a) * 14, 7, 183 + Math.cos(a) * 14], look: [136, 0.8, 183], fov: 52, fog: 1 };`,
   })],
   ["graffiti-spray", "Spray painting graffiti on a wall", "city", "Graffiti", "graffiti,paint,spray,art", city({
-    route: HUB, seconds: 5, own: true, warp: [-14, 0.2, 20],
-    before: async (t) => { await t.eval(() => { window.__cityShops.give(200); window.__cityGraffiti.canOut(true); }); await t.wait(1500); },
-    input: async (t, i) => { if (i === 0) await t.eval(() => window.__cityGraffiti.spray({ text: "VIBES" })); },
+    route: HUB, seconds: 5,
+    before: async (t) => {
+      await t.eval(() => { window.__cityShops.give(400); window.__cityGraffiti.canOut(true); });
+      await t.wait(1500);
+      const hit = await t.eval(() => {
+        for (let r = 6; r < 80; r += 3) for (let a = 0; a < 24; a++) {
+          const x = Math.sin(a / 24 * 6.283) * r, z = 20 + Math.cos(a / 24 * 6.283) * r;
+          window.__cityWarp(x, 0.2, z);
+          for (let k = 0; k < 4; k++) { const yaw = k * Math.PI / 2; const h = window.__cityGraffiti.ahead(yaw); window.__cityGraffiti.face(yaw);
+            const w = window.__cityGraffiti.ahead(); if (w && w.span > 3 && w.room > 2) return { x, z, yaw, w }; }
+        }
+        return null;
+      });
+      await t.eval((h) => { window.__clip.g = h; }, hit);
+      await t.wait(1500);
+    },
+    input: async (t, i) => {
+      if (i === 4) await t.eval(() => window.__cityGraffiti.spray({ text: "VIBES", color: "#ff3d7f", style: "bubble" }));
+      if (i === 40) await t.eval(() => { const g = window.__clip.g; if (g) window.__cityGraffiti.face(g.yaw); });
+    },
+    path: `const g = window.__clip.g; if (!g) return { player: true, eye: [0, 4, 30], look: [0, 1, 0], fov: 55 };
+      const w = g.w, s = t * 0.35; const ax = -w.nz, az = w.nx;
+      return { player: true, eye: [w.x + w.nx * 6 + ax * (2 - s * 3), 2.4, w.z + w.nz * 6 + az * (2 - s * 3)], look: [w.x, 1.6, w.z], fov: 55, fog: 1 };`,
   })],
   ["bodyguard-squad", "Your bodyguard squad arrives", "city", "Police", "bodyguards,squad,police,heat", city({
     route: HUB, seconds: 5, warp: [0, 1, 20],
     before: async (t) => { await t.eval(() => window.__cityMayhem.setHeat(3.5)); await simulate(t, 6000); },
-    path: orbitPlayer(10, 3, 0.5, 0.12, 1, 55),
+    path: orbitPlayer(13, 7, 0.5, 0.12, 1, 55),
   })],
   ["parade-balloons", "Giant parade balloons on the street", "city", "Holidays", "parade,balloons,holiday,festival", city({
     route: "/city?fresh=1&spawn=hub&holiday=thanksgiving", seconds: 5,
