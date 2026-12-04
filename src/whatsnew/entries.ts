@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-quiet-streets",
+    date: "2026-12-04",
+    emoji: "🤫",
+    title: "Quieter streets in Vibe City",
+    body:
+      "The beat that followed you everywhere in the city is gone. The open streets are calm now, and music comes from places you can find: the Safari, the Snow War, the cinema lobby, the Moon and Mars, under the sea, the Bowl, the club and wherever people are dancing.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-calm-motion",
     date: "2026-12-04",
     emoji: "🧈",

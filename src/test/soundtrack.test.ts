@@ -29,10 +29,9 @@ describe("routeCue", () => {
 });
 
 describe("cityCue", () => {
-  const base: CityWhere = { x: 0, y: 1, z: 0, night: false, snowWar: false, safari: false, cinemaLobby: false, otherMusic: false };
-  it("day and night in the streets", () => {
-    expect(cityCue(base)).toBe("city-day");
-    expect(cityCue({ ...base, night: true })).toBe("city-night");
+  const base: CityWhere = { x: 0, y: 1, z: 0, snowWar: false, safari: false, cinemaLobby: false, otherMusic: false };
+  it("the open streets are quiet, day or night", () => {
+    expect(cityCue(base)).toBeNull();
   });
   it("areas", () => {
     expect(cityCue({ ...base, safari: true })).toBe("safari");
@@ -41,7 +40,7 @@ describe("cityCue", () => {
     expect(cityCue({ ...base, y: -12 })).toBe("deep-blue");
     expect(cityCue({ ...base, y: -160 })).toBeNull(); // the Metro is not the sea
     expect(cityCue({ ...base, x: 820, z: -640, y: 241 })).toBe("space");
-    expect(cityCue({ ...base, x: 330, z: -30, y: 121 })).toBe("city-day"); // Vibe Island is not space
+    expect(cityCue({ ...base, x: 330, z: -30, y: 121 })).toBeNull(); // Vibe Island is not space
   });
   it("steps aside for other music", () => {
     expect(cityCue({ ...base, otherMusic: true, safari: true })).toBeNull();

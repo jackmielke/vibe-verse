@@ -11774,8 +11774,8 @@ export default function City() {
       musicRef.current?.update(crowd);
 
       // ---- The soundtrack (src/soundtrack) -------------------------------
-      /* The city's own score, chosen from where you stand: day or night in
-         the streets, marimbas at the Safari, the Frostwing march while the
+      /* The city's own score, chosen from where you stand: silence in the
+         open streets (a beat under everything was too much), marimbas at the Safari, the Frostwing march while the
          Snow War is on, jazz in the cinema lobby, space up on the Moon and
          Mars, the Deep Blue under the sea. Anywhere that already makes music
          (the Bowl, the club, the opera, the arcade, the ashram, the circus's
@@ -11786,7 +11786,6 @@ export default function City() {
           x: pos.x,
           y: pos.y,
           z: pos.z,
-          night: !isDayLook(citySky.get()),
           snowWar: snowWar.active() && snowWar.inZone(pos),
           safari: zoo.contains(pos),
           cinemaLobby: cinema.contains(pos) && !cinemaSeatedRef.current,

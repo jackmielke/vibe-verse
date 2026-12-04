@@ -33,7 +33,7 @@ const MENU_ROUTES = new Set([
 /**
  * The cue for a route, or null for silence. `/city` returns null here because
  * the city picks its own cue every frame from where the player is standing
- * (`cityCue`).
+ * (`cityCue`), and the open streets are deliberately silent.
  */
 export function routeCue(pathname: string): CueId | null {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -45,8 +45,6 @@ export interface CityWhere {
   x: number;
   y: number;
   z: number;
-  /** The sky look is a night one (night, aurora). */
-  night: boolean;
   /** The Snow War is on and the player is on its field. */
   snowWar: boolean;
   /** Inside the zoo's ring. */
@@ -83,5 +81,10 @@ export function cityCue(w: CityWhere): CueId | null {
   if (w.snowWar) return "snow-war";
   if (w.safari) return "safari";
   if (w.cinemaLobby) return "cinema-lobby";
-  return w.night ? "city-night" : "city-day";
+  /* The open streets stay quiet. They used to loop "Plaza Sunshine" and "Neon
+     After Dark", and a beat under everything, everywhere, with no source you
+     could walk up to, was the one sound Jack asked to have taken out (Dec 4).
+     Music in the city now belongs to a place you can point at. The two cues
+     stay in the catalog for films and the listening page. */
+  return null;
 }

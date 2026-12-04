@@ -390,11 +390,18 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 - **It fills silence and never fights other music.** Menus get `menu-hub`
   (the main theme plays once first, per session); `/city` picks a cue every
-  frame from where you stand (`cityCue`: day/night, Safari, Snow War, cinema
-  lobby, space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
-  circus, a film, a dance crowd and the party bus. Every other world is left alone.
+  frame from where you stand (`cityCue`: Safari, Snow War, cinema lobby,
+  space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
+  circus, a film, a dance crowd and the party bus. **The open streets are
+  silent on purpose**: a looping street score read as a beat with no source,
+  everywhere, and Jack asked for it gone (Dec 4). Music belongs to a place.
+  Every other world is left alone.
   VIBE FM, the city's mute and any `<video>`/`<audio>` playing with sound
   claim the floor (`soundtrack().claim(key, on)`) and it fades under them.
+- **`node scripts/audio-audit.mjs /route ...` is the audio check.** It taps
+  every AudioContext and plain media element, unlocks audio like a person,
+  and prints each source's loudness, how much of the time it is audible and
+  a beat score. Run it after adding anything that makes sound.
 - **Its AudioContext is trusted by `audioSafety`** (`trustAudioContext`): a
   held horn note is exactly what the stuck tone detector ducks.
 - **Loops are cut, not looped raw.** The end of each area cue is crossfaded
