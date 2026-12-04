@@ -2530,6 +2530,12 @@ export default function City() {
     scene.add(placida.group);
     district.boxes.push(...placida.boxes);
     placida.setMuted(mutedRef.current);
+    placida.onReward = (coins) => {
+      vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + coins;
+      setVibeBalanceTick((n) => n + 1);
+      persistVibeBalanceRef.current?.();
+      soundsRef.current?.fanfare?.();
+    };
     // The Vibe Safari, a savanna island off the north-east shore at the east
     // end of the street at z = -140: a jeep loop, eight species and a Golden Giraffe.
     const zoo = buildZoo({
@@ -5946,6 +5952,12 @@ export default function City() {
         hollowOpen: () => metro.hollowOpen(),
         boxes: () => metro.boxes.length,
       };
+      (window as unknown as Record<string, unknown>).__cityClouds = {
+        pad: () => cloudKingdom.launchPad.toArray(),
+        crown: () => cloudKingdom.crown.toArray(),
+        rings: () => cloudKingdom.ringSpots().map((v) => v.toArray()),
+        hud: () => cloudKingdom.hudLine(),
+      };
       (window as unknown as Record<string, unknown>).__cityPlacida = {
         ui: () => placida.ui(),
         act: () => placidaActRef.current?.(),
@@ -5956,6 +5968,8 @@ export default function City() {
         seekBoat: (i: number) => placida.ferry.seek(i),
         boatAt: () => placida.ferry.group.children[0].position.toArray(),
         me: () => player.position.toArray(),
+        hunt: (set?: number) => placida.huntStep(set),
+        piece: () => placida.huntPiece(),
       };
       (window as unknown as Record<string, unknown>).__cityAbyss = {
         ui: () => abyss.ui(player.position),
@@ -7703,7 +7717,7 @@ export default function City() {
       // Sky-island mini games: start prompt + live status line.
       const ng = skyGames.nearGame(player.position);
       setNearGamePrompt((prev) => (prev?.key === ng?.key ? prev : ng));
-      setGameHud(skyGames.hudLine());
+      setGameHud(skyGames.hudLine() ?? cloudKingdom.hudLine());
       setNearVibey(player.position.distanceTo(vibey.position) < 8);
       setNearJerry(player.position.distanceTo(island.jerry) < 8);
       // Nearest Palace housemate in talk range.
@@ -10855,6 +10869,7 @@ export default function City() {
               setPlacidaUi((prev) =>
                 prev === show || (prev && show && prev.near === show.near && prev.toast === show.toast && prev.announcement === show.announcement &&
                   prev.action?.kind === show.action?.kind && prev.onIsland === show.onIsland &&
+                  (prev.hunt ? `${prev.hunt.found}|${prev.hunt.clue}` : "") === (show.hunt ? `${show.hunt.found}|${show.hunt.clue}` : "") &&
                   (prev.boat ? `${prev.boat.at}|${Math.ceil(prev.boat.eta)}|${prev.boat.aboard}|${prev.boat.heading}` : "") ===
                     (show.boat ? `${show.boat.at}|${Math.ceil(show.boat.eta)}|${show.boat.aboard}|${show.boat.heading}` : ""))
                   ? prev
@@ -11013,14 +11028,33 @@ export default function City() {
           superBounceUntil = now + 4200; // covers the whole 3.4s ascent
           peakY = pp.y;
           cloudKingdom.squashPad();
+          cloudKingdom.startRun(now);
           soundsRef.current?.chime(8);
-          toast("☁️ To the Cloud Kingdom!", {
-            description: "Bounce cloud to cloud — collect all nine golden rings.",
+          toast("☁️ Cloud Climb! The clock is running.", {
+            description: "Bounce cloud to cloud, grab the golden rings, and touch the crown on top.",
           });
         }
-        const remaining = cloudKingdom.tryCollect(pp);
+        const run = cloudKingdom.tickRun(now, pp);
+        if (run) {
+          if (run.finished) {
+            const coins = 10 + run.rings * 2 + (run.rings === 9 ? 10 : 0) + (run.best ? 10 : 0);
+            vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + coins;
+            setVibeBalanceTick((n) => n + 1);
+            persistVibeBalanceRef.current?.();
+            soundsRef.current?.fanfare?.();
+            const secs = run.time.toFixed(1);
+            toast.success(`👑 Crowned in ${secs} s! +${coins} ✦`, {
+              description: `${run.rings} of 9 rings.${run.best ? " A new best on this device." : run.bestTime ? ` Your best is ${run.bestTime.toFixed(1)} s.` : ""}`,
+            });
+          } else {
+            toast(`☁️ You fell from the clouds with ${run.rings} of 9 rings.`, {
+              description: "The trampoline by the lawn sends you back up for another go.",
+            });
+          }
+        }
+        const remaining = run ? null : cloudKingdom.tryCollect(pp);
         if (remaining !== null) {
-          if (remaining === 0) {
+          if (remaining === 0 && !cloudKingdom.hudLine()) {
             vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + 30;
             setVibeBalanceTick((n) => n + 1);
             persistVibeBalanceRef.current?.();
@@ -15386,6 +15420,12 @@ export default function City() {
               )}
               {placidaUi.toast && (
                 <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-white/30 max-w-[22rem] text-center">{placidaUi.toast}</div>
+              )}
+              {placidaUi.hunt && !placidaUi.toast && (
+                <div className="glass-panel rounded-2xl px-4 py-2 text-xs text-white border border-amber-200/60 max-w-[22rem] text-center" style={{ background: "rgba(60,44,20,0.55)" }}>
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-amber-100/90">🕰️ The Missing Hands · {placidaUi.hunt.found} of {placidaUi.hunt.of}</div>
+                  <div>{placidaUi.hunt.clue}</div>
+                </div>
               )}
               {placidaUi.action && (
                 <button

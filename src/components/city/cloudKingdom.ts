@@ -29,7 +29,33 @@ export interface CloudKingdom {
    * number remaining (0 = full set — pay the bonus and respawn later).
    */
   tryCollect(p: THREE.Vector3): number | null;
+  /**
+   * Cloud Climb, the time trial: the launch pad starts a run, the rings
+   * count, and touching the crown on the top cloud stops the clock.
+   */
+  startRun(now: number): void;
+  /** Per frame while a run is on; returns the result once, when it ends. */
+  tickRun(now: number, p: THREE.Vector3): CloudRunEnd | null;
+  /** One line for the HUD while a run is on. */
+  hudLine(): string | null;
+  /** Scripts: the crown's position, and every ring's. */
+  crown: THREE.Vector3;
+  ringSpots(): THREE.Vector3[];
 }
+
+export interface CloudRunEnd {
+  finished: boolean;
+  /** Seconds from launch to crown (finished runs only). */
+  time: number;
+  rings: number;
+  /** A new best on this device. */
+  best: boolean;
+  bestTime: number | null;
+}
+
+const BEST_KEY = "city.cloudClimbBest";
+const RUN_LIMIT_S = 150;
+const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 export function buildCloudKingdom(opts: {
   cx: number;
@@ -40,12 +66,13 @@ export function buildCloudKingdom(opts: {
   const { cx, cz, baseY, boxes } = opts;
   const group = new THREE.Group();
 
-  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-  const puffMat = new THREE.MeshLambertMaterial({ color: 0xfdfdff, flatShading: true });
+  // Soft, round puffs with a faint blue underside glow, rather than faceted rocks.
+  const puffGeo = new THREE.IcosahedronGeometry(1, 3);
+  const puffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xbfd8ff, emissiveIntensity: 0.18 });
   const cloudPlatform = (x: number, y: number, z: number, size: number) => {
     const cloud = new THREE.Group();
     cloud.position.set(x, y, z);
-    for (let p = 0; p < 5; p++) {
+    for (let p = 0; p < 7; p++) {
       const lump = new THREE.Mesh(puffGeo, puffMat);
       const core = p === 0;
       const s = core ? size : size * (0.45 + Math.random() * 0.3);
@@ -88,18 +115,36 @@ export function buildCloudKingdom(opts: {
   const clouds: THREE.Group[] = [];
   for (const [dx, y, dz, s] of spiral) clouds.push(cloudPlatform(cx + dx, y, cz + dz, s));
 
-  // Crown ornament: a golden star on the top cloud.
+  // The crown on the top cloud: touch it to stop the clock.
+  const top = spiral[spiral.length - 1];
+  const crown = new THREE.Vector3(cx + top[0], top[1] + 3.4, cz + top[2]);
+  const crownGroup = new THREE.Group();
   {
-    const star = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.2),
-      new THREE.MeshStandardMaterial({
-        color: "#ffd166", emissive: "#ffb700", emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.5,
-      }),
+    const gold = new THREE.MeshStandardMaterial({
+      color: "#ffd166", emissive: "#ffb700", emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.6,
+    });
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.15, 0.9, 24, 1, true), gold);
+    band.material.side = THREE.DoubleSide;
+    crownGroup.add(band);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.9, 6), gold);
+      spike.position.set(Math.cos(a) * 1.22, 0.85, Math.sin(a) * 1.22);
+      crownGroup.add(spike);
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: k % 2 ? "#ff5d8f" : "#5dd2ff", emissive: k % 2 ? "#ff2d6f" : "#2db2ff", emissiveIntensity: 0.8 }));
+      gem.position.set(Math.cos(a) * 1.28, 1.35, Math.sin(a) * 1.28);
+      crownGroup.add(gem);
+    }
+    // A finish ring of light round the top cloud.
+    const finish = new THREE.Mesh(
+      new THREE.TorusGeometry(top[3] + 1.5, 0.12, 8, 48),
+      new THREE.MeshBasicMaterial({ color: "#fff1b0", transparent: true, opacity: 0.7 }),
     );
-    const top = spiral[spiral.length - 1];
-    star.position.set(cx + top[0], top[1] + 4.4, cz + top[2]);
-    group.add(star);
-    clouds.push(star as unknown as THREE.Group); // ride the bob animation
+    finish.rotation.x = Math.PI / 2;
+    finish.position.y = -2.6;
+    crownGroup.add(finish);
+    crownGroup.position.copy(crown);
+    group.add(crownGroup);
   }
 
   // Nine golden rings threaded through the bounce arcs.
@@ -156,7 +201,7 @@ export function buildCloudKingdom(opts: {
     ctx.textBaseline = "middle";
     ctx.font = "600 38px 'Sora', 'Segoe UI', sans-serif";
     ctx.fillStyle = "#c8ecff";
-    ctx.fillText("☁️ CLOUD KINGDOM · step on!", 360, 52);
+    ctx.fillText("☁️ CLOUD CLIMB · step on to race!", 360, 52);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -171,6 +216,22 @@ export function buildCloudKingdom(opts: {
 
   let squashUntil = 0;
 
+  // ---- Cloud Climb run state ----------------------------------------------------
+  let runT0 = 0;
+  let runRings = 0;
+  let runOn = false;
+  /** Up among the clouds at least once this run, so falling back below means you fell. */
+  let runReached = false;
+  let hud: string | null = null;
+  const readBest = (): number | null => {
+    try {
+      const v = Number(localStorage.getItem(BEST_KEY));
+      return v > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  };
+
   return {
     group,
     launchPad,
@@ -183,6 +244,7 @@ export function buildCloudKingdom(opts: {
         if (p.distanceTo(r.mesh.position) < 2.3) {
           r.taken = true;
           r.mesh.visible = false;
+          if (runOn) runRings++;
           const remaining = rings.filter((x) => !x.taken).length;
           if (remaining === 0) respawnAt = performance.now() + 90_000;
           return remaining;
@@ -190,7 +252,45 @@ export function buildCloudKingdom(opts: {
       }
       return null;
     },
+    crown,
+    ringSpots: () => rings.map((r) => r.mesh.position.clone()),
+    startRun(now) {
+      runOn = true;
+      runT0 = now;
+      runRings = 0;
+      runReached = false;
+      respawnAt = 0;
+      for (const r of rings) {
+        r.taken = false;
+        r.mesh.visible = true;
+      }
+    },
+    tickRun(now, p) {
+      if (!runOn) return null;
+      const t = (now - runT0) / 1000;
+      const best = readBest();
+      hud = `☁️ Cloud Climb ${fmt(t)} · rings ${runRings}/${rings.length}${best ? ` · best ${fmt(best)}` : ""}`;
+      const atCrown = p.distanceTo(crown) < 3.4;
+      if (p.y > K_BASE - 6) runReached = true;
+      const fell = (runReached && p.y < K_BASE - 25) || (t > 12 && !runReached);
+      if (!atCrown && !fell && t < RUN_LIMIT_S) return null;
+      runOn = false;
+      hud = null;
+      if (!atCrown) return { finished: false, time: t, rings: runRings, best: false, bestTime: best };
+      const isBest = best === null || t < best;
+      if (isBest) {
+        try {
+          localStorage.setItem(BEST_KEY, t.toFixed(2));
+        } catch {
+          /* nothing to keep it in */
+        }
+      }
+      return { finished: true, time: t, rings: runRings, best: isBest, bestTime: isBest ? t : best };
+    },
+    hudLine: () => hud,
     update(dt, now) {
+      crownGroup.rotation.y = now * 0.0008;
+      crownGroup.position.y = crown.y + Math.sin(now * 0.002) * 0.2;
       // Clouds breathe; rings spin.
       clouds.forEach((c, i) => {
         c.position.y += Math.sin(now * 0.0009 + i * 1.3) * 0.004;

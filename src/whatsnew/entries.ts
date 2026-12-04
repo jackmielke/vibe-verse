@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-missing-hands-cloud-climb",
+    date: "2026-12-04",
+    emoji: "🕰️",
+    title: "The Missing Hands, Cloud Climb, and greener sky islands",
+    body: "Placida's tower clock has lost its hands: follow five clues round the village, then take the pieces to the hidden workshop to set it ticking again. The Cloud Kingdom trampoline on Vibe Island now starts a timed Cloud Climb to a golden crown, with your best time saved. The four sky islands have swaying grass, waterfalls and glowing rings that mark where their mini games start.",
+    tag: "new",
+    route: "/city?spawn=placida",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-character-unlocks",
     date: "2026-12-04",
     emoji: "🔓",

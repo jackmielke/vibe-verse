@@ -30,6 +30,7 @@ import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/pr
 import { buildDock, buildIslet } from "../bay/islet";
 import { buildFerry, type Ferry, type FerryInfo } from "../bay/ferry";
 import { canvas, merge, rng, signTexture, tex } from "../landmarks/common";
+import { canPickUp, HUNT_DONE, HUNT_INTRO, HUNT_MENDED, HUNT_PIECES, HUNT_REWARD, huntClue } from "./hunt";
 import { ANNOUNCE_EVERY, announcementAt, DOODLES, noticeFor, PLACIDA_MOTTO, SCRAWL, SIGNPOST } from "./placida";
 
 export { ANNOUNCEMENTS, announcementAt, noticeFor, SCRAWL } from "./placida";
@@ -64,6 +65,8 @@ export interface PlacidaUi {
   toast: string;
   /** The boat, when you are at either dock or aboard. */
   boat: FerryInfo | null;
+  /** The Missing Hands scavenger hunt, while you are on the island and it is not finished. */
+  hunt: { found: number; of: number; clue: string } | null;
 }
 
 export interface Placida {
@@ -84,6 +87,12 @@ export interface Placida {
   ui(): PlacidaUi;
   update(dt: number, player: THREE.Vector3, o: { muted: boolean; night: boolean }): void;
   setMuted(m: boolean): void;
+  /** Paid once, when the clock is mended (City adds the coins). */
+  onReward: ((coins: number) => void) | null;
+  /** Scripts: read or set the hunt's step (0..5 pieces held, 6 mended). */
+  huntStep(set?: number): number;
+  /** Scripts: the current piece's world position, or null. */
+  huntPiece(): [number, number, number] | null;
   dispose(): void;
 }
 
@@ -388,6 +397,8 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
 
   // ---- The bell tower and its podium (the hidden room is inside) -------------------
   const bell = new THREE.Group();
+  const handMat = std(0x2b2f36, { roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide });
+  const clockHands: Array<{ pivot: THREE.Group; which: "h" | "m" }> = [];
   {
     const { x, z, half, h } = POD;
     // Podium walls: thick, with a door on the north side only.
@@ -479,6 +490,16 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
       face.position.set(VX + x + fx * (TOWER_HALF + 0.03), TOP + 15.5, VZ + z + fz * (TOWER_HALF + 0.03));
       face.rotation.y = Math.atan2(fx, fz);
       group.add(face);
+      // Hands, hidden until the Missing Hands hunt puts them back.
+      for (const [len, wid, which] of [[1.05, 0.12, "h"], [1.5, 0.08, "m"]] as const) {
+        const pivot = new THREE.Group();
+        pivot.position.z = 0.02 + (which === "m" ? 0.01 : 0);
+        const hand = new THREE.Mesh(keep(new THREE.PlaneGeometry(wid, len).translate(0, len / 2 - 0.1, 0)), handMat);
+        pivot.add(hand);
+        pivot.visible = false;
+        face.add(pivot);
+        clockHands.push({ pivot, which });
+      }
     }
   }
 
@@ -849,6 +870,14 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
     // Four notes up, the way a station says "attention please".
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, f, t + i * 0.32, 1.4, 0.16 * level));
   };
+  /** A little rising arpeggio per piece found, one note higher each time. */
+  const tone2 = (n: number) => {
+    const ctx = audio();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.02;
+    const base = 440 * Math.pow(2, (n * 2) / 12);
+    [1, 1.25, 1.5].forEach((m, i) => tone(ctx, base * m, t + i * 0.09, 0.6, 0.12));
+  };
   const toll = (level: number) => {
     const ctx = audio();
     if (!ctx || level <= 0.01) return;
@@ -866,6 +895,69 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
   let watchT = 0;
   let doodles = 0;
   let found = false;
+  // The Missing Hands: one number, kept on this device.
+  const HUNT_KEY = "placida.hunt";
+  let hunt = 0;
+  try {
+    hunt = Math.max(0, Math.min(HUNT_MENDED, Number(localStorage.getItem(HUNT_KEY)) || 0));
+  } catch {
+    /* private mode: start fresh each visit */
+  }
+  let huntIntroduced = hunt > 0;
+  const saveHunt = () => {
+    try {
+      localStorage.setItem(HUNT_KEY, String(hunt));
+    } catch {
+      /* nothing to do */
+    }
+  };
+  // The piece you are looking for: a spinning brass cog, a halo and a faint beam
+  // so it can be spotted from the piazza once you know roughly where.
+  const piece = new THREE.Group();
+  {
+    const brass = std(0xd9a93a, { roughness: 0.3, metalness: 0.8, emissive: 0x7a5410, emissiveIntensity: 0.6 });
+    const cog = new THREE.Group();
+    const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(0.28, 0.08, 8, 20)), brass);
+    cog.add(ring);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const tooth = new THREE.Mesh(keep(new THREE.BoxGeometry(0.12, 0.12, 0.1)), brass);
+      tooth.position.set(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0);
+      tooth.rotation.z = a;
+      cog.add(tooth);
+    }
+    cog.name = "cog";
+    piece.add(cog);
+    const { c: hc, x: hx } = canvas(128, 128);
+    const grad = hx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(255,226,140,0.95)");
+    grad.addColorStop(0.35, "rgba(255,196,80,0.45)");
+    grad.addColorStop(1, "rgba(255,180,60,0)");
+    hx.fillStyle = grad;
+    hx.fillRect(0, 0, 128, 128);
+    const halo = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: keep(tex(hc, false)), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+    halo.scale.set(1.8, 1.8, 1);
+    piece.add(halo);
+    const beam = new THREE.Mesh(
+      keep(new THREE.CylinderGeometry(0.12, 0.35, 9, 10, 1, true).translate(0, 4.5, 0)),
+      keep(new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })),
+    );
+    beam.position.y = -0.6;
+    piece.add(beam);
+  }
+  piece.visible = false;
+  group.add(piece);
+  const placePiece = () => {
+    const p = HUNT_PIECES[hunt];
+    piece.visible = !!p;
+    if (p) piece.position.set(VX + p.x, TOP + p.y, VZ + p.z);
+  };
+  const showHands = () => {
+    for (const h of clockHands) h.pivot.visible = hunt >= HUNT_MENDED;
+  };
+  placePiece();
+  showHands();
+  let onReward: ((coins: number) => void) | null = null;
   let night = 0;
   let nightTarget = 0;
   let clock = 0;
@@ -937,6 +1029,7 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
         announcement: ann ? ann.text : null,
         toast: toastT > 0 ? toast : "",
         boat: boatInfo.at || boatInfo.aboard ? boatInfo : null,
+        hunt: onIsland(player) && huntIntroduced && hunt < HUNT_MENDED ? { found: Math.min(hunt, HUNT_PIECES.length), of: HUNT_PIECES.length, clue: huntClue(hunt) ?? "" } : null,
       };
     },
     update(dt, p, o) {
@@ -959,6 +1052,45 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
         chime(THREE.MathUtils.clamp(1 - (d - R) / 60, 0.15, 1));
       }
       lastSlot = ann ? slot : lastSlot;
+      // The Missing Hands.
+      if (hunt < HUNT_MENDED && onIsland(p)) {
+        if (!huntIntroduced) {
+          huntIntroduced = true;
+          say(`${HUNT_INTRO} ${huntClue(hunt)}`, 10);
+        }
+        const l = local(p);
+        if (hunt < HUNT_PIECES.length && canPickUp(hunt, l.x, p.y - TOP, l.z)) {
+          const got = HUNT_PIECES[hunt];
+          hunt++;
+          saveHunt();
+          placePiece();
+          tone2(hunt);
+          say(`${got.found} ${huntClue(hunt) ?? ""}`, 9);
+        } else if (hunt === HUNT_PIECES.length && inWorkshop(p)) {
+          hunt = HUNT_MENDED;
+          found = true;
+          saveHunt();
+          placePiece();
+          showHands();
+          bellSwing = 1;
+          watchT = 7;
+          toll(1);
+          say(`${HUNT_DONE} Down in the corner of the wall, in chalk: "${SCRAWL}" +${HUNT_REWARD} ✦`, 11);
+          onReward?.(HUNT_REWARD);
+        }
+      }
+      if (piece.visible) {
+        const cog = piece.getObjectByName("cog");
+        if (cog) cog.rotation.y += dt * 1.6;
+        piece.position.y = TOP + (HUNT_PIECES[hunt]?.y ?? 1) + Math.sin(clock * 2.2) * 0.12;
+      }
+      // The mended clock tells the real time.
+      if (hunt >= HUNT_MENDED) {
+        const d = new Date();
+        const mins = d.getMinutes() + d.getSeconds() / 60;
+        const hrs = (d.getHours() % 12) + mins / 60;
+        for (const h of clockHands) h.pivot.rotation.z = -((h.which === "h" ? hrs / 12 : mins / 60) * Math.PI * 2);
+      }
       // Discovering the workshop.
       if (!found && inWorkshop(p)) {
         found = true;
@@ -1018,6 +1150,25 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
     },
     setMuted(m) {
       muted = m;
+    },
+    get onReward() {
+      return onReward;
+    },
+    set onReward(f) {
+      onReward = f;
+    },
+    huntStep(set) {
+      if (typeof set === "number") {
+        hunt = Math.max(0, Math.min(HUNT_MENDED, Math.round(set)));
+        huntIntroduced = true;
+        saveHunt();
+        placePiece();
+        showHands();
+      }
+      return hunt;
+    },
+    huntPiece() {
+      return piece.visible ? (piece.position.toArray() as [number, number, number]) : null;
     },
     dispose() {
       group.removeFromParent();

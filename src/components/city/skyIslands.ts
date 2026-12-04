@@ -242,6 +242,164 @@ function makeIslandBase(
   return g;
 }
 
+// ---------------------------------------------------------------------------
+// Living grass and a waterfall: the dressing that makes an island read as a
+// place rather than a green disc. One instanced draw per island for the grass
+// and one plane per waterfall, so the frame budget barely notices.
+// ---------------------------------------------------------------------------
+
+/** Shared clock for every sky island's grass sway and water scroll. */
+const skyTime = { value: 0 };
+
+let bladeGeo: THREE.BufferGeometry | null = null;
+let grassMat: THREE.MeshStandardMaterial | null = null;
+function grassParts() {
+  if (!bladeGeo) {
+    // Two crossed triangles, a darker root and a sunlit tip; normals point up
+    // so a blade shades like the lawn it grows from instead of flickering.
+    const g = new THREE.BufferGeometry();
+    const w = 0.09;
+    g.setAttribute("position", new THREE.Float32BufferAttribute([
+      -w, 0, 0, w, 0, 0, 0, 1, 0,
+      0, 0, -w, 0, 0, w, 0, 1, 0,
+    ], 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    const root = [0.55, 0.62, 0.5];
+    const tip = [1.15, 1.12, 0.9];
+    g.setAttribute("color", new THREE.Float32BufferAttribute([...root, ...root, ...tip, ...root, ...root, ...tip], 3));
+    bladeGeo = g;
+  }
+  if (!grassMat) {
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uSkyTime = skyTime;
+      sh.vertexShader = "uniform float uSkyTime;\n" + sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        [
+          "#include <begin_vertex>",
+          "#ifdef USE_INSTANCING",
+          "  vec3 sky_root = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);",
+          "#else",
+          "  vec3 sky_root = vec3(0.0);",
+          "#endif",
+          "  float sky_ph = uSkyTime * 1.7 + sky_root.x * 0.35 + sky_root.z * 0.27;",
+          "  float sky_h = max(position.y, 0.0);",
+          "  transformed.x += sin(sky_ph) * 0.14 * sky_h;",
+          "  transformed.z += cos(sky_ph * 0.8) * 0.09 * sky_h;",
+        ].join("\n"),
+      );
+    };
+    m.customProgramCacheKey = () => "sky-grass-v1";
+    grassMat = m;
+  }
+  return { geo: bladeGeo, mat: grassMat };
+}
+
+/** A lawn of swaying blades over the cap, skipping wherever `avoid` says. */
+function growGrass(island: THREE.Group, radius: number, rand: () => number, avoid: (x: number, z: number) => boolean) {
+  const { geo, mat } = grassParts();
+  const want = Math.round(Math.PI * radius * radius * 2.2);
+  const mesh = new THREE.InstancedMesh(geo, mat, want);
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const pos = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const col = new THREE.Color();
+  const greens = [0x6cc24a, 0x7fd65a, 0x5bb03e, 0x93df6b];
+  let n = 0;
+  for (let i = 0; i < want * 2 && n < want; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand()) * radius * 0.9;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (avoid(x, z)) continue;
+    const h = 0.28 + rand() * 0.42;
+    pos.set(x, 0, z);
+    e.set((rand() - 0.5) * 0.3, rand() * Math.PI, (rand() - 0.5) * 0.3);
+    q.setFromEuler(e);
+    sc.set(1 + rand() * 0.6, h, 1);
+    m.compose(pos, q, sc);
+    mesh.setMatrixAt(n, m);
+    col.setHex(greens[Math.floor(rand() * greens.length)]);
+    mesh.setColorAt(n, col);
+    n++;
+  }
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  island.add(mesh);
+}
+
+const flows: THREE.Texture[] = [];
+let flowTex: THREE.CanvasTexture | null = null;
+function waterTexture(): THREE.CanvasTexture {
+  if (flowTex) return flowTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "rgba(170,225,255,0.55)";
+  x.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 70; i++) {
+    const px = Math.random() * 64;
+    const len = 20 + Math.random() * 70;
+    const py = Math.random() * 256;
+    x.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.5})`;
+    x.fillRect(px, py, 1.5 + Math.random() * 2.5, len);
+    x.fillRect(px, py - 256, 1.5, len);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 4);
+  flowTex = t;
+  flows.push(t);
+  return t;
+}
+
+/** A ribbon of falling water off the rim at angle `a`, with mist where it leaves. */
+function addWaterfall(island: THREE.Group, radius: number, a: number) {
+  const tex = waterTexture();
+  const width = 2.6;
+  const drop = radius * 2.4;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.85 });
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(width, drop, 1, 1), mat);
+  const r = radius * 0.985;
+  fall.position.set(Math.cos(a) * r, -drop / 2 + 0.05, Math.sin(a) * r);
+  fall.rotation.y = -a + Math.PI / 2;
+  island.add(fall);
+  // The stream across the lawn that feeds it.
+  const stream = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 0.8, radius * 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x7cc9ec, emissive: 0x2b7fa8, emissiveIntensity: 0.25, roughness: 0.1 }),
+  );
+  stream.rotation.x = -Math.PI / 2;
+  stream.rotation.z = -a + Math.PI / 2;
+  const sr = radius * 0.77;
+  stream.position.set(Math.cos(a) * sr, 0.05, Math.sin(a) * sr);
+  island.add(stream);
+  // Mist puffs where the water leaves the rim and far below.
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const x = c.getContext("2d")!;
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, "rgba(255,255,255,0.8)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  const mt = new THREE.CanvasTexture(c);
+  for (const [y, s] of [[-0.4, 3.4], [-drop + 2, 7]] as const) {
+    const mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, transparent: true, depthWrite: false, opacity: 0.7 }));
+    mist.position.set(Math.cos(a) * (r + 0.6), y, Math.sin(a) * (r + 0.6));
+    mist.scale.set(s, s * 0.7, 1);
+    island.add(mist);
+  }
+}
+
 /** Scatter little stem-and-bloom flowers on the meadow. */
 function scatterFlowers(g: THREE.Group, radius: number, count: number, rand: () => number) {
   const palette = [0xffd166, 0xff6b9d, 0xf4f1ea, 0xb388ff];
@@ -792,16 +950,31 @@ interface Spec {
   radius: number;
   seed: number;
   theme: (ctx: ThemeCtx) => void;
+  /** Island-local spots the grass must leave bare (paving, ponds, holes). */
+  avoid?: (x: number, z: number) => boolean;
+  /** Angle of a waterfall off the rim, if the island has one. */
+  fall?: number;
 }
+
+/** Mole Meadow's holes (skyGames.ts places them the same way). */
+const moleHoles = Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2 + 0.35;
+  const r = 8.5 + (i % 3);
+  return [Math.cos(a) * r, Math.sin(a) * r] as const;
+});
 
 // A rising bounce arc through the western sky: plaza → tree → crystal
 // city → shrine → grove → onward to the moons. All outside or above the
 // city grid (±180m, towers max ~88m).
 const SPECS: Spec[] = [
-  { key: "sky-lone-tree", name: "Lone Tree Island", x: -140, y: 55, z: 130, radius: 20, seed: 101, theme: themeLoneTree },
-  { key: "sky-crystal", name: "Crystal Isle", x: -240, y: 85, z: -20, radius: 26, seed: 202, theme: themeCrystalCity },
-  { key: "sky-shrine", name: "Sky Shrine", x: -140, y: 115, z: -180, radius: 18, seed: 303, theme: themeSkyShrine },
-  { key: "sky-grove", name: "Lantern Grove", x: 40, y: 80, z: -230, radius: 16, seed: 404, theme: themeLanternGrove },
+  { key: "sky-lone-tree", name: "Lone Tree Island", x: -140, y: 55, z: 130, radius: 20, seed: 101, theme: themeLoneTree, fall: 2.3,
+    avoid: (x, z) => moleHoles.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 1.45) },
+  { key: "sky-crystal", name: "Crystal Isle", x: -240, y: 85, z: -20, radius: 26, seed: 202, theme: themeCrystalCity,
+    avoid: (x, z) => Math.hypot(x, z) < 26 * 0.81 },
+  { key: "sky-shrine", name: "Sky Shrine", x: -140, y: 115, z: -180, radius: 18, seed: 303, theme: themeSkyShrine,
+    avoid: (x, z) => Math.hypot(x, z) < 7 },
+  { key: "sky-grove", name: "Lantern Grove", x: 40, y: 80, z: -230, radius: 16, seed: 404, theme: themeLanternGrove, fall: 1.03,
+    avoid: (x, z) => Math.hypot(x, z) < 16 * 0.34 },
 ];
 
 export function buildSkyIslands({ boxes }: { boxes: WorldBox[] }): SkyIslandsWorld {
@@ -819,6 +992,18 @@ export function buildSkyIslands({ boxes }: { boxes: WorldBox[] }): SkyIslandsWor
 
     island.add(makeIslandBase(s.radius, rand, bobbers));
     s.theme({ island, radius: s.radius, x: s.x, y: s.y, z: s.z, rand, boxes, pulsers, bobbers });
+    {
+      const avoid = s.avoid ?? (() => false);
+      const fa = s.fall;
+      const inStream = (x: number, z: number) => {
+        if (fa === undefined) return false;
+        const along = x * Math.cos(fa) + z * Math.sin(fa);
+        const across = -x * Math.sin(fa) + z * Math.cos(fa);
+        return along > s.radius * 0.5 && Math.abs(across) < 1.4;
+      };
+      growGrass(island, s.radius, rand, (x, z) => avoid(x, z) || inStream(x, z));
+    }
+    if (s.fall !== undefined) addWaterfall(island, s.radius, s.fall);
 
     // Ground collider. height is the ABSOLUTE top Y (see header comment).
     // The island itself never moves — a solid floor beats a bobbing one.
@@ -844,6 +1029,8 @@ export function buildSkyIslands({ boxes }: { boxes: WorldBox[] }): SkyIslandsWor
     zeppelin: zeppelin.ride,
     update(_dt, now) {
       const t = now * 0.001;
+      skyTime.value = t;
+      for (const f of flows) f.offset.y = (t * 0.9) % 1;
       for (const b of bobbers) {
         b.obj.position.y = b.baseY + Math.sin(t * 0.6 + b.phase) * b.amp;
         if (b.spin !== 0) b.obj.rotation.y += b.spin * 0.016;
