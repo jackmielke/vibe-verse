@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T02:57:03.280Z",
+ "generated": "2026-12-04T03:10:24.408Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -151,6 +151,24 @@
    "status": "Playable on phone (two players at once, multitouch) and desktop, vs computer",
    "source": "src/volley",
    "url": "https://myvibeverse.com/volt-volley"
+  },
+  {
+   "key": "apartment",
+   "route": "/apartment",
+   "aliases": [
+    "/apartments",
+    "/loft",
+    "/lofts",
+    "/my-place",
+    "/apt"
+   ],
+   "name": "Vibe Lofts",
+   "emoji": "🏠",
+   "kind": "hangout",
+   "blurb": "Your own loft on the 30th floor, with a wall of glass over Vibe City. Drag in sofas, lamps, plants, a fish tank, an arcade machine and a sleepy cat, paint the walls, pick the floor and choose day, sunset, night or snow outside. Then send a link: friends walk in through your front door, ring the bell, and hang out with you live. Flip on the record player or the disco ball and everybody hears it.",
+   "status": "Playable on phone and desktop; visits by link work live, saving follows you once cloud saves are switched on",
+   "source": "src/apartment",
+   "url": "https://myvibeverse.com/apartment"
   },
   {
    "key": "pool",
@@ -4352,6 +4370,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🏠",
+   "title": "Your own apartment in Vibe Lofts",
+   "body": "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
+   "route": "/apartment",
+   "world": "Vibe Lofts"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🏗️",
    "title": "Ask Vibey: make a thing, see it, place it yourself",
    "body": "Builders can open Ask Vibey and pick Make a thing. Describe a lighthouse, a treehouse or a dragon statue and Vibey draws it in seconds on a turntable you can spin. Ask for changes until it is right, then walk onto Vibe Island, aim, turn and size it, and press Place it. Everybody on the island sees it.",
@@ -4821,14 +4847,6 @@
    "body": "Builders can now open Vibey chats to see every request as a conversation, each with where it happened and how it is going. Reply inside a chat and Vibey reads everything said so far, so it builds on what it already did. Start a new chat any time, search old ones, and ship, stop, undo or retry right from the thread.",
    "route": "/chats",
    "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎞️",
-   "title": "Pick your own film at the Vibe Cinema",
-   "body": "Press Pick a film in the lobby, or Films from your seat, and browse the whole library: the flag wars, the Cannon Chase short film and trailers, the Vibe Verse trailer, the reels, and a short for every world. Your pick plays from the start on your screen, then the regular programme picks back up.",
-   "route": "/city?spawn=cinema",
-   "world": "Vibe City"
   }
  ]
 }

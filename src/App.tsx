@@ -141,6 +141,7 @@ const Twenty48 = lazy(() => import("./pages/Twenty48.tsx"));
 const FlagWar = lazy(() => import("./pages/FlagWar.tsx"));
 const Solitaire = lazy(() => import("./pages/Solitaire.tsx"));
 const Pool = lazy(() => import("./pages/Pool.tsx"));
+const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
@@ -605,6 +606,10 @@ const App = () => (
           {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
           {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
             <Route key={path} path={path} element={<VoltVolley />} />
+          ))}
+          {/* VIBE LOFTS: your own apartment over Vibe City. Decorate it, invite friends by link. */}
+          {["/apartment", "/apartments", "/loft", "/lofts", "/my-place", "/apt"].map((path) => (
+            <Route key={path} path={path} element={<Apartment />} />
           ))}
           {/* 8-BALL CLUB: pool with real spin. The computer, pass and play, or a friend by link. */}
           {["/pool", "/8-ball", "/8ball", "/eight-ball", "/billiards"].map((path) => (

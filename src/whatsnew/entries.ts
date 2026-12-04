@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "vibe-lofts",
+    date: "2026-12-04",
+    emoji: "🏠",
+    title: "Your own apartment in Vibe Lofts",
+    body: "Everybody now has a loft on the 30th floor with a wall of glass over Vibe City. Decorate it with over forty pieces, from a fish tank to a sleepy cat, pick your paint, floor and view, then send a link so friends can ring the bell and hang out with you live.",
+    tag: "new",
+    route: "/apartment",
+    world: "Vibe Lofts",
+  },
+  {
     id: "2026-12-04-make-a-thing",
     date: "2026-12-04",
     emoji: "🏗️",
