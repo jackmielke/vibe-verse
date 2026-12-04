@@ -21,7 +21,8 @@ import { generateCharacterName } from "@/lib/character-naming";
 import { characterArt } from "@/lib/characterArt";
 import { FEATURED_CHARACTER_IDS, toOption, type CityChar } from "@/components/city/CityEntryScreen";
 import { flyoverShot, type FlyoverId } from "@/city/flyover";
-import loginBg from "@/assets/island-explorer/new-login-bg.jpg";
+// The Vibe Verse cover art, robot and dog, without its wordmark (Jack, Dec 4 2026).
+import loginBg from "@/assets/redesign/cover-clean.webp";
 
 // Only fetched when somebody presses Sign in, so the picker opens as fast as before.
 const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
@@ -306,7 +307,7 @@ export default function CityFlyoverEntry({ look, ready, characters, initialChara
   const backdrop = (
     <div
       className="pointer-events-none absolute inset-0 bg-cover bg-center transition-opacity duration-[1600ms]"
-      style={{ backgroundImage: `url(${loginBg})`, backgroundColor: "#b7dceb", opacity: ready ? 0 : 1 }}
+      style={{ backgroundImage: `url(${loginBg})`, backgroundColor: "#3d8fe0", backgroundPosition: "43% center", opacity: ready ? 0 : 1 }}
     />
   );
 

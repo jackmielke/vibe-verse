@@ -231,6 +231,7 @@ import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticke
 import { applyStickers } from "@/components/city/stickerMesh";
 import CityEntryScreen, { generateFunName } from "@/components/city/CityEntryScreen";
 import CityFlyoverEntry, { EntryLookSwitcher } from "@/components/city/CityFlyoverEntry";
+import BigWorldLoading from "@/components/city/BigWorldLoading";
 import CityLoader, { carouselActive, carouselPickSoFar, endCityVisit } from "@/components/city/CityLoader";
 import { carouselRequested, loaderCast, loaderRequested } from "@/city/loader/cast";
 import { saveLastFrame } from "@/city/loader/mood";
@@ -13005,6 +13006,9 @@ export default function City() {
   return (
     <div className="relative w-full h-[100dvh] bg-black overflow-hidden text-foreground">
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
+      {/* Until the city has drawn a frame: the cover art, a bar and some
+          lines, instead of a black screen (Jack, Dec 4 2026). */}
+      {!showLoader && <BigWorldLoading done={loadFrames > 0} />}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
@@ -16441,7 +16445,10 @@ export default function City() {
         {!entered && !carouselShown && (
           <motion.div
             className="absolute inset-0 z-20"
-            initial={{ opacity: 0 }}
+            // No fade in: the city build holds the main thread for many
+            // seconds on a phone, and a fade driven from JavaScript sat at
+            // opacity 0 (a black screen) the whole time.
+            initial={false}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.5 } }}
           >
