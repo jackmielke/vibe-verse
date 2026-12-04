@@ -7333,6 +7333,14 @@ export default function City() {
     let swimming = false;
     let swimWeight = 0;
     let swimProne = 0;
+    /* Up on the jetpack since you last stood on something. Tapping Space to
+       hover used to swap the body between idle (thrusting) and the Jump clip
+       (not thrusting) on every tap, and the Jump clip lifts the whole body
+       about a metre off its own jetpack, so the witch popped up and down out
+       of her pack several times a second (Jack's recording, Dec 4 2026). Once
+       you have used the jetpack you just hang in the air, standing tall,
+       until you land. */
+    let jetAloft = false;
     /** DEV-only synthetic forward input; see `__citySwim`. */
     let devForward = 0;
     /** DEV-only frozen stroke phase; see `__citySwimPose`. */
@@ -10057,6 +10065,8 @@ export default function City() {
         modelHolder.rotation.z += (0 - modelHolder.rotation.z) * Math.min(1, dt * 8);
       }
 
+      if (thrusting) jetAloft = true;
+      else if (onGround || swimming || activeMountRef.current) jetAloft = false;
       // Animation state machine. Jetpack thrust deliberately skips the
       // jump tuck — you just rise, standing tall.
       if (actions.size) {
@@ -10065,7 +10075,7 @@ export default function City() {
         // bones is a mess no blend weight rescues.
         const loco = locoPicker.step({
           calm: calmMotion.calm,
-          holdIdle: !!activeMountRef.current || swimming || thrusting || snowWar.riding(),
+          holdIdle: !!activeMountRef.current || swimming || thrusting || jetAloft || snowWar.riding(),
           onGround,
           vy: vel.y,
           hSpeed,

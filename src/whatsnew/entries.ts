@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-city-jetpack-steady",
+    date: "2026-12-04",
+    emoji: "🚀",
+    title: "Steady jetpack flying",
+    body:
+      "Tapping the jetpack to hover in Vibe City used to make your character pop up and down out of the pack on every tap. Now you hang in the air standing tall until you land.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-profile-menu",
     date: "2026-12-04",
     emoji: "🙂",
