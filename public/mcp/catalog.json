@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T03:31:29.749Z",
+ "generated": "2026-12-04T03:35:36.771Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4370,6 +4370,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "✈️",
+   "title": "Vibe Airport is open",
+   "body": "Walk the causeway off Vibe City's north-west shore to a real airport with a runway, a control tower and Vibe Air. Buy a seat to Mars, the Moon, Atlantis, Powder Peak and more (or ride free in the cargo hold), get through a security line that always finds something funny, grab a giant chocolate bar at duty free, and watch your plane push back, taxi and take off.",
+   "route": "/city?spawn=airport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🦒",
    "title": "The Vibe Safari is open",
    "body": "Walk the boardwalk off Vibe City's north-east shore to a savanna island full of giraffes, elephants, lions, zebras, rhinos, hippos, flamingos and ostriches. Hop in the jeep for Ranger Kiki's tour, snap every species for your Safari Log, feed the giraffes from the tower, and hunt for the rare Golden Giraffe, who turns up about every half hour and pays 100 vibes for a photo.",
@@ -4839,14 +4847,6 @@
    "body": "The two armies from Kai Mielke's Penguin Legion paintings in the Vibe Gallery are now spawn eggs at the Penguin Shop by Vibe Cinema. Red Legion penguins chop with swords behind tall red shields, Brown Militia penguins jab with long spears, and they fight hand to hand anywhere in the city. Grab the Legion vs Militia pack to watch three of each go at it.",
    "route": "/city?spawn=cinema",
    "world": null
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "✈️",
-   "title": "The Vibe Angels are flying over Vibe City",
-   "body": "Four blue and gold stunt jets now fly a show over the city, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
