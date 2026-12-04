@@ -509,9 +509,23 @@ export const FILMS: Film[] = [
     shelf: "feature",
     title: "Vibe Life: Season One, the movie",
     blurb: "All seven episodes in one sitting, about nineteen minutes, with the new voice cast and Vibey's British robot voice.",
-    src: "/films/vibe-life-season-one-movie.mp4",
+    // Three files played back to back: one 66 MB file stopped every publish
+    // of the site from going out (Dec 4 2026), so keep each file under ~25 MB.
+    src: "/films/vibe-life-season-one-movie-1.mp4",
     poster: "/films/vibe-life-season-one-movie.jpg",
     runtime: 1140.5,
+    playlist: [
+      { n: 1, runtime: 385.77 },
+      { n: 2, runtime: 380.71 },
+      { n: 3, runtime: 374.0 },
+    ].map(({ n, runtime }) => ({
+      key: `vibe-life-season-one-movie-${n}`,
+      title: `Vibe Life: Season One, the movie (part ${n} of 3)`,
+      blurb: "All seven episodes in one sitting.",
+      src: `/films/vibe-life-season-one-movie-${n}.mp4`,
+      poster: "/films/vibe-life-season-one-movie.jpg",
+      runtime,
+    })),
   },
   {
     key: "vibeverse-never-finished",
