@@ -6,8 +6,9 @@
 // nothing else has to.
 //
 // Who may call it: an admin (their Supabase session, checked with has_role),
-// or a caller holding VIBEY_X_GATE (a random value only the Claude threads that
-// run the daily post know). Everybody else gets 401.
+// or a caller holding the gate key (192 random bits in vault as `vibey_x_gate`,
+// checked by public.vibey_x_gate_ok). A pg_net call reads it straight out of
+// vault, so it never has to be written down anywhere. Everybody else gets 401.
 //
 // Actions (POST JSON):
 //   status {}                                -> which keys are set (no X call)
@@ -20,8 +21,8 @@
 // the app set to Read and write. OAuth 1.0a tokens do not expire, so there is
 // no refresh dance and nothing to store between runs.
 //
-// Secrets: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET,
-// VIBEY_X_GATE. Never in the bundle, never in the repo.
+// Secrets: X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET.
+// Never in the bundle, never in the repo.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
 
 const cors = {
@@ -160,17 +161,19 @@ async function upload(mediaUrl: string, alt?: string) {
 
 // ---------- who ----------
 
+let lastWhy = "";
 async function allowed(req: Request) {
-  const gate = env("VIBEY_X_GATE");
+  lastWhy = "no key";
+  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
   const given = req.headers.get("x-vibey-key") ?? "";
-  if (gate.length >= 24 && given.length === gate.length) {
-    let diff = 0;
-    for (let i = 0; i < gate.length; i++) diff |= gate.charCodeAt(i) ^ given.charCodeAt(i);
-    if (diff === 0) return true;
+  if (given.length >= 24) {
+    const { data: ok, error } = await db.rpc("vibey_x_gate_ok", { k: given });
+    if (ok === true) return true;
+    if (error) { console.error("vibey_x_gate_ok failed", error.message); lastWhy = "gate check failed: " + error.message; }
+    else lastWhy = `gate key not recognised (${given.length} chars)`;
   }
   const auth = req.headers.get("authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return false;
-  const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
   const { data: { user } } = await db.auth.getUser(auth.slice(7));
   if (!user) return false;
   const { data: admin } = await db.rpc("has_role", { _user_id: user.id, _role: "admin" });
@@ -181,7 +184,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
   try {
-    if (!(await allowed(req))) return json({ ok: false, error: "not allowed" }, 401);
+    if (!(await allowed(req))) return json({ ok: false, error: "not allowed", why: lastWhy }, 401);
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "status");
     const k = keys();
