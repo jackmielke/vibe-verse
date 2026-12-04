@@ -89,6 +89,8 @@ const CLUMPS_PER_M2 = 1.25;
 const CELL_CAP = 110;
 /** Time budget for making cells, per frame. */
 const BUILD_MS = 2.5;
+/** A newly built cell fills in over this long. */
+const GROW_MS = 700;
 /**
  * How far above the grass a surface counts as lying on it: paths, pads,
  * floors, a pitch. Higher things (a bench seat, a car, an animal that happened
@@ -175,6 +177,8 @@ interface Cell {
   /** Instances at full density; `mesh.count` is a prefix of these. */
   full: number;
   lastSeen: number;
+  /** When it was built (ms), for the grow-in. */
+  born: number;
   sources: Set<THREE.Mesh>;
 }
 
@@ -238,7 +242,8 @@ export function createLawns(opts: {
          uniform float uTime;
          uniform float uWind;
          uniform float uFar;
-         uniform float uSnow;`,
+         uniform float uSnow;
+         varying float vLawnH;`,
       )
       .replace(
         "#include <project_vertex>",
@@ -246,10 +251,11 @@ export function createLawns(opts: {
          #ifdef USE_INSTANCING
            // Root of this blade in world space (the group has no transform).
            vec3 root = ( instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
-           // Shrink with distance so the edge of the radius is never a line,
-           // and under a deep snow so a blizzard buries the lawn.
-           float far = 1.0 - smoothstep( uFar * 0.62, uFar, distance( root, cameraPosition ) );
-           float keep = far * ( 1.0 - 0.92 * smoothstep( 0.45, 0.95, uSnow ) );
+           // Shrink with distance so the edge of the radius is never a line
+           // (a wide band, so walking toward a lawn grows it rather than
+           // pops it), and a little under snow, never all the way.
+           float far = 1.0 - smoothstep( uFar * 0.45, uFar, distance( root, cameraPosition ) );
+           float keep = far * ( 1.0 - 0.3 * smoothstep( 0.3, 1.0, uSnow ) );
            mvPosition.xyz *= vec3( 1.0, keep, 1.0 );
            mvPosition = instanceMatrix * mvPosition;
            float h = clamp( position.y, 0.0, 1.0 );
@@ -258,11 +264,30 @@ export function createLawns(opts: {
            float s = sin( uTime * 1.7 + phase ) + 0.4 * sin( uTime * 4.1 + phase * 2.3 );
            mvPosition.xz += vec2( 0.86, 0.51 ) * ( s * gust * h * h * 0.1 * uWind * keep );
          #endif
+         vLawnH = 0.0;
+         #ifdef USE_INSTANCING
+           vLawnH = clamp( position.y, 0.0, 1.0 );
+         #endif
          mvPosition = modelViewMatrix * mvPosition;
          gl_Position = projectionMatrix * mvPosition;`,
       );
+    // Snow frosts the blades from the tips down instead of burying them, so a
+    // snowy lawn still reads as a lawn (it used to vanish in a deep fall and
+    // show in a light one, which looked like grass popping at random).
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform float uSnow;
+         varying float vLawnH;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.9, 0.94, 0.98 ), uSnow * 0.6 * smoothstep( 0.25, 1.0, vLawnH ) );`,
+      );
   };
-  mat.customProgramCacheKey = () => "vibe-lawns-v1";
+  mat.customProgramCacheKey = () => "vibe-lawns-v2";
 
   const sources = new Map<THREE.Mesh, LawnSource>();
   const cells = new Map<string, Cell>();
@@ -363,7 +388,7 @@ export function createLawns(opts: {
           let cell = cells.get(key);
           if (!cell) {
             cell = {
-              key, ix, iy, iz, tris: [], mesh: null, full: 0, lastSeen: 0, sources: new Set(),
+              key, ix, iy, iz, tris: [], mesh: null, full: 0, lastSeen: 0, born: 0, sources: new Set(),
               center: new THREE.Vector3((ix + 0.5) * CELL, (a.y + b.y + c.y) / 3, (iz + 0.5) * CELL),
             };
             cells.set(key, cell);
@@ -395,6 +420,8 @@ export function createLawns(opts: {
       const m = o as THREE.Mesh;
       if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
       if (sources.has(m) || lawnTagOf(m) || o === group || m.parent === group) return;
+      // People and other things that walk about are not paths (`userData.lawnSkip` on any parent).
+      for (let q: THREE.Object3D | null = m; q; q = q.parent) if (q.userData.lawnSkip) return;
       const mm = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
       if (!mm || (mm.transparent && (mm as THREE.MeshBasicMaterial).opacity < 0.5)) return;
       const g = m.geometry as THREE.BufferGeometry;
@@ -619,6 +646,11 @@ export function createLawns(opts: {
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     mesh.count = Math.round(count * tier.density);
     cell.mesh = mesh;
+    cell.born = nowMs;
+    // Starts empty and fills in over GROW_MS (see update), so a cell that
+    // arrives right next to you (a warp, the ferry, a fast jetpack) grows in.
+    mesh.count = 0;
+    growing.add(cell);
     group.add(mesh);
   }
 
@@ -634,6 +666,11 @@ export function createLawns(opts: {
   // ---- Per frame ----------------------------------------------------------------------
 
   const camPos = new THREE.Vector3();
+  const growing = new Set<Cell>();
+  let nowMs = 0;
+  let lastNow = 0;
+  /** The radius eases toward the tier's, so a Glitch Guard step is a slow pull, not a snap. */
+  let farTarget = tier.radius;
   let lastRefresh = 0;
   let lastScan = 0;
   let firstScanAt = 0;
@@ -682,7 +719,12 @@ export function createLawns(opts: {
     group,
     update(camera, now) {
       frameNo++;
+      nowMs = now;
+      const dtS = lastNow ? Math.min(0.25, (now - lastNow) / 1000) : 0;
+      lastNow = now;
       uniforms.uTime.value = now * 0.001;
+      const f = uniforms.uFar.value;
+      if (Math.abs(f - farTarget) > 0.01) uniforms.uFar.value = Math.max(1, f + (farTarget - f) * Math.min(1, dtS * 1.2));
       camera.getWorldPosition(camPos);
       if (!firstScanAt) firstScanAt = now;
       // Worlds keep arriving for a while after load (islands, the airport,
@@ -702,12 +744,23 @@ export function createLawns(opts: {
         build(cell);
         if (!cell.mesh) cell.full = -1;
       }
+      for (const c of growing) {
+        if (!c.mesh) {
+          growing.delete(c);
+          continue;
+        }
+        const k = Math.min(1, (now - c.born) / GROW_MS);
+        c.mesh.count = Math.round(c.full * tier.density * k * k * (3 - 2 * k));
+        if (k >= 1) growing.delete(c);
+      }
     },
     rescan,
     setQuality(key) {
       tier = TIER_GRASS[key] ?? TIER_GRASS.balanced;
-      uniforms.uFar.value = Math.max(1, tier.radius);
-      for (const c of cells.values()) if (c.mesh) c.mesh.count = Math.round(c.full * tier.density);
+      farTarget = Math.max(1, tier.radius);
+      // Coming back from Lowest (radius 0) there is nothing to ease from.
+      if (!group.visible) uniforms.uFar.value = farTarget;
+      for (const c of cells.values()) if (c.mesh && !growing.has(c)) c.mesh.count = Math.round(c.full * tier.density);
       group.visible = tier.radius > 0;
       lastRefresh = 0;
     },

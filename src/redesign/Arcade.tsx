@@ -47,7 +47,7 @@ function HudBox({
   to,
   onClick,
 }: {
-  label: string;
+  label: ReactNode;
   children: ReactNode;
   href?: string;
   to?: string;
@@ -55,7 +55,7 @@ function HudBox({
 }) {
   const inner = (
     <>
-      <span className="text-[10px] tracking-[0.12em] text-[#06204a]/55">{label}</span>
+      <span className="whitespace-nowrap text-[10px] leading-none tracking-[0.12em] text-[#06204a]/55">{label}</span>
       <span className="text-[13px] tabular-nums leading-none sm:text-[15px]">{children}</span>
     </>
   );
@@ -164,10 +164,10 @@ export default function Arcade() {
           <HudBox label="STAMPS" to="/passport">
             {d.passport.visited}/{d.passport.total}
           </HudBox>
-          <HudBox label="WHAT'S NEW" to="/whats-new" onClick={openWhatsNewInPlace}>
-            <span className="relative">
-              ✨ {shortDay(WHATS_NEW[0].date).toUpperCase()}
-              {unseen > 0 && <span className="vv-blink absolute -right-3 -top-1 h-2 w-2 rounded-full bg-[#d1344b]" aria-label={`${unseen} new`} />}
+          <HudBox label={<><span className="sm:hidden">NEW</span><span className="hidden sm:inline">WHAT'S NEW</span></>} to="/whats-new" onClick={openWhatsNewInPlace}>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              {shortDay(WHATS_NEW[0].date).toUpperCase()}
+              {unseen > 0 && <span className="vv-blink h-1.5 w-1.5 shrink-0 rounded-full bg-[#d1344b]" aria-label={`${unseen} new`} />}
             </span>
           </HudBox>
         </div>

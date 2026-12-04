@@ -50,6 +50,17 @@ main{padding:18px max(4vw,16px) 60px}
 dialog{border:0;padding:0;background:var(--panel);color:var(--ink);border-radius:16px;width:min(1100px,94vw);max-height:94vh;overflow:auto}
 dialog::backdrop{background:rgba(5,3,10,.82)}
 dialog video{width:100%;display:block;background:#000;aspect-ratio:16/9}
+.rs{border-top:1px solid rgba(127,127,127,.25);padding:14px 20px 18px;display:grid;gap:10px}
+.rs h3{margin:0;font:600 15px Sora,sans-serif}
+.rs .why{display:flex;flex-wrap:wrap;gap:8px}
+.rs .why button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:14px Inter,sans-serif;cursor:pointer}
+.rs .why button.on{background:#5fe3ff;color:#0e0b16;border-color:#5fe3ff}
+.rs textarea{width:100%;min-height:64px;font:16px Inter,sans-serif;background:rgba(127,127,127,.08);color:inherit;border:1px solid rgba(127,127,127,.45);border-radius:10px;padding:10px}
+.rs .go{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rs .go button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:#5fe3ff;color:#0e0b16;font:600 15px Inter,sans-serif;cursor:pointer}
+.rs .go button.sec{background:transparent;color:inherit;border:1px solid rgba(127,127,127,.45)}
+.rs .go span{font-size:14px;opacity:.8}
+.rsb{position:absolute;left:10px;bottom:10px;background:#5fe3ff;color:#0e0b16;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:999px}
 .dl{padding:14px 18px 18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
 .dl h2{margin:0;font:800 22px/1.2 Sora,sans-serif}.dl p{margin:4px 0 0;color:var(--mute);font-size:14px}
 .dl code{font-size:13px;color:var(--cyan)}
@@ -84,12 +95,17 @@ dialog video{width:100%;display:block;background:#000;aspect-ratio:16/9}
   <video id="dv" muted loop playsinline autoplay controls></video>
   <div class="dl"><div><h2 id="dt"></h2><p id="dm"></p><p><code id="did"></code></p></div>
   <div class="row"><button id="prev">← Prev</button><button id="dstar" class="star" style="width:auto;padding:0 16px">☆ Pick</button><button id="next">Next →</button><button id="close">Close</button></div></div>
+  <div class="rs"><h3>Reshoot this one?</h3>
+    <div class="why" id="why"><button data-w="Better angle">Better angle</button><button data-w="Less blocked">Less blocked</button><button data-w="Read the signs">Read the signs</button><button data-w="Closer">Closer</button><button data-w="Wider">Wider</button><button data-w="More action">More action</button><button data-w="Different scene">Different scene</button></div>
+    <textarea id="rsn" placeholder="Anything else? e.g. start on the sign, then pull back"></textarea>
+    <div class="go"><button id="rsgo">Ask for a reshoot</button><button id="rsx" class="sec" hidden>Cancel reshoot</button><span id="rss"></span></div>
+  </div>
 </dialog>
 <script>
 {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-let clips = [], picks = new Set(), world = "", filter = "all", shown = 60, list = [], cur = -1, db = null;
+let reshoot = new Map(), clips = [], picks = new Set(), world = "", filter = "all", shown = 60, list = [], cur = -1, db = null;
 const WORLD_NAMES = {};
 
 function matches(c, q) {
@@ -117,7 +133,8 @@ function card(c, i) {
   const has = c.state === "filmed" || c.state === "retake";
   return `<article class="card"><button class="film" data-i="${i}" aria-label="Watch ${esc(c.title)}">
     ${has ? `<img loading="lazy" src="p/${esc(c.id)}.jpg" alt="">` : `<span class="empty">${esc(label[c.state])}</span>`}
-    ${label[c.state] && has ? `<span class="tag ${c.state}">${esc(label[c.state])}</span>` : ""}</button>
+    ${label[c.state] && has ? `<span class="tag ${c.state}">${esc(label[c.state])}</span>` : ""}
+    ${rsOn(c) ? `<span class="rsb">Reshoot asked</span>` : ""}</button>
     <div class="meta"><h3>${esc(c.title)}</h3><small>${esc(c.area)}</small>
     <button class="star ${picks.has(c.id) ? "on" : ""}" data-star="${esc(c.id)}" aria-label="Pick">${picks.has(c.id) ? "★" : "☆"}</button></div></article>`;
 }
@@ -153,8 +170,26 @@ function open(i) {
   $("#dt").textContent = c.title;
   $("#dm").textContent = `${c.area} · ${c.tags.join(", ")}${has ? "" : " · not filmed yet"}`;
   $("#did").textContent = c.id + (c.take > 1 ? ` (take ${c.take})` : "");
-  starBtn();
+  starBtn(); rsShow();
   if (!$("#dlg").open) $("#dlg").showModal();
+}
+const rsOn = (c) => { const r = reshoot.get(c.id); return !!r && (r.take || 1) >= (c.take || 1); };
+function rsShow() {
+  const c = list[cur]; if (!c) return; const r = rsOn(c) ? reshoot.get(c.id) : null;
+  for (const b of document.querySelectorAll("#why button")) b.classList.toggle("on", !!r && (r.why || []).includes(b.dataset.w));
+  $("#rsn").value = r?.note || ""; $("#rsx").hidden = !r;
+  $("#rss").textContent = r ? "Reshoot requested. A new take will replace this one, and the old take is kept." : "";
+}
+async function rsSave(on) {
+  const c = list[cur]; if (!c) return;
+  const why = [...document.querySelectorAll("#why button.on")].map((b) => b.dataset.w), note = $("#rsn").value.trim();
+  if (on && !why.length && !note) { $("#rss").textContent = "Pick a reason or write a note first."; return; }
+  const r = { why, note, take: c.take || 1, at: new Date().toISOString() };
+  on ? reshoot.set(c.id, r) : reshoot.delete(c.id);
+  rsShow(); render();
+  if (!db) { $("#rss").textContent = "Saved on this device only; the library is not reachable here."; return; }
+  try { const d = db.collection("reshoot").doc(c.id); on ? await d.set(r) : await d.delete(); }
+  catch (e) { $("#rss").textContent = "Could not save that just now. Try again in a moment."; }
 }
 function starBtn() { const c = list[cur]; if (!c) return; const on = picks.has(c.id); $("#dstar").textContent = on ? "★ Picked" : "☆ Pick"; $("#dstar").classList.toggle("on", on); }
 async function toggle(id) {
@@ -194,9 +229,12 @@ $("#prev").onclick = () => open(filmedAt(cur, -1));
 $("#next").onclick = () => open(filmedAt(cur, 1));
 $("#dstar").onclick = () => list[cur] && toggle(list[cur].id);
 $("#close").onclick = () => $("#dlg").close();
+$("#why").onclick = (e) => { const b = e.target.closest("button"); if (b) b.classList.toggle("on"); };
+$("#rsgo").onclick = () => rsSave(true);
+$("#rsx").onclick = () => rsSave(false);
 $("#dlg").addEventListener("close", () => { $("#dv").removeAttribute("src"); $("#dv").load(); });
 document.addEventListener("keydown", (e) => {
-  if (!$("#dlg").open) return;
+  if (!$("#dlg").open || e.target.closest("textarea")) return;
   if (e.key === "ArrowRight") $("#next").click(); else if (e.key === "ArrowLeft") $("#prev").click(); else if (e.key === "p" || e.key === "s") $("#dstar").click();
 });
 try { for (const id of JSON.parse(localStorage.getItem("clipPicks") || "[]")) picks.add(id); } catch {}
@@ -217,6 +255,9 @@ fetch("catalog.json").then((r) => r.json()).then((d) => {
     const docs = snap.docs || snap;
     for (const d of docs) { const id = d.id; const data = typeof d.data === "function" ? d.data() : d.data; if (data?.on) picks.add(id); }
     try { localStorage.setItem("clipPicks", JSON.stringify([...picks])); } catch {}
+    render();
+    const rs = await db.collection("reshoot").get();
+    for (const d of (rs.docs || rs)) { const data = typeof d.data === "function" ? d.data() : d.data; if (data) reshoot.set(d.id, data); }
     render();
   } catch {}
 })();

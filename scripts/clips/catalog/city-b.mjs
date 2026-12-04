@@ -147,6 +147,6 @@ export const CITY_B = [
       await t.eval(() => window.__cityGolf.start());
       await t.wait(3000);
     },
-    input: async (t, i) => { if (i === 0) await t.eval(() => { const s = window.__cityGolf.state(); const b = s.ball, h = s.cup || s.hole_at || null; const a = h ? Math.atan2(h[0] - b[0], h[2] - b[2]) : 0; window.__cityGolf.putt(a, 0.55); }); },
+    input: async (t, i) => { if (i === 0) await t.eval(() => { const s = window.__cityGolf.state(); const b = s.ball, h = s.cup || s.hole_at || null; const a = h ? Math.atan2(h[0] - b[0], h[1] - b[1]) : 0; window.__cityGolf.putt(a, 0.55); }); },
   })],
 ];

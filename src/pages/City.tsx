@@ -101,6 +101,7 @@ import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createLawns } from "@/city/lawns";
 import { createCanvasDiet } from "@/city/canvasDiet";
+import { createWarmReveal } from "@/city/warmReveal";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
 import { createMiniShops, shopDefs, type MiniShops, type ShopDef, type ShopItem } from "@/city/shops";
@@ -614,6 +615,11 @@ export default function City() {
      frames and, if you are already in, your character has arrived. */
   const [loadFrames, setLoadFrames] = useState(0);
   const [pilotReady, setPilotReady] = useState(false);
+  const pilotReadyRef = useRef(false);
+  pilotReadyRef.current = pilotReady;
+  /* The cover-art screen stays until the city is warm underneath it, not
+     just drawn once (src/city/warmReveal.ts, Jack Dec 4 2026). */
+  const [warmReady, setWarmReady] = useState(false);
   /* "Choose while it loads" (Jack's F, Dec 3 2026), a prototype for now:
      `?entry=carousel` puts the character row on the loading screen, and the
      full picker is one link away. Today's picker is unchanged without it. */
@@ -858,6 +864,7 @@ export default function City() {
   const [respawnFx, setRespawnFx] = useState(0);
   /** When the last cut between the street and the platforms happened, for the fade. */
   const [metroFade, setMetroFade] = useState(0);
+  const metroFadeLabel = useRef("");
   const [fallDamageEnabled, setFallDamageEnabled] = useState(() => {
     if (typeof window === "undefined") return false;
     const saved = localStorage.getItem("city.fallDamage");
@@ -1298,6 +1305,10 @@ export default function City() {
   const [metroUi, setMetroUi] = useState<MetroUi | null>(null);
   const metroActRef = useRef<(() => void) | null>(null);
   const metroCanActRef = useRef(false);
+  /** THE BASEMENT's stairwell disc on the plaza: a prompt, never a trapdoor. */
+  const clubActRef = useRef<(() => void) | null>(null);
+  const clubCanActRef = useRef(false);
+  const [clubPrompt, setClubPrompt] = useState(false);
   // Placida (src/city/village): the island village off the north shore.
   const [placidaUi, setPlacidaUi] = useState<PlacidaUi | null>(null);
   const placidaActRef = useRef<(() => void) | null>(null);
@@ -2307,7 +2318,34 @@ export default function City() {
       copy.getContext("2d")?.drawImage(canvas, 0, 0);
       return copy;
     };
-    const guardWarm = [3000, 15000].map((ms) => window.setTimeout(() => glitchGuard.warm(), ms));
+    /* The loading screen lifts once the city is warm (see warmReveal.ts).
+       `?warmreveal=0` lifts it on the first frame as before; scripts under
+       navigator.webdriver get that too unless they ask for `?warmreveal`. */
+    const revealParam = new URLSearchParams(window.location.search).get("warmreveal");
+    const revealOff = revealParam === "0" || (navigator.webdriver && revealParam === null);
+    const revealPhone = smallScreen && !!window.matchMedia?.("(pointer: coarse)").matches;
+    const warmReveal = createWarmReveal({
+      renderer,
+      scene,
+      warm: () => glitchGuard.warm(),
+      pilotReady: () => !enteredRef.current || pilotReadyRef.current,
+      phone: revealPhone,
+      cap: revealOff ? 0 : revealPhone ? 18 : 12,
+      loadWait: revealPhone ? 8 : 6,
+      onReady: (why) => {
+        if (why === "cap" && !revealOff) console.info("[city] loading screen lifted at the cap", warmReveal.state());
+        setWarmReady(true);
+      },
+    });
+    (window as unknown as Record<string, unknown>).__cityReveal = { state: () => warmReveal.state() };
+    // A warm reveal already compiled everything that had arrived; the late
+    // sweep is for a screen that lifted early (the cap, or scripts).
+    const guardWarm = [3000, 15000].map((ms) =>
+      window.setTimeout(() => {
+        if (ms > 3000 && warmReveal.ready && !warmReveal.state().capped && !revealOff) return;
+        void glitchGuard.warm();
+      }, ms),
+    );
     /*
      * A phone that runs out of GPU memory loses the WebGL context, and the
      * world freezes or goes black. three already asks for it back (it calls
@@ -3523,7 +3561,7 @@ export default function City() {
     setHolidayRef.current = (h: Holiday, p: boolean) => {
       applyHoliday(h, p);
       // Lights, balloons and snow bring materials nobody has compiled yet.
-      window.setTimeout(() => glitchGuard.warm(), 400);
+      window.setTimeout(() => void glitchGuard.warm(), 400);
     };
     /** The mounts you can get on right now: the turkey only while it is out. */
     /*
@@ -5485,6 +5523,10 @@ export default function City() {
         concertSoloRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && clubCanActRef.current) {
+        clubActRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && metroCanActRef.current) {
         metroActRef.current?.();
         return;
@@ -7372,6 +7414,8 @@ export default function City() {
        you have used the jetpack you just hang in the air, standing tall,
        until you land. */
     let jetAloft = false;
+    /** What the walker last stood over, for Glitch Guard's altitude relief. */
+    let groundBelow = 0;
     /** DEV-only synthetic forward input; see `__citySwim`. */
     let devForward = 0;
     /** DEV-only frozen stroke phase; see `__citySwimPose`. */
@@ -8231,6 +8275,8 @@ export default function City() {
     };
     metroActRef.current = () => {
       ensureAudioRef.current?.();
+      const kind = metro.ui().action?.kind;
+      metroFadeLabel.current = kind?.startsWith("down") ? (kind === "down-hatch" ? "🕳️ Down the hatch" : "🚇 Down to the Vibe Metro") : kind?.startsWith("up") ? "☀️ Back up to the street" : "";
       const r = metro.act(player.position);
       if (r) metroGo(r.pos, r.yaw);
     };
@@ -8970,7 +9016,8 @@ export default function City() {
         glitchGuard.setDprCap(flyActive ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || renderer.xr.isPresenting);
-      glitchGuard.sample(now - lastTime);
+      const frameMs = now - lastTime;
+      glitchGuard.sample(frameMs);
       if (!document.hidden && !cabinetOpenRef.current) calmMotion.sample(now - lastTime);
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -10002,6 +10049,7 @@ export default function City() {
       else if (!swimming && waterHere > 0 && waterHere <= SWIM_IN && support <= 0.0001) {
         support = seaBed;
       }
+      groundBelow = support;
       if (pos.y <= support && vel.y <= 0) {
         const fall = -vel.y;
         pos.y = support;
@@ -10112,6 +10160,8 @@ export default function City() {
 
       if (thrusting) jetAloft = true;
       else if (onGround || swimming || activeMountRef.current) jetAloft = false;
+      // Flying high: the guard draws less of the district (glitchGuard.ts).
+      glitchGuard.setAltitude(onGround || swimming || activeMountRef.current ? 0 : pos.y - groundBelow);
       // Animation state machine. Jetpack thrust deliberately skips the
       // jump tuck — you just rise, standing tall.
       if (actions.size) {
@@ -11796,16 +11846,31 @@ export default function City() {
       onGroundForDebug = onGround;
       const clubDancers = club.update(dt, pos, dancingNow);
       if (clubDoorCooldown > 0) clubDoorCooldown -= dt;
-      else if (pos.distanceTo(STAIR) < 1.9 && onGround) {
+      /* The way down is a prompt now (E or the button), not a trapdoor:
+         Jack walked onto the disc beside the spawn and found himself in a
+         nightclub with no warning (Dec 4). The way out stays a walk-on pad,
+         since inside the room nobody steps on it by accident. */
+      const atClubStair = clubDoorCooldown <= 0 && pos.distanceTo(STAIR) < 1.9 && onGround && drivingKartRef.current < 0 && !activeMountRef.current;
+      if (atClubStair !== clubCanActRef.current) {
+        clubCanActRef.current = atClubStair;
+        setClubPrompt(atClubStair);
+      }
+      clubActRef.current = () => {
+        if (!clubCanActRef.current) return;
         clubDoorCooldown = 2.5;
-        pos.copy(club.spawn);
+        player.position.copy(club.spawn);
         vel.set(0, 0, 0);
         /* Face into the room. You come in through the back wall, so whatever
            way you happened to be looking in the plaza, the first thing on
            screen is a blank wall and twenty people behind you. */
         camYaw = 0;
         soundsRef.current?.chime?.(4);
-      } else if (pos.distanceTo(club.exit) < 1.9 && onGround) {
+        clubCanActRef.current = false;
+        setClubPrompt(false);
+        metroFadeLabel.current = "🪩 Down to THE BASEMENT";
+        setMetroFade(Date.now());
+      };
+      if (clubDoorCooldown <= 0 && pos.distanceTo(club.exit) < 1.9 && onGround) {
         clubDoorCooldown = 2.5;
         pos.set(STAIR.x, 0.2, STAIR.z + 3);
         vel.set(0, 0, 0);
@@ -12535,6 +12600,7 @@ export default function City() {
         glitchGuard.end();
       }
       if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
+      if (!devSkipRender && !warmReveal.ready) warmReveal.frame(now, frameMs);
       if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
         !devSkipRender &&
@@ -12568,6 +12634,8 @@ export default function City() {
     return () => {
       renderer.setAnimationLoop(null);
       guardWarm.forEach((t) => window.clearTimeout(t));
+      warmReveal.dispose();
+      delete (window as unknown as Record<string, unknown>).__cityReveal;
       canvas.removeEventListener("webglcontextlost", onContextLost);
       offGuard();
       glitchGuard.dispose();
@@ -13157,12 +13225,13 @@ export default function City() {
   const cityReady = loadFrames >= 12;
   // Start the quiet arrival once you are in and the city is on screen.
   useEffect(() => {
-    if (!entered || !cityReady) return;
+    // Counted from when the loading screen lifts, not from the first frame.
+    if (!entered || !cityReady || !warmReady) return;
     arrivalRef.current = { t0: performance.now(), x: NaN, z: NaN };
     setHush({ prompts: true, events: true });
     hushToasts(ARRIVAL_HUSH.toastsS * 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered, cityReady]);
+  }, [entered, cityReady, warmReady]);
   useEffect(() => {
     // Nothing to say while you choose who to be or the city loads; the
     // arrival effect above turns this into a short, fixed hush.
@@ -13190,11 +13259,11 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {/* Until the city has drawn a frame: the cover art, a bar and some
           lines, instead of a black screen (Jack, Dec 4 2026). */}
-      {!showLoader && <BigWorldLoading done={loadFrames > 0} />}
+      {!showLoader && <BigWorldLoading done={loadFrames > 0 && warmReady} />}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
-        done={cityReady && (entered ? pilotReady : !carouselShown)}
+        done={cityReady && warmReady && (entered ? pilotReady : !carouselShown)}
         carousel={carouselShown}
         ready={cityReady}
         onEnter={carouselEnter}
@@ -14633,9 +14702,12 @@ export default function City() {
         <div
           key={metroFade}
           className="pointer-events-none fixed inset-0 z-40 bg-black"
-          style={{ animation: "metro-fade 0.9s ease-out forwards" }}
+          style={{ animation: `metro-fade ${metroFadeLabel.current ? 1.6 : 0.9}s ease-out forwards` }}
         >
-          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 35% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+          <style>{"@keyframes metro-fade { 0% { opacity: 1 } 45% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+          {metroFadeLabel.current && (
+            <div className="absolute inset-0 flex items-center justify-center text-white/90 text-lg tracking-[0.2em] uppercase">{metroFadeLabel.current}</div>
+          )}
         </div>
       )}
 
@@ -15513,7 +15585,7 @@ export default function City() {
             </div>
           )}
           {snowHud?.canThrow && !isTouch && !snowHud.sledding && (
-            <div className="glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
+            <div className="vc-snow-hint glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
               ❄️ Press <b>Z</b> to throw a snowball{snowHud.hits + snowHud.splats > 0 ? ` · ${snowHud.hits} hits, ${snowHud.splats} splats` : ""}
             </div>
           )}
@@ -15716,6 +15788,19 @@ export default function City() {
             onJoin={() => busJoinRef.current?.()}
             onDismissInvite={dismissBusInvite}
           />
+          {clubPrompt && (
+            <button
+              data-club-door
+              onClick={(e) => {
+                clubActRef.current?.();
+                e.currentTarget.blur();
+              }}
+              className="glass-panel rounded-full px-5 py-2.5 text-sm text-white border-2 border-violet-300/70 backdrop-blur-md hover:bg-white/10 shadow-[0_0_24px_rgba(157,123,255,0.35)]"
+              style={{ background: "rgba(30,18,70,0.55)" }}
+            >
+              🪩 Go down to THE BASEMENT (club){isTouch ? "" : " (E)"}
+            </button>
+          )}
           {metroUi && (
             <div className="flex flex-col items-center gap-2" data-metro>
               {metroUi.riding ? (

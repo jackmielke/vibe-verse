@@ -73,3 +73,6 @@ verify_jwt = false
 
 [functions.vibey-x]
 verify_jwt = false
+
+[functions.rock-minds]
+verify_jwt = false

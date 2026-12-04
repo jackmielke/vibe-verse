@@ -58,6 +58,11 @@ export function QuestHud({
     }, 60);
     return () => window.clearInterval(id);
   }, [system]);
+  // Other hints (the snowball one) step aside while somebody is talking to you.
+  useEffect(() => {
+    document.body.classList.toggle("vibe-quest-dialog", !!ui.dialog);
+    return () => document.body.classList.remove("vibe-quest-dialog");
+  }, [ui.dialog]);
 
   // The reel wants smoother updates than 8 Hz; the interval above runs at ~16 Hz.
   const q = system.current;
@@ -166,7 +171,7 @@ export function QuestHud({
 
       {ui.dialog && (
         <div
-          className={`fixed left-1/2 z-40 w-[34rem] max-w-[calc(100vw-1rem)] -translate-x-1/2 rounded-2xl border border-amber-200/30 bg-zinc-950/88 p-4 text-white shadow-2xl backdrop-blur ${
+          className={`fixed left-1/2 z-40 w-[34rem] max-w-[calc(100vw-1rem)] -translate-x-1/2 rounded-2xl border border-amber-200/40 bg-zinc-950/92 p-4 text-white shadow-2xl backdrop-blur ${
             compact ? "bottom-[17rem]" : "bottom-28"
           }`}
           data-testid="quest-dialog"

@@ -75,6 +75,9 @@ function take(id) {
         const dur = Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp4]).stdout.toString()) || 4;
         spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-ss", String(dur * 0.45), "-i", mp4, "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", `/tmp/clips/out/${id}.jpg`]);
         spawnSync("ffmpeg", ["-y", "-loglevel", "error", "-i", mp4, "-vf", "scale=480:-2:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-crf", "28", "-preset", "slow", "-movflags", "+faststart", "-an", `/tmp/clips/out/${id}-480.mp4`]);
+        // Never lose an earlier take: Jack may have picked it.
+        const old = join(OUT, "clips", `${id}.mp4`);
+        if (existsSync(old) && prev.take) { mkdirSync(join(OUT, "takes"), { recursive: true }); copyFileSync(old, join(OUT, "takes", `${id}-t${prev.take}.mp4`)); }
         copyFileSync(mp4, join(OUT, "clips", `${id}.mp4`));
         copyFileSync(`/tmp/clips/out/${id}.jpg`, join(OUT, "posters", `${id}.jpg`));
         copyFileSync(`/tmp/clips/out/${id}-480.mp4`, join(OUT, "previews", `${id}.mp4`));
