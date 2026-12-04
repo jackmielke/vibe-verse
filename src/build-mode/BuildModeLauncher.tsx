@@ -1,8 +1,9 @@
 /**
- * The way into Build mode: a sparkle in a small glass circle in the bottom
- * right of every page, for builders (admins, plus anybody an admin added to
- * the builders list). It slides open to "Ask Vibey" on hover, and stays open
- * with a progress ring while a build runs, then says when it is live.
+ * Build mode's owner: the panel, the builder check, the build polling and
+ * Ctrl/Cmd+Shift+B, for builders (admins, plus anybody an admin added to the
+ * builders list). Since Dec 4 the way in is the profile menu in the top
+ * right (see `bridge.ts`); only pages with no top bar keep a corner button,
+ * a glowing dot that slides open to "Ask Vibey" on hover.
  *
  * The panel itself is lazy, so everybody else pays for one function call
  * (and only when signed in) and not one byte of UI. The check here is a
@@ -20,8 +21,15 @@ import { useLocation } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 
 import { LIVE_STATUSES, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
-import { LookGlyph, lookPhoto, useLook, type Look } from "./looks";
 import { introStyle, markOpen } from "./opening";
+import { onOpenRequest, publishBuildState, type OpenRequest } from "./bridge";
+import { CHROMELESS_ROUTES } from "@/worlds/registry";
+
+/**
+ * Pages with no top bar, and so no profile menu: the full-screen worlds.
+ * Only there does Ask Vibey keep a corner button, a quiet glowing dot.
+ */
+const NO_NAV = new Set([...CHROMELESS_ROUTES, "/beyond", "/live", "/chats"]);
 import "./launcher.css";
 
 let panelCode: Promise<typeof import("./BuildModePanel")> | null = null;
@@ -106,32 +114,17 @@ const LABEL: Record<LauncherState, string> = {
   live: "It's live! Take a look",
 };
 
-/**
- * Vibey's face in the corner, in whichever look this device picked. While a
- * build runs an amber ring travels round it; the pill slides open to say
- * what is going on.
- */
-function Face({ look }: { look: Look }) {
-  return (
-    <span className="vbl-ic" data-look={look} data-photo={lookPhoto(look) ? "" : undefined} aria-hidden>
-      <svg className="vbl-ring" viewBox="0 0 36 36">
-        <circle cx="18" cy="18" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
-        <circle className="vbl-arc" cx="18" cy="18" r="17" fill="none" stroke="#ffc75e" strokeWidth="2" strokeLinecap="round" strokeDasharray="107" />
-      </svg>
-      <LookGlyph look={look} />
-    </span>
-  );
-}
-
 export default function BuildModeLauncher() {
   const { pathname } = useLocation();
   const { user } = useVibeIdentity();
-  const look = useLook();
   const scope = scopeForPath(pathname);
   const devForce =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has("buildmode");
   const [builder, setBuilder] = useState(false);
+  const [admin, setAdmin] = useState(false);
   const [open, setOpen] = useState(false);
+  // What the profile menu asked for when it opened the panel.
+  const [request, setRequest] = useState<OpenRequest>({});
   // Dev only: `?buildmode=build` or `=live` shows that state for a capture.
   const [state, setState] = useState<LauncherState>(() => {
     const v = devForce ? new URLSearchParams(window.location.search).get("buildmode") : null;
@@ -142,11 +135,16 @@ export default function BuildModeLauncher() {
   useEffect(() => {
     if (!user) {
       setBuilder(false);
+      setAdmin(false);
       return;
     }
     let cancelled = false;
     buildStatus()
-      .then((s) => !cancelled && setBuilder(!!(s.builder ?? s.admin)))
+      .then((s) => {
+        if (cancelled) return;
+        setBuilder(!!(s.builder ?? s.admin));
+        setAdmin(!!s.admin);
+      })
       .catch(() => !cancelled && setBuilder(false));
     return () => {
       cancelled = true;
@@ -165,22 +163,32 @@ export default function BuildModeLauncher() {
     else window.setTimeout(go, 2000);
   }, [allowed]);
 
-  // HUDs in the same corner step aside while the sparkle is there (.vbl-clear).
+  const corner = allowed && NO_NAV.has(pathname);
+  // HUDs in the same corner step aside while the dot is there (.vbl-clear).
   useEffect(() => {
-    if (!allowed || open) return;
+    if (!corner || open) return;
     const html = document.documentElement;
     html.classList.add("vbl-on");
     return () => html.classList.remove("vbl-on");
-  }, [allowed, open]);
+  }, [corner, open]);
 
-  // On arriving at a page the pill shows its words for a few seconds, so
-  // nobody has to discover a small circle by hovering it.
-  const [peeking, setPeeking] = useState(true);
+  // Tell the profile menu whether to show the builder parts and the glow.
   useEffect(() => {
-    setPeeking(true);
-    const t = window.setTimeout(() => setPeeking(false), 4000);
-    return () => window.clearTimeout(t);
-  }, [pathname]);
+    publishBuildState({ allowed, admin: allowed && (admin || devForce), state });
+  }, [allowed, admin, devForce, state]);
+
+  // The profile menu opens the panel (Ask Vibey has no corner button now).
+  useEffect(() => {
+    if (!allowed) return;
+    return onOpenRequest((req) => {
+      if (document.pointerLockElement) document.exitPointerLock();
+      if (state === "live") setState("idle");
+      setRequest(req);
+      markOpen();
+      void loadPanel().catch(() => {});
+      setOpen(true);
+    });
+  }, [allowed, state]);
 
   // While the panel is shut, keep an eye on the latest builds (anybody's:
   // the verse changing is worth a glance) so the sparkle
@@ -207,6 +215,7 @@ export default function BuildModeLauncher() {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
         if (document.pointerLockElement) document.exitPointerLock();
+        setRequest({});
         setOpen((o) => {
           if (!o) markOpen();
           return !o;
@@ -221,15 +230,17 @@ export default function BuildModeLauncher() {
 
   return (
     <>
-      {!open &&
+      {corner &&
+        !open &&
         createPortal(
-          <div className="vbl" data-s={state} data-peek={peeking ? "" : undefined}>
+          <div className="vbl" data-s={state}>
             <button
               type="button"
               className="vbl-pill"
               onClick={() => {
                 if (document.pointerLockElement) document.exitPointerLock();
                 if (state === "live") setState("idle");
+                setRequest({});
                 markOpen();
                 setOpen(true);
               }}
@@ -239,7 +250,9 @@ export default function BuildModeLauncher() {
               title="Ask Vibey to change this world (Ctrl/Cmd+Shift+B)"
               aria-label={LABEL[state]}
             >
-              <Face look={look} />
+              <span className="vbl-ic vbl-dot" aria-hidden>
+                <span className="vbl-dot-core" />
+              </span>
               <span className="vbl-label">{LABEL[state]}</span>
             </button>
           </div>,
@@ -247,7 +260,16 @@ export default function BuildModeLauncher() {
         )}
       {open && (
         <Suspense fallback={<PanelShell />}>
-          <BuildModePanel scope={scope} onClose={() => setOpen(false)} />
+          <BuildModePanel
+            key={`${request.tab ?? ""}|${request.prompt ?? ""}`}
+            scope={scope}
+            initialTab={request.tab}
+            initialPrompt={request.prompt}
+            onClose={() => {
+              setOpen(false);
+              setRequest({});
+            }}
+          />
         </Suspense>
       )}
     </>

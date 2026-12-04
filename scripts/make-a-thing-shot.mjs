@@ -81,7 +81,7 @@ const shot = async (name) => {
 };
 
 // Open Ask Vibey and ask.
-await page.locator(".vbl-pill").click();
+await page.evaluate(() => window.dispatchEvent(new CustomEvent("vibe-build-open", { detail: {} })));
 await page.waitForSelector("text=Make a thing");
 await page.waitForTimeout(1500);
 await page.locator("textarea").first().fill(ASK);

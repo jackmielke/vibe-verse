@@ -181,3 +181,12 @@
 @keyframes vtm-sketch { 0%, 100% { transform: rotate(-14deg) translateX(-6px); } 50% { transform: rotate(10deg) translateX(6px); } }
 .vtm-spin { display: inline-block; animation: vtm-sketch 0.9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .vtm-spin { animation: none; } }
+
+/* The glow dot Jack picked (Dec 4), the corner button on pages with no top
+   bar. Everywhere else Ask Vibey lives in the profile menu. */
+.vbl-dot-core {
+  width: 9px; height: 9px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.12), 0 0 14px 4px rgba(255, 255, 255, 0.55);
+}
+.vbl[data-s="build"] .vbl-dot-core { animation: vbl-breathe 1.2s ease-in-out infinite; }
+.vbl[data-s="live"] .vbl-dot-core { background: #5ef2c2; box-shadow: 0 0 0 5px rgba(94, 242, 194, 0.18), 0 0 14px 4px rgba(94, 242, 194, 0.6); }

@@ -85,16 +85,22 @@ route. That is not hypothetical; it went out that way once.
 ## Build mode
 
 Builders (admins, plus anybody an admin adds in the panel's **Builders** tab,
-stored in `vibe_builders`) see a sparkle in the bottom right of every page
-(`src/build-mode/BuildModeLauncher.tsx`, Ctrl/Cmd+Shift+B; on phones it sits
-on the right edge, higher up, clear of jump and fire buttons). It opens to
-"Ask Vibey" on hover, and while a build runs it stays open with a progress
-ring. It must open instantly: its code is prefetched on idle and on hover,
+stored in `vibe_builders`) open it from the profile menu (the face in the
+top bar, `ProfileMenu` in `src/components/vibe-auth/LogInWithVibe.tsx`): Ask
+Vibey, What's New, Build history, and for admins Builders and Daily report.
+A glow dot on the face says a build is running (white) or live (mint).
+`src/build-mode/BuildModeLauncher.tsx` still owns the panel, the builder check
+and Ctrl/Cmd+Shift+B; the menu talks to it through `src/build-mode/bridge.ts`
+(`openBuildMode({tab, prompt})`, `useBuildBridge()`). Chromeless worlds have
+no top bar, so only there a small glow dot sits in the bottom-right corner
+(Jack, Dec 4: "drop the corner button"). Settings (account, sounds, legal,
+and Delete my account behind typing DELETE, which Apple requires) is
+`SettingsSheet.tsx` beside the menu. The panel must open instantly: its code is prefetched on idle,
 a click draws a shell at once (`opening.ts` keeps the slide in step), the
 world narrows in one step after the slide lands (never animate `#root`'s
 width, it resizes /city's canvas every frame), and history/What's New mount
 after. A HUD in the bottom-right corner adds `vbl-clear` to step left of the
-sparkle. A prompt goes to `supabase/functions/vibe-build`, which checks the
+corner dot. A prompt goes to `supabase/functions/vibe-build`, which checks the
 caller is a builder, files a `vibe_builds` row and dispatches
 `.github/workflows/build-mode.yml` with the page they were on, written as
 `/kart (Vibe Kart; code: src/kart + ...)` from the registry (`whereAmI`).

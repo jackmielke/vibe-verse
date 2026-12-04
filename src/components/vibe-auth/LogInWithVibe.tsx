@@ -2,29 +2,30 @@
  * LogInWithVibe — the single button that goes in the global nav.
  *
  * Signed out: pill button "Log in" → VibeAuthDialog.
- * Signed in:  the user's tiny avatar → dropdown with name + a single
- *             "Choose your character" link to the full /profile page
- *             (replaces the old inline color popover) + sign out.
+ * Signed in:  your character's face → the one menu for everything: you,
+ *             Ask Vibey (builders), My Vibe, Shop, What's New, the builder
+ *             tools, Settings (where Delete account now lives) and sign out.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { useActiveCharacter } from "@/hooks/use-active-character";
 import VibeAvatar from "@/components/vibe-auth/VibeAvatar";
 import VibeAuthDialog from "@/components/vibe-auth/VibeAuthDialog";
 import { preloadAuthArt, preloadAuthArtWhenIdle } from "@/components/vibe-auth/preloadAuthArt";
+import SettingsSheet from "@/components/vibe-auth/SettingsSheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Shirt, ShoppingBag, Trash2, User2 } from "lucide-react";
-import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { CalendarDays, History, LogOut, Settings, ShoppingBag, Sparkles, User2, Users } from "lucide-react";
 import { characterFace } from "@/lib/characterFaces";
+import { guestNumber } from "@/lib/activity";
+import { openBuildMode, useBuildBridge } from "@/build-mode/bridge";
+import { openWhatsNewInPlace, useUnseenCount } from "@/whatsnew";
 
 /**
  * The character you are playing as, at avatar size — their actual face.
@@ -138,79 +139,165 @@ export default function LogInWithVibe({
     );
   }
 
-  // Signed IN — character-emoji button (tinted by chosen vibe color)
-  //   → dropdown.
-  const display = id.profile?.name || id.profile?.username || id.user?.email || "You";
-  // Top-right shows the EMOJI of the active character, ringed by the
-  // user's vibe color — no penguin.
+  // Signed IN: your character's face, which opens the one menu for
+  // everything (Jack, Dec 4): you, Ask Vibey, What's New, the builder tools,
+  // Settings. A glowing dot sits on the face while a build runs.
+  const display = id.profile?.name || id.profile?.username || "You";
   const ringStyle = { boxShadow: `0 0 0 1.5px ${character.accent}80` };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          className={`${iconBtn} bg-white/5 hover:bg-white/10 text-[15px] leading-none`}
-          style={ringStyle}
-          title={`${display} · ${character.label}`}
-          aria-label="Vibe Profile"
-        >
-          <CharacterFace id={character.id} emoji={character.emoji} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 bg-zinc-950 border-white/15 text-white">
-        <DropdownMenuLabel className="flex items-center gap-2">
-          <span
-            className="h-8 w-8 overflow-hidden rounded-full flex items-center justify-center text-lg leading-none bg-white/5"
-            style={ringStyle}
-            aria-hidden
-          >
-            <CharacterFace id={character.id} emoji={character.emoji} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-widest text-white/40">Vibe Profile</div>
-            <div className="text-xs font-semibold truncate">{display}</div>
-            <div className="text-[10px] text-white/50 truncate">
-              Playing as {character.label}
-            </div>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuItem onClick={() => navigate("/profile")} className="cursor-pointer">
-          <User2 className="mr-2 h-4 w-4" /> My Vibe: character, wardrobe, stickers
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/profile?tab=characters")} className="cursor-pointer">
-          <Shirt className="mr-2 h-4 w-4" /> Change character
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => navigate("/arcade/characters")} className="cursor-pointer">
-          <ShoppingBag className="mr-2 h-4 w-4" /> Shop
-        </DropdownMenuItem>
-        <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuItem onClick={() => void deleteAccount(() => id.signOut())} className="cursor-pointer text-white/50 focus:text-rose-200">
-          <Trash2 className="mr-2 h-4 w-4" /> Delete account
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => id.signOut()}
-          className="cursor-pointer text-rose-300 focus:text-rose-200"
-        >
-          <LogOut className="mr-2 h-4 w-4" /> Sign out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ProfileMenu
+      display={display}
+      character={character}
+      ringStyle={ringStyle}
+      iconBtn={iconBtn}
+      onNavigate={navigate}
+      onSignOut={() => void id.signOut()}
+    />
   );
 }
 
-/**
- * Delete your own account (App Store 5.1.1(v) asks for it in the app).
- * `delete-account` reads who you are from your session, so it can only ever
- * delete the caller. If the database refuses, Jack finishes it by hand within
- * 24 hours and the function says so with `pending`.
- */
-async function deleteAccount(signOut: () => unknown) {
-  if (!window.confirm("Delete your Vibe Verse account? Your profile and sign-in are removed for good. This can't be undone.")) return;
-  const { data, error } = await supabase.functions.invoke("delete-account", { method: "POST" });
-  if (error) {
-    toast.error("Couldn't delete your account. Email jackcmielke@gmail.com and it will be done within 24 hours.");
-    return;
-  }
-  toast.success(data?.pending ? "Deletion requested. It will be finished within 24 hours." : "Your account is deleted.");
-  await signOut();
+const item = "cursor-pointer gap-2.5 rounded-lg px-3 py-2 text-[13px] text-white/90 focus:bg-white/[0.07] focus:text-white";
+const ico = "h-4 w-4 shrink-0 text-white/55";
+const aside = "ml-auto text-[11px] text-white/40";
+
+function GlowDot({ className = "" }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`inline-block h-4 w-4 shrink-0 rounded-full ${className}`}
+      style={{ background: "radial-gradient(circle, #fff 0 32%, rgba(255,255,255,.35) 33%, rgba(255,255,255,0) 70%)" }}
+    />
+  );
+}
+
+function ProfileMenu({
+  display,
+  character,
+  ringStyle,
+  iconBtn,
+  onNavigate,
+  onSignOut,
+}: {
+  display: string;
+  character: { id: string; emoji: string; label: string };
+  ringStyle: CSSProperties;
+  iconBtn: string;
+  onNavigate(to: string): void;
+  onSignOut(): void;
+}) {
+  const build = useBuildBridge();
+  const unseen = useUnseenCount();
+  const [settings, setSettings] = useState(false);
+  const guest = guestNumber();
+  const building = build.allowed && build.state === "build";
+  const live = build.allowed && build.state === "live";
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            className={`${iconBtn} relative overflow-visible bg-white/5 hover:bg-white/10 text-[15px] leading-none`}
+            style={ringStyle}
+            title={`${display} · ${character.label}`}
+            aria-label="Vibe Profile"
+            data-testid="profile-menu"
+          >
+            <span className="h-full w-full overflow-hidden rounded-full">
+              <CharacterFace id={character.id} emoji={character.emoji} />
+            </span>
+            {(building || live) && (
+              <span
+                aria-hidden
+                data-testid="profile-build-dot"
+                className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ${building ? "animate-pulse bg-white" : "bg-[#5ef2c2]"}`}
+                style={{ boxShadow: `0 0 0 2px rgba(10,10,20,.9), 0 0 10px 2px ${building ? "rgba(255,255,255,.8)" : "rgba(94,242,194,.8)"}` }}
+              />
+            )}
+            {!building && !live && unseen > 0 && (
+              <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300" style={{ boxShadow: "0 0 0 2px rgba(10,10,20,.9)" }} />
+            )}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          sideOffset={10}
+          className="w-[300px] rounded-2xl border-white/12 bg-[#0e0e18]/95 p-1.5 text-white shadow-[0_24px_60px_rgba(0,0,0,.45)] backdrop-blur-xl"
+          data-testid="profile-menu-content"
+        >
+          <div className="flex items-center gap-3 px-2.5 pb-2.5 pt-2">
+            <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-white/5 text-xl leading-none" style={ringStyle} aria-hidden>
+              <CharacterFace id={character.id} emoji={character.emoji} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-sm font-semibold">{display}</div>
+              <div className="truncate text-[11.5px] text-white/50">
+                Playing as {character.label}
+                {guest ? ` · Guest #${guest}` : ""}
+              </div>
+            </div>
+          </div>
+
+          {build.allowed && (
+            <DropdownMenuItem
+              onSelect={() => openBuildMode()}
+              className="mx-1 mb-1.5 cursor-pointer gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-[13px] text-white/60 focus:bg-white/[0.09] focus:text-white"
+              data-testid="menu-ask-vibey"
+            >
+              <GlowDot className={building ? "animate-pulse" : ""} />
+              {building ? <span className="text-white">Building your idea…</span> : live ? <span className="text-white">It's live! Take a look</span> : "Ask Vibey to build something…"}
+              <span className="ml-auto rounded border border-white/15 px-1 text-[10px] text-white/40">⌘⇧B</span>
+            </DropdownMenuItem>
+          )}
+
+          <DropdownMenuSeparator className="bg-white/[0.07]" />
+          <DropdownMenuItem onSelect={() => onNavigate("/profile")} className={item}>
+            <User2 className={ico} /> My Vibe<span className={aside}>character, wardrobe</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onNavigate("/arcade/characters")} className={item}>
+            <ShoppingBag className={ico} /> Shop
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              if (build.allowed) openBuildMode({ tab: "news" });
+              else openWhatsNewInPlace({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, button: 0, preventDefault() {} });
+            }}
+            className={item}
+            data-testid="menu-whats-new"
+          >
+            <Sparkles className={ico} /> What's New
+            {unseen > 0 && <span className="ml-auto rounded-full bg-white px-1.5 text-[10.5px] font-bold text-[#0b0d16]">{unseen}</span>}
+          </DropdownMenuItem>
+
+          {build.allowed && (
+            <>
+              <DropdownMenuSeparator className="bg-white/[0.07]" />
+              <div className="px-3 pb-1 pt-1.5 text-[10px] uppercase tracking-[0.14em] text-white/35">Building</div>
+              <DropdownMenuItem onSelect={() => openBuildMode({ tab: "history" })} className={item} data-testid="menu-build-history">
+                <History className={ico} /> Build history{building && <span className={aside}>1 running</span>}
+              </DropdownMenuItem>
+              {build.admin && (
+                <>
+                  <DropdownMenuItem onSelect={() => openBuildMode({ tab: "builders" })} className={item}>
+                    <Users className={ico} /> Builders<span className={aside}>admin</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openBuildMode({ tab: "daily" })} className={item}>
+                    <CalendarDays className={ico} /> Daily report<span className={aside}>admin</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </>
+          )}
+
+          <DropdownMenuSeparator className="bg-white/[0.07]" />
+          <DropdownMenuItem onSelect={() => setSettings(true)} className={item} data-testid="menu-settings">
+            <Settings className={ico} /> Settings
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSignOut} className={`${item} text-white/60`}>
+            <LogOut className={ico} /> Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <SettingsSheet open={settings} onOpenChange={setSettings} builder={build.allowed} />
+    </>
+  );
 }

@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-profile-menu",
+    date: "2026-12-04",
+    emoji: "🙂",
+    title: "A tidier profile menu, and Settings",
+    body: "Tap your face in the top right for My Vibe, the Shop, What's New and a new Settings page with your account, sounds and the legal bits. A dot on your face lights up when there is something new to see.",
+    tag: "update",
+  },
+  {
     id: "2026-12-04-ask-vibey-one-box",
     date: "2026-12-04",
     emoji: "💬",

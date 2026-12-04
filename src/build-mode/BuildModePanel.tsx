@@ -139,9 +139,15 @@ const swallow = (e: React.SyntheticEvent) => e.stopPropagation();
 export default function BuildModePanel({
   scope,
   onClose,
+  initialTab,
+  initialPrompt,
 }: {
   scope: BuildScope;
   onClose: () => void;
+  /** Which tab to open on, when the profile menu asked for one. */
+  initialTab?: PanelTab;
+  /** What the visitor already typed into the menu's Ask Vibey box. */
+  initialPrompt?: string;
 }) {
   const location = useLocation();
   const look = useLook();
@@ -162,7 +168,7 @@ export default function BuildModePanel({
     }
     window.setTimeout(onClose, LEAVE_MS);
   }, [leaving, onClose]);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [mode, setMode] = useState<BuildMode>(() =>
     readPref(MODE_KEY, "fast") === "smart" ? "smart" : "fast",
   );
@@ -184,7 +190,7 @@ export default function BuildModePanel({
    */
   const [news] = useState(freshNews);
   const [tab, setTabState] = useState<PanelTab>(() =>
-    news.size > 0 ? "news" : readPref(TAB_KEY, "history") === "news" ? "news" : "history",
+    initialTab ?? (news.size > 0 ? "news" : readPref(TAB_KEY, "history") === "news" ? "news" : "history"),
   );
   const setTab = (t: PanelTab) => {
     setTabState(t);
