@@ -69,13 +69,21 @@ export const CITY_A = [
   ["airport-duty-free", "Duty free shopping", "city", "Vibe Airport", "airport,shop,duty free", view([-97, 45, -462], [-84, 43.5, -472], 64, { route: "/city?fresh=1&spawn=airport", push: 0.2 })],
   ["airport-gate", "At the gate", "city", "Vibe Airport", "airport,gate,plane", view([-100, 45.2, -497], [-125, 45, -482], 64, { route: "/city?fresh=1&spawn=airport", push: 0.15 })],
   ["airport-runway", "Down the runway", "city", "Vibe Airport", "airport,runway,plane", view([-188, 64, -350], [-188, 42, -520], 58, { route: "/city?fresh=1&spawn=airport", push: 0.3 })],
-  ...[["airport-shuttle-landing", "Space shuttle lands at the airport", 20, [-150, 56, -600], [-188, 52, -760]],
+  ["airport-shuttle-landing", "Space shuttle lands at the airport", "city", "Vibe Airport", "airport,space shuttle,shuttle,landing,flying", city({
+    route: "/city?fresh=1&spawn=airport", seconds: 5,
+    before: (t) => t.eval(() => window.__cityAirport.shuttle(18)),
+    input: (t, i) => t.eval((i) => window.__cityAirport.shuttle(18 + Math.max(0, i) / 24), i),
+    path: `const g = window.__cityAirport.state().show || window.__clip.g || [-188, 52, -700]; window.__clip.g = g; const s = t;
+      return { player: false, eye: [g[0] + 30 - s * 3, g[1] + 6, g[2] + 26], look: g, fov: 45, fog: 1 };`,
+  })],
+  ...[
       ["airport-shuttle-carrier", "Shuttle riding the carrier jet", 126, [250, 45, 760], [192, 16, 680]],
-      ["airport-shuttle-catapult", "Shuttle catapult launch", 137, [240, 30, 480], [194, 18, 540]],
+      ["airport-shuttle-catapult", "Shuttle catapult launch", 134, [240, 30, 480], [194, 18, 540]],
       ["airport-shuttle-leaving", "The shuttle leaving", 52, [-140, 48, -600], [-188, 52, -560]]]
     .map(([id, title, ts, eye, look]) => [id, title, "city", "Vibe Airport", "airport,space shuttle,shuttle,launch,flying", city({
       route: "/city?fresh=1&spawn=airport", warp: [eye[0], Math.max(2, eye[1] - 5), eye[2]], seconds: 5,
       before: (t) => t.eval((s) => window.__cityAirport.shuttle(s), ts),
+      input: (t, i) => t.eval(([s, i]) => window.__cityAirport.shuttle(s + Math.max(0, i) / 24), [ts, i]),
       path: drift(eye, look, 55, { push: 0.08, slide: 3, secs: 5, player: false }),
     })]),
   ...[["airport-flight-boarding", "Boarding a Vibe Air flight", 1.5, "boarding,plane,flight"],
@@ -87,7 +95,7 @@ export const CITY_A = [
       route: "/city?fresh=1&spawn=airport&holiday=off", warp: [-106.5, 42.2, -484], seconds: 5, own: true,
       before: async (t) => {
         await t.wait(2000);
-        await t.eval(() => window.__cityAirport.book(0, false));
+        await t.eval(() => window.__cityAirport.board(0, false));
         await t.wait(1500);
         await t.eval((s) => window.__cityAirport.seek(s), ts);
         await t.wait(1500);

@@ -21,11 +21,34 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { releaseRenderer } from "@/lib/quality";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 const iridescentArcUrl = "/models/iridescent-arc.glb";
 import { playSound, ensureAudioRunning } from "@/lib/vibey-sounds";
 import { onCelebrate } from "@/lib/celebrate";
+
+/**
+ * The arc's GLB, fetched and parsed once per page and shared.
+ *
+ * `preloadArcModel()` is what the log in button calls on idle and on hover, so
+ * by the time the sign-in dialog opens the model is already parsed and the
+ * arch draws on its first frame instead of a beat after the dialog lands
+ * (Jack, Dec 4: "it takes a second to load after the pop-up comes"). Every
+ * mount takes a deep clone, so one instance's dispose on unmount only frees
+ * that renderer's GPU copy; the next renderer simply uploads the shared
+ * geometry and textures again. A failed load clears the cache so a later
+ * mount retries rather than inheriting the failure.
+ */
+let arcModel: Promise<GLTF> | null = null;
+export function preloadArcModel(): Promise<GLTF> {
+  if (!arcModel) {
+    arcModel = new GLTFLoader().loadAsync(iridescentArcUrl);
+    arcModel.catch(() => {
+      arcModel = null;
+    });
+  }
+  return arcModel;
+}
 
 type ClickAnim = "pulse" | "tumble" | "dance" | "confetti" | "frenzy";
 const ANIM_KINDS: ClickAnim[] = ["pulse", "tumble", "dance", "confetti", "frenzy"];
@@ -178,10 +201,18 @@ export default function VibeArc({
     // can scale relative to "rest" without losing the normalize.
     let fitScale = 1;
 
-    new GLTFLoader().load(
-      iridescentArcUrl,
+    let disposed = false;
+    preloadArcModel().then(
       (gltf) => {
-        arc = gltf.scene;
+        if (disposed) return;
+        arc = gltf.scene.clone(true);
+        arc.traverse((obj) => {
+          const m = obj as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.material = Array.isArray(m.material)
+            ? m.material.map((x) => x.clone())
+            : m.material.clone();
+        });
         const box = new THREE.Box3().setFromObject(arc);
         const sz = new THREE.Vector3();
         box.getSize(sz);
@@ -220,7 +251,6 @@ export default function VibeArc({
         renderer.render(scene, camera);
         onReadyRef.current?.();
       },
-      undefined,
       (err) => console.warn("[VibeArc] failed to load", err),
     );
 
@@ -357,6 +387,7 @@ export default function VibeArc({
     if (!io) start();
 
     return () => {
+      disposed = true;
       io?.disconnect();
       document.removeEventListener("visibilitychange", sync);
       stop();

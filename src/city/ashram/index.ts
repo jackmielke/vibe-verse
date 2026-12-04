@@ -1303,7 +1303,7 @@ export function buildAshram(opts: { lowDetail?: boolean } = {}): Ashram {
       inHallNow = hallP(player);
 
       // Sound: full on the island, carrying a little way over the water.
-      levelNow = dc < R ? 1 : Math.max(0, 1 - (dc - R) / 45) * 0.7;
+      levelNow = dc < R ? 1 : Math.max(0, 1 - (dc - R) / 25) * 0.6;
       if (session) levelNow = 1;
       music.setLevel(levelNow);
 

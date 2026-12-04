@@ -20,7 +20,7 @@ export const PHYSICISTS: Physicist[] = [
     ],
   },
   {
-    key: "feynman", name: "Richard Feynman", years: "1918 to 1988", tagline: "If you cannot explain it simply, you do not get it yet", color: "#ffb347",
+    key: "feynman", name: "Richard Feynman", years: "1918 to 1988", tagline: "The pleasure of finding things out", color: "#ffb347",
     lessons: [
       { title: "Explain it to a kid", text: "Feynman tested his own understanding by trying to teach it in plain words. Every time he got stuck, he had found something he only pretended to know." },
       { title: "Everything is jiggling atoms", text: "If all science vanished and one sentence survived, he said it should be: everything is made of atoms, little things that jiggle, attract each other when close, and push away when squeezed." },
@@ -57,6 +57,33 @@ export const PHYSICISTS: Physicist[] = [
     lessons: [
       { title: "Magnets make electricity", text: "Move a magnet through a coil of wire and a current flows. Every power station and electric generator still works this way." },
       { title: "Fields", text: "Faraday pictured invisible lines of force around magnets and charges. Sprinkle iron filings near a magnet and you can see the pattern he imagined." },
+    ],
+  },
+  {
+    key: "noether", name: "Emmy Noether", years: "1882 to 1935", tagline: "Every symmetry saves something", color: "#ff8ad8",
+    lessons: [
+      { title: "Symmetry saves something", text: "In 1918 Emmy Noether proved one of the deepest ideas in physics: every smooth symmetry of nature comes with something that can never be created or destroyed. Look at the card on the lightbox." },
+      { title: "Why energy is conserved", text: "The rules of physics are the same today as they will be tomorrow. Noether showed that this alone is why energy is conserved. Rules that are the same everywhere mean momentum is conserved, and rules that are the same in every direction mean spin is." },
+      { title: "The spinning top", text: "A top looks the same however far you turn it, and that symmetry is why its spin is saved. It is the same reason a skater spins faster when they pull their arms in." },
+      { title: "Against the odds", text: "Women were not allowed to be professors in Germany, so for years she lectured at Göttingen under David Hilbert's name, at first without pay. She also helped invent modern abstract algebra. In 1933 she had to leave Germany and taught at Bryn Mawr College in the United States." },
+    ],
+  },
+  {
+    key: "rubin", name: "Vera Rubin", years: "1928 to 2016", tagline: "Galaxies spin too fast", color: "#9fe0ff",
+    lessons: [
+      { title: "Galaxies spin too fast", text: "With Kent Ford, Vera Rubin measured how fast stars orbit in spiral galaxies. The stars far out were going just as fast as the ones near the middle. If the visible stars were all there was, the outer ones should be much slower, like the outer planets." },
+      { title: "Dark matter", text: "The best explanation is that every galaxy sits inside a huge cloud of matter we cannot see. Today most astronomers think there is about five times more dark matter than ordinary matter, and nobody yet knows what it is made of." },
+      { title: "Watch the galaxy turn", text: "The graph on the card shows it: the dashed line is what the visible stars predict, the bright line is what she measured. A flat line where you expected a fall is one of the great surprises of the last century." },
+      { title: "A telescope with her name", text: "In 1965 she became the first woman officially allowed to observe at the Palomar Observatory. The Vera C. Rubin Observatory in Chile, named after her, now photographs the whole southern sky every few nights." },
+    ],
+  },
+  {
+    key: "deutsch", name: "David Deutsch", years: "born 1953", tagline: "Good explanations are hard to vary", color: "#b6ff6a",
+    lessons: [
+      { title: "A computer made of possibilities", text: "In 1985 David Deutsch, a physicist at Oxford, described the universal quantum computer. Its bits, called qubits, can be in a blend of 0 and 1 at once. The quantum computers being built today grew from that idea. The arrow above the lightbox is a qubit." },
+      { title: "Good explanations are hard to vary", text: "Deutsch argues that science is not mainly about predictions or piles of data. It is about explanations where every part does a job, so you cannot tweak them to fit anything. A myth can be changed to explain whatever happens, so it explains nothing." },
+      { title: "The beginning of infinity", text: "In his 2011 book he argues that problems are soluble: with the right knowledge, anything the laws of physics allow can be done. Every answer opens new questions, so progress has no built-in end. That is meant as good news." },
+      { title: "Constructor theory", text: "With Chiara Marletto he is working on constructor theory, a new way of writing physics in terms of which changes are possible and which are impossible, rather than only what happens next." },
     ],
   },
 ];

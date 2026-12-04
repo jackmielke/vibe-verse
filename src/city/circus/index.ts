@@ -2365,7 +2365,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
         say("🎩 You left the podium.");
       }
       // Music: loud in the tent, softer on the midway, gone past the causeway.
-      const lv = inside ? 0.85 : mode === "ride" ? 0.7 : Math.max(0, 1 - Math.max(0, dist - 20) / 60) * 0.45;
+      const lv = inside ? 0.85 : mode === "ride" ? 0.7 : Math.max(0, 1 - Math.max(0, dist - 20) / 30) * 0.45;
       audio.setLevel(mode === "knife" ? 0.25 : lv);
       bulbMat.size = night ? 0.55 : 0.36;
       bulbMat.opacity = night ? 1 : 0.75;

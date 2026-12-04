@@ -269,7 +269,7 @@ export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: bool
 
       // Sound: loud aboard, a block away you can still hear it coming.
       const d = dist(player);
-      const level = aboard ? 1 : Math.max(0, 1 - Math.max(0, d - 8) / 45) * 0.75;
+      const level = aboard ? 1 : Math.max(0, 1 - Math.max(0, d - 8) / 25) * 0.6;
       music.setMuted(o.muted);
       music.setLevel(level);
 

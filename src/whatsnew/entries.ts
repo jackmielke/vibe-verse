@@ -48,12 +48,31 @@ export const ENTRIES: WhatsNewEntry[] = [
     tag: "update",
   },
   {
+    id: "2026-12-04-sign-in-clearer",
+    date: "2026-12-04",
+    emoji: "🔑",
+    title: "A clearer, faster sign in",
+    body:
+      "Tap Log in and the sign in window is ready straight away, spinning logo and all. Signing in with a password is now a big button right under the email one, and Google, GitHub and MetaMask are listed as on the way.",
+    tag: "update",
+  },
+  {
+    id: "science-center-big-ideas",
+    date: "2026-12-04",
+    emoji: "💡",
+    title: "Three new big ideas at the Science Center",
+    body: "Emmy Noether's symmetry, Vera Rubin's too-fast galaxies and David Deutsch's quantum computer now glow on lightboxes in the Vibe Science Center, with a spinning top, a turning galaxy and a qubit floating above them. Walk up and press E for the story behind each idea.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-04-city-quiet-streets",
     date: "2026-12-04",
     emoji: "🤫",
     title: "Quieter streets in Vibe City",
     body:
-      "The beat that followed you everywhere in the city is gone. The open streets are calm now, and music comes from places you can find: the Safari, the Snow War, the cinema lobby, the Moon and Mars, under the sea, the Bowl, the club and wherever people are dancing.",
+      "The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",

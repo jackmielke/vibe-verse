@@ -48,6 +48,10 @@ const PEDESTALS: Record<string, [number, number]> = {
   curie: [111.6, 88.2],
   hawking: [119, 70.4],
   faraday: [119, 89.6],
+  // Big ideas without a photograph: the idea is the picture, the name is small.
+  deutsch: [115.3, 69.8],
+  rubin: [122.2, 69.8],
+  noether: [115.3, 90.2],
 };
 
 /** Public-domain portraits, credited in src/assets/glb/CREDITS.md. Aspect is height / width. */
@@ -76,6 +80,139 @@ function fitText(g: CanvasRenderingContext2D, text: string, weight: string, size
     g.font = `${weight} ${size}px ${family}`;
   }
 }
+
+/** Wrap text into lines that fit maxW at the current font. */
+function wrap(g: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? line + " " + word : word;
+    if (g.measureText(next).width > maxW && line) {
+      out.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/**
+ * An idea card for a lightbox: the idea in big type, a little diagram, and
+ * who had it in small type at the bottom. For the exhibits that are about
+ * an idea more than a face.
+ */
+function ideaCard(headline: string, who: string, color: string, diagram: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const w = 512, h = 666;
+  return canvasTex(w, h, (g) => {
+    g.fillStyle = "#0c0f22";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = color;
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = color;
+    g.font = "700 22px ui-monospace, monospace";
+    g.fillText("BIG IDEA", 36, 56);
+    g.fillStyle = "#ffffff";
+    g.font = "800 46px Georgia, serif";
+    wrap(g, headline, w - 72).forEach((l, i) => g.fillText(l, 36, 112 + i * 52));
+    g.save();
+    diagram(g);
+    g.restore();
+    g.fillStyle = "rgba(255,255,255,0.75)";
+    g.font = "600 24px system-ui, sans-serif";
+    g.fillText(who, 36, h - 40);
+  });
+}
+
+const IDEA_ART: Record<string, () => THREE.CanvasTexture> = {
+  noether: () =>
+    ideaCard("Every symmetry saves something", "Emmy Noether, 1918", "#ff8ad8", (g) => {
+      const rows: Array<[string, string]> = [
+        ["Same rules tomorrow", "energy is saved"],
+        ["Same rules over there", "momentum is saved"],
+        ["Same rules turned round", "spin is saved"],
+      ];
+      rows.forEach(([a, b], i) => {
+        const y = 330 + i * 92;
+        g.strokeStyle = "#ff8ad8";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(66, y - 8, 22, 0.3, Math.PI * 1.8);
+        g.stroke();
+        g.fillStyle = "#ffffff";
+        g.font = "600 27px system-ui, sans-serif";
+        g.fillText(a, 104, y - 14);
+        g.fillStyle = "#ff8ad8";
+        g.font = "800 27px system-ui, sans-serif";
+        g.fillText("→ " + b, 104, y + 20);
+      });
+    }),
+  rubin: () =>
+    ideaCard("Galaxies spin too fast", "Vera Rubin and Kent Ford, 1970s", "#9fe0ff", (g) => {
+      const x0 = 70, y0 = 560, x1 = 470, y1 = 300;
+      g.strokeStyle = "rgba(255,255,255,0.7)";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x0, y1 - 10);
+      g.lineTo(x0, y0);
+      g.lineTo(x1, y0);
+      g.stroke();
+      g.setLineDash([10, 8]);
+      g.strokeStyle = "rgba(255,255,255,0.55)";
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const r = i / 40;
+        const v = r < 0.15 ? r / 0.15 : Math.sqrt(0.15 / r);
+        const x = x0 + r * (x1 - x0), y = y0 - v * (y0 - y1) * 0.9;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = "#9fe0ff";
+      g.lineWidth = 6;
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const r = i / 40;
+        const v = r < 0.15 ? r / 0.15 : 1;
+        const x = x0 + r * (x1 - x0), y = y0 - v * (y0 - y1) * 0.9;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.stroke();
+      g.font = "700 22px system-ui, sans-serif";
+      g.fillStyle = "#9fe0ff";
+      g.fillText("measured", 330, y1 + 10);
+      g.fillStyle = "rgba(255,255,255,0.7)";
+      g.fillText("expected", 330, 500);
+      g.font = "500 20px system-ui, sans-serif";
+      g.fillText("star speed", x0 + 8, y1 - 18);
+      g.fillText("distance from the middle →", x0 + 60, y0 + 30);
+    }),
+  deutsch: () =>
+    ideaCard("Good explanations are hard to vary", "David Deutsch", "#b6ff6a", (g) => {
+      const cx = 256, cy = 440, r = 92;
+      g.strokeStyle = "rgba(182,255,106,0.85)";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(cx, cy, r, r * 0.32, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(cx, cy);
+      g.lineTo(cx + 52, cy - 70);
+      g.stroke();
+      g.fillStyle = "#ffffff";
+      g.font = "700 26px ui-monospace, monospace";
+      g.fillText("|0⟩", cx - 20, cy - r - 14);
+      g.fillText("|1⟩", cx - 20, cy + r + 34);
+      g.fillStyle = "#b6ff6a";
+      g.font = "600 22px system-ui, sans-serif";
+      g.fillText("1985: the universal quantum computer", 36, cy + r + 76);
+    }),
+};
 
 function label(text: string, sub: string, color: string, w = 512, h = 160): THREE.CanvasTexture {
   return canvasTex(w, h, (x) => {
@@ -422,7 +559,7 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
     // A lectern plaque in front, facing the gate.
     const stand = new THREE.Mesh(geo(new THREE.BoxGeometry(0.12, 0.9, 0.12)), brassM);
     add(stand, at[0] + 1.75, 0.45, at[1]);
-    const pl = new THREE.Mesh(geo(new THREE.PlaneGeometry(1.3, 0.56)), mat(new THREE.MeshBasicMaterial({ map: tex(caption(p.name, [p.years, `"${p.tagline}"`], "E for lessons · T to talk", "#" + color.toString(16).padStart(6, "0"))) })));
+    const pl = new THREE.Mesh(geo(new THREE.PlaneGeometry(1.3, 0.56)), mat(new THREE.MeshBasicMaterial({ map: tex(caption(p.name, [p.years, p.tagline], "E for lessons · T to talk", "#" + color.toString(16).padStart(6, "0"))) })));
     pl.rotation.set(-0.5, Math.PI / 2, 0, "YXZ");
     pl.userData.alwaysDraw = true;
     add(pl, at[0] + 1.8, 1.0, at[1]);
@@ -447,7 +584,8 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
     add(box, x, 0.9, z);
     box.rotation.y = Math.atan2(ATOM[0] - x, ATOM[1] - z);
     const art = PORTRAITS[key];
-    const W = 1.05, H = W * (art?.aspect ?? 1.3);
+    const idea = IDEA_ART[key];
+    const W = 1.05, H = W * (art?.aspect ?? (idea ? 666 / 512 : 1.3));
     const frame = new THREE.Mesh(geo(new THREE.BoxGeometry(W + 0.14, H + 0.14, 0.12)), brassM);
     frame.position.y = H / 2 + 0.12;
     frame.castShadow = true;
@@ -456,8 +594,8 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
     backlight.scale.set(W * 2.6, H * 2.2, 1);
     backlight.position.set(0, H / 2 + 0.12, -0.2);
     box.add(backlight);
-    if (art) {
-      const t = tex(loader.load(art.url));
+    if (art || idea) {
+      const t = art ? tex(loader.load(art.url)) : tex(idea());
       t.colorSpace = THREE.SRGBColorSpace;
       const picM = mat(new THREE.MeshBasicMaterial({ map: t, color: 0xf4f0e8 }));
       for (const side of [1, -1]) {
@@ -497,6 +635,64 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
       const spark = new THREE.Sprite(mat(new THREE.SpriteMaterial({ map: tex(burstTexture("rgba(255,225,77,0.8)")), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
       spark.scale.setScalar(0.7);
       prop.add(spark);
+    } else if (key === "noether") {
+      // A spinning top: turned round it looks the same, so its spin is saved.
+      prop = new THREE.Group();
+      const topM = mat(new THREE.MeshStandardMaterial({ color: 0xff8ad8, metalness: 0.5, roughness: 0.3, emissive: 0x3a0e2c }));
+      const cone = new THREE.Mesh(geo(new THREE.ConeGeometry(0.2, 0.32, 24)), topM);
+      cone.rotation.x = Math.PI;
+      const cap = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24)), topM);
+      cap.position.y = 0.18;
+      const stem = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8)), brassM);
+      stem.position.y = 0.28;
+      const ring = new THREE.Mesh(geo(new THREE.TorusGeometry(0.34, 0.012, 6, 48)), mat(new THREE.MeshBasicMaterial({ color: 0xff8ad8, transparent: true, opacity: 0.7 })));
+      ring.rotation.x = Math.PI / 2;
+      prop.add(cone, cap, stem, ring);
+    } else if (key === "rubin") {
+      // A spiral galaxy, turning.
+      prop = new THREE.Group();
+      const gt = tex(
+        canvasTex(256, 256, (g) => {
+          const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+          grd.addColorStop(0, "rgba(255,240,210,1)");
+          grd.addColorStop(0.18, "rgba(200,225,255,0.6)");
+          grd.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = grd;
+          g.fillRect(0, 0, 256, 256);
+          g.fillStyle = "rgba(170,215,255,0.8)";
+          for (let arm = 0; arm < 2; arm++)
+            for (let i = 0; i < 160; i++) {
+              const a = (i / 160) * Math.PI * 3 + arm * Math.PI;
+              const r = 10 + i * 0.72;
+              g.beginPath();
+              g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 2.2 - i / 110, 0, Math.PI * 2);
+              g.fill();
+            }
+        }),
+      );
+      const disc = new THREE.Mesh(geo(new THREE.PlaneGeometry(0.9, 0.9)), mat(new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })));
+      disc.rotation.x = -Math.PI / 2.6;
+      disc.userData.spin = true;
+      prop.add(disc);
+    } else if (key === "deutsch") {
+      // A qubit on its sphere: 0 at the top, 1 at the bottom, everything in between.
+      prop = new THREE.Group();
+      prop.add(new THREE.Mesh(geo(new THREE.SphereGeometry(0.3, 16, 10)), mat(new THREE.MeshBasicMaterial({ color: 0xb6ff6a, wireframe: true, transparent: true, opacity: 0.45 }))));
+      const eq = new THREE.Mesh(geo(new THREE.TorusGeometry(0.3, 0.01, 6, 48)), mat(new THREE.MeshBasicMaterial({ color: 0xb6ff6a })));
+      eq.rotation.x = Math.PI / 2;
+      prop.add(eq);
+      const arrow = new THREE.Group();
+      const shaft = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 8)), mat(new THREE.MeshBasicMaterial({ color: 0xffffff })));
+      shaft.position.y = 0.13;
+      const head = new THREE.Mesh(geo(new THREE.ConeGeometry(0.04, 0.08, 12)), mat(new THREE.MeshBasicMaterial({ color: 0xffffff })));
+      head.position.y = 0.29;
+      arrow.add(shaft, head);
+      arrow.rotation.z = 0.7;
+      arrow.userData.spin = true;
+      const pivot = new THREE.Group();
+      pivot.add(arrow);
+      pivot.userData.spin = true;
+      prop.add(pivot);
     }
     if (prop) {
       prop.position.y = top;
@@ -536,14 +732,14 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
   };
   {
     // A timeline of the big ideas, left of the blackboard.
-    const W = 5.6, H = 2.1;
+    const W = 5.6, H = 2.6;
     const t = tex(
-      canvasTex(1400, 525, (g) => {
+      canvasTex(1400, 650, (g) => {
         g.fillStyle = "#11142a";
-        g.fillRect(0, 0, 1400, 525);
+        g.fillRect(0, 0, 1400, 650);
         g.strokeStyle = "#d8a64a";
         g.lineWidth = 6;
-        g.strokeRect(6, 6, 1388, 513);
+        g.strokeRect(6, 6, 1388, 638);
         g.fillStyle = "#ffffff";
         g.font = "800 46px Georgia, serif";
         g.fillText("Four centuries of big ideas", 40, 72);
@@ -553,18 +749,21 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
           ["1898", "Curie: polonium, radium, radioactivity", "#7dffb0"],
           ["1905", "Einstein: E = mc\u00b2, light quanta, relativity", "#7fc4ff"],
           ["1915", "Einstein: gravity is curved spacetime", "#7fc4ff"],
+          ["1918", "Noether: every symmetry saves something", "#ff8ad8"],
           ["1948", "Feynman: QED and his little diagrams", "#ffb347"],
+          ["1970", "Rubin: galaxies spin too fast, dark matter", "#9fe0ff"],
           ["1974", "Hawking: black holes glow and evaporate", "#c28bff"],
+          ["1985", "Deutsch: the universal quantum computer", "#b6ff6a"],
           ["2015", "Gravitational waves heard for the first time", "#ffffff"],
         ];
         g.strokeStyle = "rgba(216,166,74,0.7)";
         g.lineWidth = 3;
         g.beginPath();
         g.moveTo(60, 110);
-        g.lineTo(60, 500);
+        g.lineTo(60, 610);
         g.stroke();
         items.forEach(([yr, text, c], i) => {
-          const y = 140 + i * 48;
+          const y = 140 + i * 43;
           g.fillStyle = c;
           g.beginPath();
           g.arc(60, y - 10, 9, 0, Math.PI * 2);
@@ -874,7 +1073,7 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
     const l = p.lessons[idx];
     hName.textContent = p.name;
     hName.style.color = p.color;
-    hTag.textContent = p.tagline ? `"${p.tagline}"` : "";
+    hTag.textContent = p.tagline;
     lTitle.textContent = l.title;
     lText.textContent = l.text;
     count.textContent = `⚛ Vibe Science Center · ${idx + 1} of ${p.lessons.length}`;
@@ -967,7 +1166,17 @@ export function buildPhysicsCenter(opts: { muted?: () => boolean } = {}): Physic
         e.el.position.set(Math.cos(a) * 2.1, Math.sin(a) * 2.1, 0);
       }
       // Statues' props.
-      for (const s of stands) if (s.prop && s.p.key === "hawking") s.prop.rotation.y = t * 1.6;
+      for (const s of stands) {
+        if (!s.prop) continue;
+        if (s.p.key === "hawking") s.prop.rotation.y = t * 1.6;
+        else if (s.p.key === "noether") s.prop.rotation.y = t * 5;
+        else if (s.p.key === "rubin") s.prop.children[0].rotation.z = t * 0.5;
+        else if (s.p.key === "deutsch") {
+          const pivot = s.prop.children[2];
+          pivot.rotation.y = t * 1.1;
+          pivot.children[0].rotation.z = 0.7 + Math.sin(t * 0.7) * 0.6;
+        }
+      }
       // Gravity well: Kepler-ish orbits; dropped marbles spiral in and vanish.
       for (let i = marbles.length - 1; i >= 0; i--) {
         const m = marbles[i];
