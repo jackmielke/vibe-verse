@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T14:47:46.309Z",
+ "generated": "2026-12-04T14:59:02.168Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4385,6 +4385,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "⏭️",
+   "title": "Previous and Next in the Film Library",
+   "body": "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
+   "route": "/films",
+   "world": "Film Library"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "🕹️",
    "title": "A tidier front page, with Vibe City up top",
    "body": "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
@@ -4852,14 +4860,6 @@
    "emoji": "🟠",
    "title": "Break Lucky Lou out of The Rock",
    "body": "The Rock is guarded now. Take the Vibe Ferry out, talk to Lucky Lou in his cage, then find three keys while searchlights sweep the yard and guards with water guns try to soak you. Splat them with paintball, free Lou, and outrun the guard boat back to the city pier.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🛩️",
-   "title": "Four kinds of plane on the carrier",
-   "body": "The VVS Daybreak got a refit and a flight line. The carrier is now the only home of the jets (the old runway by the city is gone). Take the tender from the little jetty at the end of the south shore street and it drops you right by four gold rings, each with a plane on it: the blue and gold Vibe Angel, the Skylark propeller stunt plane, the Lancer interceptor (the fastest thing on the deck) and, if you are lucky, the rare Starwing star fighter or the legendary Golden Angel. Crash one and its ring stays empty for four minutes while the crew brings up a replacement, so fly carefully.",
    "route": "/city",
    "world": "Vibe City"
   }
