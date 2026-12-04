@@ -211,6 +211,25 @@ Mars pad, where the first ship stays parked.
 - The steam cloud is a sprite pool driven by `dt`, so a sandbox frame shows a
   few puffs where a real frame rate shows a cloud. Do not tune it here.
 
+## The Snow War
+
+/city's live event and the Vibe Life Season 2 opener: `src/city/snowwar/`
+plus `src/components/city/SnowWarHud.tsx`. Every twenty minutes on the UTC
+clock (`schedule.ts`: 2 min warning, 7 min battle in three waves, 1 min wrap)
+the Admiral's Frostwing march down the parade street (z = -20) from an Ice
+Fortress at x = 138 toward the plaza, past three crew forts. Snowballs (Z)
+knock them down and chip the fortress; paint and water from Vibe Arms thaw a
+frozen fort; five snowmobiles wait at x = -12 (E to ride).
+
+- **No host.** Every client runs its own copy from the wall clock, a seed (the
+  war's start ms) and the snowball arcs snowPlay already broadcasts. A late
+  arrival fast-forwards (`fastForward`). Do not add a referee unless the
+  copies visibly disagree.
+- `?snowwar` pulls the next battle to 8 s away for one visitor
+  (`=battle|wave2|wave3|wrap|warning`). `window.__citySnowWar.{seek, peace,
+  hurtFortress, ride, debug}`; `node scripts/city-snowwar.mjs <dir>`
+  photographs it. Balance: undefended, the forts fall at about 2, 4 and 5 min.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for
