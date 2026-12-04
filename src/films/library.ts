@@ -129,19 +129,26 @@ export function runtimeLabel(seconds: number): string {
 }
 
 /**
- * What to play next after `key` finishes, within its row: the next episode
- * or part, never a jump to a different series. Pure.
+ * The film before (`step` -1) or after (+1) `key` on its row: the
+ * neighbouring episode or part of a numbered series, never a jump into a
+ * different series. On a row with no series (trailers) it is simply the
+ * neighbour. Marathons and "Coming soon" slots are skipped. Pure.
  */
-export function nextInRow(key: string): Film | null {
+export function neighborInRow(key: string, step: 1 | -1): Film | null {
   const row = VISIBLE_ROWS.find((r) => r.items.some((i) => i.key === key));
   if (!row) return null;
   const items = row.items.filter((i): i is Film => !isSlot(i) && !i.playlist);
   const at = items.findIndex((f) => f.key === key);
   if (at < 0) return null;
   const here = items[at];
-  const next = items[at + 1];
-  if (!next) return null;
-  // Only carry on within a numbered series (episodes, parts).
+  const there = items[at + step];
+  if (!there) return null;
+  const numbered = (k: string) => /-ep\d|-part\d|^six-flag-war$/.test(k);
   const series = (k: string) => k.replace(/-(ep\d+.*|part\d+)$/, "");
-  return series(here.key) === series(next.key) && /ep\d|part\d|^six-flag-war$/.test(here.key) ? next : null;
+  if (numbered(here.key) || numbered(there.key)) {
+    return numbered(here.key) && numbered(there.key) && series(here.key) === series(there.key) ? there : null;
+  }
+  return there;
 }
+export const nextInRow = (key: string) => neighborInRow(key, 1);
+export const prevInRow = (key: string) => neighborInRow(key, -1);

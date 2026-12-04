@@ -9,9 +9,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, ChevronRight, Clapperboard, Link2, Play, SkipForward, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clapperboard, Link2, Maximize, Minimize, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { FILMS, type Film } from "@/city/cinema/films";
-import { HERO, VISIBLE_ROWS, cinemaLink, findFilm, isSlot, nextInRow, runtimeLabel, type Item } from "@/films/library";
+import { HERO, VISIBLE_ROWS, cinemaLink, findFilm, isSlot, nextInRow, prevInRow, runtimeLabel, type Item } from "@/films/library";
 
 const AMBER = "#ffcf7a";
 
@@ -79,28 +79,89 @@ function Card({ item, onPlay }: { item: Item; onPlay: (f: Film) => void }) {
 }
 
 /**
- * The player. A plain <video> with the browser's own controls, so full
- * screen, AirPlay, picture in picture and scrubbing all work as people
- * expect on every phone. A marathon plays its parts one after another; a
- * part that shares a file with another (`offset`) is clipped to its own span.
+ * The player. A plain <video> with the browser's own controls, so scrubbing,
+ * AirPlay and picture in picture work as people expect on every phone. A
+ * marathon plays its parts one after another; a part that shares a file with
+ * another (`offset`) is clipped to its own span.
+ *
+ * Previous and Next sit on the edges of the picture and stay there in full
+ * screen, which is why full screen is the player's own (the whole player goes
+ * full screen, not the bare <video>, whose browser chrome would hide them).
+ * iPhone Safari has no element full screen, so there a phone turned sideways
+ * gets the same thing from the layout: the bars fold away and the picture
+ * fills the screen with Previous and Next on top.
  */
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+const canFullscreen = () => {
+  const el = document.documentElement as FsEl;
+  return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+};
+const fullscreenEl = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+
+function EdgeButton({ side, label, title, onClick, shown }: { side: "left" | "right"; label: string; title: string; onClick: () => void; shown: boolean }) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      aria-label={`${label}: ${title}`}
+      title={`${label}: ${title}`}
+      data-step={side === "left" ? "prev" : "next"}
+      className={`absolute top-1/2 z-10 -translate-y-1/2 ${side === "left" ? "left-2 sm:left-4" : "right-2 sm:right-4"} grid h-12 w-12 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 backdrop-blur transition-opacity duration-300 hover:bg-black/75 sm:h-14 sm:w-14 ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
+    >
+      <Icon className="h-7 w-7" />
+    </button>
+  );
+}
+
 function Player({ film, onClose, onPlay }: { film: Film; onClose: () => void; onPlay: (f: Film) => void }) {
   const parts = film.playlist?.length ? film.playlist : [film];
   const [index, setIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [full, setFull] = useState(false);
+  const [awake, setAwake] = useState(true);
   const video = useRef<HTMLVideoElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const sleep = useRef<number>();
   const part = parts[Math.min(index, parts.length - 1)];
-  const next = nextInRow(film.key);
+  const marathon = parts.length > 1;
+
+  // In a marathon, Previous and Next walk its parts; otherwise the row's episodes.
+  const nextFilm = nextInRow(film.key);
+  const prevFilm = prevInRow(film.key);
+  const next = marathon ? (index < parts.length - 1 ? { title: parts[index + 1].title, go: () => setIndex(index + 1) } : null) : nextFilm ? { title: nextFilm.title, go: () => onPlay(nextFilm) } : null;
+  const prev = marathon ? (index > 0 ? { title: parts[index - 1].title, go: () => setIndex(index - 1) } : null) : prevFilm ? { title: prevFilm.title, go: () => onPlay(prevFilm) } : null;
 
   useEffect(() => {
     setIndex(0);
     setEnded(false);
   }, [film.key]);
+  useEffect(() => setEnded(false), [index]);
+
+  // Previous / Next fade out while the film plays untouched, and come back on any touch or move.
+  const wake = useCallback(() => {
+    setAwake(true);
+    window.clearTimeout(sleep.current);
+    sleep.current = window.setTimeout(() => {
+      if (video.current && !video.current.paused) setAwake(false);
+    }, 3000);
+  }, []);
+  useEffect(() => {
+    wake();
+    return () => window.clearTimeout(sleep.current);
+  }, [wake, film.key, index]);
 
   const finishPart = useCallback(() => {
     if (index < parts.length - 1) setIndex((i) => i + 1);
-    else setEnded(true);
+    else {
+      setEnded(true);
+      setAwake(true);
+    }
   }, [index, parts.length]);
 
   useEffect(() => {
@@ -109,34 +170,74 @@ function Player({ film, onClose, onPlay }: { film: Film; onClose: () => void; on
     const start = part.offset ?? 0;
     const end = start + part.runtime;
     const onMeta = () => {
-      if (start > 0 && v.currentTime < start - 0.5) v.currentTime = start;
+      // A new part always starts at its own beginning, unless the file is already there (a marathon rolling on).
+      if (Math.abs(v.currentTime - start) > 1) v.currentTime = start;
     };
     const onTime = () => {
       // A shared file runs on into the next part: stop at this one's end.
       if (sharedFile(part) && v.currentTime >= end) finishPart();
     };
+    const onPause = () => setAwake(true);
     v.addEventListener("loadedmetadata", onMeta);
     v.addEventListener("timeupdate", onTime);
     v.addEventListener("ended", finishPart);
+    v.addEventListener("pause", onPause);
     if (v.readyState >= 1) onMeta();
     v.play().catch(() => {});
     return () => {
       v.removeEventListener("loadedmetadata", onMeta);
       v.removeEventListener("timeupdate", onTime);
       v.removeEventListener("ended", finishPart);
+      v.removeEventListener("pause", onPause);
     };
   }, [part, finishPart]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onFs = () => setFull(!!fullscreenEl());
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
+  }, []);
+
+  const toggleFull = useCallback(() => {
+    const d = document as FsDoc;
+    if (fullscreenEl()) {
+      Promise.resolve(document.exitFullscreen ? document.exitFullscreen() : d.webkitExitFullscreen?.()).catch(() => {});
+      return;
+    }
+    const el = root.current as FsEl | null;
+    if (!el) return;
+    const p = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen?.(), undefined);
+    // A phone going full screen would rather be sideways.
+    Promise.resolve(p)
+      .then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock?.("landscape"))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !fullscreenEl()) onClose();
+      else if (e.key === "n" || e.key === "N" || (e.shiftKey && e.key === "ArrowRight")) next?.go();
+      else if (e.key === "p" || e.key === "P" || (e.shiftKey && e.key === "ArrowLeft")) prev?.go();
+      else if (e.key === "f" || e.key === "F") toggleFull();
+      else return;
+      wake();
+    };
     window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, next, prev, toggleFull, wake]);
+
+  useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
+      if (fullscreenEl()) document.exitFullscreen?.().catch(() => {});
     };
-  }, [onClose]);
+  }, []);
 
   const share = async () => {
     const url = `${window.location.origin}/films?watch=${encodeURIComponent(film.key)}`;
@@ -150,47 +251,92 @@ function Player({ film, onClose, onPlay }: { film: Film; onClose: () => void; on
     }
   };
 
+  const short = (t: string) => t.replace(/^.*?:\s*/, "");
+  const fsOk = canFullscreen();
+  // Full screen, or a phone on its side: the picture gets the whole screen.
+  const bare = full ? "hidden" : "[@media(max-height:500px)]:hidden";
+
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col bg-black/95 backdrop-blur-sm" role="dialog" aria-label={film.title} data-player={film.key}>
-      <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <div
+      ref={root}
+      className="fixed inset-0 z-[90] flex flex-col bg-black/95 backdrop-blur-sm"
+      role="dialog"
+      aria-label={film.title}
+      data-player={film.key}
+      onPointerMove={wake}
+      onPointerDown={wake}
+    >
+      <div className={`flex items-center justify-between gap-3 px-4 py-3 sm:px-6 ${bare}`}>
         <div className="min-w-0">
           <div className="truncate text-[10px] font-semibold uppercase tracking-[0.22em]" style={{ color: AMBER }}>
-            {parts.length > 1 ? `Part ${index + 1} of ${parts.length}` : "Now playing"}
+            {marathon ? `Part ${index + 1} of ${parts.length}` : "Now playing"}
           </div>
-          <div className="truncate font-heading text-base font-semibold text-white sm:text-lg">{parts.length > 1 ? part.title : film.title}</div>
+          <div className="truncate font-heading text-base font-semibold text-white sm:text-lg">{marathon ? part.title : film.title}</div>
         </div>
         <button onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
           <X className="h-5 w-5" />
         </button>
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-0 sm:px-6">
+      <div className={`relative flex min-h-0 flex-1 items-center justify-center ${full ? "" : "px-0 sm:px-6 [@media(max-height:500px)]:px-0"}`}>
         <video
           key={part.src}
           ref={video}
           src={part.src}
           poster={part.poster || undefined}
           controls
+          // Our own full screen keeps Previous / Next on screen; where we have one, hide the browser's.
+          {...(fsOk ? { controlsList: "nofullscreen" } : {})}
           playsInline
           autoPlay
           preload="metadata"
-          className="max-h-full w-full max-w-6xl bg-black sm:rounded-xl"
+          className={`max-h-full w-full bg-black ${full ? "h-full" : "max-w-6xl sm:rounded-xl [@media(max-height:500px)]:h-full [@media(max-height:500px)]:max-w-none [@media(max-height:500px)]:rounded-none"}`}
         />
+        {/* What is on, and the way out, over the picture when the bars are folded away. */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 z-10 items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pb-8 pt-3 transition-opacity duration-300 ${full ? "flex" : "hidden [@media(max-height:500px)]:flex"} ${awake ? "opacity-100" : "opacity-0"}`}
+        >
+          <div className="min-w-0 truncate font-heading text-sm font-semibold text-white">
+            {marathon ? `${index + 1}/${parts.length} · ${part.title}` : film.title}
+          </div>
+          <div className="pointer-events-auto flex shrink-0 gap-2">
+            {fsOk && (
+              <button onClick={toggleFull} aria-label={full ? "Leave full screen" : "Full screen"} className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 hover:bg-black/75">
+                {full ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+              </button>
+            )}
+            <button onClick={full ? toggleFull : onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 hover:bg-black/75">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        {prev && <EdgeButton side="left" label={marathon ? "Previous part" : "Previous"} title={prev.title} onClick={prev.go} shown={awake} />}
+        {next && <EdgeButton side="right" label={marathon ? "Next part" : "Next"} title={next.title} onClick={next.go} shown={awake} />}
         {ended && next && (
           <button
-            onClick={() => onPlay(next)}
-            className="absolute bottom-6 right-6 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-black shadow-xl"
+            onClick={next.go}
+            className="absolute bottom-16 right-6 z-10 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-black shadow-xl"
             style={{ background: AMBER }}
           >
-            <SkipForward className="h-4 w-4" /> Up next: {next.title.replace(/^.*?:\s*/, "")}
+            <SkipForward className="h-4 w-4" /> Up next: {short(next.title)}
           </button>
         )}
       </div>
-      <div className="mx-auto w-full max-w-6xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
+      <div className={`mx-auto w-full max-w-6xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 ${bare}`}>
         <p className="line-clamp-2 text-sm text-white/65">{film.blurb}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {next && !ended && (
-            <button onClick={() => onPlay(next)} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20">
-              <SkipForward className="h-3.5 w-3.5" /> Next
+          {prev && (
+            <button onClick={prev.go} title={prev.title} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20">
+              <SkipBack className="h-3.5 w-3.5" /> Previous
+            </button>
+          )}
+          {next && (
+            <button onClick={next.go} title={next.title} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20">
+              Next <SkipForward className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {fsOk && (
+            <button onClick={toggleFull} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20">
+              <Maximize className="h-3.5 w-3.5" /> Full screen
             </button>
           )}
           <a href={cinemaLink(film)} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20">
@@ -204,6 +350,7 @@ function Player({ film, onClose, onPlay }: { film: Film; onClose: () => void; on
     </div>
   );
 }
+
 
 export default function Films() {
   const [params, setParams] = useSearchParams();

@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-04-film-library-next-previous",
+    date: "2026-12-04",
+    emoji: "⏭️",
+    title: "Previous and Next in the Film Library",
+    body: "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
+    tag: "update",
+    route: "/films",
+    world: "Film Library",
+  },
+  {
     id: "2026-12-04-front-page-order",
     date: "2026-12-04",
     emoji: "🕹️",
