@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-04T03:27:26.998Z",
+ "generated": "2026-12-04T03:31:29.749Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4370,6 +4370,14 @@
  "whatsNew": [
   {
    "date": "2026-12-04",
+   "emoji": "🦒",
+   "title": "The Vibe Safari is open",
+   "body": "Walk the boardwalk off Vibe City's north-east shore to a savanna island full of giraffes, elephants, lions, zebras, rhinos, hippos, flamingos and ostriches. Hop in the jeep for Ranger Kiki's tour, snap every species for your Safari Log, feed the giraffes from the tower, and hunt for the rare Golden Giraffe, who turns up about every half hour and pays 100 vibes for a photo.",
+   "route": "/city?spawn=zoo",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-04",
    "emoji": "❄️",
    "title": "The Snow War comes to Vibe City every 20 minutes",
    "body": "The Admiral's Frostwing penguins march down the parade street from an Ice Fortress with snowball blasters. Hold the three crew forts, knock the fortress down with snowballs (Z), and grab a snowmobile by the plaza. Paint and water thaw a frozen fort, and everybody in the city fights the same war.",
@@ -4838,14 +4846,6 @@
    "title": "The Vibe Angels are flying over Vibe City",
    "body": "Four blue and gold stunt jets now fly a show over the city, with a smoke loop over the surf and a barrel roll over the towers. Walk out to Angel Field at the end of the south pier, press Fly a Vibe Angel, and take one up yourself. Space for smoke, Shift for the afterburner.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-11-29",
-   "emoji": "🎬",
-   "title": "The whole Six-Flag War at the Vibe Cinema",
-   "body": "All six parts of The Six-Flag War are now showing at the Vibe Cinema on Vibe City's south-east corner, in order, right after The Four-Flag War. Pick any part from the film library to watch it from the start.",
-   "route": "/city?spawn=cinema",
    "world": "Vibe City"
   }
  ]
