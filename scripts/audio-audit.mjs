@@ -121,8 +121,14 @@ for (const route of routes) {
     continue;
   }
   await page.waitForTimeout(Number(process.env.SETTLE || 15000));
-  await page.mouse.click(640, 400).catch(() => {});
-  await page.keyboard.press("w").catch(() => {});
+  if (process.env.NOCLICK) {
+    // Unlock audio the way a first tap on empty page chrome would, without
+    // pressing anything that starts a world (NOCLICK=1 listens to the menu).
+    await page.mouse.click(4, 4).catch(() => {});
+  } else {
+    await page.mouse.click(640, 400).catch(() => {});
+    await page.keyboard.press("w").catch(() => {});
+  }
   await page.waitForTimeout(2000);
   for (const spot of spots.length ? spots : [null]) {
     if (spot) {

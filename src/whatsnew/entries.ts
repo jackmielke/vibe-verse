@@ -70,9 +70,9 @@ export const ENTRIES: WhatsNewEntry[] = [
     id: "2026-12-04-city-quiet-streets",
     date: "2026-12-04",
     emoji: "🤫",
-    title: "Quieter streets in Vibe City",
+    title: "Calmer music, quieter streets",
     body:
-      "The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
+      "The front page and Pick your vibe now play soft, calm music instead of the funky theme. The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",
