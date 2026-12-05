@@ -28,7 +28,14 @@
 //   set_loadout    { ownerKind, ownerRef, hat?, flame?, jetpack?, character? }
 //                                                         -> equips things you actually own
 //   claim_guest    { guestRef }                           -> one-way merge of a guest wallet into
-//                                                            the signed-in caller's account
+//                                                            the signed-in caller's account (3 per account)
+//   city_earn      { ownerKind, ownerRef, amount, memo }  -> Vibe City quest/race/shop earnings (capped daily)
+//   city_spend     { ownerKind, ownerRef, amount, memo }  -> Vibe City fares, bets, paint, snacks
+//   city_import    { ownerKind, ownerRef, amount }        -> once: the old in-browser city jar, up to 500
+//
+// WHO: every player action's ownerRef/fromRef is replaced by the wallet the
+// caller may use (their own when signed in; a non-account guest key otherwise).
+// See owner.ts. complete_bounty is service-role only.
 //
 // Staked rounds and invite codes live in the sibling `vibe-rounds` function.
 // They were briefly here and moved out: this file is already a thousand lines,
@@ -40,6 +47,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAccountRef, isServiceCaller, resolveOwner } from "./owner.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +55,21 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// A signed-in account starts with 100; a guest key with 25. Guest keys are free
+// to make (clear your browser and you have a new one), so the gift that comes
+// with one has to be small, and signing in is worth something.
 const STARTER_BALANCE = 100;
+const GUEST_STARTER = 25;
+
+// Actions that act on a player's own wallet. Their ownerRef / fromRef is
+// rewritten to the wallet the caller is allowed to use before they run.
+// See owner.ts.
+const PLAYER_ACTIONS = new Set([
+  "wallet", "tip", "buy_service", "buy_item", "claim_bounty",
+  "game_reward", "coin_pickup", "arcade_insert", "arcade_settle", "arcade_allowance",
+  "wardrobe", "buy_cosmetic", "set_loadout",
+  "city_earn", "city_spend", "city_import",
+]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -60,6 +82,21 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = (body?.action ?? "") as string;
 
+    if (PLAYER_ACTIONS.has(action)) {
+      const service = isServiceCaller(req);
+      // A read of an agent's wallet is public; only player wallets are guarded.
+      const readingAgent = (action === "wallet" || action === "wardrobe") && body.ownerKind === "agent";
+      if (!service && !readingAgent) {
+        if ("fromKind" in body || "fromRef" in body) {
+          if (body.fromKind !== "user") throw new Error("players can only spend from their own wallet");
+          body.fromRef = (await resolveOwner(supabase, req, body.fromRef)).ref;
+        } else {
+          if (body.ownerKind !== "user") throw new Error("player wallet required");
+          body.ownerRef = (await resolveOwner(supabase, req, body.ownerRef)).ref;
+        }
+      }
+    }
+
     switch (action) {
       case "wallet":         return ok(await getWallet(supabase, body.ownerKind, body.ownerRef));
       case "agent_shop":     return ok(await getAgentShop(supabase, body.agentId));
@@ -68,7 +105,11 @@ Deno.serve(async (req) => {
       case "buy_service":    return ok(await buyService(supabase, body));
       case "buy_item":       return ok(await buyItem(supabase, body));
       case "claim_bounty":   return ok(await claimBounty(supabase, body));
-      case "complete_bounty":return ok(await completeBounty(supabase, body));
+      // Only agent-reply (holding the service key) may say a bounty is done;
+      // otherwise anybody could claim a bounty and then pay it to themselves.
+      case "complete_bounty":
+        if (!isServiceCaller(req)) return json({ error: "not allowed" }, 403);
+        return ok(await completeBounty(supabase, body));
       case "game_reward":    return ok(await gameReward(supabase, body));
       case "coin_pickup":    return ok(await coinPickup(supabase, body));
       case "arcade_insert":  return ok(await arcadeInsert(supabase, body));
@@ -78,6 +119,9 @@ Deno.serve(async (req) => {
       case "buy_cosmetic":   return ok(await buyCosmetic(supabase, body));
       case "set_loadout":    return ok(await setLoadout(supabase, body));
       case "claim_guest":    return ok(await claimGuest(supabase, req, body));
+      case "city_earn":      return ok(await cityEarn(supabase, body));
+      case "city_spend":     return ok(await citySpend(supabase, body));
+      case "city_import":    return ok(await cityImport(supabase, body));
       default: return json({ error: `unknown action: ${action}` }, 400);
     }
   } catch (e) {
@@ -104,8 +148,17 @@ async function ensureWallet(supabase: Supa, kind: string, ref: string, starter =
   const { data } = await supabase.from("vibe_balances")
     .select("balance").eq("owner_kind", kind).eq("owner_ref", ref).maybeSingle();
   if (data) return Number(data.balance);
-  const seed = kind === "user" ? STARTER_BALANCE : starter;
-  await supabase.from("vibe_balances").insert({ owner_kind: kind, owner_ref: ref, balance: seed });
+  const seed = kind === "user"
+    ? (await isAccountRef(supabase, ref) ? STARTER_BALANCE : GUEST_STARTER)
+    : starter;
+  const { error: raced } = await supabase.from("vibe_balances")
+    .insert({ owner_kind: kind, owner_ref: ref, balance: seed });
+  if (raced) {
+    // Two requests created the same wallet at once and the other one won the
+    // primary key. It already wrote the starter row; writing a second one is
+    // how 950 wallets came to show the welcome gift twice in the ledger.
+    return balanceOf(supabase, kind, ref);
+  }
   if (seed > 0) {
     await supabase.from("vibe_ledger").insert({
       from_kind: "system", from_ref: "treasury",
@@ -928,9 +981,10 @@ async function setLoadout(supabase: Supa, b: any) {
 // so two tabs racing the same merge cannot both win and double the balance.
 //
 // The caller's identity comes from their JWT, NOT from the request body. Every
-// other action in this file trusts a client-supplied ownerRef, which is fine
-// when the worst case is paying for your own arcade run; here the worst case is
-// naming somebody else's account as the destination for a wallet you drained.
+// other action now goes through owner.ts (Dec 2026); before that they trusted
+// a client-supplied ownerRef.
+const GUEST_CLAIMS_PER_ACCOUNT = 3;
+
 async function claimGuest(supabase: Supa, req: Request, b: any) {
   const guestRef = String(b.guestRef ?? "");
   if (!guestRef) throw new Error("guestRef required");
@@ -941,6 +995,16 @@ async function claimGuest(supabase: Supa, req: Request, b: any) {
   if (!accountRef) throw new Error("sign in first");
   if (accountRef === guestRef) throw new Error("that is already your account");
 
+  if (await isAccountRef(supabase, guestRef)) throw new Error("that is an account, not a guest wallet");
+  // Guest keys cost nothing to make, so without a limit one account could
+  // farm a hundred of them and fold every one in. Three covers a phone, a
+  // laptop and a tablet.
+  const { count: claims } = await supabase.from("vibe_guest_claims")
+    .select("guest_ref", { count: "exact", head: true })
+    .eq("account_ref", accountRef);
+  if ((claims ?? 0) >= GUEST_CLAIMS_PER_ACCOUNT) {
+    throw new Error(`this account has already brought ${GUEST_CLAIMS_PER_ACCOUNT} guest wallets across`);
+  }
   const guestBalance = await balanceOf(supabase, "user", guestRef);
 
   // The lock. Taken before any money moves, so a failure here means nothing
@@ -1005,3 +1069,91 @@ async function claimGuest(supabase: Supa, req: Request, b: any) {
   };
 }
 
+
+// ---- Vibe City's own coins --------------------------------------------------
+//
+// Vibe City grew a second coin jar of its own: quests, the Safari, the circus,
+// races, golf, fares, the paint studio and the little shops all moved a number
+// that lived in the browser and was written straight into users.vibecoin_balance.
+// Since Dec 2026 that jar IS this wallet. The city still decides what a quest
+// pays (there is no server simulation of a Safari), so earning is bounded the
+// way floating coins are: per call and per UTC day. Spending is an ordinary
+// debit that refuses to go below zero.
+//
+// The city batches: it adds up what happened over ~0.7 s and sends one
+// city_earn or city_spend with the total, so `amount` is a sum, not one event.
+
+const CITY_EARN_PER_CALL = 400;
+const CITY_EARN_DAILY = 800;
+const CITY_SPEND_PER_CALL = 5000;
+const CITY_IMPORT_MAX = 500;
+
+function wholeAmount(v: unknown, max: number): number {
+  const n = Math.floor(Number(v) || 0);
+  return Math.max(0, Math.min(max, n));
+}
+function shortMemo(v: unknown, fallback: string): string {
+  const m = String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  return m || fallback;
+}
+
+async function cityEarn(supabase: Supa, b: any) {
+  const ownerKind = "user";
+  const ownerRef = String(b.ownerRef ?? "");
+  const asked = wholeAmount(b.amount, CITY_EARN_PER_CALL);
+  const balance = await ensureWallet(supabase, ownerKind, ownerRef);
+  if (asked <= 0) return { amount: 0, balance, capped: false, leftToday: null };
+  const { data: rows } = await supabase.from("vibe_ledger")
+    .select("amount")
+    .eq("to_kind", ownerKind).eq("to_ref", ownerRef)
+    .eq("reason", "city_earn")
+    .gte("created_at", utcMidnight());
+  const today = (rows ?? []).reduce((t: number, r: any) => t + Number(r.amount), 0);
+  const headroom = Math.max(0, CITY_EARN_DAILY - today);
+  const amount = Math.min(asked, headroom);
+  if (amount <= 0) return { amount: 0, balance, capped: true, leftToday: 0 };
+  await setBalance(supabase, ownerKind, ownerRef, balance + amount);
+  await supabase.from("vibe_ledger").insert({
+    from_kind: "system", from_ref: "treasury",
+    to_kind: ownerKind,  to_ref: ownerRef,
+    amount, reason: "city_earn", memo: shortMemo(b.memo, "vibe city"),
+  });
+  return { amount, balance: balance + amount, capped: amount < asked, leftToday: headroom - amount };
+}
+
+async function citySpend(supabase: Supa, b: any) {
+  const ownerKind = "user";
+  const ownerRef = String(b.ownerRef ?? "");
+  const amount = wholeAmount(b.amount, CITY_SPEND_PER_CALL);
+  if (amount <= 0) throw new Error("amount must be > 0");
+  const balance = await ensureWallet(supabase, ownerKind, ownerRef);
+  if (balance < amount) throw new Error(`not enough vibe (have ${balance}, need ${amount})`);
+  await setBalance(supabase, ownerKind, ownerRef, balance - amount);
+  await supabase.from("vibe_ledger").insert({
+    from_kind: ownerKind, from_ref: ownerRef,
+    to_kind: "system",    to_ref: "city",
+    amount, reason: "city_spend", memo: shortMemo(b.memo, "vibe city"),
+  });
+  return { amount, balance: balance - amount };
+}
+
+// One time per wallet: bring over whatever the old in-browser city jar held,
+// up to a ceiling, so nobody loses the coins they had the day the jars merged.
+async function cityImport(supabase: Supa, b: any) {
+  const ownerKind = "user";
+  const ownerRef = String(b.ownerRef ?? "");
+  const asked = wholeAmount(b.amount, CITY_IMPORT_MAX);
+  const balance = await ensureWallet(supabase, ownerKind, ownerRef);
+  const { count } = await supabase.from("vibe_ledger")
+    .select("id", { count: "exact", head: true })
+    .eq("to_kind", ownerKind).eq("to_ref", ownerRef)
+    .eq("reason", "city_import");
+  if ((count ?? 0) > 0 || asked <= 0) return { amount: 0, balance, already: (count ?? 0) > 0 };
+  await setBalance(supabase, ownerKind, ownerRef, balance + asked);
+  await supabase.from("vibe_ledger").insert({
+    from_kind: "system", from_ref: "treasury",
+    to_kind: ownerKind,  to_ref: ownerRef,
+    amount: asked, reason: "city_import", memo: "coins from the old Vibe City jar",
+  });
+  return { amount: asked, balance: balance + asked, already: false };
+}

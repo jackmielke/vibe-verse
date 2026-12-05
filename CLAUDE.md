@@ -156,6 +156,25 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   which way and how big, but never what. `?wizard=local` answers from
   `samples.ts`; `node scripts/make-a-thing-shot.mjs <dir>` drives the lot.
 
+## Vibey Coins (one wallet)
+
+Every coin is a row in `vibe_balances`, moved only by edge functions
+(`vibe-economy`, `vibe-explore`, `vibe-rounds`). Two rules since Dec 5 2026:
+
+- **The wallet comes from the login, not the body.** `owner.ts` (one copy per
+  function folder, because Lovable deploys folders on their own) gives a
+  signed-in caller their own wallet whatever `ownerRef` says, and refuses a
+  guest who names an account's id. Accounts start with 100, guest keys with
+  25, and an account can fold in at most 3 guest wallets. `complete_bounty`
+  is service-role only.
+- **Vibe City has no jar of its own.** `vibeBalanceRef` in City.tsx is a
+  mirror of the shared wallet (`src/lib/cityJar.ts`): the city still reads and
+  writes it synchronously, and the jar sends the net change as `city_earn`
+  (capped 400 a call, 800 a UTC day) or `city_spend`. Never write
+  `users.vibecoin_balance` again; it is dead. A city payout that is already
+  minted on the server (`game_reward`) must call `refreshVibecoin()`, not add
+  to the mirror, or it pays twice.
+
 ## Glitch Guard (Vibe City's frame budget)
 
 `src/city/glitchGuard.ts` keeps /city smooth when you look at a lot. It was

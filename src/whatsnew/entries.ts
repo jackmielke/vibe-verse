@@ -51,6 +51,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-05-one-coin-jar",
+    date: "2026-12-05",
+    emoji: "✦",
+    title: "One jar of Vibey Coins",
+    body:
+      "Coins you earn in Vibe City from quests, the Safari, races, golf and the circus now land in the same wallet as the shop, so they buy hats, characters and Vibe Heights homes. Whatever you had saved in the city comes across automatically. Sign in to keep your coins on every device.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-vibe-heights-listings",
     date: "2026-12-05",
     emoji: "🔑",

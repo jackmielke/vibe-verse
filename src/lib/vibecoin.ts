@@ -223,6 +223,15 @@ function set(patch: Partial<VibecoinState>): void {
   for (const l of listeners) l(state);
 }
 
+/**
+ * Put a balance the server just answered with into the shared store. For a
+ * caller that talked to vibe-economy itself (Vibe City's jar, see cityJar.ts).
+ */
+export function setVibecoinBalance(balance: number): void {
+  if (!Number.isFinite(balance)) return;
+  set({ balance: Math.max(0, balance), stale: false });
+}
+
 export function getVibecoinState(): VibecoinState {
   return state;
 }
@@ -463,4 +472,17 @@ export async function arcadeSettle(
     set({ stale: true });
     return null;
   }
+}
+
+/**
+ * Vibe City's earnings and spending, batched by `cityJar.ts`. The server caps
+ * what the city can pay in a day; spending refuses to go below zero.
+ */
+export async function cityTransfer(
+  kind: "earn" | "spend" | "import",
+  amount: number,
+  memo?: string,
+): Promise<{ amount: number; balance: number; capped?: boolean; already?: boolean }> {
+  const owner = await currentOwner();
+  return call(`city_${kind}`, { ownerKind: owner.kind, ownerRef: owner.ref, amount, memo });
 }
