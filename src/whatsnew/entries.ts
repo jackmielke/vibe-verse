@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-night-market",
+    date: "2026-12-05",
+    emoji: "🏮",
+    title: "The Night Market opens after dark",
+    body:
+      "West of Chinatown, the Vibe Farmers Market sells fruit, bread and Big Foam Hands while San Francisco's sun is up. When it sets, the same stalls turn into a Night Market: paper lanterns, dumplings, boba, a Fortune Cat, sky lanterns you can float over the city, and Glow Gloves that leave light trails wherever your hands go. Find it as Night Market in the travel menu.",
+    tag: "new",
+    route: "/city?spawn=market",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
     emoji: "🌅",

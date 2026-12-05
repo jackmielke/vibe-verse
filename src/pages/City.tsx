@@ -151,6 +151,9 @@ import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
 import { buildCircus, type Circus } from "@/city/circus";
 import { CircusHud } from "@/city/circus/CircusHud";
+import { buildNightMarket, type NightMarket } from "@/city/nightMarket";
+import { MARKET_RESERVE } from "@/city/nightMarket/layout";
+import { MarketHud } from "@/city/nightMarket/MarketHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud } from "@/city/heights/HeightsHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
@@ -520,6 +523,7 @@ const DIRECT_SPAWNS = new Set([
   "placida",
   "zoo",
   "circus",
+  "market",
   "heights",
   "gallery",
   "heist",
@@ -1350,6 +1354,10 @@ export default function City() {
   const circusHopRef = useRef<(() => void) | null>(null);
   const circusLeapRef = useRef(0);
   const circusKnifeLeaveRef = useRef<(() => void) | null>(null);
+  // The Night Market (src/city/nightMarket): a farmers market by day, a night market after dark.
+  const marketRef = useRef<NightMarket | null>(null);
+  const marketSpawnRef = useRef<(() => void) | null>(null);
+  const marketActRef = useRef<(() => void) | null>(null);
   // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
   const heightsRef = useRef<Heights | null>(null);
   const heightsActRef = useRef<(() => boolean) | null>(null);
@@ -2443,7 +2451,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, MARKET_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2738,6 +2746,24 @@ export default function City() {
     scene.add(circus.group);
     district.boxes.push(...circus.boxes);
     circusRef.current = circus;
+    // The Night Market, on the block west of Chinatown: the Vibe Farmers
+    // Market while San Francisco's sun is up, lanterns and glow gloves after
+    // dark. Scripted lines only, no coins.
+    const market = buildNightMarket({
+      say: (text, emoji) => toast(`${emoji} ${text}`),
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "pop") snd.chime(5);
+        else if (k === "clap") snd.chime(8);
+        else snd.chime(2);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(market.group);
+    district.boxes.push(...market.boxes);
+    marketRef.current = market;
+    let marketNightPin: () => boolean | null = () => null;
+    let marketNightSeen = false;
 
     // Vibe Heights, the apartment tower on block (5, 5) between the Arcade and
     // the Eiffel Tower: a marble lobby, two elevators, the Sky Deck, and your
@@ -2875,7 +2901,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...market.snowMaterials, ...heights.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3977,6 +4003,7 @@ export default function City() {
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
+      reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
@@ -6466,7 +6493,12 @@ export default function City() {
           e.preventDefault();
           circusActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && marketRef.current?.act(player.position)) e.preventDefault();
         else if (questsRef.current?.act()) e.preventDefault();
+        else if (marketRef.current && marketRef.current.gloves() !== "none") {
+          e.preventDefault();
+          marketRef.current.clap();
+        }
       }
       if (e.code === "Escape" && launchRef.current?.ui(player.position).cine) launchRef.current.freeCam();
       // Space in a jet is the smoke.
@@ -8435,6 +8467,32 @@ export default function City() {
       player.position.copy(heights.spawn);
       vel.set(0, 0, 0);
       camYaw = heights.spawnYaw;
+    };
+    marketActRef.current = () => {
+      ensureAudioRef.current?.();
+      market.act(player.position);
+    };
+    // Dev hook: `__cityMarket.night(true)` pins the look, `.release(n)` lets lanterns go.
+    {
+      let pin: boolean | null = null;
+      marketNightPin = () => pin;
+      (window as unknown as Record<string, unknown>).__cityMarket = {
+        night: (n: boolean | null) => {
+          pin = n;
+        },
+        act: () => market.act(player.position),
+        clap: () => market.clap(),
+        release: (n?: number) => market.release(n),
+        ui: () => market.ui(),
+        debug: () => market.debug(),
+        go: () => marketSpawnRef.current?.(),
+      };
+    }
+    marketSpawnRef.current = () => {
+      player.position.copy(market.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = market.spawnYaw;
     };
     circusSpawnRef.current = () => {
       if (circus.riding()) circus.hopOff();
@@ -10591,6 +10649,19 @@ export default function City() {
         });
         zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         circus.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current || inCinema });
+        {
+          const night = marketNightPin() ?? !isDayLook(citySky.get());
+          // Tell people once a session when the market opens for the night.
+          if (night && !marketNightSeen && enteredRef.current) {
+            marketNightSeen = true;
+            if (!marketNightPin()) {
+              window.setTimeout(() => {
+                toast("🏮 The Night Market is open", { description: "Lanterns, dumplings and Glow Gloves, on the block west of Chinatown. Look for Night Market in the travel menu." });
+              }, 25000);
+            }
+          }
+        }
+        market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
         if (circusRiding && !circus.riding()) {
           circusRiding = false;
           if (danceId === "rest-ride") setDance(null, true);
@@ -12842,6 +12913,8 @@ export default function City() {
       zoo.dispose();
       zooRef.current = null;
       circus.dispose();
+      market.dispose();
+      delete (window as unknown as Record<string, unknown>).__cityMarket;
       circusRef.current = null;
       circusSpawnRef.current = null;
       heightsSpawnRef.current = null;
@@ -13135,6 +13208,7 @@ export default function City() {
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "circus") circusSpawnRef.current?.();
+      else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
@@ -16058,6 +16132,7 @@ export default function City() {
             onKnifeAgain={() => circusRef.current?.knifeAgain()}
             onKnifeLeave={() => circusKnifeLeaveRef.current?.()}
           />
+          <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
           <ZooHud
             zoo={zooRef}
             isTouch={isTouch}

@@ -319,6 +319,30 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
+## The Night Market
+
+One block that keeps two sets of hours: block (1, 3), centred x -120,
+z -40, west of Chinatown, open to the parade street. `src/city/nightMarket/`
+(`layout.ts` pure numbers and every scripted line, `index.ts` the build,
+`MarketHud.tsx`). By day it is the Vibe Farmers Market; when the sky is
+night (`!isDayLook(citySky.get())`, so the real SF clock or a God mode pick)
+the same eight stalls turn over.
+
+- **Every stall has a day self and a night self**, and so does E: Big Foam
+  Hands / Glow Gloves, a balloon / a sky lantern, Grandma Vee's advice / the
+  Fortune Cat, five day and night menus with a line each. No model, no
+  voice, no coins.
+- **Gloves follow the hands anywhere in the city** until taken off. They
+  find the rig's hand bones by name (`findHands`: RightHand, FistR, hand.R,
+  Wrist_L) and fall back to swinging at the sides for a body without bones.
+  E away from any stall, or the Clap button, claps.
+- Budget: no real lights, the stalls are one vertex-coloured mesh, each
+  mode's props one or two more, lanterns and bunting are instanced (with
+  `computeBoundingSphere`, or the whole string culls at the origin).
+- `?spawn=market`; `window.__cityMarket.{night(true|false|null), act, clap,
+  release(n), ui, debug, go}`; `node scripts/city-market.mjs <dir>` shoots it
+  by day and night with the gloves on.
+
 ## The Snow War
 
 /city's live event and the Vibe Life Season 2 opener: `src/city/snowwar/`
