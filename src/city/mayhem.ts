@@ -49,7 +49,7 @@ import type { CrashFx } from "@/city/crashFx";
 import type { Smashables } from "@/city/smash";
 import { buildCityCar, type Traffic } from "@/city/traffic";
 import { createChopper } from "@/city/chopper";
-import type { Collapse } from "@/city/collapse";
+import { hpFor, type Collapse } from "@/city/collapse";
 
 export type GunKind = "rifle" | "glock" | "water" | "blaster" | "paint";
 /** Guns you buy rather than find. Ids match `weapon:<id>` in the inventory. */
@@ -1770,6 +1770,28 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       crashFx.debris(e.x, e.y, e.z, 14, 0x8a8f98, 10);
       crashFx.kick(0.6);
       opts.boom?.(e.x, e.z);
+    } else if (e.kind === "rise") {
+      // Grows back out of the street: a ring of dust round its foot.
+      const per = 2 * ((e.maxX - e.minX) + (e.maxZ - e.minZ));
+      const n = Math.max(6, Math.min(16, Math.round(per / 8)));
+      for (let i = 0; i < n; i++) {
+        const s = (per * i) / n;
+        const w = e.maxX - e.minX;
+        const d = e.maxZ - e.minZ;
+        let x = e.minX;
+        let z = e.minZ;
+        if (s < w) x += s;
+        else if (s < w + d) (x = e.maxX), (z += s - w);
+        else if (s < 2 * w + d) (x = e.maxX - (s - w - d)), (z = e.maxZ);
+        else z = e.maxZ - (s - 2 * w - d);
+        crashFx.debris(x, 0.6, z, 4, 0xd8dde4, 5);
+      }
+      crashFx.kick(0.15);
+    } else if (e.kind === "risen") {
+      // Back in place: a sparkle at each corner of the roof.
+      for (const [x, z] of [[e.minX, e.minZ], [e.maxX, e.minZ], [e.maxX, e.maxZ], [e.minX, e.maxZ]]) {
+        crashFx.sparks(x, e.height, z, x - e.x, z - e.z, 6);
+      }
     } else {
       // A line of dust and fire where it came down.
       const n = Math.max(3, Math.min(8, Math.round(e.length / 10)));
@@ -1787,6 +1809,13 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       crashFx.kick(1);
       opts.boom?.(e.x + e.dx * e.length * 0.5, e.z + e.dz * e.length * 0.5);
     }
+  });
+  // A building does not grow back up around the player.
+  opts.collapse?.canRise((b) => {
+    const ctx = lastCtx;
+    if (!ctx) return true;
+    const me = ctx.driving ?? ctx.player;
+    return me.x < b.minX - 2 || me.x > b.maxX + 2 || me.z < b.minZ - 2 || me.z > b.maxZ + 2;
   });
   const chopperLast = new THREE.Vector3(NaN, 0, 0);
   const chopper = createChopper({
@@ -1827,7 +1856,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       // Usually finish off one it has already hurt; otherwise any of the nearest.
       const hurt = cands.filter((id) => {
         const i = col.info(id);
-        return i && i.hp < 110 + i.height * 1.6;
+        return i && i.hp < hpFor(i.height);
       });
       const id = hurt.length && Math.random() < 0.7 ? hurt[0] : cands[Math.floor(Math.random() * cands.length)];
       const b = col.info(id)!;
@@ -1841,7 +1870,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       crashFx.debris(x, y, z, 18, 0x8a8f98, 12);
       opts.boom?.(x, z);
       if (fires.length < MAX_FIRES + 6) fires.push({ x, y, z, t: 0, life: 20, tree: false, fallen: true, nextSpread: 99 });
-      opts.collapse?.damage(id, 75, fx, fz);
+      // A dent, not a demolition: it takes a long siege to bring one down.
+      opts.collapse?.damage(id, 45, fx, fz);
       // Debris rains on the street below.
       opts.onBlast(x, z, Math.max(0, 8 - y * 0.3));
     },

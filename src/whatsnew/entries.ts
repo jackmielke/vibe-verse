@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-city-buildings-rebuild",
+    date: "2026-12-05",
+    emoji: "🏗️",
+    title: "Vibe City's buildings stand their ground",
+    body:
+      "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-music-switch",
     date: "2026-12-05",
     emoji: "🔇",
