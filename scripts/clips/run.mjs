@@ -23,6 +23,13 @@ const WORKERS = Number(opt("--workers", 3));
 const MATCH = opt("--match", null);
 const OUT = resolve(process.env.CLIP_OUT ?? "/mnt/project-files/clip-library");
 const PORT = process.env.SF_PORT ?? "5184";
+/* One shared dev server for every worker. If a take boots its own, it kills it
+   when it ends, and every other take in flight reloads mid-shot. */
+const isUp = async () => { try { await fetch(`http://127.0.0.1:${PORT}/`); return true; } catch { return false; } };
+if (!(await isUp())) {
+  spawn("npx", ["vite", "--port", PORT, "--strictPort", "--host", "127.0.0.1"], { stdio: "ignore", detached: true }).unref();
+  for (let i = 0; i < 240 && !(await isUp()); i++) await new Promise((r) => setTimeout(r, 500));
+}
 const ids = args.filter((a, i) => !a.startsWith("--") && !["--workers", "--match"].includes(args[i - 1]));
 for (const d of ["clips", "posters", "previews", "sheets"]) mkdirSync(join(OUT, d), { recursive: true });
 
