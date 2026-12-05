@@ -108,7 +108,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "🌅",
     title: "Vibe City keeps San Francisco's hours",
     body:
-      "The sky over Vibe City now follows the real sun over San Francisco: sunrise from the east, daylight, a golden sunset over the sea and then night, each one easing in slowly. The sky button still lets anybody pick a sky for everybody for half an hour, and then it drifts back to SF time.",
+      "The sky over Vibe City now follows the real sun over San Francisco: sunrise from the east, daylight, a golden sunset over the sea and then night, each one easing in slowly. For about a quarter of every night the aurora comes out, at a different time each night. The sky button still lets anybody pick a sky for everybody, until the next sunrise or sunset or half an hour, and then it drifts back to SF time.",
     tag: "update",
     route: "/city",
     world: "Vibe City",

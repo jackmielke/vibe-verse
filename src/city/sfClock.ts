@@ -14,13 +14,17 @@
  *             the east)
  *  - sunset   the same band, after solar noon (lit from the west, over the sea)
  *  - night    civil dusk is over
+ *  - aurora   a quarter of every night, at a time picked at random for that
+ *             night (seeded by its dusk, so every device picks the same)
  *
  * In December that makes a golden hour of about 70 minutes either side of
  * the real sunrise and sunset, which is what it looks like outside.
  *
- * God mode's sky button still wins: it writes an override with an `until`
- * into the shared `time_mode` row, and when that runs out the city eases
- * back onto the clock (`effectiveSky`).
+ * God mode's sky button still wins for a while: it writes an override with
+ * an `until` and an `at` into the shared `time_mode` row. It lets go after
+ * 30 minutes, or sooner at the next real change (sunrise, the end of golden
+ * hour, dusk, the aurora coming or going), whichever comes first, so the day
+ * always turns at San Francisco's times (`effectiveSky`).
  *
  * Pure: no three, no DOM. The loading screen's mood and the cover art use it
  * too, so they always agree with the sky you are about to arrive in.
@@ -36,8 +40,10 @@ export const NIGHT_BELOW = -6;
 /** How long a God mode pick holds the sky before the clock takes it back. */
 export const OVERRIDE_MS = 30 * 60 * 1000;
 
-export type ClockLook = "day" | "sunset" | "night";
 export type SkyPick = "day" | "sunset" | "night" | "aurora";
+export type ClockLook = SkyPick;
+/** Share of each night the aurora is out. */
+export const AURORA_SHARE = 0.25;
 
 export interface SunNow {
   /** Degrees above the horizon (negative below). */
@@ -75,31 +81,87 @@ export interface ClockSky {
 /** The look San Francisco's sky has at a moment. */
 export function clockSky(ms: number = Date.now()): ClockSky {
   const sun = sunAt(ms);
-  const look: ClockLook = sun.elevation > DAY_ABOVE ? "day" : sun.elevation >= NIGHT_BELOW ? "sunset" : "night";
+  let look: ClockLook = sun.elevation > DAY_ABOVE ? "day" : sun.elevation >= NIGHT_BELOW ? "sunset" : "night";
+  if (look === "night") {
+    const w = auroraWindow(ms);
+    if (w && ms >= w.start && ms < w.end) look = "aurora";
+  }
   return { look, dawn: look === "sunset" && sun.morning, elevation: sun.elevation };
+}
+
+/** A small deterministic random number in [0, 1) from an integer. */
+function hash01(n: number): number {
+  let x = (n | 0) ^ 0x9e3779b9;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+
+let windowCache: { dusk: number; dawn: number; start: number; end: number } | null = null;
+
+/**
+ * Tonight's aurora: a quarter of the night (dusk to dawn, civil), starting
+ * at a random point seeded by the night's dusk, so every visitor gets the
+ * same show without anybody writing it down. Null outside the night.
+ */
+export function auroraWindow(ms: number): { start: number; end: number } | null {
+  if (windowCache && ms >= windowCache.dusk && ms < windowCache.dawn) return windowCache;
+  if (sunAt(ms).elevation >= NIGHT_BELOW) return null;
+  const dusk = crossing(ms, NIGHT_BELOW, false, -1);
+  const dawn = crossing(ms, NIGHT_BELOW, true, 1);
+  if (dusk === null || dawn === null) return null;
+  const len = dawn - dusk;
+  const show = len * AURORA_SHARE;
+  // Seeded by the dusk's hour, which every device finds within seconds.
+  const start = dusk + hash01(Math.round(dusk / 3600000)) * (len - show);
+  windowCache = { dusk, dawn, start, end: start + show };
+  return windowCache;
+}
+
+/** When `clockSky` will next show something different (look or dawn), within `horizon` ms. */
+export function nextClockChange(from: number, horizon = OVERRIDE_MS): number | null {
+  const a = clockSky(from);
+  const step = 60 * 1000;
+  for (let t = from + step; t <= from + horizon; t += step) {
+    const b = clockSky(t);
+    if (b.look !== a.look || b.dawn !== a.dawn) return t;
+  }
+  return null;
 }
 
 /** The cover art's four times of day, from the same sun. */
 export function clockCover(ms: number = Date.now()): "sunrise" | "day" | "sunset" | "night" {
   const c = clockSky(ms);
-  return c.look === "sunset" ? (c.dawn ? "sunrise" : "sunset") : c.look;
+  return c.look === "sunset" ? (c.dawn ? "sunrise" : "sunset") : c.look === "aurora" ? "night" : c.look;
 }
 
 /** The next moment after `from` the sun crosses `deg` going up (rising) or down. */
 export function nextCrossing(from: number, deg: number, rising: boolean): number | null {
-  const step = 5 * 60 * 1000;
+  return crossing(from, deg, rising, 1);
+}
+
+/**
+ * The nearest crossing of `deg` going up or down, searching forward (dir 1)
+ * or back (dir -1) from `from`, up to two days.
+ */
+function crossing(from: number, deg: number, rising: boolean, dir: 1 | -1): number | null {
+  // Searching back for a rising crossing is searching forward in reverse time
+  // for a falling one: flip the sense so the test below reads the same.
+  const up = dir === 1 ? rising : !rising;
+  const step = dir * 5 * 60 * 1000;
   let a = from;
   let ea = sunAt(a).elevation - deg;
   for (let i = 0; i < 12 * 24 * 2; i++) {
     const b = a + step;
     const eb = sunAt(b).elevation - deg;
-    if (rising ? ea < 0 && eb >= 0 : ea > 0 && eb <= 0) {
+    if (up ? ea < 0 && eb >= 0 : ea > 0 && eb <= 0) {
       let lo = a;
       let hi = b;
       for (let k = 0; k < 20; k++) {
         const m = (lo + hi) / 2;
         const em = sunAt(m).elevation - deg;
-        if (rising ? em < 0 : em > 0) lo = m;
+        if (up ? em < 0 : em > 0) lo = m;
         else hi = m;
       }
       return hi;
@@ -143,8 +205,10 @@ const isDayPick = (l: SkyPick) => l === "day" || l === "sunset";
  * the clock, which had no `until`) and expired ones mean the clock.
  */
 export function effectiveSky(row: unknown, ms: number = Date.now()): EffectiveSky {
-  const v = (row ?? null) as { day?: boolean; look?: unknown; until?: unknown } | null;
-  const until = typeof v?.until === "number" ? v.until : 0;
+  const v = (row ?? null) as { day?: boolean; look?: unknown; until?: unknown; at?: unknown } | null;
+  let until = typeof v?.until === "number" ? v.until : 0;
+  // The day still turns on time: a pick lets go at the first real change after it was made.
+  if (until > ms && typeof v?.at === "number") until = holdUntil(v.at, until);
   if (v && until > ms) {
     const day = !!v.day;
     const wanted = parsePick(v.look);
@@ -153,4 +217,13 @@ export function effectiveSky(row: unknown, ms: number = Date.now()): EffectiveSk
   }
   const c = clockSky(ms);
   return { look: c.look, dawn: c.dawn, source: "clock", until: 0 };
+}
+
+/**
+ * When a pick made at `at` should let go: `until` (at most 30 minutes on), or
+ * the next real change of San Francisco's sky after `at`, whichever is first.
+ */
+export function holdUntil(at: number, until: number = at + OVERRIDE_MS): number {
+  const change = nextClockChange(at, Math.max(0, until - at));
+  return change !== null && change < until ? change : until;
 }

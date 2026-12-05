@@ -199,7 +199,9 @@ export function createCitySky(t: SkyTargets): CitySky {
     dawn: () => dawn,
     update(dt, cam) {
       time += dt;
-      strength += ((look === "aurora" ? 1 : 0) - strength) * Math.min(1, dt * 1.2);
+      // Slow, so the lights creep in when the night's aurora arrives on the
+      // San Francisco clock rather than switching on.
+      strength += ((look === "aurora" ? 1 : 0) - strength) * Math.min(1, dt * 0.12);
       aurora.update(dt, cam, strength, t.renderer);
       t.setOceanAurora?.(strength > 0.002 ? aurora.reflection : null, strength * 0.95);
       glowAmt += ((look === "sunset" ? 1 : 0) - glowAmt) * Math.min(1, dt / 25);

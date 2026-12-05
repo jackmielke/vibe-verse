@@ -294,7 +294,7 @@ import { createPlacer } from "@/wizard/placer";
 import { registerPlacer } from "@/build-mode/placement";
 import WizardHud from "@/wizard/WizardHud";
 import { createCitySky, isDayLook, lookFor, parseLook, SKY_LOOKS, type SkyLook } from "@/city/sky";
-import { clockSky, effectiveSky, OVERRIDE_MS, sfTime, sunTimes } from "@/city/sfClock";
+import { clockSky, effectiveSky, holdUntil, sfTime, sunTimes } from "@/city/sfClock";
 import { createSkyFade } from "@/city/skyFade";
 import { buildNeon } from "@/city/neon";
 import { createWetStreets } from "@/city/wet";
@@ -1473,8 +1473,8 @@ export default function City() {
         : `sunset ${sfTime(sunset)}, sunrise ${sfTime(sunrise)}`)
       : "";
     return skyOnClock
-      ? `The sky follows San Francisco's sun (${times}). Tap to pick a sky for everybody for 30 minutes.`
-      : `Picked for everybody for up to 30 minutes, then back to San Francisco time (${times}). Tap to change.`;
+      ? `The sky follows San Francisco's sun (${times}), with an aurora for part of every night. Tap to pick a sky for everybody until the next sunrise or sunset, or 30 minutes.`
+      : `Picked for everybody until SF's next sunrise or sunset, or 30 minutes (${times}). Tap to change.`;
   }, [skyOnClock, skyLook]);
   // Thanksgiving dress-up: on by itself in Thanksgiving week, unless switched
   // off (per device). See src/city/thanksgiving.ts.
@@ -4405,14 +4405,12 @@ export default function City() {
         if (!chatOpenRef.current && !msg.self) setChatUnread((n) => n + 1);
       },
       onPeers: (count, online) => setPeers({ count: Math.max(1, count), online }),
-      onTimeMode: (day) => {
-        // A peer pressed the sky button; the shared row with its look and
-        // hold lands a moment later. Hold off the clock until it does.
-        skyHoldUntilRef.current = Math.max(skyHoldUntilRef.current, Date.now() + 10_000);
-        dayModeRef.current = day;
-        setDayMode(day);
-        applyModeRef.current?.(day, 3);
-      },
+      // Deliberately ignored. Peers used to hand a newcomer their day/night
+      // through presence, and that value was whatever they last pressed,
+      // hours ago: Jack opened the city at 8 AM in SF and a peer's stale
+      // "night" won (Dec 5 2026). The sky is San Francisco's clock plus the
+      // shared `time_mode` row now, and both reach every device directly.
+      onTimeMode: () => {},
       onEmote: (emote, fromPeer) => {
         if (!fromPeer) playLocalEmoteRef.current?.(emote);
       },
@@ -6173,6 +6171,7 @@ export default function City() {
           if (!fade) citySky.snap();
           return c;
         },
+        clock: (ms: number) => clockSky(ms),
         follow: () => {
           skyHoldUntilRef.current = 0;
           followClockRef.current?.(0);
@@ -7346,8 +7345,9 @@ export default function City() {
     // cannot flip the whole lobby to night.
     setGuideWorld({
       setSky: (look) => {
-        // This device only, and only for half an hour; then SF's sky again.
-        showSkyRef.current(look, { holdUntil: Date.now() + OVERRIDE_MS, fade: 3 });
+        // This device only, and only until the next real change or half an
+        // hour; then SF's sky again.
+        showSkyRef.current(look, { holdUntil: holdUntil(Date.now()), fade: 3 });
       },
       setWeather: (kind) => {
         setWeatherRef.current?.(kind);
@@ -13925,9 +13925,11 @@ export default function City() {
                 const i = skyOnClock ? -1 : SKY_LOOKS.findIndex((l) => l.look === lookFor(dayMode, skyLook));
                 const nextLook = i + 1 < SKY_LOOKS.length ? SKY_LOOKS[i + 1] : null;
                 const now = Date.now();
-                let value: { day: boolean; look: SkyLook; until: number };
+                let value: { day: boolean; look: SkyLook; until: number; at?: number };
                 if (nextLook) {
-                  value = { day: nextLook.day, look: nextLook.look, until: now + OVERRIDE_MS };
+                  // Holds until SF's next real change (sunrise, sunset, dusk,
+                  // the aurora) or half an hour, whichever comes first.
+                  value = { day: nextLook.day, look: nextLook.look, until: holdUntil(now), at: now };
                   showSky(nextLook.look, { holdUntil: value.until, fade: 1.5, shared: true });
                 } else {
                   const c = clockSky(now);
@@ -13936,7 +13938,6 @@ export default function City() {
                   skyHoldUntilRef.current = 0;
                   showSky(c.look, { dawn: c.dawn, fade: 1.5 });
                 }
-                mpRef.current?.sendTimeMode(value.day);
                 // Persist the lobby-wide pick so every visitor, even ones
                 // that land later or hard-refresh, sees the same sky.
                 // Realtime will broadcast to live peers.

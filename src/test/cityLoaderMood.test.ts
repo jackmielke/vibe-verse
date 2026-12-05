@@ -20,8 +20,8 @@ describe("city loader mood", () => {
   it("follows San Francisco's sun otherwise", () => {
     // Old rows (no until), expired picks and no row at all.
     expect(lookFromRow({ day: false, look: "aurora" }, noonish)).toBe("day");
-    expect(lookFromRow({ day: true, look: "day", until: late - 1 }, late)).toBe("night");
-    expect(lookFromRow(null, late)).toBe("night");
+    expect(lookFromRow({ day: true, look: "day", until: late - 1 }, late)).toBe(clockSky(late).look);
+    expect(["night", "aurora"]).toContain(lookFromRow(null, late));
   });
 
   it("only counts weather that has not worn off", () => {

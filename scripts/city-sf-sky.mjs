@@ -37,6 +37,18 @@ for (const [name, ms, view] of [["sunrise-east", pst(7, 15), EAST], ["noon", pst
   await page.waitForTimeout(2500);
   await snap(name);
 }
+// Tonight's aurora: find a moment inside it, then shoot it after the lights creep in.
+const auroraAt = await page.evaluate(() => {
+  for (let t = Date.UTC(2026, 11, 6, 1); t < Date.UTC(2026, 11, 6, 16); t += 10 * 60_000) if (window.__citySkyClock.clock(t).look === "aurora") return t;
+  return null;
+});
+console.log("aurora at", auroraAt && new Date(auroraAt).toISOString());
+if (auroraAt) {
+  await page.evaluate((t) => window.__citySkyClock.at(t, 0), auroraAt + 30 * 60_000);
+  await shot([-150, 30, 150], [40, 80, -400], 70);
+  await page.waitForTimeout(4000);
+  await snap("aurora-north");
+}
 // A fade: noon cut, then the sunset arriving over 40 s of simulated time.
 await page.evaluate((t) => window.__citySkyClock.at(t, 0), pst(12));
 await shot(...WEST);
