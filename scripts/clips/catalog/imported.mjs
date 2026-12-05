@@ -102,7 +102,7 @@ export const IMPORTED = [
   ["mars-college", "Mars College unicycle", "mars", "Mars College", "unicycle,desert,mars", from(TRAILER, "t-mars")],
   ["trek-bridge", "The Final Frontier bridge", "trek", "The Final Frontier", "space,starship,bridge", from(TRAILER, "t-trek")],
   ["vibequest-run", "VibeQuest platforming", "vibequest", "VibeQuest", "platformer,robot,sky islands", from(CARDS, "vibequest", 5)],
-  ["mort-maze-chase", "Mort's Maze chase", "mort-maze", "Mort's Maze", "maze,chase,arcade", { ...from(CARDS, "mort-maze", 5), crop: "1024:640:331:221" }],
+  ["mort-maze-chase", "Mort's Maze chase", "mort-maze", "Mort's Maze", "maze,chase,arcade", from(CARDS, "mort-maze", 5)],
   ["pool-break", "8-Ball Club shot", "pool", "8-Ball Club", "pool,billiards,8 ball", { ...from(CARDS, "pool", 5), crop: "853:533:427:224" }],
   ["coil-arena", "COIL arena", "coil", "COIL", "snake,arena,neon", from(CARDS, "coil", 5)],
   ["blob-dish", "BLOB in the petri dish", "blob", "BLOB", "blob,eat,arena", from(CARDS, "blob", 5)],
