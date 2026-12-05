@@ -26,3 +26,13 @@ searchable page where Jack picks favourites for trailers.
 - About 1.3 s a frame with three takes running, so a 4 s take is 4 to 5
   minutes including the /city boot. Don't edit `src/` while takes run (Vite
   hot reload kills them).
+
+## Compilations (music cuts from the picks)
+
+`python3 scripts/clips/compile.py scripts/clips/compilations/<name>.json` cuts
+clips to a soundtrack cue with every cut on the beat, plus an optional opening
+lower third and end card. The JSON holds the music, its bpm and first-beat
+phase, and `[clip id, beats, start offset]` per shot. Output goes to
+`/mnt/project-files/clip-library/compilations/`. Jack's favourites
+(`favorites.json`) are the first place to pull shots from for Dailies,
+trailers and films.
