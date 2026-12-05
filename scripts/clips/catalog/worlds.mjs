@@ -9,15 +9,17 @@ import { PLANS as CARDS } from "../../film/plans.mjs";
 const cap = (p, s = 5) => ({ ...p, seconds: Math.min(p.seconds ?? 4, s) });
 
 /** Hold keys from the preroll, drag the view slowly so it pans. */
-const walk = (route, { keys = ["w"], turn = 4, warmup = 15000, click = true, ready, setup } = {}) => world({
+/** Press a start button by its label (a menu before the world draws), then let it load. */
+const press = async (t, start) => { if (!start) return; await t.page.getByRole("button", { name: start }).first().click({ timeout: 60000 }); await t.wait(10000); };
+const walk = (route, { keys = ["w"], turn = 4, warmup = 15000, click = true, ready, setup, start } = {}) => world({
   route, warmup, ready,
-  setup: async (t) => { if (click) await t.click(); if (setup) await setup(t); },
+  setup: async (t) => { await press(t, start); if (click) await t.click(); if (setup) await setup(t); },
   input: async (t, i) => { if (i === -24) await t.hold(...keys); if (i >= -24 && turn) await t.look(turn, 0, true); },
 });
 /** Open a self-playing ?shot route (optionally holding keys). */
-const shot = (route, { hold = [], warmup = 12000, click = true, ready, setup } = {}) => world({
+const shot = (route, { hold = [], warmup = 12000, click = true, ready, setup, start } = {}) => world({
   route, warmup, ready,
-  setup: async (t) => { if (click) await t.click(); if (setup) await setup(t); },
+  setup: async (t) => { await press(t, start); if (click) await t.click(); if (setup) await setup(t); },
   input: async (t, i) => { if (i === -24 && hold.length) await t.hold(...hold); },
 });
 
@@ -122,26 +124,26 @@ export const WORLDS = [
   })],
 
   /* ---------------- Other worlds ---------------- */
-  ["horizon-garden", "Horizon Garden monuments at dawn", "horizon", "Horizon Garden", "island,dawn,monuments,calm", walk("/horizon", { warmup: 20000 })],
+  ["horizon-garden", "Horizon Garden monuments at dawn", "horizon", "Horizon Garden", "island,dawn,monuments,calm", walk("/horizon", { warmup: 45000 })],
   ["venus-rising", "Venus Rising: off the mass driver", "venus", "Venus Rising", "venus,space,launch,clouds", walk("/venus", { warmup: 20000 })],
-  ["conservatory", "The Conservatory glasshouse in the rain", "conservatory", "The Conservatory", "glasshouse,rain,plants,calm", walk("/conservatory", { warmup: 20000 })],
+  ["conservatory", "The Conservatory glasshouse in the rain", "conservatory", "The Conservatory", "glasshouse,rain,plants,calm", walk("/conservatory", { warmup: 20000, start: /go in/i })],
   ["better-fortnite", "Better Fortnite build fight", "better-fortnite", "Better Fortnite", "battle royale,build,grapple", walk("/better-fortnite", { warmup: 25000 })],
   ["volt-volley", "Volt Volley neon paddle duel", "volley", "Volt Volley", "paddle,neon,two player", shot("/volt-volley?shot")],
   ["solitaire", "Solitaire cards flying home", "solitaire", "Solitaire", "cards,solitaire,classic", shot("/solitaire?shot")],
   ["flag-war", "Flag War: every flag moves at once", "flag-war", "Flag War", "strategy,flags,islands", shot("/flag-war?shot")],
   ["blue-angels", "Blue Angels formation over Seattle", "blue-angels", "Blue Angels", "jets,formation,flying,seattle", walk("/blue-angels", { warmup: 25000, keys: [] })],
-  ["thalassa-harbour", "Thalassa harbour town", "thalassa", "Thalassa", "harbour,town,greek,sea", walk("/thalassa", { warmup: 20000 })],
+  ["thalassa-harbour", "Thalassa harbour town", "thalassa", "Thalassa", "harbour,town,greek,sea", walk("/thalassa", { warmup: 20000, start: /enter the harbour/i })],
   ["vibeverse-orbit", "The Vibeverse from orbit", "vibeverse", "The Vibeverse", "space,stars,orbit,ship", walk("/vibeverse", { warmup: 20000 })],
   ["empyrean-glass-city", "The Empyrean glass city", "empyrean", "The Empyrean", "glass city,sky,frozen lake", shot("/empyrean?shot", { warmup: 20000 })],
-  ["airship-pathfinder", "Pathfinder airship over the bay", "airship", "Pathfinder", "airship,zeppelin,sunset,bay", walk("/airship", { warmup: 20000, keys: [] })],
-  ["duck-on-my-head", "Duck On My Head house party", "duck", "Duck On My Head", "robot,duck,party,funny", walk("/duck", { warmup: 20000, keys: [] })],
+  ["airship-pathfinder", "Pathfinder airship over the bay", "airship", "Pathfinder", "airship,zeppelin,sunset,bay", walk("/airship", { warmup: 20000, keys: [], start: /cast off/i })],
+  ["duck-on-my-head", "Duck On My Head house party", "duck", "Duck On My Head", "robot,duck,party,funny", walk("/duck", { warmup: 20000, keys: [], start: /wake up/i })],
   ["phangan-scooter", "Flow Phangan scooter ride", "phangan", "Flow Phangan", "scooter,island,thailand", cap(CARDS.phangan)],
-  ["coast-road-longboard", "Coast Road longboarding to the sea", "coast-road", "Coast Road", "longboard,downhill,sea", walk("/coast-road", { warmup: 20000 })],
+  ["coast-road-longboard", "Coast Road longboarding to the sea", "coast-road", "Coast Road", "longboard,downhill,sea", walk("/coast-road", { warmup: 20000, start: /^painted/i })],
   ["seafair-hydros", "Seafair 2117 hydroplanes", "seafair", "Seafair 2117", "hydroplane,lake,future,seattle", walk("/seafair", { warmup: 20000, keys: [] })],
-  ["glass-lake-skate", "Skating the Glass Lake under the aurora", "glass-lake", "The Glass Lake", "skate,ice,aurora,night", walk("/glass-lake", { warmup: 20000 })],
+  ["glass-lake-skate", "Skating the Glass Lake under the aurora", "glass-lake", "The Glass Lake", "skate,ice,aurora,night", walk("/glass-lake", { warmup: 20000, start: /step onto the ice/i })],
   ["first-light-lake", "First Light: a lake before sunrise", "first-light", "First Light", "lake,sunrise,calm", walk("/first-light", { warmup: 20000 })],
   ["edm-town", "EDM Town lasers and dancing crowd", "edm-town", "EDM Town", "festival,lasers,dance,neon", walk("/edm-town", { warmup: 20000 })],
-  ["island-explorer", "Island Explorer", "island-explorer", "Island Explorer", "island,walk,character", walk("/island-explorer", { warmup: 20000 })],
+  ["island-explorer", "Island Explorer", "island-explorer", "Island Explorer", "island,walk,character", walk("/island-explorer", { warmup: 20000, start: /play as scout/i })],
   ["space-outpost", "Space Outpost asteroid show", "space", "Space Outpost", "space,asteroid,alien,show", walk("/space", { warmup: 20000, keys: [] })],
   ["evolve-creature", "Evolution creature sim", "evolve", "Evolution", "creature,evolve,eat", walk("/evolve", { warmup: 20000 })],
   ["fractal-museum", "Fractal Museum", "museum", "Fractal Museum", "fractals,museum,art", walk("/museum", { warmup: 20000, turn: 12 })],
@@ -149,6 +151,6 @@ export const WORLDS = [
   ["orbit-gravity", "Orbit: threading the gates", "orbit", "Orbit", "gravity,gates,arcade", shot("/orbit", { hold: ["Space"] })],
   ["bot-battle", "Bot Battle", "bots", "Bot Battle", "robots,battle,rock paper scissors", shot("/bots", { click: false })],
   ["village-healdsburg", "Healdsburg Village", "village", "Healdsburg Village", "map,village,vibey", walk("/welcome", { warmup: 20000, keys: [] })],
-  ["cannon-chase-space", "Cannon Chase in outer space", "cannon-run", "Cannon Chase", "cannon,space,rockets", shot("/cannon-run?shot&space", { warmup: 20000 })],
+  ["cannon-chase-space", "Cannon Chase in outer space", "cannon-run", "Cannon Chase", "cannon,space,rockets", shot("/cannon-run?shot&space", { warmup: 20000, start: /light the fuse/i })],
   ["rainbow-road-kart-2", "Vibe Kart on the Prism Skyway, second lap", "rainbow-road", "Vibe Kart", "kart,rainbow road,racing", cap(CARDS["rainbow-road"])],
 ];
