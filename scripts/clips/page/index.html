@@ -34,7 +34,8 @@ main{padding:18px max(4vw,16px) 60px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .film{position:relative;aspect-ratio:16/9;background:#000;cursor:pointer;border:0;padding:0;border-radius:0;width:100%;display:block}
-.film img,.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.film img,.film video,.film .th{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.film .th{background-size:800% 800%;background-repeat:no-repeat}
 .film::before,.film::after{content:"";position:absolute;left:0;right:0;height:7px;z-index:2;background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.28) 6px 11px);pointer-events:none}
 .film::before{top:3px}.film::after{bottom:3px}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#a59cbd;font-size:13px;background:repeating-linear-gradient(135deg,#171324 0 12px,#1d1830 12px 24px)}
@@ -132,7 +133,7 @@ const label = { filmed: "", retake: "Retake soon", queued: "Filming soon", plann
 function card(c, i) {
   const has = c.state === "filmed" || c.state === "retake";
   return `<article class="card"><button class="film" data-i="${i}" aria-label="Watch ${esc(c.title)}">
-    ${has ? `<img loading="lazy" src="p/${esc(c.id)}.jpg" alt="">` : `<span class="empty">${esc(label[c.state])}</span>`}
+    ${has && c.th ? `<i class="th" style="background-image:url(p/a${c.th[0]}.jpg);background-position:${(c.th[1] * 100 / 7).toFixed(3)}% ${(c.th[2] * 100 / 7).toFixed(3)}%"></i>` : `<span class="empty">${esc(label[c.state])}</span>`}
     ${label[c.state] && has ? `<span class="tag ${c.state}">${esc(label[c.state])}</span>` : ""}
     ${rsOn(c) ? `<span class="rsb">Reshoot asked</span>` : ""}</button>
     <div class="meta"><h3>${esc(c.title)}</h3><small>${esc(c.area)}</small>
@@ -166,7 +167,7 @@ function open(i) {
   const has = c.state === "filmed" || c.state === "retake";
   if (!has) return;
   cur = i;
-  $("#dv").src = has ? `v/${c.id}.mp4` : ""; $("#dv").poster = has ? `p/${c.id}.jpg` : "";
+  $("#dv").src = has ? `v/${c.id}.mp4` : ""; $("#dv").poster = "";
   $("#dt").textContent = c.title;
   $("#dm").textContent = `${c.area} · ${c.tags.join(", ")}${has ? "" : " · not filmed yet"}`;
   $("#did").textContent = c.id + (c.take > 1 ? ` (take ${c.take})` : "");
@@ -210,7 +211,7 @@ document.addEventListener("click", (e) => {
   if (e.target.id === "more") { shown += 60; render(); }
 });
 document.addEventListener("pointerover", (e) => {
-  const f = e.target.closest(".film"); if (!f || f.querySelector("video") || !f.querySelector("img")) return;
+  const f = e.target.closest(".film"); if (!f || f.querySelector("video") || !f.querySelector(".th")) return;
   const c = list[Number(f.dataset.i)]; if (!c) return;
   const v = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.src = `v/${c.id}.mp4`;
   v.play().catch(() => {}); f.appendChild(v);
