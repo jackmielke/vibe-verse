@@ -51,6 +51,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-fewer-popups",
+    date: "2026-12-05",
+    emoji: "🤫",
+    title: "Vibe City pipes down",
+    body: "Fewer pop-ups. The Snow War now comes round once an hour, and you only see it near the parade street or in its two-minute call to arms. No more notices for things happening across town, and the snowball hint only shows when you are standing on snow.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-night-market",
     date: "2026-12-05",
     emoji: "🏮",
