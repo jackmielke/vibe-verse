@@ -51,6 +51,25 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-05-city-buildings-rebuild",
+    date: "2026-12-05",
+    emoji: "🏗️",
+    title: "Vibe City's buildings stand their ground",
+    body:
+      "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-05-music-switch",
+    date: "2026-12-05",
+    emoji: "🔇",
+    title: "Turn the music off anywhere",
+    body: "The music is quieter now, and you can switch it off from the menu under your face in the top bar, or set the volume in Settings. The Vibe Verse remembers your choice. The 🎶 button in the corner still works too.",
+    tag: "update",
+  },
+  {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
     emoji: "🌅",

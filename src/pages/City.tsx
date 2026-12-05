@@ -2463,6 +2463,10 @@ export default function City() {
     (window as unknown as Record<string, unknown>).__cityCollapse = district.collapse;
     // A building that falls over takes its neon sign with it.
     district.collapse.onEvent((e) => {
+      if (e.kind === "risen") {
+        neon.showIn(e.minX, e.maxX, e.minZ, e.maxZ);
+        return;
+      }
       if (e.kind !== "fall") return;
       const b = district.collapse.info(e.id);
       if (b) neon.hideIn(b.minX, b.maxX, b.minZ, b.maxZ);

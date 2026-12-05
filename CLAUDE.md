@@ -428,6 +428,10 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
   the cinema nothing from outside plays, nor any lobby music. Keep new
   venues to that radius.
   Every other world is left alone.
+  **Muting:** Music on/off is in the profile menu and Settings (with a
+  volume slider), beside the 🎶 `MusicControl` on menus and in /city's
+  chips; all write `vv.soundtrack`. Default volume is 0.3 (Jack found 0.45
+  loud, Dec 5); `SETTINGS_V` in `director.ts` lowers older saved levels once.
   VIBE FM, the city's mute and any `<video>`/`<audio>` playing with sound
   claim the floor (`soundtrack().claim(key, on)`) and it fades under them.
 - **`node scripts/audio-audit.mjs /route ...` is the audio check.** It taps
