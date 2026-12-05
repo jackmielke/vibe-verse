@@ -30,7 +30,10 @@ const FADE_S = 2.4;
 const SETTLE_MS = 1200;
 const STORE_KEY = "vv.soundtrack";
 const INTRO_KEY = "vv.soundtrack.intro";
-export const DEFAULT_VOLUME = 0.45;
+/** Jack, Dec 5: "a little loud". Was 0.45; the level is volume squared, so this is about 7 dB quieter. */
+export const DEFAULT_VOLUME = 0.3;
+/** Bumped when the default drops, so a saved louder level from before is brought down once. */
+const SETTINGS_V = 2;
 
 export interface SoundtrackState {
   /** The cue that should be playing, before claims and mute. */
@@ -56,9 +59,11 @@ function loadSettings(): { volume: number; muted: boolean } {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
-      const v = JSON.parse(raw) as { volume?: number; muted?: boolean };
+      const v = JSON.parse(raw) as { volume?: number; muted?: boolean; v?: number };
+      let volume = typeof v.volume === "number" ? Math.max(0, Math.min(1, v.volume)) : DEFAULT_VOLUME;
+      if ((v.v ?? 1) < SETTINGS_V) volume = Math.min(volume, DEFAULT_VOLUME);
       return {
-        volume: typeof v.volume === "number" ? Math.max(0, Math.min(1, v.volume)) : DEFAULT_VOLUME,
+        volume,
         muted: !!v.muted,
       };
     }
@@ -183,7 +188,7 @@ class Director {
 
   private save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(this.settings));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...this.settings, v: SETTINGS_V }));
     } catch {
       /* ignore */
     }

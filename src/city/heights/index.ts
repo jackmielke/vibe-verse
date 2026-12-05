@@ -50,7 +50,8 @@ export interface Heights {
    * Step into the nearest elevator and close the doors (the HUD then shows the
    * ride). Returns false if you are not at one.
    */
-  board(p: THREE.Vector3): boolean;
+  /** `anywhere`: from anywhere in the lobby (the concierge walks you over), not just at the doors. */
+  board(p: THREE.Vector3, anywhere?: boolean): boolean;
   /** The ride is over: put the player at this stop (the doors open there). */
   arrive(stop: HeightsStop): void;
   /** Riding or at home: hold the player where they are. */
@@ -780,11 +781,11 @@ export function buildHeights(opts: { lowDetail: boolean; concierge?: string }): 
       }
       return null;
     },
-    board(p) {
+    board(p, anywhere = false) {
       if (ride) return false;
       if (inLobby(p.x, p.y, p.z)) {
         const n = nearestLift(p);
-        if (n.d > REACH + 1.2) return false;
+        if (!anywhere && n.d > REACH + 1.2) return false;
         const c = SPOTS.cab[n.i];
         ride = { at: "lobby", hold: spot(c.x, 0.05, c.z), doors: liftDoors[n.i] };
         return true;
