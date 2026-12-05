@@ -38,6 +38,42 @@ const CORS = {
 
 type ChatTurn = { role: "user" | "assistant"; content: string };
 
+
+// Daily budget (Dec 2026): every call costs money on OpenRouter, so it is
+// counted per caller and for everybody in `vibe_spend` through
+// `vibe_spend_take`, the same counter the voice caps and rock-minds use.
+// Env TREK_COMMS_PER_DAY / TREK_COMMS_ALL_PER_DAY override the defaults.
+const SPEND_KIND = "trek-comms";
+const SPEND_PER_DAY = Number(Deno.env.get("TREK_COMMS_PER_DAY") ?? 60);
+const SPEND_ALL_PER_DAY = Number(Deno.env.get("TREK_COMMS_ALL_PER_DAY") ?? 1500);
+const spendMemory = new Map<string, number>();
+async function spendTake(who: string, cap: number): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (url && key) {
+    try {
+      const r = await fetch(`${url}/rest/v1/rpc/vibe_spend_take`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ _kind: SPEND_KIND, _who: who, _amount: 1, _cap: cap }),
+      });
+      if (r.ok) return (await r.json()) === true;
+    } catch { /* fall through to the per-instance count */ }
+  }
+  const k = `${new Date().toISOString().slice(0, 10)}|${who}`;
+  const used = (spendMemory.get(k) ?? 0) + 1;
+  if (used > cap) return false;
+  spendMemory.set(k, used);
+  return true;
+}
+/** null when the call may go ahead, otherwise the refusal code. */
+async function overBudget(req: Request): Promise<"daily" | "daycap" | null> {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
+  if (!(await spendTake(ip, SPEND_PER_DAY))) return "daily";
+  if (!(await spendTake("all", SPEND_ALL_PER_DAY))) return "daycap";
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
@@ -73,6 +109,8 @@ Deno.serve(async (req) => {
 
   let upstream: Response;
   try {
+    const spendCode = await overBudget(req);
+    if (spendCode) return json({ error: "Comms are quiet for today.", code: spendCode }, 429);
     upstream = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
