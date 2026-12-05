@@ -1,0 +1,153 @@
+{
+ "date": "2026-12-05",
+ "kicker": "Saturday, December 5",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-05.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-05.mp4",
+ "shots": [
+  {
+   "src": "/mnt/project-files/clip-library/clips/city-drone-sunset.mp4",
+   "t": 0.0,
+   "d": 5.0
+  },
+  {
+   "image": "/mnt/project-files/city-sf-sky/02-sunset.png",
+   "box": [
+    0,
+    0,
+    1280,
+    545
+   ],
+   "d": 4.4,
+   "zoom": 0.08
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/sky-sunset-plaza.mp4",
+   "t": 0.0,
+   "d": 3.6
+  },
+  {
+   "image": "/mnt/project-files/heights/street.png",
+   "box": [
+    0,
+    60,
+    1280,
+    605
+   ],
+   "d": 3.4,
+   "zoom": 0.08
+  },
+  {
+   "image": "/mnt/project-files/heights/crown.png",
+   "box": [
+    0,
+    100,
+    1280,
+    645
+   ],
+   "d": 2.6,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/heights/home-penthouse-arrive.jpg",
+   "box": [
+    0,
+    0,
+    1280,
+    545
+   ],
+   "d": 3.8,
+   "zoom": 0.08
+  },
+  {
+   "image": "/mnt/project-files/rock-break/05-night-searchlights.png",
+   "box": [
+    100,
+    100,
+    1280,
+    600
+   ],
+   "d": 2.6,
+   "zoom": 0.08
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/quest-rock-break.mp4",
+   "t": 0.0,
+   "d": 3.4
+  },
+  {
+   "image": "/mnt/project-files/science-center/hall.png",
+   "box": [
+    0,
+    150,
+    1280,
+    695
+   ],
+   "d": 3.8,
+   "zoom": 0.08
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/sky-night-neon.mp4",
+   "t": 0.0,
+   "d": 4.2
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/city-skyline-sunset.mp4",
+   "t": 0.0,
+   "d": 3.8
+  }
+ ],
+ "captions": [
+  [
+   0.4,
+   2.96,
+   "Daily log. December the fifth."
+  ],
+  [
+   3.5,
+   7.6,
+   "The sky over Vibe City keeps San Francisco's hours now."
+  ],
+  [
+   7.68,
+   10.24,
+   "When the sun sets there, it sets here."
+  ],
+  [
+   10.96,
+   15.2,
+   "There's a forty storey tower downtown. You can buy a flat in it."
+  ],
+  [
+   15.28,
+   18.4,
+   "The penthouse has a piano. I can't play it."
+  ],
+  [
+   19.2,
+   23.36,
+   "Across the bay, the inmates on The Rock have started thinking out loud."
+  ],
+  [
+   23.52,
+   24.6,
+   "Mostly about pudding."
+  ],
+  [
+   25.68,
+   28.43,
+   "Three new big ideas at the Science Center."
+  ],
+  [
+   29.24,
+   32.84,
+   "And the streets went quiet, so you can hear the city."
+  ],
+  [
+   33.4,
+   34.08,
+   "Goodnight."
+  ]
+ ]
+}
