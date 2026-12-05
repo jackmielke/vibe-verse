@@ -365,7 +365,7 @@ the same eight stalls turn over.
 ## The Snow War
 
 /city's live event and the Vibe Life Season 2 opener: `src/city/snowwar/`
-plus `src/components/city/SnowWarHud.tsx`. Every twenty minutes on the UTC
+plus `src/components/city/SnowWarHud.tsx`. Once an hour on the UTC
 clock (`schedule.ts`: 2 min warning, 7 min battle in three waves, 1 min wrap)
 the Admiral's Frostwing march down the parade street (z = -20) from an Ice
 Fortress at x = 138 toward the plaza, past three crew forts. Snowballs (Z)

@@ -29,6 +29,8 @@ const PENGUIN_LINES = ["🐧 Bonk! Right on the beak.", "🐧 Honk! It flops on 
 export interface SnowHud {
   /** Snowballs are available here and now. */
   canThrow: boolean;
+  /** Snow under your feet, so the Press Z hint is worth showing. */
+  onSnow: boolean;
   onIsland: boolean;
   /** Players you have hit, and times you have been hit, this visit. */
   hits: number;
@@ -59,6 +61,8 @@ export interface SnowPlay {
     /** On foot and free to throw. */
     free: boolean;
     snowy: boolean;
+    /** Standing on snow right now (grounded, outdoors, not on a deck). Only the hint reads it. */
+    onSnow?: boolean;
     name: string;
   }): void;
   /** Throw along this direction (from the camera). False if not allowed yet. */
@@ -267,6 +271,7 @@ export function createSnowPlay(o: {
 
   const canThrowNow = (snowy: boolean) => snowy || meOnIsland;
   let lastSnowy = false;
+  let lastOnSnow = false;
   let lastFree = false;
   const me = new THREE.Vector3();
 
@@ -277,6 +282,7 @@ export function createSnowPlay(o: {
       me.copy(ctx.me);
       myName = ctx.name || "pilot";
       lastSnowy = ctx.snowy;
+      lastOnSnow = ctx.onSnow ?? ctx.snowy;
       lastFree = ctx.free;
       cool = Math.max(0, cool - dt);
       meOnIsland = factions.onIsland(ctx.me);
@@ -480,6 +486,7 @@ export function createSnowPlay(o: {
       if (myTeam >= 0) counts[myTeam]++;
       return {
         canThrow: canThrowNow(lastSnowy) && lastFree,
+        onSnow: lastOnSnow || meOnIsland,
         onIsland: meOnIsland,
         hits,
         splats,

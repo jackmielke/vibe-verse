@@ -175,6 +175,7 @@ import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type Airp
 import { dutyFreeShop } from "@/city/airport/dutyFree";
 import { AirportHud } from "@/components/city/AirportHud";
 import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
+import { CARRIER } from "@/city/jets/show";
 import { JetHud } from "@/components/city/JetHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
@@ -2338,12 +2339,9 @@ export default function City() {
     let guardToasted = false;
     const offGuard = glitchGuard.onChange((tier, why) => {
       setGuardTier(tier.key);
-      if (why === "auto" && !guardToasted) {
-        guardToasted = true;
-        toast(`🛡️ Glitch Guard: ${tier.label}`, {
-          description: "It caught some lag and smoothed things out. Pick a setting yourself under God mode.",
-        });
-      }
+      // No toast when it steps down on its own: a quality setting is not
+      // something to interrupt play for (Jack, Dec 5). God mode shows it.
+      if (why === "auto" && !guardToasted) guardToasted = true;
     });
     if (import.meta.env.DEV || new URLSearchParams(window.location.search).has("debug")) {
       /**
@@ -2922,7 +2920,8 @@ export default function City() {
     const war = createPenguinWar({
       groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
       blocked: (x, z, y) => blockedAt(x, z, y),
-      onEvent: (text) => toast(text),
+      // Penguins knocked out or hatching across town is chatter, not news (Jack, Dec 5).
+      onEvent: () => {},
     });
     scene.add(war.group);
     warRef.current = war;
@@ -3518,10 +3517,8 @@ export default function City() {
             description: "Another rebel is holding the pad with you. FIRE at will!",
           });
         } else if (performance.now() > rebelHintMutedUntil && enteredRef.current) {
+          // Somebody else's fight far away: no toast any more (Jack, Dec 5).
           rebelHintMutedUntil = performance.now() + 180_000;
-          toast("⭐ Rebel Defense is live on the Vibe Star", {
-            description: "A rebel is holding the pad right now — fly over and join the fight!",
-          });
         }
       }
     };
@@ -4912,7 +4909,8 @@ export default function City() {
       force: new URLSearchParams(window.location.search).get("sealife"),
       onSighting: (kind, first) => {
         const [title, description] = SIGHTING[kind];
-        toast(title, { description: first ? `${description} First sighting!` : description });
+        // A first sighting is a discovery; the tenth whale is scenery (Jack, Dec 5).
+        if (first) toast(title, { description: `${description} First sighting!` });
       },
     });
     scene.add(seaLife.group);
@@ -8049,7 +8047,17 @@ export default function City() {
       }
       {
         const w = snowWar.hud();
-        const show = w.phase !== "quiet" || w.riding;
+        /* Only where it matters (Jack, Dec 5: on the carrier or up in the sky
+           the chip was noise). Near the parade street you see the whole war;
+           anywhere else in the streets you get the two-minute call to arms
+           and nothing after; off in the sky, at sea or on another island,
+           nothing at all. */
+        const pp = player.position;
+        const fx = Math.min(SNOW_WAR_FIELD.x1, Math.max(SNOW_WAR_FIELD.x0, pp.x));
+        const warDist = Math.hypot(pp.x - fx, pp.z - SNOW_WAR_FIELD.z);
+        const inStreets = pp.y < 30 && warDist < 260;
+        const nearWar = pp.y < 40 && warDist < 90;
+        const show = w.riding || (w.phase !== "quiet" && (nearWar || (w.phase === "warning" && inStreets)));
         const wr = show ? { ...w, left: Math.ceil(w.left), untilNext: Math.ceil(w.untilNext), frozen: Math.round(w.frozen * 4) / 4, forts: w.forts.map((f) => Math.round(f * 20) / 20), fortress: Math.round(w.fortress * 50) / 50 } : null;
         const wk = wr ? JSON.stringify(wr) : "";
         if (wk !== lastSnowWarKey) {
@@ -10602,9 +10610,11 @@ export default function City() {
         dragon.pose = dv.pose;
         if (dv.where !== dragonWhere) {
           dragonWhere = dv.where;
-          const nearBay = player.position.z > 380 && player.position.y < 200;
-          if (dv.where === "toCarrier" && nearBay) toast("🐉 The dragon is flying in!", { description: "It is heading for the carrier. It stays for five minutes: walk up and ride it." });
-          else if (dv.where === "carrier" && nearBay) toast("🐉 The dragon has landed on the carrier", { description: "It is perched at the front of the VVS Daybreak's deck. Walk up and press F to ride it." });
+          /* The flight in is something you can see; only say so once it has
+             landed and you are on or beside the carrier, where it can be
+             ridden (Jack, Dec 5: ambient announcements are noise). */
+          const onCarrierNow = Math.abs(player.position.x - CARRIER.x) < 120 && player.position.z > CARRIER.bow - 80 && player.position.z < CARRIER.stern + 80 && player.position.y < 120;
+          if (dv.where === "carrier" && onCarrierNow) toast("🐉 The dragon has landed on the carrier", { description: "It is perched at the front of the VVS Daybreak's deck. Walk up and press F to ride it." });
         }
       }
       dragon.update(dt, now);
@@ -10723,11 +10733,7 @@ export default function City() {
           // Tell people once a session when the market opens for the night.
           if (night && !marketNightSeen && enteredRef.current) {
             marketNightSeen = true;
-            if (!marketNightPin()) {
-              window.setTimeout(() => {
-                toast("🏮 The Night Market is open", { description: "Lanterns, dumplings and Glow Gloves, on the block west of Chinatown. Look for Night Market in the travel menu." });
-              }, 25000);
-            }
+            // No "the Night Market is open" toast: the lanterns say it (Jack, Dec 5).
           }
         }
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
@@ -10953,8 +10959,8 @@ export default function City() {
           for (const ev of metro.events()) {
             if (ev.type === "arrive") soundsRef.current?.chime?.(ev.ghost ? 2 : 3);
             else if (ev.type === "secret") {
+              // Only a chime: the secret is for whoever goes looking (Jack, Dec 5).
               soundsRef.current?.chime?.(6);
-              toast("🕛 Midnight", { description: "Somewhere under The Rock, a wall slid open." });
             } else if (ev.type === "found") {
               soundsRef.current?.fanfare?.();
               toast(ev.title, { description: ev.body });
@@ -11035,10 +11041,13 @@ export default function City() {
             peakY = llock.y;
           }
           for (const ev of launch.events()) {
-            if (ev.type === "liftoff") toast("🚀 Liftoff!", { description: "Big Steel has cleared the tower at Cape Vibe." });
-            else if (ev.type === "catch") {
+            // Only for whoever is at Cape Vibe to watch it (Jack, Dec 5).
+            const atCape = player.position.distanceTo(launch.entrance) < 300;
+            if (ev.type === "liftoff") {
+              if (atCape) toast("🚀 Liftoff!", { description: "Big Steel has cleared the tower at Cape Vibe." });
+            } else if (ev.type === "catch") {
               soundsRef.current?.chime(5);
-              toast("🥢 Caught!", { description: "The tower caught the booster with its chopsticks." });
+              if (atCape) toast("🥢 Caught!", { description: "The tower caught the booster with its chopsticks." });
             } else if (ev.type === "landed" && ev.riding) {
               soundsRef.current?.fanfare?.();
               toast("🔴 Welcome to Mars", { description: "Big Steel touched down on the red planet. Mind the gremlins." });
@@ -11117,7 +11126,7 @@ export default function City() {
               const gone = `That ${JET_TYPES[ev.kind].name} is gone. The ground crew needs ${Math.round(JET_TYPES_RESPAWN / 60)} minutes to bring up another one on that spot.`;
               toast(ev.style === "splash" ? "🌊 SPLOOSH! Into the bay!" : ev.style === "boing" ? "🤕 BOING! Boinked it." : "💥 KABOOM!", { description: gone });
             } else if (ev.type === "show" && ev.on) {
-              toast("✈️ The Vibe Angels are launching!", { description: "The Diamond is taking off from the carrier south of the city. Look up." });
+              // The Diamond is visible from the whole bay; no toast (Jack, Dec 5).
             } else if (ev.type === "exit" && ev.airborne) {
               toast("🪂 Ejected!", { description: "Chute's open. Watch your empty jet go out with a bang. Its spot on the carrier stays empty for a few minutes." });
             } else if (ev.type === "restock" && player.position.z > 500) {
@@ -11218,13 +11227,8 @@ export default function City() {
           heist.visible = true;
           // Announce only once per session — the golden beacon is the
           // real signal; repeat toasts read as confusing spam.
-          if (enteredRef.current && !heistToastShown) {
-            heistToastShown = true;
-            toast("🪙 Zeppelin Heist", {
-              description:
-                "A sky coin appears on the zeppelin every few minutes. Look for the golden beacon and grab it for +15 ✦.",
-            });
-          }
+          // The golden beacon is the signal; the toast was ambient noise (Jack, Dec 5).
+          if (enteredRef.current && !heistToastShown) heistToastShown = true;
         }
         if (heistActive) {
           heist.position.set(
@@ -11267,13 +11271,8 @@ export default function City() {
         if (inCity && !heistChase.isActive() && now >= chaseNextAt) {
           heistChase.start(now);
           setHeistChaseOn(true);
-          if (enteredRef.current) {
-            toast("🚨 HEIST!", {
-              description: chaseAnnounced
-                ? "The getaway kart is back on the city streets."
-                : "A gremlin cracked the city vault! Chase the getaway kart through the streets and ram it to recover the loot (+25 ✦).",
-            });
-          }
+          // The HEIST chip says it; a toast on top was a second pop-up for the
+          // same thing, wherever you were (Jack, Dec 5).
           chaseAnnounced = true;
         }
         weather.update(dt, player.position);
@@ -11302,6 +11301,16 @@ export default function City() {
               drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active() &&
               !swimming && !underwater.submerged() && !zooRiding && !circusRiding && !partyBus.riding() && !cinemaSeatedRef.current,
             snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
+            /* The Press Z hint only where there is snow under your feet: not
+               mid-air, not on the carrier's or the ferry's deck, not indoors
+               (Jack, Dec 5). Throwing itself is unchanged. */
+            onSnow:
+              snowWar.inZone(player.position) ||
+              (snowCover.depth() > 0.3 &&
+                onGround &&
+                !(Math.abs(player.position.x - CARRIER.x) < CARRIER.half + 4 && player.position.z > CARRIER.bow - 10 && player.position.z < CARRIER.stern + 10 && player.position.y > CARRIER.top - 4) &&
+                !bay.ferry.info(player.position).aboard &&
+                !(arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position))),
             name: localStorage.getItem("city.playerName") ?? "pilot",
           });
           {
@@ -11564,6 +11573,8 @@ export default function City() {
           crashFx.kick(0.1);
         }
         if (chaseEv) {
+          // How it ended is only news to somebody who was chasing it.
+          const chaseNear = Math.hypot(player.position.x - heistChase.pos().x, player.position.z - heistChase.pos().z) < 140;
           setHeistChaseOn(false);
           chaseNextAt = now + CHASE_PERIOD_MS;
           if (chaseEv === "caught") {
@@ -11576,12 +11587,12 @@ export default function City() {
             });
           } else if (chaseEv === "busted") {
             crashFx.explode(heistChase.pos().x, 0.8, heistChase.pos().z, 0.9, 0x31161f);
-            if (enteredRef.current) {
+            if (enteredRef.current && chaseNear) {
               toast("🚓 The police got the getaway kart", {
                 description: "They rammed it off the road before you did. Beat them to it next time.",
               });
             }
-          } else if (enteredRef.current) {
+          } else if (enteredRef.current && chaseNear) {
             toast("🚁 The getaway kart escaped…", {
               description: "The gremlin vanished into an alley with the loot. It'll be back.",
             });
@@ -15453,7 +15464,7 @@ export default function City() {
       )}
 
       {/* Snowballs: the touch button, the frost when you are hit, and the line of news. */}
-      {entered && isTouch && snowHud?.canThrow && !snowHud.sledding && (
+      {entered && isTouch && snowHud?.canThrow && snowHud.onSnow && !snowHud.sledding && (
         <button
           onPointerDown={(e) => {
             touchSnowRef.current = true;
@@ -15862,7 +15873,7 @@ export default function City() {
                   : `Vibe Ferry to ${ferryUi.next} in ${Math.ceil(ferryUi.eta)} s`}
             </div>
           )}
-          {snowHud?.canThrow && !isTouch && !snowHud.sledding && (
+          {snowHud?.canThrow && snowHud.onSnow && !isTouch && !snowHud.sledding && (
             <div className="vc-snow-hint glass-panel rounded-full px-4 py-1.5 text-xs text-sky-100 border border-sky-200/40">
               ❄️ Press <b>Z</b> to throw a snowball{snowHud.hits + snowHud.splats > 0 ? ` · ${snowHud.hits} hits, ${snowHud.splats} splats` : ""}
             </div>

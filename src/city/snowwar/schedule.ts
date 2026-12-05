@@ -2,19 +2,20 @@
  * When the Snow War is on. Pure, so everybody in Vibe City reads the same
  * clock and `src/test/snowWar.test.ts` can check it in node.
  *
- * The war comes round every twenty minutes, on the UTC clock:
+ * The war comes round once an hour, on the UTC clock. It was every twenty
+ * minutes until Jack found it came round too often (Dec 5):
  *
  *   0:00  warning   the Frostwing are sighted, the street fills with snow,
  *                   the crew's forts go up, snowmobiles roll out (2 min)
  *   2:00  battle    three waves march from the Ice Fortress (7 min)
  *   9:00  wrap      the result, and the street thaws (1 min)
- *  10:00  quiet     until the next one (10 min)
+ *  10:00  quiet     until the next one (50 min)
  *
  * `offsetMs` shifts the clock for one visitor (`?snowwar` pulls the next
  * battle to a few seconds away), so a demo never waits ten minutes.
  */
 
-export const PERIOD_S = 20 * 60;
+export const PERIOD_S = 60 * 60;
 export const WARN_S = 120;
 export const BATTLE_S = 420;
 export const WRAP_S = 60;

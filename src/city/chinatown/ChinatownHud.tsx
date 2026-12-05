@@ -67,11 +67,7 @@ export function ChinatownHud(props: {
   const near = ui?.near ?? null;
   const prompt = (
     <div className="flex flex-col items-center gap-2" data-chinatown>
-      {ui?.dance.on && ui.mode === "walk" && (
-        <div className="glass-panel backdrop-blur-md rounded-2xl px-4 py-1.5 text-center border border-amber-300/50 text-white pointer-events-none" style={{ background: "rgba(120,16,14,0.62)" }}>
-          <div className="text-[10px] uppercase tracking-[0.2em] text-amber-200">🐉 The dragon is dancing on the avenue</div>
-        </div>
-      )}
+      {/* No "the dragon is dancing" banner: you can see it and hear the drum (Jack, Dec 5). */}
       {near && ui?.mode === "walk" && (
         <button
           onClick={(e) => {

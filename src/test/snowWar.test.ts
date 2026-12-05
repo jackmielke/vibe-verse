@@ -4,7 +4,11 @@ import { BATTLE_S, FIELD, PERIOD_S, WARN_S, WRAP_S, fortSide, forceOffset, inFie
 const P = PERIOD_S * 1000;
 
 describe("Snow War schedule", () => {
-  it("walks warning, battle, wrap, quiet in one twenty-minute cycle", () => {
+  it("walks warning, battle, wrap, quiet in one hourly cycle", () => {
+    expect(PERIOD_S).toBe(3600);
+  });
+
+  it("walks the phases in order", () => {
     const base = 1_800_000_000_000 - (1_800_000_000_000 % P);
     expect(warClock(base + 1000).phase).toBe("warning");
     expect(warClock(base + (WARN_S + 1) * 1000).phase).toBe("battle");

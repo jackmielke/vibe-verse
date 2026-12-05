@@ -2,7 +2,7 @@
  * The Snow War: Vibe City's live event, and the opening battle of Vibe Life
  * Season 2.
  *
- * Every twenty minutes (./schedule.ts) the Admiral's rogue Frostwing squad
+ * Once an hour (./schedule.ts) the Admiral's rogue Frostwing squad
  * marches down the parade street (z = -20) from an Ice Fortress at the east
  * junction, with snowball blasters, to freeze the city's builds. The street
  * fills with snow, the crew throws up three snow forts across it, and a
