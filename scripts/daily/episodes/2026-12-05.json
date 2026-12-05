@@ -63,10 +63,10 @@
   {
    "image": "/mnt/project-files/rock-break/05-night-searchlights.png",
    "box": [
-    100,
+    60,
     100,
     1280,
-    600
+    620
    ],
    "d": 2.6,
    "zoom": 0.08
