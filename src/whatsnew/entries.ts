@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-vibe-heights-listings",
+    date: "2026-12-05",
+    emoji: "🔑",
+    title: "Buying a home in Vibe Heights is a big moment now",
+    body:
+      "Every home in Vibe Heights has a real listing: photos, beds and baths, the floor plan and the features, listed by Tux the concierge. Buy one and the sign goes SOLD, you get your keys and the confetti flies. Inside, the windows now look out on the real Vibe City from your floor, and mirrors actually reflect, in Vibe Lofts too.",
+    tag: "new",
+    route: "/city?spawn=heights",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
     emoji: "🌅",

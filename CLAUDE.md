@@ -1039,6 +1039,19 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
   copy; `src/test/heights.test.ts` checks they agree and that each tier's
   first-day furniture fits its room. Unbought homes open as a show home
   (`net: off`, read only) with a Buy button.
+- **The listing and the SOLD moment** (`Listing.tsx`, `Celebration.tsx`): the
+  concierge desk and the price buttons open a real estate listing whose photos
+  are real captures in `public/heights/listing/` (`node scripts/city-heights.mjs
+  <dir> listing` reshoots them; it hides you with `__apt.photo`). A buy plays
+  the celebration, then Move in rides you up.
+- **The real city is outside the glass.** On entering a home City renders the
+  live city six times from that floor (`heightsCaptureRef`, square renders on
+  the city's own canvas while the elevator doors hide it) and the home draws
+  them as a camera-centred box (`src/apartment/outside.ts`); the room's lighting
+  follows the city's time of day and its painted skyline is hidden. Face
+  directions live in `OUTSIDE_FACES` and both sides must agree.
+- Mirrors are three's `Reflector` (384 px, 192 on phones), drawn only while
+  facing the camera.
 - `?spawn=heights` lands in the lobby. `window.__cityHeights.{near, open, go,
   leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
   photographs the tower and rides lobby to deck to a show home and back.

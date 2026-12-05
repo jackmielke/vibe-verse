@@ -27,7 +27,29 @@ export interface Tier {
   /** Square metres, for the board. */
   area: number;
   accent: string;
+  /* ---- the listing ---- */
+  /** The door plate: "12C", "30A", "PH". */
+  unit: string;
+  beds: number;
+  baths: number;
+  /** Ceiling height, metres. */
+  ceiling: number;
+  headline: string;
+  about: string;
+  features: Array<[string, string]>;
 }
+
+/** Listing photos (real captures of the show homes: scripts/city-heights.mjs listing). */
+export const LISTING_PHOTOS: Array<{ key: string; caption: string }> = [
+  { key: "1-living", caption: "Living area" },
+  { key: "2-view", caption: "The view" },
+  { key: "3-corner", caption: "From the other corner" },
+  { key: "4-night", caption: "Looking out over Vibe City" },
+  { key: "building", caption: "Vibe Heights from the street" },
+  { key: "5-plan", caption: "Floor plan" },
+];
+export const listingPhoto = (tier: TierId, key: string) =>
+  key === "building" ? "/heights/listing/building.jpg" : `/heights/listing/${tier}-${key}.jpg`;
 
 export const TIERS: Tier[] = [
   {
@@ -40,6 +62,13 @@ export const TIERS: Tier[] = [
     blurb: "A cosy first place on the 12th floor. Bed, sofa and a kitchenette, with the street lights right outside.",
     area: 57,
     accent: "#7cc6ff",
+    unit: "12C",
+    beds: 1,
+    baths: 1,
+    ceiling: 3.1,
+    headline: "Bright starter studio with city light views",
+    about: "Your first place in the city, and it is a good one. An open studio on the 12th floor of Vibe Heights with a full wall of glass, a kitchenette, a queen bed and room for a sofa and a big screen. Low enough to hear the street, high enough to see over it. Comes furnished, cat included.",
+    features: [["🪟", "Floor to ceiling windows"], ["🍳", "Kitchenette"], ["🛏️", "Furnished, queen bed"], ["🐈", "Pet friendly"], ["🛗", "Elevator, 24 h concierge"], ["🌇", "Sky Deck access"]],
   },
   {
     id: "loft",
@@ -51,6 +80,13 @@ export const TIERS: Tier[] = [
     blurb: "Your Vibe Lofts home, now with a front door in the city. Same loft and same decor as /apartment, 30 floors up.",
     area: 108,
     accent: "#ffcf6e",
+    unit: "30A",
+    beds: 1,
+    baths: 1,
+    ceiling: 3.6,
+    headline: "Classic Vibe Lofts corner home, 30 floors up",
+    about: "The original Vibe Lofts home, now with a real front door in the city. Steel framed glass, beams overhead, a kitchen, a bedroom corner and plenty of floor to make it yours. It is the same home as /apartment, so whatever you build here is waiting there too, and friends can visit by link.",
+    features: [["🏙️", "Skyline views"], ["🪵", "Exposed beams"], ["🍳", "Full kitchen"], ["🔗", "Same home as /apartment"], ["👋", "Invite friends by link"], ["🌇", "Sky Deck access"]],
   },
   {
     id: "penthouse",
@@ -62,6 +98,13 @@ export const TIERS: Tier[] = [
     blurb: "The whole top floor. Twice the loft, a 4.4 m ceiling, a grand piano and the skyline below your feet.",
     area: 192,
     accent: "#e9b8ff",
+    unit: "PH",
+    beds: 2,
+    baths: 2,
+    ceiling: 4.4,
+    headline: "The whole top floor. Grand piano, fireplace, skyline.",
+    about: "The crown of Vibe Heights. The entire 40th floor, just under the Sky Deck, with 4.4 m ceilings, glass on the city side, a fireplace lounge, a grand piano by the window, a dining table for four, a bedroom suite and an arcade cabinet for good measure. The best address in Vibe City.",
+    features: [["👑", "Entire top floor"], ["🎹", "Grand piano"], ["🔥", "Fireplace lounge"], ["🍽️", "Dining for four"], ["🕹️", "Arcade cabinet"], ["🐠", "Aquarium"], ["🛗", "Private elevator stop"], ["🌇", "Sky Deck upstairs"]],
   },
 ];
 

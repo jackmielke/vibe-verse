@@ -20,6 +20,8 @@ export interface Room {
   setStyle(wall: number, floor: number, view: View): void;
   /** Hide walls between the camera and the room (decorate mode), or show everything. */
   cutaway(cam: THREE.Vector3 | null): void;
+  /** The real city is the scene's background (Vibe Heights): hide the painted sky and skyline. */
+  setOutside(real: boolean): void;
   tick(t: number, dt: number): void;
   /** The lights the room owns, tuned per view. */
   lights: { hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.AmbientLight };
@@ -463,6 +465,10 @@ export function buildRoom(opts: { light?: boolean; altitude?: number } = {}): Ro
       flakes.visible = p.snow;
       bulbMat.emissiveIntensity = 0.3 + p.dark * 1.6;
       dark = p.dark;
+    },
+    setOutside(real) {
+      sky.mesh.visible = !real;
+      city.group.visible = !real;
     },
     cutaway(cam) {
       const hide = (i: number, v: boolean) => { wallGroups[i].visible = v; };

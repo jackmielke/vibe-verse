@@ -152,7 +152,9 @@ import { ZooHud } from "@/city/zoo/ZooHud";
 import { buildCircus, type Circus } from "@/city/circus";
 import { CircusHud } from "@/city/circus/CircusHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
-import { HeightsHud } from "@/city/heights/HeightsHud";
+import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
+import { C as HEIGHTS_C } from "@/city/heights/layout";
+import { OUTSIDE_FACES } from "@/apartment/outside";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -1353,6 +1355,7 @@ export default function City() {
   // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
   const heightsRef = useRef<Heights | null>(null);
   const heightsActRef = useRef<(() => boolean) | null>(null);
+  const heightsCaptureRef = useRef<HeightsCapture | null>(null);
   const heightsPlayerRef = useRef<THREE.Vector3 | null>(null);
   const heightsPausedRef = useRef(false);
   const heightsSpawnRef = useRef<(() => void) | null>(null);
@@ -4957,6 +4960,48 @@ export default function City() {
     if (isLive) player.visible = false; // /live: the player is a camera dolly
     player.position.set(0, 0, 6);
     scene.add(player);
+    // Vibe Heights: what you really see from a floor of the tower. Six square
+    // renders of the live city (tone mapped and sRGB, exactly the city's
+    // look) copied into canvases for the home's own renderer, which uses them
+    // as its sky. Taken while the elevator doors are shut, so the one frame
+    // it borrows from the screen is never seen.
+    heightsCaptureRef.current = (y: number) => {
+      const el = renderer.domElement;
+      const pr = renderer.getPixelRatio();
+      const cssS = Math.floor(Math.min(el.clientWidth || 512, el.clientHeight || 512, smallScreen ? 384 : 720));
+      const dS = Math.floor(cssS * pr);
+      if (dS < 64) return null;
+      const out = smallScreen ? 384 : 768;
+      const cam = new THREE.PerspectiveCamera(90, 1, 0.5, camera.far);
+      const hide: THREE.Object3D[] = [heights.group, player];
+      const was = hide.map((o) => o.visible);
+      hide.forEach((o) => { o.visible = false; });
+      const vp = new THREE.Vector4();
+      renderer.getViewport(vp);
+      const scis = renderer.getScissorTest();
+      const faces: HTMLCanvasElement[] = [];
+      try {
+        renderer.setScissorTest(true);
+        renderer.setViewport(0, 0, cssS, cssS);
+        renderer.setScissor(0, 0, cssS, cssS);
+        for (const { d, up } of OUTSIDE_FACES) {
+          cam.position.set(HEIGHTS_C.x, y, HEIGHTS_C.z);
+          cam.up.set(...up);
+          cam.lookAt(HEIGHTS_C.x + d[0], y + d[1], HEIGHTS_C.z + d[2]);
+          renderer.render(scene, cam);
+          const c = document.createElement("canvas");
+          c.width = c.height = out;
+          c.getContext("2d")!.drawImage(el, 0, el.height - dS, dS, dS, 0, 0, out, out);
+          faces.push(c);
+        }
+      } finally {
+        renderer.setViewport(vp);
+        renderer.setScissorTest(scis);
+        hide.forEach((o, i) => { o.visible = was[i]; });
+      }
+      const look = citySky.get();
+      return { faces, look: look === "aurora" ? "night" : look };
+    };
     const riderPose = createRiderPose();
     const modelHolder = new THREE.Group(); // takes the flight tilt
     let stickerKey = "";
@@ -15413,6 +15458,7 @@ export default function City() {
         heights={heightsRef}
         player={heightsPlayerRef}
         actRef={heightsActRef}
+        captureRef={heightsCaptureRef}
         charId={charName}
         name={playerName}
         isTouch={isTouch}
