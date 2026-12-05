@@ -21,7 +21,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarDays, History, LogOut, Settings, ShoppingBag, Sparkles, User2, Users } from "lucide-react";
+import { CalendarDays, History, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
+import { soundtrack } from "@/soundtrack/director";
+import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
 import { characterFace } from "@/lib/characterFaces";
 import { guestNumber } from "@/lib/activity";
 import { openBuildMode, useBuildBridge } from "@/build-mode/bridge";
@@ -193,6 +195,8 @@ function ProfileMenu({
   const build = useBuildBridge();
   const unseen = useUnseenCount();
   const [settings, setSettings] = useState(false);
+  const music = useSoundtrackState();
+  const musicOn = !!music && !music.muted && music.volume > 0;
   const guest = guestNumber();
   const building = build.allowed && build.state === "build";
   const live = build.allowed && build.state === "live";
@@ -294,6 +298,18 @@ function ProfileMenu({
           )}
 
           <DropdownMenuSeparator className="bg-white/[0.07]" />
+          <DropdownMenuItem
+            onSelect={(e) => {
+              // Stay open, so the switch reads as a switch.
+              e.preventDefault();
+              if (!musicOn && music && music.volume === 0) soundtrack().setVolume(0.3);
+              soundtrack().setMuted(musicOn);
+            }}
+            className={item}
+            data-testid="menu-music"
+          >
+            {musicOn ? <Music className={ico} /> : <VolumeX className={ico} />} Music<span className={aside}>{musicOn ? "on" : "off"}</span>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setSettings(true)} className={item} data-testid="menu-settings">
             <Settings className={ico} /> Settings
           </DropdownMenuItem>
