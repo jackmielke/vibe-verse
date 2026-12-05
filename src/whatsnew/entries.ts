@@ -38,7 +38,7 @@ export interface WhatsNewEntry {
   by?: string;
 }
 
-export const ENTRIES: WhatsNewEntry[
+export const ENTRIES: WhatsNewEntry[] = [
   {
     id: "2026-12-05-music-switch",
     date: "2026-12-05",
@@ -46,7 +46,7 @@ export const ENTRIES: WhatsNewEntry[
     title: "Turn the music off anywhere",
     body: "The music is quieter now, and you can switch it off from the menu under your face in the top bar, or set the volume in Settings. The Vibe Verse remembers your choice. The 🎶 button in the corner still works too.",
     tag: "update",
-  },] = [
+  },
   {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
