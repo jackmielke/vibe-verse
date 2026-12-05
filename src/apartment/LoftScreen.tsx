@@ -39,6 +39,10 @@ export interface HeightsMode {
   onLeave(): void;
   /** A show home: not yours yet. */
   tour?: { price: number; signedIn: boolean; onBuy(): void; busy?: boolean; error?: string | null };
+  /** The real Vibe City seen from this floor (six cube faces) and its time of day. */
+  outside?: { faces: HTMLCanvasElement[]; look: "day" | "sunset" | "night" } | null;
+  /** Show home: open the listing over the home. */
+  onListing?(): void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -76,6 +80,7 @@ export function Loft({ boot: b, myName, charId, heights }: { boot: Boot; myName:
       phone,
       net,
       altitude: tierInfo?.altitude,
+      outside: heights?.outside ?? undefined,
       atDoor: !!heights,
       swallowKeys: !!heights,
       door: heights ? { label: "🛗 Back to the elevator", go: () => heightsRef.current?.onLeave() } : undefined,
@@ -97,6 +102,7 @@ export function Loft({ boot: b, myName, charId, heights }: { boot: Boot; myName:
       view: (y: number, p: number, d: number) => engine.view(y, p, d),
       teleport: (x: number, z: number, yaw?: number) => engine.teleport(x, z, yaw),
       snapshot: (w?: number, h?: number) => engine.snapshot(w, h),
+      photo: (eye: [number, number, number], look: [number, number, number], o?: { w?: number; h?: number; fov?: number; plan?: boolean }) => engine.photo(eye, look, o),
       interact: () => engine.interact(),
       hud: () => hudRef.current,
     };
@@ -172,6 +178,7 @@ export function Loft({ boot: b, myName, charId, heights }: { boot: Boot; myName:
             ) : (
               <a href="/auth" className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-[#21152b]">Sign in to buy</a>
             )}
+            {heights?.onListing && <button onClick={() => heights.onListing?.()} className="rounded-full bg-white/15 px-3 py-1.5 text-sm font-semibold hover:bg-white/25">📋 Listing</button>}
             {tour.error && <span className="w-full text-[12px] text-red-300">{tour.error}</span>}
           </div>
         </div>
@@ -258,7 +265,7 @@ export function Loft({ boot: b, myName, charId, heights }: { boot: Boot; myName:
               <button onClick={() => e?.undo()} disabled={!hud?.canUndo} className="shrink-0 rounded-full px-3 py-1.5 text-[13px] text-white/80 hover:bg-white/10 disabled:opacity-30">↶ Undo</button>
             </div>
             {panel === "style" ? (
-              <StylePanel apt={apt} owner={owner} onPatch={(p) => e?.patch(p)} />
+              <StylePanel apt={apt} owner={owner} realView={!!heights?.outside} onPatch={(p) => e?.patch(p)} />
             ) : (
               <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "thin" }}>
                 {KINDS.filter((k) => k.cat === cat && !k.hidden).map((k) => (
@@ -325,7 +332,7 @@ function Sheet({ title, children, onClose }: { title: string; children: React.Re
   );
 }
 
-function StylePanel({ apt, owner, onPatch }: { apt: Apt; owner: boolean; onPatch(p: Partial<Apt>): void }) {
+function StylePanel({ apt, owner, realView, onPatch }: { apt: Apt; owner: boolean; realView?: boolean; onPatch(p: Partial<Apt>): void }) {
   const [name, setName] = useState(apt.name);
   useEffect(() => setName(apt.name), [apt.name]);
   return (
@@ -340,11 +347,11 @@ function StylePanel({ apt, owner, onPatch }: { apt: Apt; owner: boolean; onPatch
           <button key={f.name} title={f.name} onClick={() => onPatch({ floor: i })} className={`h-8 rounded-full border-2 px-2.5 text-[11px] font-semibold ${apt.floor === i ? "border-white" : "border-white/15"}`} style={{ background: `linear-gradient(135deg, ${f.a} 50%, ${f.b} 50%)`, color: f.kind === "checker" || f.kind === "terrazzo" || f.name === "Oak" ? "#222" : "#fff" }}>{f.name}</button>
         ))}
       </Group>
-      <Group label="Outside">
+      {!realView && <Group label="Outside">
         {VIEWS.map((v) => (
           <button key={v.id} onClick={() => onPatch({ view: v.id })} className={`h-8 rounded-full px-3 text-[12px] ${apt.view === v.id ? "bg-white font-semibold text-[#21152b]" : "bg-white/10 hover:bg-white/20"}`}>{v.emoji} {v.name}</button>
         ))}
-      </Group>
+      </Group>}
       {owner && (
         <Group label="Name">
           <input value={name} maxLength={32} onChange={(ev) => setName(ev.target.value)} onBlur={() => onPatch({ name: cleanName(name, apt.name) })} onKeyDown={(ev) => { if (ev.key === "Enter") (ev.target as HTMLInputElement).blur(); }} className="h-8 w-48 rounded-full bg-white/10 px-3 text-sm outline-none ring-1 ring-white/15 focus:ring-white/50" />

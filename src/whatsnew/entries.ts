@@ -51,6 +51,47 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-05-one-coin-jar",
+    date: "2026-12-05",
+    emoji: "✦",
+    title: "One jar of Vibey Coins",
+    body:
+      "Coins you earn in Vibe City from quests, the Safari, races, golf and the circus now land in the same wallet as the shop, so they buy hats, characters and Vibe Heights homes. Whatever you had saved in the city comes across automatically. Sign in to keep your coins on every device.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-05-vibe-heights-listings",
+    date: "2026-12-05",
+    emoji: "🔑",
+    title: "Buying a home in Vibe Heights is a big moment now",
+    body:
+      "Every home in Vibe Heights has a real listing: photos, beds and baths, the floor plan and the features, listed by Tux the concierge. Buy one and the sign goes SOLD, you get your keys and the confetti flies. Inside, the windows now look out on the real Vibe City from your floor, and mirrors actually reflect, in Vibe Lofts too.",
+    tag: "new",
+    route: "/city?spawn=heights",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-05-city-buildings-rebuild",
+    date: "2026-12-05",
+    emoji: "🏗️",
+    title: "Vibe City's buildings stand their ground",
+    body:
+      "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-05-music-switch",
+    date: "2026-12-05",
+    emoji: "🔇",
+    title: "Turn the music off anywhere",
+    body: "The music is quieter now, and you can switch it off from the menu under your face in the top bar, or set the volume in Settings. The Vibe Verse remembers your choice. The 🎶 button in the corner still works too.",
+    tag: "update",
+  },
+  {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
     emoji: "🌅",

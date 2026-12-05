@@ -1,6 +1,6 @@
 /**
  * Settings, opened from the profile menu. Only settings that do something:
- * who you are, the interface sounds, the Ask Vibey shortcut for builders,
+ * who you are, music on/off and volume, the interface sounds, the Ask Vibey shortcut for builders,
  * and the legal pages.
  *
  * Deleting your account lives here, at the very bottom, as a small link
@@ -16,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { guestNumber } from "@/lib/activity";
 import { isMuted, setMuted } from "@/lib/vibey-sounds";
+import { soundtrack } from "@/soundtrack/director";
+import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
 
 function signedInWith(user: { email?: string | null; app_metadata?: Record<string, unknown> } | null): string {
   const p = String(user?.app_metadata?.provider ?? "");
@@ -40,6 +42,7 @@ export default function SettingsSheet({
 }) {
   const id = useVibeIdentity();
   const [sounds, setSounds] = useState(() => !isMuted());
+  const music = useSoundtrackState();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -85,6 +88,31 @@ export default function SettingsSheet({
 
         <div className={label}>Play</div>
         <div className={`${group} mb-3`}>
+          <div className={row}>
+            Music
+            <Switch
+              checked={!!music && !music.muted && music.volume > 0}
+              onCheckedChange={(on) => {
+                if (on && music && music.volume === 0) soundtrack().setVolume(0.3);
+                soundtrack().setMuted(!on);
+              }}
+              aria-label="Music"
+            />
+          </div>
+          {music && !music.muted && (
+            <div className={row}>
+              Music volume
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(music.volume * 100)}
+                onChange={(e) => soundtrack().setVolume(Number(e.target.value) / 100)}
+                className="w-36 accent-violet-400"
+                aria-label="Music volume"
+              />
+            </div>
+          )}
           <div className={row}>
             Interface sounds
             <Switch

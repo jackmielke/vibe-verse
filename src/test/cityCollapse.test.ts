@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { boxSegmentDistance, createCollapse, hpFor, swing } from "@/city/collapse";
+import { boxSegmentDistance, chainDamage, createCollapse, hpFor, swing } from "@/city/collapse";
 
 function tower(minX: number, minZ: number, h: number) {
   const box = { minX, maxX: minX + 10, minZ, maxZ: minZ + 10, base: 0, height: h };
@@ -35,6 +35,8 @@ describe("falling buildings", () => {
     const events: string[] = [];
     col.onEvent((e) => events.push(e.kind));
     expect(col.damage(0, 10, -50, 5)).toBe("hit");
+    // Soften the next one up first: a falling tower only takes a hurt neighbour.
+    col.damage(1, hpFor(30) * 0.5, 80, 5);
     expect(col.damage(0, hpFor(40), -50, 5)).toBe("topple");
     expect(a.box.height).toBeLessThan(0.1);
     for (let i = 0; i < 60 * 30; i++) col.update(1 / 60);
@@ -44,5 +46,51 @@ describe("falling buildings", () => {
     // The geometry really moved: its top is no longer 40 m up.
     a.geo.computeBoundingBox();
     expect(a.geo.boundingBox!.max.y).toBeLessThan(20);
+  });
+
+  it("leaves an unhurt neighbour standing when a tower falls on it", () => {
+    expect(chainDamage(30, 40)).toBeLessThan(hpFor(30));
+    const a = tower(0, 0, 40);
+    const b = tower(25, 0, 30);
+    const col = createCollapse([a.rec, b.rec]);
+    col.topple(0, 1, 0);
+    for (let i = 0; i < 60 * 8; i++) col.update(1 / 60);
+    expect(col.info(1)!.standing).toBe(true);
+  });
+
+  it("patches up a building that is left alone", () => {
+    const a = tower(0, 0, 40);
+    const col = createCollapse([a.rec]);
+    col.damage(0, 200, -50, 5);
+    expect(col.info(0)!.hp).toBeLessThan(hpFor(40));
+    for (let i = 0; i < 60 * 40; i++) col.update(1 / 60);
+    expect(col.info(0)!.hp).toBe(hpFor(40));
+  });
+
+  it("grows a fallen building back where it stood, solid again", () => {
+    const a = tower(0, 0, 40);
+    const col = createCollapse([a.rec]);
+    let blocked = true;
+    col.canRise(() => !blocked);
+    const events: string[] = [];
+    col.onEvent((e) => events.push(e.kind));
+    col.topple(0, 1, 0);
+    for (let i = 0; i < 60 * 45; i++) col.update(1 / 60);
+    // Somebody is standing there: it waits.
+    expect(col.info(0)!.standing).toBe(false);
+    expect(events).not.toContain("rise");
+    blocked = false;
+    for (let i = 0; i < 60 * 6; i++) col.update(1 / 60);
+    expect(events).toContain("rise");
+    expect(events).toContain("risen");
+    const info = col.info(0)!;
+    expect(info.standing).toBe(true);
+    expect(info.hp).toBe(hpFor(40));
+    expect(a.box.height).toBe(40);
+    expect(a.box.base).toBe(0);
+    a.geo.computeBoundingBox();
+    expect(a.geo.boundingBox!.max.y).toBeCloseTo(40, 3);
+    expect(a.geo.boundingBox!.min.y).toBeCloseTo(0, 3);
+    expect(col.debug().down).toBe(0);
   });
 });

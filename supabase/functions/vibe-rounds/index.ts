@@ -41,6 +41,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isAccountRef, resolveOwner } from "./owner.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -128,6 +129,13 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = (body?.action ?? "") as string;
 
+    // The wallet a player request may touch comes from the caller's login, not
+    // from the body (see owner.ts). Guests keep their guest key.
+    if (["round_current", "round_enter", "round_score", "invite_claim", "rps_table", "rps_open", "rps_throw"].includes(action) && (body.ownerRef != null || body.ownerKind === "user")) {
+      if (body.ownerKind != null && body.ownerKind !== "user") throw new Error("player wallet required");
+      body.ownerRef = (await resolveOwner(supabase, req, body.ownerRef)).ref;
+    }
+
     switch (action) {
       case "round_current": return ok(await roundCurrent(supabase, body));
       case "round_enter":   return ok(await roundEnter(supabase, body));
@@ -160,8 +168,16 @@ async function ensureWallet(supabase: Supa, kind: string, ref: string): Promise<
   const { data } = await supabase.from("vibe_balances")
     .select("balance").eq("owner_kind", kind).eq("owner_ref", ref).maybeSingle();
   if (data) return Number(data.balance);
-  const seed = kind === "user" ? STARTER_BALANCE : 0;
-  await supabase.from("vibe_balances").insert({ owner_kind: kind, owner_ref: ref, balance: seed });
+  // Same rule as vibe-economy: 100 for an account, 25 for a guest key.
+  const seed = kind === "user" ? (await isAccountRef(supabase, ref) ? STARTER_BALANCE : 25) : 0;
+  const { error: raced } = await supabase.from("vibe_balances")
+    .insert({ owner_kind: kind, owner_ref: ref, balance: seed });
+  if (raced) {
+    // Another request created this wallet first and wrote its starter row.
+    const { data: again } = await supabase.from("vibe_balances")
+      .select("balance").eq("owner_kind", kind).eq("owner_ref", ref).maybeSingle();
+    return Number(again?.balance ?? 0);
+  }
   if (seed > 0) {
     await supabase.from("vibe_ledger").insert({
       from_kind: "system", from_ref: "treasury",

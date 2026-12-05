@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { releaseRenderer } from "@/lib/quality";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { toast } from "sonner";
+import { applyLocalDelta, cityTransfer, refreshVibecoin, setVibecoinBalance } from "@/lib/vibecoin";
 import { IOS_APP } from "@/lib/iosApp";
 import { CHARACTERS, type CharSpec } from "@/lib/characters";
 import { MAPBOX_TOKEN, VILLAGE_CENTER } from "@/config/mapbox";
@@ -450,10 +451,12 @@ export default function VibeGo() {
       setCaughtKeys((s) => new Set(s).add(target.key));
       const isNew = !collection[id];
       const coins = RARITY_META[target.rarity].coins + (isNew ? 15 : 0);
-      try {
-        const bal = Number(localStorage.getItem("city.vibecoinBalance") ?? "0");
-        localStorage.setItem("city.vibecoinBalance", String(Math.max(0, bal) + coins));
-      } catch { /* ignore */ }
+      // Paid into the one Vibey Coin wallet, through the same daily-capped
+      // door as Vibe City's quests (the old city jar in localStorage is gone).
+      applyLocalDelta(coins);
+      void cityTransfer("earn", coins, "vibe go catch")
+        .then((r) => setVibecoinBalance(Number(r.balance)))
+        .catch(() => void refreshVibecoin());
       toast.success(`${target.char.emoji} Caught ${target.char.label}!${IOS_APP ? "" : ` +${coins} ✦`}`, {
         description: isNew ? "NEW species for your Vibedex!" : undefined,
       });
