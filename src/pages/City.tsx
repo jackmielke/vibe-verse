@@ -228,7 +228,8 @@ import { useVibecoin } from "@/hooks/use-vibecoin";
 import { CARRIER_PERCH, dragonPhase, dragonPoseAt, islandPerch, type DragonWhere } from "@/city/dragonVisit";
 import { pickUpVibeyCoin } from "@/lib/vibeyPickup";
 import { vibeyCoinMaterials } from "@/lib/vibeyCoin3d";
-import { formatVibecoin } from "@/lib/vibecoin";
+import { formatVibecoin, refreshVibecoin } from "@/lib/vibecoin";
+import { createCityJar, type CityJar } from "@/lib/cityJar";
 import RockPaperScissors, { RpsDevHook } from "@/components/city/RockPaperScissors";
 import { PhotoGalleryModal } from "@/components/city/PhotoGalleryModal";
 import { PhotoMode } from "@/components/city/PhotoMode";
@@ -694,12 +695,10 @@ export default function City() {
   const badRideRef = useRef<(() => void) | null>(null);
   /** The red button in the warehouse: straight into a bad guy's back seat. */
   const rideButtonRef = useRef<(() => void) | null>(null);
-  // Persistent ✦ Vibecoin balance — source of truth. Loaded from
-  // `users.vibecoin_balance` for signed-in users, or localStorage for guests.
-  // Incremented when collecting coins, decremented at the shop, debounced-synced.
+  // ✦ Vibey Coins, as a synchronous mirror of the one shared wallet: the city
+  // adds and subtracts here and cityJar (below) syncs it with vibe-economy.
   const vibeBalanceRef = useRef(0);
   const [vibeBalanceTick, setVibeBalanceTick] = useState(0); // forces re-render
-  const persistVibeTimerRef = useRef<number | null>(null);
   const persistVibeBalanceRef = useRef<(() => void) | null>(null);
   const [purchases, setPurchases] = useState<Record<string, number>>({});
   // Repaints the SnackFe kiosk menu board (set once the island is built).
@@ -1945,60 +1944,43 @@ export default function City() {
     return () => { cancelled = true; };
   }, [authUserId]);
 
-  // ---- Persistent ✦ Vibecoin balance: load + debounced sync.
-  // For signed-in users we read/write `users.vibecoin_balance`. Guests use
-  // localStorage. On sign-in we merge (max) so guest progress isn't lost.
+  // ---- ✦ Vibey Coins: the city's coins ARE the shared wallet (Dec 2026).
+  // vibeBalanceRef is a synchronous mirror so a shop can answer in the frame
+  // you press it; cityJar sends what changed to vibe-economy (city_earn /
+  // city_spend) and folds the server's answer and any change made elsewhere
+  // (the shop, floating coins, another tab) back in. See src/lib/cityJar.ts.
+  const cityJarRef = useRef<CityJar | null>(null);
   useEffect(() => {
-    persistVibeBalanceRef.current = () => {
-      if (persistVibeTimerRef.current) window.clearTimeout(persistVibeTimerRef.current);
-      persistVibeTimerRef.current = window.setTimeout(() => {
-        const bal = Math.max(0, Math.round(vibeBalanceRef.current));
-        try { localStorage.setItem("city.vibecoinBalance", String(bal)); } catch { /* noop */ }
-        const uid = authUserIdRef.current;
-        if (uid) {
-          void supabase
-            .from("users")
-            .update({ vibecoin_balance: bal })
-            .eq("auth_user_id", uid);
-        }
-      }, 700);
-    };
+    const jar = createCityJar({
+      get: () => vibeBalanceRef.current,
+      put: (n) => {
+        vibeBalanceRef.current = n;
+        setVibeBalanceTick((k) => k + 1);
+      },
+      onCapped: () => {
+        toast("Vibe City has paid out all it can today", {
+          description: "Floating coins, the arcade and exploring still pay. The city tops up again at midnight UTC.",
+        });
+      },
+    });
+    cityJarRef.current = jar;
+    persistVibeBalanceRef.current = () => jar.persist();
     return () => {
-      if (persistVibeTimerRef.current) window.clearTimeout(persistVibeTimerRef.current);
+      persistVibeBalanceRef.current = null;
+      cityJarRef.current = null;
+      jar.dispose();
     };
   }, []);
 
+  const jarAuthRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    let cancelled = false;
-    const localBal = Math.max(0, Number(localStorage.getItem("city.vibecoinBalance") ?? 0) || 0);
-    if (!authUserId) {
-      vibeBalanceRef.current = localBal;
-      setVibeBalanceTick((n) => n + 1);
-      return;
+    // First run is the jar's own start; after that a sign-in or sign-out
+    // means a different wallet.
+    if (jarAuthRef.current !== undefined && jarAuthRef.current !== authUserId) {
+      cityJarRef.current?.rebase();
     }
-    void supabase
-      .from("users")
-      .select("vibecoin_balance")
-      .eq("auth_user_id", authUserId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (cancelled) return;
-        const dbBal = Math.max(0, Number(data?.vibecoin_balance ?? 0) || 0);
-        const merged = Math.max(dbBal, localBal);
-        vibeBalanceRef.current = merged;
-        setVibeBalanceTick((n) => n + 1);
-        if (merged !== dbBal) {
-          void supabase
-            .from("users")
-            .update({ vibecoin_balance: merged })
-            .eq("auth_user_id", authUserId);
-        }
-      });
-    return () => { cancelled = true; };
+    jarAuthRef.current = authUserId ?? null;
   }, [authUserId]);
-
-
-
 
   // ---- Island spawns: initial fetch + realtime sync. Everyone — even
   // logged-out viewers — sees every spawn, so this runs unconditionally.
@@ -3682,9 +3664,9 @@ export default function City() {
             return;
           }
           if (r.amount > 0) {
-            vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + r.amount;
-            setVibeBalanceTick((n) => n + 1);
-            persistVibeBalanceRef.current?.();
+            // Already paid into the shared wallet by game_reward; the refresh
+            // carries it into the city's mirror (adding it here would pay twice).
+            void refreshVibecoin();
             toast.success(`+${r.amount} ✦ VIBE — ${name}`, {
               description:
                 detail +
