@@ -286,6 +286,8 @@ import { createPlacer } from "@/wizard/placer";
 import { registerPlacer } from "@/build-mode/placement";
 import WizardHud from "@/wizard/WizardHud";
 import { createCitySky, isDayLook, lookFor, parseLook, SKY_LOOKS, type SkyLook } from "@/city/sky";
+import { clockSky, effectiveSky, OVERRIDE_MS, sfTime, sunTimes } from "@/city/sfClock";
+import { createSkyFade } from "@/city/skyFade";
 import { buildNeon } from "@/city/neon";
 import { createWetStreets } from "@/city/wet";
 import { createBirds } from "@/city/birds";
@@ -539,6 +541,14 @@ const DIRECT_SPAWNS = new Set([
 function directSpawn(search: string): string | null {
   const s = new URLSearchParams(search).get("spawn");
   return s && DIRECT_SPAWNS.has(s) ? s : null;
+}
+
+/** `?sky=` pins a look; otherwise the sky opens on San Francisco's (src/city/sfClock.ts). */
+function initialSky(): { look: SkyLook; dawn: boolean; pinned: boolean } {
+  const pin = parseLook(new URLSearchParams(window.location.search).get("sky"));
+  if (pin) return { look: pin, dawn: false, pinned: true };
+  const c = clockSky();
+  return { look: c.look, dawn: c.dawn, pinned: false };
 }
 
 export default function City() {
@@ -1179,7 +1189,9 @@ export default function City() {
       }));
     }
   };
-  const [dayMode, setDayMode] = useState(false);
+  // The sky to open on: `?sky=` if pinned, otherwise San Francisco's right now.
+  const [sky0] = useState(initialSky);
+  const [dayMode, setDayMode] = useState(() => isDayLook(sky0.look));
   // GOD MODE — weather over the whole world. Local to you: the day/night
   // switch is lobby-wide because everyone shares one sky, but the storm
   // is yours to summon.
@@ -1198,10 +1210,22 @@ export default function City() {
   }, [godPanelOpen]);
   const weatherRef = useRef<WeatherSystem | null>(null);
   const setWeatherRef = useRef<((k: WeatherKind) => void) | null>(null);
-  const dayModeRef = useRef(false);
+  const dayModeRef = useRef(isDayLook(sky0.look));
   /** Which of the four skies: Day, Sunset, Night, Aurora. See src/city/sky.ts. */
-  const skyLookRef = useRef<SkyLook>(parseLook(new URLSearchParams(window.location.search).get("sky")) ?? "night");
+  const skyLookRef = useRef<SkyLook>(sky0.look);
   const [skyLook, setSkyLook] = useState<SkyLook>(skyLookRef.current);
+  /**
+   * The sky follows San Francisco's sun (src/city/sfClock.ts) unless
+   * something holds it until a moment: God mode's button (shared, 30 min),
+   * Nimbus (this device, 30 min), a story cut, a dev hook or `?sky=` (for
+   * good). When the hold runs out the clock eases the sky back.
+   */
+  const skyHoldUntilRef = useRef(sky0.pinned ? Infinity : 0);
+  /** The hold came from the shared row (God mode's button), so a newer row may lift it. */
+  const skyHoldSharedRef = useRef(false);
+  /** A Sunset look that is really a sunrise, lit from the east. */
+  const skyDawnRef = useRef(sky0.dawn);
+  const [skyOnClock, setSkyOnClock] = useState(!sky0.pinned);
   // The weather has to re-apply itself whenever the sky changes, and the
   // sky can change from three places (the button, a peer, the DB), so the
   // current value is mirrored here rather than threaded through each one.
@@ -1401,7 +1425,40 @@ export default function City() {
     localStorage.setItem("city.stickers", JSON.stringify(stickers));
   }, [stickers]);
   const charRef = useRef(charName);
-  const applyModeRef = useRef<((day: boolean) => void) | null>(null);
+  /** `fade` (seconds) crossfades from the current sky instead of cutting to it. */
+  const applyModeRef = useRef<((day: boolean, fade?: number) => void) | null>(null);
+  /**
+   * Put a sky up. `holdUntil` is when the clock may take it back (0 means it
+   * is the clock's own pick), `fade` how many seconds the change takes.
+   */
+  const showSky = (look: SkyLook, opts: { dawn?: boolean; holdUntil?: number; fade?: number; shared?: boolean } = {}) => {
+    skyLookRef.current = look;
+    skyDawnRef.current = look === "sunset" && !!opts.dawn;
+    skyHoldUntilRef.current = opts.holdUntil ?? 0;
+    skyHoldSharedRef.current = !!opts.shared;
+    setSkyLook(look);
+    setSkyOnClock(!opts.holdUntil);
+    const day = isDayLook(look);
+    dayModeRef.current = day;
+    setDayMode(day);
+    applyModeRef.current?.(day, opts.fade);
+  };
+  const showSkyRef = useRef(showSky);
+  showSkyRef.current = showSky;
+  /** Puts up San Francisco's sky if it is not already up; `fade` in seconds. */
+  const followClockRef = useRef<((fade: number) => void) | null>(null);
+  // The sky button's tooltip: the real sunrise and sunset it is following.
+  const skyTitle = useMemo(() => {
+    const { sunrise, sunset } = sunTimes();
+    const times = sunrise && sunset
+      ? (sunrise < sunset
+        ? `sunrise ${sfTime(sunrise)}, sunset ${sfTime(sunset)}`
+        : `sunset ${sfTime(sunset)}, sunrise ${sfTime(sunrise)}`)
+      : "";
+    return skyOnClock
+      ? `The sky follows San Francisco's sun (${times}). Tap to pick a sky for everybody for 30 minutes.`
+      : `Picked for everybody for up to 30 minutes, then back to San Francisco time (${times}). Tap to change.`;
+  }, [skyOnClock, skyLook]);
   // Thanksgiving dress-up: on by itself in Thanksgiving week, unless switched
   // off (per device). See src/city/thanksgiving.ts.
   // The world-controls toggle for it made way for the camera mode (Nov 27);
@@ -2556,12 +2613,8 @@ export default function City() {
         camSnap = true;
       },
       sky: (look) => {
-        skyLookRef.current = look;
-        setSkyLook(look);
-        const day = isDayLook(look);
-        setDayMode(day);
-        dayModeRef.current = day;
-        applyMode(day);
+        // A cut holds the sky for an hour, longer than any episode.
+        showSkyRef.current(look, { holdUntil: Date.now() + 60 * 60 * 1000 });
         citySky.snap();
       },
       currentSky: () => skyLookRef.current,
@@ -4312,8 +4365,12 @@ export default function City() {
       },
       onPeers: (count, online) => setPeers({ count: Math.max(1, count), online }),
       onTimeMode: (day) => {
+        // A peer pressed the sky button; the shared row with its look and
+        // hold lands a moment later. Hold off the clock until it does.
+        skyHoldUntilRef.current = Math.max(skyHoldUntilRef.current, Date.now() + 10_000);
+        dayModeRef.current = day;
         setDayMode(day);
-        applyModeRef.current?.(day);
+        applyModeRef.current?.(day, 3);
       },
       onEmote: (emote, fromPeer) => {
         if (!fromPeer) playLocalEmoteRef.current?.(emote);
@@ -4689,7 +4746,19 @@ export default function City() {
     scene.add(citySky.group);
     // The aurora's step count follows the frame budget.
     const offSkyGuard = glitchGuard.onChange((tier) => citySky.setQuality(tier.key));
-    const applyMode = (day: boolean) => {
+    // Timed changes (the San Francisco clock) crossfade; see src/city/skyFade.ts.
+    const skyFade = createSkyFade({
+      scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, plazaGlow, moon, moonMat, stars, clouds, skyUniforms,
+      getFogBase: () => ({ near: baseFogNear, far: baseFogFar }),
+      setFogBase: (near, far) => { baseFogNear = near; baseFogFar = far; },
+      getOcean: () => ocean.getPalette(),
+      setOcean: (p) => ocean.setPalette(p),
+    });
+    const applyMode = (day: boolean, fade?: number) => {
+      // A fade starts from whatever is on screen, including a fade already
+      // under way; a plain call (the weather, surfacing) just cuts.
+      const fadeFrom = fade && fade > 0 ? skyFade.capture() : null;
+      skyFade.cancel();
       const sky = day ? "#7ec0ee" : "#05080d";
       (scene.background as THREE.Color).set(sky);
       const fog = scene.fog as THREE.Fog;
@@ -4733,7 +4802,7 @@ export default function City() {
       // the facades get at night or the beach glows like a runway.
       ocean.setSandTint(day ? "#ffffff" : "#7f92aa");
       const look = lookFor(day, skyLookRef.current);
-      citySky.apply(look);
+      citySky.apply(look, skyDawnRef.current);
       baseFogNear = (scene.fog as THREE.Fog).near;
       baseFogFar = (scene.fog as THREE.Fog).far;
       neon.setDay(day);
@@ -4742,6 +4811,7 @@ export default function City() {
       // GOD MODE layers on top: this function has just reset every handle
       // to its clear-sky value, so the weather has to re-state itself.
       weatherRef.current?.applyAtmosphere(day);
+      if (fadeFrom && fade) skyFade.begin(fadeFrom, fade);
     };
     applyModeRef.current = applyMode;
 
@@ -4877,7 +4947,10 @@ export default function City() {
      * Calling the one function that owns the whole atmosphere is the fix. The
      * realtime subscription still overrides this the moment it answers.
      */
-    applyMode(false);
+    // On San Francisco's sky (or `?sky=`) from the first frame, not night
+    // until the shared row answers.
+    applyMode(dayModeRef.current);
+    citySky.snap();
 
     // ---- Pilot + jetpack rig ----------------------------------------
     const player = new THREE.Group(); // origin = feet
@@ -6000,15 +6073,35 @@ export default function City() {
        * both overwrite it mid-run — which is how a "day" pass came back as
        * seven pictures of a night ocean.
        */
-      (window as unknown as Record<string, unknown>).__citySky = (look: SkyLook) => {
-        skyLookRef.current = look;
-        setSkyLook(look);
-        const day = isDayLook(look);
-        setDayMode(day);
-        dayModeRef.current = day;
-        applyMode(day);
+      (window as unknown as Record<string, unknown>).__citySky = (look: SkyLook, dawn = false) => {
+        showSkyRef.current(look, { dawn, holdUntil: Infinity });
         citySky.snap();
-        return { look: citySky.get(), neon: neon.count };
+        return { look: citySky.get(), dawn: citySky.dawn(), neon: neon.count };
+      };
+      /**
+       * The San Francisco clock, for a script: `at(ms)` puts up the sky SF has
+       * at that moment (fading over `fade` seconds, 0 cuts), `follow()` hands
+       * the sky back to the real clock, `state()` reads what is up.
+       */
+      (window as unknown as Record<string, unknown>).__citySkyClock = {
+        at: (ms: number, fade = 0) => {
+          const c = clockSky(ms);
+          showSkyRef.current(c.look, { dawn: c.dawn, holdUntil: Infinity, fade });
+          if (!fade) citySky.snap();
+          return c;
+        },
+        follow: () => {
+          skyHoldUntilRef.current = 0;
+          followClockRef.current?.(0);
+        },
+        state: () => ({
+          look: citySky.get(),
+          dawn: citySky.dawn(),
+          fading: skyFade.active(),
+          progress: skyFade.progress(),
+          holdUntil: skyHoldUntilRef.current,
+          clock: clockSky(),
+        }),
       };
       (window as unknown as Record<string, unknown>).__cityWet = (w: number | null) => wetStreets.force(w);
       (window as unknown as Record<string, unknown>).__cityFolk = {
@@ -6033,6 +6126,7 @@ export default function City() {
         ferryAt: () => bay.ferry.group.children[0].position.toArray(),
       });
       (window as unknown as Record<string, unknown>).__cityDay = (on: boolean) => {
+        skyHoldUntilRef.current = Infinity;
         setDayMode(on);
         // The ref too, not just the state. `dayModeRef` is updated by an effect
         // on the next React render, and anything that re-applies the
@@ -7163,12 +7257,8 @@ export default function City() {
     // cannot flip the whole lobby to night.
     setGuideWorld({
       setSky: (look) => {
-        skyLookRef.current = look;
-        setSkyLook(look);
-        const day = isDayLook(look);
-        setDayMode(day);
-        dayModeRef.current = day;
-        applyMode(day);
+        // This device only, and only for half an hour; then SF's sky again.
+        showSkyRef.current(look, { holdUntil: Date.now() + OVERRIDE_MS, fade: 3 });
       },
       setWeather: (kind) => {
         setWeatherRef.current?.(kind);
@@ -11102,6 +11192,7 @@ export default function City() {
               }
             }
           }
+          skyFade.update(underwater.submerged());
           citySky.update(dt, camera.position);
         }
         {
@@ -12899,24 +12990,45 @@ export default function City() {
     // screenshot and ignores the lobby's shared setting.
     const pinned = parseLook(new URLSearchParams(window.location.search).get("sky"));
     if (pinned) {
-      skyLookRef.current = pinned;
-      setSkyLook(pinned);
-      const day = isDayLook(pinned);
-      dayModeRef.current = day;
-      setDayMode(day);
-      applyModeRef.current?.(day);
+      showSkyRef.current(pinned, { holdUntil: Infinity });
       return;
     }
+    // San Francisco's sun. Checked every 20 s; a change (sunrise, the end of
+    // golden hour, dusk) fades in over a minute and a half, so nobody sees
+    // the sky snap. Every device works it out from UTC and lands on the same
+    // sky without a row being written.
+    const followClock = (fade: number) => {
+      if (cancelled || Date.now() < skyHoldUntilRef.current) return;
+      const c = clockSky();
+      const same = skyLookRef.current === c.look && skyDawnRef.current === c.dawn;
+      if (same) {
+        setSkyOnClock(true);
+        skyHoldUntilRef.current = 0;
+        return;
+      }
+      showSkyRef.current(c.look, { dawn: c.dawn, fade });
+    };
+    followClockRef.current = followClock;
+    const tick = window.setInterval(() => followClock(90), 20_000);
+    let first = true;
     const applyFromRow = (row: { value: unknown } | null) => {
-      if (cancelled || !row) return;
-      const v = row.value as { day?: boolean; look?: unknown } | null;
-      const day = !!v?.day;
-      // Older clients only write `day`; keep a compatible look.
-      const look = lookFor(day, parseLook(v?.look) ?? skyLookRef.current);
-      skyLookRef.current = look;
-      setSkyLook(look);
-      setDayMode(day);
-      applyModeRef.current?.(day);
+      if (cancelled) return;
+      // The first answer only corrects the opening sky (a cut, since the
+      // loading screen is still up); later ones are somebody pressing the
+      // button, so they ease over a few seconds.
+      const fade = first ? 0 : 3;
+      first = false;
+      const eff = effectiveSky(row?.value ?? null);
+      if (eff.source === "clock") {
+        // Lifts a God mode pick, never a local hold (Nimbus, a story cut,
+        // a dev hook), which keeps its own clock.
+        if (skyHoldSharedRef.current) skyHoldUntilRef.current = 0;
+        followClock(fade);
+        return;
+      }
+      // A local hold that runs longer (a story cut, a dev hook) still wins.
+      if (!skyHoldSharedRef.current && skyHoldUntilRef.current > eff.until) return;
+      showSkyRef.current(eff.look as SkyLook, { holdUntil: eff.until, fade, shared: true });
     };
     void supabase
       .from("world_settings")
@@ -12937,6 +13049,8 @@ export default function City() {
       .subscribe();
     return () => {
       cancelled = true;
+      window.clearInterval(tick);
+      followClockRef.current = null;
       supabase.removeChannel(channel);
     };
   }, []);
@@ -13656,30 +13770,43 @@ export default function City() {
             <MusicControl />
             <button
               onClick={(e) => {
-                // Day, Sunset, Night, Aurora, round and round.
-                const i = SKY_LOOKS.findIndex((l) => l.look === lookFor(dayMode, skyLook));
-                const nextLook = SKY_LOOKS[(i + 1) % SKY_LOOKS.length];
-                const next = nextLook.day;
-                skyLookRef.current = nextLook.look;
-                setSkyLook(nextLook.look);
-                dayModeRef.current = next;
-                setDayMode(next);
-                applyModeRef.current?.(next);
-                mpRef.current?.sendTimeMode(next);
-                // Persist the lobby-wide toggle so every visitor — even
-                // ones that land later or hard-refresh — sees the same
-                // time of day. Realtime will broadcast to live peers.
+                // SF time, then Day, Sunset, Night, Aurora, then back to SF
+                // time. A pick holds for everybody for half an hour, then the
+                // sky eases back onto San Francisco's sun on its own.
+                const i = skyOnClock ? -1 : SKY_LOOKS.findIndex((l) => l.look === lookFor(dayMode, skyLook));
+                const nextLook = i + 1 < SKY_LOOKS.length ? SKY_LOOKS[i + 1] : null;
+                const now = Date.now();
+                let value: { day: boolean; look: SkyLook; until: number };
+                if (nextLook) {
+                  value = { day: nextLook.day, look: nextLook.look, until: now + OVERRIDE_MS };
+                  showSky(nextLook.look, { holdUntil: value.until, fade: 1.5, shared: true });
+                } else {
+                  const c = clockSky(now);
+                  // Older clients read only day and look, so they get SF's too.
+                  value = { day: isDayLook(c.look), look: c.look, until: 0 };
+                  skyHoldUntilRef.current = 0;
+                  showSky(c.look, { dawn: c.dawn, fade: 1.5 });
+                }
+                mpRef.current?.sendTimeMode(value.day);
+                // Persist the lobby-wide pick so every visitor, even ones
+                // that land later or hard-refresh, sees the same sky.
+                // Realtime will broadcast to live peers.
                 void supabase
                   .from("world_settings")
-                  .upsert({ key: "time_mode", value: { day: next, look: nextLook.look }, updated_at: new Date().toISOString() });
+                  .upsert({ key: "time_mode", value, updated_at: new Date(now).toISOString() });
                 e.currentTarget.blur();
               }}
               className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
-              title="Change the sky for the whole lobby: Day, Sunset, Night, Aurora"
+              title={skyTitle}
+              data-testid="sky-button"
             >
               {(() => {
                 const cur = SKY_LOOKS.find((l) => l.look === lookFor(dayMode, skyLook)) ?? SKY_LOOKS[2];
-                return `${cur.emoji} ${cur.label}`;
+                if (!skyOnClock) return `${cur.emoji} ${cur.label}`;
+                // On the clock: "Sunrise" for a morning golden hour, and a
+                // small SF so it reads as the real thing, not a setting.
+                const label = cur.look === "sunset" && skyDawnRef.current ? "Sunrise" : cur.label;
+                return `${cur.look === "sunset" && skyDawnRef.current ? "🌄" : cur.emoji} ${label} · SF`;
               })()}
             </button>
             <button

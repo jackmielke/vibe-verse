@@ -680,6 +680,8 @@ export interface Ocean {
   /** Drive the animation. `fog` is copied in each frame so weather carries. */
   update(timeSec: number, fog: THREE.Fog | null): void;
   setPalette(p: OceanPalette): void;
+  /** The palette the water is showing, so a sky crossfade can start from it. */
+  getPalette(): OceanPalette;
   /** Mirror the aurora's panorama in the water; null turns it off. */
   setAurora(tex: THREE.Texture | null, amount: number): void;
   /** Sun lighting for the sand, so the beach reacts to day/night with the city. */
@@ -1339,6 +1341,15 @@ export function buildOcean({ skyUniforms, lowDetail = false, snow }: OceanOption
       uniforms.uFoam.value.set(pal.foam);
       uniforms.uCityGlow.value.set(pal.cityGlow);
       uniforms.uSunStrength.value = pal.sunStrength;
+    },
+    getPalette() {
+      return {
+        shallow: "#" + uniforms.uShallow.value.getHexString(),
+        deep: "#" + uniforms.uDeep.value.getHexString(),
+        foam: "#" + uniforms.uFoam.value.getHexString(),
+        cityGlow: "#" + uniforms.uCityGlow.value.getHexString(),
+        sunStrength: uniforms.uSunStrength.value,
+      };
     },
     setAurora(tex, amount) {
       uniforms.uAuroraTex.value = tex ?? BLACK_TEX;

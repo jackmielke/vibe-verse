@@ -72,8 +72,10 @@ export interface SkyTargets {
 
 export interface CitySky {
   group: THREE.Group;
-  /** Call at the end of the day/night pass, before the weather. */
-  apply(look: SkyLook): void;
+  /** Call at the end of the day/night pass, before the weather. `dawn` lights a Sunset look from the east. */
+  apply(look: SkyLook, dawn?: boolean): void;
+  /** True when the current Sunset look is a sunrise. */
+  dawn(): boolean;
   get(): SkyLook;
   update(dt: number, camera: THREE.Vector3): void;
   /** Follow a Glitch Guard tier (the aurora's step count). */
@@ -89,11 +91,15 @@ const MOON_POS = new THREE.Vector3(620, 430, -900);
 // Sunset: over the Pacific, which is west (-x) past the marina, six degrees up.
 // The shadows then run east down the avenues.
 const SUNSET_DIR = new THREE.Vector3(-1, 0, 0.32).normalize().setY(0.105).normalize();
+// Sunrise (src/city/sfClock.ts): the same low sun, mirrored to the east-southeast.
+const DAWN_DIR = new THREE.Vector3(1, 0, 0.32).normalize().setY(0.105).normalize();
 
 export function createCitySky(t: SkyTargets): CitySky {
   const group = new THREE.Group();
   group.name = "city-sky";
   let look: SkyLook = "night";
+  let dawn = false;
+  let lowSun = SUNSET_DIR;
 
   // ---- Aurora ------------------------------------------------------------
   // A ray-marched volume, not planes: see src/city/aurora.ts.
@@ -133,17 +139,21 @@ export function createCitySky(t: SkyTargets): CitySky {
   glow.frustumCulled = false;
   group.add(glow);
 
-  const apply = (next: SkyLook) => {
+  const apply = (next: SkyLook, atDawn = false) => {
     look = next;
+    dawn = look === "sunset" && atDawn;
+    // Only a Sunset look moves the low sun, so a glow fading out after the
+    // switch to day stays where it was.
+    if (look === "sunset") lowSun = dawn ? DAWN_DIR : SUNSET_DIR;
     const { skyUniforms: u } = t;
-    glow.visible = look === "sunset";
     if (look === "sunset") {
-      u.uZenith.value.set("#34407a");
-      u.uHorizon.value.set("#ff9b62");
+      // A sunrise is the same golden hour, a little cooler and pinker.
+      u.uZenith.value.set(dawn ? "#47538f" : "#34407a");
+      u.uHorizon.value.set(dawn ? "#ffae8a" : "#ff9b62");
       u.uGround.value.set("#5a3f52");
-      u.uSunColor.value.set("#ffb066");
+      u.uSunColor.value.set(dawn ? "#ffc68e" : "#ffb066");
       u.uSunPower.value = 1.7;
-      u.uSun.value.copy(SUNSET_DIR);
+      u.uSun.value.copy(lowSun);
       t.fog.color.set("#f0a47e");
       t.fog.near = 150;
       t.fog.far = 950;
@@ -155,10 +165,10 @@ export function createCitySky(t: SkyTargets): CitySky {
       t.sun.color.set(0xffa25a);
       t.sun.intensity = 3.0;
       // The light keeps its distance from the district; only its angle moves.
-      t.sun.position.copy(SUNSET_DIR).multiplyScalar(SUN_POS.length());
-      t.moon.position.copy(SUNSET_DIR).multiplyScalar(MOON_POS.length());
+      t.sun.position.copy(lowSun).multiplyScalar(SUN_POS.length());
+      t.moon.position.copy(lowSun).multiplyScalar(MOON_POS.length());
       t.moon.scale.setScalar(1.25);
-      t.moonMat.color.set(0xffa848);
+      t.moonMat.color.set(dawn ? 0xffbe70 : 0xffa848);
       t.setOcean?.({ shallow: "#4d7f8c", deep: "#1b2442", foam: "#ffe0c8", cityGlow: "#000000", sunStrength: 1.6 });
     } else {
       u.uSun.value.copy(SUN_POS).normalize();
@@ -179,23 +189,31 @@ export function createCitySky(t: SkyTargets): CitySky {
 
   let time = 0;
   let strength = 0;
+  // The horizon glow fades rather than popping, so a sunset arriving on the
+  // San Francisco clock (or leaving it) eases in with the rest of the sky.
+  let glowAmt = 0;
   return {
     group,
     apply,
     get: () => look,
+    dawn: () => dawn,
     update(dt, cam) {
       time += dt;
       strength += ((look === "aurora" ? 1 : 0) - strength) * Math.min(1, dt * 1.2);
       aurora.update(dt, cam, strength, t.renderer);
       t.setOceanAurora?.(strength > 0.002 ? aurora.reflection : null, strength * 0.95);
+      glowAmt += ((look === "sunset" ? 1 : 0) - glowAmt) * Math.min(1, dt / 25);
+      glowMat.opacity = glowAmt;
+      glow.visible = glowAmt > 0.01;
       if (glow.visible) {
-        glow.position.set(cam.x + SUNSET_DIR.x * 2000, 40 + SUNSET_DIR.y * 2000 * 0.5, cam.z + SUNSET_DIR.z * 2000);
+        glow.position.set(cam.x + lowSun.x * 2000, 40 + lowSun.y * 2000 * 0.5, cam.z + lowSun.z * 2000);
         glow.lookAt(cam.x, glow.position.y, cam.z);
       }
     },
     setQuality: (tier) => aurora.setQuality(tier),
     snap() {
       strength = look === "aurora" ? 1 : 0;
+      glowAmt = look === "sunset" ? 1 : 0;
     },
     dispose() {
       aurora.dispose();

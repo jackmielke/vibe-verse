@@ -13,6 +13,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { weatherFromRow } from "@/city/sharedWeather";
+import { clockSky, effectiveSky } from "@/city/sfClock";
 import day from "@/assets/city-loader/day.jpg";
 import daySnow from "@/assets/city-loader/day-snow.jpg";
 import sunset from "@/assets/city-loader/sunset.jpg";
@@ -28,6 +29,8 @@ export type LoaderWeather = "clear" | "rain" | "snow" | "storm";
 export interface CityMood {
   look: LoaderLook;
   weather: LoaderWeather;
+  /** A God mode pick holds the look until then (ms); otherwise it is San Francisco's. */
+  until?: number;
 }
 
 const MOOD_KEY = "city.mood";
@@ -42,29 +45,31 @@ const STILLS: Record<LoaderLook, { clear: string; snow: string }> = {
   aurora: { clear: aurora, snow: auroraSnow },
 };
 
-const isDay = (l: LoaderLook) => l === "day" || l === "sunset";
-
 export function parseLoaderLook(v: unknown): LoaderLook | null {
   return v === "day" || v === "sunset" || v === "night" || v === "aurora" ? v : null;
 }
 
-/** The same reading City.tsx makes of the `time_mode` row. */
-export function lookFromRow(value: unknown): LoaderLook {
-  const v = (value ?? null) as { day?: boolean; look?: unknown } | null;
-  const day = !!v?.day;
-  const wanted = parseLoaderLook(v?.look);
-  if (wanted && isDay(wanted) === day) return wanted;
-  return day ? "day" : "night";
+/**
+ * The same reading City.tsx makes of the `time_mode` row: a God mode pick
+ * while its `until` holds, otherwise San Francisco's sky (src/city/sfClock.ts).
+ */
+export function lookFromRow(value: unknown, now = Date.now()): LoaderLook {
+  return effectiveSky(value, now).look;
 }
 
 export function moodFromRows(rows: Array<{ key: string; value: unknown }>, now = Date.now()): CityMood {
-  let look: LoaderLook = "night";
+  let look: LoaderLook = clockSky(now).look;
+  let until = 0;
   let weather: LoaderWeather = "clear";
   for (const r of rows) {
-    if (r.key === "time_mode") look = lookFromRow(r.value);
+    if (r.key === "time_mode") {
+      const eff = effectiveSky(r.value, now);
+      look = eff.look;
+      until = eff.until;
+    }
     if (r.key === "weather") weather = weatherFromRow(r.value, now);
   }
-  return { look, weather };
+  return until ? { look, weather, until } : { look, weather };
 }
 
 /** `?sky=` pins the city's look for a demo, so it pins the loader's too. */
@@ -78,7 +83,10 @@ export function cachedMood(): CityMood | null {
   try {
     const v = JSON.parse(localStorage.getItem(MOOD_KEY) ?? "null") as CityMood | null;
     if (!v || !parseLoaderLook(v.look)) return pin ? { look: pin, weather: "clear" } : null;
-    return pin ? { ...v, look: pin } : v;
+    if (pin) return { ...v, look: pin };
+    // The sky moves on while you are away: a remembered look only counts
+    // while the pick that made it still holds; otherwise it is SF's now.
+    return (v.until ?? 0) > Date.now() ? v : { look: clockSky().look, weather: v.weather };
   } catch {
     return pin ? { look: pin, weather: "clear" } : null;
   }

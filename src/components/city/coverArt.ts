@@ -6,14 +6,17 @@ import sunsetWide from "@/assets/redesign/cover-sunset-wide.webp";
 import sunsetTall from "@/assets/redesign/cover-sunset-tall.webp";
 import nightWide from "@/assets/redesign/cover-night-wide.webp";
 import nightTall from "@/assets/redesign/cover-night-tall.webp";
+import { clockCover } from "@/city/sfClock";
 
 /**
  * The Vibe Verse cover art (robot and dog over the floating islands, no
  * wordmark) behind the Vibe City loading screen and picker.
  *
- * Jack, Dec 4 2026: sharper, full screen, and it follows the visitor's own
- * clock: sunrise in the morning, the classic daytime cover through the day,
- * sunset in the evening, aurora and stars at night. Every picture comes in
+ * Jack, Dec 4 2026: sharper, full screen, and it follows the clock: sunrise
+ * in the morning, the classic daytime cover through the day, sunset in the
+ * evening, aurora and stars at night. Since Dec 5 the clock is San
+ * Francisco's sun (src/city/sfClock.ts), the same one the city's sky follows,
+ * so the cover matches the sky you arrive in wherever you are. Every picture comes in
  * `wide` (2400 px, an AI upscale and relight of the original 1200x630 art)
  * and `tall` (the same scene outpainted to 9:16, so an upright phone is not a
  * blurry crop of the robot).
@@ -40,7 +43,7 @@ const ART: Record<CoverTime, { wide: string; tall: string; color: string }> = {
   night: { wide: nightWide, tall: nightTall, color: "#14224a" },
 };
 
-/** Which picture fits a local hour (0 to 23). */
+/** Which picture fits a local hour (0 to 23). Kept for callers without a date; the cover itself uses the sun. */
 export function coverTimeAt(hour: number): CoverTime {
   if (hour >= 5 && hour < 8) return "sunrise";
   if (hour >= 8 && hour < 17) return "day";
@@ -59,7 +62,7 @@ function pinned(): CoverTime | null {
 
 export function coverArt(now: Date = new Date()): CoverArt {
   if (typeof window === "undefined") return { time: "day", url: dayWide, position: "40% 60%", color: ART.day.color };
-  const time = pinned() ?? coverTimeAt(now.getHours());
+  const time = pinned() ?? clockCover(now.getTime());
   const art = ART[time];
   const portrait = window.matchMedia?.("(max-aspect-ratio: 4/5)").matches;
   return portrait
