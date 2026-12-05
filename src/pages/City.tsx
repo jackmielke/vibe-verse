@@ -158,6 +158,8 @@ import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
 import { OUTSIDE_FACES } from "@/apartment/outside";
+import { buildChinatown, CHINATOWN_RESERVE, type Chinatown } from "@/city/chinatown";
+import { ChinatownHud } from "@/city/chinatown/ChinatownHud";
 import { findBench, type Bench, type BenchSpot } from "@/city/seats";
 import { ArcadeCabinet, type CabinetGame } from "@/components/city/ArcadeCabinet";
 import { PrizeCounter } from "@/components/city/PrizeCounter";
@@ -528,6 +530,7 @@ const DIRECT_SPAWNS = new Set([
   "circus",
   "market",
   "heights",
+  "chinatown",
   "gallery",
   "heist",
   "moon",
@@ -1366,6 +1369,10 @@ export default function City() {
   const heightsPlayerRef = useRef<THREE.Vector3 | null>(null);
   const heightsPausedRef = useRef(false);
   const heightsSpawnRef = useRef<(() => void) | null>(null);
+  // Chinatown (src/city/chinatown): the gate, dim sum, fortune cookies, the dragon dance.
+  const chinatownRef = useRef<Chinatown | null>(null);
+  const chinatownSpawnRef = useRef<(() => void) | null>(null);
+  const chinatownActRef = useRef<(() => boolean) | null>(null);
   /* Seated in the cinema the film is the only sound and the only picture:
      the dance track, the arcade and the Bowl go quiet, VIBE FM fades out,
      and every bit of HUD (weapons, pineapple bombs, menus, the nav) is
@@ -2436,7 +2443,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, MARKET_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2761,12 +2768,29 @@ export default function City() {
     scene.add(heights.group);
     district.boxes.push(...heights.boxes);
     heightsRef.current = heights;
+    // Chinatown on blocks (2,3) and (3,3), its lantern street at x = -60 and
+    // the dragon gate facing the parade street. Its folk live in the folk cast.
+    const chinatown = buildChinatown({
+      lowDetail: smallScreen,
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      brakeFor: (list) => district.traffic.brakeFor(list, "chinatown"),
+    });
+    scene.add(chinatown.group);
+    district.boxes.push(...chinatown.boxes);
+    chinatownRef.current = chinatown;
+    // A phone shrinks painted canvases it has not uploaded yet; upload these now.
+    for (const t of chinatown.textures) renderer.initTexture(t);
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
-    const cityBenches: Bench[] = [...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches, ...radioStation.benches];
+    const cityBenches: Bench[] = [...chinatown.benches, ...gallery.benches, ...landmarks.benches, ...ashram.benches, ...metro.benches, ...radioStation.benches];
     // The Vibe Science Center: Einstein and Feynman, exhibits, a dome (7,6).
     const physics = buildPhysicsCenter({ muted: () => mutedRef.current });
     scene.add(physics.group);
@@ -2890,7 +2914,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...market.snowMaterials, ...heights.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials, ...chinatown.snowMaterials, ...market.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -3991,6 +4015,7 @@ export default function City() {
       reg("vibe-ashram", "Vibe Ashram", "Vibe City", ashram.entrance.clone(), ["vibe ashram", "ashram", "yoga", "yoga studio", "yoga class", "meditation", "meditate", "zen", "zen garden", "spa", "retreat", "lotus", "bodhi tree", "chill", "relax", "calm", "temple garden", "lotus hall"]);
       reg("vibe-metro", "Vibe Metro (Plaza station)", "Vibe City", metro.entrance.clone(), ["vibe metro", "metro", "subway", "underground", "tube", "train", "trains", "station", "plaza station", "pier station", "ghost line", "ghost train"]);
       reg("the-hollow", "The Hollow (secret base under The Rock)", "Vibe City", metro.hollowSpawn.pos.clone(), ["the hollow", "hollow", "lair", "secret lair", "secret base", "hideout under the rock", "cave", "bat cave", "batcave", "hq"]);
+      reg("chinatown", "Chinatown (the dragon gate)", "Vibe City", chinatown.entrance.clone(), ["chinatown", "china town", "dragon gate", "the gate", "dim sum", "dumplings", "jade lantern", "fortune cookie", "fortune cookies", "fortune", "dragon dance", "lion dance", "lanterns", "pagoda", "xiangqi", "chinese chess", "egg tarts", "tea shop", "grant avenue"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
@@ -6502,6 +6527,7 @@ export default function City() {
           snowWarRideRef.current?.();
         } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && heightsActRef.current?.()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && chinatownActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
@@ -8494,6 +8520,17 @@ export default function City() {
     };
     // /city?spawn=circus: on the midway inside the arch, looking at the big top.
     heightsPlayerRef.current = player.position;
+    // /city?spawn=chinatown: just south of the dragon gate, looking up the avenue.
+    chinatownSpawnRef.current = () => {
+      player.position.copy(chinatown.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = chinatown.spawnYaw;
+    };
+    chinatownActRef.current = () => {
+      ensureAudioRef.current?.();
+      return chinatown.act(player.position);
+    };
     heightsSpawnRef.current = () => {
       player.position.copy(heights.spawn);
       vel.set(0, 0, 0);
@@ -9067,6 +9104,7 @@ export default function City() {
         if (airport.indoors(p)) return "airport";
         if (landmarks.indoors(p)) return "landmark";
         if (heights.contains(p)) return "heights";
+        if (chinatown.indoors(p)) return "dim sum hall";
         return null;
       },
       camPose: () => ({
@@ -9159,7 +9197,7 @@ export default function City() {
     let lastSnapAt = performance.now();
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
-      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p);
+      opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p) || chinatown.indoors(p);
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -10764,6 +10802,7 @@ export default function City() {
           }
         }
         {
+          chinatown.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
           const hl = heights.update(dt, player.position, !isDayLook(citySky.get()));
           if (hl) {
             player.position.copy(hl);
@@ -12362,7 +12401,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos) || heights.contains(pos)
+        const camDistNow = club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos) || heights.contains(pos) || chinatown.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
         const camLift = THREE.MathUtils.lerp(1.4, 0.25, diveEased);
@@ -12952,6 +12991,10 @@ export default function City() {
       heightsPlayerRef.current = null;
       heightsRef.current?.dispose();
       heightsRef.current = null;
+      chinatownSpawnRef.current = null;
+      chinatownActRef.current = null;
+      chinatownRef.current?.dispose();
+      chinatownRef.current = null;
       circusActRef.current = null;
       circusHopRef.current = null;
       circusKnifeLeaveRef.current = null;
@@ -13241,6 +13284,7 @@ export default function City() {
       else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
+      else if (spawn === "chinatown") chinatownSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
@@ -16152,6 +16196,11 @@ export default function City() {
               )}
             </div>
           )}
+          <ChinatownHud
+            chinatown={chinatownRef}
+            isTouch={isTouch}
+            onAct={() => chinatownActRef.current?.()}
+          />
           <CircusHud
             circus={circusRef}
             isTouch={isTouch}
