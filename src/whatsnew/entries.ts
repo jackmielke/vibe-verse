@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-vibe-air-routes",
+    date: "2026-12-05",
+    emoji: "✈️",
+    title: "Vibe Air flies cleaner routes",
+    body:
+      "Airliners no longer land on the aircraft carrier, which belongs to the jets. The shuttle now flies its laps out over open sea north of the airport, and every Vibe Air flight goes round the islands instead of through them. To reach the jets, take the tender boat to the carrier.",
+    tag: "fix",
+    route: "/city?spawn=airport",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-night-market",
     date: "2026-12-05",
     emoji: "🏮",

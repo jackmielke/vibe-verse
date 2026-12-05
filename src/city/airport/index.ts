@@ -2,7 +2,7 @@
  * Vibe Airport: a sky island floating over the sea off Vibe City's north-west
  * shore with a runway, a terminal, a control tower and Vibe Air, which flies
  * you to Mars, the Moon, Atlantis and the rest of the far-off places for a
- * few ✦ (or free, in the cargo hold). A shuttle flies laps to the carrier.
+ * few ✦ (or free, in the cargo hold). A shuttle flies circuits out over the sea.
  *
  * ## Getting a flight
  *
@@ -36,6 +36,7 @@ import {
   CAUSEWAY,
   CHECKIN,
   circuitAt,
+  circuitBank,
   circuitGear,
   DECK,
   DESTINATIONS,
@@ -127,7 +128,7 @@ export interface Airport {
   /** Where Gate 1's desk and the duty-free counter are (for the shop list). */
   dutyFreeAt: THREE.Vector3;
   devSeek(t: number): void;
-  /** Pin the carrier shuttle's lap clock (seconds), or null for the wall clock. */
+  /** Pin the shuttle's lap clock (seconds), or null for the wall clock. */
   devShuttle(t: number | null): void;
   devState(): unknown;
   devBoard(dest: number, cargo?: boolean): void;
@@ -1377,13 +1378,13 @@ export function buildAirport(opts: { lowDetail?: boolean; muted?: () => boolean;
         const on = lampT > 0 && Math.floor(lampT * 6) % 2 === 0;
         (scannerLamp.material as THREE.MeshBasicMaterial).color.setHex(lampT > 0 ? (lampBad ? (on ? 0xff3030 : 0x401010) : 0x3cff7a) : 0x3cff7a);
       }
-      // The carrier shuttle, hidden while a flight of yours is on the ground.
+      // The shuttle, hidden while a flight of yours is on the ground.
       const lap = shuttleAt ?? now / 1000;
       const vis = circuitAt(lap, showPos, showFwd);
       const busy = !!flight && flight.t < T_AIR + 8;
       show.group.visible = vis && !busy;
       if (show.group.visible) {
-        placePlane(show, showPos, showFwd, 0);
+        placePlane(show, showPos, showFwd, circuitBank(lap));
         show.setGear(circuitGear(lap));
       }
       // The Sky Lift: stand on either pad for a moment and it carries you.

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { blockedBy, CITY_TOWERS, NO_FLY } from "@/city/airport/airspace";
 import {
   bankAt,
   boardRows,
   captainLine,
   CIRCUIT_S,
   circuitAt,
+  circuitBank,
   DECK_LANE,
   DESTINATIONS,
   GY,
@@ -13,6 +15,7 @@ import {
   phaseAt,
   planeAt,
   planFlight,
+  planIsClear,
   RUNWAY,
   SCAN_COUNT,
   scanFor,
@@ -25,7 +28,6 @@ const SPOTS: Record<string, [number, number, number]> = {
   moon: [360, 175, -200],
   atlantis: [236, -22, 700],
   "powder-peak": [-552, 14, -456],
-  "vvs-daybreak": [219, 16, 782],
   "vibe-star": [-260, 205, -240],
   "traders-galaxy": [-780, 120, 540],
   "cardboard-island": [330, 120, -30],
@@ -96,26 +98,48 @@ describe("Vibe Airport", () => {
     }
   });
 
-  it("flies the carrier shuttle smoothly, landing on the runway and on the carrier", () => {
+  it("never sells a ticket to the carrier", () => {
+    expect(DESTINATIONS.map((d) => d.key)).not.toContain("vvs-daybreak");
+  });
+
+  it("flies every route clear of the islands, the towers and the carrier", () => {
+    for (const d of DESTINATIONS) {
+      const arrive = new THREE.Vector3(...SPOTS[d.key]);
+      const plan = planFlight(d, arrive);
+      expect(planIsClear(plan), d.key).toBe(true);
+      // And the carrier, by its own numbers, whatever the list says.
+      const p = new THREE.Vector3();
+      const f = new THREE.Vector3();
+      for (let t = T_AIR; t < plan.tFade; t += 0.1) {
+        planeAt(plan, t, p, f);
+        const overDeck = Math.abs(p.x - 200) < 80 && p.z > DECK_LANE.bow - 80 && p.z < DECK_LANE.stern + 80;
+        expect(overDeck && p.y < 200, `${d.key} t=${t.toFixed(1)}`).toBe(false);
+      }
+    }
+  });
+
+  it("flies the shuttle smoothly round the sea, landing only on the sky runway", () => {
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     const f = new THREE.Vector3();
     circuitAt(0, a, f);
     let landed = false;
-    let trapped = false;
+    const airspace = [...NO_FLY, CITY_TOWERS];
     for (let t = 0.05; t < CIRCUIT_S + 0.1; t += 0.05) {
       circuitAt(t, b, f);
       expect(Number.isFinite(b.x + b.y + b.z), `t=${t}`).toBe(true);
       expect(a.distanceTo(b), `t=${t}`).toBeLessThan(8);
       expect(Math.abs(f.length() - 1), `t=${t}`).toBeLessThan(1e-3);
+      expect(Math.abs(circuitBank(t))).toBeLessThanOrEqual(0.5);
       if (b.y < GY + 0.1 && Math.abs(b.z - (RUNWAY.z0 + RUNWAY.z1) / 2) < 100) landed = true;
-      if (b.y < DECK_LANE.top + 0.1 && Math.abs(b.x - DECK_LANE.land) < 6 && b.z > DECK_LANE.bow && b.z < DECK_LANE.stern) trapped = true;
-      // Never underwater or into the city's towers while airborne.
-      expect(b.y).toBeGreaterThan(DECK_LANE.top - 0.01);
+      // Never on (or anywhere near) the carrier, an island or the towers.
+      expect(blockedBy(b.x, b.y, b.z, [], airspace)?.name ?? null, `t=${t.toFixed(2)}`).toBe(null);
+      // Off the runway it is airborne, well above the sea.
+      const onIsland = b.x > ISLE.x0 && b.x < ISLE.x1 && b.z > ISLE.z0 - 40 && b.z < ISLE.z1;
+      if (!onIsland) expect(b.y, `t=${t.toFixed(2)}`).toBeGreaterThan(GY);
       a.copy(b);
     }
     expect(landed).toBe(true);
-    expect(trapped).toBe(true);
   });
 
   it("floats the island well above the sea", () => {

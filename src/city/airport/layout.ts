@@ -18,9 +18,12 @@
  * Every flight leaves the same way: push back from Gate 1, taxi across the
  * apron to the south end of the runway and take off north, off the edge of
  * the island and out over open sea, then turn for wherever you bought a
- * ticket to. Between whiles a shuttle flies laps to the carrier and back.
+ * ticket to. Between whiles a shuttle flies circuits out over the open sea
+ * north of the airport. Vibe Air never goes near the carrier (that is the
+ * jets' airspace) and never through an island: `airspace.ts` is the list.
  */
 import * as THREE from "three";
+import { blockedBy, CITY_TOWERS, inside, NO_FLY, type NoFly } from "./airspace";
 
 /** Height of the island's top: the apron, the runway, the terminal floor. */
 export const GY = 42;
@@ -104,7 +107,6 @@ export const DESTINATIONS: Destination[] = [
   { key: "moon", name: "The Moon", emoji: "🌕", flight: "VA 238", fare: 25, blurb: "Low gravity, high vibes. Jump responsibly.", arrival: "We have landed on the Moon. Please float to the exit.", approachUp: 34 },
   { key: "atlantis", name: "Atlantis", emoji: "🔱", flight: "VA 20K", fare: 30, blurb: "Seaplane service to the drowned city. Hold your breath.", arrival: "Splashdown! Atlantis is straight down. Swim safe.", approachUp: 30 },
   { key: "powder-peak", name: "Powder Peak", emoji: "⛷️", flight: "VA 6", fare: 15, blurb: "The ski world. Skis not included, snow included.", arrival: "Welcome to Powder Peak. It is cold. You were warned.", approachUp: 40 },
-  { key: "vvs-daybreak", name: "VVS Daybreak", emoji: "🛳️", flight: "VA 77", fare: 15, blurb: "The carrier, where the jets are. Hold on to something.", arrival: "Carrier deck! The jets are this way. Do not touch the dragon.", approachUp: 34 },
   { key: "vibe-star", name: "The Vibe Star", emoji: "⭐", flight: "VA 501", fare: 30, blurb: "Rebel defense station, second moon. Bring a blaster.", arrival: "Docking at the Vibe Star. May the vibes be with you.", approachUp: 36 },
   { key: "traders-galaxy", name: "Trader's Galaxy", emoji: "🌌", flight: "VA 99", fare: 35, blurb: "Groceries among the stars. Bring your own bag.", arrival: "Welcome to the galaxy. Aisle seven has the snacks.", approachUp: 36 },
   { key: "cardboard-island", name: "Vibe Island", emoji: "🏝️", flight: "VA 1", fare: 10, blurb: "Back to the lobby in the sky. The scenic route.", arrival: "Home sweet floating home. Jerry says hi.", approachUp: 38 },
@@ -179,9 +181,12 @@ export interface FlightPlan {
   dest: Destination;
   /** Where the passenger steps out. */
   arrive: THREE.Vector3;
-  /** The airborne leg. */
-  p0: THREE.Vector3;
-  m0: THREE.Vector3;
+  /** The airborne route: waypoints and the velocity (m/s) at each. */
+  pts: THREE.Vector3[];
+  vel: THREE.Vector3[];
+  /** Seconds from takeoff to each waypoint (legT[0] = 0). */
+  legT: number[];
+  /** The last waypoint and its velocity: the glide while the screen fades. */
   p1: THREE.Vector3;
   m1: THREE.Vector3;
   /** Seconds of airborne leg. */
@@ -191,23 +196,156 @@ export interface FlightPlan {
   tEnd: number;
 }
 
-/** Plan a flight to `arrive` (the destination's spot on the ground). */
-export function planFlight(dest: Destination, arrive: THREE.Vector3): FlightPlan {
+/** Cruise speed between waypoints, m/s. */
+const CRUISE_V = 72;
+
+/**
+ * Corridors round the city at cruise height, clear of every island and of
+ * the carrier: north of the airport, out east past Vibe Island, round the
+ * jets' airspace to the south-east, and down the west side.
+ */
+const VIA: Record<string, THREE.Vector3> = {
+  north: new THREE.Vector3(-188, 150, -950),
+  northEast: new THREE.Vector3(520, 200, -470),
+  east: new THREE.Vector3(570, 200, 330),
+  southEast: new THREE.Vector3(500, 160, 1080),
+  west: new THREE.Vector3(-430, 200, -60),
+  southWest: new THREE.Vector3(-420, 180, 520),
+};
+/** Which corridor joins which, so a route is a walk round the outside. */
+const VIA_NEXT: Record<string, string[]> = {
+  north: ["northEast", "west"],
+  northEast: ["east"],
+  east: ["southEast"],
+  southEast: [],
+  west: ["southWest"],
+  southWest: [],
+};
+const ROUTES: string[][] = (() => {
+  const out: string[][] = [[]];
+  const walk = (path: string[]) => {
+    out.push(path);
+    for (const n of VIA_NEXT[path[path.length - 1]]) walk([...path, n]);
+  };
+  for (const k of ["north", "west", "northEast"]) walk([k]);
+  return out;
+})();
+
+function routeTimes(pts: THREE.Vector3[], vel: THREE.Vector3[]) {
+  const legT = [0];
+  for (let i = 1; i < pts.length; i++) {
+    const v = (vel[i - 1].length() + vel[i].length()) / 2;
+    legT.push(legT[i - 1] + (pts[i].distanceTo(pts[i - 1]) * 1.06) / v);
+  }
+  return legT;
+}
+
+const hA = new THREE.Vector3();
+const hB = new THREE.Vector3();
+const hM0 = new THREE.Vector3();
+const hM1 = new THREE.Vector3();
+/** Position on the route `s` seconds after takeoff, and which way it is going. */
+function routeAt(plan: Pick<FlightPlan, "pts" | "vel" | "legT">, s: number, pos: THREE.Vector3, fwd: THREE.Vector3) {
+  const { pts, vel, legT } = plan;
+  const n = pts.length - 1;
+  let i = 0;
+  while (i < n - 1 && s > legT[i + 1]) i++;
+  const dur = legT[i + 1] - legT[i];
+  const u = Math.min(1, Math.max(0, (s - legT[i]) / dur));
+  hM0.copy(vel[i]).multiplyScalar(dur);
+  hM1.copy(vel[i + 1]).multiplyScalar(dur);
+  hermite(pos, pts[i], hM0, pts[i + 1], hM1, u);
+  hermite(hA, pts[i], hM0, pts[i + 1], hM1, Math.min(1, u + 0.002));
+  hermite(hB, pts[i], hM0, pts[i + 1], hM1, Math.max(0, u - 0.002));
+  fwd.copy(hA).sub(hB);
+  if (fwd.lengthSq() < 1e-10) fwd.copy(vel[i + 1]);
+  fwd.normalize();
+  return pos;
+}
+
+/** How many samples of the airborne route are inside a no-fly volume. */
+function routeConflicts(plan: Pick<FlightPlan, "pts" | "vel" | "legT">, skip: string[]) {
+  const p = new THREE.Vector3();
+  const f = new THREE.Vector3();
+  const end = plan.legT[plan.legT.length - 1];
+  let hits = 0;
+  for (let s = 0; s <= end; s += 0.25) {
+    routeAt(plan, s, p, f);
+    // Under 20 m, inside a no-fly volume, or pitched up or down like a rocket.
+    if (p.y < 20 || Math.abs(f.y) > MAX_PITCH || blockedBy(p.x, p.y, p.z, skip, AIRSPACE)) hits++;
+  }
+  return hits;
+}
+
+const AIRSPACE: readonly NoFly[] = [...NO_FLY, CITY_TOWERS];
+/** Steepest climb or descent an airliner should show, as the sine of the pitch (about 27 degrees). */
+export const MAX_PITCH = 0.45;
+/** Volumes no approach may enter, even when the destination is beside them. */
+const NEVER: readonly string[] = ["VVS Daybreak"];
+
+/** The no-fly volumes a destination sits in, which its own approach may enter. */
+export function destinationSkips(arrive: THREE.Vector3): string[] {
+  return AIRSPACE.filter((v) => !NEVER.includes(v.name) && inside(v, arrive.x, arrive.y, arrive.z, 40)).map((v) => v.name);
+}
+
+function buildPlan(dest: Destination, arrive: THREE.Vector3, via: string[], bearing: number) {
   const p0 = new THREE.Vector3(RUNWAY.x, GY + 0.5, RUNWAY.z1 - 9 - ROLL_LEN);
-  const m0dir = new THREE.Vector3(0, CLIMB, -1).normalize();
-  // Level off a little short of the destination, coming at it from the airport's side.
-  const to = new THREE.Vector3(arrive.x - p0.x, 0, arrive.z - p0.z);
+  const mids = via.map((k) => VIA[k]);
+  const from = mids.length ? mids[mids.length - 1] : p0;
+  // Level off a little short of the destination, coming at it from the
+  // last corridor's side, turned by `bearing` if that side is blocked.
+  const to = new THREE.Vector3(arrive.x - from.x, 0, arrive.z - from.z);
   const flat = Math.max(1, to.length());
-  to.divideScalar(flat);
-  const back = Math.min(140, flat * 0.3);
+  to.divideScalar(flat).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing);
+  const back = Math.min(140, Math.max(60, flat * 0.3));
   const p1 = new THREE.Vector3(arrive.x - to.x * back, Math.max(arrive.y, 2) + dest.approachUp, arrive.z - to.z * back);
-  const dist = p0.distanceTo(p1);
-  const cruise = Math.min(26, Math.max(14, dist / 75));
-  const speed = dist / cruise;
-  const m0 = m0dir.multiplyScalar(Math.max(LIFTOFF_V, speed) * cruise * 0.9);
-  const m1 = to.clone().setY(-0.08).normalize().multiplyScalar(speed * cruise * 0.7);
+  const pts = [p0, ...mids.map((m) => m.clone()), p1];
+  const vel: THREE.Vector3[] = pts.map((p, i) => {
+    if (i === 0) return new THREE.Vector3(0, CLIMB, -1).normalize().multiplyScalar(LIFTOFF_V);
+    if (i === pts.length - 1) return to.clone().setY(-0.08).normalize().multiplyScalar(CRUISE_V * 0.8);
+    // Catmull-Rom: along the line from the waypoint before to the one after.
+    return pts[i + 1].clone().sub(pts[i - 1]).setY(0).normalize().multiplyScalar(CRUISE_V);
+  });
+  if (!mids.length) {
+    // One long leg: keep the speed up the way the old direct route did.
+    const v = Math.max(LIFTOFF_V, p0.distanceTo(p1) / Math.min(26, Math.max(14, p0.distanceTo(p1) / 75)));
+    vel[1].setLength(v * 0.8);
+  }
+  const legT = routeTimes(pts, vel);
+  const cruise = legT[legT.length - 1];
   const tFade = T_AIR + cruise;
-  return { dest, arrive: arrive.clone(), p0, m0, p1, m1, cruise, tFade, tEnd: tFade + 3.2 };
+  const plan: FlightPlan = { dest, arrive: arrive.clone(), pts, vel, legT, p1, m1: vel[vel.length - 1].clone(), cruise, tFade, tEnd: tFade + 3.2 };
+  return plan;
+}
+
+/**
+ * Plan a flight to `arrive` (the destination's spot on the ground): the
+ * shortest of the corridor routes, and approach sides, that stays out of
+ * every no-fly volume but the destination's own.
+ */
+export function planFlight(dest: Destination, arrive: THREE.Vector3): FlightPlan {
+  const skip = destinationSkips(arrive);
+  const bearings = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI];
+  let best: FlightPlan | null = null;
+  let bestScore = Infinity;
+  for (const via of ROUTES) {
+    for (const b of bearings) {
+      const plan = buildPlan(dest, arrive, via, b);
+      // A clear route always beats a blocked one; then the quickest wins,
+      // with a nudge toward coming straight in.
+      const score = routeConflicts(plan, skip) * 1e4 + plan.cruise + Math.abs(b) * 2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = plan;
+      }
+    }
+  }
+  return best!;
+}
+
+/** Whether a planned route stays clear of every no-fly volume (for tests). */
+export function planIsClear(plan: FlightPlan) {
+  return routeConflicts(plan, destinationSkips(plan.arrive)) === 0;
 }
 
 export type FlightPhase = "boarding" | "pushback" | "taxi" | "lineup" | "takeoff" | "cruise" | "arriving" | "done";
@@ -261,17 +399,13 @@ export function planeAt(plan: FlightPlan, t: number, pos: THREE.Vector3, fwd: TH
     const lift = smooth(T_AIR - 1.5, T_AIR, t) * 0.5;
     pos.set(RUNWAY.x, GY + lift, RUNWAY.z1 - 9 - d);
     fwd.set(0, smooth(T_AIR - 1.5, T_AIR, t) * CLIMB, -1).normalize();
+  } else if (t < plan.tFade) {
+    routeAt(plan, t - T_AIR, pos, fwd);
   } else {
-    const u = Math.min(1, (t - T_AIR) / plan.cruise);
-    hermite(pos, plan.p0, plan.m0, plan.p1, plan.m1, u);
-    const a = new THREE.Vector3();
-    hermite(a, plan.p0, plan.m0, plan.p1, plan.m1, Math.min(1.0001, u + 0.002));
-    if (u >= 1) {
-      // Past the end: glide on along the final tangent while the screen fades.
-      const extra = t - plan.tFade;
-      fwd.copy(plan.m1).normalize();
-      pos.addScaledVector(fwd, extra * (plan.m1.length() / plan.cruise) * 0.6);
-    } else fwd.copy(a).sub(pos).normalize();
+    // Past the end: glide on along the final tangent while the screen fades.
+    pos.copy(plan.p1);
+    fwd.copy(plan.m1).normalize();
+    pos.addScaledVector(fwd, (t - plan.tFade) * plan.m1.length() * 0.6);
   }
   return pos;
 }
@@ -293,17 +427,15 @@ export function bankAt(plan: FlightPlan, t: number) {
   return THREE.MathUtils.clamp(-d * 2.2, -0.6, 0.6) * smooth(T_AIR, T_AIR + 3, t);
 }
 
-// ---- The carrier shuttle ---------------------------------------------------------
+// ---- The shuttle -----------------------------------------------------------------
 
 /**
  * The carrier VVS Daybreak's flight deck (src/city/jets/show.ts CARRIER),
- * copied as numbers so this file stays free of the jets' code: the port
- * landing lane with its arresting wires, a bow catapult, the deck's height.
+ * copied as numbers so this file stays free of the jets' code. Nothing of
+ * Vibe Air's lands here any more (Jack, Dec 5: airliners on the jets' deck
+ * made no sense); it stays as the line the tests keep the shuttle away from.
  */
 export const DECK_LANE = { land: 190, cat: 194, bow: 520, stern: 800, top: 16 } as const;
-
-/** One lap of the shuttle, seconds: sky airport, carrier, sky airport. */
-export const CIRCUIT_S = 188;
 
 const AIR_FINAL = 1100;
 const legA = { p0: new THREE.Vector3(), m0: new THREE.Vector3(), p1: new THREE.Vector3(), m1: new THREE.Vector3() };
@@ -322,23 +454,44 @@ function leg(t: number, t0: number, t1: number, p0: THREE.Vector3, d0: THREE.Vec
   fwd.copy(a).sub(b).normalize();
 }
 
-// Fixed points of the lap.
-const S_TAKEOFF_END = new THREE.Vector3(RUNWAY.x, GY + 15.4, RUNWAY.z1 - 24 - 180);
-const S_WEST = new THREE.Vector3(-460, 140, 150);
-const S_CARRIER_FINAL = new THREE.Vector3(DECK_LANE.land, DECK_LANE.top + 60, DECK_LANE.stern + 1000);
-const S_TOUCH = new THREE.Vector3(DECK_LANE.land, DECK_LANE.top, DECK_LANE.stern - 30);
-const S_BOW = new THREE.Vector3(DECK_LANE.cat, DECK_LANE.top, DECK_LANE.bow);
-const S_EAST = new THREE.Vector3(600, 210, -560);
-const S_AIR_FINAL = new THREE.Vector3(RUNWAY.x, GY + 0.5 + AIR_FINAL * 0.06, RUNWAY.z0 + 8 - AIR_FINAL);
-const NORTH = new THREE.Vector3(0, 0, -1);
-const SOUTH = new THREE.Vector3(0, 0, 1);
+/**
+ * The airborne lap, out over open sea north of the airport: climb out north,
+ * drift east of the runway's line, a wide left turn at the top, and down the
+ * runway's line on a long final. Nothing out there but water, so it never
+ * crosses an island, the jets, the carrier or the Diamond's show.
+ */
+const LAP_PTS: Array<{ p: THREE.Vector3; d: THREE.Vector3; v: number }> = [
+  { p: new THREE.Vector3(RUNWAY.x, GY + 15.4, RUNWAY.z1 - 24 - 180), d: new THREE.Vector3(0, CLIMB, -1), v: 36 },
+  { p: new THREE.Vector3(-120, 130, -900), d: new THREE.Vector3(0.25, 0.1, -1), v: 52 },
+  { p: new THREE.Vector3(250, 175, -1500), d: new THREE.Vector3(0.12, 0, -1), v: 58 },
+  { p: new THREE.Vector3(250, 180, -1900), d: new THREE.Vector3(0, 0, -1), v: 58 },
+  { p: new THREE.Vector3(31, 180, -2119), d: new THREE.Vector3(-1, 0, 0), v: 58 },
+  { p: new THREE.Vector3(RUNWAY.x, 150, -1900), d: new THREE.Vector3(0, -0.05, 1), v: 54 },
+  { p: new THREE.Vector3(RUNWAY.x, GY + 0.5 + AIR_FINAL * 0.06, RUNWAY.z0 + 8 - AIR_FINAL), d: new THREE.Vector3(0, -0.06, 1), v: 46 },
+];
+/** When the shuttle reaches each lap point, seconds into the lap. */
+const LAP_T: number[] = (() => {
+  const out = [54];
+  for (let i = 1; i < LAP_PTS.length; i++) {
+    const a = LAP_PTS[i - 1];
+    const b = LAP_PTS[i];
+    // Turns are arcs, not chords: a quarter circle is 11% longer than its chord.
+    const turn = a.d.clone().setY(0).normalize().dot(b.d.clone().setY(0).normalize()) < 0.5 ? 1.11 : 1.03;
+    out.push(out[i - 1] + (a.p.distanceTo(b.p) * turn) / ((a.v + b.v) / 2));
+  }
+  return out;
+})();
+
+/** One lap of the shuttle, seconds: land, turn, take off, round the sea, land. */
+export const CIRCUIT_S = LAP_T[LAP_T.length - 1];
+
+const S_AIR_FINAL = LAP_PTS[LAP_PTS.length - 1].p;
 
 /**
  * The shuttle, from `Date.now()`, so everyone sees it in the same place.
  * It lands southbound on the sky airport's runway, turns on the pad, takes
- * off north off the island's edge, swings round the west of the city to the
- * carrier, traps on the deck, is flung off the bow by the catapult, and loops
- * back north round the east to land again. Always visible.
+ * off north off the island's edge, flies its lap out over the sea and comes
+ * back down the runway's line to land again.
  */
 export function circuitAt(nowSec: number, pos: THREE.Vector3, fwd: THREE.Vector3): boolean {
   const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
@@ -374,51 +527,33 @@ export function circuitAt(nowSec: number, pos: THREE.Vector3, fwd: THREE.Vector3
     fwd.set(0, lift > 0 ? CLIMB : 0, -1).normalize();
     return true;
   }
-  if (t < 70) {
-    leg(t, 54, 70, S_TAKEOFF_END, new THREE.Vector3(0, CLIMB, -1), 36, S_WEST, SOUTH, 60, pos, fwd);
-    return true;
-  }
-  if (t < 100) {
-    leg(t, 70, 100, S_WEST, SOUTH, 60, S_CARRIER_FINAL, new THREE.Vector3(0, -0.06, -1), 57, pos, fwd);
-    return true;
-  }
-  if (t < 118) {
-    pos.lerpVectors(S_CARRIER_FINAL, S_TOUCH, (t - 100) / 18);
-    fwd.set(0, -0.06, -1).normalize();
-    return true;
-  }
-  if (t < 121) {
-    // Trapped by the wires.
-    const s = (t - 118) / 3;
-    pos.set(DECK_LANE.land, DECK_LANE.top, S_TOUCH.z - 70 * (1 - (1 - s) * (1 - s)));
-    fwd.set(0, 0, -1);
-    return true;
-  }
-  if (t < 133) {
-    // Taxi forward onto the catapult and wait for the shooter.
-    const s = smooth(121, 129, t);
-    pos.set(DECK_LANE.land + (DECK_LANE.cat - DECK_LANE.land) * s, DECK_LANE.top, S_TOUCH.z - 70 + (DECK_LANE.bow + 120 - (S_TOUCH.z - 70)) * s);
-    fwd.set(0, 0, -1);
-    return true;
-  }
-  if (t < 138) {
-    const s = t - 133;
-    pos.set(DECK_LANE.cat, DECK_LANE.top, DECK_LANE.bow + 120 - 0.5 * 9.6 * s * s);
-    fwd.set(0, 0, -1);
-    return true;
-  }
-  if (t < 158) {
-    leg(t, 138, 158, S_BOW, new THREE.Vector3(0, 0.12, -1), 48, S_EAST, NORTH, 55, pos, fwd);
-    return true;
-  }
-  leg(t, 158, CIRCUIT_S, S_EAST, NORTH, 55, S_AIR_FINAL, new THREE.Vector3(0, -0.06, 1), 46, pos, fwd);
+  let i = 0;
+  while (i < LAP_PTS.length - 2 && t > LAP_T[i + 1]) i++;
+  const a = LAP_PTS[i];
+  const b = LAP_PTS[i + 1];
+  leg(t, LAP_T[i], LAP_T[i + 1], a.p, a.d, a.v, b.p, b.d, b.v, pos, fwd);
   return true;
 }
 
-/** Whether the shuttle has its wheels down (near either deck). */
+/** Bank angle for the shuttle (radians, right wing down positive), from how fast it turns. */
+export function circuitBank(nowSec: number): number {
+  const a = new THREE.Vector3();
+  const fa = new THREE.Vector3();
+  const fb = new THREE.Vector3();
+  circuitAt(nowSec - 0.4, a, fa);
+  circuitAt(nowSec + 0.4, a, fb);
+  const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
+  if (t > 24 && t < 56) return 0;
+  let d = Math.atan2(fb.x, fb.z) - Math.atan2(fa.x, fa.z);
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return THREE.MathUtils.clamp(-d * 2.2, -0.5, 0.5);
+}
+
+/** Whether the shuttle has its wheels down (near the runway). */
 export function circuitGear(nowSec: number): boolean {
   const t = ((nowSec % CIRCUIT_S) + CIRCUIT_S) % CIRCUIT_S;
-  return t < 58 || (t > 104 && t < 142);
+  return t < 58 || t > CIRCUIT_S - 10;
 }
 
 // ---- The security line -------------------------------------------------------------
