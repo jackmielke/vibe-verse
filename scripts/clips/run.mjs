@@ -42,7 +42,7 @@ const byId = new Map(CLIPS.map((c) => [c.id, c]));
 let queue;
 if (ids.length) queue = ids.filter((id) => byId.get(id)?.plan);
 else {
-  queue = CLIPS.filter((c) => c.plan && (!MATCH || c.id.includes(MATCH)) && status[c.id]?.status !== "ok" && !(status[c.id]?.tries >= 2)).map((c) => c.id);
+  queue = CLIPS.filter((c) => c.plan && (!MATCH || c.id.includes(MATCH)) && status[c.id]?.status !== "ok" && !(status[c.id]?.tries >= (/Execution context/.test(status[c.id]?.why ?? "") ? 4 : 2))).map((c) => c.id);
   // Then retakes: reviewed "retake" on the take that is there now (the plan has been changed since), at most 3 takes.
   const rp = join(OUT, "reviews.json");
   const reviews = existsSync(rp) ? JSON.parse(readFileSync(rp, "utf8")) : {};

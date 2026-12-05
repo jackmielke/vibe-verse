@@ -141,6 +141,7 @@ async function film(key) {
   }
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.error(`  [${key}] PAGEERROR: ${e.message}`));
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) console.error(`  [${key}] NAV ${f.url()}`); });
 
   const url = BASE + plan.route;
   console.log(`\n=== ${key}: ${url}`);
