@@ -57,6 +57,7 @@ export interface FolkDef {
 
 import { LOCAL_FOLK, LOOKALIKE_FOLK } from "./more";
 import { SCIENCE_FOLK } from "@/city/physics/folk";
+import { CHINATOWN_FOLK } from "@/city/chinatown/folk";
 
 const S = 0.15; // sidewalk and plaza top
 
@@ -327,4 +328,4 @@ const CORE: FolkDef[] = [
 ];
 
 /** Everybody you can talk to: the core cast, the hidden lookalikes and the locals. */
-export const FOLK: FolkDef[] = [...CORE, ...SCIENCE_FOLK, ...LOOKALIKE_FOLK, ...LOCAL_FOLK];
+export const FOLK: FolkDef[] = [...CORE, ...SCIENCE_FOLK, ...LOOKALIKE_FOLK, ...LOCAL_FOLK, ...CHINATOWN_FOLK];

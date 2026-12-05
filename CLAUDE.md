@@ -1043,6 +1043,35 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
   leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
   photographs the tower and rides lobby to deck to a show home and back.
 
+## Chinatown
+
+Two blocks north-west of the plaza, (2, 3) and (3, 3), with the street
+between them (x = -60) as the lantern avenue: `src/city/chinatown/`
+(`layout.ts` every number, `index.ts` the district, `dragon.ts`, `audio.ts`,
+`fortunes.ts`, `folk.ts`, `ChinatownHud.tsx`). A dragon gate over the avenue
+faces the parade street, lantern strings run wall to wall, two pagoda corners,
+the Jade Lantern dim sum hall (walk in, E at Auntie Mei's counter), Mr. Chan's
+fortune cookie counter in the alley, and a square with xiangqi tables, benches
+and the drum.
+
+- **The dance is a pure function of the wall clock** (`danceClock`: every 10
+  minutes for 4), or of a drum hit on this device (`localDance`). While it
+  runs, cars on the avenue queue behind `DANCE_ZONE` through
+  `Traffic.brakeFor(list, "chinatown")`; `brakeFor` is keyed so it does not
+  clear the Party Bus's list. Between dances the dragon rests on its rack.
+- No real lights: lanterns, windows, signs and the plaque glow by emissive,
+  eased by `night`. The shopfronts are one painted atlas (2048, 1024 on
+  phones) that City uploads at once (`renderer.initTexture`) so canvasDiet
+  cannot hand a phone the 384 px copy. About 2 MB of geometry and 5 MB of
+  texture on an emulated iPhone.
+- The people are folk with lines and folk-chat personas (`ct-*` in
+  `supabase/functions/folk-chat/people.ts`). Fortune cookies pay 3 coins, 15 a
+  day per device (localStorage `city.chinatown`).
+- Respectful, not a caricature: neighbours with plain English, real dishes,
+  real Chinese on the signs, no put-on accents. Keep it that way.
+- `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
+  drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
+
 ## Zombie Tag (the code says Oni)
 
 `/zombies` (also `/oni`, `/tag`) is infection tag for a whole room at once:

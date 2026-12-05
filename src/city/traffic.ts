@@ -487,9 +487,10 @@ export interface Traffic {
    * Things in the road that are not cars and not the player, which cars queue
    * behind exactly as they do for a pedestrian: the Party Bus
    * (`src/city/partyBus`). Axis-aligned half extents. Replaces the last list;
-   * pass [] to clear.
+   * pass [] to clear. `key` keeps separate lists for separate callers (the
+   * bus, Chinatown's dragon dance) so one does not wipe out the other.
    */
-  brakeFor(obstacles: ReadonlyArray<{ x: number; z: number; hx: number; hz: number }>): void;
+  brakeFor(obstacles: ReadonlyArray<{ x: number; z: number; hx: number; hz: number }>, key?: string): void;
   dispose(): void;
 }
 
@@ -937,6 +938,7 @@ export function buildTraffic(opts: {
   }
 
   let obstacles: ReadonlyArray<{ x: number; z: number; hx: number; hz: number }> = [];
+  const obstacleSets = new Map<string, ReadonlyArray<{ x: number; z: number; hx: number; hz: number }>>();
   /** Clear distance from this car's nose to whatever is in front of it. */
   const clearAhead = (car: Car, player: THREE.Vector3 | null): number => {
     let best = Infinity;
@@ -1559,8 +1561,11 @@ export function buildTraffic(opts: {
     group,
     update,
     nearestRidable,
-    brakeFor(list) {
-      obstacles = list;
+    brakeFor(list, key = "default") {
+      if (!list.length && !obstacleSets.has(key)) return;
+      if (list.length) obstacleSets.set(key, list);
+      else obstacleSets.delete(key);
+      obstacles = obstacleSets.size === 1 ? [...obstacleSets.values()][0] : ([] as Array<{ x: number; z: number; hx: number; hz: number }>).concat(...obstacleSets.values());
     },
     closeStreet(st) {
       if (!st) { closed = null; return; }

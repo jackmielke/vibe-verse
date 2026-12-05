@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-05-chinatown",
+    date: "2026-12-05",
+    emoji: "🏮",
+    title: "Chinatown opens in Vibe City",
+    body:
+      "Walk under the dragon gate just north-west of the plaza and up a street strung with red lanterns, past tea, herb, kite and jade shops and two pagoda towers. Sit down for dim sum at Jade Lantern, get a fresh fortune cookie from Mr. Chan in the alley, and bang the big drum in the square to wake the dragon. The dragon dance comes up the street every ten minutes, and at night every lantern glows.",
+    tag: "new",
+    route: "/city?spawn=chinatown",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-city-sf-sky",
     date: "2026-12-05",
     emoji: "🌅",
