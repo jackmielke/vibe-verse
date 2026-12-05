@@ -16,7 +16,8 @@
 import * as THREE from "three";
 import { createAvatar, type Avatar } from "@/oni/world/avatars";
 import { kindOf } from "./catalog";
-import { build, type Built } from "./furniture";
+import { buildOutside, type Outside } from "./outside";
+import { build, setMirrorQuality, type Built } from "./furniture";
 import { buildRoom } from "./room";
 import {
   DOOR, ENTRY, ROOM, angleOf, clashes, collide, extents, footprint, freeSpot, nextId, placeAt, riders, sanitize,
@@ -53,6 +54,8 @@ export interface EngineOptions {
   net: NetMode;
   /** How high up the home is, in metres: the city outside the glass sits this far below. */
   altitude?: number;
+  /** Vibe Heights: the real city outside (cube faces px nx py ny pz nz) and the time of day it was taken at. */
+  outside?: { faces: HTMLCanvasElement[]; look: "day" | "sunset" | "night" };
   /** In Vibe Heights the front door leads back to the elevator: what the prompt says, and what it does. */
   door?: { label: string; go(): void };
   /**
@@ -94,6 +97,8 @@ export interface Engine {
   /** Tests and scripts: put the camera somewhere fixed. */
   view(yaw: number, pitch: number, dist: number): void;
   teleport(x: number, z: number, yaw?: number): void;
+  /** Scripts: a photo from an exact eye and target with nobody in it (listing photos). `plan` cuts the walls away. */
+  photo(eye: [number, number, number], look: [number, number, number], o?: { w?: number; h?: number; fov?: number; plan?: boolean }): string;
   dispose(): void;
 }
 
@@ -135,7 +140,14 @@ export function createApartment(opts: EngineOptions): Engine {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, container.clientWidth / Math.max(1, container.clientHeight), 0.05, 900);
+  setMirrorQuality(phone ? 192 : 384);
   const room = buildRoom({ light: phone, altitude: opts.altitude });
+  let outside: Outside | null = null;
+  if (opts.outside && opts.outside.faces.length === 6) {
+    outside = buildOutside(opts.outside.faces);
+    scene.add(outside.group);
+    room.setOutside(true);
+  }
   scene.add(room.group);
   const audio = createAudio();
 
@@ -179,7 +191,7 @@ export function createApartment(opts: EngineOptions): Engine {
       l.built.setOn?.(!!it.o);
     }
     for (const [i, l] of live) if (!seen.has(i)) { furn.remove(l.wrap); l.built.dispose(); live.delete(i); }
-    room.setStyle(apt.wall, apt.floor, apt.view);
+    room.setStyle(apt.wall, apt.floor, opts.outside?.look ?? apt.view);
     const party = apt.items.some((it) => it.k === "disco" && it.o);
     const tunes = apt.items.some((it) => it.k === "record_player" && it.o);
     audio.music(party ? 2 : tunes ? 1 : 0);
@@ -878,6 +890,21 @@ export function createApartment(opts: EngineOptions): Engine {
       camSnap = true;
       updateCamera(0);
     },
+    photo(eye, look, o = {}) {
+      const w = o.w ?? 1200, h = o.h ?? 720, fov = camera.fov;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.fov = o.fov ?? fov; camera.updateProjectionMatrix();
+      camera.position.set(...eye); camera.lookAt(...look);
+      const seen = me.group.visible;
+      me.group.visible = false;
+      room.cutaway(o.plan ? camera.position : null);
+      renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL("image/jpeg", 0.9);
+      me.group.visible = seen;
+      camera.fov = fov; camera.updateProjectionMatrix();
+      camSnap = true;
+      return url;
+    },
     teleport(x, z, yaw) {
       [px, pz] = collide(apt, x, z);
       if (yaw !== undefined) pyaw = yaw;
@@ -907,6 +934,7 @@ export function createApartment(opts: EngineOptions): Engine {
       room.dispose();
       audio.dispose();
       selMat.dispose(); selRing.geometry.dispose(); selEdgeMat.dispose(); selEdge.geometry.dispose();
+      outside?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

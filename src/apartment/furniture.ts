@@ -11,6 +11,7 @@
  * switched on, and `setOn` for anything with a switch.
  */
 import * as THREE from "three";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { kindOf } from "./catalog";
 
 export interface Built {
@@ -35,6 +36,10 @@ function geo<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
 const box = (w: number, h: number, d: number) => geo(`b${w},${h},${d}`, () => new RoundedBox(w, h, d));
 const cyl = (rt: number, rb: number, h: number, s = 20) => geo(`c${rt},${rb},${h},${s}`, () => new THREE.CylinderGeometry(rt, rb, h, s));
 const sph = (r: number, ws = 20, hs = 14) => geo(`s${r},${ws},${hs}`, () => new THREE.SphereGeometry(r, ws, hs));
+
+/** Mirror texture width: the engine lowers it on phones (`setMirrorQuality`). */
+let mirrorPx = 384;
+export function setMirrorQuality(px: number) { mirrorPx = px; }
 
 /** A box with softly bevelled edges, which is most of what makes furniture read as furniture. */
 class RoundedBox extends THREE.BufferGeometry {
@@ -85,8 +90,8 @@ const tint = (hex: string, toward: string, k: number) => "#" + new THREE.Color(h
 
 /** Materials that belong to one item (a screen, a switchable bulb) and must be freed with it. */
 class Own {
-  list: Array<THREE.Material | THREE.Texture | THREE.BufferGeometry> = [];
-  add<T extends THREE.Material | THREE.Texture | THREE.BufferGeometry>(x: T): T { this.list.push(x); return x; }
+  list: Array<{ dispose(): void }> = [];
+  add<T extends { dispose(): void }>(x: T): T { this.list.push(x); return x; }
   dispose() { for (const x of this.list) x.dispose(); this.list = []; }
 }
 
@@ -822,7 +827,15 @@ const B: Record<string, Builder> = {
   mirror(color, _c, own) {
     const g = new THREE.Group();
     g.add(mesh(box(0.7, 1.4, 0.04), mat(color, 0.35, 0.6), 0, 0, 0));
-    g.add(mesh(own.add(new THREE.PlaneGeometry(0.6, 1.3)), own.add(new THREE.MeshStandardMaterial({ color: "#cfe3ee", roughness: 0.02, metalness: 1 })), 0, 0, 0.021, false));
+    // A real mirror (Jack, Dec 5: "it'd be super funny if the mirror actually
+    // reflected"). three's Reflector draws the room again from behind the
+    // glass, only while the mirror faces the camera, at a small texture.
+    const glass = new Reflector(own.add(new THREE.PlaneGeometry(0.6, 1.3)), {
+      textureWidth: mirrorPx, textureHeight: Math.round(mirrorPx * 2.1), color: 0xc9d3d8, clipBias: 0.003,
+    });
+    own.add(glass);
+    glass.position.set(0, 0, 0.022);
+    g.add(glass);
     return { group: g };
   },
 };

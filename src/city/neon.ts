@@ -155,6 +155,8 @@ export interface NeonSigns {
   update(dt: number): void;
   /** Take down every sign on (and every streak under) this footprint: its building fell over. */
   hideIn(minX: number, maxX: number, minZ: number, maxZ: number): void;
+  /** Light the signs in a box again (a fallen building that has been rebuilt). */
+  showIn(minX: number, maxX: number, minZ: number, maxZ: number): void;
   dispose(): void;
 }
 
@@ -352,9 +354,12 @@ export function buildNeon(opts: { footprints: Footprint[]; seed: string; lowDeta
   let t = 0;
   let nextBlink = 0;
   /** Collapse every quad whose centre is inside the box (plus a margin) to a point. */
+  // The signs as built, so a rebuilt building gets its own back.
+  const builtPos = new Map<THREE.Mesh, Float32Array>();
   const collapseIn = (mesh: THREE.Mesh, minX: number, maxX: number, minZ: number, maxZ: number, pad: number) => {
     const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
     if (!pos) return;
+    if (!builtPos.has(mesh)) builtPos.set(mesh, (pos.array as Float32Array).slice());
     let changed = false;
     for (let q = 0; q < pos.count / 4; q++) {
       let x = 0;
@@ -369,11 +374,37 @@ export function buildNeon(opts: { footprints: Footprint[]; seed: string; lowDeta
     }
     if (changed) pos.needsUpdate = true;
   };
+  const restoreIn = (mesh: THREE.Mesh, minX: number, maxX: number, minZ: number, maxZ: number, pad: number) => {
+    const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
+    const o = builtPos.get(mesh);
+    if (!pos || !o) return;
+    let changed = false;
+    for (let q = 0; q < pos.count / 4; q++) {
+      let x = 0;
+      let z = 0;
+      for (let k = 0; k < 4; k++) {
+        x += o[(q * 4 + k) * 3] / 4;
+        z += o[(q * 4 + k) * 3 + 2] / 4;
+      }
+      if (x < minX - pad || x > maxX + pad || z < minZ - pad || z > maxZ + pad) continue;
+      for (let k = 0; k < 4; k++) {
+        const i = (q * 4 + k) * 3;
+        pos.setXYZ(q * 4 + k, o[i], o[i + 1], o[i + 2]);
+      }
+      changed = true;
+    }
+    if (changed) pos.needsUpdate = true;
+  };
   return {
     hideIn(minX, maxX, minZ, maxZ) {
       collapseIn(steadyMesh, minX, maxX, minZ, maxZ, 2.5);
       collapseIn(flickerMesh, minX, maxX, minZ, maxZ, 2.5);
       collapseIn(poolMesh, minX, maxX, minZ, maxZ, 9);
+    },
+    showIn(minX, maxX, minZ, maxZ) {
+      restoreIn(steadyMesh, minX, maxX, minZ, maxZ, 2.5);
+      restoreIn(flickerMesh, minX, maxX, minZ, maxZ, 2.5);
+      restoreIn(poolMesh, minX, maxX, minZ, maxZ, 9);
     },
     group,
     count,

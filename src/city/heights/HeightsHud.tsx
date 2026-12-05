@@ -21,7 +21,14 @@ import { TIERS, tierById, tierStarter, type Tier } from "@/apartment/tiers";
 import { sizeRoomFor, type TierId } from "@/apartment/state";
 import type { Boot } from "@/apartment/LoftScreen";
 import type { Heights, HeightsSpot } from "./index";
-import { DECK_Y } from "./layout";
+import { DECK_Y, SHAFT, STOREY } from "./layout";
+import { Listing } from "./Listing";
+import { Celebration } from "./Celebration";
+
+/** City.tsx: six renders of the real city from a height in the tower (see heightsCaptureRef). */
+export type HeightsCapture = (y: number) => { faces: HTMLCanvasElement[]; look: "day" | "sunset" | "night" } | null;
+/** Eye height on a floor of the tower. */
+const floorEyeY = (floor: number) => SHAFT.y0 + (floor - 1) * STOREY + 1.6;
 
 const LoftScreen = lazy(() => import("@/apartment/LoftScreen").then((m) => ({ default: m.Loft })));
 
@@ -54,6 +61,7 @@ export function HeightsHud(props: {
   player: React.MutableRefObject<THREE.Vector3 | null>;
   /** City.tsx calls this on E. Returns true if Vibe Heights took the key. */
   actRef: React.MutableRefObject<(() => boolean) | null>;
+  captureRef?: React.MutableRefObject<HeightsCapture | null>;
   charId: string;
   name: string;
   isTouch: boolean;
@@ -62,7 +70,9 @@ export function HeightsHud(props: {
   const [near, setNear] = useState<{ spot: HeightsSpot; label: string; emoji: string } | null>(null);
   const [panel, setPanel] = useState<null | "lift" | "desk" | "deck">(null);
   const [ride, setRide] = useState<Ride | null>(null);
-  const [home, setHome] = useState<{ tier: TierId; boot: Boot; tour: boolean; key: number } | null>(null);
+  const [home, setHome] = useState<{ tier: TierId; boot: Boot; tour: boolean; key: number; outside: ReturnType<HeightsCapture> } | null>(null);
+  const [listing, setListing] = useState<TierId | null>(null);
+  const [celebrate, setCelebrate] = useState<TierId | null>(null);
   const [busy, setBusy] = useState<TierId | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [, setOwnedTick] = useState(0);
@@ -92,7 +102,8 @@ export function HeightsHud(props: {
 
   const open = useCallback((spot: HeightsSpot) => {
     setErr(null);
-    setPanel(spot);
+    if (spot === "desk") setListing("penthouse");
+    else setPanel(spot);
     if (getWardrobeState().stale || !getWardrobeState().owned.length) void refreshWardrobe();
     try {
       audio.current ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
@@ -104,13 +115,14 @@ export function HeightsHud(props: {
   useEffect(() => {
     props.actRef.current = () => {
       if (ride || homeRef.current) return false;
+      if (listing) { setListing(null); return true; }
       if (panel) { setPanel(null); return true; }
       if (!near) return false;
       open(near.spot);
       return true;
     };
     return () => { props.actRef.current = null; };
-  }, [props.actRef, near, panel, ride, open]);
+  }, [props.actRef, near, panel, ride, open, listing]);
 
   // Escape closes the panel.
   useEffect(() => {
@@ -127,12 +139,13 @@ export function HeightsHud(props: {
     setRide({ from, to, dest, t0: performance.now(), dur, down: to < from });
   };
 
-  const go = (dest: Dest) => {
+  const go = (dest: Dest, anywhere = false) => {
     const h = props.heights.current, p = props.player.current;
     if (!h || !p) return;
     setPanel(null);
+    setListing(null);
     setErr(null);
-    if (!h.board(p)) return;
+    if (!h.board(p, anywhere)) return;
     const from = p.y > DECK_Y - 2 ? 41 : 1;
     if (from === floorOf(dest)) { h.arrive(dest === "deck" ? "deck" : "lobby"); return; }
     startRide(dest, from);
@@ -161,6 +174,9 @@ export function HeightsHud(props: {
     const store = await import("@/apartment/store");
     const first = (props.name || "").trim().split(/\s+/)[0];
     const defaultName = first && first.toLowerCase() !== "guest" ? `${first}'s ${tier.name}` : `My ${tier.name}`;
+    // The real city outside the window, from this floor (taken before the city pauses).
+    let outside: ReturnType<HeightsCapture> = null;
+    try { outside = props.captureRef?.current?.(floorEyeY(tier.floor)) ?? null; } catch { outside = null; }
     let boot: Boot;
     if (tour) {
       boot = { apt: tierStarter(tier.id, `${tier.name} show home`), aptId: `show${tier.id}`, owner: false, stale: false, waiting: false };
@@ -175,7 +191,7 @@ export function HeightsHud(props: {
       boot = { apt, aptId: store.myAptId(tier.id), owner: true, stale: false, waiting: false };
     }
     props.onPause(true);
-    setHome({ tier: tier.id, boot, tour, key: Date.now() });
+    setHome({ tier: tier.id, boot, tour, key: Date.now(), outside });
   }
 
   const leaveHome = useCallback(() => {
@@ -187,17 +203,15 @@ export function HeightsHud(props: {
   }, []);
 
   /* ---------------- buying ---------------- */
-  const buy = async (t: Tier, thenGo: boolean) => {
+  const buy = async (t: Tier) => {
     setBusy(t.id);
     setErr(null);
     try {
       await buyCosmetic("home", t.id);
       setBusy(null);
-      if (homeRef.current?.tour && homeRef.current.tier === t.id) {
-        // Bought from inside the show home: move in on the spot.
-        setHome(null);
-        await enterHome(t, false);
-      } else if (thenGo) go(t.id);
+      setListing(null);
+      setPanel(null);
+      setCelebrate(t.id);
     } catch (e) {
       setBusy(null);
       const m = (e as Error).message || "";
@@ -216,7 +230,9 @@ export function HeightsHud(props: {
       open: (s: HeightsSpot) => open(s),
       go: (d: Dest) => goRef.current(d),
       leave: () => leaveHome(),
-      state: () => ({ panel, ride: ride?.dest ?? null, home: home ? { tier: home.tier, tour: home.tour } : null, holding: props.heights.current?.holding() ?? false }),
+      listing: (id: TierId | null) => setListing(id),
+      celebrate: (id: TierId | null) => setCelebrate(id),
+      state: () => ({ panel, listing, celebrate, outside: !!home?.outside, ride: ride?.dest ?? null, home: home ? { tier: home.tier, tour: home.tour } : null, holding: props.heights.current?.holding() ?? false }),
     };
   });
 
@@ -276,8 +292,8 @@ export function HeightsHud(props: {
                         <button onClick={() => go(t.id)} className="rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-[#16130f]" style={{ background: t.accent }}>Go home</button>
                       ) : (
                         <>
-                          <button onClick={() => void buy(t, true)} disabled={busy !== null} className="rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-[#16130f] disabled:opacity-60" style={{ background: t.accent }}>
-                            {busy === t.id ? "Buying…" : `${t.price.toLocaleString()} 🪙`}
+                          <button onClick={() => { setPanel(null); setListing(t.id); }} className="rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-[#16130f]" style={{ background: t.accent }}>
+                            {t.price.toLocaleString()} 🪙
                           </button>
                           <button onClick={() => go(t.id)} className="rounded-full bg-white/10 px-3 py-1 text-[12px] hover:bg-white/20">Tour</button>
                         </>
@@ -298,6 +314,39 @@ export function HeightsHud(props: {
 
       {ride && <RideScreen ride={ride} />}
 
+      {listing && !ride && (
+        <Listing
+          tier={tierById(listing)!}
+          owned={owned}
+          balance={balance}
+          busy={busy === listing}
+          error={err}
+          onPick={(id) => { setErr(null); setListing(id); }}
+          onBuy={() => void buy(tierById(listing)!)}
+          onTour={() => { if (homeRef.current?.tier === listing) setListing(null); else go(listing, true); }}
+          onGoHome={() => go(listing, true)}
+          onClose={() => { setListing(null); setErr(null); }}
+        />
+      )}
+
+      {celebrate && (
+        <Celebration
+          tier={tierById(celebrate)!}
+          name={props.name}
+          balance={balance}
+          onLater={() => setCelebrate(null)}
+          onMoveIn={() => {
+            const t = tierById(celebrate)!;
+            setCelebrate(null);
+            if (homeRef.current) {
+              // Bought from inside the show home: the decor becomes yours on the spot.
+              setHome(null);
+              void enterHome(t, false);
+            } else go(t.id, true);
+          }}
+        />
+      )}
+
       {home && (
         <div className="fixed inset-0 z-[80]" data-heights-keep>
           <Suspense fallback={<div className="absolute inset-0 bg-[#120f0c]" />}>
@@ -309,7 +358,9 @@ export function HeightsHud(props: {
               heights={{
                 tier: home.tier,
                 onLeave: leaveHome,
-                tour: home.tour ? { price: tierById(home.tier)!.price, signedIn: true, busy: busy === home.tier, error: err, onBuy: () => void buy(tierById(home.tier)!, false) } : undefined,
+                tour: home.tour ? { price: tierById(home.tier)!.price, signedIn: true, busy: busy === home.tier, error: err, onBuy: () => void buy(tierById(home.tier)!) } : undefined,
+                outside: home.outside,
+                onListing: () => setListing(home.tier),
               }}
             />
           </Suspense>

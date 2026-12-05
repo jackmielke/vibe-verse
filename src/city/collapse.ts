@@ -24,6 +24,16 @@
  *   sinks into the street so the city does not fill up with rubble.
  * - Its collision goes the moment it starts to fall, so you can drive through
  *   where it stood. Being under it is not fatal: you get bowled over.
+ *
+ * Jack (Dec 5 2026): "buildings fell down just from me shooting them... that
+ * should be way more rare... they should pop back up, right?" So:
+ * - Health is about three times what it was, a building left alone for a
+ *   while patches itself up (`HEAL_AFTER`, `HEAL_RATE`), and a falling tower
+ *   only takes a neighbour with it if that one was already badly hurt.
+ * - A building that has gone rises back out of the ground where it stood
+ *   (`REBUILD_AFTER`, `RISE_FOR`), its collision back once it is up. It waits
+ *   while somebody is standing in its footprint (`canRise`). Destruction is
+ *   local to each player, so is the rebuild.
  */
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
@@ -45,7 +55,12 @@ export interface BuildingRec {
 export type CollapseEvent =
   | { kind: "fall"; id: number; x: number; z: number; height: number }
   | { kind: "crash"; x: number; y: number; z: number; power: number }
-  | { kind: "land"; x: number; z: number; dx: number; dz: number; length: number; width: number };
+  | { kind: "land"; x: number; z: number; dx: number; dz: number; length: number; width: number }
+  /** A gone building starts growing back (`risen` when it is standing again). */
+  | ({ kind: "rise" } & RiseInfo)
+  | ({ kind: "risen" } & RiseInfo);
+
+export interface RiseInfo { id: number; x: number; z: number; height: number; minX: number; maxX: number; minZ: number; maxZ: number }
 
 export interface Collapse {
   /** The building whose footprint holds (x, z), standing, or -1. */
@@ -59,13 +74,35 @@ export interface Collapse {
   /** Send it over now, toward (dx, dz). */
   topple(id: number, dx: number, dz: number): boolean;
   onEvent(cb: (e: CollapseEvent) => void): void;
+  /** Asked before a gone building grows back; false makes it wait (someone stands there). */
+  canRise(fn: (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => boolean): void;
+  /** Bring every gone building back now (debug). */
+  rebuildAll(): void;
   update(dt: number): void;
-  debug(): { buildings: number; down: number; falling: number };
+  debug(): { buildings: number; down: number; falling: number; rising: number; hurt: number };
 }
 
 /** A building's health: tall ones take more. */
 export function hpFor(height: number): number {
-  return 110 + height * 1.6;
+  return 320 + height * 4;
+}
+
+/** Seconds without a hit before a building starts patching itself up. */
+export const HEAL_AFTER = 12;
+/** Health a second it gets back after that. */
+export const HEAL_RATE = 30;
+/** Seconds a building stays gone before it grows back. */
+export const REBUILD_AFTER = 20;
+/** Seconds the growing back takes. */
+export const RISE_FOR = 3.5;
+
+/**
+ * What a falling tower does to a building in its way: a share of that one's
+ * own health, bigger for a taller faller. Under its full health, so only a
+ * building that was already badly hurt goes over with it.
+ */
+export function chainDamage(targetHeight: number, fallerHeight: number): number {
+  return hpFor(targetHeight) * Math.min(0.85, 0.35 + fallerHeight / 150);
 }
 
 /**
@@ -105,7 +142,10 @@ interface B extends BuildingRec {
   cx: number;
   cz: number;
   hp: number;
-  state: "up" | "falling" | "lying" | "sinking" | "gone";
+  state: "up" | "falling" | "lying" | "sinking" | "gone" | "rising";
+  /** Seconds since it was last hurt (healing), or since it went (rebuilding). */
+  idle: number;
+  boxOrig: Array<[number, number]>;
   angle: number;
   speed: number;
   t: number;
@@ -129,6 +169,8 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     cz: (r.minZ + r.maxZ) / 2,
     hp: hpFor(r.height),
     state: "up",
+    idle: 0,
+    boxOrig: r.boxes.map((bx): [number, number] => [bx.base, bx.height]),
     angle: 0,
     speed: 0,
     t: 0,
@@ -145,7 +187,10 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
   const listeners: Array<(e: CollapseEvent) => void> = [];
   const emit = (e: CollapseEvent) => listeners.forEach((l) => l(e));
   const moving: B[] = [];
+  const hurt = new Set<B>();
+  const gone: B[] = [];
   let down = 0;
+  let riseOk: (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => boolean = () => true;
 
   const M = new THREE.Matrix4();
   const R = new THREE.Matrix4();
@@ -194,6 +239,7 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     dx /= d;
     dz /= d;
     b.state = "falling";
+    hurt.delete(b);
     b.dx = dx;
     b.dz = dz;
     b.angle = 0.02;
@@ -238,10 +284,37 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     return true;
   };
 
+  const rise = (b: B) => {
+    b.state = "rising";
+    b.angle = 0;
+    b.speed = 0;
+    b.t = 0;
+    down--;
+    pose(b, b.height + 2);
+    moving.push(b);
+    emit({ kind: "rise", id: b.id, x: b.cx, z: b.cz, height: b.height, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
+  };
+
+  /** Standing again, as built: full health, solid. */
+  const stand = (b: B) => {
+    b.state = "up";
+    b.hp = hpFor(b.height);
+    b.idle = 0;
+    b.hitOthers = false;
+    b.boxes.forEach((box, k) => {
+      box.base = b.boxOrig[k][0];
+      box.height = b.boxOrig[k][1];
+    });
+  };
+
   const damage = (b: B, dmg: number, fromX: number, fromZ: number): "none" | "hit" | "topple" => {
     if (b.state !== "up" || dmg <= 0) return "none";
     b.hp -= dmg;
-    if (b.hp > 0) return "hit";
+    b.idle = 0;
+    if (b.hp > 0) {
+      hurt.add(b);
+      return "hit";
+    }
     let dx = b.cx - fromX;
     let dz = b.cz - fromZ;
     if (Math.hypot(dx, dz) < 0.5) {
@@ -289,6 +362,12 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     onEvent(cb) {
       listeners.push(cb);
     },
+    canRise(fn) {
+      riseOk = fn;
+    },
+    rebuildAll() {
+      for (const b of gone.splice(0)) rise(b);
+    },
     update(dt) {
       for (let i = moving.length - 1; i >= 0; i--) {
         const b = moving[i];
@@ -308,7 +387,7 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
               const y = Math.max(2, Math.min(o.height, Math.cos(0.75) * (b.height - along) + 4));
               emit({ kind: "crash", x: o.cx - b.dx * 2, y, z: o.cz - b.dz * 2, power: 1.4 + b.height / 60 });
               // The chain: a falling tower carries the next one over the same way.
-              damage(o, 80 + b.height * 2.2, b.pivot.x - b.dx * 10, b.pivot.z - b.dz * 10);
+              damage(o, chainDamage(o.height, b.height), b.pivot.x - b.dx * 10, b.pivot.z - b.dz * 10);
             }
           }
           if (b.angle >= REST) {
@@ -328,14 +407,48 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
           pose(b, b.sinkTo * k * k);
           if (k >= 1) {
             b.state = "gone";
+            b.idle = 0;
             down++;
             moving.splice(i, 1);
+            gone.push(b);
+          }
+        } else if (b.state === "rising") {
+          // Up out of the ground, quick at first and settling into place.
+          const k = Math.min(1, b.t / RISE_FOR);
+          const e = 1 - Math.pow(1 - k, 3);
+          pose(b, (b.height + 2) * (1 - e));
+          if (k >= 1) {
+            pose(b, 0);
+            stand(b);
+            moving.splice(i, 1);
+            emit({ kind: "risen", id: b.id, x: b.cx, z: b.cz, height: b.height, minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ });
           }
         }
       }
+      // The ones that went, coming back.
+      for (let i = gone.length - 1; i >= 0; i--) {
+        const b = gone[i];
+        b.idle += dt;
+        if (b.idle < REBUILD_AFTER || !riseOk(b)) continue;
+        gone.splice(i, 1);
+        rise(b);
+      }
+      // The ones that were hurt and left alone, patching up.
+      for (const b of hurt) {
+        b.idle += dt;
+        if (b.idle < HEAL_AFTER) continue;
+        b.hp = Math.min(hpFor(b.height), b.hp + HEAL_RATE * dt);
+        if (b.hp >= hpFor(b.height)) hurt.delete(b);
+      }
     },
     debug() {
-      return { buildings: list.length, down, falling: moving.length };
+      return {
+        buildings: list.length,
+        down,
+        falling: moving.filter((b) => b.state !== "rising").length,
+        rising: moving.filter((b) => b.state === "rising").length,
+        hurt: hurt.size,
+      };
     },
   };
 }
