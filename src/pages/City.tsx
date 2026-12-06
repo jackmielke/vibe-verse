@@ -177,6 +177,8 @@ import { AirportHud } from "@/components/city/AirportHud";
 import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJets, type JetUi } from "@/city/jets";
 import { CARRIER } from "@/city/jets/show";
 import { JetHud } from "@/components/city/JetHud";
+import { buildRoadster, sameUi as sameRoadsterUi, SKYPORT_RESERVE, type Roadster, type RoadsterUi } from "@/city/roadster";
+import { RoadsterHud } from "@/components/city/RoadsterHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
 import {
@@ -529,6 +531,7 @@ const DIRECT_SPAWNS = new Set([
   "placida",
   "zoo",
   "circus",
+  "roadster",
   "market",
   "heights",
   "cntower",
@@ -589,12 +592,13 @@ export default function City() {
   // Skipped under navigator.webdriver so the island scripts land as before.
   const islandPicksFirst = firstSpawn === "island" && !(typeof navigator !== "undefined" && navigator.webdriver);
   const isDirectSpawn = !!firstSpawn && !islandPicksFirst;
-  /* Somebody who has already walked in twice on this browser goes straight in
-     as the character they last entered with (Jack, Dec 4 2026); the picker is
-     still in the world menu, and `?pick` brings the entry screen back. */
+  /* Everybody gets the picker over the flyover, returning or not (Jack, Dec 6
+     2026: "that Choose Your Character screen with the city in the background
+     is awesome and worth having still"). Going straight in as your last
+     character (Dec 4) is now opt-in with `?returning`. */
   const isReturning = (() => {
     if (typeof window === "undefined" || isFreshDrop || isLive || firstSpawn) return false;
-    if (navigator.webdriver && !new URLSearchParams(window.location.search).has("returning")) return false;
+    if (!new URLSearchParams(window.location.search).has("returning")) return false;
     const q = new URLSearchParams(window.location.search);
     if (q.has("pick") || q.has("entry") || carouselRequested()) return false;
     try {
@@ -1604,6 +1608,13 @@ export default function City() {
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
   const jetBrakeRef = useRef(false);
   const jetFireRef = useRef(false);
+  // The Volt Roadster, the flying car at the Volt Skyport (src/city/roadster).
+  const roadsterRef = useRef<Roadster | null>(null);
+  const [roadsterUi, setRoadsterUi] = useState<RoadsterUi | null>(null);
+  const roadsterBoostRef = useRef(false);
+  const roadsterSinkRef = useRef(false);
+  const roadsterSpawnRef = useRef<(() => void) | null>(null);
+  const roadsterActRef = useRef<(() => void) | null>(null);
   const jetActRef = useRef<(() => boolean) | null>(null);
   const jetTenderRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
@@ -2443,7 +2454,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2907,6 +2918,31 @@ export default function City() {
     };
     // Set when you eject: a chute, so the fall is a float and not a splat.
     let jetChute = false;
+    // The Volt Roadster: a flying electric sports car on a turntable at the
+    // Volt Skyport, block (8, 2). Drives, lifts off, hovers, lands.
+    const roadster = buildRoadster({
+      world: {
+        floor: (x, z, y) => collision.supportAt(x, z, y).height,
+        blocked: (x, z, y) => collision.isBlocked(x, z, y),
+        wet: (x, z) => bedHeight(x, z) < -0.2,
+      },
+      pads: district.pads,
+      lowDetail: smallScreen,
+      muted: () => mutedRef.current,
+    });
+    scene.add(roadster.group);
+    district.boxes.push(...roadster.boxes);
+    roadsterRef.current = roadster;
+    roadsterActRef.current = () => {
+      if (drivingKartRef.current < 0 && !activeMountRef.current) roadster.act(player.position);
+    };
+    roadsterSpawnRef.current = () => {
+      if (roadster.driving()) return;
+      player.position.copy(roadster.entrance);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = roadster.spawnYaw;
+    };
     // Snow settles on the hand-built places too, not only the generated
     // district: in a December snowfall the arcade, Warehouse 13, the police
     // station, the Vibe Bowl, the bridge, the island, Vibe Links and Cape Vibe
@@ -4017,6 +4053,7 @@ export default function City() {
       reg("chinatown", "Chinatown (the dragon gate)", "Vibe City", chinatown.entrance.clone(), ["chinatown", "china town", "dragon gate", "the gate", "dim sum", "dumplings", "jade lantern", "fortune cookie", "fortune cookies", "fortune", "dragon dance", "lion dance", "lanterns", "pagoda", "xiangqi", "chinese chess", "egg tarts", "tea shop", "grant avenue"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
+      reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
@@ -5656,6 +5693,11 @@ export default function City() {
         snowThrowRef.current?.();
         return;
       }
+      // In the Volt Roadster, K starts (or calls off) a Sky Courier run.
+      if (e.code === "KeyK" && !e.repeat && roadsterRef.current?.driving()) {
+        roadsterRef.current.toggleCourier();
+        return;
+      }
       // At the Nautilus' helm, L is the headlamps.
       if (e.code === "KeyL" && !e.repeat && abyssRef.current?.piloting()) {
         abyssRef.current.toggleLights();
@@ -6252,6 +6294,20 @@ export default function City() {
         brake: (on: boolean) => { jetBrakeRef.current = on; },
         tender: () => jetTenderRef.current?.(),
       };
+      (window as unknown as Record<string, unknown>).__cityRoadster = {
+        ...roadster.dev,
+        ui: () => roadster.ui(player.position),
+        act: () => roadster.act(player.position),
+        courier: () => roadster.toggleCourier(),
+        go: () => roadsterSpawnRef.current?.(),
+        player: () => player.position.toArray(),
+        // Step the car without waiting for frames (SwiftShader draws under 1 fps).
+        sim: (input: Partial<{ throttle: number; steer: number; lift: number; sink: number; boost: number }>, seconds: number) => {
+          const full = { throttle: 0, steer: 0, lift: 0, sink: 0, boost: 0, ...input };
+          for (let i = 0; i < Math.round(seconds * 30); i++) roadster.update(1 / 30, { player: player.position, input: full });
+          return roadster.ui(player.position);
+        },
+      };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
         ui: () => launch.ui(player.position),
@@ -6529,6 +6585,7 @@ export default function City() {
         else if (drivingKartRef.current < 0 && !activeMountRef.current && chinatownActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && abyssActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && jetsRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && roadsterRef.current?.act(player.position)) e.preventDefault();
         else if (jetTenderRef.current?.()) e.preventDefault();
         else if (landmarksRef.current?.act()) e.preventDefault();
         else if (golfRef.current?.act(player.position)) {
@@ -6565,6 +6622,7 @@ export default function City() {
       if (e.code === "Escape" && circusRef.current?.knifeActive()) circusKnifeLeaveRef.current?.();
       if (e.code === "KeyF" && !e.repeat) {
         if (circusRef.current?.riding()) { circusHopRef.current?.(); return; }
+        if (drivingKartRef.current < 0 && !activeMountRef.current && roadsterRef.current?.act(player.position)) return;
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
         if (ridingBad !== null || nearBadNow !== null) { badRideRef.current?.(); return; }
         const p = player.position;
@@ -11162,6 +11220,54 @@ export default function City() {
             }
           }
         }
+        {
+          // The Volt Roadster: in the car, your feet ride in the driver's seat.
+          const tmR = touchMoveRef.current;
+          const stickR = Math.hypot(tmR.x, tmR.y) > 0.12;
+          const rlock = roadster.update(dt, {
+            player: player.position,
+            input: {
+              throttle: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) + (stickR ? -tmR.y : 0),
+              steer: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stickR ? tmR.x : 0),
+              lift: keys.has("Space") || touchJetRef.current ? 1 : 0,
+              sink: keys.has("KeyC") || roadsterSinkRef.current ? 1 : 0,
+              boost: keys.has("ShiftLeft") || keys.has("ShiftRight") || roadsterBoostRef.current ? 1 : 0,
+            },
+          });
+          if (rlock) {
+            player.position.copy(rlock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = rlock.y;
+          }
+          for (const ev of roadster.events()) {
+            if (ev.type === "liftoff") soundsRef.current?.chime(3);
+            else if (ev.type === "bump") crashFx.kick(0.25);
+            else if (ev.type === "run") {
+              if (ev.phase === "start" || ev.phase === "step") soundsRef.current?.chime(ev.phase === "start" ? 4 : 5);
+              else if (ev.phase === "done") {
+                soundsRef.current?.chime(8);
+                // The one toast: what you won. Everything else is on the HUD.
+                if (ev.pay) {
+                  vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + ev.pay;
+                  setVibeBalanceTick((k) => k + 1);
+                  persistVibeBalanceRef.current?.();
+                }
+                toast(`${ev.record ? "🏆 New record" : "🏁 Landed"}: ${ev.game === "skyway" ? "Skyway" : "Sky Courier"} in ${ev.time.toFixed(1)} s`, {
+                  description: (ev.record ? "Your best yet." : `Your best is ${ev.best.toFixed(1)} s.`) + (ev.pay ? ` +${ev.pay} ✦` : ""),
+                });
+              }
+            }
+          }
+          const rout = roadster.exitPoint();
+          if (rout) {
+            player.position.copy(rout);
+            vel.set(0, 0, 0);
+            onGround = false;
+            peakY = rout.y;
+            camSnap = true;
+          }
+        }
         // At the helm the camera swings in behind the bow, like a kart's.
         const fy = landmarks.followYaw() ?? abyss.followYaw();
         if (fy !== null) {
@@ -11370,8 +11476,8 @@ export default function City() {
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,
             heist: heistChase.isActive() ? heistChase.pos() : null,
-            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && !abyss.piloting() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
-            throwing: enteredRef.current && !cinemaSeatedRef.current && !abyss.piloting() && (keys.has("KeyX") || touchThrowRef.current),
+            firing: enteredRef.current && !cinemaSeatedRef.current && !jetsRef.current?.flying() && !roadster.driving() && !abyss.piloting() && (keys.has("KeyR") || keys.has("KeyQ") || touchFireRef.current),
+            throwing: enteredRef.current && !cinemaSeatedRef.current && !roadster.driving() && !abyss.piloting() && (keys.has("KeyX") || touchThrowRef.current),
             grounded: onGround && knockdown <= 0 && !activeMountRef.current,
             riding: ridingBad,
             gunner: ridingBad !== null && gunner,
@@ -11397,6 +11503,10 @@ export default function City() {
             Math.hypot(pp.x - hq[0], pp.z - hq[2]) < 3.2 && Math.abs(pp.y - hq[1]) < 2.5;
           nearRideButton = ridingBad === null && drivingKartRef.current < 0 && !activeMountRef.current &&
             Math.hypot(pp.x - RIDE_BUTTON[0], pp.z - RIDE_BUTTON[2]) < 2.6 && pp.y < 3;
+          {
+            const ru = roadster.ui(pp);
+            setRoadsterUi((prev) => (sameRoadsterUi(prev, ru) ? prev : ru));
+          }
           {
             const ju = angelJets.ui(pp);
             setJetUi((prev) =>
@@ -12497,13 +12607,24 @@ export default function City() {
            Outdoors this is ordinary third-person behaviour: put a building
            behind you and the camera comes in rather than looking through it.
            Skipped for the arrival swoop, which flies in from 150 m over the
-           rooftops on purpose. */
-        if (arrivalStart === 0) {
+           rooftops on purpose.
+
+           Jack (Dec 5 2026): zoomed far out over the city, panning "gets
+           clipped behind buildings" and he could not orbit at all. At a 200 m
+           god view nearly every yaw puts some tower between your head and
+           the eye, so the check yanked the camera down onto that tower's
+           wall, a few metres from you, and every drag found another one.
+           A far camera is meant to look over and past buildings, so the wall
+           check fades out between 18 and 30 m of zoom. Indoors camDistNow is
+           already clamped to 5.2, so rooms keep the full check. */
+        const wallWeight = 1 - THREE.MathUtils.smoothstep(camDistNow, 18, 30);
+        if (arrivalStart === 0 && wallWeight > 0) {
           const hy = pos.y + 1.5;
-          const t = collision.segmentFraction(
+          const t0 = collision.segmentFraction(
             pos.x, hy, pos.z,
             camera.position.x, camera.position.y, camera.position.z,
           );
+          const t = t0 < 1 ? THREE.MathUtils.lerp(1, t0, wallWeight) : 1;
           if (t < 1) {
             camera.position.set(
               pos.x + (camera.position.x - pos.x) * t,
@@ -12521,6 +12642,7 @@ export default function City() {
           const launchShot = launch.cameraShot();
           const airShot = airport.cameraShot();
           const jetShot = angelJets.cameraShot();
+          const carShot = roadster.cameraShot();
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -12533,12 +12655,13 @@ export default function City() {
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
           const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect);
-          const shot = devS ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
             // A jet's camera leans into the bank; everything else is upright.
             if (shot === jetShot && jetShot) camera.up.copy(jetShot.up);
+            else if (shot === carShot && carShot) camera.up.copy(carShot.up);
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
@@ -13051,6 +13174,10 @@ export default function City() {
       launchRef.current = null;
       angelJets.dispose();
       jetsRef.current = null;
+      roadster.dispose();
+      roadsterRef.current = null;
+      roadsterSpawnRef.current = null;
+      roadsterActRef.current = null;
       ocean.dispose();
       underwater.dispose();
       splash.dispose();
@@ -13305,6 +13432,7 @@ export default function City() {
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "circus") circusSpawnRef.current?.();
+      else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
       else if (spawn === "cntower") cnTowerSpawnRef.current?.();
@@ -13546,7 +13674,13 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {/* Until the city has drawn a frame: the cover art, a bar and some
           lines, instead of a black screen (Jack, Dec 4 2026). */}
-      {!showLoader && <BigWorldLoading done={loadFrames > 0 && warmReady} />}
+      {/* Picking a character: hold the cover art until the flyover behind
+          the picker is actually flying, then hand straight over to it. */}
+      {!showLoader && (
+        <BigWorldLoading
+          done={loadFrames > 0 && warmReady && (entered || carouselShown || !entryLook || entryLook === "classic" || flyReady)}
+        />
+      )}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
@@ -13772,8 +13906,8 @@ export default function City() {
         )}
       </div>
 
-      {/* HUD: altitude / speed / thrust readout. */}
-      {entered && !isLive && (
+      {/* HUD: altitude / speed / thrust readout (the Volt Roadster has its own). */}
+      {entered && !isLive && !roadsterUi?.inCar && (
         <div className="absolute bottom-4 left-4 glass-panel rounded-2xl px-4 py-3 text-xs font-mono space-y-1 pointer-events-none">
           <div className="flex items-center gap-2">
             <Rocket
@@ -14791,6 +14925,15 @@ export default function City() {
         onBook={(d, cargo) => airportBookRef.current?.(d, cargo)}
         onClose={() => setAirportOpen(false)}
         onSkip={() => airportRef.current?.skip()}
+      />
+      <RoadsterHud
+        ui={roadsterUi}
+        touch={isTouch}
+        onAct={() => roadsterActRef.current?.()}
+        onBoost={(on) => { roadsterBoostRef.current = on; }}
+        onSink={(on) => { roadsterSinkRef.current = on; }}
+        onCourier={() => roadsterRef.current?.toggleCourier()}
+        onPaint={() => roadsterRef.current?.nextPaint()}
       />
       <JetHud
         ui={jetUi}
@@ -16919,7 +17062,7 @@ export default function City() {
       {/* Controls hint, fades in once you enter. */}
       {/* Keyboard hints mean nothing on a touchscreen, and a landscape phone is
           wide enough for `sm:` to show them right under the ride buttons. */}
-      {entered && !isLive && !isTouch && (
+      {entered && !isLive && !isTouch && !roadsterUi?.inCar && (
         <div className="vbl-clear absolute bottom-4 right-4 glass-panel rounded-2xl px-4 py-3 text-[11px] text-muted-foreground pointer-events-none hidden sm:block">
           WASD move · Shift run · <span className="text-primary">Space hold = jetpack</span> ·{" "}
           <span className="text-primary">T dance</span> · drag look · pinch / scroll zoom

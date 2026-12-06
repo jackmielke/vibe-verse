@@ -51,6 +51,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-volt-roadster",
+    date: "2026-12-06",
+    emoji: "🚗",
+    title: "The Volt Roadster: a sports car that flies",
+    body: "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
+    tag: "new",
+    route: "/city?spawn=roadster",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-vibe-air-routes",
     date: "2026-12-05",
     emoji: "✈️",
@@ -284,7 +294,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "📱",
     title: "Vibe City stays open on phones",
     body:
-      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
+      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone,. Change character any time from the world menu.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",

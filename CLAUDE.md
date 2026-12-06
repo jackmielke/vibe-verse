@@ -338,7 +338,32 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
-## The Night Market
+## The Volt Roadster (the flying car)
+
+An original electric two-seater on a turntable at the Volt Skyport, block
+(8, 2), north-east corner of /city: `src/city/roadster/` (`physics.ts` pure,
+`layout.ts` every number, `model.ts` the car, `index.ts` the Skyport, runs,
+sound and camera) plus `src/components/city/RoadsterHud.tsx`. No real
+company's names or marks.
+
+- **Drive, lift, hover, land.** E or F gets in. Holding Space (the jump
+  button on a phone) folds the wheels flat into thruster rings and lifts off;
+  nothing held is a hover; C sinks; near the ground the thrusters flare so a
+  held sink ends in a touchdown. Over water it rides a cushion of air. E in
+  the air lands first, then you get out. Battery drains in the air and
+  refills on the road and fast on the Skyport pad; flat, it glides down.
+- **Two runs, both finishing with a landing on the pad:** the Skyway (14
+  rings down the street corridors, started by flying through the first) and
+  Sky Courier (K or the Courier button: four rooftops picked from
+  `district.pads`). Coins via the city jar mirror, capped 120 a day on the
+  device (`PAY` in layout.ts). The only toast is the finish.
+- `?spawn=roadster`; `window.__cityRoadster.{ui, act, sim(input, s), place,
+  board, courier, rings, route, land, snapCam}`. `sim` steps the car at 30 Hz
+  without drawing, which is the only way to fly it under SwiftShader.
+  `node scripts/city-roadster.mjs <dir> [views|fly|skyway|courier|phone]`
+  flies both runs on an autopilot and fails if either cannot be finished.
+
+
 
 One block that keeps two sets of hours: block (1, 3), centred x -120,
 z -40, west of Chinatown, open to the parade street. `src/city/nightMarket/`
