@@ -12486,13 +12486,24 @@ export default function City() {
            Outdoors this is ordinary third-person behaviour: put a building
            behind you and the camera comes in rather than looking through it.
            Skipped for the arrival swoop, which flies in from 150 m over the
-           rooftops on purpose. */
-        if (arrivalStart === 0) {
+           rooftops on purpose.
+
+           Jack (Dec 5 2026): zoomed far out over the city, panning "gets
+           clipped behind buildings" and he could not orbit at all. At a 200 m
+           god view nearly every yaw puts some tower between your head and
+           the eye, so the check yanked the camera down onto that tower's
+           wall, a few metres from you, and every drag found another one.
+           A far camera is meant to look over and past buildings, so the wall
+           check fades out between 18 and 30 m of zoom. Indoors camDistNow is
+           already clamped to 5.2, so rooms keep the full check. */
+        const wallWeight = 1 - THREE.MathUtils.smoothstep(camDistNow, 18, 30);
+        if (arrivalStart === 0 && wallWeight > 0) {
           const hy = pos.y + 1.5;
-          const t = collision.segmentFraction(
+          const t0 = collision.segmentFraction(
             pos.x, hy, pos.z,
             camera.position.x, camera.position.y, camera.position.z,
           );
+          const t = t0 < 1 ? THREE.MathUtils.lerp(1, t0, wallWeight) : 1;
           if (t < 1) {
             camera.position.set(
               pos.x + (camera.position.x - pos.x) * t,
