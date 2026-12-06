@@ -273,7 +273,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "📱",
     title: "Vibe City stays open on phones",
     body:
-      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
+      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone,. Change character any time from the world menu.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",

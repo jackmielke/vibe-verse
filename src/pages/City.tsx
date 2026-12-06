@@ -588,12 +588,13 @@ export default function City() {
   // Skipped under navigator.webdriver so the island scripts land as before.
   const islandPicksFirst = firstSpawn === "island" && !(typeof navigator !== "undefined" && navigator.webdriver);
   const isDirectSpawn = !!firstSpawn && !islandPicksFirst;
-  /* Somebody who has already walked in twice on this browser goes straight in
-     as the character they last entered with (Jack, Dec 4 2026); the picker is
-     still in the world menu, and `?pick` brings the entry screen back. */
+  /* Everybody gets the picker over the flyover, returning or not (Jack, Dec 6
+     2026: "that Choose Your Character screen with the city in the background
+     is awesome and worth having still"). Going straight in as your last
+     character (Dec 4) is now opt-in with `?returning`. */
   const isReturning = (() => {
     if (typeof window === "undefined" || isFreshDrop || isLive || firstSpawn) return false;
-    if (navigator.webdriver && !new URLSearchParams(window.location.search).has("returning")) return false;
+    if (!new URLSearchParams(window.location.search).has("returning")) return false;
     const q = new URLSearchParams(window.location.search);
     if (q.has("pick") || q.has("entry") || carouselRequested()) return false;
     try {
@@ -13533,7 +13534,13 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {/* Until the city has drawn a frame: the cover art, a bar and some
           lines, instead of a black screen (Jack, Dec 4 2026). */}
-      {!showLoader && <BigWorldLoading done={loadFrames > 0 && warmReady} />}
+      {/* Picking a character: hold the cover art until the flyover behind
+          the picker is actually flying, then hand straight over to it. */}
+      {!showLoader && (
+        <BigWorldLoading
+          done={loadFrames > 0 && warmReady && (entered || carouselShown || !entryLook || entryLook === "classic" || flyReady)}
+        />
+      )}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}
