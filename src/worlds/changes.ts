@@ -332,6 +332,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "91080224", iso: "2026-11-28T17:25:19+00:00", subject: "Preview a live city flyover behind the /city character picker" },
     { sha: "98090191", iso: "2026-11-27T18:48:56+00:00", subject: "Vibe Island: Vibe Links, six holes of mini golf on a floating green" },
   ],
+  "defend-london": [
+    { sha: "20eabe42", iso: "2026-12-06T21:32:09+00:00", subject: "Defend London: a new world, Kai's idea" },
+  ],
   "mort-maze": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
   ],
