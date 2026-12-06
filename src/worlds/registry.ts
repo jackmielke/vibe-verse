@@ -50,6 +50,7 @@ const ORDER: string[] = [
   "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
   "vibe-cup",            // new: five-a-side arcade soccer, solo, couch or online
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
+  "defend-london",       // new: Kai's idea, penguin zeppelins raid London; AA guns, searchlights, a biplane
   "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
   "volley",              // new: neon paddle duel, two people on one phone
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
@@ -504,6 +505,23 @@ const WORLDS_RAW: WorldEntry[] = [
     source: "src/vibecup",
     nav: true,
     passport: true,
+    chromeless: true,
+  },
+  {
+    key: "defend-london",
+    route: "/defend-london",
+    aliases: ["/london", "/air-raid"],
+    name: "Defend London",
+    emoji: "🛩️",
+    kind: "game",
+    blurb:
+      "The Frostwing penguins raid London by night with zeppelins, bombers and fighter escorts, and their snow bombs freeze whatever they hit. Man the anti-aircraft guns on the Embankment, hire gun crews, light the sky with searchlights, raise barrage balloons, or scramble a 1917 biplane and dogfight. Hold the city for five waves. An idea by Kai Mielke.",
+    status: "Playable on desktop and phone, five waves then endless",
+    accent: "#ffd27a",
+    featured: true,
+    source: "src/london",
+    nav: true,
+    passport: false, // the passport panel is full (60)
     chromeless: true,
   },
   {

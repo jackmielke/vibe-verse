@@ -148,6 +148,7 @@ const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
+const DefendLondon = lazy(() => import("./pages/DefendLondon.tsx"));
 const VibeCup = lazy(() => import("./pages/VibeCup.tsx"));
 const Hoops = lazy(() => import("./pages/Hoops.tsx"));
 const RunVibeyRun = lazy(() => import("./pages/RunVibeyRun.tsx"));
@@ -608,6 +609,10 @@ const App = () => (
               dodge Mad Mort's crew, soak them with a water balloon. */}
           {["/mort-maze", "/maze", "/chomp", "/munch"].map((path) => (
             <Route key={path} path={path} element={<MortsMaze />} />
+          ))}
+          {/* DEFEND LONDON: Kai's idea. Penguin zeppelins raid London; man the AA guns or fly a biplane. */}
+          {["/defend-london", "/london", "/air-raid"].map((path) => (
+            <Route key={path} path={path} element={<DefendLondon />} />
           ))}
           {/* VIBEQUEST: Jack's 2D platformer and boss rush, ported from its own Lovable project. */}
           {["/vibequest", "/vibe-quest", "/quest"].map((path) => (

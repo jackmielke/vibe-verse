@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-defend-london",
+    date: "2026-12-06",
+    emoji: "🛩️",
+    title: "New game: Defend London",
+    body:
+      "Kai Mielke's idea. The Frostwing penguins raid London by night with zeppelins, bombers and fighters, and their snow bombs freeze whatever they hit. Man the anti-aircraft guns, hire gun crews, add searchlights and barrage balloons between waves, or scramble a 1917 biplane and dogfight. Hold the city for five waves, then keep going.",
+    tag: "new",
+    route: "/defend-london",
+  },
+  {
     id: "2026-12-06-kai-ideas",
     date: "2026-12-06",
     emoji: "🎪",
