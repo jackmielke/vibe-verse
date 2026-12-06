@@ -13,6 +13,8 @@ export const DRINKS: Drink[] = [
   { id: "ginger", name: "Ginger Fizz", emoji: "🫚", blurb: "Spicy ginger, lime, lots of bubbles.", color: "#f3c76b" },
   { id: "cola", name: "Vibe Cola", emoji: "🥤", blurb: "The house cola, cherry on the side.", color: "#3a1208" },
   { id: "heaven", name: "The Halo", emoji: "😇", blurb: "House special: coconut, pineapple, a light-up halo stirrer.", color: "#9ff6ff" },
+  { id: "smoothie", name: "Mango Smoothie", emoji: "🥭", blurb: "Mango, banana, a scoop of ice. Kai's pick.", color: "#ffb347" },
+  { id: "berry", name: "Berry Blast Smoothie", emoji: "🍓", blurb: "Strawberry, blueberry, gym-day fuel.", color: "#d6336c" },
   { id: "cocoa", name: "Hot Cocoa", emoji: "☕", blurb: "For after the courts. Marshmallows, obviously.", color: "#4a2a1a" },
 ];
 

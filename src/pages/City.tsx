@@ -2831,6 +2831,8 @@ export default function City() {
     for (const t of dude.textures) renderer.initTexture(t);
     let dudePose: string | null = null;
     let dudePumped = false;
+    let punchCool = 0;
+    let punchToldYou = false;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
     const gallery = buildGallery({ lowDetail: smallScreen });
     scene.add(gallery.group);
@@ -10989,6 +10991,26 @@ export default function City() {
             const w = 1 + pump * 0.16;
             modelHolder.scale.set(sc * w, sc * (1 + pump * 0.03), sc * w);
             dudePumped = pump > 0.001;
+          }
+          // Gym gains (Kai, Dec 6 2026): pumped enough, walk into a car and
+          // you punch it down the street.
+          punchCool = Math.max(0, punchCool - dt);
+          if (pump > 0.25 && punchCool <= 0 && drivingKartRef.current < 0 && !activeMountRef.current && !swimming && player.position.y < 2.5) {
+            const fx = Math.sin(modelYaw);
+            const fz = Math.cos(modelYaw);
+            const id = district.traffic.carAt(player.position.x + fx * 0.9, player.position.z + fz * 0.9, player.position.y + 0.6, 0.25);
+            if (id >= 0) {
+              punchCool = 0.7;
+              district.traffic.shove(id, fx, fz, 16 + 34 * pump);
+              district.traffic.damage(id, 30 + 50 * pump);
+              crashFx.sparks(player.position.x + fx * 1.2, 1, player.position.z + fz * 1.2, fx, fz, 14);
+              crashFx.kick(0.35);
+              soundsRef.current?.thud?.(1);
+              if (!punchToldYou) {
+                punchToldYou = true;
+                toast("💪 Gym gains!", { description: "You're so pumped you just punched a car down the street. It wears off in a few minutes." });
+              }
+            }
           }
         }
         const lock = landmarks.update(dt, now, {
