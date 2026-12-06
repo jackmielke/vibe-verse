@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-volt-roadster",
+    date: "2026-12-06",
+    emoji: "🚗",
+    title: "The Volt Roadster: a sports car that flies",
+    body: "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
+    tag: "new",
+    route: "/city?spawn=roadster",
+    world: "Vibe City",
+  },
+  {
     id: "city-fewer-popups",
     date: "2026-12-05",
     emoji: "🤫",
