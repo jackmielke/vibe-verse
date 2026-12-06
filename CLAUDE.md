@@ -365,6 +365,8 @@ company's names or marks.
 
 
 
+## The Night Market
+
 One block that keeps two sets of hours: block (1, 3), centred x -120,
 z -40, west of Chinatown, open to the parade street. `src/city/nightMarket/`
 (`layout.ts` pure numbers and every scripted line, `index.ts` the build,
