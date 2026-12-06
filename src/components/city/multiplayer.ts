@@ -140,6 +140,12 @@ export interface Multiplayer {
   readonly selfId: string;
   /** Visit every spawned ghost with its session id and label. */
   forEachPeer(cb: (id: string, label: string, x: number, y: number, z: number) => void): void;
+  /**
+   * Everybody for the live map: where each peer's ghost is drawn right now
+   * (interpolated and dead-reckoned, so it moves smoothly between packets).
+   * Reads what the position broadcast already carries; costs no traffic.
+   */
+  mapPeers(): Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null }>;
   /** Visit every remote ghost position. Used for soft player–player collision. */
   forEachOccupant(cb: (x: number, y: number, z: number) => void): void;
   /** Locally shove remote ghosts so bumping other players feels playful. */
@@ -1338,6 +1344,17 @@ export function createMultiplayer(opts: {
       else if (online && channel) void channel.send({ type: "broadcast", event: "play", payload });
     },
     selfId: sessionId,
+    mapPeers() {
+      const out: Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null }> = [];
+      for (const [id, g] of ghosts) {
+        const p = g.group.position;
+        // A ghost that has not heard a position yet still sits at the -500 placeholder.
+        if (p.y < -450 && g.target.y < -450) continue;
+        if (keyBlocked(id)) continue;
+        out.push({ id, name: g.label, userId: g.userId, x: p.x, y: p.y, z: p.z, mount: g.mountKind });
+      }
+      return out;
+    },
     forEachPeer(cb) {
       for (const [id, g] of ghosts) {
         const p = g.group.position;

@@ -55,6 +55,8 @@ import { buildRebelDefense } from "@/components/city/rebelDefense";
 import { buildHeistChase } from "@/components/city/heistChase";
 import { createHotDogs, type HotDogs } from "@/city/hotDogs";
 import { buildRoadmapBoard } from "@/components/city/roadmapBoard";
+import LiveMap, { type LiveMapFeed } from "@/components/city/LiveMap";
+import { besideSpot } from "@/city/liveMap/layout";
 import { buildWishGarden } from "@/components/city/wishGarden";
 import { makeBoombox } from "@/components/city/boombox";
 import {
@@ -97,6 +99,7 @@ import {
   waterDepthAt,
   OCEAN_DAY,
   OCEAN_NIGHT,
+  SEA_ISLANDS,
 } from "@/city/ocean";
 import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
@@ -982,6 +985,9 @@ export default function City() {
   const [chatDraft, setChatDraft] = useState("");
   const [chatUnread, setChatUnread] = useState(0);
   const [peers, setPeers] = useState({ count: 1, online: false });
+  // 🗺️ The live map (minimap + M for the full map): see LiveMap.tsx.
+  const [mapOpen, setMapOpen] = useState(false);
+  const liveMapRef = useRef<LiveMapFeed | null>(null);
   const [playerName, setPlayerName] = useState(() => {
     const stored = localStorage.getItem("city.playerName");
     if (stored) return stored;
@@ -7447,6 +7453,43 @@ export default function City() {
     // client tools land here. All of it is this device only: the sky is NOT
     // written to world_settings, unlike the sky button, so one chatty visitor
     // cannot flip the whole lobby to night.
+    // ---- 🗺️ Live map feed: where you are, where everybody else's ghost is,
+    // and a hop to a friend. Reads what multiplayer already draws, so the map
+    // adds nothing to the Realtime budget.
+    {
+      const fwd = new THREE.Vector3();
+      liveMapRef.current = {
+        me: () => {
+          camera.getWorldDirection(fwd);
+          return { x: player.position.x, y: player.position.y, z: player.position.z, fx: fwd.x, fz: fwd.z };
+        },
+        peers: () => mp.mapPeers(),
+        places: () => [
+          ...listPOIs("landmark").map((p) => ({ name: p.name, x: p.position.x, z: p.position.z, y: p.position.y })),
+          ...SEA_ISLANDS.filter((i) => !listPOIs("landmark").some((p) => Math.hypot(p.position.x - i.x, p.position.z - i.z) < i.r))
+            .map((i) => ({ name: i.name, x: i.x, z: i.z, y: 0 })),
+        ],
+        boxes: () => boxes,
+        goTo: (id) => {
+          if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current) {
+            return { ok: false, reason: "Hop out of your ride first" };
+          }
+          const p = mp.mapPeers().find((q) => q.id === id);
+          if (!p) return { ok: false, reason: "They just left" };
+          const [x, z] = besideSpot(p.x, p.z, player.position.x, player.position.z);
+          arrivalStart = 0;
+          player.position.set(x, p.y + 1.5, z);
+          vel.set(0, 0, 0);
+          onGround = false;
+          peakY = player.position.y;
+          camSnap = true;
+          soundsRef.current?.chime(7);
+          return { ok: true };
+        },
+      };
+      (window as unknown as Record<string, unknown>).__cityLiveMap = liveMapRef.current;
+    }
+
     setGuideWorld({
       setSky: (look) => {
         // This device only, and only until the next real change or half an
@@ -13177,6 +13220,8 @@ export default function City() {
       stairTex.dispose();
       mp.dispose();
       mpRef.current = null;
+      liveMapRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityLiveMap;
       postWorldEvent("leave");
       liveDirector?.dispose();
       liveFeed?.dispose();
@@ -14140,6 +14185,18 @@ export default function City() {
       {/* Fresh-drop chip removed — character picking now happens up-front
           in the Vibeverse entry flow. */}
 
+
+      {/* 🗺️ The live map: GPS minimap top-left, M or a tap for the full map. */}
+      {entered && !isLive && (
+        <LiveMap
+          feed={liveMapRef}
+          open={mapOpen}
+          setOpen={setMapOpen}
+          online={peers.online}
+          isTouch={isTouch}
+          hidden={!!cabinetGame || cinemaFull || !!royaleHud}
+        />
+      )}
 
       {/* World controls: day/night toggle + character picker. The
           blur() calls keep focus off the buttons so Space stays on

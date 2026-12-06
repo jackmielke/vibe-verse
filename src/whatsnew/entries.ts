@@ -62,6 +62,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-06-live-map",
+    date: "2026-12-06",
+    emoji: "🗺️",
+    title: "A live map of Vibe City, with your friends on it",
+    body:
+      "A GPS minimap now sits in the corner of Vibe City and turns with you, with a coloured dot for everyone who is here right now. Tap it or press M for the full map: every landmark, every player by name with how far away they are, and a Go button that drops you right beside a friend.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-06-dude-heaven",
     date: "2026-12-06",
     emoji: "😇",

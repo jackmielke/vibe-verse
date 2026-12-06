@@ -139,7 +139,7 @@ export function SquadPanel({ squad, hidden }: { squad: Bodyguards | null; hidden
   const connecting = status === "connecting";
 
   return (
-    <div className="fixed left-3 top-40 z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-1.5rem)]" data-testid="squad">
+    <div className="fixed left-3 top-[13rem] md:top-[18.5rem] z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-1.5rem)]" data-testid="squad">
       <button
         onClick={(e) => { setOpen((v) => !v); e.currentTarget.blur(); }}
         className={`glass-panel rounded-full px-3.5 py-2 text-xs flex items-center gap-1.5 transition-colors hover:bg-muted/50 ${fighting ? "border border-rose-400/60 shadow-[0_0_18px_rgba(244,63,94,0.45)]" : ""}`}
