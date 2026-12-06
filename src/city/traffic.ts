@@ -59,6 +59,8 @@ interface CarModel {
   trim: number;
   /** Relative frequency in the fleet. */
   weight: number;
+  /** Kai's Push People Car: beams, a spare tyre and a rain umbrella. */
+  pushPeople?: boolean;
 }
 
 function style(o: {
@@ -126,7 +128,50 @@ const MODELS: CarModel[] = [
     style: style({ scale: 1.66, width: 0.53, ride: 0.76, nose: "bullet", spoiler: "fin", engine: "twin", wheels: [0.3, 0.32, 0.23, 0.27, 5, 0.45] }),
     body: 0xc0392b, accent: 0x2a2f36, trim: 0xe6e8ea, weight: 2,
   },
+  /*
+   * The Push People Car (Kai Mielke, Dec 6 2026): rarer than the rest, with
+   * support beams that make it last longer, a spare tyre on the back that is
+   * one extra life, and an umbrella that keeps the rain off. Last in the list
+   * so buildCityCar's indices 0 to 3 still mean what the racers expect.
+   */
+  {
+    style: style({ scale: 1.92, width: 0.56, ride: 0.86, nose: "snub", spoiler: "ducktail", engine: "boxer", wheels: [0.36, 0.36, 0.27, 0.29, 6, 0.1] }),
+    body: 0x2f9e5b, accent: 0xf2c14e, trim: 0x2c3138, weight: 1, pushPeople: true,
+  },
 ];
+
+/** The Push People Car's beams, spare tyre and umbrella, in kart-local space (-Z forward). */
+function buildPushPeopleExtras(body: THREE.Box3, roofY: number) {
+  const halfW = Math.max(body.max.x, -body.min.x);
+  const beltY = body.max.y;
+  const front = body.min.z;
+  const back = body.max.z;
+  const rail = roofY + 0.22;
+  const beams: THREE.BufferGeometry[] = [];
+  // Four posts from the belt up past the roof, a roof cage and a bull bar.
+  for (const sx of [-1, 1]) {
+    for (const z of [front * 0.45, back * 0.66]) {
+      beams.push(new THREE.BoxGeometry(0.07, rail - beltY + 0.1, 0.07).translate(sx * (halfW + 0.04), (beltY + rail) / 2, z));
+    }
+    beams.push(new THREE.BoxGeometry(0.07, 0.07, back * 0.66 - front * 0.45 + 0.07).translate(sx * (halfW + 0.04), rail, (front * 0.45 + back * 0.66) / 2));
+    // Diagonal brace down each side.
+    const len = Math.hypot(back * 0.66 - front * 0.45, rail - beltY);
+    const brace = new THREE.BoxGeometry(0.05, 0.05, len);
+    brace.rotateX(Math.atan2(rail - beltY, back * 0.66 - front * 0.45));
+    brace.translate(sx * (halfW + 0.05), (beltY + rail) / 2, (front * 0.45 + back * 0.66) / 2);
+    beams.push(brace);
+  }
+  for (const z of [front * 0.45, back * 0.66]) beams.push(new THREE.BoxGeometry(halfW * 2 + 0.15, 0.07, 0.07).translate(0, rail, z));
+  beams.push(new THREE.BoxGeometry(halfW * 2 + 0.2, 0.09, 0.09).translate(0, beltY * 0.55, front - 0.18));
+  for (const sx of [-1, 1]) beams.push(new THREE.BoxGeometry(0.08, beltY * 0.5, 0.08).translate(sx * halfW * 0.7, beltY * 0.55, front - 0.14));
+  // The umbrella's pole.
+  beams.push(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6).translate(0, rail + 0.55, (front * 0.45 + back * 0.66) / 2));
+  // Spare tyre on the tail, standing up.
+  const spare = new THREE.TorusGeometry(0.3, 0.13, 8, 18).translate(0, beltY * 0.75, back + 0.16);
+  // The umbrella: an open cone over the cabin.
+  const canopy = new THREE.ConeGeometry(1.45, 0.4, 12, 1, true).translate(0, rail + 1.25, (front * 0.45 + back * 0.66) / 2);
+  return { beams: mergeAll(beams), spare, canopy };
+}
 
 /**
  * Materials for one model.
@@ -269,6 +314,8 @@ function buildCabin(body: THREE.Box3): {
 
 interface Car {
   model: number;
+  /** A Push People Car that has used up its spare tyre. */
+  spareUsed?: boolean;
   /** 0 = travels along Z (its lane is an X), 1 = travels along X. */
   axis: 0 | 1;
   dir: 1 | -1;
@@ -742,6 +789,26 @@ export function buildTraffic(opts: {
       }
     }
 
+    if (model.pushPeople) {
+      const ex = buildPushPeopleExtras(bodyBounds, cabin.roofY);
+      const canopyMat = (kit.accent as THREE.MeshStandardMaterial).clone();
+      canopyMat.side = THREE.DoubleSide;
+      trash.push(canopyMat);
+      for (const [geo, mat] of [
+        [ex.beams, kit.chrome],
+        [ex.spare, kit.rubber],
+        [ex.canopy, canopyMat],
+      ] as const) {
+        const im = new THREE.InstancedMesh(geo, mat, count);
+        im.castShadow = quality.castShadows;
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        im.frustumCulled = false;
+        parts.push(im);
+        group.add(im);
+        trash.push(geo);
+      }
+    }
+
     // Four wheels per car in one mesh each for tyre and rim, so the fleet's
     // 400-odd wheels are two draw calls and can still turn.
     const tyres = new THREE.InstancedMesh(asm.tyres.geometry, kit.rubber, count * 4);
@@ -1063,7 +1130,15 @@ export function buildTraffic(opts: {
 
   const hurt = (car: Car, amount: number) => {
     if (car.driven || car.wreck > 0 || amount <= 0) return;
-    car.dmg += amount;
+    const tough = MODELS[car.model].pushPeople;
+    // The Push People Car's beams take half of every knock...
+    car.dmg += tough ? amount * 0.5 : amount;
+    if (car.dmg >= 100 && tough && !car.spareUsed) {
+      // ...and its spare tyre is one extra life.
+      car.spareUsed = true;
+      car.dmg = 45;
+      return;
+    }
     if (car.dmg >= 100) explode(car);
   };
 
@@ -1281,6 +1356,7 @@ export function buildTraffic(opts: {
               tint(car, WHITE);
             }
             car.dmg = 0;
+            car.spareUsed = false;
             rejoin(car);
             continue;
           }
@@ -1556,6 +1632,15 @@ export function buildTraffic(opts: {
     }
     return best;
   };
+
+  if (typeof window !== "undefined") {
+    // For scripts: where the Push People Cars are right now.
+    (window as unknown as Record<string, unknown>).__cityPushPeople = () =>
+      cars.filter((c) => MODELS[c.model].pushPeople).map((c) => {
+        const p = c.hit ?? laneXZ(c);
+        return { x: p.x, z: p.z, dmg: c.dmg, spareUsed: !!c.spareUsed };
+      });
+  }
 
   return {
     group,
