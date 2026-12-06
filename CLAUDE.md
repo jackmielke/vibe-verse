@@ -1132,6 +1132,36 @@ and the drum.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
 
+## Dude Heaven
+
+A five-level black building on block (6, 5), across from Vibe Heights, lit
+only by neon lines, lanterns and mushroom lamps (Jack: dark, moody,
+sensorial): `src/city/hub/` (`layout.ts` every number, `build.ts` the
+building, `games.ts` pure game rules, `data.ts` menus and lines, `folk.ts`
+its people, `index.ts` the logic, `HubHud.tsx`). Lobby with Fade Street
+Barbers and the VR lab, then the bar and stage (house band via
+`src/city/concert`), the Iron Temple gym, the game room, roof courts.
+
+- **One footprint, five floors.** The elevator is a teleport between floors
+  and only the floor you are on (or riding to) is visible. The VR arena is a
+  black room at y -180 under the same spot; the void net skips it
+  (`dude.inHolo`).
+- Stations hold you: `update` returns your feet, `pose()` a `rest-*` pose
+  from `dances.ts` (`HELD_PHASE` drives the rep), `facing()`, `pump()`
+  widens your shoulders after the gym. While a game runs the HUD catches
+  Space at the document in the capture phase.
+- Pool and the full 3v3 open the real `/pool` and `/hoops` in the arcade
+  cabinet. The bar is GTA Junior: sodas and floats only. Coins capped at 150
+  a day per device (localStorage `city.hub`). No model, no voice.
+- **The secret** (Jack, Dec 6): inside `HAVEN` the police are good guys.
+  `mayhem.ts` melts the heat, sends up to two cruisers down the street into
+  curb spots, and an officer (`src/city/chillCop.ts`) gets out with a root
+  beer. Traffic queues behind them (`brakeFor(.., "haven")`).
+- `?spawn=dudeheaven` (or `dude`; `hub` was already the default landing).
+  `window.__cityHub.{ui, near, act, press, release, pick, close, go, to,
+  toHolo}`; `node scripts/city-hub.mjs <dir> [views|night|play|holo|cops]`
+  (`VIEWS=lobby,roof` for some views only).
+
 ## Zombie Tag (the code says Oni)
 
 `/zombies` (also `/oni`, `/tag`) is infection tag for a whole room at once:

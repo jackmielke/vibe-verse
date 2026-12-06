@@ -30,7 +30,9 @@ export interface ConcertMusic {
   dispose(): void;
 }
 
-export function createConcertMusic(): ConcertMusic {
+export function createConcertMusic(opts: { offsetBeats?: number } = {}): ConcertMusic {
+  /** Another venue can play the same set at a different point in it (Dude Heaven's stage). */
+  const OFF = opts.offsetBeats ?? 0;
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let music: GainNode | null = null;
@@ -262,7 +264,7 @@ export function createConcertMusic(): ConcertMusic {
   };
 
   const play = (k: number, t: number) => {
-    const st = showAt(k / 4);
+    const st = showAt(k / 4 + OFF);
     const pos = ((k % 16) + 16) % 16;
     const playerSolo = k >= soloFrom && k < soloTo;
 

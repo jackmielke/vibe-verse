@@ -165,8 +165,8 @@ const ROSTER: Array<{ role: Role; name: string; design: string }> = [
 ];
 
 /** The five of them, their instruments, and the pose each strikes on every frame. Placing them is the venue's job. */
-export function buildBand(): { members: BandMember[]; update(dt: number, beats: number, st: ShowState, soloing: boolean): void; dispose(): void } {
-  const members: BandMember[] = ROSTER.map((r) => {
+export function buildBand(roster: Array<{ role: Role; name: string; design: string }> = ROSTER): { members: BandMember[]; update(dt: number, beats: number, st: ShowState, soloing: boolean): void; dispose(): void } {
+  const members: BandMember[] = roster.map((r) => {
     const group = new THREE.Group();
     const pilot = buildProceduralPilot(undefined, r.design);
     group.add(pilot.group);

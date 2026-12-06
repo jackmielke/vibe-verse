@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-dude-heaven",
+    date: "2026-12-06",
+    emoji: "😇",
+    title: "Dude Heaven opens in Vibe City",
+    body:
+      "A giant black neon hangout across from Vibe Heights. The Grand Lobby has Fade Street Barbers and a VR lab with haptic suits; the elevator goes up to the bar and stage with a live band, the Iron Temple gym, a game room with pool and ping pong, and basketball courts on the roof. Rumour has it the cops are very chill out front.",
+    tag: "new",
+    route: "/city?spawn=dudeheaven",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-vibe-air-routes",
     date: "2026-12-05",
     emoji: "✈️",

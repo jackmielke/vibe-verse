@@ -50,6 +50,7 @@ import type { Smashables } from "@/city/smash";
 import { buildCityCar, type Traffic } from "@/city/traffic";
 import { createChopper } from "@/city/chopper";
 import { hpFor, type Collapse } from "@/city/collapse";
+import { buildChillCop, type ChillCop } from "@/city/chillCop";
 
 export type GunKind = "rifle" | "glock" | "water" | "blaster" | "paint";
 /** Guns you buy rather than find. Ids match `weapon:<id>` in the inventory. */
@@ -251,6 +252,15 @@ export interface MayhemOpts {
   garage?: [number, number, number];
   /** Cruisers parked outside the station: [x, z, yaw] each. */
   parked?: Array<[number, number, number]>;
+  /**
+   * Dude Heaven's secret (Jack, Dec 6): inside this circle the police are good
+   * guys. Heat melts away, nobody chases you, and up to `spots.length`
+   * cruisers pull up at the curb ([x, z, yaw] each) and the officers get out
+   * for a root beer.
+   */
+  haven?: { x: number; z: number; r: number; spots: Array<[number, number, number]> };
+  /** You walked into the haven with the police after you, once per visit. */
+  onHaven?(): void;
 }
 
 export interface Mayhem {
@@ -768,7 +778,9 @@ interface Cop extends Driver {
   /** 0 while running; seconds since it was wrecked. */
   dead: number;
   ramCool: number;
-  target: "player" | "heist" | "leave" | "bad";
+  target: "player" | "heist" | "leave" | "bad" | "chill";
+  /** Off duty at the haven: which curb spot, seconds parked, the officer. */
+  chill?: { spot: number; parked: number; person: ChillCop | null };
   /** The bad guy it is after, by id, when `target` is "bad". */
   prey: number;
   /** Seconds since it last had any reason to be here. */
@@ -908,6 +920,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
   let nextBadId = 1;
   const fires: Fire[] = [];
   let spawnCool = 0;
+  let havenWas = false;
+  let havenBrake = false;
   let wallCool = 0;
   let fireCool = 0;
   /** Seconds before a cruiser may knock you over on foot again. */
@@ -1322,6 +1336,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
 
   const removeCop = (i: number) => {
     const c = cops[i];
+    c.chill?.person?.dispose();
     group.remove(c.mesh.group);
     c.mesh.group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.geometry.dispose();
@@ -2615,13 +2630,22 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       flashT += dt;
       flash.visible = flashT < 0.05;
 
+      // Who should be out there.
+      const me = ctx.driving ?? ctx.player;
+      const hv = opts.haven;
+      const inHaven = !!hv && Math.hypot(me.x - hv.x, me.z - hv.z) < hv.r;
+      if (inHaven && !havenWas && (heat >= 0.5 || cops.some((c) => c.dead === 0 && c.target === "player"))) opts.onHaven?.();
+      havenWas = inHaven;
+
       // Keep your nose clean for FORGIVE_AFTER seconds and it is forgotten.
       quiet += dt;
       if (quiet >= FORGIVE_AFTER) heat = Math.max(0, heat - dt * 4);
       if (!ctx.inCity) heat = Math.max(0, heat - dt * 0.5);
-
-      // Who should be out there.
-      const me = ctx.driving ?? ctx.player;
+      // At the haven it is forgotten at once.
+      if (inHaven) {
+        heat = Math.max(0, heat - dt * 2.5);
+        quiet = Math.max(quiet, FORGIVE_AFTER);
+      }
       const heistLoose = !!ctx.heist && ctx.inCity;
       riding = ctx.riding;
       updateBads(dt, blocked, ctx);
@@ -2631,7 +2655,28 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       const want = Math.min(MAX_COPS + 2, forMe + loose.length * 2);
       const alive = cops.filter((c) => c.dead === 0 && c.target !== "leave").length;
       spawnCool -= dt;
-      if (alive < want && spawnCool <= 0 && cops.length < MAX_COPS + 4) {
+      // At the haven a couple of cruisers come by to hang out even if nobody
+      // was after you.
+      const chillWant = inHaven && hv ? Math.min(2, hv.spots.length) : 0;
+      const chilling = cops.filter((c) => c.dead === 0 && c.target === "chill").length;
+      if (inHaven && hv && chilling < chillWant && alive <= chilling && spawnCool <= 0 && cops.length < MAX_COPS + 4) {
+        spawnCool = 6;
+        // Down the street toward a free spot, already off duty: a straight
+        // run along the curb lane, no chase through the blocks.
+        const taken = new Set(cops.map((o) => o.chill?.spot ?? -1));
+        const spot = hv.spots.findIndex((_, k) => !taken.has(k));
+        if (spot >= 0) {
+          const [sx, sz, syaw] = hv.spots[spot];
+          const x = sx - Math.sin(syaw) * 42, z = sz - Math.cos(syaw) * 42;
+          const mesh = buildCruiser();
+          group.add(mesh.group);
+          cops.push({
+            mesh, x, z, yaw: syaw, speed: 7, hp: COP_HP, dead: 0,
+            wpX: sx, wpZ: sz, repath: 0.4, ramCool: 1, stuck: 0, reverse: 0, target: "chill", prey: -1, idle: 0, soaked: 0,
+            chill: { spot, parked: 0, person: null },
+          });
+        }
+      } else if (alive < want && spawnCool <= 0 && cops.length < MAX_COPS + 4) {
         spawnCool = 2.2;
         if (alive < forMe || !loose.length) spawnCop(me.x, me.z);
         else {
@@ -2658,6 +2703,61 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         const dMe = Math.hypot(me.x - c.x, me.z - c.z);
         const dHeist = heistLoose ? Math.hypot(ctx.heist!.x - c.x, ctx.heist!.z - c.z) : Infinity;
         const aliveRank = cops.filter((o) => o.dead === 0).indexOf(c);
+        if (inHaven && hv && !(heistLoose && dHeist < dMe)) {
+          // Off duty. Take a free spot at the curb, or call it a night.
+          if (!c.chill) {
+            const taken = new Set(cops.map((o) => o.chill?.spot ?? -1));
+            let spot = -1, sd = Infinity;
+            hv.spots.forEach(([sx, sz], k) => {
+              if (taken.has(k)) return;
+              const d = Math.hypot(sx - c.x, sz - c.z);
+              if (d < sd) { sd = d; spot = k; }
+            });
+            if (spot >= 0) c.chill = { spot, parked: 0, person: null };
+          }
+          c.target = c.chill ? "chill" : "leave";
+        } else if (c.chill) {
+          // You left: back in the car, back to work.
+          c.chill.person?.dispose();
+          c.chill = undefined;
+        }
+        if (c.target === "chill" && c.chill && hv) {
+          const [sx, sz, syaw] = hv.spots[c.chill.spot];
+          const dSpot = Math.hypot(sx - c.x, sz - c.z);
+          if (dSpot > 3 && c.chill.parked === 0) {
+            if (c.soaked > 0) c.soaked -= dt;
+            // Roll up gently rather than screeching in.
+            if (dSpot < 22) c.speed = Math.min(c.speed, 2 + dSpot * 0.9);
+            driveCop(blocked, c, dt, sx, sz);
+          } else {
+            // Ease into the spot and switch the engine off.
+            const k = Math.min(1, dt * 2.5);
+            c.x += (sx - c.x) * k;
+            c.z += (sz - c.z) * k;
+            let dy = syaw - c.yaw;
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            c.yaw += dy * k;
+            c.speed = 0;
+            c.chill.parked += dt;
+            if (c.chill.parked > 1.1) {
+              if (!c.chill.person) {
+                c.chill.person = buildChillCop(Math.random());
+                group.add(c.chill.person.group);
+              }
+              const pp = c.chill.person;
+              // On the curb side of the car, beside the driver's door.
+              const side = 1.55;
+              pp.group.position.set(sx - Math.cos(syaw) * side, 0, sz + Math.sin(syaw) * side);
+              const near = Math.hypot(me.x - pp.group.position.x, me.z - pp.group.position.z) < 16;
+              if (!near) pp.group.rotation.y = syaw + Math.PI / 2;
+              pp.update(dt, c.chill.parked - 1.1, near ? me : null);
+            }
+          }
+          c.idle = 0;
+          c.ramCool = 1;
+          continue;
+        }
         if (heistLoose && (heat < 1 || dHeist < dMe || aliveRank >= copsFor(heat, false))) c.target = "heist";
         else if (heat >= 0.5 && ctx.inCity && aliveRank < Math.max(1, copsFor(heat, false))) c.target = "player";
         else if (loose.length) {
@@ -2751,6 +2851,14 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
           c.z -= nz * push;
         }
       }
+      // Traffic stops behind the cruisers parked at the haven.
+      {
+        const parkedNow = cops.filter((c) => c.dead === 0 && c.target === "chill" && (c.chill?.parked ?? 0) > 0);
+        if (parkedNow.length || havenBrake) {
+          opts.traffic.brakeFor(parkedNow.map((c) => ({ x: c.x, z: c.z, hx: 2.6, hz: 1.4 })), "haven");
+          havenBrake = parkedNow.length > 0;
+        }
+      }
       // Keep the cruisers out of each other.
       for (let i = 0; i < cops.length; i++) {
         for (let j = i + 1; j < cops.length; j++) {
@@ -2773,7 +2881,12 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       for (const c of cops) {
         c.mesh.group.position.set(c.x, 0, c.z);
         c.mesh.group.rotation.y = c.yaw;
-        if (c.dead === 0) {
+        if (c.dead === 0 && c.target === "chill") {
+          // Lights down to a slow, friendly glow.
+          const glow = 0.5 + 0.5 * Math.sin(clock * 1.6);
+          c.mesh.a.color.setRGB(0.08 + glow * 0.12, 0.12 + glow * 0.18, 0.35 + glow * 0.3);
+          c.mesh.b.color.setRGB(0.25 + (1 - glow) * 0.3, 0.08, 0.35 + (1 - glow) * 0.25);
+        } else if (c.dead === 0) {
           c.mesh.a.color.set(strobe ? 0x3d7bff : 0x061230);
           c.mesh.b.color.set(strobe ? 0x061230 : 0x3d7bff);
         }

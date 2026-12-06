@@ -743,7 +743,157 @@ const REST_LIST: DanceDef[] = [
   },
 ];
 
-/** The resting poses (just sitting, for now). Not on the emote wheel. */
+/**
+ * Dude Heaven (src/city/hub) moves you through a lift, a shot or a swing by
+ * hand: it writes the phase here every frame (0..1) and these poses read it,
+ * so a rep goes up when you press and not on the next beat. Peers see the
+ * pose at whatever phase their own copy holds, which is a body at the rack.
+ */
+export const HELD_PHASE = { v: 0 };
+const hp = () => Math.max(0, Math.min(1, HELD_PHASE.v));
+
+REST_LIST.push(
+  {
+    id: "rest-squat",
+    label: "Squat",
+    emoji: "🏋️",
+    blurb: "Bar on the shoulders, all the way down.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const d = hp();
+      p.rootY = -0.48 * d;
+      p.torso.x = 0.08 + 0.38 * d;
+      p.head.x = -0.1 - 0.25 * d;
+      setLeg(p.legL, 1, 1.35 * d, 0.22, 2.3 * d);
+      setLeg(p.legR, -1, 1.35 * d, 0.22, 2.3 * d);
+      // Hands up by the shoulders, elbows back, holding the bar behind the neck.
+      setArm(p.armL, 1, 0.2, 1.35, 2.1);
+      setArm(p.armR, -1, 0.2, 1.35, 2.1);
+    },
+  },
+  {
+    id: "rest-press",
+    label: "Press",
+    emoji: "💪",
+    blurb: "From the shoulders to overhead.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const v = hp();
+      p.torso.x = -0.06 * v;
+      p.head.x = 0.12 * v;
+      setLeg(p.legL, 1, 0, 0.12, 0.05);
+      setLeg(p.legR, -1, 0, 0.12, 0.05);
+      setArm(p.armL, 1, 1.25 + 1.7 * v, 0.32 - 0.2 * v, 2.3 - 2.15 * v);
+      setArm(p.armR, -1, 1.25 + 1.7 * v, 0.32 - 0.2 * v, 2.3 - 2.15 * v);
+    },
+  },
+  {
+    id: "rest-curl",
+    label: "Curl",
+    emoji: "💪",
+    blurb: "Dumbbells up, slow on the way down.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const v = hp();
+      p.torso.x = 0.04 - 0.05 * v;
+      setLeg(p.legL, 1, 0, 0.1, 0.05);
+      setLeg(p.legR, -1, 0, 0.1, 0.05);
+      setArm(p.armL, 1, 0.18 + 0.15 * v, 0.14, 0.15 + 2.1 * v);
+      setArm(p.armR, -1, 0.18 + 0.15 * v, 0.14, 0.15 + 2.1 * v);
+    },
+  },
+  {
+    id: "rest-run",
+    label: "Run",
+    emoji: "🏃",
+    blurb: "On the treadmill.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const s = Math.sin(hp() * 2 * PI);
+      p.torso.x = 0.16;
+      p.rootY = -0.02 - 0.04 * Math.abs(Math.cos(hp() * 2 * PI));
+      setLeg(p.legL, 1, 0.75 * s, 0.04, 0.35 + 1.1 * Math.max(0, -s));
+      setLeg(p.legR, -1, -0.75 * s, 0.04, 0.35 + 1.1 * Math.max(0, s));
+      setArm(p.armL, 1, -0.85 * s, 0.14, 1.45);
+      setArm(p.armR, -1, 0.85 * s, 0.14, 1.45);
+    },
+  },
+  {
+    id: "rest-shoot",
+    label: "Shoot",
+    emoji: "🏀",
+    blurb: "Set, rise, release.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const v = hp();
+      const dip = 1 - v;
+      p.rootY = -0.14 * dip;
+      p.torso.x = 0.06;
+      p.head.x = -0.22;
+      setLeg(p.legL, 1, 0.45 * dip, 0.14, 0.9 * dip);
+      setLeg(p.legR, -1, 0.45 * dip, 0.14, 0.9 * dip);
+      setArm(p.armR, -1, 2.05 + 0.8 * v, 0.22, 1.9 - 1.75 * v);
+      setArm(p.armL, 1, 2.0 + 0.5 * v, 0.42, 1.7 - 1.2 * v);
+    },
+  },
+  {
+    id: "rest-paddle",
+    label: "Paddle",
+    emoji: "🏓",
+    blurb: "Ready stance, forehand.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const v = hp();
+      p.rootY = -0.12;
+      p.torso.x = 0.22;
+      p.torso.y = 0.35 - 0.7 * v;
+      setLeg(p.legL, 1, 0.4, 0.26, 0.75);
+      setLeg(p.legR, -1, 0.4, 0.26, 0.75);
+      setArm(p.armR, -1, 0.5 + 1.3 * v, 0.55 - 0.3 * v, 1.2 - 0.7 * v, 0, -0.4 + 0.8 * v);
+      setArm(p.armL, 1, 0.7, 0.4, 1.4);
+    },
+  },
+  {
+    id: "rest-vr",
+    label: "VR",
+    emoji: "🥽",
+    blurb: "Headset on, controllers up.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(b, p) {
+      p.head.y = 0.35 * Math.sin(b * 0.9);
+      p.head.x = -0.08 + 0.08 * Math.sin(b * 0.55);
+      p.torso.y = 0.12 * Math.sin(b * 0.9);
+      setArm(p.armL, 1, 1.15, 0.22, 0.95);
+      setArm(p.armR, -1, 1.15, 0.22, 0.95);
+    },
+  },
+  {
+    id: "rest-shred",
+    label: "Shred",
+    emoji: "🎸",
+    blurb: "A solo for the room.",
+    beat: 2,
+    lag: 0,
+    pose(b, p) {
+      const strum = Math.sin(b * PI * 2);
+      p.torso.x = -0.18 + 0.06 * Math.abs(strum);
+      p.head.x = 0.2 * Math.abs(Math.sin(b * PI));
+      setLeg(p.legL, 1, 0.25, 0.32, 0.3);
+      setLeg(p.legR, -1, -0.2, 0.32, 0.2);
+      setArm(p.armL, 1, 1.0, 0.55, 1.35);
+      setArm(p.armR, -1, 0.55 + 0.25 * strum, 0.28, 1.6);
+    },
+  },
+);
+
+/** The resting poses (sitting, and the hub's held moves). Not on the emote wheel. */
 export const REST_POSES: readonly DanceDef[] = REST_LIST;
 
 /** Held still rather than danced: a yoga pose or a resting one. Not grooved and not counted as dancing. */

@@ -334,7 +334,7 @@ function buildGlove(kind: "foam" | "glow", right: boolean): THREE.Group {
 }
 
 /** Find a rig's two hand bones (or hand-ish joints). Names vary across the cast. */
-function findHands(root: THREE.Object3D): { left: THREE.Object3D | null; right: THREE.Object3D | null } {
+export function findHands(root: THREE.Object3D): { left: THREE.Object3D | null; right: THREE.Object3D | null } {
   let left: THREE.Object3D | null = null;
   let right: THREE.Object3D | null = null;
   root.traverse((o) => {
