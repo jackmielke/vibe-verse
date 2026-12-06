@@ -1,6 +1,6 @@
 /**
- * Landmarks — the Space Needle, the Empire State Building and the Eiffel
- * Tower, standing in Vibe City's district.
+ * Landmarks — the Space Needle, the Empire State Building, the Eiffel
+ * Tower and the CN Tower, standing in Vibe City's district.
  *
  * ## Where they stand
  *
@@ -9,7 +9,9 @@
  * it was; see `reserve` there). The Empire State is in the tall core north
  * west of the plaza, the Needle east of it in a park, and the Eiffel Tower
  * straddles the crossroads south of the plaza with a leg in each of four
- * blocks and the traffic going under its arches.
+ * blocks and the traffic going under its arches. The CN Tower (`cnTower.ts`)
+ * has a block of its own on the north side, the tallest thing on the plate
+ * and still under the ceiling Vibe Air flies over.
  *
  * ## What you can do there
  *
@@ -42,6 +44,7 @@ import type { Elevator, LandmarkKey, Station, Viewer } from "./common";
 import { buildEmpireState } from "./empireState";
 import { buildSpaceNeedle } from "./spaceNeedle";
 import { buildEiffel } from "./eiffel";
+import { buildCnTower } from "./cnTower";
 import { buildPark } from "./park";
 import { buildMarina, type Boat } from "./marina";
 import type { MatchEvent, MatchUi } from "./match";
@@ -59,6 +62,7 @@ export const LANDMARK_RESERVE: Array<{ gx: number; gz: number; ground: "park" | 
   { gx: 5, gz: 7, ground: "park", trees: true },
   { gx: 1, gz: 6, ground: "park", trees: false }, // Vibe Commons: soccer pitch
   { gx: 2, gz: 6, ground: "park", trees: false }, // Vibe Commons: gardens
+  { gx: 1, gz: 1, ground: "pave", trees: false }, // CN Tower
 ];
 
 /** Where the marina's pier meets the west coast road. */
@@ -116,6 +120,8 @@ export interface Landmarks {
   /** E pressed. Returns true if it did something. */
   act(): boolean;
   ui(): LandmarkUi;
+  /** Where a `?spawn=` link for a landmark lands you, and which way the camera faces. */
+  spawnAt(key: LandmarkKey): { pos: THREE.Vector3; yaw: number } | null;
   /** Inside the Empire State lobby, where the chase camera must come in close. */
   indoors(p: THREE.Vector3): boolean;
   /** Riding or looking: the camera, if the landmarks want it. */
@@ -176,9 +182,18 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     lowDetail: opts.lowDetail,
     lookAt: [ang(EF, ES), ang(EF, SN), Math.PI / 2],
   });
+  const CN = { x: cell(1), z: cell(1) };
+  const cn = buildCnTower({
+    boxes,
+    cx: CN.x,
+    cz: CN.z,
+    lowDetail: opts.lowDetail,
+    faceAngle: ang(CN, PLAZA),
+    lookAt: [ang(CN, ES), ang(CN, SN), ang(CN, ISLAND)],
+  });
   const park = buildPark({ boxes, pitchAt: { x: cell(1), z: cell(6) }, gardenAt: { x: cell(2), z: cell(6) }, lowDetail: opts.lowDetail });
   const marina = buildMarina({ boxes, z: MARINA_Z, lowDetail: opts.lowDetail });
-  group.add(empire.group, needle.group, eiffel.group, park.group, marina.group);
+  group.add(empire.group, needle.group, eiffel.group, cn.group, park.group, marina.group);
 
   const listeners: Array<(e: LandmarkEvent) => void> = [];
   const emit = (e: LandmarkEvent) => listeners.forEach((l) => l(e));
@@ -241,6 +256,27 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
             }),
           },
     ),
+    ...cn.elevators.map<Lift>((e) => ({
+      e,
+      key: "cntower",
+      name: "CN Tower",
+      up: "Ride the glass elevator up",
+      down: "Ride down to the street",
+      arriveTop: () => ({
+        type: "arrive",
+        key: "cntower",
+        title: "🍁 CN Tower · 100 m",
+        description: "The Glass Floor is round the far side. Gear up for the EdgeWalk at the red door.",
+      }),
+    })),
+    {
+      e: cn.sky,
+      key: "cntower",
+      name: "CN Tower",
+      up: "Up to the SkyPod",
+      down: "Down to the main pod",
+      arriveTop: () => ({ type: "arrive", key: "cntower", title: "🛰️ SkyPod · 131 m", description: "The highest deck in the city. The binoculars look out to Vibe Island." }),
+    },
   ];
   for (const l of lifts) {
     l.e.onArrive = (top, rider) => {
@@ -311,8 +347,20 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     },
   );
 
+  // The EdgeWalk: out onto the ledge and back in.
+  cn.onGo = (to, edge) => {
+    if (ride) return;
+    release = to;
+    emit(
+      edge
+        ? { type: "arrive", key: "cntower", title: "🧗 EdgeWalk · 108 m", description: "You're clipped to the rail overhead. Walk the ledge all the way round; the harness won't let you fall." }
+        : { type: "depart", key: "cntower" },
+    );
+  };
+  stations.push(...cn.stations.filter((s) => !s.id.includes("scope")));
+
   // Binoculars.
-  const viewers = [...empire.viewers, ...needle.viewers, ...eiffel.viewers];
+  const viewers = [...empire.viewers, ...needle.viewers, ...eiffel.viewers, ...cn.viewers];
   for (const v of viewers) {
     v.station.act = () => {
       ride = { kind: "view", v, hold: v.station.pos.clone().setY(v.station.pos.y + 0.05), yaw0: null, pitch0: 0 };
@@ -440,6 +488,13 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         aliases: ["eiffel", "eiffel tower", "tour eiffel", "paris"],
       },
       {
+        key: "cntower",
+        name: "CN Tower",
+        entrance: cn.spawn.clone(),
+        deck: cn.elevators[0].exits[1].clone(),
+        aliases: ["cn tower", "cn", "toronto", "canada", "edgewalk", "edge walk", "skypod", "glass floor"],
+      },
+      {
         key: "park",
         name: "Vibe Commons",
         entrance: park.pitch.clone(),
@@ -486,6 +541,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
       if (kick.place && !ride) release = kick.place;
       empire.update(dt, now, player);
       eiffel.update(dt, now);
+      cn.update(dt, now, ctx.player, !ride && !busy);
       // The Loupe turns whoever is on it, unless they are locked to something.
       needle.update(dt, now, ride || busy ? FAR : ctx.player, !ride && !busy && ctx.grounded);
 
@@ -585,8 +641,13 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     holding() {
       return !!ride;
     },
+    spawnAt(key) {
+      if (key === "cntower") return { pos: cn.spawn.clone(), yaw: cn.spawnYaw };
+      const site = this.sites.find((s) => s.key === key);
+      return site ? { pos: site.entrance.clone(), yaw: 0 } : null;
+    },
     indoors(p) {
-      return empire.indoors(p) || eiffel.indoors(p);
+      return empire.indoors(p) || eiffel.indoors(p) || cn.indoors(p);
     },
     cameraShot(camYaw, camPitch) {
       if (devShot) return devShot;
@@ -606,6 +667,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
       empire.setNight(!day);
       needle.setNight(!day);
       eiffel.setNight(!day);
+      cn.setNight(!day);
       marina.setNight(!day);
     },
     setHoliday(christmas) {
@@ -614,7 +676,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     onEvent(cb) {
       listeners.push(cb);
     },
-    snowMaterials: [...empire.roofs, ...needle.roofs, ...eiffel.roofs, ...marina.roofs],
+    snowMaterials: [...empire.roofs, ...needle.roofs, ...eiffel.roofs, ...cn.roofs, ...marina.roofs],
     devSites() {
       const v = (p: THREE.Vector3) => [p.x, p.y, p.z];
       return [
@@ -643,6 +705,20 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
           binoculars: v(eiffel.viewers[0].station.pos),
           eye: [EF.x - 105, 18, EF.z - 115],
           look: [EF.x, 55, EF.z],
+        },
+        {
+          key: "cntower",
+          street: v(cn.spawn),
+          car: v(cn.elevators[0].floor),
+          pod: v(cn.elevators[0].exits[1]),
+          glass: v(cn.glassSpot),
+          edgeDoor: v(cn.stations.find((s) => s.id === "cntower-edge-out")!.pos),
+          ledge: v(cn.stations.find((s) => s.id === "cntower-edge-in")!.pos),
+          sky: v(cn.sky.exits[1]),
+          skyCar: v(cn.sky.floor),
+          binoculars: v(cn.viewers[0].station.pos),
+          eye: [CN.x + 120, 40, CN.z + 130],
+          look: [CN.x, 80, CN.z],
         },
         {
           key: "park",
@@ -689,6 +765,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
       empire.dispose();
       needle.dispose();
       eiffel.dispose();
+      cn.dispose();
       park.dispose();
       marina.dispose();
       listeners.length = 0;
