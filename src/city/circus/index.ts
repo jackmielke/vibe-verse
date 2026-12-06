@@ -61,6 +61,10 @@ import {
   OVATION_AT,
   OVATION_PAY,
   PODIUM,
+  CANNON,
+  NET,
+  CANNON_ARC,
+  CANNON_FLIGHT,
   RING,
   RINGMASTER_TRICKS,
   ROUND_SECONDS,
@@ -1078,6 +1082,54 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     collide(w.x - 3.2, w.x + 3.2, w.z - 3.2, w.z + 3.2, GY, GY + 3.4);
   }
 
+  // ---- The human cannonball: a cannon and a net -------------------------------------------
+  const cannonDir = new THREE.Vector3(NET.x - CANNON.x, 0, NET.z - CANNON.z).normalize();
+  const cannonYaw = Math.atan2(cannonDir.x, cannonDir.z);
+  const cannonMouth = new THREE.Vector3();
+  {
+    const elev = THREE.MathUtils.degToRad(42);
+    const axis = new THREE.Vector3(cannonDir.x * Math.cos(elev), Math.sin(elev), cannonDir.z * Math.cos(elev));
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+    const pivot = new THREE.Vector3(CANNON.x, GY + 1.25, CANNON.z);
+    const barrel = (g: THREE.BufferGeometry, along: number, c: number, m = paintMat) => {
+      g.translate(0, along, 0).applyQuaternion(q).translate(pivot.x, pivot.y, pivot.z);
+      put(m, paint(g, c));
+    };
+    barrel(new THREE.CylinderGeometry(0.62, 0.78, 4.2, 20), 1.2, RED);
+    barrel(new THREE.TorusGeometry(0.66, 0.09, 8, 24).rotateX(Math.PI / 2), 3.25, GOLD, metalMat);
+    barrel(new THREE.TorusGeometry(0.76, 0.08, 8, 24).rotateX(Math.PI / 2), 0.2, GOLD, metalMat);
+    barrel(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 18), 3.31, 0x1a1a1a);
+    cannonMouth.copy(new THREE.Vector3(0, 3.3, 0).applyQuaternion(q)).add(pivot);
+    // A carriage on two big spoked wheels, and stars on the barrel's carriage.
+    const side = new THREE.Vector3(Math.cos(cannonYaw), 0, -Math.sin(cannonYaw));
+    for (const sgn of [-1, 1]) {
+      const c = pivot.clone().addScaledVector(side, sgn * 0.95);
+      put(metalMat, paint(new THREE.TorusGeometry(0.9, 0.1, 8, 26).rotateY(cannonYaw + Math.PI / 2).translate(c.x, GY + 0.92, c.z), GOLD));
+      for (let k = 0; k < 4; k++) {
+        put(paintMat, paint(new THREE.BoxGeometry(0.07, 1.7, 0.07).rotateZ((k * Math.PI) / 4).rotateY(cannonYaw + Math.PI / 2).translate(c.x, GY + 0.92, c.z), 0x6a3a1a));
+      }
+    }
+    box(paintMat, 0x2a62c9, CANNON.x - 0.8, CANNON.x + 0.8, GY, GY + 0.7, CANNON.z - 0.8, CANNON.z + 0.8);
+  }
+  {
+    // The net: four posts, a red frame and a white mesh on top.
+    const { x, z, hw, hd, h } = NET;
+    for (const [px, pz] of [[x - hw, z - hd], [x + hw, z - hd], [x - hw, z + hd], [x + hw, z + hd]]) {
+      put(metalMat, paint(new THREE.CylinderGeometry(0.1, 0.12, h, 8).translate(px, GY + h / 2, pz), 0x8a8f9a));
+    }
+    box(paintMat, RED, x - hw - 0.15, x + hw + 0.15, GY + h - 0.12, GY + h + 0.05, z - hd - 0.15, z - hd + 0.05, false);
+    box(paintMat, RED, x - hw - 0.15, x + hw + 0.15, GY + h - 0.12, GY + h + 0.05, z + hd - 0.05, z + hd + 0.15, false);
+    box(paintMat, RED, x - hw - 0.15, x - hw + 0.05, GY + h - 0.12, GY + h + 0.05, z - hd, z + hd, false);
+    box(paintMat, RED, x + hw - 0.05, x + hw + 0.15, GY + h - 0.12, GY + h + 0.05, z - hd, z + hd, false);
+    for (let i = -6; i <= 6; i++) {
+      put(paintMat, paint(new THREE.BoxGeometry(0.03, 0.03, hd * 2).translate(x + (i / 6) * hw, GY + h - 0.08, z), 0xf4f4f4));
+    }
+    for (let j = -5; j <= 5; j++) {
+      put(paintMat, paint(new THREE.BoxGeometry(hw * 2, 0.03, 0.03).translate(x, GY + h - 0.08, z + (j / 5) * hd), 0xf4f4f4));
+    }
+    collide(x - hw, x + hw, z - hd, z + hd, GY, GY + h - 0.1);
+  }
+
   // ---- Bunting and lamp poles down the midway ----------------------------------------
   {
     const xs = [-44, -36, -28, -20, -12];
@@ -1406,6 +1458,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
   const sparks = makeParticles(low ? 220 : 420, 0.32, true, dot);
   const CONF = [0xff3b5c, 0x2fa7ff, 0xffd43b, 0x3ddc84, 0xb36bff, 0xfff6e8].map((c) => new THREE.Color(c));
   const WATER = new THREE.Color(0x9fdcff);
+  const SPLASH = new THREE.Color(0xbfeaff);
   const FIRE = [new THREE.Color(0xffb347), new THREE.Color(0xff5a1f), new THREE.Color(0xffe08a)];
   const cTmp = new THREE.Color();
   const burstConfetti = (x: number, y: number, z: number, n: number, up = 6) => {
@@ -1542,7 +1595,11 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
   };
 
   // ---- Animal motion ----------------------------------------------------------------------
+  const SEA_Y = 0.25;
+  const overSea = (x: number, z: number) =>
+    Math.hypot(x, z) > CIRCUS_R - 1.5 && !(x > CAUSE_X0 && x < 0 && Math.abs(z - CAUSE_Z) < CAUSE_HALF);
   const groundAt = (b: Beast, x: number, z: number) => {
+    if (overSea(x, z)) return SEA_Y;
     const onDrum = Math.hypot(x - DRUM.x, z - DRUM.z) < DRUM.r * 0.9;
     if (onDrum && b.y >= GY + DRUM.h - 0.25) return GY + DRUM.h;
     return ringDist(x, z) < RING.r + 0.3 ? GY + 0.05 : GY;
@@ -1562,8 +1619,8 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     const dz = Math.cos(b.yaw) * b.speed * dt;
     let nx = b.x + dx;
     let nz = b.z + dz;
-    if (walls) {
-      const ok = (x: number, z: number) => rideable(x, z, b.rad * 0.5) && !drumBlocks(b, x, z);
+    const ok = (x: number, z: number) => rideable(x, z, b.rad * 0.5) && !drumBlocks(b, x, z);
+    if (walls && ok(b.x, b.z)) {
       if (!ok(nx, nz)) {
         if (ok(nx, b.z)) nz = b.z;
         else if (ok(b.x, nz)) nx = b.x;
@@ -2111,7 +2168,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
   };
 
   // ---- What E does here ---------------------------------------------------------------------
-  type Act = { kind: "ride"; b: Beast } | { kind: "ringmaster" } | { kind: "knife" } | null;
+  type Act = { kind: "ride"; b: Beast } | { kind: "ringmaster" } | { kind: "knife" } | { kind: "cannon" } | null;
   const whatHere = (l: THREE.Vector3): Act => {
     if (!near) return null;
     let best: Act = null;
@@ -2127,6 +2184,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     const dp = Math.hypot(l.x - PODIUM.x, l.z - PODIUM.z);
     if (dp < 1.9 && dp < bestD + 0.5) return { kind: "ringmaster" };
     if (best) return best;
+    if (Math.hypot(l.x - CANNON.x, l.z - CANNON.z) < 3 && l.y < GY + 2) return { kind: "cannon" };
     if (Math.abs(l.x - BOOTH.x) < BOOTH.hw - 0.4 && l.z > BOOTH.counterZ - 0.2 && l.z < BOOTH.counterZ + 2.6 && l.y < GY + 1.5) return { kind: "knife" };
     return null;
   };
@@ -2147,7 +2205,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     jumpHeld = true;
     if (b.kind === "lion") audio.roar();
     else audio.trumpet();
-    say(b.kind === "lion" ? "🦁 You're riding Sir Pounce! Gallop through a hoop, Space to leap, E to roar." : "🐘 You're riding Peanut! Jump onto the drum, Space to hop, E for the trunk fountain.", 5);
+    say(b.kind === "lion" ? "🦁 You're riding Sir Pounce! Gallop through a hoop, Space to leap, E to roar." : "🐘 You're riding Peanut! Jump onto the drum, hold Space to fly, E for the trunk fountain.", 5);
   };
   const dismount = (): THREE.Vector3 | null => {
     const b = ridden;
@@ -2169,6 +2227,48 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
     return new THREE.Vector3(b.x + CX, b.y + 0.1, b.z + CZ);
   };
 
+  // ---- The human cannonball's flight --------------------------------------------------------
+  let cannonT = -1;
+  let peanutFlew = false;
+  const cannonFrom = new THREE.Vector3();
+  const netTop = new THREE.Vector3(NET.x, GY + NET.h + 0.05, NET.z);
+  const LOAD = 1.4;
+  const BOUNCE = 1.1;
+  const cannonFly = (dt: number) => {
+    cannonT += Math.min(dt, 0.1);
+    let x: number, y: number, z: number;
+    if (cannonT < LOAD) {
+      // Climbing in: you sit at the mouth while the drum rolls.
+      x = cannonFrom.x; y = cannonFrom.y - 0.6; z = cannonFrom.z;
+    } else if (cannonT < LOAD + CANNON_FLIGHT) {
+      const u = (cannonT - LOAD) / CANNON_FLIGHT;
+      x = THREE.MathUtils.lerp(cannonFrom.x, netTop.x, u);
+      z = THREE.MathUtils.lerp(cannonFrom.z, netTop.z, u);
+      y = THREE.MathUtils.lerp(cannonFrom.y, netTop.y, u) + 4 * CANNON_ARC * u * (1 - u);
+      if (Math.random() < 0.6) sparks.emit(x, y, z, (Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5), CONF[(Math.random() * CONF.length) | 0], 0.9, 0.5);
+    } else {
+      const k = Math.min(1, (cannonT - LOAD - CANNON_FLIGHT) / BOUNCE);
+      x = netTop.x; z = netTop.z;
+      y = netTop.y + Math.abs(Math.sin(k * Math.PI * 2)) * 1.6 * (1 - k);
+    }
+    if (cannonT >= LOAD && cannonT - Math.min(dt, 0.1) < LOAD) {
+      audio.thunk();
+      audio.cymbal();
+      for (let i = 0; i < 50; i++) {
+        sparks.emit(cannonMouth.x, cannonMouth.y, cannonMouth.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, FIRE[i % 3], 0.6 + Math.random() * 0.6, -1);
+      }
+    }
+    const landT = LOAD + CANNON_FLIGHT;
+    if (cannonT >= landT && cannonT - Math.min(dt, 0.1) < landT) {
+      burstConfetti(netTop.x, netTop.y + 1, netTop.z, 60, 6);
+      audio.cheer(true);
+      performed("leap", true, null);
+      say("💥 Human cannonball! Right in the net. The crowd goes wild.", 4);
+    }
+    if (cannonT >= LOAD + CANNON_FLIGHT + BOUNCE) cannonT = -1;
+    return { x: x + CX, y, z: z + CZ, yaw: cannonYaw };
+  };
+
   const ui0 = (): CircusUi => ({ near: false, inTent: false, mode: "walk", action: null, ride: null, ringmaster: null, applause: 0, streak: 0, knife: null, toast: "", stats: "" });
 
   const api: Circus = {
@@ -2186,7 +2286,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
       return nearCircus(l.x, l.z) && p.y > -5 && p.y < 60;
     },
     act(p) {
-      if (mode === "knife") {
+      if (mode === "knife" || cannonT >= 0) {
         return true;
       }
       if (mode === "ride" && ridden) {
@@ -2219,7 +2319,12 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
       const a = whatHere(l);
       if (!a) return false;
       if (a.kind === "ride") mount(a.b);
-      else if (a.kind === "ringmaster") {
+      else if (a.kind === "cannon") {
+        cannonT = 0;
+        cannonFrom.copy(cannonMouth);
+        audio.drumroll(LOAD);
+        say("🎯 In you go. Three, two, one...", 2);
+      } else if (a.kind === "ringmaster") {
         mode = "ringmaster";
         audio.cymbal();
         say("🎩 You're the ringmaster! Pick a trick. Four different ones in a row brings the house down.", 5);
@@ -2227,9 +2332,10 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
       return true;
     },
     riding() {
-      return mode === "ride" && !!ridden;
+      return (mode === "ride" && !!ridden) || cannonT >= 0;
     },
     ride(dt, input) {
+      if (cannonT >= 0) return cannonFly(dt);
       const b = ridden;
       if (!b) return { x: lastPlayer.x, y: lastPlayer.y, z: lastPlayer.z, yaw: 0 };
       const d = Math.min(dt, 0.1);
@@ -2254,8 +2360,50 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
         leap(b);
         if (b.kind === "elephant") audio.trumpet();
       }
+      // Peanut is magic (Kai, Dec 6 2026): hold the jump to fly, let go to
+      // glide down on those ears. Out over the bay he lands with a kablush.
+      const flier = b.kind === "elephant";
+      if (flier && input.jump && !b.grounded && canDrive) {
+        b.vy = Math.min(b.vy + (GRAV + 5) * d, 5);
+        if (!peanutFlew) {
+          peanutFlew = true;
+          say("🐘✨ Peanut can fly! Keep holding to climb, let go to glide.", 4);
+        }
+      } else if (flier && !b.grounded && b.vy < -3.2) b.vy = -3.2;
+      const ceil = inTent(b.x, b.z) ? GY + TENT.wallH + 7 : GY + 45;
+      if (b.y > ceil) {
+        b.y = ceil;
+        b.vy = Math.min(0, b.vy);
+      }
+      const aloft = flier && !b.grounded && b.y > GY + 1.4 && !inTent(b.x, b.z);
       jumpHeld = input.jump;
-      stepBeast(b, d, true);
+      stepBeast(b, d, !aloft);
+      const far = Math.hypot(b.x, b.z);
+      if (far > 90) {
+        b.x *= 90 / far;
+        b.z *= 90 / far;
+      }
+      if (flier && b.grounded && overSea(b.x, b.z)) {
+        // KABLUSH. You go in the water; Peanut paddles home to the ring.
+        audio.splash();
+        audio.trumpet();
+        for (let i = 0; i < 90; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 1 + Math.random() * 5;
+          sparks.emit(b.x, SEA_Y + 0.4, b.z, Math.cos(a) * sp, 4 + Math.random() * 7, Math.sin(a) * sp, SPLASH, 1.2 + Math.random() * 0.8, -9);
+        }
+        say("💦 KABLUSH! Peanut swam back to the ring.", 4);
+        const seatOut = b.a.seat(tmpV);
+        const out = { x: seatOut.x, y: SEA_Y + 0.6, z: seatOut.z, yaw: b.yaw };
+        dismount();
+        b.x = RING.x;
+        b.z = RING.z + 8.8;
+        b.y = GY + 0.05;
+        b.vy = 0;
+        b.speed = 0;
+        b.grounded = true;
+        return out;
+      }
       poseBeast(b, d);
       const s = b.a.seat(tmpV);
       return { x: s.x, y: s.y - 0.42, z: s.z, yaw: b.yaw };
@@ -2321,6 +2469,7 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
         if (a?.kind === "ride") action = a.b.kind === "lion" ? { emoji: "🦁", label: "Ride Sir Pounce" } : { emoji: "🐘", label: "Ride Peanut" };
         else if (a?.kind === "ringmaster") action = { emoji: "🎩", label: "Be the ringmaster" };
         else if (a?.kind === "knife") action = { emoji: "🔪", label: "Pick up a knife" };
+        else if (a?.kind === "cannon") action = { emoji: "🎯", label: "Be the human cannonball" };
       }
       return {
         near: near || mode !== "walk",
@@ -2527,6 +2676,13 @@ export function buildCircus(host: CircusHost, opts: { lowDetail?: boolean } = {}
         for (let t = 0; t < sec; t += 1 / 30) s = api.ride(1 / 30, input);
         return s;
       },
+      /** Fire the human cannonball (as E at the cannon does). */
+      cannon: () => {
+        cannonT = 0;
+        cannonFrom.copy(cannonMouth);
+        return [cannonMouth.x + CX, cannonMouth.y, cannonMouth.z + CZ];
+      },
+      cannonT: () => cannonT,
       mount: (kind: AnimalKind) => {
         const b = beasts.find((x) => x.kind === kind);
         if (b && !ridden) mount(b);

@@ -393,6 +393,12 @@ const COP_HP = 100;
  */
 export const FORGIVE_AFTER = 63;
 const COP_TOP = 27;
+/** A cruiser after the getaway kart is held under the kart's straight-line
+ *  speed (heistChase SPEED 18), so it only gains in the corners and the
+ *  player always has a chance to get there first (Kai, Dec 6 2026). */
+export const HEIST_COP_TOP = 15;
+/** And never more than two of them on the kart at once. */
+export const HEIST_COPS = 2;
 const COP_ACCEL = 15;
 
 // ---- Little models -------------------------------------------------------
@@ -1393,7 +1399,8 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         route(blocked, c, tx, tz);
       }
     }
-    steer(blocked, c, dt, c.soaked > 0 ? COP_TOP * 0.3 : COP_TOP, (d) => hurtCop(c, d, false));
+    const top = c.target === "heist" ? HEIST_COP_TOP : COP_TOP;
+    steer(blocked, c, dt, c.soaked > 0 ? top * 0.3 : top, (d) => hurtCop(c, d, false));
   };
 
   /**
@@ -2686,6 +2693,7 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
       }
 
       let nearest = Infinity;
+      let onHeist = 0;
       for (let i = cops.length - 1; i >= 0; i--) {
         const c = cops[i];
         if (c.dead > 0) {
@@ -2758,7 +2766,10 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
           c.ramCool = 1;
           continue;
         }
-        if (heistLoose && (heat < 1 || dHeist < dMe || aliveRank >= copsFor(heat, false))) c.target = "heist";
+        if (heistLoose && onHeist < HEIST_COPS && (heat < 1 || dHeist < dMe || aliveRank >= copsFor(heat, false))) {
+          c.target = "heist";
+          onHeist++;
+        }
         else if (heat >= 0.5 && ctx.inCity && aliveRank < Math.max(1, copsFor(heat, false))) c.target = "player";
         else if (loose.length) {
           // Off duty for you, so after the nearest bad guy instead.

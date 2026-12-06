@@ -14,7 +14,10 @@
  */
 import * as THREE from "three";
 
-const SPEED = 13.5; // m/s on straights — sprint (16) beats it, walk doesn't
+// Faster than the cruisers after it (HEIST_COP_TOP 15 in mayhem.ts) on the
+// straights, so the police only gain in the corners: catch it in a car, a
+// kart or by jetpack, or cut it off at a corner on foot (Kai, Dec 6 2026).
+const SPEED = 18;
 const CORNER_SLOW = 0.6; // speed factor while braking into a waypoint
 const CATCH_RADIUS = 2.6;
 const ESCAPE_MS = 100_000;

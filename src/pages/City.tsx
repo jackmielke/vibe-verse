@@ -10425,8 +10425,12 @@ export default function City() {
       }
       // Standing in air on the sea floor: the dome's floor, not the street
       // plate a long way overhead that would otherwise win.
+      // inAirPocket was judged before this frame's move, so ask again: a sub
+      // (or a fast swimmer) can cross the dome wall in between, and the old
+      // null assert threw here and froze the whole world (Dec 6 2026).
       else if (!swimming && inAirPocket) {
-        support = abyss.air(pos)!.floor;
+        const pocket = abyss.air(pos);
+        if (pocket) support = pocket.floor;
       }
       // Wading. In water too shallow to swim in, stand on the SEABED rather
       // than on the sea: the plate at y=0 is there so nobody can fall out of

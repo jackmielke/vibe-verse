@@ -92,6 +92,16 @@ export const WAGONS: Array<{ x: number; z: number; yaw: number; color: number }>
   { x: 41, z: 22, yaw: -0.4, color: 0xe9b524 },
 ];
 
+/**
+ * The human cannonball (Kai, Dec 6 2026): a cannon on the north lawn by the
+ * midway fires you over the big top into a net on the east lawn.
+ */
+export const CANNON = { x: -6, z: -24 } as const;
+export const NET = { x: 38, z: 6, hw: 3.4, hd: 2.8, h: 1.2 } as const;
+/** How high over the cannon's mouth the arc tops out (the tent peaks at 19). */
+export const CANNON_ARC = 24;
+export const CANNON_FLIGHT = 3.4;
+
 // ---- Where things are ---------------------------------------------------------------
 
 export const ringDist = (x: number, z: number) => Math.hypot(x - RING.x, z - RING.z);

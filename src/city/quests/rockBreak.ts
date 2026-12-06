@@ -326,6 +326,55 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
   siren.visible = false;
   group.add(siren);
 
+  // ---- The 30-second breakout (Kai, Dec 6 2026) --------------------------------------
+  // Every half minute, while you are near and no Rock Break is on, an inmate
+  // bolts from the yard for the cliffs. The guard tower pings BBs at him (never
+  // at you), the nearest guard gives chase with his water gun, and usually he
+  // is tagged, sits down dizzy and is marched back. Now and then he makes it
+  // and dives off the cliff.
+  const BREAK_EVERY = 30;
+  const TOWER = new THREE.Vector3(X + 20, TOP + 11.6, Z + 16);
+  const runner = buildConvict();
+  if (runner.marker) runner.marker.visible = false;
+  runner.group.userData.lawnSkip = true;
+  runner.group.visible = false;
+  group.add(runner.group);
+  const runnerStars = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const st = new THREE.Mesh(starGeo, starMat);
+    st.position.set(Math.cos((i * Math.PI * 2) / 3) * 0.3, 0, Math.sin((i * Math.PI * 2) / 3) * 0.3);
+    runnerStars.add(st);
+  }
+  runnerStars.visible = false;
+  runner.group.add(runnerStars);
+  const bbMat = K(new THREE.MeshBasicMaterial({ color: 0xffe066, toneMapped: false }));
+  const bbs = Array.from({ length: 6 }, () => {
+    const m = new THREE.Mesh(K(new THREE.SphereGeometry(0.07, 6, 4)), bbMat);
+    m.visible = false;
+    group.add(m);
+    return { m, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 };
+  });
+  let bbNext = 0;
+  type Breakout = {
+    x: number; z: number; y: number; yaw: number;
+    tx: number; tz: number;
+    state: "run" | "dizzy" | "marched" | "dive";
+    hits: number; timer: number; bbCool: number;
+    hunter: Guard | null;
+  };
+  let breakout: Breakout | null = null;
+  let breakNext = 12;
+  let breakouts = 0;
+  let breakToastShown = false;
+  const endBreakout = () => {
+    if (breakout?.hunter) breakout.hunter.chase = 0;
+    breakout = null;
+    runner.group.visible = false;
+    runnerStars.visible = false;
+    runner.body.rotation.x = 0;
+    runner.body.position.y = 0;
+  };
+
   // ---- Boats ---------------------------------------------------------------------------------
   const routeLen = ROUTE.getLength();
   const raft = buildBoat(K, 0xff7a1a, 0xf4f4f4);
@@ -596,6 +645,115 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
         if (active && here && dist2(p.x, p.z, sx, sz) < 3.1 && Math.abs(p.y - l.at.y) < 3) spotted = true;
       }
 
+      // ---- The breakout ----
+      if (!active && phase !== "boat" && riot <= 0) {
+        if (!breakout) {
+          breakNext -= dt;
+          if (breakNext <= 0) {
+            breakNext = BREAK_EVERY;
+            // For the cliffs on the north side, away from the cellhouse.
+            const a = -2.6 + Math.random() * 1.6;
+            let hunter: Guard | null = null;
+            let hd = Infinity;
+            for (const g of guards) {
+              if (g.roof || g.down > 0) continue;
+              const d = dist2(g.x, g.z, YARD.x, YARD.z);
+              if (d < hd) { hd = d; hunter = g; }
+            }
+            breakout = {
+              x: YARD.x + (Math.random() - 0.5) * 6, z: YARD.z, y: TOP, yaw: 0,
+              tx: X + Math.cos(a) * (PLATEAU - 0.5), tz: Z + Math.sin(a) * (PLATEAU - 0.5),
+              state: "run", hits: 0, timer: 0, bbCool: 0.6, hunter,
+            };
+            breakouts++;
+            runner.group.visible = true;
+            if (!breakToastShown && dist2(p.x, p.z, X, Z) < 70) {
+              breakToastShown = true;
+              host.toast("🚨 Breakout on The Rock!", "Somebody tries it every 30 seconds. The tower only fires BBs, and never at you.");
+            }
+          }
+        }
+      } else if (breakout) endBreakout();
+      if (breakout) {
+        const b = breakout;
+        b.timer += dt;
+        if (b.state === "run") {
+          const dx = b.tx - b.x;
+          const dz = b.tz - b.z;
+          const d = Math.hypot(dx, dz);
+          const v = Math.min(d, 4.6 * dt);
+          b.x += (dx / (d || 1)) * v;
+          b.z += (dz / (d || 1)) * v;
+          b.yaw += wrap(Math.atan2(dx, dz) - b.yaw) * Math.min(1, dt * 8);
+          runner.walk(t, 4.6);
+          // The tower: a BB every so often, about one in two lands.
+          b.bbCool -= dt;
+          if (b.bbCool <= 0) {
+            b.bbCool = 0.7 + Math.random() * 0.5;
+            const bb = bbs[bbNext++ % bbs.length];
+            bb.from.copy(TOWER);
+            const hit = Math.random() < 0.5;
+            bb.to.set(b.x + (hit ? 0 : (Math.random() - 0.5) * 3), b.y + (hit ? 1.1 : 0.05), b.z + (hit ? 0 : (Math.random() - 0.5) * 3));
+            bb.t = 0;
+            bb.m.visible = true;
+            if (hit) b.hits++;
+          }
+          if (b.hits >= 4) {
+            b.state = "dizzy";
+            b.timer = 0;
+            runnerStars.visible = true;
+          } else if (d < 0.4) {
+            b.state = "dive";
+            b.timer = 0;
+            if (dist2(p.x, p.z, b.x, b.z) < 45) host.toast("🏊 He made it!", "Inmate 777 dived off The Rock. Back in his cell by dinner, probably.");
+          }
+        } else if (b.state === "dizzy") {
+          runner.body.rotation.x = -Math.PI / 2 * Math.min(1, b.timer * 4);
+          runner.body.position.y = 0.18;
+          runnerStars.position.set(0, 0.55, -1.45);
+          runnerStars.rotation.y = t * 4;
+          runner.walk(t, 0);
+          if (b.timer > 3) {
+            b.state = "marched";
+            b.timer = 0;
+            runnerStars.visible = false;
+            runner.body.rotation.x = 0;
+            runner.body.position.y = 0;
+          }
+        } else if (b.state === "marched") {
+          const dx = YARD.x - b.x;
+          const dz = YARD.z - b.z;
+          const d = Math.hypot(dx, dz);
+          const v = Math.min(d, 1.5 * dt);
+          b.x += (dx / (d || 1)) * v;
+          b.z += (dz / (d || 1)) * v;
+          b.yaw += wrap(Math.atan2(dx, dz) - b.yaw) * Math.min(1, dt * 6);
+          runner.walk(t, 1.5);
+          if (d < 0.6 || b.timer > 40) endBreakout();
+        } else {
+          // Over the edge and down into the bay.
+          const k = Math.min(1, b.timer / 1.6);
+          b.y = TOP - (TOP - 0.2) * k * k;
+          b.x += Math.cos(Math.atan2(b.tz - Z, b.tx - X)) * 2.2 * dt;
+          b.z += Math.sin(Math.atan2(b.tz - Z, b.tx - X)) * 2.2 * dt;
+          runner.body.rotation.x = Math.PI / 2 * k;
+          if (b.timer > 1.8) {
+            host.sound("splash");
+            endBreakout();
+          }
+        }
+        if (breakout) {
+          runner.group.position.set(b.x, b.y, b.z);
+          runner.group.rotation.y = b.yaw;
+        }
+      }
+      for (const bb of bbs) {
+        if (bb.t >= 1) continue;
+        bb.t = Math.min(1, bb.t + dt * 3.5);
+        bb.m.position.lerpVectors(bb.from, bb.to, bb.t);
+        if (bb.t >= 1) bb.m.visible = false;
+      }
+
       // ---- Guards ----
       let seen = spotted;
       const aimAt = chestOf(p);
@@ -648,6 +806,30 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
                 soak = Math.min(100, soak + SOAK_HIT);
                 soakQuiet = 1.4;
               }
+            }
+          } else if (breakout && breakout.hunter === g && !busy) {
+            // After the inmate: run him down and hose him, then walk him back.
+            const b = breakout;
+            const bd = Math.hypot(b.x - g.x, b.z - g.z);
+            if (b.state === "run") {
+              const moved = bd > 3.5 ? step(g, b.x, b.z, 4.1, dt) : 0;
+              if (bd <= 3.5) g.yaw += wrap(Math.atan2(b.x - g.x, b.z - g.z) - g.yaw) * Math.min(1, dt * 8);
+              const aiming = bd < SPRAY_RANGE;
+              g.w.walk(t, moved ? 4.1 : 0, aiming);
+              g.cool -= dt;
+              if (aiming && g.cool <= 0) {
+                g.cool = SPRAY_EVERY * 1.4;
+                g.w.group.updateMatrixWorld(true);
+                g.w.muzzle.getWorldPosition(muzzle);
+                spray(muzzle, tmpA.set(b.x, b.y + 1.1, b.z));
+                b.hits++;
+              }
+            } else if (b.state === "marched" || b.state === "dizzy") {
+              // Walk a pace behind him.
+              const moved = bd > 1.6 ? step(g, b.x, b.z, 1.6, dt) : 0;
+              g.w.walk(t, moved ? 1.6 : 0);
+            } else {
+              g.w.walk(t, 0, Math.sin(t * 3) > 0);
             }
           } else if (busy) {
             // Off to the yard to break up the pudding fight, each to his own corner of it.
@@ -943,6 +1125,11 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
       return { title: "🟠 Rock Break", status };
     },
     dev(op, arg) {
+      if (op === "breakout") {
+        breakNext = 0;
+        return { breakouts, state: breakout?.state ?? null };
+      }
+      if (op === "breakoutState") return breakout ? { state: breakout.state, hits: breakout.hits, x: breakout.x, z: breakout.z, breakouts } : { state: null, breakouts };
       if (op === "start") begin();
       else if (op === "keys") {
         if (phase === "idle") begin();
@@ -978,6 +1165,7 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
     },
     dispose() {
       lou.dispose();
+      runner.dispose();
       guards.forEach((g) => g.w.dispose());
       chaseGuards.forEach((g) => g.dispose());
       trash.forEach((x) => x.dispose());
