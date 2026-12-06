@@ -350,7 +350,8 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
         const s = o.shops[i];
         const d = Math.hypot(me.x - s.at.x, me.z - s.at.z);
         g.visible = d < 90;
-        g.position.y = tagY(s) + Math.sin(t * 2 + i) * 0.12;
+        // Follow `at`: the hot dog carts (hotDogs.ts) walk.
+        g.position.set(s.at.x, tagY(s) + Math.sin(t * 2 + i) * 0.12, s.at.z);
       });
       // Balloons trail from your right hand and drift a little behind you.
       hand.set(me.x + Math.cos(yaw) * 0.35, me.y + 1.0, me.z - Math.sin(yaw) * 0.35);

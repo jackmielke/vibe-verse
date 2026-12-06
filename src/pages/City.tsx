@@ -53,6 +53,7 @@ import { buildMoonGolf } from "@/components/city/moonGolf";
 import { buildCloudKingdom } from "@/components/city/cloudKingdom";
 import { buildRebelDefense } from "@/components/city/rebelDefense";
 import { buildHeistChase } from "@/components/city/heistChase";
+import { createHotDogs, type HotDogs } from "@/city/hotDogs";
 import { buildRoadmapBoard } from "@/components/city/roadmapBoard";
 import { buildWishGarden } from "@/components/city/wishGarden";
 import { makeBoombox } from "@/components/city/boombox";
@@ -1663,6 +1664,7 @@ export default function City() {
   const [nearGift, setNearGift] = useState(false);
   /** Mini shops (src/city/shops.ts) and the Penguin War they sell eggs for. */
   const shopsRef = useRef<MiniShops | null>(null);
+  const hotDogsRef = useRef<HotDogs | null>(null);
   const warRef = useRef<PenguinWar | null>(null);
   const [nearMini, setNearMini] = useState<ShopDef | null>(null);
   const [miniOpen, setMiniOpen] = useState<ShopDef | null>(null);
@@ -3124,6 +3126,10 @@ export default function City() {
       const pitch = BLOCK + STREET;
       const efX = pitch / 2;
       const efZ = (2 * pitch + 3 * pitch) / 2;
+      // Hot dog carts walk the sidewalks (Kai, Dec 6 2026); each is a shop.
+      const hotDogs = createHotDogs();
+      scene.add(hotDogs.group);
+      hotDogsRef.current = hotDogs;
       const shops = createMiniShops({
         boxes: district.boxes,
         lowDetail: smallScreen,
@@ -3131,7 +3137,7 @@ export default function City() {
           marinaZ: 60,
           crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
           ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
-        }).concat(dutyFreeShop()),
+        }).concat(dutyFreeShop(), hotDogs.shops),
       });
       scene.add(shops.group);
       shopsRef.current = shops;
@@ -11537,6 +11543,7 @@ export default function City() {
             snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
           }
           if (touchSnowRef.current) snowThrowRef.current?.();
+          hotDogsRef.current?.update(dt, now * 0.001, player.position);
           shopsRef.current?.update(dt, player.position, modelYaw);
           graffiti.update(dt);
           war.update(dt, player.position);
@@ -13342,6 +13349,8 @@ export default function City() {
       placePaintRef.current = null;
       shopsRef.current?.dispose();
       shopsRef.current = null;
+      hotDogsRef.current?.dispose();
+      hotDogsRef.current = null;
       shopBuyRef.current = null;
       royaleRef.current?.dispose();
       royaleRef.current = null;
