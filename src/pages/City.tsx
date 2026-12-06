@@ -591,12 +591,13 @@ export default function City() {
   // Skipped under navigator.webdriver so the island scripts land as before.
   const islandPicksFirst = firstSpawn === "island" && !(typeof navigator !== "undefined" && navigator.webdriver);
   const isDirectSpawn = !!firstSpawn && !islandPicksFirst;
-  /* Somebody who has already walked in twice on this browser goes straight in
-     as the character they last entered with (Jack, Dec 4 2026); the picker is
-     still in the world menu, and `?pick` brings the entry screen back. */
+  /* Everybody gets the picker over the flyover, returning or not (Jack, Dec 6
+     2026: "that Choose Your Character screen with the city in the background
+     is awesome and worth having still"). Going straight in as your last
+     character (Dec 4) is now opt-in with `?returning`. */
   const isReturning = (() => {
     if (typeof window === "undefined" || isFreshDrop || isLive || firstSpawn) return false;
-    if (navigator.webdriver && !new URLSearchParams(window.location.search).has("returning")) return false;
+    if (!new URLSearchParams(window.location.search).has("returning")) return false;
     const q = new URLSearchParams(window.location.search);
     if (q.has("pick") || q.has("entry") || carouselRequested()) return false;
     try {
@@ -12595,13 +12596,24 @@ export default function City() {
            Outdoors this is ordinary third-person behaviour: put a building
            behind you and the camera comes in rather than looking through it.
            Skipped for the arrival swoop, which flies in from 150 m over the
-           rooftops on purpose. */
-        if (arrivalStart === 0) {
+           rooftops on purpose.
+
+           Jack (Dec 5 2026): zoomed far out over the city, panning "gets
+           clipped behind buildings" and he could not orbit at all. At a 200 m
+           god view nearly every yaw puts some tower between your head and
+           the eye, so the check yanked the camera down onto that tower's
+           wall, a few metres from you, and every drag found another one.
+           A far camera is meant to look over and past buildings, so the wall
+           check fades out between 18 and 30 m of zoom. Indoors camDistNow is
+           already clamped to 5.2, so rooms keep the full check. */
+        const wallWeight = 1 - THREE.MathUtils.smoothstep(camDistNow, 18, 30);
+        if (arrivalStart === 0 && wallWeight > 0) {
           const hy = pos.y + 1.5;
-          const t = collision.segmentFraction(
+          const t0 = collision.segmentFraction(
             pos.x, hy, pos.z,
             camera.position.x, camera.position.y, camera.position.z,
           );
+          const t = t0 < 1 ? THREE.MathUtils.lerp(1, t0, wallWeight) : 1;
           if (t < 1) {
             camera.position.set(
               pos.x + (camera.position.x - pos.x) * t,
@@ -13649,7 +13661,13 @@ export default function City() {
       <canvas ref={canvasRef} data-city-canvas className="w-full h-full block touch-none" />
       {/* Until the city has drawn a frame: the cover art, a bar and some
           lines, instead of a black screen (Jack, Dec 4 2026). */}
-      {!showLoader && <BigWorldLoading done={loadFrames > 0 && warmReady} />}
+      {/* Picking a character: hold the cover art until the flyover behind
+          the picker is actually flying, then hand straight over to it. */}
+      {!showLoader && (
+        <BigWorldLoading
+          done={loadFrames > 0 && warmReady && (entered || carouselShown || !entryLook || entryLook === "classic" || flyReady)}
+        />
+      )}
       {showLoader && <CityLoader
         stage={loadFrames === 0 ? "build" : loadFrames < 12 ? "frames" : "spawn"}
         frames={loadFrames}

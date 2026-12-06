@@ -50,6 +50,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-05-vibe-air-routes",
+    date: "2026-12-05",
+    emoji: "✈️",
+    title: "Vibe Air flies cleaner routes",
+    body:
+      "Airliners no longer land on the aircraft carrier, which belongs to the jets. The shuttle now flies its laps out over open sea north of the airport, and every Vibe Air flight goes round the islands instead of through them. To reach the jets, take the tender boat to the carrier.",
+    tag: "fix",
+    route: "/city?spawn=airport",
+    world: "Vibe City",
+  },
+  {
     id: "city-fewer-popups",
     date: "2026-12-05",
     emoji: "🤫",
@@ -272,7 +283,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "📱",
     title: "Vibe City stays open on phones",
     body:
-      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone, and once you have walked in twice you go straight in as your last character. Change character any time from the world menu.",
+      "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone,. Change character any time from the world menu.",
     tag: "fix",
     route: "/city",
     world: "Vibe City",

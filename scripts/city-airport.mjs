@@ -52,11 +52,12 @@ for (const [name, v] of views) {
   await page.waitForTimeout(2500);
   await snap(name);
 }
-// The carrier shuttle: on the sky runway, trapped on the carrier, off the bow.
+// The shuttle: on final, leaving, climbing out north over open sea. It never
+// goes near the carrier (that is the jets' airspace).
 for (const [name, t, v] of [
   ["shuttle-landing", 20, { eye: [-150, GY + 14, -600], look: [-188, GY + 10, -760], fov: 55 }],
-  ["shuttle-carrier", 126, { eye: [250, 45, 760], look: [192, 16, 680], fov: 55 }],
-  ["shuttle-catapult", 137, { eye: [240, 30, 480], look: [194, 18, 540], fov: 55 }],
+  ["shuttle-climbout", 62, { eye: [-150, GY + 20, -600], look: [-170, 90, -820], fov: 55 }],
+  ["carrier-deck-clear", 80, { eye: [250, 45, 760], look: [192, 16, 680], fov: 55 }],
   ["shuttle-leaving", 52, { eye: [-140, GY + 6, -600], look: [-188, GY + 10, -560], fov: 60 }],
 ]) {
   await page.evaluate((t) => window.__cityAirport.shuttle(t), t);
