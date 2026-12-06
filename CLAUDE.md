@@ -1128,6 +1128,22 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
   leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
   photographs the tower and rides lobby to deck to a show home and back.
 
+## The live map (minimap and full map)
+
+A GPS minimap top-left in /city that turns with the camera, and a full map
+(M, or tap it) with every landmark and every player by name, distance and
+"Go to them". `src/components/city/LiveMap.tsx` plus `src/city/liveMap/`
+(`layout.ts` pure and tested in `src/test/cityLiveMap.test.ts`, `basemap.ts`
+paints the base once from `bedHeight` and the collision boxes, so new
+islands and buildings appear on their own; labels come from `listPOIs`).
+
+- **It sends nothing.** Dots are the ghosts multiplayer already draws
+  (`mp.mapPeers()`), so it adds no Realtime traffic. Far players still move,
+  just at the far-audience 2 Hz.
+- `window.__cityLiveMap.{me, peers, places, goTo}`;
+  `node scripts/city-livemap.mjs <dir>` (two players on `?net=local`,
+  `PHONE=1`, `W=1000`) checks the minimap, the list and Go.
+
 ## Chinatown
 
 Two blocks north-west of the plaza, (2, 3) and (3, 3), with the street
