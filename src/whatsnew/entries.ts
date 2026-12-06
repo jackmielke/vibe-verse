@@ -40,6 +40,28 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-kai-ideas",
+    date: "2026-12-06",
+    emoji: "🎪",
+    title: "A pile of Kai's ideas, all in Vibe City",
+    body:
+      "Kai Mielke dreamed these up. Be the human cannonball at the Vibe Circus and land in the net, or hold jump on Peanut the elephant to fly him, maybe into the sea. Hot dog carts roll round the sidewalks, the rare green Push People Car joins traffic with its own spare tyre, and after a pump at the Iron Temple your punches shove cars. Dude Heaven's bar now does smoothies, and The Rock has a breakout every 30 seconds.",
+    tag: "new",
+    route: "/city?spawn=circus",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-06-ancient-atlantis",
+    date: "2026-12-06",
+    emoji: "🔱",
+    title: "Atlantis feels ancient now",
+    body:
+      "The drowned city has moss, grime and fallen columns, every house has a lit doorway and glowing windows on all sides, and a giant green bronze Poseidon raises his trident on the inner ring. Take the Vibe Nautilus down to see him. The sub no longer freezes when it drives through the Bubble Dome.",
+    tag: "update",
+    route: "/city?spawn=sub",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-06-dude-heaven",
     date: "2026-12-06",
     emoji: "😇",
