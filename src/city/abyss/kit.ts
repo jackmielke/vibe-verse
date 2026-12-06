@@ -16,6 +16,7 @@ const E = new THREE.Euler();
 const S = new THREE.Vector3();
 const P = new THREE.Vector3();
 const C = new THREE.Color();
+const W = new THREE.Color();
 
 export interface Place {
   x: number;
@@ -29,8 +30,13 @@ export interface Place {
   sz?: number;
 }
 
+/** Recolours one vertex in place (world position and normal), e.g. moss and grime. */
+export type Weather = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: THREE.Color) => void;
+
 export class Kit {
   private parts = new Map<string, THREE.BufferGeometry[]>();
+  /** Per-batch weathering, applied to each vertex as it is baked. */
+  weather: Record<string, Weather> = {};
 
   /** Bake `g` (consumed) at `at`, coloured `color`, into the `key` batch. */
   add(key: string, g: THREE.BufferGeometry, at: Place, color: THREE.ColorRepresentation = "#ffffff") {
@@ -52,7 +58,18 @@ export class Kit {
     C.set(color);
     const n = geo.getAttribute("position").count;
     const col = new Float32Array(n * 3);
+    const wx = this.weather[key];
+    const pos = geo.getAttribute("position");
+    const nor = geo.getAttribute("normal");
     for (let i = 0; i < n; i++) {
+      if (wx && nor) {
+        W.copy(C);
+        wx(pos.getX(i), pos.getY(i), pos.getZ(i), nor.getX(i), nor.getY(i), nor.getZ(i), W);
+        col[i * 3] = W.r;
+        col[i * 3 + 1] = W.g;
+        col[i * 3 + 2] = W.b;
+        continue;
+      }
       col[i * 3] = C.r;
       col[i * 3 + 1] = C.g;
       col[i * 3 + 2] = C.b;

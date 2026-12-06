@@ -176,12 +176,20 @@ export interface Solid {
   top: number;
 }
 
+/** The colossus of Poseidon on the inner ring, astride the gate's way, facing out. */
+export const POSEIDON = { r: 56, plinthR: 4.6, plinthH: 4 } as const;
+
 export const TEMPLE = { podium: 3.6, podiumR: 13, colR: 9.2, colH: 9, domeR: 8.2 } as const;
 
 function buildSolids(): Solid[] {
   const out: Solid[] = [];
   // The temple podium (the floor of the Hall of Air is its top).
   out.push({ x: ATLANTIS.x, z: ATLANTIS.z, r: TEMPLE.podiumR, base: ATLANTIS.hill - 4, top: ATLANTIS.hill + TEMPLE.podium });
+  // Poseidon's plinth.
+  {
+    const [x, z] = atlantisAt(POSEIDON.r, ATLANTIS.gate);
+    out.push({ x, z, r: POSEIDON.plinthR, base: ATLANTIS.ring - 2, top: ATLANTIS.ring + POSEIDON.plinthH });
+  }
   // Eight towers on the outer terrace.
   for (let i = 0; i < 8; i++) {
     const [x, z] = atlantisAt(98, (i / 8) * Math.PI * 2 + Math.PI / 8);

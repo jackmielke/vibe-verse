@@ -4,7 +4,7 @@
  * at the temple, the Hall of Air, Barnacle Bottom, the Bubble Dome from
  * inside, the Sub Pen, and the Vibe Nautilus at the helm. Dev server on 5184.
  *
- *     node scripts/city-abyss.mjs <outDir> [gate|over|temple|hall|town|dome|pen|helm|xmas]...
+ *     node scripts/city-abyss.mjs <outDir> [gate|over|poseidon|temple|hall|town|dome|pen|helm|xmas]...
  *
  * Under SwiftShader each frame takes seconds, so every shot waits; set
  * WAIT=ms to change it. Reads frames through __cityDebug.snapshot() because
@@ -54,6 +54,15 @@ if (want("over")) {
   await shot([A.x - 70, -20, A.z + 70], [A.x, -52, A.z], 70);
   await page.waitForTimeout(WAIT);
   await snap("atlantis-over");
+}
+if (want("poseidon")) {
+  await warp(A.x - 84, -40, A.z + 8);
+  await shot([A.x - 82, -44, A.z + 10], [A.x - 56, -42, A.z], 62);
+  await page.waitForTimeout(WAIT);
+  await snap("atlantis-poseidon");
+  await shot([A.x - 98, -48, A.z - 16], [A.x - 92, -54, A.z + 6], 62);
+  await page.waitForTimeout(WAIT);
+  await snap("atlantis-houses");
 }
 if (want("temple")) {
   await warp(A.x + 24, -42, A.z + 18);

@@ -19,6 +19,7 @@ import { bedHeight } from "@/city/ocean";
 import {
   AIR_POCKETS,
   ATLANTIS,
+  POSEIDON,
   TEMPLE,
   atlantisAt,
   atlantisFloor,
@@ -122,6 +123,41 @@ export function buildAtlantis(opts: { lowDetail?: boolean } = {}): AtlantisWorld
   const kit = new Kit();
   const ground = (x: number, z: number) => atlantisFloor(x, z) ?? bedHeight(x, z);
   const low = !!opts.lowDetail;
+
+  // ---- Age: moss on everything that faces up, grime and streaks near the
+  // ground, blotches of stain, and verdigris eating the gold. Baked into the
+  // vertex colours, so it costs nothing at draw time.
+  {
+    const moss = new THREE.Color("#4d6b3c");
+    const algae = new THREE.Color("#3f5f55");
+    const grime = new THREE.Color("#3b3a33");
+    const verdigris = new THREE.Color("#4f9a86");
+    const hash = (x: number, y: number, z: number) => {
+      const n = Math.sin(x * 0.83 + z * 1.27) * Math.sin(y * 1.61 - x * 0.37 + z * 0.29) +
+        0.5 * Math.sin(x * 2.9 - y * 2.3 + z * 3.1);
+      return n * 0.5 + 0.5;
+    };
+    kit.weather.stone = (x, y, z, _nx, ny, _nz, c) => {
+      const f = atlantisFloor(x, z);
+      const up = f === null ? 6 : y - f;
+      const n = hash(x, y, z);
+      // Dulled with age everywhere.
+      c.multiplyScalar(0.84 + n * 0.1);
+      // Grime rising from the floor, in vertical streaks.
+      const streak = 0.5 + 0.5 * Math.sin(x * 3.7 + z * 3.3);
+      const low = Math.max(0, 1 - up / (2.5 + streak * 4));
+      c.lerp(grime, low * 0.55);
+      // Moss on top faces, blotchy.
+      if (ny > 0.45) c.lerp(moss, Math.min(0.75, (ny - 0.45) * 1.6) * (0.35 + n * 0.65));
+      else if (n > 0.72) c.lerp(algae, (n - 0.72) * 2.2);
+    };
+    kit.weather.gold = (x, y, z, _nx, ny, _nz, c) => {
+      const n = hash(x * 1.3, y * 1.3, z * 1.3);
+      // Patchy, so it still reads as gold from a distance.
+      const k = Math.max(0, n - 0.6) * 1.6 + (ny > 0.6 ? 0.12 : 0);
+      c.lerp(verdigris, Math.min(0.4, k));
+    };
+  }
 
   // ---- Materials ----------------------------------------------------------
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 });
@@ -476,7 +512,26 @@ export function buildAtlantis(opts: { lowDetail?: boolean } = {}): AtlantisWorld
       const roof = roofCols[Math.floor(rnd() * roofCols.length)];
       kit.add("stone", new THREE.BoxGeometry(w, h, d), { x, y: y + h / 2 - 0.3, z, ry }, wall);
       const style = rnd();
-      if (style < 0.4) {
+      const L = (lx: number, lz: number): [number, number] => [
+        x + Math.cos(ry) * lx + Math.sin(ry) * lz,
+        z - Math.sin(ry) * lx + Math.cos(ry) * lz,
+      ];
+      // Doorway on the front, always lit: somebody is still home.
+      {
+        const [dx, dz] = L(0, d / 2 + 0.03);
+        kit.add("glow", new THREE.PlaneGeometry(1.1, 1.9), { x: dx, y: y + 0.65, z: dz, ry }, "#ffb54d");
+        const [lx, lz] = L(0.95, d / 2 + 0.35);
+        kit.add("gold", new THREE.CylinderGeometry(0.05, 0.07, 1.6, 5), { x: lx, y: y + 0.5, z: lz }, GOLD);
+        kit.add("glow", new THREE.SphereGeometry(0.2, 8, 6), { x: lx, y: y + 1.4, z: lz }, "#ffcf7a");
+      }
+      if (style > 0.88) {
+        // A ruin: the roof fell in long ago, rubble round the walls.
+        for (let k = 0; k < 4; k++) {
+          const [rx, rz] = L((rnd() - 0.5) * (w + 3), (rnd() < 0.5 ? -1 : 1) * (d / 2 + 0.6 + rnd()));
+          const s2 = 0.5 + rnd() * 0.8;
+          kit.add("stone", new THREE.BoxGeometry(s2, s2 * 0.6, s2 * 0.8), { x: rx, y: craterProfile(rx, rz) + s2 * 0.25, z: rz, ry: rnd() * TAU, rz: (rnd() - 0.5) * 0.5 }, MARBLE_DIM);
+        }
+      } else if (style < 0.4) {
         kit.add("gold", new THREE.SphereGeometry(Math.min(w, d) * 0.48, 16, 8, 0, TAU, 0, Math.PI / 2), { x, y: y + h - 0.3, z }, roof);
       } else if (style < 0.75) {
         kit.add("stone", new THREE.ConeGeometry(Math.max(w, d) * 0.75, 2.6, 4), { x, y: y + h + 1, z, ry: ry + Math.PI / 4 }, roof);
@@ -492,7 +547,18 @@ export function buildAtlantis(opts: { lowDetail?: boolean } = {}): AtlantisWorld
           const lx = (k - (nW - 1) / 2) * 1.5;
           const wx = x + Math.cos(ry) * lx + Math.sin(ry) * face * (d / 2 + 0.02);
           const wz = z - Math.sin(ry) * lx + Math.cos(ry) * face * (d / 2 + 0.02);
-          kit.add("glow", new THREE.PlaneGeometry(0.7, 1.0), { x: wx, y: y + h * 0.55, z: wz, ry: ry + (face < 0 ? Math.PI : 0) }, rnd() < 0.8 ? "#ffd27a" : "#7ff3ff");
+          if (face > 0 && Math.abs(lx) < 0.9) continue; // the door is there
+          kit.add("glow", new THREE.PlaneGeometry(0.8, 1.1), { x: wx, y: y + h * 0.55, z: wz, ry: ry + (face < 0 ? Math.PI : 0) }, rnd() < 0.8 ? "#ffd27a" : "#7ff3ff");
+          if (h > 6.5) kit.add("glow", new THREE.PlaneGeometry(0.7, 0.9), { x: wx, y: y + h * 0.8, z: wz, ry: ry + (face < 0 ? Math.PI : 0) }, rnd() < 0.7 ? "#ffc260" : "#9ff6ff");
+        }
+      }
+      // And the sides.
+      const nS = Math.max(1, Math.floor(d / 2.2));
+      for (const face of [-1, 1]) {
+        for (let k = 0; k < nS; k++) {
+          const lz = (k - (nS - 1) / 2) * 1.6;
+          const [sx, sz] = L(face * (w / 2 + 0.02), lz);
+          kit.add("glow", new THREE.PlaneGeometry(0.8, 1.1), { x: sx, y: y + h * 0.55, z: sz, ry: ry + face * Math.PI / 2 }, rnd() < 0.8 ? "#ffd27a" : "#7ff3ff");
         }
       }
       placed++;
@@ -581,6 +647,115 @@ export function buildAtlantis(opts: { lowDetail?: boolean } = {}): AtlantisWorld
     }
   }
 
+  // ---- Ruins: broken columns, fallen drums, rubble -------------------------
+  {
+    const N = low ? 26 : 48;
+    let placed = 0;
+    for (let tries = 0; tries < N * 5 && placed < N; tries++) {
+      const a = rnd() * TAU;
+      const r = rnd() < 0.5 ? 46 + rnd() * 18 : 82 + rnd() * 24;
+      const off = Math.abs(((a - ATLANTIS.gate + TAU * 2 + Math.PI / 4) % (Math.PI / 2)) - Math.PI / 4);
+      if (off < 0.12) continue;
+      const [x, z] = atlantisAt(r, a);
+      const y = craterProfile(x, z);
+      const kind = rnd();
+      if (kind < 0.45) {
+        // A snapped column: base, a stump, a jagged top.
+        const hh = 1.2 + rnd() * 4;
+        kit.add("stone", new THREE.BoxGeometry(1.6, 0.5, 1.6), { x, y: y + 0.2, z, ry: rnd() }, MARBLE_DIM);
+        kit.add("stone", new THREE.CylinderGeometry(0.5, 0.56, hh, 12), { x, y: y + 0.4 + hh / 2, z }, MARBLE);
+        kit.add("stone", new THREE.ConeGeometry(0.5, 0.6, 5), { x, y: y + 0.4 + hh + 0.2, z, rx: (rnd() - 0.5) * 0.7, rz: (rnd() - 0.5) * 0.7 }, MARBLE);
+      } else if (kind < 0.8) {
+        // Drums of a fallen column, lying in a line.
+        const ry = rnd() * TAU;
+        const n = 2 + Math.floor(rnd() * 3);
+        for (let k = 0; k < n; k++) {
+          const lx = x + Math.sin(ry) * k * 1.3;
+          const lz = z + Math.cos(ry) * k * 1.3;
+          kit.add("stone", new THREE.CylinderGeometry(0.52, 0.52, 1.15, 12), {
+            x: lx, y: craterProfile(lx, lz) + 0.45, z: lz, rx: Math.PI / 2, ry: ry + (rnd() - 0.5) * 0.25,
+          }, k % 2 ? MARBLE : MARBLE_DIM);
+        }
+      } else {
+        // A tumbled lintel and some blocks.
+        kit.add("stone", new THREE.BoxGeometry(4, 0.8, 1), { x, y: y + 0.35, z, ry: rnd() * TAU, rz: (rnd() - 0.5) * 0.25 }, MARBLE_DIM);
+        for (let k = 0; k < 3; k++) {
+          const bx = x + (rnd() - 0.5) * 4;
+          const bz = z + (rnd() - 0.5) * 4;
+          const s2 = 0.5 + rnd() * 0.7;
+          kit.add("stone", new THREE.BoxGeometry(s2, s2 * 0.7, s2), { x: bx, y: craterProfile(bx, bz) + s2 * 0.3, z: bz, ry: rnd() * TAU }, MARBLE);
+        }
+      }
+      placed++;
+    }
+  }
+
+  // ---- Poseidon: a bronze colossus gone green, trident raised ------------
+  {
+    const a = ATLANTIS.gate;
+    const [px, pz] = atlantisAt(POSEIDON.r, a);
+    const py = craterProfile(px, pz);
+    const ry = a;
+    const P = (lx: number, ly: number, lz: number): [number, number, number] => [
+      px + Math.cos(ry) * lx + Math.sin(ry) * lz,
+      py + ly,
+      pz - Math.sin(ry) * lx + Math.cos(ry) * lz,
+    ];
+    const put = (g: THREE.BufferGeometry, lx: number, ly: number, lz: number, color: string, key = "stone", rx = 0, rz = 0, ryo = 0) => {
+      const [x, y, z] = P(lx, ly, lz);
+      kit.add(key, g, { x, y, z, ry: ry + ryo, rx, rz }, color);
+    };
+    const bronze = "#5d8f7c";
+    const dark = "#48705f";
+    const H = POSEIDON.plinthH;
+    // Stepped plinth with a glowing band and a gold plaque facing the gate.
+    put(new THREE.CylinderGeometry(POSEIDON.plinthR + 1.2, POSEIDON.plinthR + 1.5, 0.8, 24), 0, 0.4, 0, MARBLE_DIM);
+    put(new THREE.CylinderGeometry(POSEIDON.plinthR, POSEIDON.plinthR + 0.3, H - 0.8, 24), 0, 0.8 + (H - 0.8) / 2, 0, MARBLE);
+    put(new THREE.TorusGeometry(POSEIDON.plinthR + 0.08, 0.1, 6, 64), 0, H - 0.6, 0, "#55f7ff", "glow", Math.PI / 2);
+    put(new THREE.BoxGeometry(3, 1.2, 0.2), 0, H * 0.5, POSEIDON.plinthR + 0.1, GOLD, "gold");
+    // Legs in a sea-robe, a broad chest, shoulders.
+    const B = H; // feet
+    put(new THREE.CylinderGeometry(2.1, 3.1, 7, 14), 0, B + 3.5, 0, bronze);
+    put(new THREE.CylinderGeometry(0.9, 1.0, 1.0, 10), -1.1, B + 0.5, 1.6, dark);
+    put(new THREE.CylinderGeometry(0.9, 1.0, 1.0, 10), 1.1, B + 0.5, 1.6, dark);
+    put(new THREE.CylinderGeometry(2.6, 2.1, 5, 14), 0, B + 9.5, 0, bronze);
+    put(new THREE.SphereGeometry(1.35, 12, 8), -2.6, B + 11.6, 0, bronze);
+    put(new THREE.SphereGeometry(1.35, 12, 8), 2.6, B + 11.6, 0, bronze);
+    // A sash across the chest.
+    put(new THREE.BoxGeometry(0.7, 6.2, 0.4), 0, B + 9.6, 2.2, dark, "stone", 0, 0.55);
+    // Head, a full beard in three tiers, the crown.
+    put(new THREE.CylinderGeometry(0.9, 1.1, 1.2, 10), 0, B + 12.6, 0, bronze);
+    put(new THREE.SphereGeometry(1.55, 14, 12), 0, B + 14.3, 0, bronze);
+    put(new THREE.ConeGeometry(1.4, 2.6, 10), 0, B + 12.4, 1.0, dark, "stone", Math.PI);
+    put(new THREE.ConeGeometry(0.5, 1.4, 6), -0.8, B + 12.6, 1.1, dark, "stone", Math.PI, 0.2);
+    put(new THREE.ConeGeometry(0.5, 1.4, 6), 0.8, B + 12.6, 1.1, dark, "stone", Math.PI, -0.2);
+    put(new THREE.BoxGeometry(1.4, 0.25, 0.4), 0, B + 13.7, 1.35, dark);
+    put(new THREE.SphereGeometry(0.2, 8, 6), -0.5, B + 14.5, 1.38, "#7ff9ff", "glow");
+    put(new THREE.SphereGeometry(0.2, 8, 6), 0.5, B + 14.5, 1.38, "#7ff9ff", "glow");
+    put(new THREE.CylinderGeometry(1.45, 1.5, 0.5, 16, 1, true), 0, B + 15.6, 0, GOLD, "gold");
+    for (let k = 0; k < 7; k++) {
+      const ca = (k / 7) * TAU;
+      put(new THREE.ConeGeometry(0.22, 1.3, 5), Math.sin(ca) * 1.45, B + 16.4, Math.cos(ca) * 1.45, GOLD, "gold");
+    }
+    // Left arm out, palm open over the city.
+    put(new THREE.CylinderGeometry(0.75, 0.65, 5.2, 10), -4.4, B + 10.6, 1.1, bronze, "stone", 0.5, -0.9);
+    put(new THREE.SphereGeometry(0.75, 10, 8), -6.4, B + 9.4, 2.6, bronze);
+    // Right arm raised, gripping the trident.
+    put(new THREE.CylinderGeometry(0.75, 0.65, 5.4, 10), 3.6, B + 14, 0.4, bronze, "stone", -0.1, 0.45);
+    put(new THREE.SphereGeometry(0.8, 10, 8), 4.8, B + 16.4, 0.6, bronze);
+    const tx = 4.8;
+    put(new THREE.CylinderGeometry(0.28, 0.28, 24, 8), tx, B + 13, 0.6, GOLD, "gold");
+    put(new THREE.BoxGeometry(3.4, 0.35, 0.35), tx, B + 24.6, 0.6, GOLD, "gold");
+    for (const t of [-1.5, 0, 1.5]) {
+      put(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 6), tx + t, B + 25.8, 0.6, GOLD, "gold");
+      put(new THREE.ConeGeometry(0.42, 1.8, 6), tx + t, B + 27.7 + (t === 0 ? 0.6 : 0), 0.6, "#ffe08a", "glow");
+    }
+    // Kelp has had a long time to climb him.
+    addKelp(kit, ...P(-4.8, 0.1, -4.2), 7, rnd);
+    addKelp(kit, ...P(4.6, 0.1, -4.6), 9, rnd);
+    addCoral(kit, ...P(-4.6, 0.6, 3.2), 0.9, rnd);
+  }
+
   // ---- Crystal obelisks, lamps, coral and kelp ----------------------------
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU + 0.13;
@@ -596,6 +771,7 @@ export function buildAtlantis(opts: { lowDetail?: boolean } = {}): AtlantisWorld
     const a = ATLANTIS.gate + (s / 4) * TAU;
     for (let r = 22; r < 108; r += 7) {
       if (ATLANTIS.canals.some((c) => Math.abs(r - c.r) < c.w + 2)) continue;
+      if (s === 0 && Math.abs(r - POSEIDON.r) < 7) continue; // his plinth
       for (const side of [-3.4, 3.4]) {
         const [x0, z0] = atlantisAt(r, a);
         const x = x0 + Math.cos(a) * side;
