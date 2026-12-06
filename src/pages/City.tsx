@@ -531,6 +531,7 @@ const DIRECT_SPAWNS = new Set([
   "circus",
   "market",
   "heights",
+  "cntower",
   "chinatown",
   "gallery",
   "heist",
@@ -1370,6 +1371,7 @@ export default function City() {
   const heightsPlayerRef = useRef<THREE.Vector3 | null>(null);
   const heightsPausedRef = useRef(false);
   const heightsSpawnRef = useRef<(() => void) | null>(null);
+  const cnTowerSpawnRef = useRef<(() => void) | null>(null);
   // Chinatown (src/city/chinatown): the gate, dim sum, fortune cookies, the dragon dance.
   const chinatownRef = useRef<Chinatown | null>(null);
   const chinatownSpawnRef = useRef<(() => void) | null>(null);
@@ -8544,6 +8546,15 @@ export default function City() {
       vel.set(0, 0, 0);
       camYaw = heights.spawnYaw;
     };
+    // /city?spawn=cntower: on the plaza in front of the CN Tower's doors, looking up at it.
+    cnTowerSpawnRef.current = () => {
+      const at = landmarks.spawnAt("cntower");
+      if (!at) return;
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = at.yaw;
+    };
     marketActRef.current = () => {
       ensureAudioRef.current?.();
       market.act(player.position);
@@ -12999,6 +13010,7 @@ export default function City() {
       circusRef.current = null;
       circusSpawnRef.current = null;
       heightsSpawnRef.current = null;
+      cnTowerSpawnRef.current = null;
       heightsPlayerRef.current = null;
       heightsRef.current?.dispose();
       heightsRef.current = null;
@@ -13295,6 +13307,7 @@ export default function City() {
       else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
+      else if (spawn === "cntower") cnTowerSpawnRef.current?.();
       else if (spawn === "chinatown") chinatownSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();

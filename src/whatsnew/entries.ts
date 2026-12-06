@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-06-cn-tower",
+    date: "2026-12-06",
+    emoji: "🍁",
+    title: "The CN Tower rises over Vibe City",
+    body:
+      "Toronto's tower now stands on the north side of the city, the tallest thing on the skyline. Ride the glass elevator to the pod, stand on the Glass Floor with the street 100 m below, then gear up for the EdgeWalk and walk the open ledge clipped to the rail. The SkyPod lift goes higher still, and at night the shaft glows through the colours.",
+    tag: "new",
+    route: "/city?spawn=cntower",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-05-vibe-air-routes",
     date: "2026-12-05",
     emoji: "✈️",

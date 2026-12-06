@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 
-export type LandmarkKey = "needle" | "empire" | "eiffel" | "park" | "marina";
+export type LandmarkKey = "needle" | "empire" | "eiffel" | "park" | "marina" | "cntower";
 
 /** Something the player can walk up to and press E at. */
 export interface Station {
