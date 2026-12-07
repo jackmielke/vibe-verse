@@ -74,7 +74,9 @@ async function up(url, ms) {
 }
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
-const ids = only.length ? only : FACE ? await photographedIds() : await shelfIds();
+let ids = only.length ? only : FACE ? await photographedIds() : await shelfIds();
+/* `--missing`: only the characters with no picture in OUT_DIR yet. */
+const MISSING = process.argv.includes("--missing");
 
 const server = (await up(BASE, 1200))
   ? null
@@ -108,6 +110,19 @@ await page.goto(`${BASE}/build`, { waitUntil: "domcontentloaded", timeout: 90000
 await page.evaluate(async () => {
   await import("/src/dev/characterShot.ts");
 });
+
+/* Faces are for whoever you play as, so the whole roster gets one: the GLB
+   half too (Vibey, the Quaternius cast), aimed at the skeleton's head bone.
+   Read from the live module so this cannot drift from the pickers. */
+if (FACE && !only.length) {
+  const roster = await page.evaluate(async () => {
+    const m = await import("/src/lib/characters.ts");
+    return m.CHARACTERS.map((c) => c.id);
+  });
+  ids = [...new Set([...ids, ...roster])];
+}
+if (MISSING) ids = ids.filter((id) => !existsSync(resolve(OUT_DIR, `${id}.png`)));
+console.log(`${ids.length} to shoot`);
 
 mkdirSync(OUT_DIR, { recursive: true });
 

@@ -1523,6 +1523,20 @@ export default function City() {
       .upsert({ key: "weather", value: sharedWeatherRow(kind), updated_at: new Date().toISOString() });
   }, []);
   const loadPilotRef = useRef<((name: string) => void) | null>(null);
+  /* A pick made outside the city (the profile menu's quick My Vibe sheet)
+     swaps the body here too, on the spot. The city's own picks also fire this
+     event, but they set charRef first, so they land as a no-op. */
+  useEffect(() => {
+    const onPick = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (!id || id === charRef.current || !CHARACTERS.some((c) => c.name === id)) return;
+      setCharName(id);
+      charRef.current = id;
+      loadPilotRef.current?.(id);
+    };
+    window.addEventListener("vibe:character-changed", onPick);
+    return () => window.removeEventListener("vibe:character-changed", onPick);
+  }, []);
   // Avatar portal holo preview — when the player is near the avatar
   // portal we mount a holographic clone of the previewed character
   // onto island.avatarStage. Arrow buttons cycle this index; the

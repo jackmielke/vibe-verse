@@ -84,7 +84,8 @@ export async function shootCharacter(
    * procedural rig, as it always has. An id from the GLB half of the roster
    * (`findCharacter(id).url` is set) loads the model through the same
    * `loadCharacterRig` the worlds use, so the locker's tile is the thing you
-   * play as. The face crop needs `pilot.head` and so stays procedural-only.
+   * play as. The face crop aims at `pilot.head` on a rig and at the
+   * skeleton's head bone on a GLB.
    */
   const spec = findCharacter(designId);
   const isGlb = spec.id === designId && !!spec.url;
@@ -180,6 +181,49 @@ export async function shootCharacter(
     /* Air on every side. `1.35` cropped flush to the edges: the box is the
        skull, and a face wants to be a face in a circle rather than a texture. */
     fitH = Math.max(headSize.y, headSize.x, headSize.z) * 1.9;
+    fitW = fitH / camera.aspect;
+  }
+
+  if (opts.crop === "face" && rig) {
+    /**
+     * The GLB half of the roster has no `pilot.head`, but every one of these
+     * models is skinned, and the skeleton names its skull. The head bone sits
+     * at the base of the skull, so the face is between it and the top of the
+     * model (capped, for a wizard's hat or a raised ear). Without a bone the
+     * top fifth of the bounds is the best guess left.
+     */
+    subject.updateMatrixWorld(true);
+    const found: { o: THREE.Object3D | null } = { o: null };
+    subject.traverse((o) => {
+      if (found.o) return;
+      const n = o.name.toLowerCase().replace(/^mixamorig:?/, "");
+      if (/(^|[_\s.:])head$/.test(n) || n === "head" || /^head[_.]?(jnt|bone|0?1)?$/.test(n)) found.o = o;
+    });
+    if (!found.o) {
+      subject.traverse((o) => {
+        if (found.o) return;
+        const n = o.name.toLowerCase();
+        if (n.includes("head") && !/end|top|tip|nub|light/.test(n)) found.o = o;
+      });
+    }
+    /* A headless skeleton still has a head bone, with nothing on it. */
+    const head = /headless/i.test(designId) ? null : found.o;
+    const top = box.max.y;
+    if (head) {
+      const p = new THREE.Vector3();
+      head.getWorldPosition(p);
+      const crown = Math.min(top, p.y + size.y * 0.34);
+      const span = Math.max(crown - p.y, size.y * 0.12);
+      aimX = p.x;
+      aimY = p.y + span * 0.54;
+      aimZ = p.z;
+      fitH = span * 2.15;
+    } else {
+      aimX = centre.x;
+      aimZ = centre.z;
+      aimY = top - size.y * 0.2;
+      fitH = size.y * 0.5;
+    }
     fitW = fitH / camera.aspect;
   }
 

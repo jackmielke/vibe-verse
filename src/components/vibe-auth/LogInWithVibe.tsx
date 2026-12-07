@@ -6,7 +6,7 @@
  *             Ask Vibey (builders), My Vibe, Shop, What's New, the builder
  *             tools, Settings (where Delete account now lives) and sign out.
  */
-import { useEffect, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { useActiveCharacter } from "@/hooks/use-active-character";
@@ -14,6 +14,7 @@ import VibeAvatar from "@/components/vibe-auth/VibeAvatar";
 import VibeAuthDialog from "@/components/vibe-auth/VibeAuthDialog";
 import { preloadAuthArt, preloadAuthArtWhenIdle } from "@/components/vibe-auth/preloadAuthArt";
 import SettingsSheet from "@/components/vibe-auth/SettingsSheet";
+const QuickVibeSheet = lazy(() => import("@/components/vibe-auth/QuickVibeSheet"));
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -195,6 +196,7 @@ function ProfileMenu({
   const build = useBuildBridge();
   const unseen = useUnseenCount();
   const [settings, setSettings] = useState(false);
+  const [myVibe, setMyVibe] = useState(false);
   const music = useSoundtrackState();
   const musicOn = !!music && !music.muted && music.volume > 0;
   const guest = guestNumber();
@@ -259,8 +261,8 @@ function ProfileMenu({
           )}
 
           <DropdownMenuSeparator className="bg-white/[0.07]" />
-          <DropdownMenuItem onSelect={() => onNavigate("/profile")} className={item}>
-            <User2 className={ico} /> My Vibe<span className={aside}>character, wardrobe</span>
+          <DropdownMenuItem onSelect={() => setMyVibe(true)} className={item}>
+            <User2 className={ico} /> My Vibe<span className={aside}>switch character</span>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onNavigate("/arcade/characters")} className={item}>
             <ShoppingBag className={ico} /> Shop
@@ -319,6 +321,11 @@ function ProfileMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       <SettingsSheet open={settings} onOpenChange={setSettings} builder={build.allowed} />
+      {myVibe && (
+        <Suspense fallback={null}>
+          <QuickVibeSheet open={myVibe} onOpenChange={setMyVibe} />
+        </Suspense>
+      )}
     </>
   );
 }

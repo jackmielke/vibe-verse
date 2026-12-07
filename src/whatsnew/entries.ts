@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-profile-photos",
+    date: "2026-12-07",
+    emoji: "📸",
+    title: "Every character has a real profile photo",
+    body:
+      "Pick anyone, Vibey included, and your picture in the top corner is now their actual face instead of an emoji. All 142 characters have one, and the live map's player list shows everybody's face next to their name. My Vibe in the profile menu now opens right where you are: tap a face to switch characters, even mid-game in Vibe City.",
+    tag: "update",
+    route: "/profile?tab=characters",
+  },
+  {
     id: "2026-12-06-defend-london",
     date: "2026-12-06",
     emoji: "🛩️",

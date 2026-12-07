@@ -14,8 +14,27 @@ import {
   MINI_RANGE, clampView, colorFor, compass, distanceLabel, fromView, headingRot, initials,
   layerOf, pinToRim, shortName, toView, whereLabel, type Place, type View,
 } from "@/city/liveMap/layout";
+import { characterFace } from "@/lib/characterFaces";
+import { useActiveCharacter } from "@/hooks/use-active-character";
 
-export interface MapPeer { id: string; name: string; x: number; y: number; z: number; mount: string | null }
+/** A player's face in the list: their character's photo, ringed in their map colour. */
+function PeerFace({ char, color, size = 28 }: { char?: string | null; color: string; size?: number }) {
+  const src = characterFace(char);
+  return (
+    <span
+      className="relative shrink-0 overflow-hidden rounded-full bg-white/10"
+      style={{ width: size, height: size, boxShadow: `0 0 0 2px ${color}` }}
+    >
+      {src ? (
+        <img src={src} alt="" className="h-full w-full scale-[1.18] object-contain" loading="lazy" aria-hidden />
+      ) : (
+        <span className="absolute inset-[30%] rounded-full" style={{ background: color }} />
+      )}
+    </span>
+  );
+}
+
+export interface MapPeer { id: string; name: string; x: number; y: number; z: number; mount: string | null; char?: string }
 export interface LiveMapFeed {
   /** You, plus the camera's forward on the ground (for the GPS heading). */
   me(): { x: number; y: number; z: number; fx: number; fz: number } | null;
@@ -136,6 +155,7 @@ function sizeCanvas(c: HTMLCanvasElement, w: number, h: number) {
 }
 
 export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }: Props) {
+  const { charId: myChar } = useActiveCharacter();
   const miniRef = useRef<HTMLCanvasElement | null>(null);
   const bigRef = useRef<HTMLCanvasElement | null>(null);
   const [peerCount, setPeerCount] = useState(0);
@@ -458,7 +478,7 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
               </div>
               {selectedPeer && (
                 <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-2xl bg-black/80 px-4 py-2.5 text-white shadow-xl">
-                  <span className="h-3 w-3 rounded-full" style={{ background: colorFor(selectedPeer.id) }} />
+                  <PeerFace char={selectedPeer.char} color={colorFor(selectedPeer.id)} size={36} />
                   <div className="text-sm leading-tight">
                     <div className="font-bold">{shortName(selectedPeer.name)}</div>
                     <div className="text-white/70 text-xs">
@@ -479,7 +499,7 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
                 {online ? `Here now · ${list.length + 1}` : "Offline, just you"}
               </div>
               <div className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm">
-                <span className="text-base leading-none">➤</span>
+                <PeerFace char={myChar} color="#ffffff" />
                 <span className="font-semibold">You</span>
               </div>
               {list.map((p) => (
@@ -488,7 +508,7 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
                   className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm ${p.id === selected ? "bg-white/15" : "hover:bg-white/10"}`}
                 >
                   <button type="button" onClick={() => findPlayer(p.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: colorFor(p.id) }} />
+                    <PeerFace char={p.char} color={colorFor(p.id)} />
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{shortName(p.name)}</span>
                       <span className="block truncate text-[11px] text-white/60">
