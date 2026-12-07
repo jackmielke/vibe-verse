@@ -996,14 +996,21 @@ async function claimGuest(supabase: Supa, req: Request, b: any) {
   if (accountRef === guestRef) throw new Error("that is already your account");
 
   if (await isAccountRef(supabase, guestRef)) throw new Error("that is an account, not a guest wallet");
+  // Restored sessions and token refreshes may repeat this request. Neither an
+  // already-used guest key nor the account's cap is a server failure.
+  const { data: previousClaim, error: claimReadError } = await supabase.from("vibe_guest_claims")
+    .select("guest_ref").eq("guest_ref", guestRef).maybeSingle();
+  if (claimReadError) throw new Error(claimReadError.message);
+  if (previousClaim) return { claimed: 0, itemsMoved: 0, skipped: "already_claimed" };
   // Guest keys cost nothing to make, so without a limit one account could
   // farm a hundred of them and fold every one in. Three covers a phone, a
   // laptop and a tablet.
-  const { count: claims } = await supabase.from("vibe_guest_claims")
+  const { count: claims, error: countError } = await supabase.from("vibe_guest_claims")
     .select("guest_ref", { count: "exact", head: true })
     .eq("account_ref", accountRef);
+  if (countError) throw new Error(countError.message);
   if ((claims ?? 0) >= GUEST_CLAIMS_PER_ACCOUNT) {
-    throw new Error(`this account has already brought ${GUEST_CLAIMS_PER_ACCOUNT} guest wallets across`);
+    return { claimed: 0, itemsMoved: 0, skipped: "guest_claim_limit" };
   }
   const guestBalance = await balanceOf(supabase, "user", guestRef);
 
@@ -1012,7 +1019,8 @@ async function claimGuest(supabase: Supa, req: Request, b: any) {
   const { error: locked } = await supabase.from("vibe_guest_claims").insert({
     guest_ref: guestRef, account_ref: accountRef, amount: guestBalance,
   });
-  if (locked) throw new Error("that guest wallet has already been claimed");
+  if (locked?.code === "23505") return { claimed: 0, itemsMoved: 0, skipped: "already_claimed" };
+  if (locked) throw new Error(locked.message);
 
   const accountBalance = await ensureWallet(supabase, "user", accountRef);
   if (guestBalance > 0) {
