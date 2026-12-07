@@ -117,6 +117,7 @@ export function StoryTheater({ film: start, onClose }: { film: Film; onClose(): 
   const [part, setPart] = useState(0);
   const [upNext, setUpNext] = useState<Film | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const parts = film.playlist?.length ? film.playlist : [film];
   const reel = parts[Math.min(part, parts.length - 1)];
   const shelf = shelfOf(film);
@@ -151,6 +152,18 @@ export function StoryTheater({ film: start, onClose }: { film: Film; onClose(): 
     else if (next) setUpNext(next);
   };
 
+  /** Jump by `d` seconds, kept inside this reel, and keep playing. */
+  const nudge = useCallback(
+    (d: number) => {
+      const v = video.current;
+      if (!v) return;
+      const lo = reel.offset ?? 0;
+      const hi = reel.offset !== undefined && reel.runtime ? reel.offset + reel.runtime : Number.isFinite(v.duration) ? v.duration : Infinity;
+      v.currentTime = Math.max(lo, Math.min(hi - 0.25, v.currentTime + d));
+    },
+    [reel.offset, reel.runtime],
+  );
+
   // Two parts sharing one file: stop at this part's end.
   const onTime = () => {
     const v = video.current;
@@ -166,51 +179,71 @@ export function StoryTheater({ film: start, onClose }: { film: Film; onClose(): 
   }, [upNext, go]);
 
   // The city listens for keys on window; keep them here while the screen is up.
+  // Window capture runs before anything else on the page, so the arrows
+  // always seek the film and never walk the player behind it.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    e.stopImmediatePropagation();
+    const ours = [" ", "k", "K", "ArrowRight", "ArrowLeft", "l", "L", "j", "J", "f", "F", "Escape", "n", "N", "p", "P"].includes(e.key);
+    if (ours) e.preventDefault();
+    if (e.type !== "keydown") return;
+    const v = video.current;
+    if (e.key === "Escape") onClose();
+    else if (e.key === " " || e.key === "k" || e.key === "K") {
+      if (v) v.paused ? v.play().catch(() => {}) : v.pause();
+    } else if (e.key === "ArrowRight" || e.key === "l" || e.key === "L") nudge(e.shiftKey ? 30 : 10);
+    else if (e.key === "ArrowLeft" || e.key === "j" || e.key === "J") nudge(e.shiftKey ? -30 : -10);
+    else if ((e.key === "n" || e.key === "N") && next) go(next);
+    else if ((e.key === "p" || e.key === "P") && prev) go(prev);
+    else if ((e.key === "f" || e.key === "F") && v) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else v.requestFullscreen?.().catch(() => {});
+    }
+  };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-      e.stopPropagation();
-      if (e.type !== "keydown") return;
-      const v = video.current;
-      if (e.key === "Escape") onClose();
-      else if (e.key === " " || e.key === "k") {
-        e.preventDefault();
-        if (v) v.paused ? v.play().catch(() => {}) : v.pause();
-      } else if (e.key === "ArrowRight" && v) v.currentTime += 10;
-      else if (e.key === "ArrowLeft" && v) v.currentTime = Math.max(reel.offset ?? 0, v.currentTime - 10);
-      else if (e.key === "f" && v) {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else v.requestFullscreen?.().catch(() => {});
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("keyup", onKey, true);
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
     return () => {
-      document.removeEventListener("keydown", onKey, true);
-      document.removeEventListener("keyup", onKey, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
     };
-  }, [onClose, reel.offset]);
+  }, []);
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex flex-col bg-black text-white" data-testid="story-theater" role="dialog" aria-label={film.title}>
+    <div
+      className="fixed inset-0 z-[70] flex flex-col bg-black text-white outline-none"
+      data-testid="story-theater"
+      role="dialog"
+      aria-label={film.title}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerMove={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      tabIndex={-1}
+      ref={rootRef}
+      onTouchStart={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
+    >
       <div className="flex h-[11vh] min-h-[3.25rem] shrink-0 items-center gap-3 px-4">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-bold sm:text-base">{film.title}</div>
           {parts.length > 1 && <div className="text-[11px] text-white/50">Part {part + 1} of {parts.length}</div>}
         </div>
         {prev && (
-          <button onClick={() => go(prev)} className="hidden rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20 sm:block">
-            ⏮ Previous
+          <button onClick={() => go(prev)} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="story-theater-prev">
+            ⏮<span className="hidden sm:inline"> Previous</span>
           </button>
         )}
         {next && (
           <button onClick={() => go(next)} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="story-theater-next">
-            Next ⏭
+            <span className="hidden sm:inline">Next </span>⏭
           </button>
         )}
-        <button onClick={onClose} className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold hover:bg-white/25" aria-label="Close" data-testid="story-theater-close">
-          ✕
+        <button onClick={onClose} className="rounded-full bg-white/15 px-3 py-1 text-sm font-semibold hover:bg-white/25" aria-label="Back to the list" data-testid="story-theater-close">
+          ← Back
         </button>
       </div>
       <div className="relative min-h-0 flex-1">
@@ -224,6 +257,9 @@ export function StoryTheater({ film: start, onClose }: { film: Film; onClose(): 
           autoPlay
           preload="auto"
           onEnded={ended}
+          // Chrome's own controls keep focus after a scrub and swallow Escape;
+          // hand focus back to the screen so every key still works.
+          onFocus={() => window.setTimeout(() => rootRef.current?.focus({ preventScroll: true }), 0)}
           onTimeUpdate={onTime}
           className="absolute inset-0 h-full w-full bg-black object-contain"
         />
@@ -245,8 +281,26 @@ export function StoryTheater({ film: start, onClose }: { film: Film; onClose(): 
           </div>
         )}
       </div>
-      <div className="flex h-[15vh] min-h-[3rem] shrink-0 items-center justify-center px-6 text-center text-xs text-white/45">
-        <span className="line-clamp-2 max-w-2xl">{film.blurb}</span>
+      <div className="flex h-[15vh] min-h-[3rem] shrink-0 flex-col items-center justify-center gap-1.5 px-6 text-center">
+        <div className="flex items-center gap-2">
+          <button onClick={() => nudge(-10)} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="story-theater-back10" aria-label="Back 10 seconds">
+            ⟲ 10s
+          </button>
+          <button
+            onClick={() => {
+              const v = video.current;
+              if (v) v.paused ? v.play().catch(() => {}) : v.pause();
+            }}
+            className="rounded-full bg-white/15 px-4 py-1 text-xs font-semibold hover:bg-white/25"
+            aria-label="Play or pause"
+          >
+            ⏯
+          </button>
+          <button onClick={() => nudge(10)} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20" data-testid="story-theater-fwd10" aria-label="Forward 10 seconds">
+            10s ⟳
+          </button>
+        </div>
+        <span className="hidden text-[11px] text-white/40 sm:block">← → skip 10 s · Space pause · N next · Esc back to the list</span>
       </div>
     </div>,
     document.body,

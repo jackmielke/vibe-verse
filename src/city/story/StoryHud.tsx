@@ -31,12 +31,15 @@ export function StoryHud({
   compact,
   open: openProp,
   onOpenChange,
+  onWatching,
 }: {
   system: MutableRefObject<Story | null>;
   compact?: boolean;
   /** Controlled by the page when its toolbar owns the 📖 Story button; the floating button is then not drawn. */
   open?: boolean;
   onOpenChange?(open: boolean): void;
+  /** A film is on screen (the page can hold its world still), or not. */
+  onWatching?(on: boolean): void;
 }) {
   const [ui, setUi] = useState<StoryUi>(EMPTY);
   const [openLocal, setOpenLocal] = useState(false);
@@ -53,6 +56,12 @@ export function StoryHud({
     setWatching(f);
     setOpen(false);
   };
+  const watchingRef = useRef(onWatching);
+  watchingRef.current = onWatching;
+  useEffect(() => {
+    watchingRef.current?.(!!watching);
+  }, [watching]);
+  useEffect(() => () => watchingRef.current?.(false), []);
   const last = useRef("");
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -85,7 +94,17 @@ export function StoryHud({
         </button>
       )}
 
-      {watching && <StoryTheater film={watching} onClose={() => setWatching(null)} />}
+      {watching && (
+        <StoryTheater
+          film={watching}
+          onClose={() => {
+            // Back to the Watch list you picked it from, not all the way out.
+            setWatching(null);
+            setTab("watch");
+            setOpen(true);
+          }}
+        />
+      )}
 
       {open && menu && !inCut && !watching && (
         <div

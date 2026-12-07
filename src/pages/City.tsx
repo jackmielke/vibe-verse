@@ -1385,6 +1385,8 @@ export default function City() {
   const heightsCaptureRef = useRef<HeightsCapture | null>(null);
   const heightsPlayerRef = useRef<THREE.Vector3 | null>(null);
   const heightsPausedRef = useRef(false);
+  /** A Season 1 film is up in Story mode's screening room: the city holds still so the video gets the machine. */
+  const storyFilmRef = useRef(false);
   const heightsSpawnRef = useRef<(() => void) | null>(null);
   const cnTowerSpawnRef = useRef<(() => void) | null>(null);
   // Chinatown (src/city/chinatown): the gate, dim sum, fortune cookies, the dragon dance.
@@ -9448,7 +9450,7 @@ export default function City() {
         flyDprDropped = flyActive;
         glitchGuard.setDprCap(flyActive ? 1 : Infinity);
       }
-      glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || renderer.xr.isPresenting);
+      glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || storyFilmRef.current || renderer.xr.isPresenting);
       const frameMs = now - lastTime;
       glitchGuard.sample(frameMs);
       if (!document.hidden && !cabinetOpenRef.current) calmMotion.sample(now - lastTime);
@@ -9458,7 +9460,7 @@ export default function City() {
       // the city holds still underneath and picks up where it left off.
       if (cabinetOpenRef.current) return;
       // At home in Vibe Heights the loft screen draws over the city, which holds still.
-      if (heightsPausedRef.current) { keys.clear(); return; }
+      if (heightsPausedRef.current || storyFilmRef.current) { keys.clear(); return; }
 
       // VR input: read the strongest thumbstick from any connected
       // controller and feed it through the same touch refs that the
@@ -16052,7 +16054,7 @@ export default function City() {
             rise={abyssTouchRiseRef}
             compact={isTouch}
           />
-          <StoryHud system={storyRef} compact={isTouch} open={storyOpen} onOpenChange={setStoryOpen} />
+          <StoryHud system={storyRef} compact={isTouch} open={storyOpen} onOpenChange={setStoryOpen} onWatching={(on) => { storyFilmRef.current = on; }} />
           <QuestHud
             system={questsRef}
             compact={isTouch}
