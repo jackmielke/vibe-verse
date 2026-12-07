@@ -233,7 +233,7 @@ export function buildChristmas(opts: {
     strand(new THREE.Vector3(-5.2, 4.6, z).add(opts.island), new THREE.Vector3(5.2, 4.6, z + 2.5).add(opts.island), 16, 0.8);
   }
   // A banner across the High Street, where Thanksgiving's hangs in November.
-  const bannerTex = textTexture(["MERRY CHRISTMAS"], 1024, 160, "#b3202a", "#ffffff", "#2e7d32");
+  const bannerTex = textTexture(["HAPPY HOLIDAYS", "FROM VIBE ISLAND"], 1024, 160, "#b3202a", "#ffffff", "#2e7d32");
   texs.push(bannerTex);
   const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTex, side: THREE.DoubleSide, roughness: 0.8, emissive: 0xffffff, emissiveMap: bannerTex, emissiveIntensity: 0.45 });
   mats.push(bannerMat);
