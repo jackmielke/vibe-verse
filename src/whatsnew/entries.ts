@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-stamp-book-fits",
+    date: "2026-12-07",
+    emoji: "🗺️",
+    title: "The stamp book fits your screen",
+    body:
+      "Opening Stamps in Vibe City used to tuck the top of the book behind the buttons. Now the whole book shows on any screen, scrolls when it needs to, and the places you have not found yet are easy to read. Escape closes it.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-jet-eject",
     date: "2026-12-07",
     emoji: "🪂",
