@@ -12,11 +12,22 @@
 //
 // Actions (POST JSON):
 //   status {}                                -> which keys are set (no X call)
+//   authorize {}                             -> OAuth 2.0: a one-time link to open
+//                                               while signed into @vibey_ai
+//   GET /vibey-x/callback                    -> where X sends that link back
 //   check  {}                                -> GET /2/users/me, proves the keys work
 //   post   { text, media_url?, alt? }        -> uploads the media (mp4/jpg/png/gif)
 //                                               with the chunked v2 upload, then posts
 //
-// Auth to X is OAuth 1.0a user context: the app's API key + secret and the
+// Auth to X is OAuth 2.0 (PKCE, offline.access) when X_CLIENT_ID is set.
+// Apps created on or after Dec 1 2026 cannot use OAuth 1.0a at all, and
+// @vibey_ai's app is one of them. The access token lives two hours and the
+// refresh token rotates on every use, so both are kept in the private storage
+// bucket `vibey-x` (token.json), never in the database or the repo. Posting
+// is manual and rare, so two refreshes racing is not a real case.
+// Secrets: X_CLIENT_ID, X_CLIENT_SECRET.
+//
+// Fallback, older apps only: OAuth 1.0a user context: the app's API key + secret and the
 // account's access token + secret, all four from the X developer console with
 // the app set to Read and write. OAuth 1.0a tokens do not expire, so there is
 // no refresh dance and nothing to store between runs.
@@ -37,6 +48,98 @@ const MAX_MEDIA_BYTES = 200 * 1024 * 1024;
 const CHUNK = 4 * 1024 * 1024;
 
 const env = (k: string) => Deno.env.get(k) ?? "";
+const db = () => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
+
+// ---------- OAuth 2.0 ----------
+
+const BUCKET = "vibey-x";
+const SCOPES = "tweet.read tweet.write users.read media.write offline.access";
+const redirectUri = () => `${env("SUPABASE_URL")}/functions/v1/vibey-x/callback`;
+const oauth2 = () => !!(env("X_CLIENT_ID") && env("X_CLIENT_SECRET"));
+
+async function readJson(name: string): Promise<any | null> {
+  const { data, error } = await db().storage.from(BUCKET).download(name);
+  if (error || !data) return null;
+  try { return JSON.parse(await data.text()); } catch { return null; }
+}
+async function writeJson(name: string, value: unknown) {
+  const s = db().storage;
+  const body = new Blob([JSON.stringify(value)], { type: "application/json" });
+  let { error } = await s.from(BUCKET).upload(name, body, { upsert: true, contentType: "application/json" });
+  if (error) {
+    await s.createBucket(BUCKET, { public: false }).catch(() => {});
+    ({ error } = await s.from(BUCKET).upload(name, body, { upsert: true, contentType: "application/json" }));
+  }
+  if (error) throw new Error(`could not save ${name}: ${error.message}`);
+}
+
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+
+async function authorizeUrl() {
+  const state = randomToken(18);
+  const verifier = randomToken(48);
+  const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  await writeJson("pending.json", { state, verifier, at: Date.now() });
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id: env("X_CLIENT_ID"),
+    redirect_uri: redirectUri(),
+    scope: SCOPES,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  });
+  return `https://x.com/i/oauth2/authorize?${q}`;
+}
+
+async function tokenCall(params: Record<string, string>) {
+  const res = await fetch(`${API}/2/oauth2/token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: "Basic " + btoa(`${env("X_CLIENT_ID")}:${env("X_CLIENT_SECRET")}`),
+    },
+    body: new URLSearchParams({ ...params, client_id: env("X_CLIENT_ID") }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error(`X token ${params.grant_type} -> ${res.status}: ${data.error_description || data.error || "no token"}`);
+  }
+  const saved = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Date.now() + (Number(data.expires_in) || 7200) * 1000,
+    scope: data.scope,
+  };
+  await writeJson("token.json", saved);
+  return saved;
+}
+
+async function bearer() {
+  const t = await readJson("token.json");
+  if (!t?.access_token) throw new Error("not authorized yet: run action authorize and open the link as @vibey_ai");
+  if (Date.now() < t.expires_at - 60_000) return t.access_token as string;
+  if (!t.refresh_token) throw new Error("token expired and there is no refresh token; authorize again");
+  return (await tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh_token })).access_token as string;
+}
+
+async function callback(url: URL) {
+  const text = (s: string, status = 200) =>
+    new Response(s, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  if (url.searchParams.get("error")) return text(`X said no: ${url.searchParams.get("error")}`, 400);
+  const code = url.searchParams.get("code") ?? "";
+  const state = url.searchParams.get("state") ?? "";
+  const pending = await readJson("pending.json");
+  if (!code || !pending?.state || state !== pending.state) return text("This link is stale. Ask for a fresh one.", 400);
+  if (Date.now() - pending.at > 15 * 60_000) return text("This link expired (15 minutes). Ask for a fresh one.", 400);
+  await writeJson("pending.json", {});
+  await tokenCall({ grant_type: "authorization_code", code, redirect_uri: redirectUri(), code_verifier: pending.verifier });
+  const me = await x("GET", "/2/users/me").catch(() => null);
+  const who = me?.data?.username ? `@${me.data.username}` : "your account";
+  return text(`Vibey is connected to X as ${who}. You can close this tab.`);
+}
 const keys = () => ({
   consumerKey: env("X_API_KEY"),
   consumerSecret: env("X_API_SECRET"),
@@ -84,7 +187,9 @@ async function oauthHeader(method: string, url: string) {
 
 async function x(method: string, path: string, body?: { json?: unknown; form?: FormData }) {
   const url = API + path;
-  const headers: Record<string, string> = { Authorization: await oauthHeader(method, url) };
+  const headers: Record<string, string> = {
+    Authorization: oauth2() ? `Bearer ${await bearer()}` : await oauthHeader(method, url),
+  };
   let payload: BodyInit | undefined;
   if (body?.json !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -182,22 +287,41 @@ async function allowed(req: Request) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const url = new URL(req.url);
+  if (req.method === "GET" && url.pathname.endsWith("/callback")) {
+    try { return await callback(url); }
+    catch (e) { return new Response(`Something went wrong: ${(e as Error).message}`, { status: 500 }); }
+  }
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
   try {
     if (!(await allowed(req))) return json({ ok: false, error: "not allowed", why: lastWhy }, 401);
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "status");
     const k = keys();
-    const configured = !!(k.consumerKey && k.consumerSecret && k.token && k.tokenSecret);
+    const legacy = !!(k.consumerKey && k.consumerSecret && k.token && k.tokenSecret);
+    const configured = oauth2() || legacy;
 
     if (action === "status") {
+      const tok = oauth2() ? await readJson("token.json") : null;
       return json({
         ok: true,
         configured,
-        set: { X_API_KEY: !!k.consumerKey, X_API_SECRET: !!k.consumerSecret, X_ACCESS_TOKEN: !!k.token, X_ACCESS_TOKEN_SECRET: !!k.tokenSecret },
+        mode: oauth2() ? "oauth2" : legacy ? "oauth1" : "none",
+        authorized: oauth2() ? !!tok?.refresh_token : legacy,
+        scope: tok?.scope ?? null,
+        set: {
+          X_CLIENT_ID: !!env("X_CLIENT_ID"), X_CLIENT_SECRET: !!env("X_CLIENT_SECRET"),
+          X_API_KEY: !!k.consumerKey, X_API_SECRET: !!k.consumerSecret, X_ACCESS_TOKEN: !!k.token, X_ACCESS_TOKEN_SECRET: !!k.tokenSecret,
+        },
+        redirect_uri: redirectUri(),
       });
     }
     if (!configured) return json({ ok: false, error: "X keys are not set yet" }, 400);
+
+    if (action === "authorize") {
+      if (!oauth2()) return json({ ok: false, error: "X_CLIENT_ID and X_CLIENT_SECRET are not set" }, 400);
+      return json({ ok: true, url: await authorizeUrl(), expires_in_minutes: 15 });
+    }
 
     if (action === "check") {
       const me = await x("GET", "/2/users/me");
