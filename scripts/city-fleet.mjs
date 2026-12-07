@@ -131,7 +131,7 @@ st = await J("state");
 console.log("lancer:", JSON.stringify(st));
 check(st.kind === "lancer" && !st.rolling, "Lancer off the deck");
 await snap("10-lancer");
-await page.keyboard.press("KeyE"); // eject
+await J("eject");
 await page.waitForTimeout(2000);
 
 // Close-ups of every airframe on the deck.

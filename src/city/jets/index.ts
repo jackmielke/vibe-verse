@@ -79,7 +79,19 @@ export interface JetUi {
   rings: RingUi | null;
   /** A dogfight in progress: your hull and how many Rascals are left. */
   dogfight: { hp: number; max: number; left: number } | null;
+  /** 0..1 while P (or the phone's Eject button) is being held in the air. */
+  eject: number;
+  /** E was pressed in the air: say "hold P to eject" for a moment. */
+  ejectHint: boolean;
 }
+
+/**
+ * How long P has to be held to bail out mid-air. E used to do it on one tap,
+ * and E is the key next to W, so people ejected by accident (Jack, Dec 7).
+ * Wall clock, not frame time: a hold is a human gesture.
+ */
+export const EJECT_HOLD_MS = 900;
+const EJECT_HINT_MS = 2600;
 
 export type JetEvent =
   | RingEvent
@@ -106,8 +118,12 @@ export interface AngelJets {
   tender(player: THREE.Vector3): THREE.Vector3 | null;
   /** The carrier's deck, for "take me to the carrier". */
   carrier: THREE.Vector3;
-  /** E: board the nearest parked jet, or get out of the one you are in. */
+  /** E: board the nearest parked jet, or climb out on the deck. In the air it only says how to eject. */
   act(player: THREE.Vector3): boolean;
+  /** P held down (true) or let go (false). Held for EJECT_HOLD_MS in the air, you bail out. */
+  holdEject(on: boolean): void;
+  /** In a jet, off the deck: P belongs to the eject handle, not Photo Mode. */
+  airborne(): boolean;
   toggleSmoke(): void;
   flying(): boolean;
   ui(player: THREE.Vector3): JetUi;
@@ -123,6 +139,8 @@ export interface AngelJets {
     board(i?: number): void;
     /** Set the flight line's types (and clear waits), for photographs. */
     line(kinds?: JetKind[], paints?: number[]): Spot[];
+    /** Bail out now, skipping the hold (scripts run far below real time). */
+    eject(): void;
     /** Spot positions on the deck. */
     spots(): number[][];
     /** Put the flying jet somewhere, pointing along `yaw` at `speed`. */
@@ -462,6 +480,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   let state: JetState | null = null;
   let smokeOn = true;
   let crashCool = 0;
+  let ejectFrom = 0; // performance.now() when the hold began, 0 when not held
+  let ejectHintUntil = 0;
+  const ejectProgress = () =>
+    ejectFrom && state && !state.rolling && !wreck ? Math.min(1, (performance.now() - ejectFrom) / EJECT_HOLD_MS) : 0;
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
   /**
    * A crash plays out before you are put back: the jet bounces and tumbles,
@@ -755,6 +777,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     update(dt, ctx) {
+      // P held long enough in the air: pull the handle, as E used to on a tap.
+      if (ejectProgress() >= 1) {
+        ejectFrom = 0;
+        land("exit");
+      }
       // The Diamond.
       const clock = showClock(showSeconds());
       const showOn = clock < SHOW_LEN;
@@ -994,7 +1021,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         return true;
       }
       if (state) {
-        land("exit");
+        if (state.rolling) land("exit");
+        // In the air E is no longer the eject handle: one tap of a key beside
+        // W is far too easy. It still swallows the press and says what is.
+        else ejectHintUntil = performance.now() + EJECT_HINT_MS;
         return true;
       }
       if (crashCool > 0) return false;
@@ -1003,6 +1033,13 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       board(s);
       return true;
     },
+
+    holdEject(on) {
+      if (!on) ejectFrom = 0;
+      else if (!ejectFrom && state && !state.rolling && !wreck) ejectFrom = performance.now();
+    },
+
+    airborne: () => !!state && !state.rolling && !wreck,
 
     toggleSmoke() {
       smokeOn = !smokeOn;
@@ -1029,6 +1066,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         dogfight: dogfight.active() ? { hp: dogfight.hp(), max: PLAYER_HP, left: dogfight.live().filter((r) => r.alive).length } : null,
         flying: !!state,
         rolling: !!state?.rolling,
+        eject: ejectProgress(),
+        ejectHint: !!state && !state.rolling && performance.now() < ejectHintUntil,
         speed: state ? Math.round(state.speed * 1.944) : 0,
         alt: state ? Math.round((state.pos.y - GEAR) * 3.28) : 0,
         smoke: smokeOn,
@@ -1069,6 +1108,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     dev: {
+      eject: () => {
+        ejectFrom = 0;
+        if (state && !wreck) land("exit");
+      },
       state: () => ({
         flying: !!state,
         wrecked: !!wreck,

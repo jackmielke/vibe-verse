@@ -31,7 +31,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast, hushToasts, resetToasts } from "@/city/quietToast";
 import { Rocket } from "lucide-react";
 import { enableVR } from "@/lib/webxr";
-import { buildCardboardIsland, signTexture, VIBEVERSE_POSTER_URL, SNACK_MENU } from "@/components/city/cardboardIsland";
+import { buildCardboardIsland, signTexture, VIBEVERSE_POSTER_URL, SNACK_MENU, type WorldBox } from "@/components/city/cardboardIsland";
 import { SITE, SPAWN } from "@/components/city/islandPlan";
 import VibeAccountCard from "@/components/VibeAccountCard";
 import VibeArc from "@/components/VibeArc";
@@ -2948,11 +2948,20 @@ export default function City() {
     launchActRef.current = (ride) => launch.act(player.position, ride);
     // The Vibe Angels: four jets flying their show over the city, and two
     // more on the carrier for you, reached by the tender from the south shore.
+    const jetPassable = (b: WorldBox) => {
+      if (b.bouncy) return true;
+      const w = b.maxX - b.minX, d = b.maxZ - b.minZ;
+      return Math.min(w, d) < 0.6 || w * d < 4;
+    };
     const angelJets = buildAngelJets({
       lowDetail: smallScreen,
       muted: () => mutedRef.current,
-      floor: (x, z, y) => collision.supportAt(x, z, y).height,
-      blocked: (x, z, y) => collision.isBlocked(x, z, y),
+      // What a jet may fly through without exploding: clouds (trampolines on
+      // foot, puffs in the sky) and thin props like lamp posts, lanterns,
+      // spires and railings. Jack kept blowing up on both (Dec 7); buildings,
+      // decks and the ground still count.
+      floor: (x, z, y) => collision.supportAt(x, z, y, jetPassable).height,
+      blocked: (x, z, y) => collision.isBlocked(x, z, y, jetPassable),
       wet: (x, z) => bedHeight(x, z) < -0.2,
       airshowNow: new URLSearchParams(window.location.search).has("airshow"),
     });
@@ -6622,6 +6631,11 @@ export default function City() {
       // "P" takes / releases the zeppelin helm while standing on its deck.
       if (e.code === "KeyP" && ridingZeppelin) {
         setZepPilotMode(!zepPilotRef.current);
+      } else if (e.code === "KeyP" && jetsRef.current?.airborne()) {
+        // Flying a jet, P is the eject handle and has to be held (E, beside
+        // W, used to bail you out on one tap). Photo Mode is still under More.
+        e.preventDefault();
+        if (!e.repeat) jetsRef.current.holdEject(true);
       } else if (e.code === "KeyP" && !e.repeat && enteredRef.current) {
         // Photo Mode. While it is open it owns P itself (to leave).
         setPhotoOpen(true);
@@ -6638,7 +6652,11 @@ export default function City() {
        * target is the wrong ask.
        */
       // E: the landmarks' elevators and binoculars.
-      if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
+      if (e.code === "KeyE" && !e.repeat && jetsRef.current?.airborne()) {
+        // In the air E only reminds you that ejecting is now a held P.
+        e.preventDefault();
+        jetsRef.current.act(player.position);
+      } else if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
         if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
           e.preventDefault();
@@ -6700,7 +6718,11 @@ export default function City() {
     window.addEventListener("keydown", onToggleView);
     const onQuestKeyUp = (e: KeyboardEvent) => {
       if (e.code === "KeyE") questEHeld = false;
+      if (e.code === "KeyP") jetsRef.current?.holdEject(false);
     };
+    // A held P must not stay held if the tab loses focus mid-hold.
+    const onEjectBlur = () => jetsRef.current?.holdEject(false);
+    window.addEventListener("blur", onEjectBlur);
     window.addEventListener("keyup", onQuestKeyUp);
     questWarpRef.current = (at) => {
       arrivalStart = 0;
@@ -11700,7 +11722,7 @@ export default function City() {
               Math.abs(prev.speed - ju.speed) < 3 && Math.abs(prev.alt - ju.alt) < 20 && prev.smoke === ju.smoke && prev.burner === ju.burner &&
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
               prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
-              prev.wrecked === ju.wrecked && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
+              prev.wrecked === ju.wrecked && Math.abs(prev.eject - ju.eject) < 0.05 && prev.ejectHint === ju.ejectHint && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
               prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
@@ -13277,6 +13299,7 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityStory;
       questsRef.current = null;
       window.removeEventListener("keyup", onQuestKeyUp);
+      window.removeEventListener("blur", onEjectBlur);
       delete (window as unknown as Record<string, unknown>).__cityQuests;
       unregisterPlacer?.();
       placer.dispose();
@@ -15154,6 +15177,7 @@ export default function City() {
         touch={isTouch}
         onSmoke={() => jetsRef.current?.toggleSmoke()}
         onExit={() => jetsRef.current?.act(new THREE.Vector3())}
+        onEjectHold={(on) => jetsRef.current?.holdEject(on)}
         onBrake={(on) => { jetBrakeRef.current = on; }}
         onFire={(on) => { jetFireRef.current = on; }}
         onDogfight={() => jetsRef.current?.toggleDogfight()}

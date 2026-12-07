@@ -11,6 +11,7 @@ export function JetHud({
   touch,
   onSmoke,
   onExit,
+  onEjectHold,
   onBrake,
   onFire,
   onDogfight,
@@ -19,6 +20,8 @@ export function JetHud({
   touch: boolean;
   onSmoke: () => void;
   onExit: () => void;
+  /** The phone's Eject button is held, not tapped: true on press, false on release. */
+  onEjectHold?: (on: boolean) => void;
   onBrake: (on: boolean) => void;
   onFire?: (on: boolean) => void;
   onDogfight?: () => void;
@@ -53,12 +56,22 @@ export function JetHud({
       ⚔️ Rascals left: {df.left} · Hull {"❤️".repeat(df.hp)}{"🖤".repeat(Math.max(0, df.max - df.hp))}
     </div>
   ) : null;
+  const ejectPill =
+    !ui.rolling && (ui.eject > 0 || ui.ejectHint) ? (
+      <div className="pointer-events-none fixed left-1/2 top-[40%] z-[60] -translate-x-1/2 overflow-hidden rounded-full border-2 border-red-400/80 bg-black/60 px-5 py-2 text-sm font-semibold text-white backdrop-blur-md" data-jet-eject-pill>
+        <span className="absolute inset-y-0 left-0 bg-red-500/50" style={{ width: `${Math.round(ui.eject * 100)}%` }} />
+        <span className="relative">
+          {ui.eject > 0 ? "🪂 Ejecting… keep holding" : touch ? "🪂 Hold the Eject button to bail out" : "🪂 Hold P to eject"}
+        </span>
+      </div>
+    ) : null;
   const btn =
     "pointer-events-auto rounded-full border-2 bg-black/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md active:scale-95";
   return (
     <>
       {ringsPill}
       {dogPill}
+      {ejectPill}
       <div className="pointer-events-none fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center text-white" data-jet-hud>
         {touch && (
           <div className="mb-2 flex gap-2">
@@ -87,9 +100,23 @@ export function JetHud({
                 {df ? "🏳️ Stop fight" : "⚔️ Dogfight"}
               </button>
             )}
-            <button className={`${btn} border-red-400/70`} onClick={(e) => { onExit(); e.currentTarget.blur(); }}>
-              {ui.rolling ? "🚶 Get out" : "🪂 Eject"}
-            </button>
+            {ui.rolling ? (
+              <button className={`${btn} border-red-400/70`} onClick={(e) => { onExit(); e.currentTarget.blur(); }}>
+                🚶 Get out
+              </button>
+            ) : (
+              <button
+                className={`${btn} relative overflow-hidden border-red-400/70`}
+                onPointerDown={(e) => { onEjectHold?.(true); e.currentTarget.setPointerCapture?.(e.pointerId); }}
+                onPointerUp={() => onEjectHold?.(false)}
+                onPointerCancel={() => onEjectHold?.(false)}
+                onContextMenu={(e) => e.preventDefault()}
+                data-jet-eject
+              >
+                <span className="absolute inset-y-0 left-0 bg-red-500/60" style={{ width: `${Math.round(ui.eject * 100)}%` }} />
+                <span className="relative">🪂 Hold to eject</span>
+              </button>
+            )}
           </div>
         )}
         {ui.jetName && (
@@ -113,7 +140,7 @@ export function JetHud({
         </div>
         {!touch && (
           <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
-            W climb · S dive · A/D bank · Shift burner · R fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · E {ui.rolling ? "climb out" : "eject"}
+            W climb · S dive · A/D bank · Shift burner · R fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · {ui.rolling ? "E climb out" : "hold P to eject"}
           </div>
         )}
       </div>

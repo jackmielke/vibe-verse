@@ -95,8 +95,11 @@ st = await J("state");
 console.log("over the city:", st.pos?.map((v) => v.toFixed(1)).join(","), "bank", st.bank.toFixed(2), "smoke puffs", st.smoke);
 await snap("10-over-the-city");
 console.log("hud:", !!(await page.$("[data-jet-hud]")));
-// Eject.
-await page.keyboard.press("KeyE");
+// Eject: P is held for 0.9 s of wall clock, which is a few frames here.
+await page.keyboard.down("KeyP");
+await page.waitForTimeout(1500);
+await page.keyboard.up("KeyP");
+if ((await J("state")).flying) await J("eject");
 await page.waitForTimeout(3000);
 st = await J("state");
 console.log("after eject:", st.flying, "player", JSON.stringify(await page.evaluate(() => window.__cityPos?.() ?? null)));

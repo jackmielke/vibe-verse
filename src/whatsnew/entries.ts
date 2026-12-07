@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-07-jet-eject",
+    date: "2026-12-07",
+    emoji: "🪂",
+    title: "Jets: no more surprise ejects or cloud crashes",
+    body:
+      "Flying a jet in Vibe City, bailing out is now a held P (or holding the Eject button on a phone), so a stray tap of E no longer drops you out of the sky. On the carrier deck E still climbs out. Jets also fly straight through clouds and thin things like lamp posts and spires instead of exploding.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "story-watch-season-one",
     date: "2026-12-07",
     emoji: "🎬",

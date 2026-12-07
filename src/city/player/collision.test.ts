@@ -174,3 +174,12 @@ describe("segmentFraction (the chase camera's wall check)", () => {
     expect(inside.segmentFraction(0, 1.5, 0, 5, 1.5, 0)).toBe(1);
   });
 });
+
+describe("skip predicate", () => {
+  it("lets a caller fly through boxes it skips (a jet through a cloud)", () => {
+    const w = world([box({ height: 200, base: 180, bouncy: 16 })]);
+    expect(w.isBlocked(0, 0, 190)).toBe(true);
+    expect(w.isBlocked(0, 0, 190, (b) => !!b.bouncy)).toBe(false);
+    expect(w.supportAt(0, 0, 210, (b) => !!b.bouncy).height).toBe(0);
+  });
+});

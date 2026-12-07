@@ -86,12 +86,13 @@ export class CollisionWorld {
    * The returned object is REUSED between calls — read what you need
    * before calling again.
    */
-  supportAt(x: number, z: number, refY: number): Surface {
+  supportAt(x: number, z: number, refY: number, skip?: (b: WorldBox) => boolean): Surface {
     const out = this.scratch;
     let h = -Infinity;
     out.bouncy = 0;
 
     for (const b of this.boxes) {
+      if (skip?.(b)) continue;
       if (b.height <= refY && b.height > h && this.overlapsXZ(b, x, z)) {
         h = b.height;
         out.bouncy = b.bouncy ?? 0;
@@ -118,9 +119,14 @@ export class CollisionWorld {
     return this.supportAt(x, z, refY).height;
   }
 
-  /** True when the body (feet at y, head at y+standHeight) is inside a column. */
-  isBlocked(x: number, z: number, y: number): boolean {
+  /**
+   * True when the body (feet at y, head at y+standHeight) is inside a column.
+   * `skip` leaves some boxes out of the question: a jet flies through clouds
+   * and lamp posts rather than exploding on them (Jack, Dec 7).
+   */
+  isBlocked(x: number, z: number, y: number, skip?: (b: WorldBox) => boolean): boolean {
     for (const b of this.boxes) {
+      if (skip?.(b)) continue;
       // The 0.4 lets you step up onto a low ledge instead of being
       // stopped dead by it.
       if (y < b.height - 0.4 && y + this.standHeight > b.base && this.overlapsXZ(b, x, z)) {
