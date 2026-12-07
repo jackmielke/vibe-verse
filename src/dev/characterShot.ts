@@ -28,6 +28,14 @@ import { buildProceduralPilot, type ProceduralPilot } from "@/components/city/pr
 import { findCharacter } from "@/lib/characters";
 import { loadCharacterRig, type CharacterRig } from "@/lib/characterRig";
 
+/** Extra room around a GLB face, per character: 1 is the default framing. */
+const FACE_ZOOM_OUT: Record<string, number> = {
+  vibey: 1.45,
+  Cow: 1.45,
+  Pirate_Skeleton: 1.4,
+  Pirate_Shark: 1.75,
+};
+
 export interface ShotOptions {
   width?: number;
   height?: number;
@@ -224,6 +232,9 @@ export async function shootCharacter(
       aimY = top - size.y * 0.2;
       fitH = size.y * 0.5;
     }
+    /* Hand-tuned air for the ones whose head bone sits oddly or whose face is
+       the whole body (Jack, Dec 7: Vibey, the cow, the skeleton, the shark). */
+    fitH *= FACE_ZOOM_OUT[designId] ?? 1;
     fitW = fitH / camera.aspect;
   }
 
