@@ -26,6 +26,7 @@ import { lineDur, type Chapter, type Cut, type CueApi, type Mission, type Step, 
 import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
 import { SEASON_CUTS, hideSeason } from "./vibelife/season";
 import { STUDIO_CUTS } from "@/studio/films";
+import { createStoryVoice } from "./voice";
 
 /** Film-only cuts (the Vibe Life episodes and the studio's films): playable through the dev hook, never a mission. */
 const FILM_CUTS: Record<string, Cut> = { ...SEASON_CUTS, ...STUDIO_CUTS };
@@ -42,6 +43,8 @@ export { CHAPTER1, CUTS };
 export const CURRENT_CHAPTER: Chapter = CHAPTER1;
 
 export interface StoryHost extends StoryHostLike {
+  /** The page's mute switch; voices stay quiet while it is on. */
+  muted?(): boolean;
   toast(title: string, description?: string): void;
   earn(n: number, why: string): void;
   warp(x: number, y: number, z: number): void;
@@ -90,7 +93,7 @@ export interface StoryUi {
 export interface StoryMenu {
   chapter: string;
   blurb: string;
-  missions: Array<{ title: string; blurb: string; done: boolean }>;
+  missions: Array<{ id: string; title: string; blurb: string; done: boolean }>;
   current: number | null;
   next: number;
   complete: boolean;
@@ -171,6 +174,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
   group.name = "story";
   const stage = createStage();
   group.add(stage.group);
+  const voice = createStoryVoice({ muted: () => host.muted?.() ?? false });
   const beacon = beaconMesh();
   group.add(beacon);
   // A soft key light that rides along with a cutscene's camera, so faces read
@@ -537,8 +541,14 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       camYaw = ctx.camYaw;
       // Whoever's line is up moves their mouth: a cut's timed lines, or the
       // line on screen in a conversation.
-      const speaking = cut ? lineAt(cut.cut, cutT())?.who : dialog ? dialog.lines[dialog.i]?.who : null;
+      const cutLine = cut ? lineAt(cut.cut, cutT()) : null;
+      const speaking = cut ? cutLine?.who : dialog ? dialog.lines[dialog.i]?.who : null;
       stage.speak(speaking ?? null);
+      // And says it out loud, when the line has a recorded take.
+      if (cut) {
+        voice.preload(cut.cut.id, cut.cut.lines.length);
+        voice.line(cut.cut.id, cutLine ? cut.cut.lines.indexOf(cutLine) : null);
+      } else voice.line(null, null);
       stage.update(ctx.t, ctx.dt);
       if (banner && ctx.t > banner.until) banner = null;
       if (mi < 0) {
@@ -625,6 +635,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       return false;
     },
     start(i) {
+      voice.unlock();
       if (mi < 0) prevSky = host.currentSky();
       mi = Math.max(0, Math.min(chapter.missions.length - 1, i));
       si = 0;
@@ -681,7 +692,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       return {
         chapter: `Chapter 1: ${chapter.title}`,
         blurb: chapter.blurb,
-        missions: chapter.missions.map((m) => ({ title: m.title, blurb: m.blurb, done: done.includes(m.id) })),
+        missions: chapter.missions.map((m) => ({ id: m.id, title: m.title, blurb: m.blurb, done: done.includes(m.id) })),
         current: mi >= 0 ? mi : null,
         next: next < 0 ? 0 : next,
         complete: next < 0,
@@ -756,6 +767,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       state: () => ({ mi, si, step: step()?.kind ?? null, cut: cut ? { id: cut.cut.id, t: cutT() } : null, dialog: !!dialog, saved }),
     },
     dispose() {
+      voice.dispose();
       stage.dispose();
       beacon.traverse((o) => {
         const m = o as THREE.Mesh;

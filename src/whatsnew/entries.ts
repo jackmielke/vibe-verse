@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "story-watch-season-one",
+    date: "2026-12-07",
+    emoji: "🎬",
+    title: "Watch Season 1 inside Story mode",
+    body: "Open 📖 Story in Vibe City and pick Watch Season 1: every Vibe Life episode, the Big Chill episodes and the full season movie play right where you stand, then roll on to the next one. Story cutscenes now speak their lines out loud too.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-profile-photos",
     date: "2026-12-07",
     emoji: "📸",

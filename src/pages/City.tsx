@@ -2632,6 +2632,7 @@ export default function City() {
     questsRef.current = quests;
     // Story Mode (src/city/story): the campaign. Idle until started from 📖 Story.
     const story = createStory({
+      muted: () => mutedRef.current,
       toast: (title, description) => toast(title, { description }),
       earn: (n, why) => {
         vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;

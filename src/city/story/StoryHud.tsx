@@ -7,6 +7,9 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Story, StoryUi } from "./index";
+import type { Film } from "@/city/cinema/films";
+import { FILMS } from "@/city/cinema/films";
+import { MISSION_FILM, StoryTheater, StoryWatchList } from "./StoryFilms";
 
 const EMPTY: StoryUi = {
   active: false,
@@ -44,6 +47,12 @@ export function StoryHud({
     if (controlled) onOpenChange?.(next);
     else setOpenLocal(next);
   };
+  const [tab, setTab] = useState<"play" | "watch">("play");
+  const [watching, setWatching] = useState<Film | null>(null);
+  const watch = (f: Film) => {
+    setWatching(f);
+    setOpen(false);
+  };
   const last = useRef("");
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -76,7 +85,9 @@ export function StoryHud({
         </button>
       )}
 
-      {open && menu && !inCut && (
+      {watching && <StoryTheater film={watching} onClose={() => setWatching(null)} />}
+
+      {open && menu && !inCut && !watching && (
         <div
           className={`fixed z-40 max-h-[70vh] w-[22rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl border border-sky-200/25 bg-zinc-950/92 p-4 text-sm text-white shadow-2xl backdrop-blur ${
             compact ? "left-2 top-[10rem]" : "left-3 top-[12rem]"
@@ -89,6 +100,24 @@ export function StoryHud({
               ✕
             </button>
           </div>
+          <div className="mb-3 flex gap-1 rounded-full bg-white/5 p-1 text-xs font-semibold" role="tablist">
+            {(["play", "watch"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`flex-1 rounded-full px-3 py-1 ${tab === t ? "bg-sky-400 text-zinc-950" : "text-white/70 hover:text-white"}`}
+                data-testid={`story-tab-${t}`}
+              >
+                {t === "play" ? "🎮 Play" : "🎬 Watch Season 1"}
+              </button>
+            ))}
+          </div>
+          {tab === "watch" ? (
+            <StoryWatchList onPlay={watch} />
+          ) : (
+          <>
           <p className="mb-3 text-xs text-white/60">{menu.blurb} A GTA Junior story: paint, water and snowballs, nobody gets hurt.</p>
           <ol className="mb-3 space-y-1.5">
             {menu.missions.map((m, i) => (
@@ -98,6 +127,19 @@ export function StoryHud({
                   <span className="font-semibold">{m.title}</span>
                   <span className="block text-[11px] text-white/55">{m.blurb}</span>
                 </span>
+                {MISSION_FILM[m.id] && (m.done || i < menu.next) && (
+                  <button
+                    onClick={() => {
+                      const f = FILMS.find((x) => x.key === MISSION_FILM[m.id]);
+                      if (f) watch(f);
+                    }}
+                    className="rounded-full bg-white/5 px-1.5 py-0.5 text-[11px] hover:bg-white/20"
+                    title="Watch this part as a film"
+                    aria-label={`Watch ${m.title} as a film`}
+                  >
+                    🎬
+                  </button>
+                )}
                 {(m.done || i <= menu.next) && (
                   <button
                     onClick={() => {
@@ -138,7 +180,11 @@ export function StoryHud({
               Reset progress
             </button>
           </div>
-          <p className="mt-3 text-[11px] text-white/45">The episodes of this chapter play in the Vibe Cinema.</p>
+          <p className="mt-3 text-[11px] text-white/45">
+            Want the films? <button onClick={() => setTab("watch")} className="underline hover:text-white">🎬 Watch Season 1</button> plays every episode right here.
+          </p>
+          </>
+          )}
         </div>
       )}
 
