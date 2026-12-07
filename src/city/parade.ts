@@ -412,7 +412,7 @@ export function buildParade(opts: { lowDetail?: boolean } = {}): Parade {
     return g;
   };
   const gingerFloat = () => {
-    const g = wagon("MERRY CHRISTMAS", "#b3202a", "#ffffff", 0x1f6b35);
+    const g = wagon("HAPPY HOLIDAYS", "#b3202a", "#ffffff", 0x1f6b35);
     const ginger = std(0xa8642c, { roughness: 0.8 });
     const icing = std(0xffffff, { roughness: 0.5 });
     const house = mesh(box, ginger); house.scale.set(4, 3, 3.2); house.position.set(-1, 3, 0); g.add(house);
