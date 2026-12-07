@@ -1,10 +1,14 @@
 /**
  * The on-screen half of the Snow War (the war itself is src/city/snowwar):
- * the event chip at the top, the battle bar, the result card, subtitles for
- * the Admiral and the crew, the snowmobile button and the frozen vignette.
+ * the event chip at the top, the battle bar, subtitles for the Admiral and
+ * the crew, the snowmobile button and the frozen vignette. The result is one
+ * line on the chip, plus one quiet toast only if you fought in it (Jack,
+ * Dec 7: a giant centred FROZEN card was noise to somebody walking by).
  */
 import type { SnowWarHud as Hud } from "@/city/snowwar/snowWar";
 import { mmss } from "@/city/snowwar/schedule";
+import { useEffect, useRef } from "react";
+import { toast } from "@/city/quietToast";
 
 const WHO: Record<string, { name: string; color: string }> = {
   ADMIRAL: { name: "The Admiral", color: "#9fe3ff" },
@@ -13,10 +17,11 @@ const WHO: Record<string, { name: string; color: string }> = {
   FROSTWING: { name: "Frostwing", color: "#7dd3fc" },
 };
 
+/** One line each: what happened, in words a passer-by understands. */
 const RESULT = {
-  victory: { title: "VICTORY", line: "The Ice Fortress fell. Vibe City stays loud.", color: "#ffd166" },
-  held: { title: "THE FORTS HELD", line: "The Frostwing pulled back to the ice.", color: "#86efac" },
-  frozen: { title: "FROZEN", line: "The Frostwing reached the plaza. Lovely and quiet, says the Admiral.", color: "#9fe3ff" },
+  victory: "🏆 Snow War won: the penguins' Ice Fortress fell",
+  held: "🛡️ Snow War over: the forts held the penguins back",
+  frozen: "🧊 Snow War lost: the penguins froze the plaza",
 } as const;
 
 export function SnowWarHud(props: {
@@ -34,6 +39,16 @@ export function SnowWarHud(props: {
 }) {
   const { hud, touch, muted } = props;
   const k = touch ? "" : " (E)";
+  /* One toast per war, and only for somebody who fought in it. */
+  const toasted = useRef(0);
+  useEffect(() => {
+    if (!hud.outcome || toasted.current === hud.id) return;
+    if (hud.endedAgo < 0 || hud.endedAgo > 10) return;
+    if (hud.kos <= 0 && hud.paid <= 0) return;
+    toasted.current = hud.id;
+    const you = `You knocked down ${hud.kos} Frostwing${hud.kos === 1 ? "" : "s"}${hud.paid ? `, +${hud.paid} ✦` : ""}.`;
+    toast(`${RESULT[hud.outcome]}. ${you}`);
+  }, [hud.outcome, hud.id, hud.endedAgo, hud.kos, hud.paid]);
   return (
     <>
       {/* The chip: what is happening and how long for. */}
@@ -85,11 +100,14 @@ export function SnowWarHud(props: {
               )}
             </div>
           )}
+          {hud.phase === "wrap" && hud.outcome && (
+            <div className="mt-1 text-sky-100/90 truncate">{RESULT[hud.outcome]}</div>
+          )}
           {hud.phase === "battle" && (
             <div className="mt-1.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sky-100/90 truncate">
-                  {hud.outcome === "victory" ? "🏆 The Ice Fortress fell!" : hud.outcome === "frozen" ? "🧊 The plaza froze" : hud.waveName}
+                  {hud.outcome ? RESULT[hud.outcome] : hud.waveName}
                 </span>
                 {!hud.inField && (
                   <button onClick={props.onGo} className="shrink-0 rounded-full bg-sky-300 text-slate-900 font-bold px-2.5 py-0.5 hover:bg-white">
@@ -124,24 +142,6 @@ export function SnowWarHud(props: {
           )}
         </div>
       </div>}
-
-      {/* The result. */}
-      {!muted && hud.outcome && (hud.phase === "wrap" || (hud.endedAgo >= 0 && hud.endedAgo < 10)) && (
-        <div className="fixed top-[30%] left-1/2 -translate-x-1/2 z-30 pointer-events-none text-center animate-in fade-in zoom-in duration-500">
-          <div
-            className="font-heading font-black tracking-[0.2em] text-4xl md:text-6xl"
-            style={{ color: RESULT[hud.outcome].color, textShadow: "0 0 24px rgba(125,211,252,0.8), 0 4px 0 rgba(0,0,0,0.45)" }}
-          >
-            {RESULT[hud.outcome].title}
-          </div>
-          <div className="mt-2 text-white text-sm md:text-base drop-shadow">{RESULT[hud.outcome].line}</div>
-          {(hud.kos > 0 || hud.paid > 0) && (
-            <div className="mt-1 text-sky-100 text-xs md:text-sm drop-shadow">
-              You knocked down {hud.kos} Frostwing{hud.paid ? ` · +${hud.paid} ✦` : ""}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Subtitles. */}
       {!muted && hud.caption && (
