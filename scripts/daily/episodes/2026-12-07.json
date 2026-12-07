@@ -1,0 +1,173 @@
+{
+ "date": "2026-12-07",
+ "kicker": "Monday, December 7",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-07.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-07.mp4",
+ "shots": [
+  {
+   "image": "/mnt/project-files/defend-london/skyline.jpg",
+   "box": [
+    0,
+    88,
+    1280,
+    632
+   ],
+   "d": 6.0,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/defend-london/raid.jpg",
+   "box": [
+    0,
+    88,
+    1280,
+    632
+   ],
+   "d": 4.6,
+   "zoom": 0.07
+  },
+  {
+   "image": "/mnt/project-files/defend-london/biplane.jpg",
+   "box": [
+    0,
+    150,
+    1280,
+    694
+   ],
+   "d": 5.0,
+   "zoom": 0.1
+  },
+  {
+   "image": "/mnt/project-files/defend-london/raid.jpg",
+   "box": [
+    300,
+    300,
+    1280,
+    717
+   ],
+   "d": 4.0,
+   "zoom": 0.06
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/circus-midway.mp4",
+   "t": 0.0,
+   "d": 3.6
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/circus-ride-elephant.mp4",
+   "t": 0.0,
+   "d": 4.0
+  },
+  {
+   "image": "/mnt/project-files/circus/aerial.png",
+   "box": [
+    0,
+    100,
+    1280,
+    645
+   ],
+   "d": 2.8,
+   "zoom": 0.05
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/sky-sunset-plaza.mp4",
+   "t": 0.0,
+   "d": 3.0
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/city-atlantis-gate.mp4",
+   "t": 0.0,
+   "d": 3.4
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/atlantis-temple.mp4",
+   "t": 0.0,
+   "d": 3.4
+  },
+  {
+   "image": "/mnt/project-files/live-map/full-map-desktop.png",
+   "box": [
+    0,
+    150,
+    1000,
+    575
+   ],
+   "d": 4.0,
+   "zoom": 0.05
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/city-drone-sunset.mp4",
+   "t": 0.0,
+   "d": 5.0
+  }
+ ],
+ "captions": [
+  [
+   0.0,
+   2.56,
+   "Daily log. December the seventh."
+  ],
+  [
+   3.12,
+   5.44,
+   "Most of today belongs to Kai."
+  ],
+  [
+   5.76,
+   9.36,
+   "London, at night, under attack by penguins."
+  ],
+  [
+   9.84,
+   13.84,
+   "Zeppelins, bombers, and a biplane from 1917."
+  ],
+  [
+   14.32,
+   17.52,
+   "That is a new game, called Defend London."
+  ],
+  [
+   18.0,
+   21.32,
+   "At the circus, you can now be fired from a cannon."
+  ],
+  [
+   21.52,
+   25.04,
+   "And Peanut the elephant, it turns out, can fly."
+  ],
+  [
+   25.28,
+   26.72,
+   "Mostly into the sea."
+  ],
+  [
+   27.2,
+   30.08,
+   "Hot dog carts roll along the sidewalks."
+  ],
+  [
+   30.32,
+   35.4,
+   "Atlantis looks properly old now, with a bronze Poseidon on the inner ring."
+  ],
+  [
+   35.6,
+   39.4,
+   "And there is a map, with a dot for everyone who is here."
+  ],
+  [
+   39.68,
+   40.88,
+   "Thank you, Kai."
+  ],
+  [
+   40.92,
+   41.92,
+   "See you tomorrow."
+  ]
+ ]
+}
