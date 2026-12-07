@@ -18,6 +18,7 @@
 //   check  {}                                -> GET /2/users/me, proves the keys work
 //   post   { text, media_url?, alt? }        -> uploads the media (mp4/jpg/png/gif)
 //                                               with the chunked v2 upload, then posts
+//   delete { id }                            -> takes one of Vibey's posts down
 //
 // Auth to X is OAuth 2.0 (PKCE, offline.access) when X_CLIENT_ID is set.
 // Apps created on or after Dec 1 2026 cannot use OAuth 1.0a at all, and
@@ -339,6 +340,13 @@ Deno.serve(async (req) => {
       const out = await x("POST", "/2/tweets", { json: tweet });
       const id = out?.data?.id;
       return json({ ok: true, id, url: id ? `https://x.com/vibey_ai/status/${id}` : null, media });
+    }
+
+    if (action === "delete") {
+      const id = String(body.id ?? "");
+      if (!/^\d{5,25}$/.test(id)) return json({ ok: false, error: "id must be a post id" }, 400);
+      const out = await x("DELETE", `/2/tweets/${id}`);
+      return json({ ok: true, deleted: !!out?.data?.deleted, id });
     }
 
     return json({ ok: false, error: `unknown action ${action}` }, 400);
