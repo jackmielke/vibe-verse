@@ -76,7 +76,10 @@ await shot("01-email");
 
 console.log("· ask for a code");
 await page.getByPlaceholder("your@email.com").fill("jack@example.com");
-await page.getByRole("button", { name: /Send me a code/i }).click();
+// Password is the default door (Dec 7); the code is the backup button.
+await page.getByRole("button", { name: /Send me a code instead/i }).click();
+await page.waitForTimeout(400);
+await page.getByRole("button", { name: /^Send me a code$/i }).click();
 await page.waitForTimeout(1400);
 await shot("02-code-box");
 console.log(`   code requested: ${otpSends === 1}`);

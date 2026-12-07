@@ -1,11 +1,11 @@
 /**
- * VibeAuthDialog — code-first sign in, no app-switching required. Enter
- * your email, get a 6-digit code, paste it right here. The same email
- * also carries a magic link for people who prefer tapping it. A password
- * is the second door, a full-size button right under the first (it used to
- * be a faint text link, and Jack could not find it). Below the divider are
- * the doors that skip the email entirely: Google, GitHub and MetaMask, all
- * shown as coming soon until they are switched on.
+ * VibeAuthDialog: email and password first (Jack, Dec 7: "the default, when we
+ * say log in, should be email and password"), with "Send me a code instead"
+ * as the backup door, a full-size button right under the first. The code path
+ * emails a 6-digit code you paste right here, and the same email carries a
+ * magic link for people who prefer tapping it. Below the divider are the
+ * doors that skip the email entirely: Google, GitHub and MetaMask, all shown
+ * as coming soon until they are switched on.
  *
  * All four end in the same place — a Supabase session — so nothing
  * downstream (`useVibeIdentity`, Vibecoin, the wardrobe, RLS) has to know
@@ -52,7 +52,7 @@ interface Props {
 type Mode = "magic" | "password";
 
 export default function VibeAuthDialog({ open, onOpenChange }: Props) {
-  const [mode, setMode] = useState<Mode>("magic");
+  const [mode, setMode] = useState<Mode>("password");
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,7 +86,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
   }, [open]);
 
   const reset = () => {
-    setMode("magic");
+    setMode("password");
     setIsSignUp(false);
     setEmail("");
     setPassword("");
@@ -498,7 +498,7 @@ export default function VibeAuthDialog({ open, onOpenChange }: Props) {
                 className="w-full h-12 rounded-xl border border-white/25 bg-white/[0.04] hover:bg-white/10 transition flex items-center justify-center gap-2 text-sm font-semibold text-white disabled:opacity-40"
               >
                 <Mail className="h-4 w-4" />
-                Email me a code instead
+                Send me a code instead
               </button>
 
               <button
