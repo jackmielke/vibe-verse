@@ -394,6 +394,28 @@ houses, the ride and the Dash, `CableCarHud.tsx`).
   bell, go, dash, path, seek, freeze}`; `node scripts/city-hill.mjs <dir>
   [views|ride|dash|night]`.
 
+## Vibe Biz Row (own a business)
+
+Four storefronts for sale on block (4, 3), across the parade street from the
+plaza: `src/city/biz/` (`layout.ts` every number and rule, pure and tested in
+`src/test/cityBiz.test.ts`; `index.ts` the row; `BizHud.tsx` the card).
+Lemonade Stand 25, Taco Window 120, Boba Bar 300, Dog Spa 600.
+
+- **The till is the wall clock.** It fills at the shop's hourly rate while you
+  are anywhere or offline, up to four hours, and E or Collect empties it.
+  Behind the counter (the gap at its east end) E serves the front of the line
+  for a tip. Levels: Just you, Hired help (a helper serves the line when you
+  are not there, 2x), Famous (neon, faster line, 3.5x).
+- **A prototype on purpose: ownership is this device's** (localStorage
+  `city.biz`), so other players see the shops For Sale. Coins go through the
+  city jar mirror like every city payout, capped at `DAY_CAP` (250) a UTC day
+  from businesses; what the cap holds back stays in the till.
+- No real lights (night is emissive plus an additive wash), the four
+  buildings are one vertex-coloured mesh, customers are a small pool.
+- `?spawn=biz`; `window.__cityBiz.{ui, act, buy, collect, serve, upgrade,
+  rename, age(h), reset, debug, coins(n)}`; `node scripts/city-biz.mjs <dir>`
+  buys, collects, serves and shoots it by day and night.
+
 ## The Night Market
 
 One block that keeps two sets of hours: block (1, 3), centred x -120,
@@ -1203,6 +1225,30 @@ and the drum.
   real Chinese on the signs, no put-on accents. Keep it that way.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
+
+## Vibe Pier
+
+A seaside amusement pier off the west beach at the end of the z = -60 street,
+pointing into the sunset (the sky's low sun is at -x): `src/city/pier/`
+(`layout.ts` every number, pure, tested in `src/test/cityPier.test.ts`;
+`index.ts` the build; `PierHud.tsx`). Boardwalk x -182 to -300, head
+platform x -300 to -352, z -88 to -32. Vibe Hill (cable cars) is north of the
+marina and the bridge is at z = -140; keep new builds off this box.
+
+- **The Sunset Wheel** stands face-on to the beach so it silhouettes against
+  the sun from the shore. One ride is one turn (72 s); the wheel and the
+  carousel are pure functions of the pier's clock (`gondolaPos`, `horsePos`),
+  and a rider is placed on them every frame by City's `pier.riding()` branch.
+  Space or E hops off.
+- **Games**: Ring Toss and Bottle Smash are three throws on a power meter
+  (the HUD draws it from `game.t0`, the same clock the pier judges against),
+  two hits wins; Lucky Ducks is a pick. Prizes pay coins through the city jar
+  mirror, capped `PAY.dailyCap` a day per device (localStorage `city.pier`).
+- No real lights: bulbs are Points (the wheel's are bigger, it is seen from
+  the whole west side), lamp globes are emissive. Gondolas and horses are
+  instanced.
+- `?spawn=pier`; `window.__cityPier.{go, act, ui, debug, board, hop, settle,
+  warpTo}`; `node scripts/city-pier.mjs <dir> [views|play|ride|phone]`.
 
 ## Dude Heaven
 

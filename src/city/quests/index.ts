@@ -18,6 +18,7 @@ import { buildRivetQuest } from "./rivet";
 import { buildRockBreak } from "./rockBreak";
 import { buildRockMinds } from "./rockMinds";
 import { buildHeist } from "./heist";
+import { buildJobs } from "./jobs";
 import type { GunKind } from "@/city/mayhem";
 import { QUEST_HATS, earnedQuestHats, wornQuestHat } from "./hats";
 
@@ -88,10 +89,12 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
   const minds = buildRockMinds(host, rock);
   // The Great Un-Filing: the vault heist at the Building Department, cell (5,3).
   const heist = buildHeist(host, { lowDetail: opts.lowDetail });
-  group.add(granny.group, fishing.group, racing.group, sprint.group, rivet.group, rock.group, minds.group, heist.group);
+  // Odd Jobs: Gigi's kiosk in the plaza's north-east corner (dog walks, pizza, cabs).
+  const jobs = buildJobs(host);
+  group.add(granny.group, fishing.group, racing.group, sprint.group, rivet.group, rock.group, minds.group, heist.group, jobs.group);
 
   type Owner = { dialog(): Dialog | null; choose(id: string): void; closeDialog(): void };
-  const owners: Owner[] = [granny, fishing, racing, sprint, rivet, rock, heist];
+  const owners: Owner[] = [granny, fishing, racing, sprint, rivet, rock, heist, jobs];
 
   let prompt: Prompt | null = null;
   let tracker: QuestUi["tracker"] = null;
@@ -111,11 +114,12 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
       const jail = rock.update(c);
       minds.update(c);
       const job = heist.update(c);
+      const gig = jobs.update(c);
       // The nearest prompt wins; an active quest's own prompt (strike!) is at distance 0.
-      const ps = [granny.prompt(c), fishing.prompt(c), racing.prompt(c), sprint.prompt(c), rivet.prompt(c), rock.prompt(c), minds.prompt(c), heist.prompt(c)].filter((p): p is Prompt => !!p);
+      const ps = [granny.prompt(c), fishing.prompt(c), racing.prompt(c), sprint.prompt(c), rivet.prompt(c), rock.prompt(c), minds.prompt(c), heist.prompt(c), jobs.prompt(c)].filter((p): p is Prompt => !!p);
       ps.sort((a, b) => a.dist - b.dist);
       prompt = ps[0] ?? null;
-      const tr = rock.tracker(c) ?? minds.tracker(c) ?? heist.tracker(c) ?? granny.tracker(c) ?? rivet.tracker(c);
+      const tr = rock.tracker(c) ?? minds.tracker(c) ?? heist.tracker(c) ?? granny.tracker(c) ?? rivet.tracker(c) ?? jobs.tracker(c);
       if (tr) {
         let arrow: number | undefined;
         if (tr.target) {
@@ -126,7 +130,7 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
         }
         tracker = { emoji: tr.emoji, text: tr.text, sub: tr.sub, arrow };
       } else tracker = null;
-      return jail ?? job ?? beam ?? step ?? climb;
+      return jail ?? job ?? beam ?? step ?? climb ?? gig;
     },
     act() {
       // An open dialog takes E as its first option.
@@ -179,6 +183,7 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
       const rv = rivet.log();
       const rk = rock.log();
       const hs = heist.log();
+      const jb = jobs.log();
       const earned = earnedQuestHats();
       return {
         quests: [
@@ -194,12 +199,13 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
           { title: rv.title, status: rv.status, at: [rivet.at.x + 2.5, 0.3, rivet.at.z], extra: rv.extra },
           { title: rk.title, status: rk.status, at: [rock.at.x, rock.at.y + 0.3, rock.at.z + 5] },
           { title: hs.title, status: hs.status, at: [heist.at.x, heist.at.y, heist.at.z] },
+          { title: jb.title, status: jb.status, at: [jobs.at.x - 1.5, 0.2, jobs.at.z + 2.5], extra: jb.extra },
         ],
         hats: QUEST_HATS.map((h) => ({ id: h.id, name: h.name, emoji: h.emoji, earned: earned.includes(h.id) })),
         worn: wornQuestHat(),
       };
     },
-    dev: () => ({ granny: granny.dev(), fishing: (op?: string) => fishing.dev(op), racing: (op?: string) => racing.dev(op), sprint: (op?: string) => sprint.dev(op), rivet: (op?: string) => rivet.dev(op), rock: (op?: string, arg?: number) => rock.dev(op, arg), minds: (op?: string, arg?: string) => minds.dev(op, arg), heist: (op?: string, arg?: number) => heist.dev(op, arg), last: lastCtx?.player.toArray() }),
+    dev: () => ({ granny: granny.dev(), fishing: (op?: string) => fishing.dev(op), racing: (op?: string) => racing.dev(op), sprint: (op?: string) => sprint.dev(op), rivet: (op?: string) => rivet.dev(op), rock: (op?: string, arg?: number) => rock.dev(op, arg), minds: (op?: string, arg?: string) => minds.dev(op, arg), heist: (op?: string, arg?: number) => heist.dev(op, arg), jobs: (op?: string, arg?: string) => jobs.dev(op, arg), last: lastCtx?.player.toArray() }),
     dispose() {
       granny.dispose();
       fishing.dispose();
@@ -209,6 +215,7 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
       rock.dispose();
       minds.dispose();
       heist.dispose();
+      jobs.dispose();
     },
   };
 }

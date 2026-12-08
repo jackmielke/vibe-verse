@@ -51,6 +51,61 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-08-odd-jobs",
+    date: "2026-12-08",
+    emoji: "📋",
+    title: "Odd jobs in Vibe City",
+    body:
+      "Gigi's Odd Jobs kiosk in the corner of Vibe Plaza pays coins for little jobs. Walk a dog round the plaza (watch out for squirrels, and bring a bag), run a pizza across town before it goes cold, or drive a cab and pick up fares in any car.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-arcade-prizes",
+    date: "2026-12-08",
+    emoji: "🥊",
+    title: "Win games, win coins",
+    body:
+      "Winning in the Vibe Arcade now pays Vibey Coins on top of tickets. Haymaker Boxing is a pro career: every opponent pays a bigger purse, a knockout pays extra, and your record builds toward the belt.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-vibe-biz-row",
+    date: "2026-12-08",
+    emoji: "🏪",
+    title: "Own a business on Vibe Biz Row",
+    body:
+      "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
+    tag: "new",
+    route: "/city?spawn=biz",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-vibe-pier",
+    date: "2026-12-08",
+    emoji: "🎡",
+    title: "Vibe Pier opens on the west beach",
+    body:
+      "Walk to the end of the street by the bridge and out onto Vibe Pier. Ride the Sunset Wheel for one full turn and watch the sun go down over the sea, hop on the Seaside Carousel, and win prizes and coins at Ring Toss, Bottle Smash and Lucky Ducks.",
+    tag: "new",
+    route: "/city?spawn=pier",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-city-quiet-loading",
+    date: "2026-12-08",
+    emoji: "🤫",
+    title: "Vibe City is quiet until you step in",
+    body:
+      "While Vibe City loads and you pick your character, the city no longer leaks sounds from around the spawn. Everything stays hushed until you press Enter, then the world fades in.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",

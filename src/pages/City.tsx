@@ -160,6 +160,10 @@ import { CircusHud } from "@/city/circus/CircusHud";
 import { buildNightMarket, type NightMarket } from "@/city/nightMarket";
 import { MARKET_RESERVE } from "@/city/nightMarket/layout";
 import { MarketHud } from "@/city/nightMarket/MarketHud";
+import { buildBiz, BIZ_RESERVE, type Biz } from "@/city/biz";
+import { BizHud } from "@/city/biz/BizHud";
+import { buildPier, type Pier } from "@/city/pier";
+import { PierHud } from "@/city/pier/PierHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
@@ -316,6 +320,7 @@ import { FOLK, type FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
 import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { soundtrack } from "@/soundtrack/director";
+import { hushWorldAudio } from "@/lib/audioSafety";
 import { cityCue } from "@/soundtrack/scene";
 import { MusicControl } from "@/soundtrack/MusicControl";
 import { createCalmMotion, calmModeFromUrl, createLocoPicker, type LocoClip } from "@/city/calmMotion";
@@ -545,6 +550,8 @@ const DIRECT_SPAWNS = new Set([
   "cablecar",
   "roadster",
   "market",
+  "biz",
+  "pier",
   "heights",
   "cntower",
   "chinatown",
@@ -1390,7 +1397,15 @@ export default function City() {
   const circusKnifeLeaveRef = useRef<(() => void) | null>(null);
   // The Night Market (src/city/nightMarket): a farmers market by day, a night market after dark.
   const marketRef = useRef<NightMarket | null>(null);
+  // Vibe Pier (src/city/pier): the Sunset Wheel, the carousel, carnival games.
+  const pierRef = useRef<Pier | null>(null);
+  const pierSpawnRef = useRef<(() => void) | null>(null);
+  const pierActRef = useRef<(() => void) | null>(null);
+  const pierHopRef = useRef<(() => void) | null>(null);
   const marketSpawnRef = useRef<(() => void) | null>(null);
+  // Vibe Biz Row (src/city/biz): four shops for sale across from the plaza.
+  const bizRef = useRef<Biz | null>(null);
+  const bizSpawnRef = useRef<(() => void) | null>(null);
   const marketActRef = useRef<(() => void) | null>(null);
   // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
   const heightsRef = useRef<Heights | null>(null);
@@ -2498,7 +2513,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE, BIZ_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2822,8 +2837,59 @@ export default function City() {
     scene.add(market.group);
     district.boxes.push(...market.boxes);
     marketRef.current = market;
+    // Vibe Pier, off the west beach at the end of the z = -60 street: the
+    // Sunset Wheel, the Seaside Carousel and three carnival booths.
+    const pier = buildPier({
+      say: (text, emoji) => toast(`${emoji} ${text}`),
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "win") snd.chime(8);
+        else if (k === "hit") snd.chime(5);
+        else if (k === "chime") snd.chime(2);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(pier.group);
+    district.boxes.push(...pier.boxes);
+    pierRef.current = pier;
     let marketNightPin: () => boolean | null = () => null;
     let marketNightSeen = false;
+    // Vibe Biz Row, block (4, 3) across the parade street from the plaza: buy a
+    // shop, the till fills on the wall clock, serve the line for tips.
+    const biz = buildBiz({
+      balance: () => vibeBalanceRef.current,
+      spend: (n) => {
+        if (vibeBalanceRef.current < n) return false;
+        vibeBalanceRef.current -= n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        return true;
+      },
+      earn: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+      say: (title, description) => toast(title, { description }),
+      playerName: () => localStorage.getItem("city.playerName") || "",
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "buy") snd.fanfare();
+        else if (k === "coin") snd.chime(5);
+        else snd.chime(2);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(biz.group);
+    district.boxes.push(...biz.boxes);
+    bizRef.current = biz;
+    for (const t of biz.textures) renderer.initTexture(t);
 
     // Vibe Heights, the apartment tower on block (5, 5) between the Arcade and
     // the Eiffel Tower: a marble lobby, two elevators, the Sky Deck, and your
@@ -3040,7 +3106,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials, ...chinatown.snowMaterials, ...market.snowMaterials, ...dude.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials, ...chinatown.snowMaterials, ...market.snowMaterials, ...pier.snowMaterials, ...dude.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -4147,6 +4213,8 @@ export default function City() {
       reg("chinatown", "Chinatown (the dragon gate)", "Vibe City", chinatown.entrance.clone(), ["chinatown", "china town", "dragon gate", "the gate", "dim sum", "dumplings", "jade lantern", "fortune cookie", "fortune cookies", "fortune", "dragon dance", "lion dance", "lanterns", "pagoda", "xiangqi", "chinese chess", "egg tarts", "tea shop", "grant avenue"]);
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
+      reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
+      reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
@@ -6733,8 +6801,12 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
           e.preventDefault();
           circusActRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && pierRef.current?.canAct(player.position)) {
+          e.preventDefault();
+          pierActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && marketRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && bizRef.current?.act(player.position)) e.preventDefault();
         else if (questsRef.current?.act()) e.preventDefault();
         else if (marketRef.current && marketRef.current.gloves() !== "none") {
           e.preventDefault();
@@ -8868,6 +8940,65 @@ export default function City() {
         go: () => marketSpawnRef.current?.(),
       };
     }
+    bizSpawnRef.current = () => {
+      player.position.copy(biz.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = biz.spawnYaw;
+    };
+    // Dev hook: `__cityBiz.ui()`, `.buy("tacos")`, `.age(3)` winds the tills on.
+    (window as unknown as Record<string, unknown>).__cityBiz = {
+      ui: () => biz.ui(),
+      act: () => biz.act(player.position),
+      buy: (id: Parameters<typeof biz.buy>[0]) => biz.buy(id),
+      collect: (id: Parameters<typeof biz.collect>[0]) => biz.collect(id),
+      serve: (id: Parameters<typeof biz.serve>[0]) => biz.serve(id),
+      upgrade: (id: Parameters<typeof biz.upgrade>[0]) => biz.upgrade(id),
+      rename: (id: Parameters<typeof biz.rename>[0], n: string) => biz.rename(id, n),
+      age: (h: number) => biz.age(h),
+      reset: () => biz.reset(),
+      debug: () => biz.debug(),
+      owned: () => biz.owned(),
+      go: () => bizSpawnRef.current?.(),
+      coins: (n: number) => {
+        vibeBalanceRef.current = n;
+        setVibeBalanceTick((k) => k + 1);
+      },
+    };
+    pierSpawnRef.current = () => {
+      pier.hopOff();
+      player.position.copy(pier.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = pier.spawnYaw;
+    };
+    pierHopRef.current = () => {
+      const d = pier.hopOff();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      onGround = false;
+      if (danceId === "rest-bench" || danceId === "rest-ride") setDance(null, true);
+    };
+    pierActRef.current = () => {
+      ensureAudioRef.current?.();
+      if (pier.riding()) pierHopRef.current?.();
+      else pier.act(player.position);
+    };
+    (window as unknown as Record<string, unknown>).__cityPier = {
+      go: () => pierSpawnRef.current?.(),
+      act: () => pierActRef.current?.(),
+      ui: () => pier.ui(),
+      debug: () => pier.debug(),
+      board: (k: "wheel" | "carousel") => pier.board(k),
+      hop: () => pierHopRef.current?.(),
+      settle: (s: number) => pier.settle(s),
+      warpTo: (x: number, z: number) => {
+        player.position.set(x, 2, z);
+        vel.set(0, 0, 0);
+        onGround = false;
+      },
+    };
     marketSpawnRef.current = () => {
       player.position.copy(market.spawn);
       vel.set(0, 0, 0);
@@ -9862,6 +9993,21 @@ export default function City() {
         if (r.done) {
           const best = snowPlay.sled.best();
           if (best !== null) toast(`🛷 Sled run: ${best.toFixed(1)} s`, { description: "Press E at the red sled to go again." });
+        }
+      } else if (pier.riding()) {
+        // On the Sunset Wheel or a carousel horse: the ride owns your
+        // position, the camera stays yours. Space or E hops off.
+        const s = pier.ride(dt);
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          vel.set(0, 0, 0);
+          onGround = s.done;
+          peakY = pos.y;
+          modelYaw = s.yaw;
+          if (s.done) {
+            if (danceId === "rest-bench" || danceId === "rest-ride") setDance(null, true);
+          } else if (danceId !== s.pose) setDance(s.pose, true);
+          if (jetInput && !circusSpaceHeld && !s.done) pierHopRef.current?.();
         }
       } else if (circus.riding()) {
         // Astride Sir Pounce or Peanut. The animal owns your position and the
@@ -11045,6 +11191,8 @@ export default function City() {
             // No "the Night Market is open" toast: the lanterns say it (Jack, Dec 5).
           }
         }
+        biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
         if (circusRiding && !circus.riding()) {
           circusRiding = false;
@@ -13495,6 +13643,12 @@ export default function City() {
       circus.dispose();
       market.dispose();
       delete (window as unknown as Record<string, unknown>).__cityMarket;
+      pier.dispose();
+      pierRef.current = null;
+      pierSpawnRef.current = null;
+      pierActRef.current = null;
+      pierHopRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityPier;
       circusRef.current = null;
       circusSpawnRef.current = null;
       heightsSpawnRef.current = null;
@@ -13806,6 +13960,8 @@ export default function City() {
       else if (spawn === "hill" || spawn === "summit" || spawn === "crooked" || spawn === "cablecar") hillSpawnRef.current?.(spawn);
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
+      else if (spawn === "biz") bizSpawnRef.current?.();
+      else if (spawn === "pier") pierSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
       else if (spawn === "cntower") cnTowerSpawnRef.current?.();
       else if (spawn === "chinatown") chinatownSpawnRef.current?.();
@@ -14020,6 +14176,16 @@ export default function City() {
     hushToasts(ARRIVAL_HUSH.toastsS * 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entered, cityReady, warmReady]);
+  // The world runs behind the loading screen and the character picker, and
+  // its sounds (locals, cars, venues near the spawn) used to leak through
+  // before Enter. Keep every world sound silent until you are in and the
+  // loading screen has lifted; the calm picker music is the soundtrack's own
+  // context and is not touched.
+  const worldHushed = !entered || !cityReady || !warmReady;
+  useEffect(() => {
+    hushWorldAudio("city-arrival", worldHushed);
+  }, [worldHushed]);
+  useEffect(() => () => hushWorldAudio("city-arrival", false), []);
   useEffect(() => {
     // Nothing to say while you choose who to be or the city loads; the
     // arrival effect above turns this into a short, fixed hush.
@@ -15283,7 +15449,19 @@ export default function City() {
           }}
         />
       )}
-      <ArcadeCabinet game={cabinetGame} onClose={closeCabinet} board={arcadeBoard} onBoardChanged={refreshArcadeBoard} />
+      <ArcadeCabinet
+        game={cabinetGame}
+        onClose={closeCabinet}
+        board={arcadeBoard}
+        onBoardChanged={refreshArcadeBoard}
+        onPrize={(n, why) => {
+          // A win in the arcade pays into the same wallet as the side quests.
+          vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+          setVibeBalanceTick((k) => k + 1);
+          persistVibeBalanceRef.current?.();
+          toast.success(`+${n} ✦`, { description: why });
+        }}
+      />
       {inArcadeHall && !cabinetGame && !prizeOpen && (
         <div
           className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+64px)] md:top-[calc(env(safe-area-inset-top)+118px)] z-[40] -translate-x-1/2 rounded-full border-2 border-[#ff3fd1] bg-[#0b0620]/80 px-4 py-1 font-mono text-sm font-black text-white shadow-[0_0_18px_#ff3fd188]"
@@ -16770,6 +16948,8 @@ export default function City() {
             onKnifeLeave={() => circusKnifeLeaveRef.current?.()}
           />
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
+          <BizHud biz={bizRef} isTouch={isTouch} />
+          <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
           <ZooHud
             zoo={zooRef}
             isTouch={isTouch}
