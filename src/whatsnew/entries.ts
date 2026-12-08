@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-vibe-pier",
+    date: "2026-12-08",
+    emoji: "🎡",
+    title: "Vibe Pier opens on the west beach",
+    body:
+      "Walk to the end of the street by the bridge and out onto Vibe Pier. Ride the Sunset Wheel for one full turn and watch the sun go down over the sea, hop on the Seaside Carousel, and win prizes and coins at Ring Toss, Bottle Smash and Lucky Ducks.",
+    tag: "new",
+    route: "/city?spawn=pier",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",
