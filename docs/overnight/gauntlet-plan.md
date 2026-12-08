@@ -167,6 +167,9 @@ The biggest gap: every lantern died on the frame it was born. Fade used world he
 
 Fixed in the lantern commit: life is metres risen (120), facing matches yaw 0 = -Z, a click raycasts the shell, nearby E still prompts, lights are emissive shells plus a sprite, and a short profanity filter refuses a line.
 
+### Critic, round 2 (flythrough stills)
+The pool reads as a pool. The first sky pass did not: one glow against the towers. Lanterns were too small from the street, so the shells and halos are larger and the reshoot shows several warm orbs between the spires. Still open: they read as orbs more than paper lanterns, the breath is a small rise from the orbit camera, and the Quiet Rim marker is easy to miss beside ordinary benches.
+
 ### Round 4 - Final Polish
 **Time**: 6:45 AM - 7:00 AM UTC
 

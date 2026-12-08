@@ -1194,6 +1194,13 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     }),
     toast: (t: string) => pushToast(t),
     release: (message: string) => releaseGratitude(message),
+    /** A harness places a lantern that has already climbed. */
+    placeLantern: (message: string, x: number, y: number, z: number) => {
+      const clean = moderateGratitude(message);
+      if (!clean) return false;
+      lanterns.addLantern(clean, x, y, z);
+      return true;
+    },
     lanterns: () => lanterns.getLanterns().map((l) => ({ y: Math.round(l.y), born: Math.round(l.bornY), text: l.message })),
     pool: () => ({
       breath: breathingPool.breathPhase(),
