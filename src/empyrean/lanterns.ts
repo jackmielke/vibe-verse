@@ -102,10 +102,12 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     shell.name = "lantern-shell";
 
     const halo = new THREE.Sprite(haloMat.clone());
-    halo.scale.set(4.2, 4.2, 1);
-    halo.position.y = 0.2;
+    // Big enough to read from the street. A 1 m shell at 80 m up is a speck.
+    halo.scale.set(11, 11, 1);
+    halo.position.y = 0.4;
 
     const holder = new THREE.Group();
+    holder.scale.setScalar(2.4);
     holder.add(shell, halo);
     holder.position.set(data.x, data.y, data.z);
     group.add(holder);
@@ -164,7 +166,7 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
       mat.emissiveIntensity = 0.4 + opacity * 1.3;
       (lantern.halo.material as THREE.SpriteMaterial).opacity = opacity * 0.85;
       const pulse = 1 + Math.sin(lantern.age * 2.2 + lantern.data.seed * 6) * 0.06;
-      lantern.halo.scale.setScalar(4.2 * pulse);
+      lantern.halo.scale.set(11 * pulse, 11 * pulse, 1);
 
       sync(lantern);
 
