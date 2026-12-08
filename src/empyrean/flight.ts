@@ -258,13 +258,15 @@ export function stepFlyer(
    * than the air. Identical shape and identical constants to City's, which is
    * why a run off the edge of the plaza carries exactly as far as it does
    * off a City rooftop. */
-  const targetSpeed = s.grounded
+  let targetSpeed = s.grounded
     ? running
       ? RUN_SPEED
       : WALK_SPEED
     : running
       ? FLY_RUN_SPEED
       : FLY_SPEED;
+  // A calm pocket eases the air, not the walk. On the ground you are unchanged.
+  if (!s.grounded && thrustMultiplier < 1) targetSpeed *= 0.5 + 0.5 * thrustMultiplier;
   const k = s.grounded ? 1 - Math.pow(0.0001, dt) : 1 - Math.pow(0.05, dt);
   s.velocity.x += (_intent.x * targetSpeed - s.velocity.x) * k;
   s.velocity.z += (_intent.z * targetSpeed - s.velocity.z) * k;
@@ -272,10 +274,14 @@ export function stepFlyer(
   /* ---- vertical -------------------------------------------------------- */
   s.velocity.y -= GRAVITY * dt;
   if (thrusting) {
-    s.velocity.y += THRUST * thrustMultiplier * dt;
+    // Floor the thrust above gravity. A multiplier of 0.4 would be 20 against
+    // 24 of gravity, and the jetpack would sink you into the pool you came to
+    // stand beside. The slow is the rise cap below, not a pack that quits.
+    s.velocity.y += THRUST * Math.max(thrustMultiplier, 0.7) * dt;
     s.grounded = false;
   }
-  s.velocity.y = THREE.MathUtils.clamp(s.velocity.y, -MAX_FALL, MAX_RISE);
+  const riseCap = thrustMultiplier < 1 ? MAX_RISE * (0.34 + 0.66 * thrustMultiplier) : MAX_RISE;
+  s.velocity.y = THREE.MathUtils.clamp(s.velocity.y, -MAX_FALL, riseCap);
 
   /* ---- integrate, axis-separated -------------------------------------- */
   const prevY = s.position.y;

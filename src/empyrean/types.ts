@@ -231,6 +231,13 @@ export interface EmpyreanState {
   earned: number;
   /** What has been found, for the collectibles line. */
   found: { got: number; total: number };
+  /**
+   * The Still Pool's breath, when you are standing in it.
+   * `breath` is 0 empty and 1 full. Null everywhere else.
+   */
+  calm: { inhaling: boolean; breath: number } | null;
+  /** Seconds this device has spent beside the pool. */
+  mindful: number;
 }
 
 /* -------------------------------------------------------------------------

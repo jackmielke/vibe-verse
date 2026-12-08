@@ -80,7 +80,7 @@ import { CameraRig } from "./camera";
 import { createPhotoMode } from "./capture";
 import { makeFlyer, stepFlyer, jump, type FlyerState } from "./flight";
 import { buildLanterns, type LanternsSystem } from "./lanterns";
-import { buildBreathingPool, type BreathingPoolSystem } from "./breathingPool";
+import { buildBreathingPool, RIM_AT, type BreathingPoolSystem } from "./breathingPool";
 import { facingOffset, moderateGratitude } from "./wellbeing";
 
 /** Touch and the page write into this; the loop reads it. */
@@ -717,6 +717,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     lakeside.interactables(),
     traffic.interactables(),
     lanterns.interactables(),
+    breathingPool.interactables(),
   ];
   const marks: MapMark[] = [];
   const packPos = new THREE.Vector3();
@@ -849,7 +850,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
         // Apply breathing pool calm effect to jetpack
         const thrustMult = breathingPool.jetpackMultiplier(
           flyer.position.x,
-          flyer.position.z
+          flyer.position.z,
+          flyer.position.y,
         );
         stepFlyer(
           flyer,
@@ -1028,7 +1030,11 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     hudTimer += dt;
     if (hudTimer > 0.1) {
       hudTimer = 0;
-      const place = placeOf(flyer.position);
+      const place = breathingPool.inProximity(flyer.position.x, flyer.position.z, flyer.position.y)
+        ? { name: "The Still Pool", accent: "#9ee7f5" }
+        : Math.hypot(flyer.position.x - RIM_AT.x, flyer.position.z - RIM_AT.z) < 8
+          ? { name: "The Quiet Rim", accent: "#ffd2a8" }
+          : placeOf(flyer.position);
       onState({
         altitude: flyer.position.y,
         speed,
@@ -1053,6 +1059,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
         toasts: toasts.slice(),
         earned: activities.earned,
         found: activities.found,
+        calm: breathingPool.guide(),
+        mindful: breathingPool.mindfulSeconds(),
       });
     }
   };
@@ -1187,6 +1195,12 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     toast: (t: string) => pushToast(t),
     release: (message: string) => releaseGratitude(message),
     lanterns: () => lanterns.getLanterns().map((l) => ({ y: Math.round(l.y), born: Math.round(l.bornY), text: l.message })),
+    pool: () => ({
+      breath: breathingPool.breathPhase(),
+      calm: breathingPool.jetpackMultiplier(flyer.position.x, flyer.position.z, flyer.position.y),
+      mindful: breathingPool.mindfulSeconds(),
+    }),
+    seekBreath: (seconds: number) => breathingPool.seek(seconds),
   };
   (window as unknown as { __empyrean?: typeof debug }).__empyrean = debug;
 

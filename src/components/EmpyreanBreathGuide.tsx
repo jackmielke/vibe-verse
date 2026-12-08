@@ -1,89 +1,36 @@
 /**
- * BREATH GUIDE UI — subtle visual guide for the breathing pool.
+ * BREATH GUIDE — a quiet circle that follows the Still Pool.
  *
- * Shows an expanding/contracting circle that syncs with the pool's breath cycle.
- * Only visible when near the pool.
+ * The engine already publishes this at about ten hertz on `EmpyreanState`.
+ * Listening to a per-frame event and calling setState from it re-rendered the
+ * whole page sixty times a second, and the old timeout cleared the guide
+ * whenever it was showing.
  */
 
-import { useEffect, useState } from "react";
-
-interface BreathState {
-  phase: number;
-  breathValue: number;
-  inhaling: boolean;
-}
-
 interface BreathGuideProps {
-  /** Whether the chrome is visible */
   showChrome: boolean;
+  calm: { inhaling: boolean; breath: number } | null;
 }
 
-export default function BreathGuide({ showChrome }: BreathGuideProps) {
-  const [breathState, setBreathState] = useState<BreathState | null>(null);
+export default function BreathGuide({ showChrome, calm }: BreathGuideProps) {
+  if (!showChrome || !calm) return null;
 
-  useEffect(() => {
-    const handleProximity = (e: Event) => {
-      const event = e as CustomEvent<BreathState>;
-      setBreathState(event.detail);
-    };
+  const size = 52 + calm.breath * 28;
 
-    window.addEventListener("breathingpool:proximity", handleProximity);
-
-    // Clear state when leaving proximity (timeout)
-    const clearTimer = setInterval(() => {
-      setBreathState(prev => {
-        if (prev) {
-          // Clear if no update in last 200ms
-          return null;
-        }
-        return prev;
-      });
-    }, 200);
-
-    return () => {
-      window.removeEventListener("breathingpool:proximity", handleProximity);
-      clearInterval(clearTimer);
-    };
-  }, []);
-
-  if (!showChrome || !breathState) return null;
-
-  // Calculate scale based on breath value
-  const baseSize = 60;
-  const scale = 1 + breathState.breathValue * 0.4;
-  const size = baseSize * scale;
-  
   return (
-    <div className="fixed inset-x-0 top-1/3 z-20 flex flex-col items-center pointer-events-none">
-      {/* Breathing circle */}
+    <div className="pointer-events-none fixed inset-x-0 bottom-36 z-20 flex flex-col items-center">
       <div
-        className="relative rounded-full border-2 border-cyan-200/40 transition-all duration-300 ease-out"
+        className="rounded-full border border-cyan-100/50 transition-[width,height,opacity] duration-200 ease-out"
         style={{
-          width: `${size}px`,
-          height: `${size}px`,
-          boxShadow: `0 0 ${20 + breathState.breathValue * 30}px rgba(126, 211, 232, ${0.2 + breathState.breathValue * 0.3})`,
+          width: size,
+          height: size,
+          opacity: 0.45 + calm.breath * 0.45,
+          boxShadow: `0 0 ${12 + calm.breath * 22}px rgba(150, 220, 240, ${0.25 + calm.breath * 0.35})`,
         }}
-      >
-        {/* Inner glow */}
-        <div
-          className="absolute inset-0 rounded-full bg-cyan-300/10 blur-sm"
-          style={{
-            opacity: 0.3 + breathState.breathValue * 0.4,
-          }}
-        />
-      </div>
-      
-      {/* Breath instruction text */}
-      <div
-        className="mt-6 rounded-full border border-cyan-200/20 bg-black/40 px-4 py-2 backdrop-blur-md transition-opacity duration-300"
-        style={{
-          opacity: 0.6 + breathState.breathValue * 0.3,
-        }}
-      >
-        <p className="text-sm font-medium text-cyan-100">
-          {breathState.inhaling ? "Breathe in" : "Breathe out"}
-        </p>
-      </div>
+      />
+      <p className="mt-3 text-[12px] tracking-wide text-cyan-50/80">
+        {calm.inhaling ? "Breathe in" : "Breathe out"}
+      </p>
     </div>
   );
 }

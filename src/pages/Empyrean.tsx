@@ -51,6 +51,8 @@ const EMPTY: EmpyreanState = {
   toasts: [],
   earned: 0,
   found: { got: 0, total: 0 },
+  calm: null,
+  mindful: 0,
 };
 
 export default function Empyrean() {
@@ -125,6 +127,8 @@ export default function Empyrean() {
     if (savedLanterns.length > 0) {
       worldRef.current.lanterns.setLanterns(savedLanterns);
     }
+    const calmSeconds = Number(localStorage.getItem("empyrean.calmSeconds") ?? "0");
+    if (calmSeconds > 0) worldRef.current.breathingPool.remember(calmSeconds);
     
     setBooting(false);
     setStarted(true);
@@ -257,7 +261,13 @@ export default function Empyrean() {
     if (!started) return;
     const persist = () => {
       const world = worldRef.current;
-      if (world) saveLanterns(world.lanterns.getLanterns());
+      if (!world) return;
+      saveLanterns(world.lanterns.getLanterns());
+      try {
+        localStorage.setItem("empyrean.calmSeconds", String(Math.floor(world.breathingPool.mindfulSeconds())));
+      } catch {
+        /* private mode keeps the minutes for this visit only */
+      }
     };
     const interval = setInterval(persist, 20000);
     const onHide = () => {
@@ -376,7 +386,9 @@ export default function Empyrean() {
               Eight avenues, three ring roads and a city of glass, six hundred
               metres over a frozen lake that shows you all of it upside down.
               Walk the Bazaar, ride the tram, race the rings, or just put the
-              pack on and go and look at the edge.
+              pack on and go and look at the edge. The Still Pool waits on the
+              west side of the Halo, and a lantern will carry one thing you
+              are grateful for up into the sky.
             </p>
             <button
               onClick={start}
@@ -452,12 +464,23 @@ export default function Empyrean() {
               JETPACK {state.thrusting ? "FIRING" : "READY"}
             </div>
 
-            {(state.earned > 0 || state.found.got > 0) && (
+            {(state.earned > 0 || state.found.got > 0 || state.mindful >= 20) && (
               <div className="rounded-2xl border border-white/10 bg-black/40 px-3 py-1.5 font-mono text-[10px] text-white/80 backdrop-blur-md">
-                <span className="text-amber-200">◎ {state.earned}</span>
-                {state.found.total > 0 && (
-                  <span className="ml-3 text-emerald-200/90">
-                    ✦ {state.found.got}/{state.found.total}
+                {(state.earned > 0 || state.found.got > 0) && (
+                  <>
+                    <span className="text-amber-200">◎ {state.earned}</span>
+                    {state.found.total > 0 && (
+                      <span className="ml-3 text-emerald-200/90">
+                        ✦ {state.found.got}/{state.found.total}
+                      </span>
+                    )}
+                  </>
+                )}
+                {state.mindful >= 20 && (
+                  <span className={state.earned > 0 || state.found.got > 0 ? "ml-3 text-cyan-100/90" : "text-cyan-100/90"}>
+                    {state.mindful < 60
+                      ? `calm ${Math.floor(state.mindful)}s`
+                      : `calm ${Math.floor(state.mindful / 60)} min`}
                   </span>
                 )}
               </div>
@@ -631,7 +654,7 @@ export default function Empyrean() {
       />
 
       {/* ---- Breath Guide ------------------------------------------------ */}
-      <BreathGuide showChrome={showChrome} />
+      <BreathGuide showChrome={showChrome} calm={state.calm} />
 
       {/* ---- Photo mode -------------------------------------------------- */}
       {photoOn && started && !shotMode && (

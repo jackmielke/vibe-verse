@@ -7,6 +7,7 @@
  * quietly come back.
  */
 import { describe, expect, it } from "vitest";
+import { makeFlyer, stepFlyer, type FlyerWorld } from "@/empyrean/flight";
 import { ISLAND_Y } from "@/empyrean/config";
 import {
   BREATH_IN,
@@ -68,5 +69,25 @@ describe("breathing pool", () => {
     const next = breathAt(BREATH_IN + BREATH_OUT);
     expect(next.inhaling).toBe(true);
     expect(next.value).toBeCloseTo(0);
+  });
+
+  it("still climbs in a calm pocket, and tops out lower than open air", () => {
+    const flat: FlyerWorld = {
+      supportAt: () => 100,
+      blockedAt: () => false,
+      killY: -50,
+      spawn: { x: 0, y: 100, z: 0, yaw: 0 },
+    };
+    const input = { forward: 0, strafe: 0, run: false, jet: true, camYaw: 0 };
+    const open = makeFlyer(flat.spawn);
+    const calm = makeFlyer(flat.spawn);
+    for (let i = 0; i < 90; i++) {
+      stepFlyer(open, input, flat, 1 / 30, 1);
+      stepFlyer(calm, input, flat, 1 / 30, 0.35);
+    }
+    expect(calm.position.y).toBeGreaterThan(100);
+    expect(open.position.y).toBeGreaterThan(calm.position.y);
+    expect(calm.velocity.y).toBeLessThan(open.velocity.y);
+    expect(calm.velocity.y).toBeGreaterThan(0);
   });
 });

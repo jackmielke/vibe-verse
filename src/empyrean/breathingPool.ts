@@ -1,191 +1,201 @@
 /**
- * BREATHING POOL — a still pool of water that breathes.
+ * THE STILL POOL and the Quiet Rim.
  *
- * The water and light rise and fall in a slow breath cycle (4s in, 6s out).
- * Near it, the jetpack slows and an optional subtle breath guide appears.
+ * The pool sits on the west side of the Halo, in open plaza, and breathes:
+ * four seconds in, six seconds out. Near it the jetpack's rise is capped
+ * lower. The rim is a bench at the west edge with one prompt.
+ *
+ * One point light, added once. Its intensity moves. Its existence does not,
+ * because a light that comes and goes recompiles the city.
  */
 
 import * as THREE from "three";
-import type { BuildContext, FrameContext, System } from "./types";
+import type { BuildContext, FrameContext, Interactable, InteractiveSystem } from "./types";
 import { ISLAND_Y } from "./config";
+import { breathAt } from "./wellbeing";
 
-// Breathing timing
-const INHALE_DURATION = 4.0; // seconds
-const EXHALE_DURATION = 6.0; // seconds
-const TOTAL_CYCLE = INHALE_DURATION + EXHALE_DURATION;
+/** West Halo, clear of the Beacon (26 m) and the Cistern (r = 44). */
+export const POOL_AT = { x: -32, z: -18 };
+/** West rim avenue, outside the Observatory (that one is due north). */
+export const RIM_AT = { x: -318, z: 28 };
 
-// Pool dimensions and location
-const POOL_RADIUS = 12; // metres
-const POOL_X = -180; // Location: near the edge, west side
-const POOL_Z = 120;
-const POOL_Y = ISLAND_Y + 0.1; // slightly above plaza deck
+const POOL_R = 8;
+const NEAR = 18;
+const NEAR_Y = 12;
 
-// Visual parameters
-const WATER_MIN_Y = POOL_Y;
-const WATER_MAX_Y = POOL_Y + 0.3; // subtle rise
-const LIGHT_MIN_INTENSITY = 0.8;
-const LIGHT_MAX_INTENSITY = 2.5;
-const LIGHT_MIN_DISTANCE = 15;
-const LIGHT_MAX_DISTANCE = 30;
-
-// Proximity effect
-const PROXIMITY_RADIUS = 25; // metres - when you feel the calm
-const JETPACK_SLOW_FACTOR = 0.4; // reduce speed to 40%
-
-export interface BreathingPoolSystem extends System {
-  /** Current breath phase 0..1 through the full cycle */
-  breathPhase(): number;
-  /** Whether player is in the calming zone */
-  inProximity(playerX: number, playerZ: number): boolean;
-  /** Get the jetpack speed multiplier based on proximity */
-  jetpackMultiplier(playerX: number, playerZ: number): number;
+export interface CalmRead {
+  inhaling: boolean;
+  breath: number;
 }
 
-export function buildBreathingPool(ctx: BuildContext): BreathingPoolSystem {
+export interface BreathingPoolSystem extends InteractiveSystem {
+  breathPhase(): number;
+  inProximity(playerX: number, playerZ: number, playerY?: number): boolean;
+  /** 1 far away, about 0.35 at the middle of the pool. */
+  jetpackMultiplier(playerX: number, playerZ: number, playerY?: number): number;
+  /** Null when the player is not in the calm. */
+  guide(): CalmRead | null;
+  mindfulSeconds(): number;
+  remember(seconds: number): void;
+  /** Harness: put the breath clock at `seconds`. */
+  seek(seconds: number): void;
+}
+
+export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
   const group = new THREE.Group();
   group.name = "breathing-pool";
-  group.position.set(POOL_X, 0, POOL_Z);
 
-  let cycleTime = 0; // accumulates continuously
+  const pool = new THREE.Group();
+  pool.position.set(POOL_AT.x, 0, POOL_AT.z);
+  group.add(pool);
 
-  // Pool base - stone circle
-  const baseGeometry = new THREE.CylinderGeometry(POOL_RADIUS, POOL_RADIUS, 0.5, 32);
-  const baseMaterial = new THREE.MeshStandardMaterial({
-    color: 0x8b9bb4,
-    roughness: 0.7,
-    metalness: 0.1,
-  });
-  const base = new THREE.Mesh(baseGeometry, baseMaterial);
-  base.position.y = POOL_Y - 0.25;
-  base.castShadow = false;
-  base.receiveShadow = true;
-  group.add(base);
+  const basin = new THREE.Mesh(
+    new THREE.CylinderGeometry(POOL_R + 0.7, POOL_R + 0.9, 0.35, 40),
+    new THREE.MeshStandardMaterial({ color: 0x8ea0b4, roughness: 0.72, metalness: 0.08 }),
+  );
+  basin.position.y = ISLAND_Y + 0.16;
+  basin.receiveShadow = true;
+  pool.add(basin);
 
-  // Water surface - animated height and opacity
-  const waterGeometry = new THREE.CircleGeometry(POOL_RADIUS - 0.5, 32);
-  const waterMaterial = new THREE.MeshStandardMaterial({
-    color: 0x5eb8d6,
+  const lip = new THREE.Mesh(
+    new THREE.TorusGeometry(POOL_R, 0.28, 8, 40),
+    new THREE.MeshStandardMaterial({
+      color: 0xd7ecf4,
+      emissive: 0x7fd4ea,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+      metalness: 0.15,
+    }),
+  );
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = ISLAND_Y + 0.38;
+  pool.add(lip);
+
+  const waterGeo = new THREE.CircleGeometry(POOL_R - 0.35, 40);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: 0x7fd0ea,
+    emissive: 0x3aa8c8,
+    emissiveIntensity: 0.45,
     transparent: true,
-    opacity: 0.6,
-    roughness: 0.1,
-    metalness: 0.3,
+    opacity: 0.72,
+    roughness: 0.08,
+    metalness: 0.25,
     side: THREE.DoubleSide,
   });
-  const water = new THREE.Mesh(waterGeometry, waterMaterial);
+  const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI / 2;
-  water.position.y = WATER_MIN_Y;
-  water.castShadow = false;
-  water.receiveShadow = true;
-  group.add(water);
+  water.position.y = ISLAND_Y + 0.42;
+  pool.add(water);
 
-  // Underwater glow - point light that breathes
-  const light = new THREE.PointLight(0x7dd3e8, LIGHT_MIN_INTENSITY, LIGHT_MIN_DISTANCE);
-  light.position.set(0, POOL_Y - 0.2, 0);
+  const light = new THREE.PointLight(0x9be7f6, 1.1, 16, 2);
+  light.position.set(0, ISLAND_Y + 0.2, 0);
   light.castShadow = false;
-  group.add(light);
+  pool.add(light);
 
-  // Ambient particles (optional visual) - small floating orbs
-  const particles: THREE.Mesh[] = [];
-  const particleGeometry = new THREE.SphereGeometry(0.08, 8, 8);
-  const particleMaterial = new THREE.MeshBasicMaterial({
-    color: 0xa8e6f5,
-    transparent: true,
-    opacity: 0.4,
-  });
-
-  for (let i = 0; i < 12; i++) {
-    const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
-    const angle = (i / 12) * Math.PI * 2;
-    const radius = 2 + Math.random() * (POOL_RADIUS - 3);
-    particle.position.set(
-      Math.cos(angle) * radius,
-      POOL_Y + 0.1 + Math.random() * 0.2,
-      Math.sin(angle) * radius
+  const moteGeo = new THREE.SphereGeometry(0.07, 8, 8);
+  const motes: THREE.Mesh[] = [];
+  for (let i = 0; i < 8; i++) {
+    const mote = new THREE.Mesh(
+      moteGeo,
+      new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.45 }),
     );
-    particle.userData.baseY = particle.position.y;
-    particle.userData.floatPhase = Math.random() * Math.PI * 2;
-    particles.push(particle);
-    group.add(particle);
+    const a = (i / 8) * Math.PI * 2;
+    const radius = 2.2 + (i % 3) * 1.5;
+    mote.position.set(Math.cos(a) * radius, ISLAND_Y + 0.7, Math.sin(a) * radius);
+    mote.userData.baseY = mote.position.y;
+    mote.userData.phase = a;
+    motes.push(mote);
+    pool.add(mote);
   }
 
-  function breathPhase(): number {
-    return (cycleTime % TOTAL_CYCLE) / TOTAL_CYCLE;
+  const rim = new THREE.Group();
+  rim.position.set(RIM_AT.x, 0, RIM_AT.z);
+  group.add(rim);
+  const seat = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 0.42, 0.7),
+    new THREE.MeshStandardMaterial({ color: 0xc8b49a, roughness: 0.8 }),
+  );
+  seat.position.y = ISLAND_Y + 0.42;
+  rim.add(seat);
+  const marker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 12, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xffe2b0,
+      emissive: 0xffb15a,
+      emissiveIntensity: 1.2,
+    }),
+  );
+  marker.position.y = ISLAND_Y + 1.35;
+  rim.add(marker);
+
+  let cycleTime = 0;
+  let mindful = 0;
+  let latest: CalmRead | null = null;
+  const interactables: Interactable[] = [
+    {
+      id: "quiet-rim",
+      x: RIM_AT.x,
+      y: ISLAND_Y + 1.2,
+      z: RIM_AT.z,
+      radius: 4.5,
+      label: "Name one good thing",
+      detail: "Release it from the quiet rim",
+      activate: () => {
+        window.dispatchEvent(new CustomEvent("wellbeing:compose"));
+      },
+    },
+  ];
+
+  function inProximity(playerX: number, playerZ: number, playerY = ISLAND_Y): boolean {
+    if (Math.abs(playerY - ISLAND_Y) > NEAR_Y) return false;
+    const dx = playerX - POOL_AT.x;
+    const dz = playerZ - POOL_AT.z;
+    return dx * dx + dz * dz < NEAR * NEAR;
   }
 
-  function inProximity(playerX: number, playerZ: number): boolean {
-    const dx = playerX - POOL_X;
-    const dz = playerZ - POOL_Z;
-    const distSq = dx * dx + dz * dz;
-    return distSq < PROXIMITY_RADIUS * PROXIMITY_RADIUS;
-  }
-
-  function jetpackMultiplier(playerX: number, playerZ: number): number {
-    if (!inProximity(playerX, playerZ)) return 1.0;
-    
-    // Smooth falloff from center to edge
-    const dx = playerX - POOL_X;
-    const dz = playerZ - POOL_Z;
+  function jetpackMultiplier(playerX: number, playerZ: number, playerY = ISLAND_Y): number {
+    if (!inProximity(playerX, playerZ, playerY)) return 1;
+    const dx = playerX - POOL_AT.x;
+    const dz = playerZ - POOL_AT.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
-    const t = Math.min(1, dist / PROXIMITY_RADIUS);
-    // Ease out - stronger effect near center
+    const t = Math.min(1, dist / NEAR);
     const factor = 1 - (1 - t) * (1 - t);
-    return JETPACK_SLOW_FACTOR + (1 - JETPACK_SLOW_FACTOR) * factor;
+    return 0.35 + 0.65 * factor;
   }
 
   function update(ctx: FrameContext): void {
     cycleTime += ctx.dt;
-    
-    // Calculate breath state
-    const phase = breathPhase();
-    let breathValue: number;
-    
-    if (phase < INHALE_DURATION / TOTAL_CYCLE) {
-      // Inhale phase - ease in
-      const t = phase / (INHALE_DURATION / TOTAL_CYCLE);
-      breathValue = t * t * (3 - 2 * t); // smoothstep
-    } else {
-      // Exhale phase - ease out, longer
-      const t = (phase - INHALE_DURATION / TOTAL_CYCLE) / (EXHALE_DURATION / TOTAL_CYCLE);
-      breathValue = 1 - (t * t * (3 - 2 * t));
+    const breath = breathAt(cycleTime);
+    const v = breath.value;
+
+    water.position.y = ISLAND_Y + 0.36 + v * 0.85;
+    waterMat.opacity = 0.55 + v * 0.28;
+    waterMat.emissiveIntensity = 0.25 + v * 0.7;
+    (lip.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + v * 0.9;
+    light.intensity = 0.55 + v * 1.7;
+
+    for (const mote of motes) {
+      const bob = Math.sin(cycleTime * 0.6 + mote.userData.phase) * 0.12;
+      mote.position.y = mote.userData.baseY + bob + v * 0.35;
+      (mote.material as THREE.MeshBasicMaterial).opacity = 0.25 + v * 0.4;
     }
 
-    // Animate water surface
-    water.position.y = THREE.MathUtils.lerp(WATER_MIN_Y, WATER_MAX_Y, breathValue);
-    waterMaterial.opacity = 0.5 + breathValue * 0.2;
-
-    // Animate light
-    light.intensity = THREE.MathUtils.lerp(LIGHT_MIN_INTENSITY, LIGHT_MAX_INTENSITY, breathValue);
-    light.distance = THREE.MathUtils.lerp(LIGHT_MIN_DISTANCE, LIGHT_MAX_DISTANCE, breathValue);
-
-    // Animate particles - gentle float
-    particles.forEach((p) => {
-      const floatOffset = Math.sin(cycleTime * 0.5 + p.userData.floatPhase) * 0.15;
-      p.position.y = p.userData.baseY + floatOffset + breathValue * 0.1;
-      (p.material as THREE.MeshBasicMaterial).opacity = 0.3 + breathValue * 0.2;
-    });
-
-    // Dispatch breath event for UI if player is nearby
-    if (inProximity(ctx.player.position.x, ctx.player.position.z)) {
-      window.dispatchEvent(new CustomEvent("breathingpool:proximity", {
-        detail: { 
-          phase,
-          breathValue,
-          inhaling: phase < INHALE_DURATION / TOTAL_CYCLE
-        }
-      }));
+    const near = inProximity(ctx.player.position.x, ctx.player.position.z, ctx.player.position.y);
+    if (near) {
+      mindful += ctx.dt;
+      latest = { inhaling: breath.inhaling, breath: v };
+    } else {
+      latest = null;
     }
   }
 
   function dispose(): void {
-    baseGeometry.dispose();
-    baseMaterial.dispose();
-    waterGeometry.dispose();
-    waterMaterial.dispose();
-    particleGeometry.dispose();
-    particles.forEach(p => {
-      if (p.material instanceof THREE.Material) {
-        p.material.dispose();
-      }
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mat = mesh.material;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else if (mat) mat.dispose();
     });
     light.dispose();
   }
@@ -193,11 +203,19 @@ export function buildBreathingPool(ctx: BuildContext): BreathingPoolSystem {
   return {
     name: "breathing-pool",
     group,
-    reflected: false, // not tall enough to matter in reflection
     update,
     dispose,
-    breathPhase,
+    interactables: () => interactables,
+    breathPhase: () => breathAt(cycleTime).phase,
     inProximity,
     jetpackMultiplier,
+    guide: () => latest,
+    mindfulSeconds: () => mindful,
+    remember(seconds: number) {
+      if (Number.isFinite(seconds) && seconds > 0) mindful = Math.min(seconds, 60 * 60 * 24);
+    },
+    seek(seconds: number) {
+      cycleTime = seconds;
+    },
   };
 }

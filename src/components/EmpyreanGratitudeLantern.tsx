@@ -140,9 +140,14 @@ export default function GratitudeLanternUI({ showChrome, onRelease }: GratitudeL
       const event = e as CustomEvent<{ message: string; timestamp: number }>;
       setReading(event.detail);
     };
+    const open = () => setInputOpen(true);
 
     window.addEventListener("lantern:read", handleRead);
-    return () => window.removeEventListener("lantern:read", handleRead);
+    window.addEventListener("wellbeing:compose", open);
+    return () => {
+      window.removeEventListener("lantern:read", handleRead);
+      window.removeEventListener("wellbeing:compose", open);
+    };
   }, []);
 
   if (!showChrome) return null;
