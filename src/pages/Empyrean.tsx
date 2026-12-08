@@ -252,18 +252,25 @@ export default function Empyrean() {
     saveLanterns(lanterns);
   }, []);
 
-  // Auto-save lanterns periodically
+  // Auto-save lanterns periodically, and once more as the page hides.
   useEffect(() => {
     if (!started) return;
-    const interval = setInterval(() => {
+    const persist = () => {
       const world = worldRef.current;
-      if (world) {
-        const lanterns = world.lanterns.getLanterns();
-        saveLanterns(lanterns);
-      }
-    }, 30000); // every 30 seconds
-    
-    return () => clearInterval(interval);
+      if (world) saveLanterns(world.lanterns.getLanterns());
+    };
+    const interval = setInterval(persist, 20000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") persist();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", persist);
+      persist();
+    };
   }, [started]);
 
   /* ---- Touch controls ---------------------------------------------------

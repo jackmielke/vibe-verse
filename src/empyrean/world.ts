@@ -81,6 +81,7 @@ import { createPhotoMode } from "./capture";
 import { makeFlyer, stepFlyer, jump, type FlyerState } from "./flight";
 import { buildLanterns, type LanternsSystem } from "./lanterns";
 import { buildBreathingPool, type BreathingPoolSystem } from "./breathingPool";
+import { facingOffset, moderateGratitude } from "./wellbeing";
 
 /** Touch and the page write into this; the loop reads it. */
 export interface EmpyreanStick {
@@ -452,6 +453,18 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     toasts.push({ id: toastId++, text: noCoins(text), ttl: 4, tone });
     while (toasts.length > 4) toasts.shift();
   };
+  const releaseGratitude = (message: string) => {
+    const clean = moderateGratitude(message);
+    if (!clean) {
+      pushToast("That one stays on the ground. Try a kinder, shorter line.", "warn");
+      return false;
+    }
+    // Yaw 0 faces -Z. Two metres ahead and two up, so it leaves your hands.
+    const ahead = facingOffset(flyer.yaw, 2);
+    lanterns.addLantern(clean, flyer.position.x + ahead.x, flyer.position.y + 2, flyer.position.z + ahead.z);
+    pushToast("Your lantern is rising.", "good");
+    return true;
+  };
 
   /* ---- input ----------------------------------------------------------- */
   const keys = new Set<string>();
@@ -574,7 +587,27 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     /* A press that never moved is a click, and a click on the world means
        "put the camera back behind me". It needs no key, and it is what
        everybody reaches for after turning round twice and getting lost. */
-    if (dragDist < 5 && t - downAt < 350) rigCam.recentre(flyer.yaw);
+    if (dragDist < 5 && t - downAt < 350) {
+      // A click on a lantern reads it. Anything else still recentres the camera.
+      if (!readLanternClick(lastX, lastY)) rigCam.recentre(flyer.yaw);
+    }
+  };
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const readLanternClick = (clientX: number, clientY: number): boolean => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return false;
+    ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const hit = lanterns.pick(raycaster);
+    if (!hit) return false;
+    window.dispatchEvent(new CustomEvent("lantern:read", { detail: hit }));
+    audio?.event("ui");
+    return true;
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -683,6 +716,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     vehicles.interactables(),
     lakeside.interactables(),
     traffic.interactables(),
+    lanterns.interactables(),
   ];
   const marks: MapMark[] = [];
   const packPos = new THREE.Vector3();
@@ -1151,6 +1185,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
       cam: { yaw: rigCam.yaw, pitch: rigCam.pitch, dist: rigCam.dist, mode: rigCam.mode },
     }),
     toast: (t: string) => pushToast(t),
+    release: (message: string) => releaseGratitude(message),
+    lanterns: () => lanterns.getLanterns().map((l) => ({ y: Math.round(l.y), born: Math.round(l.bornY), text: l.message })),
   };
   (window as unknown as { __empyrean?: typeof debug }).__empyrean = debug;
 
@@ -1166,18 +1202,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
       wantInteract = true;
       audio?.resume();
     },
-    releaseLantern(message: string) {
-      // Release at player's current position, slightly ahead and above
-      const { position } = flyer;
-      const ahead = Math.sin(flyer.yaw) * 2; // 2m in front
-      const right = Math.cos(flyer.yaw) * 2;
-      lanterns.addLantern(
-        message,
-        position.x + ahead,
-        position.y + 2, // 2m above player
-        position.z + right
-      );
-    },
+    releaseLantern: releaseGratitude,
     setDayPhase(p) {
       pinnedPhase = p === null ? null : ((p % 1) + 1) % 1;
     },

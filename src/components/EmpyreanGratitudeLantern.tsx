@@ -38,7 +38,7 @@ function LanternInput({ onRelease, onClose }: LanternInputProps) {
       <div className="w-full max-w-md rounded-2xl border border-white/20 bg-black/60 p-6 backdrop-blur-xl">
         <h2 className="mb-1 text-lg font-semibold text-white">Release a Gratitude Lantern</h2>
         <p className="mb-4 text-sm text-white/70">
-          Share something you're grateful for. It will drift into the sky for others to find.
+          Name one thing you are grateful for. The lantern drifts into the sky and stays on this device.
         </p>
         <form onSubmit={handleSubmit}>
           <textarea
@@ -152,7 +152,7 @@ export default function GratitudeLanternUI({ showChrome, onRelease }: GratitudeL
       {/* Lantern release button */}
       <button
         onClick={() => setInputOpen(true)}
-        className="fixed bottom-24 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-200/30 bg-gradient-to-r from-amber-900/40 to-amber-800/40 px-4 py-2 text-sm font-medium text-amber-100 shadow-lg backdrop-blur-md transition-all hover:scale-105 hover:shadow-amber-400/30"
+        className="fixed bottom-6 left-3 z-20 flex items-center gap-2 rounded-full border border-amber-200/30 bg-black/45 px-4 py-2 text-sm font-medium text-amber-100 shadow-lg backdrop-blur-md transition-colors hover:bg-black/60 max-sm:bottom-44"
         title="Release a gratitude lantern"
       >
         🏮 <span className="hidden sm:inline">Gratitude Lantern</span>
