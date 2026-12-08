@@ -338,6 +338,31 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
+## The Vibe Ballpark (Home Run Derby)
+
+A bayside ballpark on its own island off /city's north shore (centre 40,
+-275, radius 72, causeway along x = 40): `src/city/ballpark/` (`layout.ts`
+pure numbers and the physics of a swing, `index.ts` the park and the game,
+`audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a derby: ten
+outs, Robo-Ace pitches, Space or Swing swings, the camera sits behind the
+plate and follows the ball. The batter is a lefty, so a slightly early swing
+is pulled to right, over the short wall into Vibe Cove (a splash hit); left
+of right-centre the outfield bleachers catch it. Beat Big Sal's 8 for the
+Golden Bat.
+
+- Timing is the whole game: `contact(err)` in layout.ts turns "bat reached
+  the zone minus ball reached it" into exit speed, launch and spray; `judge`
+  says homer, splash, foul or out. Tested in `src/test/cityBallpark.test.ts`.
+- Coins through the city jar mirror, paid once at the end of a round,
+  capped 150 a day per device (`PAY`, localStorage `city.ballpark`).
+- No real lights, static build merged per material, the crowd is two
+  instanced meshes that only move while they cheer. The batter pose is
+  `rest-bat` in dances.ts, driven through `HELD_PHASE`.
+- `?spawn=ballpark`; `window.__cityBallpark.{go, plate, act, swing,
+  swingAt(err), settle, again, leave, ui, debug}`. A pitch crosses the plate
+  between two SwiftShader frames, so use `swingAt` and `settle`.
+  `node scripts/city-ballpark.mjs <dir> [views|derby|phone]` plays a round.
+
 ## The Volt Roadster (the flying car)
 
 An original electric two-seater on a turntable at the Volt Skyport, block

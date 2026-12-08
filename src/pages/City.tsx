@@ -155,6 +155,8 @@ import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
 import { buildCircus, type Circus } from "@/city/circus";
 import { CircusHud } from "@/city/circus/CircusHud";
+import { buildBallpark, type Ballpark } from "@/city/ballpark";
+import { BallparkHud } from "@/city/ballpark/BallparkHud";
 import { buildNightMarket, type NightMarket } from "@/city/nightMarket";
 import { MARKET_RESERVE } from "@/city/nightMarket/layout";
 import { MarketHud } from "@/city/nightMarket/MarketHud";
@@ -278,6 +280,7 @@ import {
   isHeldPose,
   randomDanceId,
   releaseDanceSkeleton,
+  HELD_PHASE,
   stepDanceWeight,
   type DanceSkeleton,
 } from "@/components/city/dances";
@@ -542,6 +545,7 @@ const DIRECT_SPAWNS = new Set([
   "placida",
   "zoo",
   "circus",
+  "ballpark",
   "roadster",
   "market",
   "biz",
@@ -1382,6 +1386,11 @@ export default function City() {
   const circusHopRef = useRef<(() => void) | null>(null);
   const circusLeapRef = useRef(0);
   const circusKnifeLeaveRef = useRef<(() => void) | null>(null);
+  // The Vibe Ballpark (src/city/ballpark): the Home Run Derby off the north shore.
+  const ballparkRef = useRef<Ballpark | null>(null);
+  const ballparkSpawnRef = useRef<(() => void) | null>(null);
+  const ballparkActRef = useRef<(() => void) | null>(null);
+  const ballparkLeaveRef = useRef<(() => void) | null>(null);
   // The Night Market (src/city/nightMarket): a farmers market by day, a night market after dark.
   const marketRef = useRef<NightMarket | null>(null);
   // Vibe Pier (src/city/pier): the Sunset Wheel, the carousel, carnival games.
@@ -2800,6 +2809,19 @@ export default function City() {
     scene.add(circus.group);
     district.boxes.push(...circus.boxes);
     circusRef.current = circus;
+    // The Vibe Ballpark, on its own island off the north shore at the end of
+    // the x = 40 street: a Home Run Derby, homers into Vibe Cove.
+    const ballpark = buildBallpark({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(ballpark.group);
+    district.boxes.push(...ballpark.boxes);
+    ballparkRef.current = ballpark;
     // The Night Market, on the block west of Chinatown: the Vibe Farmers
     // Market while San Francisco's sun is up, lanterns and glow gloves after
     // dark. Scripted lines only, no coins.
@@ -4196,6 +4218,7 @@ export default function City() {
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
+      reg("vibe-ballpark", "Vibe Ballpark (Home Run Derby)", "Vibe City", ballpark.entrance.clone(), ["vibe ballpark", "ballpark", "the ballpark", "baseball", "baseball stadium", "stadium", "home run derby", "home run", "derby", "batting", "batting cage", "vibe cove", "splash hit", "robo-ace", "big sal", "golden bat"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
@@ -6754,6 +6777,9 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.ui().near)) {
+          e.preventDefault();
+          ballparkActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
           e.preventDefault();
           circusActRef.current?.();
@@ -6776,6 +6802,7 @@ export default function City() {
         jetsRef.current.toggleSmoke();
       }
       if (e.code === "Escape" && circusRef.current?.knifeActive()) circusKnifeLeaveRef.current?.();
+      if (e.code === "Escape" && ballparkRef.current?.batting()) ballparkLeaveRef.current?.();
       if (e.code === "KeyF" && !e.repeat) {
         if (circusRef.current?.riding()) { circusHopRef.current?.(); return; }
         if (drivingKartRef.current < 0 && !activeMountRef.current && roadsterRef.current?.act(player.position)) return;
@@ -8910,6 +8937,48 @@ export default function City() {
       onGround = false;
       camYaw = market.spawnYaw;
     };
+    // /city?spawn=ballpark: inside the gate, looking up the diamond.
+    ballparkSpawnRef.current = () => {
+      ballpark.leave();
+      player.position.copy(ballpark.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = ballpark.spawnYaw;
+    };
+    ballparkActRef.current = () => {
+      ensureAudioRef.current?.();
+      if (ballpark.batting()) {
+        ballparkLeaveRef.current?.();
+        return;
+      }
+      ballpark.act(player.position);
+    };
+    ballparkLeaveRef.current = () => {
+      const d = ballpark.leave();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      camYaw = 0;
+      camPitch = 0.3;
+      if (danceId === "rest-bat") setDance(null, true);
+    };
+    // Dev hook: drive the derby without a frame rate.
+    (window as unknown as Record<string, unknown>).__cityBallpark = {
+      go: () => ballparkSpawnRef.current?.(),
+      plate: () => {
+        ballpark.leave();
+        player.position.set(ballpark.spawn.x - 1, ballpark.spawn.y, ballpark.spawn.z - 25);
+        vel.set(0, 0, 0);
+      },
+      act: () => ballparkActRef.current?.(),
+      swing: () => ballpark.swing(),
+      swingAt: (err: number) => ballpark.swingAt(err),
+      settle: (sec: number) => ballpark.settle(sec),
+      again: () => ballpark.again(),
+      leave: () => ballparkLeaveRef.current?.(),
+      ui: () => ballpark.ui(),
+      debug: () => ballpark.debug(),
+    };
     circusSpawnRef.current = () => {
       if (circus.riding()) circus.hopOff();
       circus.knifeLeave();
@@ -9937,6 +10006,20 @@ export default function City() {
         circusYaw = s.yaw;
         modelYaw = s.yaw;
         if (danceId !== "rest-ride") setDance("rest-ride", true);
+      } else if (ballpark.batting()) {
+        // In the batter's box. The derby owns your position; Space swings.
+        const s = ballpark.stance();
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          modelYaw = s.yaw;
+          modelHolder.rotation.y = modelYaw;
+        }
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
+        HELD_PHASE.v = ballpark.swingPhase();
+        if (danceId !== "rest-bat") setDance("rest-bat", true);
+        if (jetInput && !circusSpaceHeld) ballpark.swing();
       } else if (circus.knifeActive()) {
         // At Balloon Blades' counter, in your own eyes. Taps throw (see the
         // pointer handler); Space throws at the crosshair.
@@ -11088,6 +11171,8 @@ export default function City() {
         });
         zoo.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         circus.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current || inCinema });
+        ballpark.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current || inCinema });
+        if (!ballpark.batting() && danceId === "rest-bat") setDance(null, true);
         {
           const night = marketNightPin() ?? !isDayLook(citySky.get());
           // Tell people once a session when the market opens for the night.
@@ -12655,6 +12740,7 @@ export default function City() {
             arcade.contains(pos) ||
             ashram.contains(pos) ||
             circus.contains(pos) ||
+            ballpark.contains(pos) ||
             dude.contains(pos) ||
             partyBus.riding() ||
             cinemaSeatedRef.current,
@@ -13018,7 +13104,7 @@ export default function City() {
           devNear = dev ? (dev.fog ?? 0.5) : 0;
           const storyShot = devS ? null : story.cameraShot();
           const metroShot = devS || storyShot ? null : metro.cameraShot();
-          const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect);
+          const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect) ?? ballpark.cameraShot(camera.aspect);
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
           const shot = devS ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
@@ -13030,7 +13116,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot)) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot)) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -13496,6 +13582,11 @@ export default function City() {
       zoo.dispose();
       zooRef.current = null;
       circus.dispose();
+      ballpark.dispose();
+      ballparkRef.current = null;
+      ballparkSpawnRef.current = null;
+      ballparkActRef.current = null;
+      ballparkLeaveRef.current = null;
       market.dispose();
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       pier.dispose();
@@ -13812,6 +13903,7 @@ export default function City() {
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "circus") circusSpawnRef.current?.();
+      else if (spawn === "ballpark") ballparkSpawnRef.current?.();
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
@@ -16800,6 +16892,7 @@ export default function City() {
             onKnifeAgain={() => circusRef.current?.knifeAgain()}
             onKnifeLeave={() => circusKnifeLeaveRef.current?.()}
           />
+          <BallparkHud ballpark={ballparkRef} isTouch={isTouch} onAct={() => ballparkActRef.current?.()} onLeave={() => ballparkLeaveRef.current?.()} />
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
