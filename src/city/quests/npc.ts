@@ -595,7 +595,6 @@ export function buildInmate(spec: InmateSpec): Walker {
   };
 }
 
-<<<<<<< HEAD
 // ---- Odd Jobs: Gigi, and the people who hire you -------------------------
 
 /** Gigi, who runs the Odd Jobs kiosk: orange beanie, denim, a clipboard and a whistle. */
@@ -656,7 +655,9 @@ export function buildCustomer(look: number): Npc & { wave(on: boolean): void } {
       head.rotation.y = waving ? Math.sin(t * 1.2) * 0.5 : 0;
     },
     dispose: () => disposeTree(g),
-=======
+  };
+}
+
 /** An ordinary somebody: shirt, trousers, hair, maybe a hat. Same stride as an inmate, no number. */
 export function buildCivilian(spec: { skin: string; hair: string; shirt: string; legs: string; hat?: InmateHat; hatColor?: string; height?: number; build?: number }): Walker {
   const p = person({ skin: spec.skin, shirt: spec.shirt, legs: spec.legs, hair: spec.hair, height: spec.height ?? 1.7, build: spec.build ?? 1 });
@@ -703,6 +704,5 @@ export function buildCivilian(spec: { skin: string; hair: string; shirt: string;
       head.rotation.y = speed < 0.2 && !aim ? Math.sin(t * 0.6 + seed) * 0.4 : 0;
     },
     dispose: () => disposeTree(root),
->>>>>>> origin/main
   };
 }
