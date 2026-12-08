@@ -574,7 +574,8 @@ export function buildJobs(host: QuestHost): JobsQuest {
             }
           }
           if (!home && clock > st.nextBolt && !ctx.vehicle) {
-            const a = Math.random() * Math.PI * 2;
+            // Squirrels live in the plaza: the dog bolts inward, not into the traffic.
+            const a = Math.atan2(-dogPos.x, -dogPos.z) + (Math.random() - 0.5) * 2.4;
             const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
             st.bolt = { left: 1.6, dir };
             sqPos.copy(dogPos).addScaledVector(dir, 3);
@@ -744,8 +745,12 @@ export function buildJobs(host: QuestHost): JobsQuest {
       if (op === "start" && (arg === "walk" || arg === "pizza" || arg === "taxi")) {
         ({ walk: () => startWalk(p), pizza: () => startPizza(p), taxi: () => startTaxi() } as Record<JobKind, () => void>)[arg]();
       } else if (op === "sniff" && state.kind === "walk") {
+        // As if the dog just reached the next hydrant (a script cannot walk it there).
         const s = SNIFF_STOPS[state.route[Math.min(state.leg, 2)]];
         dogPos.set(s.x, 0, s.z);
+        state.bolt = null;
+        state.squat = 0;
+        state.sniff = 0.3;
       } else if (op === "bolt" && state.kind === "walk") state.nextBolt = 0;
       else if (op === "poop" && state.kind === "walk") state.poopIn = 0.01;
       else if (op === "fare" && state.kind === "taxi") spawnFare(p);
