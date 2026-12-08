@@ -15395,7 +15395,19 @@ export default function City() {
           }}
         />
       )}
-      <ArcadeCabinet game={cabinetGame} onClose={closeCabinet} board={arcadeBoard} onBoardChanged={refreshArcadeBoard} />
+      <ArcadeCabinet
+        game={cabinetGame}
+        onClose={closeCabinet}
+        board={arcadeBoard}
+        onBoardChanged={refreshArcadeBoard}
+        onPrize={(n, why) => {
+          // A win in the arcade pays into the same wallet as the side quests.
+          vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+          setVibeBalanceTick((k) => k + 1);
+          persistVibeBalanceRef.current?.();
+          toast.success(`+${n} ✦`, { description: why });
+        }}
+      />
       {inArcadeHall && !cabinetGame && !prizeOpen && (
         <div
           className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+64px)] md:top-[calc(env(safe-area-inset-top)+118px)] z-[40] -translate-x-1/2 rounded-full border-2 border-[#ff3fd1] bg-[#0b0620]/80 px-4 py-1 font-mono text-sm font-black text-white shadow-[0_0_18px_#ff3fd188]"

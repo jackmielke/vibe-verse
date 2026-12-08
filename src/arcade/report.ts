@@ -14,6 +14,8 @@ export interface ArcadeScoreMessage {
   game: string;
   score: number;
   won: boolean;
+  /** Extra facts a prize needs (Haymaker: which opponent, and whether it was a knockout). */
+  detail?: { tier?: number; ko?: boolean };
 }
 
 export function inArcade(): boolean {
@@ -21,9 +23,9 @@ export function inArcade(): boolean {
   return new URLSearchParams(window.location.search).get("from") === "arcade";
 }
 
-export function reportArcadeScore(game: string, score: number, won = false) {
+export function reportArcadeScore(game: string, score: number, won = false, detail?: ArcadeScoreMessage["detail"]) {
   if (!inArcade() || !Number.isFinite(score) || score < 0) return;
-  const msg: ArcadeScoreMessage = { type: ARCADE_SCORE_MESSAGE, game, score: Math.round(score), won };
+  const msg: ArcadeScoreMessage = { type: ARCADE_SCORE_MESSAGE, game, score: Math.round(score), won, ...(detail ? { detail } : {}) };
   try {
     window.parent.postMessage(msg, window.location.origin);
   } catch {
