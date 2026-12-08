@@ -90,7 +90,7 @@ function scallop(x: number, z: number) {
  *
  * Hard-coded rather than imported: this module is loaded by pure tests and
  * the islands' modules are not. Keep in step with ZOO_AT, ASHRAM_AT,
- * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT and CIRCUS_AT. (The airport flies
+ * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT, CIRCUS_AT and BALLPARK_AT. (The airport flies
  * now, so it is not one.) `slope` overrides the 12% for a walled island.
  */
 export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: number; r: number; name: string; slope?: number }> = [
@@ -101,6 +101,7 @@ export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: 
   { x: -492, z: -134, hx: 0, hz: 0, r: 47.5, name: "Penguin Point" },
   { x: -240, z: 240, hx: 0, hz: 0, r: 24.8, name: "Vibe FM" },
   { x: 285, z: 100, hx: 0, hz: 0, r: 51.2, name: "Vibe Circus" },
+  { x: 40, z: -275, hx: 0, hz: 0, r: 73.2, name: "Vibe Ballpark" },
 ];
 /**
  * Calm water under docks, piers and platforms.
