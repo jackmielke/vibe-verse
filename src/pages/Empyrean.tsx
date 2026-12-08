@@ -32,7 +32,6 @@ import BreathGuide from "@/components/EmpyreanBreathGuide";
 // the panel's string ids are checked against the engine's own union.
 import type { Condition } from "@/empyrean/weather";
 import { loadLanterns, saveLanterns } from "@/empyrean/lanternStorage";
-import { ISLAND_Y } from "@/empyrean/config";
 
 const EMPTY: EmpyreanState = {
   altitude: 0,
@@ -245,10 +244,8 @@ export default function Empyrean() {
     const world = worldRef.current;
     if (!world) return;
     
-    // Release at player's current position, slightly ahead and above
-    // Position will be pulled from the frame context in the actual engine
-    // For now, use a placeholder that the system will replace with actual player position
-    world.lanterns.addLantern(message, 0, ISLAND_Y + 10, 0);
+    // Release at player's current position using world's helper method
+    world.releaseLantern(message);
     
     // Save to local storage
     const lanterns = world.lanterns.getLanterns();

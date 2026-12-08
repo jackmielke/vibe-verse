@@ -99,6 +99,8 @@ export interface EmpyreanWorld {
   recall(): void;
   /** The interact key, from the HUD's touch button. */
   interact(): void;
+  /** Release a gratitude lantern at the player's current position */
+  releaseLantern(message: string): void;
   /**
    * Pin the hour, or hand it back to the clock.
    *
@@ -1163,6 +1165,18 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     interact() {
       wantInteract = true;
       audio?.resume();
+    },
+    releaseLantern(message: string) {
+      // Release at player's current position, slightly ahead and above
+      const { position } = flyer;
+      const ahead = Math.sin(flyer.yaw) * 2; // 2m in front
+      const right = Math.cos(flyer.yaw) * 2;
+      lanterns.addLantern(
+        message,
+        position.x + ahead,
+        position.y + 2, // 2m above player
+        position.z + right
+      );
     },
     setDayPhase(p) {
       pinnedPhase = p === null ? null : ((p % 1) + 1) % 1;
