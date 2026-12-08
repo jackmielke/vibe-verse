@@ -1,0 +1,93 @@
+/**
+ * Gratitude lanterns and the breathing pool, as numbers.
+ *
+ * The deck is 620 m up. A fade written against a height of 400 deletes every
+ * lantern on the frame it is born, and a facing vector that uses +sin/+cos
+ * releases it behind you. Both of those are asserted here so they cannot
+ * quietly come back.
+ */
+import { describe, expect, it } from "vitest";
+import { makeFlyer, stepFlyer, type FlyerWorld } from "@/empyrean/flight";
+import { ISLAND_Y } from "@/empyrean/config";
+import {
+  BREATH_IN,
+  BREATH_OUT,
+  LANTERN_FADE,
+  LANTERN_RISE,
+  breathAt,
+  facingOffset,
+  lanternOpacity,
+  moderateGratitude,
+} from "@/empyrean/wellbeing";
+
+describe("gratitude lanterns", () => {
+  it("stays bright when it is released on the city deck", () => {
+    // Life is metres risen, not height above the snow. The deck is at 620,
+    // so a fade written against world y=400 would delete a new lantern.
+    const born = ISLAND_Y + 2;
+    expect(born).toBeGreaterThan(400);
+    expect(lanternOpacity(0)).toBe(1);
+    expect(lanternOpacity(LANTERN_FADE)).toBe(1);
+    expect(lanternOpacity((LANTERN_FADE + LANTERN_RISE) / 2)).toBeGreaterThan(0);
+    expect(lanternOpacity((LANTERN_FADE + LANTERN_RISE) / 2)).toBeLessThan(1);
+    expect(lanternOpacity(LANTERN_RISE)).toBe(0);
+  });
+
+  it("releases in front of a body facing yaw 0", () => {
+    const ahead = facingOffset(0, 2);
+    expect(ahead.x).toBeCloseTo(0);
+    expect(ahead.z).toBeCloseTo(-2);
+  });
+
+  it("refuses an empty line and a blocked word, and keeps a real thanks", () => {
+    expect(moderateGratitude("  ")).toBeNull();
+    expect(moderateGratitude("hi")).not.toBeNull();
+    expect(moderateGratitude("I am grateful for the morning light")).toBe(
+      "I am grateful for the morning light",
+    );
+    expect(moderateGratitude("what the fuck")).toBeNull();
+    const long = "a".repeat(200);
+    expect(moderateGratitude(long)?.length).toBe(120);
+  });
+});
+
+describe("breathing pool", () => {
+  it("inhales for 4s and exhales for 6s", () => {
+    const start = breathAt(0);
+    expect(start.inhaling).toBe(true);
+    expect(start.value).toBeCloseTo(0);
+
+    const full = breathAt(BREATH_IN);
+    expect(full.inhaling).toBe(false);
+    expect(full.value).toBeCloseTo(1);
+
+    const midOut = breathAt(BREATH_IN + BREATH_OUT / 2);
+    expect(midOut.inhaling).toBe(false);
+    expect(midOut.value).toBeGreaterThan(0.3);
+    expect(midOut.value).toBeLessThan(0.7);
+
+    const next = breathAt(BREATH_IN + BREATH_OUT);
+    expect(next.inhaling).toBe(true);
+    expect(next.value).toBeCloseTo(0);
+  });
+
+  it("still climbs in a calm pocket, and tops out lower than open air", () => {
+    const flat: FlyerWorld = {
+      supportAt: () => 100,
+      blockedAt: () => false,
+      killY: -50,
+      spawn: { x: 0, y: 100, z: 0, yaw: 0 },
+    };
+    const input = { forward: 0, strafe: 0, run: false, jet: true, camYaw: 0 };
+    const open = makeFlyer(flat.spawn);
+    const calm = makeFlyer(flat.spawn);
+    for (let i = 0; i < 90; i++) {
+      stepFlyer(open, input, flat, 1 / 30, 1);
+      stepFlyer(calm, input, flat, 1 / 30, 0.35);
+    }
+    expect(calm.position.y).toBeGreaterThan(100);
+    expect(open.position.y).toBeGreaterThan(calm.position.y);
+    expect(calm.velocity.y).toBeLessThan(open.velocity.y);
+    expect(calm.velocity.y).toBeGreaterThan(0);
+  });
+});

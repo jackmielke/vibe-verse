@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-empyrean-stillness",
+    date: "2026-12-08",
+    emoji: "🏮",
+    title: "Lanterns and a still pool in the Empyrean",
+    body:
+      "In the Empyrean you can release a gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six, and the jetpack eases while you are near it. At the west rim, the Quiet Rim asks you to name one good thing.",
+    tag: "new",
+    route: "/empyrean",
+    world: "The Empyrean",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",

@@ -79,6 +79,9 @@ import { buildCollision, type Blocker, type Deck } from "./collide";
 import { CameraRig } from "./camera";
 import { createPhotoMode } from "./capture";
 import { makeFlyer, stepFlyer, jump, type FlyerState } from "./flight";
+import { buildLanterns, type LanternsSystem } from "./lanterns";
+import { buildBreathingPool, RIM_AT, type BreathingPoolSystem } from "./breathingPool";
+import { facingOffset, moderateGratitude } from "./wellbeing";
 
 /** Touch and the page write into this; the loop reads it. */
 export interface EmpyreanStick {
@@ -90,11 +93,15 @@ export interface EmpyreanStick {
 
 export interface EmpyreanWorld {
   readonly stick: EmpyreanStick;
+  readonly lanterns: LanternsSystem;
+  readonly breathingPool: BreathingPoolSystem;
   setMuted(muted: boolean): void;
   /** Put the flyer back on the Halo. */
   recall(): void;
   /** The interact key, from the HUD's touch button. */
   interact(): void;
+  /** Release a gratitude lantern at the player's current position */
+  releaseLantern(message: string): void;
   /**
    * Pin the hour, or hand it back to the clock.
    *
@@ -334,6 +341,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
      is now a thing worth making — ends at `KILL_Y` back on the Halo. */
   const lakeside = add(buildLakeside(build));
   const vehicles = add(buildVehicles(build));
+  const lanterns = add(buildLanterns(build));
+  const breathingPool = add(buildBreathingPool(build));
   // A world that opens in whatever weather the clock happened to land on is a
   // world whose card art is a different picture every time it is captured.
   if (shotMode) {
@@ -443,6 +452,18 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
   const pushToast = (text: string, tone: Toast["tone"] = "info") => {
     toasts.push({ id: toastId++, text: noCoins(text), ttl: 4, tone });
     while (toasts.length > 4) toasts.shift();
+  };
+  const releaseGratitude = (message: string) => {
+    const clean = moderateGratitude(message);
+    if (!clean) {
+      pushToast("That one stays on the ground. Try a kinder, shorter line.", "warn");
+      return false;
+    }
+    // Yaw 0 faces -Z. Two metres ahead and two up, so it leaves your hands.
+    const ahead = facingOffset(flyer.yaw, 2);
+    lanterns.addLantern(clean, flyer.position.x + ahead.x, flyer.position.y + 2, flyer.position.z + ahead.z);
+    pushToast("Your lantern is rising.", "good");
+    return true;
   };
 
   /* ---- input ----------------------------------------------------------- */
@@ -566,7 +587,27 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     /* A press that never moved is a click, and a click on the world means
        "put the camera back behind me". It needs no key, and it is what
        everybody reaches for after turning round twice and getting lost. */
-    if (dragDist < 5 && t - downAt < 350) rigCam.recentre(flyer.yaw);
+    if (dragDist < 5 && t - downAt < 350) {
+      // A click on a lantern reads it. Anything else still recentres the camera.
+      if (!readLanternClick(lastX, lastY)) rigCam.recentre(flyer.yaw);
+    }
+  };
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const readLanternClick = (clientX: number, clientY: number): boolean => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return false;
+    ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const hit = lanterns.pick(raycaster);
+    if (!hit) return false;
+    window.dispatchEvent(new CustomEvent("lantern:read", { detail: hit }));
+    audio?.event("ui");
+    return true;
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -675,6 +716,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     vehicles.interactables(),
     lakeside.interactables(),
     traffic.interactables(),
+    lanterns.interactables(),
+    breathingPool.interactables(),
   ];
   const marks: MapMark[] = [];
   const packPos = new THREE.Vector3();
@@ -803,17 +846,24 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
            * that felt like standing still. */
           flyer.velocity.set(r.vx, r.vy, r.vz);
         }
-      } else stepFlyer(
-        flyer,
-        {
-          forward: f,
-          strafe: s,
-          run: keys.has("ShiftLeft") || keys.has("ShiftRight") || stick.boost,
-          jet,
-          camYaw: rigCam.yaw,
-        },
-        {
-          supportAt: collision.supportAt,
+      } else {
+        // Apply breathing pool calm effect to jetpack
+        const thrustMult = breathingPool.jetpackMultiplier(
+          flyer.position.x,
+          flyer.position.z,
+          flyer.position.y,
+        );
+        stepFlyer(
+          flyer,
+          {
+            forward: f,
+            strafe: s,
+            run: keys.has("ShiftLeft") || keys.has("ShiftRight") || stick.boost,
+            jet,
+            camYaw: rigCam.yaw,
+          },
+          {
+            supportAt: collision.supportAt,
           blockedAt: (x, z, y) => collision.blockedAt(x, z, y),
           /* The two halves of a deck that moves. `carryAt` reports the rigid
              motion of whatever the body is standing on, so a tram floor takes
@@ -833,7 +883,9 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
           spawn: SPAWN,
         },
         dt,
+        thrustMult,
       );
+      }
 
       // Landing only. Footsteps, scuffs and the jet's ignition and tail are
       // all detected inside the audio module from the player's own motion, so
@@ -978,7 +1030,11 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
     hudTimer += dt;
     if (hudTimer > 0.1) {
       hudTimer = 0;
-      const place = placeOf(flyer.position);
+      const place = breathingPool.inProximity(flyer.position.x, flyer.position.z, flyer.position.y)
+        ? { name: "The Still Pool", accent: "#9ee7f5" }
+        : Math.hypot(flyer.position.x - RIM_AT.x, flyer.position.z - RIM_AT.z) < 8
+          ? { name: "The Quiet Rim", accent: "#ffd2a8" }
+          : placeOf(flyer.position);
       onState({
         altitude: flyer.position.y,
         speed,
@@ -1003,6 +1059,8 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
         toasts: toasts.slice(),
         earned: activities.earned,
         found: activities.found,
+        calm: breathingPool.guide(),
+        mindful: breathingPool.mindfulSeconds(),
       });
     }
   };
@@ -1135,11 +1193,28 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
       cam: { yaw: rigCam.yaw, pitch: rigCam.pitch, dist: rigCam.dist, mode: rigCam.mode },
     }),
     toast: (t: string) => pushToast(t),
+    release: (message: string) => releaseGratitude(message),
+    /** A harness places a lantern that has already climbed. */
+    placeLantern: (message: string, x: number, y: number, z: number) => {
+      const clean = moderateGratitude(message);
+      if (!clean) return false;
+      lanterns.addLantern(clean, x, y, z);
+      return true;
+    },
+    lanterns: () => lanterns.getLanterns().map((l) => ({ y: Math.round(l.y), born: Math.round(l.bornY), text: l.message })),
+    pool: () => ({
+      breath: breathingPool.breathPhase(),
+      calm: breathingPool.jetpackMultiplier(flyer.position.x, flyer.position.z, flyer.position.y),
+      mindful: breathingPool.mindfulSeconds(),
+    }),
+    seekBreath: (seconds: number) => breathingPool.seek(seconds),
   };
   (window as unknown as { __empyrean?: typeof debug }).__empyrean = debug;
 
   return {
     stick,
+    lanterns,
+    breathingPool,
     setMuted(muted) {
       audio?.setMuted(muted);
     },
@@ -1148,6 +1223,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
       wantInteract = true;
       audio?.resume();
     },
+    releaseLantern: releaseGratitude,
     setDayPhase(p) {
       pinnedPhase = p === null ? null : ((p % 1) + 1) % 1;
     },

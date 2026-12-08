@@ -26,9 +26,12 @@ import empyreanCity from "@/assets/empyrean-city.png.asset.json";
 
 import EmpyreanSkyPanel, { readSkyChoice } from "@/components/EmpyreanSkyPanel";
 import EmpyreanPhotoPanel, { PHOTO_START } from "@/components/EmpyreanPhotoPanel";
+import GratitudeLanternUI from "@/components/EmpyreanGratitudeLantern";
+import BreathGuide from "@/components/EmpyreanBreathGuide";
 // Type-only, so naming the five conditions here costs nothing at runtime and
 // the panel's string ids are checked against the engine's own union.
 import type { Condition } from "@/empyrean/weather";
+import { loadLanterns, saveLanterns } from "@/empyrean/lanternStorage";
 
 const EMPTY: EmpyreanState = {
   altitude: 0,
@@ -48,6 +51,8 @@ const EMPTY: EmpyreanState = {
   toasts: [],
   earned: 0,
   found: { got: 0, total: 0 },
+  calm: null,
+  mindful: 0,
 };
 
 export default function Empyrean() {
@@ -116,6 +121,15 @@ export default function Empyrean() {
     const saved = readSkyChoice();
     if (saved.phase !== null) worldRef.current.setDayPhase(saved.phase);
     if (saved.weather !== null) worldRef.current.setWeather(saved.weather as Condition);
+    
+    // Restore gratitude lanterns from local storage
+    const savedLanterns = loadLanterns();
+    if (savedLanterns.length > 0) {
+      worldRef.current.lanterns.setLanterns(savedLanterns);
+    }
+    const calmSeconds = Number(localStorage.getItem("empyrean.calmSeconds") ?? "0");
+    if (calmSeconds > 0) worldRef.current.breathingPool.remember(calmSeconds);
+    
     setBooting(false);
     setStarted(true);
     window.setTimeout(() => setHint(false), 14000);
@@ -230,6 +244,45 @@ export default function Empyrean() {
     });
   }, []);
 
+  const handleReleaseLantern = useCallback((message: string) => {
+    const world = worldRef.current;
+    if (!world) return;
+    
+    // Release at player's current position using world's helper method
+    world.releaseLantern(message);
+    
+    // Save to local storage
+    const lanterns = world.lanterns.getLanterns();
+    saveLanterns(lanterns);
+  }, []);
+
+  // Auto-save lanterns periodically, and once more as the page hides.
+  useEffect(() => {
+    if (!started) return;
+    const persist = () => {
+      const world = worldRef.current;
+      if (!world) return;
+      saveLanterns(world.lanterns.getLanterns());
+      try {
+        localStorage.setItem("empyrean.calmSeconds", String(Math.floor(world.breathingPool.mindfulSeconds())));
+      } catch {
+        /* private mode keeps the minutes for this visit only */
+      }
+    };
+    const interval = setInterval(persist, 20000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") persist();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", persist);
+      persist();
+    };
+  }, [started]);
+
   /* ---- Touch controls ---------------------------------------------------
    * The stick writes straight into the engine's input object. The only React
    * state here is the knob's own position, and that is one small element. */
@@ -333,7 +386,9 @@ export default function Empyrean() {
               Eight avenues, three ring roads and a city of glass, six hundred
               metres over a frozen lake that shows you all of it upside down.
               Walk the Bazaar, ride the tram, race the rings, or just put the
-              pack on and go and look at the edge.
+              pack on and go and look at the edge. The Still Pool waits on the
+              west side of the Halo, and a lantern will carry one thing you
+              are grateful for up into the sky.
             </p>
             <button
               onClick={start}
@@ -409,12 +464,23 @@ export default function Empyrean() {
               JETPACK {state.thrusting ? "FIRING" : "READY"}
             </div>
 
-            {(state.earned > 0 || state.found.got > 0) && (
+            {(state.earned > 0 || state.found.got > 0 || state.mindful >= 20) && (
               <div className="rounded-2xl border border-white/10 bg-black/40 px-3 py-1.5 font-mono text-[10px] text-white/80 backdrop-blur-md">
-                <span className="text-amber-200">◎ {state.earned}</span>
-                {state.found.total > 0 && (
-                  <span className="ml-3 text-emerald-200/90">
-                    ✦ {state.found.got}/{state.found.total}
+                {(state.earned > 0 || state.found.got > 0) && (
+                  <>
+                    <span className="text-amber-200">◎ {state.earned}</span>
+                    {state.found.total > 0 && (
+                      <span className="ml-3 text-emerald-200/90">
+                        ✦ {state.found.got}/{state.found.total}
+                      </span>
+                    )}
+                  </>
+                )}
+                {state.mindful >= 20 && (
+                  <span className={state.earned > 0 || state.found.got > 0 ? "ml-3 text-cyan-100/90" : "text-cyan-100/90"}>
+                    {state.mindful < 60
+                      ? `calm ${Math.floor(state.mindful)}s`
+                      : `calm ${Math.floor(state.mindful / 60)} min`}
                   </span>
                 )}
               </div>
@@ -580,6 +646,15 @@ export default function Empyrean() {
           )}
         </>
       )}
+
+      {/* ---- Gratitude Lantern ------------------------------------------- */}
+      <GratitudeLanternUI
+        showChrome={showChrome}
+        onRelease={handleReleaseLantern}
+      />
+
+      {/* ---- Breath Guide ------------------------------------------------ */}
+      <BreathGuide showChrome={showChrome} calm={state.calm} />
 
       {/* ---- Photo mode -------------------------------------------------- */}
       {photoOn && started && !shotMode && (
