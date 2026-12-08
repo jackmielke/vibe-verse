@@ -1,7 +1,15 @@
 {
-  "generated_at": "2026-12-08T05:54:51.210Z",
+  "generated_at": "2026-12-08T05:58:50.684Z",
   "window_days": 45,
   "commits": [
+    {
+      "sha": "07370425",
+      "date": "2026-12-08",
+      "subject": "feat: add gratitude lanterns to Empyrean",
+      "lede": "- Add lanterns.ts system with floating gratitude messages - Create GratitudeLanternUI component for input and reading - Integrate lanterns into world.ts and Empyrean.tsx - Add local storage persistence for lanterns - Lanterns drift upward with gentle lateral motion - Click lanterns to read messages - Auto-save every 30 seconds",
+      "places": [],
+      "files": 10
+    },
     {
       "sha": "a6f0d8c3",
       "date": "2026-12-08",
@@ -1075,16 +1083,6 @@
       "lede": "",
       "places": [],
       "files": 1
-    },
-    {
-      "sha": "cb5aac10",
-      "date": "2026-12-04",
-      "subject": "Soundtrack: original Vibe Verse score for menus and Vibe City areas",
-      "lede": "Fourteen original cues composed with ElevenLabs Music (main theme, menu, city day and night, Safari, Snow War, cinema lobby, space, under the sea, loader, four film stingers), cut into beat-matched seamless loops and loudness matched. One director (src/soundtrack) crossfades between them through WebAudio so fades work on iOS, streams one file at a time, and steps aside for VIBE FM, any page media with sound, a world'",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 27
     }
   ]
 }

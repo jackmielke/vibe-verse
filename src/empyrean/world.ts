@@ -80,6 +80,7 @@ import { CameraRig } from "./camera";
 import { createPhotoMode } from "./capture";
 import { makeFlyer, stepFlyer, jump, type FlyerState } from "./flight";
 import { buildLanterns, type LanternsSystem } from "./lanterns";
+import { buildBreathingPool, type BreathingPoolSystem } from "./breathingPool";
 
 /** Touch and the page write into this; the loop reads it. */
 export interface EmpyreanStick {
@@ -92,6 +93,7 @@ export interface EmpyreanStick {
 export interface EmpyreanWorld {
   readonly stick: EmpyreanStick;
   readonly lanterns: LanternsSystem;
+  readonly breathingPool: BreathingPoolSystem;
   setMuted(muted: boolean): void;
   /** Put the flyer back on the Halo. */
   recall(): void;
@@ -337,6 +339,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
   const lakeside = add(buildLakeside(build));
   const vehicles = add(buildVehicles(build));
   const lanterns = add(buildLanterns(build));
+  const breathingPool = add(buildBreathingPool(build));
   // A world that opens in whatever weather the clock happened to land on is a
   // world whose card art is a different picture every time it is captured.
   if (shotMode) {
@@ -806,17 +809,23 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
            * that felt like standing still. */
           flyer.velocity.set(r.vx, r.vy, r.vz);
         }
-      } else stepFlyer(
-        flyer,
-        {
-          forward: f,
-          strafe: s,
-          run: keys.has("ShiftLeft") || keys.has("ShiftRight") || stick.boost,
-          jet,
-          camYaw: rigCam.yaw,
-        },
-        {
-          supportAt: collision.supportAt,
+      } else {
+        // Apply breathing pool calm effect to jetpack
+        const thrustMult = breathingPool.jetpackMultiplier(
+          flyer.position.x,
+          flyer.position.z
+        );
+        stepFlyer(
+          flyer,
+          {
+            forward: f,
+            strafe: s,
+            run: keys.has("ShiftLeft") || keys.has("ShiftRight") || stick.boost,
+            jet,
+            camYaw: rigCam.yaw,
+          },
+          {
+            supportAt: collision.supportAt,
           blockedAt: (x, z, y) => collision.blockedAt(x, z, y),
           /* The two halves of a deck that moves. `carryAt` reports the rigid
              motion of whatever the body is standing on, so a tram floor takes
@@ -836,7 +845,9 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
           spawn: SPAWN,
         },
         dt,
+        thrustMult,
       );
+      }
 
       // Landing only. Footsteps, scuffs and the jet's ignition and tail are
       // all detected inside the audio module from the player's own motion, so
@@ -1144,6 +1155,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
   return {
     stick,
     lanterns,
+    breathingPool,
     setMuted(muted) {
       audio?.setMuted(muted);
     },

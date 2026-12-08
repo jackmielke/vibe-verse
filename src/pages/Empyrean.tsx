@@ -27,6 +27,7 @@ import empyreanCity from "@/assets/empyrean-city.png.asset.json";
 import EmpyreanSkyPanel, { readSkyChoice } from "@/components/EmpyreanSkyPanel";
 import EmpyreanPhotoPanel, { PHOTO_START } from "@/components/EmpyreanPhotoPanel";
 import GratitudeLanternUI from "@/components/EmpyreanGratitudeLantern";
+import BreathGuide from "@/components/EmpyreanBreathGuide";
 // Type-only, so naming the five conditions here costs nothing at runtime and
 // the panel's string ids are checked against the engine's own union.
 import type { Condition } from "@/empyrean/weather";
@@ -624,6 +625,9 @@ export default function Empyrean() {
         showChrome={showChrome}
         onRelease={handleReleaseLantern}
       />
+
+      {/* ---- Breath Guide ------------------------------------------------ */}
+      <BreathGuide showChrome={showChrome} />
 
       {/* ---- Photo mode -------------------------------------------------- */}
       {photoOn && started && !shotMode && (

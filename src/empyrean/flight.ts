@@ -194,12 +194,15 @@ const PUSH_SPEED = 9;
  * One step. `dt` is expected clamped by the caller; it is clamped again here
  * because a physics function that a background tab can teleport through the
  * floor is a physics function with a bug in it.
+ * 
+ * @param thrustMultiplier Optional multiplier for jetpack thrust (0..1). Used for calm zones.
  */
 export function stepFlyer(
   s: FlyerState,
   input: FlyerInput,
   world: FlyerWorld,
   dtRaw: number,
+  thrustMultiplier = 1.0,
 ): void {
   const dt = Math.min(Math.max(dtRaw, 0), 0.05);
   s.landed = 0;
@@ -269,7 +272,7 @@ export function stepFlyer(
   /* ---- vertical -------------------------------------------------------- */
   s.velocity.y -= GRAVITY * dt;
   if (thrusting) {
-    s.velocity.y += THRUST * dt;
+    s.velocity.y += THRUST * thrustMultiplier * dt;
     s.grounded = false;
   }
   s.velocity.y = THREE.MathUtils.clamp(s.velocity.y, -MAX_FALL, MAX_RISE);
