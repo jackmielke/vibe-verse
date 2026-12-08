@@ -51,6 +51,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-08-city-quiet-loading",
+    date: "2026-12-08",
+    emoji: "🤫",
+    title: "Vibe City is quiet until you step in",
+    body:
+      "While Vibe City loads and you pick your character, the city no longer leaks sounds from around the spawn. Everything stays hushed until you press Enter, then the world fades in.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",

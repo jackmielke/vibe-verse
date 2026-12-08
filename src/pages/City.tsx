@@ -316,6 +316,7 @@ import { FOLK, type FolkDef } from "@/city/folk/cast";
 import FolkChat from "@/city/folk/FolkChat";
 import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { soundtrack } from "@/soundtrack/director";
+import { hushWorldAudio } from "@/lib/audioSafety";
 import { cityCue } from "@/soundtrack/scene";
 import { MusicControl } from "@/soundtrack/MusicControl";
 import { createCalmMotion, calmModeFromUrl, createLocoPicker, type LocoClip } from "@/city/calmMotion";
@@ -13964,6 +13965,16 @@ export default function City() {
     hushToasts(ARRIVAL_HUSH.toastsS * 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entered, cityReady, warmReady]);
+  // The world runs behind the loading screen and the character picker, and
+  // its sounds (locals, cars, venues near the spawn) used to leak through
+  // before Enter. Keep every world sound silent until you are in and the
+  // loading screen has lifted; the calm picker music is the soundtrack's own
+  // context and is not touched.
+  const worldHushed = !entered || !cityReady || !warmReady;
+  useEffect(() => {
+    hushWorldAudio("city-arrival", worldHushed);
+  }, [worldHushed]);
+  useEffect(() => () => hushWorldAudio("city-arrival", false), []);
   useEffect(() => {
     // Nothing to say while you choose who to be or the city loads; the
     // arrival effect above turns this into a short, fixed hush.
