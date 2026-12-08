@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-vibe-hill-cable-cars",
+    date: "2026-12-08",
+    emoji: "🚋",
+    title: "Cable cars on Vibe Hill",
+    body:
+      "Walk to the west end of the street past the Vibe Commons and you reach Vibe Hill: a steep street of painted Victorian houses with two classic cable cars clanging up and down it. Hop on (E), hang off the running board, ring the bell (B). At the summit, the Crooked Street Dash races you down eight hairpins between the flower beds, with coins for a good time.",
+    tag: "new",
+    route: "/city?spawn=hill",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",

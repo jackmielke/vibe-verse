@@ -365,6 +365,35 @@ company's names or marks.
 
 
 
+## Vibe Hill (cable cars and the Crooked Street)
+
+A steep San Francisco hill off the west shore, south of the marina, at the
+end of the city streets at z = 140 (the cable street) and z = 100 (the
+Crooked Street): `src/city/cableCar/` (`layout.ts` pure and every number,
+`model.ts` the car, `kit.ts` the merge helper, `index.ts` the hill, the
+houses, the ride and the Dash, `CableCarHud.tsx`).
+
+- **The ground is analytic** (`hillHeightAt`), chained into City's
+  `analyticHeightAt`, so walking, karts and the camera climb it with no
+  boxes. Up to about 40% grade, eased at the foot and the brow; a test holds
+  it to no kinks. It is a `SEA_ISLANDS` shoal too (`HILL_ISLAND`), keep both
+  in step. Neighbours: the marina pier (z 60), the seaside pier (z -88 to
+  -32), the radio islet; `src/test/cityCableCar.test.ts` checks them.
+- **Two cars on the wall clock** (`carAt`), half a cycle apart, one per
+  track, a half turn on a turntable at each end. Riding is the Party Bus's
+  scheme: you walk the car (running boards included), `update` carries you,
+  and `ride: "cable:<car>:<x>,<z>"` stands your ghost on everybody's copy.
+  E hops on and off, B rings the bell (synthesised).
+- **The Crooked Street Dash**: E at the gate on the summit, a countdown,
+  eight hairpins (seven apex checkpoints), +3 s each time you leave the
+  bricks, finish across the bottom line. On foot or in a kart (it times the
+  kart). Coins through the city jar, 60 a day per device (`DASH.pay`).
+- Budget: no real lights, terrain one mesh, streets one, houses and scenery
+  one, windows two, flower beds two instanced meshes, each car two.
+- `?spawn=hill|summit|crooked|cablecar`; `window.__cityHill.{cars, ui, act,
+  bell, go, dash, path, seek, freeze}`; `node scripts/city-hill.mjs <dir>
+  [views|ride|dash|night]`.
+
 ## The Night Market
 
 One block that keeps two sets of hours: block (1, 3), centred x -120,

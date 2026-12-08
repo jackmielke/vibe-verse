@@ -150,6 +150,8 @@ import { buildRadioStation } from "@/city/radio";
 import { buildMetro, type MetroUi } from "@/city/metro";
 import { buildPartyBus, type PartyBusUi } from "@/city/partyBus";
 import { PartyBusHud, type BusInvite } from "@/components/city/PartyBusHud";
+import { buildVibeHill, DASH_START as HILL_DASH, SPAWN as HILL_SPAWN, SUMMIT as HILL_SUMMIT, type VibeHill, type CableCarUi } from "@/city/cableCar";
+import { CableCarHud, sameCableUi } from "@/city/cableCar/CableCarHud";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
@@ -537,6 +539,10 @@ const DIRECT_SPAWNS = new Set([
   "placida",
   "zoo",
   "circus",
+  "hill",
+  "summit",
+  "crooked",
+  "cablecar",
   "roadster",
   "market",
   "heights",
@@ -1342,11 +1348,18 @@ export default function City() {
   const abyssTouchRiseRef = useRef(0);
   const ashramActRef = useRef<(() => void) | null>(null);
   const ashramCanActRef = useRef(false);
+  // Vibe Hill (src/city/cableCar): cable cars up a steep hill, the Crooked Street Dash down.
+  const [hillUi, setHillUi] = useState<CableCarUi | null>(null);
+  const hillRef = useRef<VibeHill | null>(null);
+  const hillActRef = useRef<(() => void) | null>(null);
+  const hillBellRef = useRef<(() => void) | null>(null);
+  const hillSpawnRef = useRef<((where?: string) => void) | null>(null);
   // The Party Bus (src/city/partyBus): a dance floor on wheels that tours the city.
   const [busUi, setBusUi] = useState<PartyBusUi | null>(null);
   const [busInvite, setBusInvite] = useState<BusInvite | null>(null);
   const busActRef = useRef<(() => void) | null>(null);
   const busCanActRef = useRef(false);
+  const hillCanActRef = useRef(false);
   const busCallRef = useRef<(() => void) | null>(null);
   const busJoinRef = useRef<(() => void) | null>(null);
   const dismissBusInvite = useCallback(() => setBusInvite(null), []);
@@ -2738,6 +2751,14 @@ export default function City() {
     // The Party Bus: tours four sights on the wall clock; hop on with friends.
     const partyBus = buildPartyBus({ traffic: district.traffic, lowDetail: smallScreen });
     scene.add(partyBus.group);
+    // Vibe Hill, off the west shore at the end of the streets at z = 100 and
+    // z = 140: two cable cars on the wall clock, Painted Ladies, the Crooked
+    // Street Dash. Its ground is analytic (see `analyticHeightAt` below).
+    const vibeHill = buildVibeHill({ lowDetail: smallScreen });
+    scene.add(vibeHill.group);
+    district.boxes.push(...vibeHill.boxes);
+    hillRef.current = vibeHill;
+    const hillRacer = new THREE.Vector3();
     // Placida, a pastel village on an island off the north shore, reached by
     // its own little boat from a dock at the north end of the avenue at x = 140.
     const placida = buildPlacida({ lowDetail: smallScreen });
@@ -4129,6 +4150,7 @@ export default function City() {
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
+      reg("vibe-hill", "Vibe Hill (cable cars and the Crooked Street)", "Vibe City", new THREE.Vector3(HILL_SPAWN.x, 0.4, HILL_SPAWN.z), ["vibe hill", "the hill", "hill", "cable car", "cable cars", "cablecar", "trolley", "tram", "trams", "streetcar", "san francisco", "sf", "crooked street", "lombard", "lombard street", "crooked street dash", "painted ladies", "victorian houses", "steep street", "ding ding"]);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
@@ -4531,7 +4553,7 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      rideAt: (r) => partyBus.rideAt(r),
+      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r),
       onPlay: (ev, from) => {
         if (ev.k === "bus") {
           // Somebody on the Party Bus is calling the crew.
@@ -5805,6 +5827,15 @@ export default function City() {
         busActRef.current?.();
         return;
       }
+      if (e.code === "KeyE" && !e.repeat && hillCanActRef.current) {
+        hillActRef.current?.();
+        return;
+      }
+      // On a Vibe Hill cable car, B rings the bell.
+      if (e.code === "KeyB" && !e.repeat && hillRef.current?.riding()) {
+        hillBellRef.current?.();
+        return;
+      }
       if (e.code === "KeyE" && !e.repeat && airportCanActRef.current) {
         airportActRef.current?.();
         return;
@@ -6411,6 +6442,19 @@ export default function City() {
         confetti: () => partyBus.confetti(),
         riders: () => mp.countRiding("bus:"),
       };
+      (window as unknown as Record<string, unknown>).__cityHill = {
+        cars: () => vibeHill.cars(),
+        ui: () => vibeHill.ui(player.position),
+        riding: () => vibeHill.riding(),
+        ride: () => vibeHill.ride(),
+        act: () => hillActRef.current?.(),
+        bell: () => vibeHill.bell(),
+        go: (where?: string) => hillSpawnRef.current?.(where),
+        dash: () => vibeHill.startDash(),
+        seek: (s: number) => vibeHill.seek(s),
+        freeze: (on = true) => vibeHill.freeze(on),
+        path: () => vibeHill.dashPath(),
+      };
       (window as unknown as Record<string, unknown>).__cityMetro = {
         ui: () => metro.ui(),
         act: () => metroActRef.current?.(),
@@ -6865,7 +6909,7 @@ export default function City() {
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
       // so first non-null wins is enough.
-      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
+      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? hillRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
     });
 
     // Docks, piers and platforms in the sea: calm the swell round them so it
@@ -8690,6 +8734,57 @@ export default function City() {
     };
     busJoinRef.current = () => {
       if (!partyBus.riding()) busBoardAt(true);
+    };
+    // Vibe Hill: E hops on a cable car (onto a running board), hops off onto
+    // the pavement, or at the gate on the summit starts the Crooked Street Dash.
+    const hillHopOn = (force: boolean) => {
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return false;
+      const at = vibeHill.board(player.position, force);
+      if (!at) return false;
+      ensureAudioRef.current?.();
+      player.position.copy(at);
+      vel.set(0, 0, 0);
+      onGround = true;
+      peakY = at.y;
+      modelYaw = vibeHill.yaw();
+      modelHolder.rotation.y = modelYaw;
+      // Swing the camera out past the car's side, so you see yourself hanging
+      // off the running board rather than the roof.
+      camYaw = vibeHill.yaw() + Math.PI - vibeHill.side() * 0.75;
+      if (danceId) setDance(null, true);
+      return true;
+    };
+    hillActRef.current = () => {
+      ensureAudioRef.current?.();
+      if (vibeHill.riding()) {
+        const off = vibeHill.leave();
+        if (off) {
+          player.position.copy(off);
+          vel.set(0, 0, 0);
+          onGround = false;
+          peakY = off.y;
+        }
+        return;
+      }
+      if (vibeHill.ui(player.position).canDash) {
+        vibeHill.act(player.position);
+        return;
+      }
+      hillHopOn(false);
+    };
+    hillBellRef.current = () => vibeHill.bell();
+    // /city?spawn=hill (the beach, looking up the street), =summit, =crooked
+    // (the Dash's gate) or =cablecar (straight onto the car at the beach).
+    hillSpawnRef.current = (where = "hill") => {
+      if (vibeHill.riding()) vibeHill.leave();
+      const at = where === "summit" ? HILL_SUMMIT : where === "crooked" ? HILL_DASH : HILL_SPAWN;
+      const y = (vibeHill.heightAt(at.x, at.z) ?? 0) + 0.3;
+      player.position.set(at.x, y, at.z);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = y;
+      camYaw = at.yaw;
+      if (where === "cablecar") hillHopOn(true);
     };
     let lastBusCall = 0;
     let busLandToastAt = -1e9;
@@ -11275,6 +11370,45 @@ export default function City() {
           }
         }
         {
+          // Vibe Hill: the cable cars run on the clock; carry a rider; time the Dash.
+          const dk = drivingKartRef.current >= 0 ? kartStates[drivingKartRef.current] : null;
+          if (dk) hillRacer.set(dk.x, dk.y, dk.z);
+          const hl = vibeHill.update(dt, player.position, {
+            night: !isDayLook(citySky.get()),
+            muted: mutedRef.current || cinemaSeatedRef.current,
+            busy: !!lock || !!activeMountRef.current || swimming || ridingZeppelin || partyBus.riding() || (drivingKartRef.current >= 0 && vibeHill.riding()),
+            racer: dk ? hillRacer : null,
+          });
+          if (hl) {
+            player.position.copy(hl.pos);
+            if (hl.grounded) {
+              vel.y = 0;
+              onGround = true;
+            }
+            peakY = hl.pos.y;
+          }
+          for (const ev of vibeHill.events()) {
+            if (ev.type === "board") toast(`🚋 Cable car No. ${ev.car}`, { description: "Hang off the side, ring the bell (B), hop off any time (E)." });
+            else if (ev.type === "arrive" && ev.riding) toast(ev.where === "top" ? "⛰️ Vibe Hill summit" : "🏖️ The beach", { description: ev.where === "top" ? "The Crooked Street Dash starts at the gate by the railings." : "Hop off (E) or ride it back up." });
+            else if (ev.type === "dash") {
+              if (ev.phase === "start") soundsRef.current?.chime(2);
+              else if (ev.phase === "go") soundsRef.current?.chime(6);
+              else if (ev.phase === "check") soundsRef.current?.chime(4);
+              else if (ev.phase === "off") soundsRef.current?.thud?.(0.3);
+            } else if (ev.type === "dashDone") {
+              soundsRef.current?.fanfare?.();
+              if (ev.pay) {
+                vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + ev.pay;
+                setVibeBalanceTick((k) => k + 1);
+                persistVibeBalanceRef.current?.();
+              }
+              toast(`${ev.record ? "🏆 New record" : "🏁 Finished"}: Crooked Street in ${ev.time.toFixed(1)} s`, {
+                description: (ev.penalties ? `Including +${ev.penalties * 3} s off the bricks. ` : "") + (ev.record ? "Your best yet." : `Your best is ${ev.best.toFixed(1)} s.`) + (ev.pay ? ` +${ev.pay} ✦` : ""),
+              });
+            } else if (ev.type === "dashFail") toast("🌸 Crooked Street Dash", { description: ev.reason });
+          }
+        }
+        {
           // Vibe Airport: aboard a Vibe Air flight your feet ride in the cabin.
           const alock = airport.update(dt, { player: player.position });
           if (alock && !lock) {
@@ -11625,7 +11759,7 @@ export default function City() {
             // No snowballs underwater, swimming, on a ride or in a seat (Jack, Dec 4).
             free:
               drivingKartRef.current < 0 && !activeMountRef.current && ridingBad === null && !riding && !swinging && !snowPlay.sled.active() &&
-              !swimming && !underwater.submerged() && !zooRiding && !circusRiding && !partyBus.riding() && !cinemaSeatedRef.current,
+              !swimming && !underwater.submerged() && !zooRiding && !circusRiding && !partyBus.riding() && !vibeHill.riding() && !cinemaSeatedRef.current,
             snowy: snowCover.depth() > 0.3 || snowWar.inZone(player.position),
             /* The Press Z hint only where there is snow under your feet: not
                mid-air, not on the carrier's or the ferry's deck, not indoors
@@ -11818,6 +11952,12 @@ export default function City() {
                   ? prev
                   : show,
               );
+            }
+            {
+              const hu = vibeHill.ui(player.position);
+              hillCanActRef.current = drivingKartRef.current < 0 && !activeMountRef.current && (!!hu.canBoard || !!hu.riding || hu.canDash);
+              const show = hu.near && (hu.canBoard || hu.riding || hu.canDash || hu.dash) ? hu : null;
+              setHillUi((prev) => (sameCableUi(prev, show) ? prev : show));
             }
             {
               const bu = partyBus.ui(player.position);
@@ -12462,7 +12602,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
-        ride: partyBus.ride(),
+        ride: partyBus.ride() ?? vibeHill.ride(),
         mount: activeMountRef.current,
         flap: keys.has("Space") || touchJetRef.current,
         skyTag: skyTagRef.current && !!activeMountRef.current,
@@ -13341,6 +13481,11 @@ export default function City() {
       busCallRef.current = null;
       busJoinRef.current = null;
       partyBus.dispose();
+      vibeHill.dispose();
+      hillRef.current = null;
+      hillActRef.current = null;
+      hillBellRef.current = null;
+      hillSpawnRef.current = null;
       placidaActRef.current = null;
       placidaCanActRef.current = false;
       placidaSpawnRef.current = null;
@@ -13658,6 +13803,7 @@ export default function City() {
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
       else if (spawn === "circus") circusSpawnRef.current?.();
+      else if (spawn === "hill" || spawn === "summit" || spawn === "crooked" || spawn === "cablecar") hillSpawnRef.current?.(spawn);
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
@@ -16464,6 +16610,7 @@ export default function City() {
               </div>
             </div>
           )}
+          <CableCarHud ui={hillUi} isTouch={isTouch} onAct={() => hillActRef.current?.()} onBell={() => hillBellRef.current?.()} />
           <PartyBusHud
             ui={busUi}
             invite={busInvite}
