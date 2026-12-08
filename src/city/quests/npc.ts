@@ -595,6 +595,7 @@ export function buildInmate(spec: InmateSpec): Walker {
   };
 }
 
+<<<<<<< HEAD
 // ---- Odd Jobs: Gigi, and the people who hire you -------------------------
 
 /** Gigi, who runs the Odd Jobs kiosk: orange beanie, denim, a clipboard and a whistle. */
@@ -655,5 +656,53 @@ export function buildCustomer(look: number): Npc & { wave(on: boolean): void } {
       head.rotation.y = waving ? Math.sin(t * 1.2) * 0.5 : 0;
     },
     dispose: () => disposeTree(g),
+=======
+/** An ordinary somebody: shirt, trousers, hair, maybe a hat. Same stride as an inmate, no number. */
+export function buildCivilian(spec: { skin: string; hair: string; shirt: string; legs: string; hat?: InmateHat; hatColor?: string; height?: number; build?: number }): Walker {
+  const p = person({ skin: spec.skin, shirt: spec.shirt, legs: spec.legs, hair: spec.hair, height: spec.height ?? 1.7, build: spec.build ?? 1 });
+  const { g, head, armL, armR, legL, legR, hairM } = p;
+  head.add(mesh(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), hairM, 0, 0.01, -0.01));
+  const hatM = mat(spec.hatColor ?? "#1b1b1b", { roughness: 0.6 });
+  if (spec.hat === "beanie") head.add(mesh(new THREE.SphereGeometry(0.165, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatM, 0, 0.04, 0));
+  else if (spec.hat === "chef") {
+    const white = mat("#f4f4f4");
+    head.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16), white, 0, 0.12, 0));
+    head.add(mesh(new THREE.SphereGeometry(0.17, 14, 10), white, 0, 0.26, 0));
+  } else if (spec.hat === "cowboy") {
+    head.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 18), hatM, 0, 0.09, 0));
+    head.add(mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.16, 16), hatM, 0, 0.18, 0));
+  }
+  const muzzle = new THREE.Object3D();
+  armR.add(muzzle);
+  const body = new THREE.Group();
+  body.add(g);
+  const root = new THREE.Group();
+  root.add(body);
+  const seed = spec.shirt.length + spec.hair.charCodeAt(1);
+  return {
+    group: root,
+    body,
+    marker: null,
+    muzzle,
+    walk(t, speed, aim) {
+      const k = Math.min(1, speed / 2);
+      const ph = t * (4 + speed * 1.6);
+      legL.rotation.x = Math.sin(ph) * 0.7 * k;
+      legR.rotation.x = -Math.sin(ph) * 0.7 * k;
+      armL.rotation.z = 0;
+      armR.rotation.z = 0;
+      if (aim) {
+        armL.rotation.x = 0;
+        armR.rotation.x = 0;
+        armL.rotation.z = -Math.PI * 0.8 + Math.sin(t * 9) * 0.2;
+        armR.rotation.z = Math.PI * 0.8 + Math.sin(t * 9 + 1) * 0.2;
+      } else {
+        armL.rotation.x = -Math.sin(ph) * 0.6 * k;
+        armR.rotation.x = Math.sin(ph) * 0.6 * k;
+      }
+      head.rotation.y = speed < 0.2 && !aim ? Math.sin(t * 0.6 + seed) * 0.4 : 0;
+    },
+    dispose: () => disposeTree(root),
+>>>>>>> origin/main
   };
 }

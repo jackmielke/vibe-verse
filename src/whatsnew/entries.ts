@@ -62,6 +62,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-08-vibe-biz-row",
+    date: "2026-12-08",
+    emoji: "🏪",
+    title: "Own a business on Vibe Biz Row",
+    body:
+      "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
+    tag: "new",
+    route: "/city?spawn=biz",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-08-vibe-pier",
     date: "2026-12-08",
     emoji: "🎡",

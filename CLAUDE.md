@@ -365,6 +365,28 @@ company's names or marks.
 
 
 
+## Vibe Biz Row (own a business)
+
+Four storefronts for sale on block (4, 3), across the parade street from the
+plaza: `src/city/biz/` (`layout.ts` every number and rule, pure and tested in
+`src/test/cityBiz.test.ts`; `index.ts` the row; `BizHud.tsx` the card).
+Lemonade Stand 25, Taco Window 120, Boba Bar 300, Dog Spa 600.
+
+- **The till is the wall clock.** It fills at the shop's hourly rate while you
+  are anywhere or offline, up to four hours, and E or Collect empties it.
+  Behind the counter (the gap at its east end) E serves the front of the line
+  for a tip. Levels: Just you, Hired help (a helper serves the line when you
+  are not there, 2x), Famous (neon, faster line, 3.5x).
+- **A prototype on purpose: ownership is this device's** (localStorage
+  `city.biz`), so other players see the shops For Sale. Coins go through the
+  city jar mirror like every city payout, capped at `DAY_CAP` (250) a UTC day
+  from businesses; what the cap holds back stays in the till.
+- No real lights (night is emissive plus an additive wash), the four
+  buildings are one vertex-coloured mesh, customers are a small pool.
+- `?spawn=biz`; `window.__cityBiz.{ui, act, buy, collect, serve, upgrade,
+  rename, age(h), reset, debug, coins(n)}`; `node scripts/city-biz.mjs <dir>`
+  buys, collects, serves and shoots it by day and night.
+
 ## The Night Market
 
 One block that keeps two sets of hours: block (1, 3), centred x -120,

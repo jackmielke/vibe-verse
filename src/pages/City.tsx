@@ -158,6 +158,8 @@ import { CircusHud } from "@/city/circus/CircusHud";
 import { buildNightMarket, type NightMarket } from "@/city/nightMarket";
 import { MARKET_RESERVE } from "@/city/nightMarket/layout";
 import { MarketHud } from "@/city/nightMarket/MarketHud";
+import { buildBiz, BIZ_RESERVE, type Biz } from "@/city/biz";
+import { BizHud } from "@/city/biz/BizHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
@@ -542,6 +544,7 @@ const DIRECT_SPAWNS = new Set([
   "circus",
   "roadster",
   "market",
+  "biz",
   "pier",
   "heights",
   "cntower",
@@ -1387,6 +1390,9 @@ export default function City() {
   const pierActRef = useRef<(() => void) | null>(null);
   const pierHopRef = useRef<(() => void) | null>(null);
   const marketSpawnRef = useRef<(() => void) | null>(null);
+  // Vibe Biz Row (src/city/biz): four shops for sale across from the plaza.
+  const bizRef = useRef<Biz | null>(null);
+  const bizSpawnRef = useRef<(() => void) | null>(null);
   const marketActRef = useRef<(() => void) | null>(null);
   // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
   const heightsRef = useRef<Heights | null>(null);
@@ -2494,7 +2500,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE, BIZ_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2833,6 +2839,36 @@ export default function City() {
     pierRef.current = pier;
     let marketNightPin: () => boolean | null = () => null;
     let marketNightSeen = false;
+    // Vibe Biz Row, block (4, 3) across the parade street from the plaza: buy a
+    // shop, the till fills on the wall clock, serve the line for tips.
+    const biz = buildBiz({
+      balance: () => vibeBalanceRef.current,
+      spend: (n) => {
+        if (vibeBalanceRef.current < n) return false;
+        vibeBalanceRef.current -= n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        return true;
+      },
+      earn: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+      say: (title, description) => toast(title, { description }),
+      playerName: () => localStorage.getItem("city.playerName") || "",
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "buy") snd.fanfare();
+        else if (k === "coin") snd.chime(5);
+        else snd.chime(2);
+      },
+    }, { lowDetail: smallScreen });
+    scene.add(biz.group);
+    district.boxes.push(...biz.boxes);
+    bizRef.current = biz;
+    for (const t of biz.textures) renderer.initTexture(t);
 
     // Vibe Heights, the apartment tower on block (5, 5) between the Arcade and
     // the Eiffel Tower: a marble lobby, two elevators, the Sky Deck, and your
@@ -4156,6 +4192,7 @@ export default function City() {
       reg("chinatown", "Chinatown (the dragon gate)", "Vibe City", chinatown.entrance.clone(), ["chinatown", "china town", "dragon gate", "the gate", "dim sum", "dumplings", "jade lantern", "fortune cookie", "fortune cookies", "fortune", "dragon dance", "lion dance", "lanterns", "pagoda", "xiangqi", "chinese chess", "egg tarts", "tea shop", "grant avenue"]);
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
+      reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
@@ -6725,6 +6762,7 @@ export default function City() {
           pierActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && marketRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && bizRef.current?.act(player.position)) e.preventDefault();
         else if (questsRef.current?.act()) e.preventDefault();
         else if (marketRef.current && marketRef.current.gloves() !== "none") {
           e.preventDefault();
@@ -8807,6 +8845,31 @@ export default function City() {
         go: () => marketSpawnRef.current?.(),
       };
     }
+    bizSpawnRef.current = () => {
+      player.position.copy(biz.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = biz.spawnYaw;
+    };
+    // Dev hook: `__cityBiz.ui()`, `.buy("tacos")`, `.age(3)` winds the tills on.
+    (window as unknown as Record<string, unknown>).__cityBiz = {
+      ui: () => biz.ui(),
+      act: () => biz.act(player.position),
+      buy: (id: Parameters<typeof biz.buy>[0]) => biz.buy(id),
+      collect: (id: Parameters<typeof biz.collect>[0]) => biz.collect(id),
+      serve: (id: Parameters<typeof biz.serve>[0]) => biz.serve(id),
+      upgrade: (id: Parameters<typeof biz.upgrade>[0]) => biz.upgrade(id),
+      rename: (id: Parameters<typeof biz.rename>[0], n: string) => biz.rename(id, n),
+      age: (h: number) => biz.age(h),
+      reset: () => biz.reset(),
+      debug: () => biz.debug(),
+      owned: () => biz.owned(),
+      go: () => bizSpawnRef.current?.(),
+      coins: (n: number) => {
+        vibeBalanceRef.current = n;
+        setVibeBalanceTick((k) => k + 1);
+      },
+    };
     pierSpawnRef.current = () => {
       pier.hopOff();
       player.position.copy(pier.spawn);
@@ -11033,6 +11096,7 @@ export default function City() {
             // No "the Night Market is open" toast: the lanterns say it (Jack, Dec 5).
           }
         }
+        biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
         if (circusRiding && !circus.riding()) {
@@ -13750,6 +13814,7 @@ export default function City() {
       else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
+      else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
       else if (spawn === "heights") heightsSpawnRef.current?.();
       else if (spawn === "cntower") cnTowerSpawnRef.current?.();
@@ -16736,6 +16801,7 @@ export default function City() {
             onKnifeLeave={() => circusKnifeLeaveRef.current?.()}
           />
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
+          <BizHud biz={bizRef} isTouch={isTouch} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
           <ZooHud
             zoo={zooRef}
