@@ -28,6 +28,12 @@
  * · **Background tabs are silent.** A hidden tab suspends every running
  *   context it knows and resumes exactly those when it comes back.
  *
+ * · **World hush.** `hushWorldAudio(key, on)` holds every chained context at
+ *   silence while any key is held (Vibe City while it loads and while you
+ *   pick who to be: the world is already running around the spawn and Jack
+ *   could hear it, Dec 2026). Trusted contexts, i.e. the soundtrack, are not
+ *   chained and so keep playing. Release fades back in.
+ *
  * `window.__audioSafety` reports what it is doing, for a console or a script.
  */
 
@@ -65,6 +71,7 @@ interface SafetyReport {
   installed: true;
   contexts: number;
   ducked: number;
+  hushed: string[];
   events: Array<{ at: string; hz: number; db: number; path: string }>;
 }
 
@@ -77,10 +84,46 @@ type Win = Window & {
 const chains: Chain[] = [];
 const events: SafetyReport["events"] = [];
 let timer: ReturnType<typeof setInterval> | null = null;
+const hushKeys = new Set<string>();
+
+function applyHush(c: Chain, fade: boolean): void {
+  const t = c.ac.currentTime;
+  const g = c.input.gain;
+  try {
+    g.cancelScheduledValues(t);
+    if (hushKeys.size > 0) {
+      g.setValueAtTime(0, t);
+    } else if (fade) {
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(1, t + 1.2);
+    } else {
+      g.setValueAtTime(1, t);
+    }
+  } catch {
+    g.value = hushKeys.size > 0 ? 0 : 1;
+  }
+}
+
+/**
+ * Silence (or release) every world AudioContext, now and any created while
+ * the key is held. Keys stack, so two callers cannot release each other.
+ */
+export function hushWorldAudio(key: string, on: boolean): void {
+  const before = hushKeys.size > 0;
+  if (on) hushKeys.add(key);
+  else hushKeys.delete(key);
+  const after = hushKeys.size > 0;
+  if (before === after) return;
+  for (const c of chains) applyHush(c, !after);
+}
+
+export function worldAudioHushed(): boolean {
+  return hushKeys.size > 0;
+}
 
 function buildChain(ac: AudioContext, real: AudioNode): Chain {
   const input = ac.createGain();
-  input.gain.value = 1;
+  input.gain.value = hushKeys.size > 0 ? 0 : 1;
 
   const lp = ac.createBiquadFilter();
   lp.type = "lowpass";
@@ -295,6 +338,9 @@ export function installAudioSafety(): void {
       return chains.filter((c) => c.ducked).length;
     },
     events,
+    get hushed() {
+      return [...hushKeys];
+    },
     chains: () => chains.slice(),
   };
 }
