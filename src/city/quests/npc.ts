@@ -594,3 +594,66 @@ export function buildInmate(spec: InmateSpec): Walker {
     dispose: () => disposeTree(root),
   };
 }
+
+// ---- Odd Jobs: Gigi, and the people who hire you -------------------------
+
+/** Gigi, who runs the Odd Jobs kiosk: orange beanie, denim, a clipboard and a whistle. */
+export function buildGigi(): Npc {
+  const p = person({ skin: "#b9805a", shirt: "#3a6ea5", legs: "#2c2c34", hair: "#24170f", height: 1.68, build: 1.0 });
+  const { g, head, armL, armR, s } = p;
+  // A knitted beanie with a pom-pom.
+  const knit = mat("#ff8a2a", { roughness: 1 });
+  head.add(mesh(new THREE.SphereGeometry(0.162, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), knit, 0, 0.03, 0));
+  head.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), mat("#fff3e0"), 0, 0.2, 0));
+  // A hi-vis vest over the denim.
+  const vest = mat("#d7ff3a", { emissive: "#9fd400", emissiveIntensity: 0.15 });
+  for (const x of [-0.11, 0.11]) g.add(mesh(new THREE.BoxGeometry(0.12, 0.42 * s, 0.03), vest, x, 1.12 * s, 0.15));
+  // Clipboard in the left hand, a whistle on a cord.
+  armL.add(mesh(new THREE.BoxGeometry(0.22, 0.3, 0.02), mat("#c9a26b"), 0.02, -0.55 * s, 0.1));
+  armL.rotation.x = -0.7;
+  g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.06, 8), mat("#e8e8e8", { metalness: 0.8, roughness: 0.2 }), 0.02, 1.28 * s, 0.17));
+  const marker = withMarker(g, 2.15);
+  return {
+    group: g,
+    marker,
+    animate(t) {
+      // Ticking things off.
+      armR.rotation.x = -0.6 + Math.sin(t * 4) * 0.15;
+      head.rotation.y = Math.sin(t * 0.6) * 0.4;
+      marker.position.y = 2.15 + Math.sin(t * 2.4) * 0.08;
+      marker.rotation.y = t * 1.5;
+    },
+    dispose: () => disposeTree(g),
+  };
+}
+
+const CUSTOMER_LOOKS: PersonSpec[] = [
+  { skin: "#f1c9a8", shirt: "#e05a7a", legs: "#33334a", hair: "#3b2a1a" },
+  { skin: "#8d5a3b", shirt: "#43b581", legs: "#2a2a2a", hair: "#111111", height: 1.8 },
+  { skin: "#e0b08a", shirt: "#f2c14e", legs: "#4a3b2a", hair: "#c9862f", height: 1.62 },
+  { skin: "#c98f65", shirt: "#7b6cf6", legs: "#1f2a44", hair: "#2a1a10", build: 1.1 },
+  { skin: "#5c3a24", shirt: "#ff7f50", legs: "#3a3a3a", hair: "#0d0d0d", height: 1.74 },
+];
+
+/** Somebody who ordered a pizza or hailed a cab. `wave` lifts an arm. */
+export function buildCustomer(look: number): Npc & { wave(on: boolean): void } {
+  const spec = CUSTOMER_LOOKS[((look % CUSTOMER_LOOKS.length) + CUSTOMER_LOOKS.length) % CUSTOMER_LOOKS.length];
+  const p = person(spec);
+  const { g, head, armR } = p;
+  head.add(mesh(new THREE.SphereGeometry(0.157, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), p.hairM, 0, 0.02, -0.01));
+  const marker = withMarker(g, 2.15 * p.s);
+  marker.visible = false;
+  let waving = false;
+  return {
+    group: g,
+    marker,
+    wave(on) {
+      waving = on;
+    },
+    animate(t) {
+      armR.rotation.z = waving ? 2.6 + Math.sin(t * 7) * 0.35 : 0;
+      head.rotation.y = waving ? Math.sin(t * 1.2) * 0.5 : 0;
+    },
+    dispose: () => disposeTree(g),
+  };
+}

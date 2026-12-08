@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ARCADE_SCORE_MESSAGE, type ArcadeScoreMessage } from "@/arcade/report";
 import { arcadeGame, cleanInitials, formatScore } from "@/arcade/games";
 import { addTickets } from "@/arcade/tickets";
+import { WIN_PRIZES, loadCareer, prizeFor, proRank, recordFight, saveCareer, takePrize, type Career } from "@/arcade/prizes";
+import { ROSTER } from "@/boxing/fight";
 import { isTodaysBest, lastInitials, rankOf, submitScore, type Board } from "@/arcade/board";
 
 /**
@@ -35,6 +37,13 @@ interface Result {
   score: number;
   won: boolean;
   tickets: number;
+  /** Vibey Coins won, after today's cap. */
+  prize: number;
+  /** A win that would have paid, but today's prize money is spent. */
+  capped: boolean;
+  /** Haymaker only: the pro record after this fight, and who it was against. */
+  career?: Career;
+  opponent?: string;
   rank: number | null;
   today: boolean;
   signed?: "live" | "local";
@@ -61,12 +70,17 @@ export function ArcadeCabinet({
   onClose,
   board,
   onBoardChanged,
+  onPrize,
 }: {
   game: CabinetGame | null;
   onClose: () => void;
   board?: Board | null;
   onBoardChanged?: () => void;
+  /** Pay Vibey Coins for a win (the city's wallet). Without it, wins pay tickets only. */
+  onPrize?: (coins: number, why: string) => void;
 }) {
+  const onPrizeRef = useRef(onPrize);
+  onPrizeRef.current = onPrize;
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -117,10 +131,27 @@ export function ArcadeCabinet({
       const score = Math.max(0, Math.min(g.max, Math.round(m.score)));
       const tickets = g.tickets(score, !!m.won);
       addTickets(tickets);
+      // Prizes: a win pays coins. Haymaker is a pro career with a purse per opponent.
+      const detail = m.detail && typeof m.detail === "object" ? { tier: Number(m.detail.tier) || 0, ko: !!m.detail.ko } : undefined;
+      let career: Career | undefined;
+      let opponent: string | undefined;
+      if (game.key === "boxing") {
+        career = recordFight(loadCareer(), !!m.won, detail?.tier ?? 0, !!detail?.ko);
+        saveCareer(career);
+        opponent = ROSTER[Math.max(0, Math.min(ROSTER.length - 1, detail?.tier ?? 0))]?.name;
+      }
+      const owed = onPrizeRef.current ? prizeFor(game.key, !!m.won, detail) : 0;
+      const prize = owed > 0 ? takePrize(owed) : 0;
+      if (prize > 0) {
+        onPrizeRef.current?.(
+          prize,
+          game.key === "boxing" ? `Fight purse${detail?.ko ? " with a knockout bonus" : ""}${opponent ? `, beat ${opponent}` : ""}` : `Won at ${g.title}`,
+        );
+      }
       const b = boardRef.current;
       const worth = score > 0;
       setResult({
-        score, won: !!m.won, tickets,
+        score, won: !!m.won, tickets, prize, capped: owed > 0 && prize === 0, career, opponent,
         rank: b && worth ? rankOf(b, game.key, score) : null,
         today: !!b && worth && isTodaysBest(b, game.key, score),
       });
@@ -174,7 +205,7 @@ export function ArcadeCabinet({
             <div className="truncate text-sm font-black uppercase tracking-[0.18em] text-white" style={{ textShadow: `0 0 12px ${game.accent}` }}>
               {game.title}
             </div>
-            <div className="hidden text-[11px] text-white/55 sm:block">Vibe Arcade, Vibe City. Every run pays tickets. Esc to step away.</div>
+            <div className="hidden text-[11px] text-white/55 sm:block">{game.key === "boxing" ? "Vibe Arcade, Vibe City. Turn pro: every win pays a purse. Esc to step away." : WIN_PRIZES[game.key] ? "Vibe Arcade, Vibe City. Every run pays tickets, a win pays coins. Esc to step away." : "Vibe Arcade, Vibe City. Every run pays tickets. Esc to step away."}</div>
           </div>
           <a
             href={game.route}
@@ -244,8 +275,22 @@ export function ArcadeCabinet({
                 </div>
                 <div className="mt-1 flex items-end justify-between gap-3">
                   <div className="font-mono text-3xl font-black tabular-nums">{formatScore(g, result.score)}</div>
-                  <div className="rounded-full bg-[#ff5f7a] px-3 py-1 text-sm font-black text-black">+{result.tickets} 🎟️</div>
+                  <div className="flex items-center gap-1.5">
+                    {result.prize > 0 && (
+                      <div className="rounded-full bg-[#5cf2c4] px-3 py-1 text-sm font-black text-black" data-arcade-prize>+{result.prize} ✦</div>
+                    )}
+                    <div className="rounded-full bg-[#ff5f7a] px-3 py-1 text-sm font-black text-black">+{result.tickets} 🎟️</div>
+                  </div>
                 </div>
+                {result.career && (
+                  <div className="mt-2 text-sm text-white/80" data-arcade-career>
+                    {result.won ? (result.prize > 0 ? `You beat ${result.opponent} and took the purse.` : `You beat ${result.opponent}.`) : `${result.opponent} took this one. No purse for a loss.`}{" "}
+                    <span className="text-white/55">
+                      Pro record {result.career.w}-{result.career.l}, {result.career.ko} KO. {result.career.belt ? "🏆 Champion of the Vibe Arcade." : proRank(result.career) + "."}
+                    </span>
+                  </div>
+                )}
+                {result.capped && <div className="mt-1 text-xs text-white/55">That's all the prize money for today. Wins pay coins again tomorrow.</div>}
                 {canSign && (
                   <form
                     className="mt-3 flex items-center gap-2"

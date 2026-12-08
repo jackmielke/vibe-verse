@@ -40,6 +40,28 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-08-odd-jobs",
+    date: "2026-12-08",
+    emoji: "📋",
+    title: "Odd jobs in Vibe City",
+    body:
+      "Gigi's Odd Jobs kiosk in the corner of Vibe Plaza pays coins for little jobs. Walk a dog round the plaza (watch out for squirrels, and bring a bag), run a pizza across town before it goes cold, or drive a cab and pick up fares in any car.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-arcade-prizes",
+    date: "2026-12-08",
+    emoji: "🥊",
+    title: "Win games, win coins",
+    body:
+      "Winning in the Vibe Arcade now pays Vibey Coins on top of tickets. Haymaker Boxing is a pro career: every opponent pays a bigger purse, a knockout pays extra, and your record builds toward the belt.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-07-stamp-book-fits",
     date: "2026-12-07",
     emoji: "🗺️",
