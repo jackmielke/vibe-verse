@@ -1,0 +1,126 @@
+{
+ "date": "2026-12-08",
+ "kicker": "Tuesday, December 8",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-08.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-08.mp4",
+ "shots": [
+  {
+   "src": "/mnt/project-files/clip-library/clips/snowfall-plaza.mp4",
+   "t": 0.0,
+   "d": 5.0
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/christmas-city.mp4",
+   "t": 0.0,
+   "d": 4.2
+  },
+  {
+   "image": "/mnt/project-files/profile-photos/all-profile-photos.png",
+   "box": [
+    0,
+    40,
+    1800,
+    810
+   ],
+   "d": 4.0,
+   "zoom": 0.08
+  },
+  {
+   "image": "/mnt/project-files/profile-photos/zoomed-out-four.png",
+   "box": [
+    190,
+    0,
+    660,
+    202
+   ],
+   "d": 4.2,
+   "zoom": 0.05
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/vibe-life-season-one-movie.mp4",
+   "t": 250,
+   "d": 3.2,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/vibe-life-season-one-movie.mp4",
+   "t": 410,
+   "d": 3.2,
+   "crop": "vl"
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/jets-fly-over-city.mp4",
+   "t": 0.0,
+   "d": 3.4
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/cloud-climb.mp4",
+   "t": 0.0,
+   "d": 3.0
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/cinema-exterior.mp4",
+   "t": 0.0,
+   "d": 4.2
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/city-skyline-sunset.mp4",
+   "t": 0.0,
+   "d": 4.6
+  }
+ ],
+ "captions": [
+  [
+   0.0,
+   2.48,
+   "Daily log. December the eighth."
+  ],
+  [
+   2.96,
+   7.08,
+   "A quieter day. Mostly small things, put right."
+  ],
+  [
+   7.36,
+   9.56,
+   "Every character has a face now."
+  ],
+  [
+   9.76,
+   15.04,
+   "All 142 of them, the cow and the pirate skeleton included."
+  ],
+  [
+   15.36,
+   20.32,
+   "Season one plays inside Story mode, wherever you happen to be standing."
+  ],
+  [
+   20.4,
+   23.68,
+   "The jets no longer throw you out by surprise."
+  ],
+  [
+   23.76,
+   25.68,
+   "The clouds are softer, too."
+  ],
+  [
+   25.92,
+   29.92,
+   "And these films have a download button, should you want to keep one."
+  ],
+  [
+   30.16,
+   31.44,
+   "Happy holidays."
+  ],
+  [
+   31.52,
+   32.48,
+   "See you tomorrow."
+  ]
+ ]
+}
