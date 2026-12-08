@@ -1197,6 +1197,30 @@ and the drum.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
 
+## Vibe Pier
+
+A seaside amusement pier off the west beach at the end of the z = -60 street,
+pointing into the sunset (the sky's low sun is at -x): `src/city/pier/`
+(`layout.ts` every number, pure, tested in `src/test/cityPier.test.ts`;
+`index.ts` the build; `PierHud.tsx`). Boardwalk x -182 to -300, head
+platform x -300 to -352, z -88 to -32. Vibe Hill (cable cars) is north of the
+marina and the bridge is at z = -140; keep new builds off this box.
+
+- **The Sunset Wheel** stands face-on to the beach so it silhouettes against
+  the sun from the shore. One ride is one turn (72 s); the wheel and the
+  carousel are pure functions of the pier's clock (`gondolaPos`, `horsePos`),
+  and a rider is placed on them every frame by City's `pier.riding()` branch.
+  Space or E hops off.
+- **Games**: Ring Toss and Bottle Smash are three throws on a power meter
+  (the HUD draws it from `game.t0`, the same clock the pier judges against),
+  two hits wins; Lucky Ducks is a pick. Prizes pay coins through the city jar
+  mirror, capped `PAY.dailyCap` a day per device (localStorage `city.pier`).
+- No real lights: bulbs are Points (the wheel's are bigger, it is seen from
+  the whole west side), lamp globes are emissive. Gondolas and horses are
+  instanced.
+- `?spawn=pier`; `window.__cityPier.{go, act, ui, debug, board, hop, settle,
+  warpTo}`; `node scripts/city-pier.mjs <dir> [views|play|ride|phone]`.
+
 ## Dude Heaven
 
 A five-level black building on block (6, 5), across from Vibe Heights, lit
