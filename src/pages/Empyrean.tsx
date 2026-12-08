@@ -26,9 +26,12 @@ import empyreanCity from "@/assets/empyrean-city.png.asset.json";
 
 import EmpyreanSkyPanel, { readSkyChoice } from "@/components/EmpyreanSkyPanel";
 import EmpyreanPhotoPanel, { PHOTO_START } from "@/components/EmpyreanPhotoPanel";
+import GratitudeLanternUI from "@/components/EmpyreanGratitudeLantern";
 // Type-only, so naming the five conditions here costs nothing at runtime and
 // the panel's string ids are checked against the engine's own union.
 import type { Condition } from "@/empyrean/weather";
+import { loadLanterns, saveLanterns } from "@/empyrean/lanternStorage";
+import { ISLAND_Y } from "@/empyrean/config";
 
 const EMPTY: EmpyreanState = {
   altitude: 0,
@@ -116,6 +119,13 @@ export default function Empyrean() {
     const saved = readSkyChoice();
     if (saved.phase !== null) worldRef.current.setDayPhase(saved.phase);
     if (saved.weather !== null) worldRef.current.setWeather(saved.weather as Condition);
+    
+    // Restore gratitude lanterns from local storage
+    const savedLanterns = loadLanterns();
+    if (savedLanterns.length > 0) {
+      worldRef.current.lanterns.setLanterns(savedLanterns);
+    }
+    
     setBooting(false);
     setStarted(true);
     window.setTimeout(() => setHint(false), 14000);
@@ -229,6 +239,34 @@ export default function Empyrean() {
       return !m;
     });
   }, []);
+
+  const handleReleaseLantern = useCallback((message: string) => {
+    const world = worldRef.current;
+    if (!world) return;
+    
+    // Release at player's current position, slightly ahead and above
+    // Position will be pulled from the frame context in the actual engine
+    // For now, use a placeholder that the system will replace with actual player position
+    world.lanterns.addLantern(message, 0, ISLAND_Y + 10, 0);
+    
+    // Save to local storage
+    const lanterns = world.lanterns.getLanterns();
+    saveLanterns(lanterns);
+  }, []);
+
+  // Auto-save lanterns periodically
+  useEffect(() => {
+    if (!started) return;
+    const interval = setInterval(() => {
+      const world = worldRef.current;
+      if (world) {
+        const lanterns = world.lanterns.getLanterns();
+        saveLanterns(lanterns);
+      }
+    }, 30000); // every 30 seconds
+    
+    return () => clearInterval(interval);
+  }, [started]);
 
   /* ---- Touch controls ---------------------------------------------------
    * The stick writes straight into the engine's input object. The only React
@@ -580,6 +618,12 @@ export default function Empyrean() {
           )}
         </>
       )}
+
+      {/* ---- Gratitude Lantern ------------------------------------------- */}
+      <GratitudeLanternUI
+        showChrome={showChrome}
+        onRelease={handleReleaseLantern}
+      />
 
       {/* ---- Photo mode -------------------------------------------------- */}
       {photoOn && started && !shotMode && (

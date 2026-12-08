@@ -79,6 +79,7 @@ import { buildCollision, type Blocker, type Deck } from "./collide";
 import { CameraRig } from "./camera";
 import { createPhotoMode } from "./capture";
 import { makeFlyer, stepFlyer, jump, type FlyerState } from "./flight";
+import { buildLanterns, type LanternsSystem } from "./lanterns";
 
 /** Touch and the page write into this; the loop reads it. */
 export interface EmpyreanStick {
@@ -90,6 +91,7 @@ export interface EmpyreanStick {
 
 export interface EmpyreanWorld {
   readonly stick: EmpyreanStick;
+  readonly lanterns: LanternsSystem;
   setMuted(muted: boolean): void;
   /** Put the flyer back on the Halo. */
   recall(): void;
@@ -334,6 +336,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
      is now a thing worth making — ends at `KILL_Y` back on the Halo. */
   const lakeside = add(buildLakeside(build));
   const vehicles = add(buildVehicles(build));
+  const lanterns = add(buildLanterns(build));
   // A world that opens in whatever weather the clock happened to land on is a
   // world whose card art is a different picture every time it is captured.
   if (shotMode) {
@@ -1140,6 +1143,7 @@ export function createEmpyrean(options: EmpyreanOptions): EmpyreanWorld {
 
   return {
     stick,
+    lanterns,
     setMuted(muted) {
       audio?.setMuted(muted);
     },
