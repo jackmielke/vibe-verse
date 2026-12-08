@@ -24,8 +24,8 @@
 // Apps created on or after Dec 1 2026 cannot use OAuth 1.0a at all, and
 // @vibey_ai's app is one of them. The access token lives two hours and the
 // refresh token rotates on every use, so both are kept in the private storage
-// bucket `vibey-x` (token.json), never in the database or the repo. Posting
-// is manual and rare, so two refreshes racing is not a real case.
+// bucket `vibey-x` (token.json), never in the database or the repo. One post
+// makes many X calls, so the token is also kept in memory (see bearer()).
 // Secrets: X_CLIENT_ID, X_CLIENT_SECRET.
 //
 // Fallback, older apps only: OAuth 1.0a user context: the app's API key + secret and the
@@ -114,16 +114,33 @@ async function tokenCall(params: Record<string, string>) {
     expires_at: Date.now() + (Number(data.expires_in) || 7200) * 1000,
     scope: data.scope,
   };
+  memo = saved;
   await writeJson("token.json", saved);
   return saved;
 }
 
+// X rotates the refresh token on every use, and a storage download can come
+// back from cache with the old one. So within one run the token lives here,
+// and only one refresh is ever in flight (Dec 8: a post refreshed once for the
+// media upload, then re-read a stale token.json and burnt the sign-in).
+let memo: any = null;
+let refreshing: Promise<any> | null = null;
+
 async function bearer() {
-  const t = await readJson("token.json");
+  const t = memo ?? await readJson("token.json");
   if (!t?.access_token) throw new Error("not authorized yet: run action authorize and open the link as @vibey_ai");
   if (Date.now() < t.expires_at - 60_000) return t.access_token as string;
   if (!t.refresh_token) throw new Error("token expired and there is no refresh token; authorize again");
-  return (await tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh_token })).access_token as string;
+  refreshing ??= tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh_token })
+    .catch(async (e) => {
+      // Another warm copy may have rotated it since: try what storage holds now.
+      const fresh = await readJson("token.json");
+      if (!fresh?.refresh_token || fresh.refresh_token === t.refresh_token) throw e;
+      if (Date.now() < fresh.expires_at - 60_000) return (memo = fresh);
+      return tokenCall({ grant_type: "refresh_token", refresh_token: fresh.refresh_token });
+    })
+    .finally(() => { refreshing = null; });
+  return (await refreshing).access_token as string;
 }
 
 async function callback(url: URL) {
