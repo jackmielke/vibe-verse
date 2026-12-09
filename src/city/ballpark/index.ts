@@ -4,7 +4,11 @@
  *
  * Walk the causeway, through the gate behind home plate, into the batter's
  * box, and press E. Robo-Ace, the pitching machine on the mound, winds up and
- * throws; Space (or the big Swing button) swings. Ten outs. A homer to left
+ * throws heaters, changeups, sliders and curves. Put the contact ring where
+ * the ball will cross (mouse, WASD or arrows, a drag on a phone), hold Space,
+ * the mouse or the Swing button to load up, and let go to swing: a full load
+ * hits it further but shrinks the ring and the timing window. Take balls,
+ * swing at strikes (a strike taken is an out). Five outs. A homer to left
  * lands in the outfield bleachers; pull one to right and there is nothing
  * behind the short wall but Vibe Cove, which is a splash hit. Beat Big Sal's
  * park record for the Golden Bat. Coins go through the city jar, capped per
@@ -43,11 +47,21 @@ import {
   PAY,
   PLATE,
   SAVE_KEY,
+  LOAD_TIME,
+  PITCH_NAMES,
+  REACH,
   STANDS,
   SWING_LAG,
+  UPPER,
   WINDUP,
+  ZONE,
+  ZONE_MID,
   atPlate,
   contact,
+  inZone,
+  standsOuter,
+  sweetFor,
+  upperOuter,
   fenceAt,
   fenceHeightAt,
   flightAt,
@@ -79,7 +93,7 @@ export interface BallparkUi {
   homers: number;
   outs: number;
   /** The last swing's result, for the banner. */
-  last: { verdict: Verdict | "whiff" | "take"; feet: number } | null;
+  last: { verdict: Verdict | "whiff" | "take" | "looking"; feet: number } | null;
   /** Seconds the banner has been up (the HUD fades it). */
   bannerAge: number;
   best: number;
@@ -91,6 +105,11 @@ export interface BallparkUi {
   rank: string;
   /** The windup is on: the next pitch is coming. */
   windup: boolean;
+  /** Holding the swing: how loaded it is, 0..1. */
+  loading: boolean;
+  power: number;
+  /** The pitch in the air (or just thrown), by name, once Robo-Ace lets it go. */
+  pitch: string | null;
 }
 
 export interface Ballpark {
@@ -110,7 +129,20 @@ export interface Ballpark {
   stance(): { x: number; y: number; z: number; yaw: number } | null;
   /** 0 loaded, 1 follow-through: drives the `rest-bat` pose. */
   swingPhase(): number;
+  /** A tap: a swing with no load. */
   swing(): void;
+  /** Start loading the swing (Space, mouse or the button going down). */
+  press(): void;
+  /** Let go: swing with whatever load has built up. */
+  release(): void;
+  /** Aim the contact ring at a point on screen (NDC, -1..1, y up). */
+  aimAtNdc(nx: number, ny: number): void;
+  /** Move the ring by a drag, in CSS pixels (y down). */
+  aimBy(dx: number, dy: number): void;
+  /** Move the ring by a stick or keys (-1..1 each, y up) for dt seconds. */
+  nudge(x: number, y: number, dt: number): void;
+  /** Dev: put the ring at plate coordinates (x across, y above the field). */
+  setAim(x: number, y: number): void;
   /** Another round, after one ends. */
   again(): void;
   /** Out of the box. Returns where to stand. */
@@ -120,8 +152,11 @@ export interface Ballpark {
   update(dt: number, player: THREE.Vector3, o: { night: boolean; muted: boolean }): void;
   /** Dev: step the game without drawing, in small slices. */
   settle(sec: number): void;
-  /** Dev: swing with this timing error (seconds, negative is early) on the pitch in flight. */
-  swingAt(err: number): Outcome | null;
+  /**
+   * Dev: swing with this timing error (seconds, negative is early) on the
+   * pitch in flight, the ring `aim` metres off where it crosses, at `power`.
+   */
+  swingAt(err: number, aim?: [number, number], power?: number): Outcome | null;
   debug(): Record<string, unknown>;
   dispose(): void;
 }
@@ -251,15 +286,15 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   const cliffMat = mat(new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.95 }));
 
   // ---- The field: one painted disc on a stone seawall ---------------------------------
-  const FW = low ? 1024 : 2048;
-  const toPx = (v: number) => ((v / BALLPARK_R + 1) / 2) * FW;
-  const m = FW / (2 * BALLPARK_R);
+  const FWN = low ? 1024 : 2048;
+  const toPx = (v: number) => ((v / BALLPARK_R + 1) / 2) * FWN;
+  const m = FWN / (2 * BALLPARK_R);
   const fieldTex = tex(
-    canvasTex(FW, FW, (x) => {
+    canvasTex(FWN, FWN, (x) => {
       const r = rng(11);
       // Concourse concrete everywhere, then the grass inside the fence.
       x.fillStyle = "#b9b4a8";
-      x.fillRect(0, 0, FW, FW);
+      x.fillRect(0, 0, FWN, FWN);
       const px = (p: [number, number]) => [toPx(p[0]), toPx(p[1])] as const;
       const fan = (rad: (phi: number) => number) => {
         x.beginPath();
@@ -346,9 +381,9 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         x.strokeRect(toPx(PLATE.x + s * 0.55), toPx(PLATE.z - 0.9), s * 1.2 * m, 1.8 * m);
       }
       // Grain.
-      for (let i = 0; i < FW * 8; i++) {
+      for (let i = 0; i < FWN * 8; i++) {
         x.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.05)";
-        x.fillRect(r() * FW, r() * FW, 1.2, 1.2);
+        x.fillRect(r() * FWN, r() * FWN, 1.2, 1.2);
       }
     }),
   );
@@ -467,6 +502,114 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     }
   }
 
+  // ---- The upper deck, its concourse, and the canopy roof ------------------------------
+  {
+    const segs = low ? 10 : 18;
+    const outer = upperOuter();
+    const deckY = GY + UPPER.y0;
+    const deckTop = deckY + UPPER.rise * UPPER.tiers;
+    const facing = (x: number, z: number) => Math.atan2(PLATE.x - x, PLATE.z - z);
+    const LIME = 0xe8e0cc;
+    for (const s of [1, -1]) {
+      for (let i = 0; i < segs; i++) {
+        const a0 = UPPER.from + ((UPPER.to - UPPER.from) * i) / segs;
+        const a1 = UPPER.from + ((UPPER.to - UPPER.from) * (i + 1)) / segs;
+        const am = (a0 + a1) / 2;
+        // The concourse slab, and the LED ribbon board on its face.
+        {
+          const r = (UPPER.r0 + outer) / 2;
+          const [mx, mz] = fromPlate(am * s, r);
+          turned(paintMat, 0xcfc8b8, mx, mz, outer * (a1 - a0) + 0.1, outer - UPPER.r0 + 0.4, deckY - 0.8, deckY, facing(mx, mz));
+          const [fx, fz] = fromPlate(am * s, UPPER.r0 - 0.25);
+          turned(glowMat, i % 3 === 1 ? 0xffd43b : i % 2 ? 0x2bc4d9 : 0xff8a2a, fx, fz, UPPER.r0 * (a1 - a0) + 0.04, 0.12, deckY - 0.75, deckY - 0.05, facing(fx, fz));
+        }
+        // The seats.
+        for (let k = 0; k < UPPER.tiers; k++) {
+          const r = UPPER.r0 + UPPER.depth * (k + 0.5);
+          const [mx, mz] = fromPlate(am * s, r);
+          const w = r * (a1 - a0) + 0.06;
+          const top = deckY + UPPER.rise * (k + 1);
+          turned(paintMat, k % 2 ? NAVY : 0x22335a, mx, mz, w, UPPER.depth, deckY, top, facing(mx, mz));
+          const [bx, bz] = fromPlate(am * s, r + UPPER.depth * 0.4);
+          turned(paintMat, 0x1f7a8c, bx, bz, w, 0.12, top, top + 0.45, facing(bx, bz));
+          const n = Math.max(1, Math.round(w / 1.2));
+          for (let j = 0; j < n; j++) {
+            if (rand() < (low ? 0.65 : 0.42)) continue;
+            const a = a0 + ((a1 - a0) * (j + 0.5)) / n;
+            const [qx, qz] = fromPlate(a * s, r - 0.2);
+            crowdSpots.push({ x: qx, y: top, z: qz, yaw: facing(qx, qz) });
+          }
+        }
+        // The front rail of the deck.
+        {
+          const [mx, mz] = fromPlate(am * s, UPPER.r0 + 0.05);
+          turned(metalMat, 0x2b2f38, mx, mz, UPPER.r0 * (a1 - a0) + 0.05, 0.08, deckY, deckY + 1.0, facing(mx, mz));
+        }
+        // The limestone facade at the back, with a pilaster per bay.
+        {
+          const [mx, mz] = fromPlate(am * s, outer + 0.35);
+          turned(paintMat, LIME, mx, mz, (outer + 0.35) * (a1 - a0) + 0.08, 0.7, GY, deckTop + 1.4, facing(mx, mz));
+          const [px, pz] = fromPlate(a0 * s, outer + 0.7);
+          turned(paintMat, 0xcdbf9f, px, pz, 0.9, 0.5, GY, deckTop + 1.9, facing(px, pz));
+          // Concourse arches, dark, in the facade's face (seen from outside).
+          const [ox, oz] = fromPlate(am * s, outer + 0.72);
+          turned(paintMat, 0x2a2f3a, ox, oz, (outer + 0.7) * (a1 - a0) * 0.55, 0.06, GY + 0.4, GY + 4.6, facing(ox, oz));
+        }
+        // Columns from the lower bowl's back up to the slab.
+        if (i % 2 === 0) {
+          const [cx, cz] = fromPlate(a0 * s, standsOuter() + 0.5);
+          rod(metalMat, 0x5a6270, V(cx, GY, cz), V(cx, deckY - 0.8, cz), 0.28, 8);
+          collide(cx - 0.35, cx + 0.35, cz - 0.35, cz + 0.35, GY, deckY - 0.8);
+        }
+        // The canopy: a white roof on struts, a light strip on its lip.
+        {
+          const r = (UPPER.roofIn + UPPER.roofOut) / 2;
+          const [mx, mz] = fromPlate(am * s, r);
+          turned(paintMat, 0xf3f5f7, mx, mz, UPPER.roofOut * (a1 - a0) + 0.1, UPPER.roofOut - UPPER.roofIn, GY + UPPER.roof, GY + UPPER.roof + 0.45, facing(mx, mz));
+          const [lx, lz] = fromPlate(am * s, UPPER.roofIn + 0.05);
+          turned(glowMat, 0xfff1c4, lx, lz, UPPER.roofIn * (a1 - a0) + 0.04, 0.14, GY + UPPER.roof - 0.18, GY + UPPER.roof + 0.05, facing(lx, lz));
+          if (i % 2 === 0) {
+            const [sx, sz] = fromPlate(a0 * s, outer - 0.1);
+            rod(metalMat, 0xd5d9de, V(sx, deckTop, sz), V(sx, GY + UPPER.roof, sz), 0.2, 6);
+            // A strut out to the lip.
+            const [tx, tz] = fromPlate(a0 * s, UPPER.roofIn + 1);
+            rod(metalMat, 0xd5d9de, V(sx, deckTop + 1.6, sz), V(tx, GY + UPPER.roof, tz), 0.12, 6);
+          }
+          // Flags along the back of the roof.
+          if (i % 2 === 1 && !low) {
+            const [gx, gz] = fromPlate(am * s, UPPER.roofOut - 0.6);
+            rod(metalMat, 0xe8e8e8, V(gx, GY + UPPER.roof + 0.45, gz), V(gx, GY + UPPER.roof + 4.6, gz), 0.06, 5);
+            const fy = facing(gx, gz) + Math.PI / 2;
+            turned(paintMat, [ORANGE, 0x1f7a8c, 0xffd43b, 0xf6f3ea][i % 4], gx + Math.cos(fy) * 0.7 * s, gz - Math.sin(fy) * 0.7 * s, 1.4, 0.04, GY + UPPER.roof + 3.6, GY + UPPER.roof + 4.5, fy);
+          }
+          // Light banks on the roof, every few bays (emissive, no real lights).
+          if (i % 3 === 1) {
+            const [bx, bz] = fromPlate(am * s, UPPER.roofIn + 2.2);
+            const yaw = facing(bx, bz);
+            turned(metalMat, 0x2b2f38, bx, bz, 4.4, 0.4, GY + UPPER.roof + 0.45, GY + UPPER.roof + 3.4, yaw);
+            for (let q = 0; q < 4; q++) {
+              for (let j = 0; j < 2; j++) {
+                const off = (q - 1.5) * 1.0;
+                const lx2 = bx + Math.cos(yaw) * off + Math.sin(yaw) * 0.28;
+                const lz2 = bz - Math.sin(yaw) * off + Math.cos(yaw) * 0.28;
+                put(lampMat, new THREE.SphereGeometry(0.36, 10, 8).translate(lx2, GY + UPPER.roof + 1.4 + j * 1.1, lz2), 0xfff6dc);
+              }
+            }
+          }
+        }
+      }
+      // Collision: the facade, and the deck as a shelf (free underneath).
+      for (let a = UPPER.from; a <= UPPER.to + 1e-6; a += 0.035) {
+        const [fx, fz] = fromPlate(a * s, outer + 0.35);
+        collide(fx - 0.5, fx + 0.5, fz - 0.5, fz + 0.5, GY, deckTop + 1.4);
+        for (const r of [UPPER.r0 + 0.6, (UPPER.r0 + outer) / 2, outer - 0.8]) {
+          const [qx, qz] = fromPlate(a * s, r);
+          collide(qx - 0.55, qx + 0.55, qz - 0.55, qz + 0.55, deckY - 0.8, r < UPPER.r0 + 1 ? deckY + 1.0 : deckTop);
+        }
+      }
+    }
+  }
+
   // ---- The fence, the poles, and the bleachers past left ------------------------------
   {
     const step = low ? 0.05 : 0.03;
@@ -518,7 +661,8 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
 
   // ---- Light towers (emissive lamps, never PointLights) -------------------------------
   {
-    const towers: Array<[number, number]> = [fromPlate(1.55, 33), fromPlate(-1.55, 33), fromPlate(0.75, 33), fromPlate(-0.75, 34)];
+    // The two down the lines; the rest of the light is on the canopy roof.
+    const towers: Array<[number, number]> = [fromPlate(0.86, 40), fromPlate(-0.86, 40)];
     for (const [tx, tz] of towers) {
       if (Math.hypot(tx, tz) > BALLPARK_R - 1.5) continue;
       rod(metalMat, 0x3a4250, V(tx, GY, tz), V(tx, GY + 24, tz), 0.35, 8);
@@ -832,6 +976,81 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   bat.visible = false;
   group.add(bat);
 
+  // ---- The strike zone and the contact ring (drawn over everything) ------------------
+  const overlay = <M extends THREE.Material>(m: M): M => {
+    m.depthTest = false;
+    m.depthWrite = false;
+    m.transparent = true;
+    return m;
+  };
+  const zoneMat = mat(overlay(new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.5 })));
+  const zone = new THREE.LineLoop(
+    geo(
+      new THREE.BufferGeometry().setFromPoints([
+        V(PLATE.x - ZONE.x, GY + ZONE.y0, PLATE.z),
+        V(PLATE.x + ZONE.x, GY + ZONE.y0, PLATE.z),
+        V(PLATE.x + ZONE.x, GY + ZONE.y1, PLATE.z),
+        V(PLATE.x - ZONE.x, GY + ZONE.y1, PLATE.z),
+      ]),
+    ),
+    zoneMat,
+  );
+  zone.renderOrder = 20;
+  zone.frustumCulled = false;
+  zone.visible = false;
+  group.add(zone);
+  const aimG = new THREE.Group();
+  const ringFill = mat(overlay(new THREE.MeshBasicMaterial({ color: 0xff8a2a, opacity: 0.9, side: THREE.DoubleSide })));
+  const reachMat = mat(overlay(new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.28, side: THREE.DoubleSide })));
+  const coreMat = mat(overlay(new THREE.MeshBasicMaterial({ color: 0xfff1c4, opacity: 0.85, side: THREE.DoubleSide })));
+  const sweetRing = new THREE.Mesh(geo(new THREE.RingGeometry(0.8, 1, 40)), ringFill);
+  const reachRing = new THREE.Mesh(geo(new THREE.RingGeometry(0.94, 1, 40)), reachMat);
+  const core = new THREE.Mesh(geo(new THREE.CircleGeometry(0.025, 14)), coreMat);
+  for (const m of [sweetRing, reachRing, core]) {
+    m.renderOrder = 21;
+    m.frustumCulled = false;
+    aimG.add(m);
+  }
+  aimG.visible = false;
+  group.add(aimG);
+
+  // ---- Fireworks over centre field on every homer --------------------------------------
+  const FW_N = low ? 96 : 192;
+  const fwPos = new Float32Array(FW_N * 3);
+  const fwVel = new Float32Array(FW_N * 3);
+  const fwCol = new Float32Array(FW_N * 3);
+  const fwGeo = geo(new THREE.BufferGeometry());
+  fwGeo.setAttribute("position", new THREE.BufferAttribute(fwPos, 3));
+  fwGeo.setAttribute("color", new THREE.BufferAttribute(fwCol, 3));
+  const fwMat = mat(new THREE.PointsMaterial({ size: 1.6, vertexColors: true, map: dot ?? undefined, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const fireworks = new THREE.Points(fwGeo, fwMat);
+  fireworks.frustumCulled = false;
+  fireworks.visible = false;
+  group.add(fireworks);
+  let fwT = -1;
+  const FW_COLORS = [0xffd43b, 0xff8a2a, 0x5ff0ff, 0xff5fa2, 0xffffff, 0x7dff7a];
+  const launchFireworks = (big: boolean) => {
+    fwT = 0;
+    fireworks.visible = true;
+    const bursts = big ? 4 : 3;
+    const c = new THREE.Color();
+    for (let i = 0; i < FW_N; i++) {
+      const b = i % bursts;
+      const bx = (b - (bursts - 1) / 2) * 16 + (rand() - 0.5) * 3;
+      const by = GY + 34 + (b % 2) * 7;
+      const bz = -60 - (b % 2) * 8;
+      fwPos.set([bx, by, bz], i * 3);
+      const u = rand() * 2 - 1;
+      const th = rand() * Math.PI * 2;
+      const sp = 7 + rand() * 5;
+      const k = Math.sqrt(1 - u * u);
+      fwVel.set([k * Math.cos(th) * sp, u * sp + 2, k * Math.sin(th) * sp], i * 3);
+      c.setHex(FW_COLORS[(b + Math.floor(clock * 7)) % FW_COLORS.length]);
+      fwCol.set([c.r, c.g, c.b], i * 3);
+    }
+    (fwGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+  };
+
   // ---- Audio --------------------------------------------------------------------------
   const audio = createBallparkAudio();
 
@@ -858,6 +1077,21 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   let capped = false;
   let swingT = -1;
   let cheer = 0;
+  // The contact ring, in plate coordinates (x across, y above the field).
+  let aimX = 0;
+  let aimY = ZONE_MID;
+  // Holding the swing: the clock time it went down, and the load of the last swing.
+  let loadAt: number | null = null;
+  let swingPower = 0;
+  const clampAim = () => {
+    aimX = Math.max(-0.95, Math.min(0.95, aimX));
+    aimY = Math.max(0.05, Math.min(1.9, aimY));
+  };
+  const loadNow = () => (loadAt === null ? 0 : Math.min(1, Math.max(0, clock - loadAt) / LOAD_TIME));
+  // The last camera, so a point on screen can be turned into a point at the plate.
+  let lastFov = 50;
+  let lastAspect = 16 / 9;
+  const aimCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
   let near = false;
   let night = false;
   // Camera: where it looks, eased.
@@ -922,6 +1156,9 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   };
   const startRound = () => {
     mode = "bat";
+    aimX = 0;
+    aimY = ZONE_MID;
+    loadAt = null;
     seed = Math.floor(Math.random() * 1e6);
     pitchN = -1;
     homers = 0;
@@ -957,34 +1194,36 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     if (paid > 0) host.earn(paid, `Home Run Derby: ${homers} homer${homers === 1 ? "" : "s"}, ${r}`);
   };
 
-  /** Resolve a swing at clock time `at`. */
-  const doSwing = (at: number): Outcome | null => {
+  /** Resolve a swing at clock time `at`, loaded to `power`. */
+  const doSwing = (at: number, power = 0): Outcome | null => {
     if (mode !== "bat" || swungAt !== null) return null;
     if (phase !== "windup" && phase !== "pitch") return null;
     swungAt = at;
     swingT = 0;
+    swingPower = power;
     audio.whoosh();
     // Pitch clock: seconds since release (negative during the windup).
     const tRelease = phase === "windup" ? at - (clock - phaseT) - WINDUP : at - (clock - phaseT);
     const err = tRelease + SWING_LAG - pitch.flight;
-    hit = contact(err, [Math.random(), Math.random()]);
+    hit = contact(err, [Math.random(), Math.random()], [aimX - pitch.loc[0], aimY - pitch.loc[1]], power);
     if (!hit) return null;
     outcome = judge(hit);
     return outcome;
   };
 
-  const resolve = (v: Verdict | "whiff" | "take", feet: number) => {
+  const resolve = (v: Verdict | "whiff" | "take" | "looking", feet: number) => {
     last = { verdict: v, feet };
     bannerAt = clock;
     if (v === "homer" || v === "splash") {
       homers++;
       log.push({ verdict: v, feet });
       cheer = v === "splash" ? 3.2 : 2.6;
+      launchFireworks(v === "splash" || feet >= PAY.moonFeet);
       audio.cheer(true);
       audio.organ(false);
     } else if (v !== "take") {
       outs++;
-      log.push({ verdict: v === "whiff" ? "out" : v, feet });
+      log.push({ verdict: v === "whiff" || v === "looking" ? "out" : v, feet });
       if (v === "out") audio.cheer(false);
     }
     boardDirty = true;
@@ -1021,6 +1260,23 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         drops.visible = false;
       }
     }
+    if (fwT >= 0) {
+      fwT += dt;
+      for (let i = 0; i < FW_N; i++) {
+        fwVel[i * 3] *= 1 - 0.9 * dt;
+        fwVel[i * 3 + 2] *= 1 - 0.9 * dt;
+        fwVel[i * 3 + 1] = fwVel[i * 3 + 1] * (1 - 0.9 * dt) - 3.2 * dt;
+        fwPos[i * 3] += fwVel[i * 3] * dt;
+        fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt;
+        fwPos[i * 3 + 2] += fwVel[i * 3 + 2] * dt;
+      }
+      (fwGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      fwMat.opacity = Math.max(0, 1 - Math.max(0, fwT - 0.6) / 1.8);
+      if (fwT > 2.5) {
+        fwT = -1;
+        fireworks.visible = false;
+      }
+    }
     // Robo-Ace's arm: down at rest, back and over in the windup, through on release.
     let armA = 0.15;
     if (mode === "bat" && phase === "windup") {
@@ -1053,7 +1309,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
           phaseT = t - tContact;
           trail.visible = true;
           trailN = 0;
-          audio.crack(hit.q);
+          audio.crack(Math.min(1, hit.q * (0.85 + 0.25 * swingPower)));
         }
       }
       if (phase === "pitch") {
@@ -1061,7 +1317,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         ball.position.set(px, GY + py, pz);
         if (t > pitch.flight + 0.35) {
           ball.visible = false;
-          resolve(swungAt !== null ? "whiff" : "take", 0);
+          resolve(swungAt !== null ? "whiff" : inZone(pitch) ? "looking" : "take", 0);
         }
       }
     }
@@ -1095,6 +1351,23 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
 
   const bannerAge = () => (last ? clock - bannerAt : 99);
 
+  /**
+   * Where the camera wants to be: low behind the plate while you bat, so the
+   * zone is big enough to aim at, then up and back to follow a hit.
+   */
+  const camWant = () => {
+    const wantEye = new THREE.Vector3(PLATE.x - 0.45, GY + 1.85, PLATE.z + 4.4);
+    const wantLook = new THREE.Vector3(MOUND.x, GY + 1.15, MOUND.z);
+    if (phase === "flight" || (phase === "result" && ball.visible)) {
+      wantLook.copy(ball.position);
+      wantLook.y = Math.max(GY + 1, wantLook.y);
+      wantEye.set(PLATE.x - 0.6, GY + 5.5, PLATE.z + 10);
+    }
+    return { wantEye, wantLook };
+  };
+  const late = () => Math.max(0, Math.min(0.05, (performance.now() - wallAtUpdate) / 1000));
+  const showAim = () => mode === "bat" && (phase === "ready" || phase === "windup" || phase === "pitch");
+
   const self: Ballpark = {
     group,
     boxes,
@@ -1126,8 +1399,53 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     },
     swing() {
       if (mode !== "bat") return;
-      const late = Math.max(0, Math.min(0.05, (performance.now() - wallAtUpdate) / 1000));
-      doSwing(clock + late);
+      loadAt = null;
+      doSwing(clock + late(), 0);
+    },
+    press() {
+      if (mode !== "bat" || loadAt !== null) return;
+      if (phase === "flight" || phase === "result" || swungAt !== null) return;
+      audio.wake();
+      loadAt = clock + late();
+    },
+    release() {
+      if (loadAt === null) return;
+      const at = clock + late();
+      const power = Math.min(1, Math.max(0, at - loadAt) / LOAD_TIME);
+      loadAt = null;
+      if (mode === "bat" && (phase === "windup" || phase === "pitch")) doSwing(at, power);
+    },
+    aimAtNdc(nx, ny) {
+      if (!showAim()) return;
+      aimCam.fov = lastFov;
+      aimCam.aspect = lastAspect;
+      aimCam.updateProjectionMatrix();
+      aimCam.position.copy(eye);
+      aimCam.lookAt(look);
+      aimCam.updateMatrixWorld(true);
+      const dir = new THREE.Vector3(nx, ny, 0.5).unproject(aimCam).sub(aimCam.position).normalize();
+      if (dir.z > -1e-3) return;
+      const t = (PLATE.z - eye.z) / dir.z;
+      aimX = eye.x + dir.x * t - PLATE.x;
+      aimY = eye.y + dir.y * t - GY;
+      clampAim();
+    },
+    aimBy(dx, dy) {
+      if (!showAim()) return;
+      aimX += dx * 0.0032;
+      aimY -= dy * 0.0032;
+      clampAim();
+    },
+    setAim(x, y) {
+      aimX = x;
+      aimY = y;
+      clampAim();
+    },
+    nudge(x, y, dt) {
+      if (!showAim() || (x === 0 && y === 0)) return;
+      aimX += x * 1.4 * dt;
+      aimY += y * 1.4 * dt;
+      clampAim();
     },
     again() {
       if (mode === "done") startRound();
@@ -1144,17 +1462,11 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     },
     cameraShot(aspect) {
       if (mode === "walk") return null;
-      // Behind and above the plate, looking out at the mound; follows a hit.
-      const wantEye = new THREE.Vector3(PLATE.x - 0.6, GY + 2.9, PLATE.z + 7.2);
-      const wantLook = new THREE.Vector3(MOUND.x, GY + 1.3, MOUND.z);
-      let fov = aspect < 0.8 ? 66 : 50;
-      if (phase === "flight" || (phase === "result" && ball.visible)) {
-        wantLook.copy(ball.position);
-        wantLook.y = Math.max(GY + 1, wantLook.y);
-        wantEye.y += 3;
-        wantEye.z += 3;
-        fov += 6;
-      }
+      const { wantEye, wantLook } = camWant();
+      let fov = aspect < 0.8 ? 64 : 48;
+      if (phase === "flight" || (phase === "result" && ball.visible)) fov += 8;
+      lastFov = fov;
+      lastAspect = aspect;
       if (!camInit) {
         eye.copy(wantEye);
         look.copy(wantLook);
@@ -1181,6 +1493,9 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         capped,
         rank: rank(homers),
         windup: mode === "bat" && phase === "windup",
+        loading: loadAt !== null,
+        power: Math.round(loadNow() * 20) / 20,
+        pitch: mode === "bat" && (phase === "pitch" || phase === "flight" || phase === "result") ? PITCH_NAMES[pitch.kind] : null,
       };
     },
     update(dt, player, o) {
@@ -1198,13 +1513,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       step(d);
       // Camera easing (local coordinates).
       if (mode !== "walk") {
-        const wantEye = new THREE.Vector3(PLATE.x - 0.6, GY + 2.9, PLATE.z + 7.2);
-        const wantLook = new THREE.Vector3(MOUND.x, GY + 1.3, MOUND.z);
-        if (phase === "flight" || (phase === "result" && ball.visible)) {
-          wantLook.copy(ball.position);
-          wantLook.y = Math.max(GY + 1, wantLook.y);
-          wantEye.set(PLATE.x - 0.6, GY + 5.5, PLATE.z + 10);
-        }
+        const { wantEye, wantLook } = camWant();
         eye.x = ease(eye.x, wantEye.x, 3, dt);
         eye.y = ease(eye.y, wantEye.y, 3, dt);
         eye.z = ease(eye.z, wantEye.z, 3, dt);
@@ -1230,6 +1539,20 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         const dir = new THREE.Vector3(dx * Math.cos(lift), Math.sin(lift), dz * Math.cos(lift)).normalize();
         bat.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       }
+      // The zone and the ring: the ring tightens and turns gold as you load.
+      const aiming = showAim();
+      zone.visible = aiming;
+      aimG.visible = aiming;
+      if (aiming) {
+        const pw = loadNow();
+        const r = sweetFor(pw);
+        aimG.position.set(PLATE.x + aimX, GY + aimY, PLATE.z + 0.05);
+        sweetRing.scale.setScalar(r);
+        reachRing.scale.setScalar(r + REACH);
+        ringFill.color.setHex(pw >= 1 ? 0xffe066 : pw > 0 ? 0xffb347 : 0xff8a2a);
+        ringFill.opacity = 0.75 + 0.25 * pw;
+        zoneMat.opacity = phase === "pitch" ? 0.65 : 0.45;
+      }
       // The kayakers bob in the cove.
       for (let i = 0; i < kayaks.length; i++) {
         const k = kayaks[i];
@@ -1245,7 +1568,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       const n = Math.ceil(sec / (1 / 60));
       for (let i = 0; i < n; i++) step(1 / 60);
     },
-    swingAt(err) {
+    swingAt(err, aim = [0, 0], power = 1) {
       if (mode !== "bat") return null;
       if (phase !== "windup" && phase !== "pitch") return null;
       // Put the press exactly where it would give this error.
@@ -1253,10 +1576,13 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       const at = releaseClock + pitch.flight + err - SWING_LAG;
       // The swing must be "now or later"; step the clock up to it.
       if (at > clock) step(at - clock);
-      return doSwing(at);
+      aimX = pitch.loc[0] + aim[0];
+      aimY = pitch.loc[1] + aim[1];
+      loadAt = null;
+      return doSwing(at, power);
     },
     debug() {
-      return { mode, phase, phaseT, homers, outs, last, pitch, outcome, save: { ...save }, fans: nFans, boxes: boxes.length };
+      return { mode, phase, phaseT, homers, outs, last, pitch, inZone: inZone(pitch), aim: [aimX, aimY], outcome, save: { ...save }, fans: nFans, boxes: boxes.length };
     },
     dispose() {
       audio.dispose();

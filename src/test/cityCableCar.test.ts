@@ -72,7 +72,7 @@ describe("Vibe Hill", () => {
     for (const z of [100, 120, 140, 160]) expect(Math.abs(hillGround(HILL.xEdge - 0.5, z) - hillGround(HILL.xEdge + 0.5, z))).toBeLessThan(0.35);
   });
 
-  it("runs both cars beach to summit and back on the clock, never on the same track", () => {
+  it("runs both cars downtown to summit and back on the clock, never on the same track", () => {
     expect(CYCLE).toBeGreaterThan(60);
     expect(CYCLE).toBeLessThan(120);
     let sawTop = false;
@@ -91,17 +91,26 @@ describe("Vibe Hill", () => {
       prev = a;
     }
     expect(sawTop && sawBottom).toBe(true);
-    // Half a cycle apart: when one stands at the beach the other stands at the summit.
+    // Half a cycle apart: when one stands downtown the other stands at the summit.
+    // The line starts in the city (the hill is part of it), at a street crossing.
+    expect(LINE.x0).toBeGreaterThan(HILL.xEdge + 60);
+    expect(((LINE.x0 + 180) % 40 + 40) % 40).toBe(0);
     expect(carAt(1, 0).at).toBe("bottom");
     expect(carAt(1, 1).at).toBe("top");
   });
 
   it("faces uphill going up, downhill coming down, and noses up on the climb", () => {
-    const up = carAt(LINE.dwell + 12, 0);
+    // Downtown it runs flat; find a moment halfway up the steep part each way.
+    const onClimb = (from: number) => {
+      for (let t = from; t < from + CYCLE / 2; t += 0.25) if (Math.abs(carAt(t, 0).x - (HILL.xFoot + HILL.xBrow) / 2) < 2) return t;
+      throw new Error("never on the climb");
+    };
+    expect(carAt(LINE.dwell + 2, 0).pitch).toBeCloseTo(0, 5);
+    const up = carAt(onClimb(LINE.dwell), 0);
     expect(up.up).toBe(true);
     expect(Math.sin(up.yaw)).toBeLessThan(-0.99);
     expect(up.pitch).toBeGreaterThan(0.15);
-    const down = carAt(CYCLE / 2 + LINE.dwell + 12, 0);
+    const down = carAt(onClimb(CYCLE / 2 + LINE.dwell), 0);
     expect(down.up).toBe(false);
     expect(Math.sin(down.yaw)).toBeGreaterThan(0.99);
     expect(down.pitch).toBeLessThan(-0.15);

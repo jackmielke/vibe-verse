@@ -1,7 +1,12 @@
 /**
  * The Vibe Ballpark's HUD: the E prompt at the plate, then, while you bat,
- * the count, a banner for each swing, a big Swing button (Space on a
- * keyboard), and the end-of-round card with what it paid.
+ * the count, a banner for each swing, the pitch's name, a load meter, a big
+ * Swing button (hold to load, let go to swing; Space on a keyboard), and the
+ * end-of-round card with what it paid.
+ *
+ * While you bat it also aims the contact ring: the mouse points it (and a
+ * held click loads and swings), a drag anywhere moves it on a phone.
+ * Keys and the stick are City.tsx's (`nudge`).
  *
  * It polls `ballpark.ui()` itself, so City.tsx only has to mount it.
  */
@@ -15,7 +20,8 @@ const BANNER: Record<string, { text: string; color: string }> = {
   out: { text: "Out", color: "#ffffff" },
   foul: { text: "Foul ball, that's an out", color: "#ffffff" },
   whiff: { text: "Swing and a miss", color: "#ffffff" },
-  take: { text: "Taken, no out", color: "#c9d6ea" },
+  take: { text: "Ball, good eye", color: "#c9d6ea" },
+  looking: { text: "Strike, caught looking", color: "#ffffff" },
 };
 
 export function BallparkHud(props: {
@@ -41,6 +47,57 @@ export function BallparkHud(props: {
     tick();
     return () => window.clearTimeout(id);
   }, [props.ballpark]);
+
+  // Aiming with the pointer, only while batting.
+  const batting = ui?.mode === "bat";
+  useEffect(() => {
+    if (!batting) return;
+    const isUi = (t: EventTarget | null) => t instanceof Element && !!t.closest("button, a, input, textarea, select, [data-noaim]");
+    let drag: { id: number; x: number; y: number } | null = null;
+    let mouseLoad = false;
+    const move = (e: PointerEvent) => {
+      const bp = props.ballpark.current;
+      if (!bp) return;
+      if (e.pointerType === "mouse") {
+        bp.aimAtNdc((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
+      } else if (drag && drag.id === e.pointerId) {
+        bp.aimBy(e.clientX - drag.x, e.clientY - drag.y);
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+      }
+    };
+    const down = (e: PointerEvent) => {
+      if (isUi(e.target)) return;
+      const bp = props.ballpark.current;
+      if (!bp) return;
+      if (e.pointerType === "mouse") {
+        if (e.button !== 0) return;
+        move(e);
+        mouseLoad = true;
+        bp.press();
+      } else {
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      }
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") {
+        if (mouseLoad) props.ballpark.current?.release();
+        mouseLoad = false;
+      } else if (drag && drag.id === e.pointerId) drag = null;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    document.body.classList.add("vibe-ballpark-bat");
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      document.body.classList.remove("vibe-ballpark-bat");
+    };
+  }, [batting, props.ballpark]);
 
   if (!ui) return null;
   const panel = "glass-panel backdrop-blur-md border text-white";
@@ -69,6 +126,9 @@ export function BallparkHud(props: {
   const big = ui.last && (ui.last.verdict === "homer" || ui.last.verdict === "splash");
   return (
     <div className="flex flex-col items-center gap-2 pointer-events-auto select-none" data-ballpark>
+      {ui.pitch && !b && (
+        <div className="text-sm font-bold tracking-wide text-orange-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]">{ui.pitch}</div>
+      )}
       {b && (
         <div className="text-center drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" style={{ color: b.color }}>
           <div className={big ? "text-3xl font-black tracking-wide" : "text-lg font-bold"}>{b.text}</div>
@@ -88,18 +148,34 @@ export function BallparkHud(props: {
         <div className="text-[11px] opacity-80">
           Beat {ui.champName}'s {ui.champ} for the Golden Bat · your best {ui.best}
         </div>
+        {ui.mode === "bat" && (
+          <div className="text-[10px] opacity-70 mt-0.5">
+            {props.isTouch ? "Drag to aim the ring, hold Swing to load, let go to swing" : "Aim the ring with the mouse or WASD, hold Space or click to load, let go to swing"}
+          </div>
+        )}
       </div>
+      {ui.mode === "bat" && (
+        <div className="w-40 h-2 rounded-full bg-black/40 border border-white/20 overflow-hidden" aria-label="Swing load">
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${Math.round(ui.power * 100)}%`, background: ui.power >= 1 ? "#ffe066" : "#ff8a2a", transition: "width 90ms linear" }}
+          />
+        </div>
+      )}
       {ui.mode === "bat" ? (
         <div className="flex gap-2 items-center">
           <button
             onPointerDown={(e) => {
               e.preventDefault();
-              props.ballpark.current?.swing();
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              props.ballpark.current?.press();
             }}
+            onPointerUp={() => props.ballpark.current?.release()}
+            onPointerCancel={() => props.ballpark.current?.release()}
             className={`${panel} rounded-full ${props.isTouch ? "w-24 h-24 text-lg" : "px-7 py-3 text-base"} font-black border-2 border-orange-300 shadow-[0_0_24px_rgba(255,138,42,0.5)] active:scale-95`}
             style={{ background: ui.windup ? "rgba(255,138,42,0.55)" : "rgba(255,138,42,0.3)" }}
           >
-            SWING{k("Space")}
+            {ui.loading ? "LOADING" : "SWING"}{k("Space")}
           </button>
           <button
             onClick={(e) => {

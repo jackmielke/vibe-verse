@@ -103,7 +103,7 @@ export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: 
   { x: -240, z: 240, hx: 0, hz: 0, r: 24.8, name: "Vibe FM" },
   { x: 285, z: 100, hx: 0, hz: 0, r: 51.2, name: "Vibe Circus" },
   { x: -262, z: 129, hx: 60, hz: 50, r: 4, name: "Vibe Hill" },
-  { x: 40, z: -275, hx: 0, hz: 0, r: 73.2, name: "Vibe Ballpark" },
+  { x: 190, z: -262, hx: 0, hz: 0, r: 73.2, name: "Vibe Ballpark" },
 ];
 /**
  * Calm water under docks, piers and platforms.

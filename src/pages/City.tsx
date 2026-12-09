@@ -1676,6 +1676,8 @@ export default function City() {
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
   const jetBrakeRef = useRef(false);
   const jetFireRef = useRef(false);
+  /** Left mouse button held down on the canvas while flying a jet. */
+  const jetMouseFireRef = useRef(false);
   // The Volt Roadster, the flying car at the Volt Skyport (src/city/roadster).
   const roadsterRef = useRef<Roadster | null>(null);
   const [roadsterUi, setRoadsterUi] = useState<RoadsterUi | null>(null);
@@ -6888,8 +6890,17 @@ export default function City() {
     // (Mars gremlins are now killed by stomping in the physics tick,
     // not by tapping — no raycaster needed.)
     let tapStart: { x: number; y: number; t: number } | null = null;
+    // Left click fires a jet's blasters (Jack, Dec 9: R alone felt wrong in a
+    // dogfight). Mouse only: phones have the HUD's Fire button. The jet camera
+    // ignores drags, so holding the button down costs nothing; and it is on
+    // the canvas, so HUD buttons never shoot.
+    let jetMouseFirePointer: number | null = null;
     const onPointerDown = (e: PointerEvent) => {
       arrivalStart = 0; // input ends the arrival cinematic
+      if (e.pointerType === "mouse" && e.button === 0 && jetsRef.current?.flying()) {
+        jetMouseFirePointer = e.pointerId;
+        jetMouseFireRef.current = true;
+      }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -6946,6 +6957,12 @@ export default function City() {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinchStart = null;
       if (dragPointer === e.pointerId) dragPointer = null;
+      if (jetMouseFirePointer === e.pointerId) {
+        // A click that fired a shot is not also a tap on a prop.
+        jetMouseFirePointer = null;
+        jetMouseFireRef.current = false;
+        tapStart = null;
+      }
       // Tap (not drag): raycast for clickable props — the $VIBE emblem
       // over the shop and the God Orb in the sky. Gremlin stomps stay
       // physics-driven.
@@ -6989,6 +7006,11 @@ export default function City() {
       const scale = (e as unknown as { scale?: number }).scale || 1;
       camDist = clampDist(gestureStartDist / scale);
     };
+    const onJetFireBlur = () => {
+      jetMouseFirePointer = null;
+      jetMouseFireRef.current = false;
+    };
+    window.addEventListener("blur", onJetFireBlur);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
@@ -9082,7 +9104,11 @@ export default function City() {
       },
       act: () => ballparkActRef.current?.(),
       swing: () => ballpark.swing(),
-      swingAt: (err: number) => ballpark.swingAt(err),
+      swingAt: (err: number, aim?: [number, number], power?: number) => ballpark.swingAt(err, aim, power),
+      press: () => ballpark.press(),
+      release: () => ballpark.release(),
+      aim: (nx: number, ny: number) => ballpark.aimAtNdc(nx, ny),
+      setAim: (x: number, y: number) => ballpark.setAim(x, y),
       settle: (sec: number) => ballpark.settle(sec),
       again: () => ballpark.again(),
       leave: () => ballparkLeaveRef.current?.(),
@@ -10129,7 +10155,15 @@ export default function City() {
         peakY = pos.y;
         HELD_PHASE.v = ballpark.swingPhase();
         if (danceId !== "rest-bat") setDance("rest-bat", true);
-        if (jetInput && !circusSpaceHeld) ballpark.swing();
+        // Space down loads the swing, Space up lets it go. Keys or the
+        // stick move the contact ring (the mouse is the HUD's).
+        if (jetInput && !circusSpaceHeld) ballpark.press();
+        else if (!jetInput && circusSpaceHeld) ballpark.release();
+        ballpark.nudge(
+          (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (touchLen > 0.12 ? tm.x : 0),
+          (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (touchLen > 0.12 ? tm.y : 0),
+          dt,
+        );
       } else if (circus.knifeActive()) {
         // At Balloon Blades' counter, in your own eyes. Taps throw (see the
         // pointer handler); Space throws at the crosshair.
@@ -11635,9 +11669,20 @@ export default function City() {
             }
             peakY = hl.pos.y;
           }
+          {
+            // Downtown the cars run on a city street: traffic waits behind
+            // them (and round the turntable while one stands on it).
+            const cable: Array<{ x: number; z: number; hx: number; hz: number }> = [];
+            for (const c of vibeHill.cars()) {
+              if (c.x < -186) continue;
+              const across = c.at === "bottom";
+              cable.push({ x: c.x, z: c.z, hx: across ? 4.6 : 5, hz: across ? 4.6 : 1.8 });
+            }
+            district.traffic.brakeFor(cable, "cable");
+          }
           for (const ev of vibeHill.events()) {
             if (ev.type === "board") toast(`🚋 Cable car No. ${ev.car}`, { description: "Hang off the side, ring the bell (B), hop off any time (E)." });
-            else if (ev.type === "arrive" && ev.riding) toast(ev.where === "top" ? "⛰️ Vibe Hill summit" : "🏖️ The beach", { description: ev.where === "top" ? "The Crooked Street Dash starts at the gate by the railings." : "Hop off (E) or ride it back up." });
+            else if (ev.type === "arrive" && ev.riding) toast(ev.where === "top" ? "⛰️ Vibe Hill summit" : "🏙️ Downtown", { description: ev.where === "top" ? "The Crooked Street Dash starts at the gate by the railings." : "Hop off (E) or ride it back up the hill." });
             else if (ev.type === "dash") {
               if (ev.phase === "start") soundsRef.current?.chime(2);
               else if (ev.phase === "go") soundsRef.current?.chime(6);
@@ -11726,7 +11771,7 @@ export default function City() {
               roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
               burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
               brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
-              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current,
+              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current || (jetMouseFireRef.current && angelJets.flying()),
             },
           });
           if (jlock) {
@@ -13890,6 +13935,7 @@ export default function City() {
       void voiceRef.current?.end().catch(() => {});
       voiceRef.current = null;
       canvas.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("blur", onJetFireBlur);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);

@@ -47,8 +47,9 @@ export const STORY_SHELVES: StoryShelf[] = [
   },
 ].filter((s) => s.films.length > 0);
 
-/** Each Chapter 1 mission's episode, for the 🎬 beside it in the mission list. */
+/** Each mission's episode, for the 🎬 beside it in the mission list. */
 export const MISSION_FILM: Record<string, string> = {
+  "first-light": "vibe-life-ep1-first-light",
   "lights-out": "story-ep1-lights-out",
   "word-on-the-street": "story-ep1-lights-out",
   "cold-shoulder": "story-ep2-cold-shoulder",

@@ -50,6 +50,50 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-09-story-first-light",
+    date: "2026-12-09",
+    emoji: "📖",
+    title: "Story mode now plays Vibe Life, starting with First Light",
+    body:
+      "Open 📖 Story in Vibe City and play the first episode of Season 1 yourself. Vibey wakes up alone on the beach, meets you, and sends you off to find driftwood, a shell and some sea glass so it can build the very first lamp. Every line is voiced by the Season 1 cast, with Vibey in its British robot voice. More episodes are on the way.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-09-hill-joins-the-city",
+    date: "2026-12-09",
+    emoji: "🏙️",
+    title: "The cable car now starts downtown",
+    body:
+      "Vibe Hill is part of the city now. The cable cars leave from a turntable in the middle of downtown, ride out along the street and climb straight up the hill, and traffic waits behind them. Big VIBE CITY letters stand on the hill facing the bay, and a white lookout tower crowns the summit. The Vibe Ballpark moved to the north-east corner, so the north shore is open sea again.",
+    tag: "update",
+    route: "/city?spawn=cablecar",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-09-derby-big-league",
+    date: "2026-12-09",
+    emoji: "🏟️",
+    title: "The Home Run Derby goes big league",
+    body:
+      "Rounds are five outs now, and every swing takes skill: aim the contact ring where the pitch will cross (mouse, WASD or a drag on a phone), hold to load up and let go to swing. A full load hits it further but tightens the ring and the timing. Robo-Ace throws heaters, changeups, sliders and curves, a strike you take is an out, and the Vibe Ballpark has a new upper deck, a canopy roof with light banks and fireworks for every homer. Beat Big Sal's 4 for the Golden Bat.",
+    tag: "update",
+    route: "/city?spawn=ballpark",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-09-jet-click-to-fire",
+    date: "2026-12-09",
+    emoji: "✈️",
+    title: "Click to fire in a jet",
+    body:
+      "Flying a jet off the carrier, you can now hold the left mouse button to fire your blasters, so a dogfight plays like a shooter. R still works too.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-08-vibe-hill-cable-cars",
     date: "2026-12-08",
     emoji: "🚋",
@@ -66,7 +110,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "⚾",
     title: "The Vibe Ballpark and its Home Run Derby",
     body:
-      "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and hit more than Big Sal's 8 homers in ten outs to win the Golden Bat. Homers pay Vibey Coins.",
+      "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and beat Big Sal's record to win the Golden Bat. Homers pay Vibey Coins.",
     tag: "new",
     route: "/city?spawn=ballpark",
     world: "Vibe City",

@@ -42,8 +42,12 @@ const VX = PLACIDA_AT[0];
 const VZ = PLACIDA_AT[1];
 const TOP = 5;
 const R = 44;
-/** The city dock: north end of the avenue at x = 140, out over the beach. */
-const DOCK_X = 140;
+/**
+ * The city dock: north end of the avenue at x = 100, out over the beach. (It
+ * was x = 140 until the Vibe Ballpark moved to the north-east corner, Dec 9
+ * 2026; one avenue west keeps the ferry's crossing clear of the park.)
+ */
+const DOCK_X = 100;
 const DOCK_Z0 = -194;
 const DOCK_Z1 = -262;
 /** The bell tower's podium (local), with the hidden room inside it. */
