@@ -13,8 +13,15 @@
  */
 import { soundtrack } from "@/soundtrack/director";
 
-/** Cuts with a take for every line (Chapter 1, The Big Chill). */
-export const VOICED = new Set(["lightsOut", "clues", "generals", "ambush", "truce", "getaway", "caught", "framed", "finale"]);
+/**
+ * Cuts with a take for every line: Chapter 1, The Big Chill, and Vibe Life's
+ * First Light (the Season 1 takes, Vibey in British R2, plus the mission's
+ * own two cuts in the same voice).
+ */
+export const VOICED = new Set([
+  "lightsOut", "clues", "generals", "ambush", "truce", "getaway", "caught", "framed", "finale",
+  "vl1-wake", "vl1-spark", "vl1-pip", "vl1-dawn", "vl1-watcher", "m1-hello", "m1-ready",
+]);
 
 export const voiceSrc = (cutId: string, i: number) => `/story/vo/${cutId}-${i}.mp3`;
 

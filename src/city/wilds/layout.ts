@@ -47,11 +47,13 @@ export function sdRoundRect(x: number, z: number, cx: number, cz: number, hx: nu
 // ---- The bridge -------------------------------------------------------------------
 
 /**
- * The Wilds Bridge runs out the street at z = 20, between where the Safari
- * used to be and the Circus, to the trailhead on the west coast.
+ * The Wilds Bridge runs out the city's south edge street at z = 180, south
+ * of the Circus, to the trailhead on the west coast. Not z = 20: the Volt
+ * Loop's stunt lane runs up the east beach at x 194 from z 45 north, with
+ * parked cars across it at z 14 to 24.
  */
 export const BRIDGE = {
-  z: 20,
+  z: 180,
   /** Deck half-width, kerb to kerb, plus the walkways. */
   half: 7,
   x0: 176,
@@ -68,7 +70,7 @@ export const BRIDGE = {
 } as const;
 
 /** The trailhead plaza where the bridge lands. */
-export const TRAILHEAD = { x: 492, z: 20, r: 26, y: 2.4 } as const;
+export const TRAILHEAD = { x: 492, z: 180, r: 26, y: 2.4 } as const;
 
 /** Deck height along the bridge (null off it). Eased at both ends of each ramp. */
 export function bridgeDeckAt(x: number, z: number): number | null {

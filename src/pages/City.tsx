@@ -194,6 +194,7 @@ import { buildAngelJets, JET_TYPES, RESPAWN_S as JET_TYPES_RESPAWN, type AngelJe
 import { CARRIER } from "@/city/jets/show";
 import { JetHud } from "@/components/city/JetHud";
 import { buildRoadster, sameUi as sameRoadsterUi, SKYPORT_RESERVE, type Roadster, type RoadsterUi } from "@/city/roadster";
+import { TURNTABLE as TURNTABLE_AT } from "@/city/roadster/layout";
 import { RoadsterHud } from "@/components/city/RoadsterHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
@@ -4278,7 +4279,8 @@ export default function City() {
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
-      reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
+      reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "flying tesla", "tesla roadster", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
+      reg("volt-loop", "Volt Loop and Car Hop (stunt beach)", "Vibe City", new THREE.Vector3(194, 1.2, 50), ["volt loop", "loop", "loop ramp", "ramp", "the ramp", "car ramp", "stunt ramp", "stunt", "stunts", "car hop", "car jump", "jump", "half pipe", "halfpipe", "stunt beach"]);
       reg("vibe-ballpark", "Vibe Ballpark (Home Run Derby)", "Vibe City", ballpark.entrance.clone(), ["vibe ballpark", "ballpark", "the ballpark", "baseball", "baseball stadium", "stadium", "home run derby", "home run", "derby", "batting", "batting cage", "vibe cove", "splash hit", "robo-ace", "big sal", "golden bat"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-hill", "Vibe Hill (cable cars and the Crooked Street)", "Vibe City", new THREE.Vector3(HILL_SPAWN.x, 0.4, HILL_SPAWN.z), ["vibe hill", "the hill", "hill", "cable car", "cable cars", "cablecar", "trolley", "tram", "trams", "streetcar", "san francisco", "sf", "crooked street", "lombard", "lombard street", "crooked street dash", "painted ladies", "victorian houses", "steep street", "ding ding"]);
@@ -7728,6 +7730,19 @@ export default function City() {
           vel.set(0, 0, 0);
           onGround = false;
           peakY = player.position.y;
+          camSnap = true;
+          soundsRef.current?.chime(7);
+          return { ok: true };
+        },
+        // The flying car is pinned so nobody has to hunt for it (Jack, Dec 9).
+        pins: () => [{ key: "roadster", icon: "🚗", label: "Flying car", x: TURNTABLE_AT.x, z: TURNTABLE_AT.z }],
+        goPin: (key) => {
+          if (key !== "roadster") return { ok: false };
+          if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current || roadster.driving()) {
+            return { ok: false, reason: "Hop out of your ride first" };
+          }
+          arrivalStart = 0;
+          roadsterSpawnRef.current?.();
           camSnap = true;
           soundsRef.current?.chime(7);
           return { ok: true };
@@ -11939,7 +11954,10 @@ export default function City() {
           for (const ev of roadster.events()) {
             if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "bump") crashFx.kick(0.25);
-            else if (ev.type === "run") {
+            else if (ev.type === "stunt") {
+              if (ev.phase === "start") soundsRef.current?.chime(6);
+              else if (ev.phase === "land") { soundsRef.current?.chime(8); crashFx.kick(0.18); }
+            } else if (ev.type === "run") {
               if (ev.phase === "start" || ev.phase === "step") soundsRef.current?.chime(ev.phase === "start" ? 4 : 5);
               else if (ev.phase === "done") {
                 soundsRef.current?.chime(8);

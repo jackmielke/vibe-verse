@@ -51,6 +51,27 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "city-volt-loop",
+    date: "2026-12-09",
+    emoji: "🔄",
+    title: "The Volt Loop: drive the flying car up a giant curved ramp",
+    body: "The flying car is easy to find now: a beam of light over the Volt Skyport, a FLYING CAR sign on the corner, and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
+    tag: "new",
+    route: "/city?spawn=roadster",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-09-story-first-light",
+    date: "2026-12-09",
+    emoji: "📖",
+    title: "Story mode now plays Vibe Life, starting with First Light",
+    body:
+      "Open 📖 Story in Vibe City and play the first episode of Season 1 yourself. Vibey wakes up alone on the beach, meets you, and sends you off to find driftwood, a shell and some sea glass so it can build the very first lamp. Every line is voiced by the Season 1 cast, with Vibey in its British robot voice. More episodes are on the way.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-09-hill-joins-the-city",
     date: "2026-12-09",
     emoji: "🏙️",

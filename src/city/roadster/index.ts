@@ -37,7 +37,9 @@ import {
   type RoadsterState,
   type RoadsterWorld,
 } from "./physics";
-import { courierRoute, GIVE_UP_S, PAD, PAY, payToday, REACH, RING_R, SKYWAY, TURNTABLE, COURIER_R } from "./layout";
+import { courierRoute, GIVE_UP_S, HOP, LOOP, PAD, PAY, payToday, REACH, RING_R, SKYWAY, TURNTABLE, COURIER_R } from "./layout";
+import { buildStuntBeach } from "./beach";
+import { startHop, startLoop, stepStunt, stuntGate, type Stunt, type StuntKind } from "./stunt";
 import { throughRing } from "../jets/rings";
 
 export type { RoadsterInput } from "./physics";
@@ -60,7 +62,9 @@ export interface RoadsterUi {
   paint: string;
   run: { game: Game; step: number; total: number; time: number; best: number | null; landing: boolean } | null;
   /** The next thing to fly to: metres away, and its bearing relative to the car's nose (radians, + is right). */
-  target: { dist: number; rel: number; up: number } | null;
+  target: { dist: number; rel: number; up: number; label?: string } | null;
+  /** A stunt in progress. */
+  stunt: StuntKind | null;
   /** Something to say at the top of the instruments. */
   note: string | null;
   /** The last run: shown for a few seconds after it ends. */
@@ -75,6 +79,7 @@ export type RoadsterEvent =
   | { type: "bump" }
   | { type: "splash" }
   | { type: "flat" }
+  | { type: "stunt"; kind: StuntKind; phase: "start" | "land" | "bail" }
   | { type: "run"; game: Game; phase: "start" }
   | { type: "run"; game: Game; phase: "step"; n: number; total: number }
   | { type: "run"; game: Game; phase: "done"; time: number; best: number; record: boolean; pay: number }
@@ -109,6 +114,11 @@ export interface Roadster {
     passRing(i: number): void;
     land(): void;
     snapCam(): void;
+    /** Put the car at a stunt's run-in, lined up, at this speed (m/s). */
+    runUp(kind: StuntKind, speed: number): void;
+    stunt(): Stunt | null;
+    /** What the car sees at (x, z): the floor under y, a wall at y, water. */
+    probe(x: number, z: number, y?: number): { floor: number; blocked: boolean; wet: boolean };
   };
   dispose(): void;
 }
@@ -149,7 +159,7 @@ export function sameUi(a: RoadsterUi | null, b: RoadsterUi): boolean {
     Math.abs((a.run?.time ?? 0) - (b.run?.time ?? 0)) < 0.1 && (a.run?.game ?? "") === (b.run?.game ?? "") &&
     (a.target === null) === (b.target === null) && Math.abs((a.target?.dist ?? 0) - (b.target?.dist ?? 0)) < 3 &&
     Math.abs((a.target?.rel ?? 0) - (b.target?.rel ?? 0)) < 0.06 && Math.abs((a.target?.up ?? 0) - (b.target?.up ?? 0)) < 3 &&
-    (a.result?.time ?? 0) === (b.result?.time ?? 0)
+    (a.result?.time ?? 0) === (b.result?.time ?? 0) && a.stunt === b.stunt && a.target?.label === b.target?.label
   );
 }
 
@@ -295,6 +305,62 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
   let t = 0;
   const events: RoadsterEvent[] = [];
   let lastInput: RoadsterInput = idleInput();
+
+  // ---- The stunt beach (Volt Loop, Car Hop) and the signs that find the car ----
+  const beach = buildStuntBeach(world.floor);
+  group.add(beach.group);
+  boxes.push(...beach.boxes);
+  let stunt: Stunt | null = null;
+  let slowNoteUntil = 0;
+  const stuntEye = new THREE.Vector3();
+  const stuntLook = new THREE.Vector3();
+  let stuntCamFresh = true;
+  const startStunt = (kind: StuntKind, speed: number) => {
+    stunt = kind === "loop" ? startLoop(speed, s.pos.x, beach.loopBase, s.pos.z) : startHop(speed, s.pos.x, beach.hopBase);
+    stunt.yaw = Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw));
+    stuntCamFresh = true;
+    events.push({ type: "stunt", kind, phase: "start" });
+  };
+  const applyStunt = (st: Stunt, dt: number) => {
+    s.pos.x = st.pos.x;
+    s.pos.y = st.pos.y;
+    s.pos.z = st.pos.z;
+    s.yaw = st.yaw;
+    s.pitch = st.pitch;
+    s.roll = st.roll;
+    s.fold = st.fold;
+    s.thrust = st.thrust;
+    s.mode = st.phase === "drop" || st.phase === "fly" ? "air" : "drive";
+    if (st.phase === "climb" || st.phase === "ramp") s.spin += (st.v / 0.36) * dt;
+  };
+  /** Back to the ordinary car, on its wheels or (bail) in the air. */
+  const endStunt = (how: "land" | "bail") => {
+    if (!stunt) return;
+    const st = stunt;
+    stunt = null;
+    const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+    if (how === "land") {
+      // After the loop the car faces south (+z), the way it drifts.
+      const sp = st.kind === "loop" ? Math.max(2, st.vel.z) : Math.hypot(st.vel.x, st.vel.z) * 0.85;
+      s.mode = "drive";
+      s.vel.x = fx * sp;
+      s.vel.z = fz * sp;
+      s.vel.y = 0;
+      s.pitch = 0;
+      s.roll = 0;
+      s.bumpAge = 0;
+    } else {
+      s.mode = "air";
+      s.fold = 1;
+      s.vel.x = st.vel.x;
+      s.vel.y = Math.max(-4, st.vel.y);
+      s.vel.z = st.vel.z;
+    }
+    // Hand the lens back from wherever the stunt camera left it.
+    camOff.set(shot.eye.x - s.pos.x, shot.eye.y - s.pos.y, shot.eye.z - s.pos.z);
+    camFresh = false;
+    events.push({ type: "stunt", kind: st.kind, phase: how });
+  };
 
   // ---- Skyway rings ---------------------------------------------------------
   const ringsGroup = new THREE.Group();
@@ -527,17 +593,33 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
     update(dt, ctx) {
       t += dt;
       lastDt = dt;
+      beach.paintRunway();
       if (inCar) {
         lastInput = { ...ctx.input };
         // E in the air lands you first; E while rolling fast brakes first.
         if (autoLand) lastInput = { throttle: s.mode === "drive" && forwardSpeed(s) > 0.5 ? -1 : 0, steer: 0, lift: 0, sink: 1, boost: 0 };
         const prev = tmpA.set(s.pos.x, s.pos.y, s.pos.z);
-        for (const ev of stepRoadster(s, lastInput, world, dt)) {
-          if (ev === "liftoff") events.push({ type: "liftoff" });
-          else if (ev === "touchdown") events.push({ type: "touchdown" });
-          else if (ev === "bump") events.push({ type: "bump" });
-          else if (ev === "splashdown") events.push({ type: "splash" });
-          else if (ev === "flat") events.push({ type: "flat" });
+        if (stunt) {
+          // A stunt owns the car. Space on the way down flies you out of it.
+          if (stunt.phase === "drop" && lastInput.lift > 0.5 && stunt.t > 0.35 && s.battery > 0.05) endStunt("bail");
+          else {
+            const r = stepStunt(stunt, dt, world.floor);
+            applyStunt(stunt, dt);
+            if (r === "land") endStunt("land");
+          }
+        } else {
+          for (const ev of stepRoadster(s, lastInput, world, dt)) {
+            if (ev === "liftoff") events.push({ type: "liftoff" });
+            else if (ev === "touchdown") events.push({ type: "touchdown" });
+            else if (ev === "bump") events.push({ type: "bump" });
+            else if (ev === "splashdown") events.push({ type: "splash" });
+            else if (ev === "flat") events.push({ type: "flat" });
+          }
+          if (s.mode === "drive" && !autoLand) {
+            const g = stuntGate(prev, s.pos, s.yaw, forwardSpeed(s));
+            if (g?.fast) startStunt(g.kind, forwardSpeed(s));
+            else if (g) slowNoteUntil = t + 3.5;
+          }
         }
         if (autoLand && s.mode === "drive" && groundSpeed(s) < 1.5) getOut();
         // Lost: fell out of the world. Back to the showroom.
@@ -605,10 +687,12 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
       if (result && t - result.at > 9) result = null;
       placeModel();
       ringsGroup.visible = inCar;
+      beach.beacon.visible = !inCar;
       updateAudio(dt);
       return inCar ? carPos() : null;
     },
     act(player) {
+      if (inCar && stunt) return true;
       if (inCar) {
         if (s.mode === "drive" && groundSpeed(s) < 12) getOut();
         else if (s.mode === "drive") {
@@ -639,19 +723,31 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
         else if (run) tp = run.stops[run.next];
         else if (s.mode !== "drive") tp = course[0].pos;
       }
+      let label: string | undefined;
+      // On the road with nothing on: point at the stunt beach until you are on it.
+      if (inCar && !tp && !stunt && s.mode === "drive" && !(Math.abs(s.pos.x - HOP.x) < 14 && s.pos.z < HOP.z + 45 && s.pos.z > LOOP.z0 - 12)) {
+        tp = { x: HOP.x, y: s.pos.y, z: HOP.z + 30 };
+        label = "Volt Loop and Car Hop";
+      }
       if (tp) {
         const dx = tp.x - s.pos.x, dz = tp.z - s.pos.z;
         const ang = Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz);
-        target = { dist: Math.round(Math.hypot(dx, dz)), rel: ang, up: Math.round(tp.y - s.pos.y) };
+        target = { dist: Math.round(Math.hypot(dx, dz)), rel: ang, up: Math.round(tp.y - s.pos.y), label };
       }
       const ground = inCar ? groundUnder(world, s.pos.x, s.pos.z, s.pos.y) : s.pos.y;
       let note: string | null = null;
       if (inCar) {
-        if (autoLand) note = s.mode === "drive" ? "Stopping" : "Landing";
+        const lane = Math.abs(s.pos.x - LOOP.x) < 4 && Math.abs(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))) < 0.6;
+        if (stunt?.kind === "loop") note = stunt.phase === "climb" ? "VOLT LOOP!" : stunt.phase === "hang" ? "Hanging on by suction..." : "Rolling upright. Hold Space to fly out";
+        else if (stunt?.kind === "hop") note = "CAR HOP!";
+        else if (t < slowNoteUntil) note = "Too slow! Hit it at 30+ mph";
+        else if (autoLand) note = s.mode === "drive" ? "Stopping" : "Landing";
         else if (s.battery <= 0) note = "Battery flat: thrusters gliding you down";
         else if (s.battery < 0.15 && s.mode !== "drive") note = "Battery low: land to recharge";
         else if (run && landing(run)) note = "Land on the Skyport pad to stop the clock";
         else if (run?.game === "courier") note = "Land inside the beam on the rooftop";
+        else if (s.mode === "drive" && lane && s.pos.z > HOP.z && s.pos.z < HOP.z + 45) note = "Car Hop ahead: floor it, 30+ mph";
+        else if (s.mode === "drive" && lane && s.pos.z > LOOP.z0 && s.pos.z < LOOP.z0 + 60 && s.pos.z < HOP.cars[HOP.cars.length - 1]) note = "Volt Loop ahead: floor it, 30+ mph";
       }
       return {
         near: nearCar(player),
@@ -667,10 +763,31 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
         target,
         note,
         result: result ? { game: result.game, time: result.time, record: result.record, pay: result.pay } : null,
+        stunt: stunt?.kind ?? null,
       };
     },
     cameraShot() {
       if (!inCar) return null;
+      if (stunt) {
+        // A grandstand view from the side of the lane, so the whole arc reads.
+        const want = stunt.kind === "loop"
+          ? tmpA.set(LOOP.x + 26, beach.loopBase + LOOP.r + 2.5, LOOP.z0 + 7)
+          : tmpA.set(HOP.x + 17, beach.hopBase + 3.5, HOP.cars[2] + 3);
+        const look = tmpB.set(s.pos.x, s.pos.y + 0.8, s.pos.z);
+        if (stuntCamFresh) {
+          stuntEye.copy(shot.eye);
+          stuntLook.copy(look);
+          stuntCamFresh = false;
+        }
+        const k = 1 - Math.exp(-Math.min(0.1, lastDt) * 3.5);
+        stuntEye.lerp(want, k);
+        stuntLook.lerp(look, 1 - Math.exp(-Math.min(0.1, lastDt) * 10));
+        shot.eye.copy(stuntEye);
+        shot.look.copy(stuntLook);
+        shot.fov += (52 - shot.fov) * k;
+        shot.up.set(0, 1, 0);
+        return shot;
+      }
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       const sp = groundSpeed(s);
       const air = s.mode !== "drive";
@@ -759,6 +876,14 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
       snapCam() {
         camFresh = true;
       },
+      runUp(kind, speed) {
+        const z = kind === "loop" ? LOOP.z0 + 8 : HOP.z + 8;
+        api.dev.place(LOOP.x, world.floor(LOOP.x, z, 30), z, 0, "drive");
+        s.vel.x = 0;
+        s.vel.z = -speed;
+      },
+      stunt: () => stunt,
+      probe: (x, z, y = 60) => ({ floor: world.floor(x, z, y), blocked: world.blocked(x, z, Math.max(0.5, world.floor(x, z, y) + 0.9)), wet: world.wet(x, z) }),
       land() {
         const p = run?.stops[run.next];
         if (run && run.game === "courier" && p && !landing(run)) api.dev.place(p.x, p.y, p.z, s.yaw, "drive");
@@ -770,6 +895,7 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
       mats.forEach((m) => m.dispose());
       texs.forEach((x) => x.dispose());
       model.dispose();
+      beach.dispose();
       try {
         whine?.stop();
         whine2?.stop();

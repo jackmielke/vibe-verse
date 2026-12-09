@@ -34,6 +34,35 @@ function PeerFace({ char, color, size = 28 }: { char?: string | null; color: str
   );
 }
 
+/** A place worth pinning with an icon (the flying car): drawn on both maps, tap to go. */
+export interface MapPin { key: string; icon: string; label: string; x: number; z: number }
+
+/** A round badge with an emoji, ringed in cyan. */
+function drawPin(ctx: CanvasRenderingContext2D, pin: MapPin, x: number, y: number, r: number, label: boolean, dim = false) {
+  ctx.save();
+  ctx.globalAlpha = dim ? 0.85 : 1;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(8,14,26,0.92)";
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.22);
+  ctx.strokeStyle = "#4de8ff";
+  ctx.stroke();
+  ctx.font = `${Math.round(r * 1.15)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(pin.icon, x, y + r * 0.08);
+  if (label) {
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(6,10,20,0.85)";
+    ctx.strokeText(pin.label, x, y + r + 10);
+    ctx.fillStyle = "#7ff0ff";
+    ctx.fillText(pin.label, x, y + r + 10);
+  }
+  ctx.restore();
+}
+
 export interface MapPeer { id: string; name: string; x: number; y: number; z: number; mount: string | null; char?: string }
 export interface LiveMapFeed {
   /** You, plus the camera's forward on the ground (for the GPS heading). */
@@ -43,6 +72,9 @@ export interface LiveMapFeed {
   boxes(): readonly MapBox[];
   /** Drop the player beside a friend. */
   goTo(id: string): { ok: boolean; reason?: string };
+  /** Pinned places, and going to one. */
+  pins?(): MapPin[];
+  goPin?(key: string): { ok: boolean; reason?: string };
 }
 
 interface Props {
@@ -161,6 +193,7 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
   const [peerCount, setPeerCount] = useState(0);
   const [list, setList] = useState<Array<MapPeer & { d: number; dir: string; where: string }>>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [pinSel, setPinSel] = useState<MapPin | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const viewRef = useRef<View | null>(null);
   const followRef = useRef(true);
@@ -204,6 +237,11 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
 
       const peers = f.peers();
       const rim = R - 9;
+      for (const pin of f.pins?.() ?? []) {
+        const [px, py] = toView(v, pin.x, pin.z);
+        const at = pinToRim(px, py, R, R, R - 11);
+        drawPin(ctx, pin, at.x, at.y, isTouch ? 8 : 9, false, at.pinned);
+      }
       for (const p of peers) {
         const [px, py] = toView(v, p.x, p.z);
         const pin = pinToRim(px, py, R, R, rim);
@@ -266,7 +304,11 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
       ctx.font = "600 11px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const taken: Array<[number, number, number, number]> = [];
+      // A pinned place carries its own label; keep the plain one off it.
+      const taken: Array<[number, number, number, number]> = (f.pins?.() ?? []).map((pin) => {
+        const [x, y] = toView(v, pin.x, pin.z);
+        return [x - 48, y - 16, x + 48, y + 26] as [number, number, number, number];
+      });
       for (const p of placesRef.current) {
         if (p.y !== undefined && layerOf(p.y) !== "ground") continue;
         const [x, y] = toView(v, p.x, p.z);
@@ -287,6 +329,10 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
         ctx.fillText(text, x, y - 5);
       }
 
+      for (const pin of f.pins?.() ?? []) {
+        const [x, y] = toView(v, pin.x, pin.z);
+        drawPin(ctx, pin, x, y, 13, true, false);
+      }
       for (const p of peers) {
         const [x, y] = toView(v, p.x, p.z);
         drawPeer(ctx, p, x, y, 9, { label: true, selected: p.id === selId });
@@ -329,7 +375,7 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen, hidden]);
 
-  useEffect(() => { if (!open) { setSelected(null); setNote(null); selFollow.current = false; } }, [open]);
+  useEffect(() => { if (!open) { setSelected(null); setPinSel(null); setNote(null); selFollow.current = false; } }, [open]);
 
   // ---- Panning and zooming the full map.
   const drag = useRef<{ id: number; x: number; y: number; moved: number } | null>(null);
@@ -351,6 +397,16 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
   const pickAt = (px: number, py: number) => {
     const v = viewRef.current, f = feed.current;
     if (!v || !f) return;
+    for (const pin of f.pins?.() ?? []) {
+      const [x, y] = toView(v, pin.x, pin.z);
+      if (Math.hypot(x - px, y - py) < 20) {
+        setPinSel(pin);
+        setSelected(null);
+        selectedRef.current = null;
+        return;
+      }
+    }
+    setPinSel(null);
     let best: string | null = null, bd = 18;
     for (const p of f.peers()) {
       const [x, y] = toView(v, p.x, p.z);
@@ -423,6 +479,13 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
     else setNote(r.reason ?? "Can't go there right now");
   };
 
+  const goPin = (key: string) => {
+    const r = feed.current?.goPin?.(key);
+    if (!r) return;
+    if (r.ok) setOpen(false);
+    else setNote(r.reason ?? "Can't go there right now");
+  };
+
   const selectedPeer = useMemo(() => list.find((p) => p.id === selected) ?? null, [list, selected]);
 
   return (
@@ -476,6 +539,15 @@ export default function LiveMap({ feed, open, setOpen, online, isTouch, hidden }
                   title="Center on me"
                 >◎</button>
               </div>
+              {pinSel && !selectedPeer && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-2xl bg-black/80 px-4 py-2.5 text-white shadow-xl" data-map-pin={pinSel.key}>
+                  <span className="text-2xl leading-none">{pinSel.icon}</span>
+                  <div className="text-sm font-bold leading-tight">{pinSel.label}</div>
+                  <button type="button" onClick={() => goPin(pinSel.key)} className="rounded-full bg-cyan-300 px-3 py-1.5 text-xs font-bold text-black hover:bg-cyan-200">
+                    Go there
+                  </button>
+                </div>
+              )}
               {selectedPeer && (
                 <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3 rounded-2xl bg-black/80 px-4 py-2.5 text-white shadow-xl">
                   <PeerFace char={selectedPeer.char} color={colorFor(selectedPeer.id)} size={36} />

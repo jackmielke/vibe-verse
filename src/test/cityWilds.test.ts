@@ -4,6 +4,7 @@
  * puzzle plays the way the Hall of Glyphs tells it.
  */
 import { describe, expect, it } from "vitest";
+import { HOP, LOOP } from "../city/roadster/layout";
 import {
   BRIDGE,
   GALLERY,
@@ -60,6 +61,10 @@ describe("The Wilds", () => {
     // And the statue's rock is clear of both crossings.
     expect(Math.abs(STATUE.z - BRIDGE.z) - STATUE.r - BRIDGE.half).toBeGreaterThan(30);
     expect(Math.abs(STATUE.z + 140) - STATUE.r).toBeGreaterThan(30);
+    // The Volt Loop's stunt lane (kicker, parked cars, loop) stays off the deck.
+    for (const z of [HOP.z, HOP.z + HOP.len, ...HOP.cars, LOOP.z0]) {
+      expect(Math.abs(z - BRIDGE.z) - BRIDGE.half).toBeGreaterThan(60);
+    }
   });
 
   it("has a bridge you can walk: no step over 0.4 m, ends meeting the ground", () => {

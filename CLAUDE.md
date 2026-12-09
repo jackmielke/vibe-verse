@@ -386,7 +386,8 @@ land east of it (Jack, Dec 9 2026: no more scattered small islands for
 them). `src/city/wilds/` (`layout.ts` pure, every number, the ground and
 the tomb's rooms; `index.ts` the build and the logic; `WildsHud.tsx`).
 Land x 440 to 1000, z -380 to 340, one `SEA_ISLANDS` rounded rect. The
-bridge runs out the z = 20 street from x = 176. Keep clear of the ballpark
+bridge runs out the city's south edge street (z = 180) from x = 176;
+the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the ballpark
 (190, -262) and the Circus (285, 100).
 
 - **The ground is analytic** (`heightAt`, chained into City's
@@ -437,6 +438,22 @@ company's names or marks.
   without drawing, which is the only way to fly it under SwiftShader.
   `node scripts/city-roadster.mjs <dir> [views|fly|skyway|courier|phone]`
   flies both runs on an autopilot and fails if either cannot be finished.
+- **The stunt beach** (Jack, Dec 9: after the real flying-roadster demo's
+  giant curved ramp): one lane up the beach east of the Skyport, x = 194,
+  heading north. The **Car Hop** kicker (z 34) jumps five parked fleet cars;
+  the **Volt Loop** (deck foot z -75, radius 9) climbs past vertical, hangs
+  the car upside down at the lip, drops it and rolls it upright. Both start
+  when a car on its wheels crosses the line at 30+ mph (`stuntGate`), and
+  `stunt.ts` (pure) then owns the car until it lands; Space on the way down
+  flies you out. Scenery in `beach.ts`. The city's collision does not exist
+  yet when the car is built, so the structures stand on `BEACH_Y` and only
+  the runway is painted on the first frame: never call `world.floor` from a
+  constructor here (it white-screened /city once in testing).
+- **Finding it**: a beacon and a size-constant FLYING CAR label over the
+  turntable, a sign at the block corner, and a 🚗 pin on the live map
+  (`pins`/`goPin` on the map feed: tap it, Go there).
+  `node scripts/city-roadster-stunts.mjs <dir> [views|loop|hop|slow|map]`
+  runs both stunts, the slow-car case and the map pin.
 
 
 

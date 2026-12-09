@@ -41,8 +41,8 @@ if (want("views")) {
   await snap("spawn-trailhead");
   const views = [
     ["aerial", { eye: [330, 420, 520], look: [720, 0, -20], fov: 55 }],
-    ["bridge-from-city", { eye: [150, 14, 32], look: [330, 14, 20], fov: 60 }],
-    ["bridge-deck", { eye: [240, 12, 20], look: [400, 10, 20], fov: 60 }],
+    ["bridge-from-city", { eye: [150, 14, 192], look: [330, 14, 180], fov: 60 }],
+    ["bridge-deck", { eye: [240, 12, 180], look: [400, 10, 180], fov: 60 }],
     ["statue", { eye: [262, 30, -40], look: [320, 30, -60], fov: 55 }],
     ["statue-close", { eye: [296, 44, -64], look: [320, 42, -62], fov: 60 }],
     ["safari-from-wilds", { eye: [600, 30, -100], look: [515, 3, -160], fov: 60 }],
@@ -54,7 +54,7 @@ if (want("views")) {
     ["sun-chamber", { eye: [822, 9, -48], look: [856, 4, -60], fov: 72 }],
     ["gallery", { eye: [890, 6, -86], look: [860, 20, -86], fov: 72 }],
     ["kings-chamber", { eye: [850, 36, -64], look: [838, 32, -73], fov: 72 }],
-    ["capstone-view", { eye: [860, 112, -50], look: [400, 0, 20], fov: 60 }],
+    ["capstone-view", { eye: [860, 112, -50], look: [400, 0, 180], fov: 60 }],
     ["watchers", { eye: [590, 8, -300], look: [590, 8, -330], fov: 65 }],
     ["falls", { eye: [720, 14, 262], look: [784, 14, 250], fov: 60 }],
     ["jungle-aerial", { eye: [660, 90, 380], look: [820, 10, 220], fov: 55 }],

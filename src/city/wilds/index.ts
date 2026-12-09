@@ -6,7 +6,7 @@
  *
  *  - the land: one terrain mesh from `groundAt` (savanna, desert, jungle,
  *    Thunder Falls' mesa), water ribbons for the rivers, the falls;
- *  - the Wilds Bridge from the street at z = 20;
+ *  - the Wilds Bridge from the street at z = 180 (the south-east corner);
  *  - the Great Pyramid: four faces you can climb, a gold capstone, and inside
  *    the Hall of Glyphs, the Sun Chamber's brazier puzzle, the Grand Gallery
  *    behind a sealed door, the King's Chamber with Queen Ama-Vibe's

@@ -137,7 +137,7 @@ export function StoryHud({
             <StoryWatchList onPlay={watch} />
           ) : (
           <>
-          <p className="mb-3 text-xs text-white/60">{menu.blurb} A GTA Junior story: paint, water and snowballs, nobody gets hurt.</p>
+          <p className="mb-3 text-xs text-white/60">{menu.blurb}</p>
           <ol className="mb-3 space-y-1.5">
             {menu.missions.map((m, i) => (
               <li key={m.title} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${menu.current === i ? "bg-sky-400/15" : "bg-white/5"}`}>

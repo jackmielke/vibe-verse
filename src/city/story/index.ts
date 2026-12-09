@@ -27,6 +27,7 @@ import { CHAPTER1, CUTS, SABOTEURS as CHAPTER1_SABOTEURS } from "./chapter1";
 import { SEASON_CUTS, hideSeason } from "./vibelife/season";
 import { STUDIO_CUTS } from "@/studio/films";
 import { createStoryVoice } from "./voice";
+import { VIBE_LIFE } from "./firstLight";
 
 /** Film-only cuts (the Vibe Life episodes and the studio's films): playable through the dev hook, never a mission. */
 const FILM_CUTS: Record<string, Cut> = { ...SEASON_CUTS, ...STUDIO_CUTS };
@@ -34,13 +35,12 @@ const FILM_CUTS: Record<string, Cut> = { ...SEASON_CUTS, ...STUDIO_CUTS };
 export { CHAPTER1, CUTS };
 
 /**
- * The story the 📖 Story button in /city plays. Today that is Chapter 1,
- * The Big Chill. When the Vibe Life story (Vibey as the lead) is ready it
- * replaces this: point CURRENT_CHAPTER at its chapter, and give it its own
- * SAVE_KEY and saboteur spots (CHAPTER1_SABOTEURS below), which are still
- * Chapter 1's.
+ * The story the 📖 Story button in /city plays: Vibe Life, the campaign that
+ * follows Season 1 (`firstLight.ts`; one mission so far). Chapter 1, The Big
+ * Chill, is kept for its films and the dev hook but is no longer offered.
+ * Tag steps still use Chapter 1's saboteur spots (CHAPTER1_SABOTEURS below).
  */
-export const CURRENT_CHAPTER: Chapter = CHAPTER1;
+export const CURRENT_CHAPTER: Chapter = VIBE_LIFE;
 
 export interface StoryHost extends StoryHostLike {
   /** The page's mute switch; voices stay quiet while it is on. */
@@ -117,13 +117,15 @@ export interface Story {
   dispose(): void;
 }
 
-const SAVE_KEY = "city.story.ch1";
 const TALK_RANGE = 3.6;
 
 interface Saved {
   done: string[];
   at: number | null;
 }
+
+/** One save per chapter (Chapter 1's id is "ch1", so its old saves still load). */
+let SAVE_KEY = "city.story.ch1";
 
 function load(): Saved {
   try {
@@ -142,6 +144,9 @@ function save(s: Saved) {
     /* quota */
   }
 }
+
+/** The stage actor for a collectable: a crystal of the Frost Crown, or a beach bit. */
+const itemKey = (id: string) => (id === "ice" || id === "aurora" || id === "ember" ? `crystal:${id}` : `item:${id}`);
 
 const say = (who: CastId, text: string): SayLine => ({ name: CAST[who].name, emoji: CAST[who].emoji, color: CAST[who].color, text });
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -170,6 +175,7 @@ function beaconMesh(): THREE.Group {
 }
 
 export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER): Story {
+  SAVE_KEY = `city.story.${chapter.id}`;
   const group = new THREE.Group();
   group.name = "story";
   const stage = createStage();
@@ -184,6 +190,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
   group.add(keyLight);
 
   let saved = load();
+  const chapterLabel = chapter.id === "ch1" ? `Chapter 1: ${chapter.title}` : chapter.title;
   let mi = -1; // mission index, -1 when not playing
   let si = 0; // step index
   let prevSky: SkyLook | null = null;
@@ -254,7 +261,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       loan(s.loan);
       chase = { id: null, seen: false, nextTry: 0, started: lastT };
     } else if (s.kind === "collect") {
-      s.items.forEach((it) => api(here()).put(`crystal:${it.id}`, it.at));
+      s.items.forEach((it) => api(here()).put(itemKey(it.id), it.at));
     } else if (s.kind === "escape") {
       host.mayhem()?.setHeat(s.stars);
       escape = { since: lastT, peak: true };
@@ -296,12 +303,12 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
     host.sound("fanfare");
     const last = mi === chapter.missions.length - 1;
     banner = {
-      title: last ? `Chapter 1 complete: ${chapter.title}` : `Mission complete: ${m.title}`,
-      sub: last ? `${chapter.next ?? ""}, coming soon` : `Next: ${chapter.missions[mi + 1].title}`,
+      title: last && chapter.missions.length > 1 ? `${chapter.title} complete` : `Mission complete: ${m.title}`,
+      sub: last ? chapter.next ?? "" : `Next: ${chapter.missions[mi + 1].title}`,
       until: lastT + 5,
     };
     if (last) {
-      if (saved.done.length >= chapter.missions.length) host.earn(chapter.bonus, `Chapter bonus: ${chapter.title}`);
+      if (chapter.bonus > 0 && saved.done.length >= chapter.missions.length) host.earn(chapter.bonus, `Chapter bonus: ${chapter.title}`);
       endStory();
       return;
     }
@@ -315,7 +322,12 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
     const m = mission();
     if (!m) return;
     stage.clear();
-    if (warp) host.warp(m.start[0], m.start[1], m.start[2]);
+    hideSeason();
+    if (warp) {
+      host.warp(m.start[0], m.start[1], m.start[2]);
+      // Our copy of the player's feet is last frame's; a first-step cut anchors (and holds them) here.
+      player.set(m.start[0], m.start[1], m.start[2]);
+    }
     if (m.sky) host.sky(m.sky);
     m.setup?.(api(here()));
     stage.actor("vibey")!.place(player.x + 1.5, player.y, player.z - 1.5);
@@ -328,6 +340,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
     cut = null;
     dialog = null;
     stage.clear();
+    hideSeason();
     beacon.visible = false;
     host.folk.engage(null);
     if (prevSky) host.sky(prevSky);
@@ -373,6 +386,14 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
   function vibeyFollow(dt: number) {
     const v = stage.actor("vibey");
     if (!v) return;
+    const home = mission()?.vibeyHome;
+    if (home) {
+      // Waits where it woke up, turning to watch you.
+      if (!v.visible || Math.hypot(v.pos.x - home[0], v.pos.z - home[2]) > 0.5) v.place(home[0], home[1], home[2]);
+      v.face(player.x, player.z);
+      if (v.mood !== "cheer") v.mood = "idle";
+      return;
+    }
     const tx = player.x + Math.sin(camYaw + Math.PI / 2) * 1.8 + Math.sin(camYaw) * 1.2;
     const tz = player.z + Math.cos(camYaw + Math.PI / 2) * 1.8 + Math.cos(camYaw) * 1.2;
     const d = Math.hypot(tx - v.pos.x, tz - v.pos.z);
@@ -504,18 +525,24 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       }
     } else if (s.kind === "collect") {
       let left = 0;
+      let nearD = Infinity;
       s.items.forEach((it, i) => {
         if (collected.has(i)) return;
         left++;
-        const a = stage.actor(`crystal:${it.id}`);
+        const a = stage.actor(itemKey(it.id));
         if (a && !a.visible) a.place(it.at[0], it.at[1], it.at[2]);
         if (a) a.root.rotation.y = ctx.t * 1.5;
-        objectiveTarget = v3(it.at);
+        const d = Math.hypot(player.x - it.at[0], player.z - it.at[2]);
+        if (d < nearD) {
+          nearD = d;
+          objectiveTarget = v3(it.at);
+        }
         if (Math.hypot(player.x - it.at[0], player.z - it.at[2]) < 2.4 && Math.abs(player.y - it.at[1]) < 3) {
           collected.add(i);
           if (a) a.visible = false;
           host.sound("coin");
-          host.toast("💎 Got it!", `The ${it.id === "ice" ? "Ice" : it.id === "aurora" ? "Aurora" : "Ember"} crystal of the Frost Crown.`);
+          if (it.name) host.toast(`✨ ${it.name}`, `${collected.size} of ${s.items.length}`);
+          else host.toast("💎 Got it!", `The ${it.id === "ice" ? "Ice" : it.id === "aurora" ? "Aurora" : "Ember"} crystal of the Frost Crown.`);
         }
       });
       objectiveSub = s.items.length > 1 ? `${collected.size} of ${s.items.length}` : null;
@@ -673,7 +700,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       const dl = dialog ? dialog.lines[dialog.i] : null;
       return {
         active: mi >= 0,
-        chapter: `Chapter 1: ${chapter.title}`,
+        chapter: chapterLabel,
         mission: m ? m.title : null,
         missionNo: mi + 1,
         objective: s && s.kind !== "cut" ? s.label : null,
@@ -690,7 +717,7 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       const done = saved.done;
       const next = chapter.missions.findIndex((m) => !done.includes(m.id));
       return {
-        chapter: `Chapter 1: ${chapter.title}`,
+        chapter: chapterLabel,
         blurb: chapter.blurb,
         missions: chapter.missions.map((m) => ({ id: m.id, title: m.title, blurb: m.blurb, done: done.includes(m.id) })),
         current: mi >= 0 ? mi : null,
@@ -726,8 +753,9 @@ export function createStory(host: StoryHost, chapter: Chapter = CURRENT_CHAPTER)
       skip: () => story.act(),
       /** Play a cut on its own, for filming. `at` places the player first. */
       playCut(id: string, at?: Vec3) {
-        const film = FILM_CUTS[id];
-        const c = CUTS[id] ?? film;
+        const own = chapter.missions.flatMap((m) => m.steps).find((s): s is Extract<Step, { kind: "cut" }> => s.kind === "cut" && s.cut.id === id)?.cut;
+        const film = own ? undefined : FILM_CUTS[id];
+        const c = own ?? CUTS[id] ?? film;
         if (!c) return false;
         if (at) host.warp(at[0], at[1], at[2]);
         if (mi < 0) prevSky = host.currentSky();
