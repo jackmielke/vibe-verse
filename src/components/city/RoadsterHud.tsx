@@ -71,9 +71,9 @@ export function RoadsterHud({
       </span>
       {arrow}
     </div>
-  ) : ui.target && ui.mode !== "drive" ? (
+  ) : ui.target && (ui.mode !== "drive" || ui.target.label) ? (
     <div className={`pointer-events-none fixed left-1/2 ${touch ? "top-[4.25rem]" : "top-[7.25rem]"} z-[60] flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full bg-black/45 px-3 py-1 text-xs text-white/90 backdrop-blur-md`} data-roadster-start>
-      <span>🌀 Skyway start ring</span>
+      <span>{ui.target.label ? `🔄 ${ui.target.label}` : "🌀 Skyway start ring"}</span>
       {arrow}
     </div>
   ) : null;
@@ -144,7 +144,7 @@ export function RoadsterHud({
           <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
             {air
               ? "W/S push and brake · A/D turn · Space climb · C sink · let go to hover · Shift boost · K courier · E land"
-              : "W/S drive · A/D steer · Shift boost · hold Space to take off · K courier run · E get out"}
+              : "W/S drive · A/D steer · Shift boost · hold Space to take off · K courier run · E get out · the Volt Loop is on the beach"}
           </div>
         )}
       </div>
