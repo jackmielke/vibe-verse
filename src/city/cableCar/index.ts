@@ -33,10 +33,14 @@ import {
   CROOKED_PATH,
   DASH,
   DASH_START,
+  CITY_STREET_HALF,
+  FOOT_BOOTH_X,
   HILL,
   HILL_BOUNDS,
+  HILL_LETTERS,
   HOUSES,
   LINE,
+  LOOKOUT,
   SPAWN,
   STREET,
   SUMMIT,
@@ -228,7 +232,7 @@ function signAtlas(): THREE.CanvasTexture {
       g.fillText(sub, 512, y + 98);
     }
   };
-  row(0, "#1f4d3a", "#f2d27a", "VIBE HILL CABLE CAR", "Beach  ·  Summit  ·  ding ding");
+  row(0, "#1f4d3a", "#f2d27a", "VIBE HILL CABLE CAR", "Downtown  ·  Summit  ·  ding ding");
   row(1, "#7c1c2a", "#f3e6c4", "VIBE HILL · SUMMIT", "32 metres over the bay");
   row(2, "#f3e6c4", "#7c1c2a", "CROOKED STREET DASH", "Eight hairpins. Stay on the bricks.");
   // The finish: a checkered banner.
@@ -332,6 +336,9 @@ function buildHouse(h: HouseSpec, k: Kit, dark: Kit, lit: Kit, boxes: WorldBox[]
 
 // ---- Build -------------------------------------------------------------------------
 
+/** The downtown stop's gantry, just west of the bottom turntable. */
+const GANTRY_X = LINE.x0 - 9;
+
 export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
   const group = new THREE.Group();
   group.name = "city/vibe-hill";
@@ -434,7 +441,7 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
     decal.add(ribbonX(xa, xb, Math.min(zk, zw), Math.max(zk, zw), 0.17), WALK);
     decal.add(ribbonX(xa, xb, Math.min(zk, zk + side * 0.25), Math.max(zk, zk + side * 0.25), 0.2), KERB);
   }
-  // Rails and the cable slot, both tracks, beach to summit.
+  // Rails and the cable slot, both tracks, downtown to summit.
   for (const tz of S.tracks) {
     for (const r of [-S.gauge / 2, S.gauge / 2]) decal.add(ribbonX(LINE.x0 + 4, LINE.x1 - 4, tz + r - 0.04, tz + r + 0.04, 0.09, 0.5), RAIL);
     decal.add(ribbonX(LINE.x0 + 4, LINE.x1 - 4, tz - 0.025, tz + 0.025, 0.08, 0.5), SLOT);
@@ -542,7 +549,7 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
     paint.add(scope, 0x3b5a4a);
   }
   // The ticket booth at the bottom and its twin at the top.
-  for (const [bx, bz] of [[LINE.x0 + 1, S.z - S.road - S.walk + 1.2], [LINE.x1 - 2, S.z - S.road - S.walk + 1.2]] as const) {
+  for (const [bx, bz] of [[FOOT_BOOTH_X, S.z - S.road - S.walk + 1.2], [LINE.x1 - 2, S.z - S.road - S.walk + 1.2]] as const) {
     const y = Math.max(profileAt(bx), hillGround(bx, bz)) + 0.17;
     paint.box(bx - 1.3, y, bz - 1, bx + 1.3, y + 2.5, bz + 1, 0x1f4d3a);
     paint.box(bx - 1.5, y + 2.5, bz - 1.2, bx + 1.5, y + 2.75, bz + 1.2, 0xd8a845);
@@ -559,6 +566,102 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
   };
   gatePosts(DASH.startX);
   gatePosts(DASH.finishX);
+
+  // ---- The Vibe Lookout: a white fluted tower on the summit plaza, with an
+  // open deck and a glass lantern, tall enough to stand over the houses from
+  // downtown.
+  const glow = new Kit();
+  // The downtown stop's gantry (its boards go up with the other signs).
+  for (const gz of [S.z - CITY_STREET_HALF + 0.4, S.z + CITY_STREET_HALF - 0.4]) paint.post(GANTRY_X, gz, 0.02, 5.6, 0.14, 0x1f4d3a, 8);
+  paint.box(GANTRY_X - 0.18, 5.3, S.z - CITY_STREET_HALF + 0.3, GANTRY_X + 0.18, 5.6, S.z + CITY_STREET_HALF - 0.3, 0x1f4d3a);
+  {
+    const L = LOOKOUT;
+    const y0 = HILL.topY;
+    const shaft = new THREE.CylinderGeometry(L.r * 0.78, L.r, L.h * 0.82, 16);
+    shaft.translate(L.x, y0 + (L.h * 0.82) / 2, L.z);
+    paint.add(shaft, 0xf1ece0);
+    // Flutes: thin pale ribs up the shaft.
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2 + Math.PI / 16;
+      const rr = L.r * 0.9;
+      paint.post(L.x + Math.cos(a) * rr, L.z + Math.sin(a) * rr, y0 + 0.6, y0 + L.h * 0.8, 0.12, 0xfaf7ef, 5);
+    }
+    // Plinth with a door facing the plaza (east).
+    paint.box(L.x - L.r - 0.6, y0 - 0.4, L.z - L.r - 0.6, L.x + L.r + 0.6, y0 + 1.1, L.z + L.r + 0.6, 0xd8cfbd);
+    paint.box(L.x + L.r * 0.82, y0 + 1.1, L.z - 0.8, L.x + L.r * 0.95, y0 + 3.4, L.z + 0.8, 0x5a3b24);
+    // The deck: a wider ring with a parapet of posts.
+    const yd = y0 + L.h * 0.82;
+    const deck = new THREE.CylinderGeometry(L.r + 1.1, L.r * 0.8, 0.7, 20);
+    deck.translate(L.x, yd + 0.35, L.z);
+    paint.add(deck, 0xe7e0d0);
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      paint.post(L.x + Math.cos(a) * (L.r + 0.9), L.z + Math.sin(a) * (L.r + 0.9), yd + 0.7, yd + 1.8, 0.07, 0xf1ece0, 5);
+    }
+    const rail = new THREE.TorusGeometry(L.r + 0.9, 0.09, 6, 32);
+    rail.rotateX(Math.PI / 2);
+    rail.translate(L.x, yd + 1.85, L.z);
+    paint.add(rail, 0xf1ece0);
+    // The lantern: glass that glows at night, a copper cap and a spire.
+    const lantern = new THREE.CylinderGeometry(L.r * 0.55, L.r * 0.6, 3.2, 12, 1, true);
+    lantern.translate(L.x, yd + 0.7 + 1.6, L.z);
+    glow.add(lantern, 0xffffff);
+    const cap = new THREE.ConeGeometry(L.r * 0.75, 2.4, 12);
+    cap.translate(L.x, yd + 0.7 + 3.2 + 1.2, L.z);
+    paint.add(cap, 0x4f8f7a);
+    paint.post(L.x, L.z, yd + 6.2, yd + 8.6, 0.08, 0x2b2b2b, 6);
+    boxes.push({ minX: L.x - L.r - 0.6, maxX: L.x + L.r + 0.6, minZ: L.z - L.r - 0.6, maxZ: L.z + L.r + 0.6, base: y0 - 1, height: yd + 0.7 });
+  }
+
+  // ---- VIBE CITY in big white letters on the north face, stepping up the
+  // slope, each standing on two legs. A 5 x 7 block font.
+  {
+    const FONT: Record<string, string[]> = {
+      V: ["10001", "10001", "10001", "10001", "01010", "01010", "00100"],
+      I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+      B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+      E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+      C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+      T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+      Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    };
+    const H = HILL_LETTERS;
+    const c = H.cell;
+    const depth = 0.45;
+    [...H.text].forEach((ch, k) => {
+      const rows = FONT[ch];
+      if (!rows) return;
+      // Reading left to right from the north: each letter's left edge is its east edge.
+      const xL = H.xStart - k * H.pitch;
+      const xR = xL - 5 * c;
+      let gMax = -Infinity;
+      let gMin = Infinity;
+      for (let x = xR; x <= xL; x += 0.5) {
+        for (const z of [H.z - 0.5, H.z + 0.5]) {
+          const g = hillGround(x, z);
+          gMax = Math.max(gMax, g);
+          gMin = Math.min(gMin, g);
+        }
+      }
+      const base = gMax + 1.2;
+      rows.forEach((row, r) => {
+        for (let col = 0; col < 5; col++) {
+          if (row[col] !== "1") continue;
+          const x0 = xL - col * c;
+          const y = base + (6 - r) * c;
+          glow.box(x0 - c, y, H.z - depth / 2, x0, y + c, H.z + depth / 2, 0xffffff);
+        }
+      });
+      for (const lx of [xL - c * 1.1, xR + c * 1.1]) paint.box(lx - 0.12, gMin - 0.6, H.z + depth / 2, lx + 0.12, base + 2.5, H.z + depth / 2 + 0.24, 0x8a8f94);
+    });
+  }
+  const glowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0xfff1d6, emissiveIntensity: 0.05, side: THREE.DoubleSide });
+  const glowMesh = new THREE.Mesh(glow.build(), glowMat);
+  glowMesh.name = "vibe-hill/letters";
+  glowMesh.castShadow = true;
+  glowMesh.userData.alwaysDraw = true;
+  group.add(glowMesh);
+  disposables.push(glowMesh.geometry, glowMat);
 
   const houseMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const houseMesh = new THREE.Mesh(paint.build(), houseMat);
@@ -648,9 +751,14 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
     signs.push(s);
   };
   {
-    // Over the bottom booth, facing the city.
+    // Over the booth at the foot of the hill, facing the city.
     const bz = S.z - S.road - S.walk + 1.2;
-    addSign(0, 4.4, 0.55, LINE.x0 + 1, profileAt(LINE.x0 + 1) + 3.35, bz, Math.PI / 2);
+    addSign(0, 4.4, 0.55, FOOT_BOOTH_X, profileAt(FOOT_BOOTH_X) + 3.35, bz, Math.PI / 2);
+    // Downtown: a gantry over both tracks just west of the turntable, so the
+    // stop reads from up the street. Posts in the gutters, clear of traffic.
+    const gx = GANTRY_X;
+    addSign(0, 6.4, 0.8, gx + 0.2, 4.75, S.z, Math.PI / 2);
+    addSign(0, 6.4, 0.8, gx - 0.2, 4.75, S.z, -Math.PI / 2);
     addSign(1, 4.4, 0.55, LINE.x1 - 2, HILL.topY + 3.35, bz, Math.PI / 2);
     // Banners over the Dash's start and finish.
     const ys = hillGround(DASH.startX, CROOKED.z) + 4.2;
@@ -854,13 +962,14 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
           const vol = riding ? 1 : Math.max(0, 1 - distTo(player, s) / 70);
           if (s.at) events.push({ type: "arrive", where: s.at, riding });
           else events.push({ type: "depart", riding });
-          if (nearHill) ding(vol, s.at ? 1 : 2);
+          if (nearHill || vol > 0) ding(vol, s.at ? 1 : 2);
           lastAt[i] = s.at;
         }
       }
       litMat.emissiveIntensity = 0.95 * night;
       globeMat.emissiveIntensity = 0.1 + 1.6 * night;
       signMat.emissiveIntensity = 0.05 + 0.5 * night;
+      glowMat.emissiveIntensity = 0.05 + 0.85 * night;
 
       stepDash(dt, o.racer ?? player);
 
@@ -929,8 +1038,10 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
       const s = states[aboard];
       aboard = -1;
       events.push({ type: "leave" });
-      // Off onto the nearer pavement.
-      const z = s.z > STREET.z ? STREET.z + STREET.road + 1.4 : STREET.z - STREET.road - 1.4;
+      // Off onto the nearer pavement (downtown the street is narrower: step
+      // off beside the car, inside the kerb).
+      const off = s.x > HILL.xEdge ? CITY_STREET_HALF - 1 : STREET.road + 1.4;
+      const z = s.z > STREET.z ? STREET.z + off : STREET.z - off;
       const x = s.x;
       return new THREE.Vector3(x, hillGround(x, z) + 0.4, z);
     },
@@ -977,7 +1088,7 @@ export function buildVibeHill(opts: { lowDetail?: boolean } = {}): VibeHill {
         secs: Math.ceil(s.secs),
         canDash: aboard < 0 && atGate(player) && (!dash || dash.phase === "done" || dash.phase === "fail"),
         dash: dUi,
-        near: onHill(player, 25),
+        near: onHill(player, 25) || n.d < 30,
       };
     },
     events() {

@@ -51,6 +51,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-09-hill-joins-the-city",
+    date: "2026-12-09",
+    emoji: "🏙️",
+    title: "The cable car now starts downtown",
+    body:
+      "Vibe Hill is part of the city now. The cable cars leave from a turntable in the middle of downtown, ride out along the street and climb straight up the hill, and traffic waits behind them. Big VIBE CITY letters stand on the hill facing the bay, and a white lookout tower crowns the summit. The Vibe Ballpark moved to the north-east corner, so the north shore is open sea again.",
+    tag: "update",
+    route: "/city?spawn=cablecar",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-09-derby-big-league",
     date: "2026-12-09",
     emoji: "🏟️",

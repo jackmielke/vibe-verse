@@ -3,9 +3,12 @@
  * functions (tested in src/test/cityCableCar.test.ts).
  *
  * A steep hill off the west shore, south of the marina. Two San Francisco
- * style cable cars climb its main street from a turntable on the beach to a
- * turntable on the summit, and down the hill's other street runs the Crooked
- * Street, eight hairpins between flower beds, which is a timed race.
+ * style cable cars run from a turntable downtown (the x = -60 crossing, in
+ * the middle of the city) out along the z = 140 street and up the hill's main
+ * street to a turntable on the summit, and down the hill's other street runs
+ * the Crooked Street, eight hairpins between flower beds, which is a timed
+ * race. Jack (Dec 9 2026) found the hill "random, off to the side"; starting
+ * the line downtown is what folds it into the city.
  *
  * The cable street carries on the city's own street at z = 140 and the
  * Crooked Street the one at z = 100, so both read as the city going on up
@@ -156,14 +159,23 @@ export const STREET = {
   gauge: 1.07,
 };
 
-/** The line: turntables on the beach and on the summit. */
+/**
+ * The line: a turntable downtown, in the x = -60 crossing (a crossing is the
+ * only place in the city street grid wide enough for one), and one on the
+ * summit. From x0 to the plate edge the cars run on the flat city street, and
+ * traffic queues behind them (`Traffic.brakeFor(.., "cable")` in City.tsx).
+ */
 export const LINE = {
-  x0: -192,
+  x0: -60,
   x1: -303,
   /** Seconds standing at each end (boarding, and the turntable spin). */
   dwell: 16,
-  /** Cruising speed, m/s (the real cable runs at 9.5 mph). */
-  speed: 4.25,
+  /**
+   * Cruising speed, m/s. The real cable runs at 9.5 mph (4.25 m/s); ours runs
+   * a little quicker since the line got four blocks longer, so a car still
+   * leaves downtown about once a minute.
+   */
+  speed: 6,
   /** Seconds to get up to speed and to stop. */
   ease: 3,
   /** The turntable half-turn, in the middle of the dwell. */
@@ -501,8 +513,26 @@ export const HOUSES: ReadonlyArray<HouseSpec> = (() => {
 
 // ---- Places ------------------------------------------------------------------------------
 
-/** On the beach by the bottom turntable, looking up the street. */
+/** At the foot of the hill, looking up the street. */
 export const SPAWN = { x: -186, z: 140, yaw: -Math.PI / 2 };
+/** The ticket booth at the foot of the hill (on the beach, where the climb starts). */
+export const FOOT_BOOTH_X = -193;
+
+/** Half-width of a city street, kerb to kerb, for where you step off downtown. */
+export const CITY_STREET_HALF = 6;
+
+// ---- Landmarks on the hill -----------------------------------------------------------------
+
+/** The Vibe Lookout: a white tower on the summit plaza, seen from downtown. */
+export const LOOKOUT = { x: -309, z: 121, r: 3.1, h: 24 };
+
+/**
+ * Big white letters on the hill's north face, reading VIBE CITY to anybody
+ * looking south from the bay, the pier, the bridge or the marina. They step
+ * up the slope with the ground. Reading left to right from the north means x
+ * decreasing, so the V is at the east end.
+ */
+export const HILL_LETTERS = { text: "VIBE CITY", xStart: -228, pitch: 7.4, z: 78.5, cell: 0.85 };
 /** On the summit by the top of the Crooked Street. */
 export const SUMMIT = { x: -300, z: 112, yaw: Math.PI / 2 };
 /** The race's start line, on the plateau at the top of the Crooked Street. */

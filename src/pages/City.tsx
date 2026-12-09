@@ -11654,9 +11654,20 @@ export default function City() {
             }
             peakY = hl.pos.y;
           }
+          {
+            // Downtown the cars run on a city street: traffic waits behind
+            // them (and round the turntable while one stands on it).
+            const cable: Array<{ x: number; z: number; hx: number; hz: number }> = [];
+            for (const c of vibeHill.cars()) {
+              if (c.x < -186) continue;
+              const across = c.at === "bottom";
+              cable.push({ x: c.x, z: c.z, hx: across ? 4.6 : 5, hz: across ? 4.6 : 1.8 });
+            }
+            district.traffic.brakeFor(cable, "cable");
+          }
           for (const ev of vibeHill.events()) {
             if (ev.type === "board") toast(`🚋 Cable car No. ${ev.car}`, { description: "Hang off the side, ring the bell (B), hop off any time (E)." });
-            else if (ev.type === "arrive" && ev.riding) toast(ev.where === "top" ? "⛰️ Vibe Hill summit" : "🏖️ The beach", { description: ev.where === "top" ? "The Crooked Street Dash starts at the gate by the railings." : "Hop off (E) or ride it back up." });
+            else if (ev.type === "arrive" && ev.riding) toast(ev.where === "top" ? "⛰️ Vibe Hill summit" : "🏙️ Downtown", { description: ev.where === "top" ? "The Crooked Street Dash starts at the gate by the railings." : "Hop off (E) or ride it back up the hill." });
             else if (ev.type === "dash") {
               if (ev.phase === "start") soundsRef.current?.chime(2);
               else if (ev.phase === "go") soundsRef.current?.chime(6);

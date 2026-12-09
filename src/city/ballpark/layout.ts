@@ -11,16 +11,21 @@
  * and the water starts right behind it: that is the splash hit.
  */
 
-/** Where the island's centre sits in the world, off the north shore. */
-export const BALLPARK_AT: [number, number] = [40, -275];
+/**
+ * Where the island's centre sits in the world: off the city's north-east
+ * corner. It used to sit in front of the middle of the north shore (40, -275),
+ * where it filled the view; Jack (Dec 9 2026) wanted it in a corner. Placida's
+ * dock moved one avenue west (x = 100) to make room for its ferry.
+ */
+export const BALLPARK_AT: [number, number] = [190, -262];
 /** The island's radius and the level of its field (above the surf-zone swell, like the circus). */
 export const BALLPARK_R = 72;
 export const GY = 2.8;
 
-/** The causeway runs north along world x = 40 from the city plate to the island's south rim. */
+/** The causeway runs north along world x = 190 from the beach at the city's corner to the island's south rim. */
 export const CAUSE_X = 0;
 export const CAUSE_HALF = 4;
-/** Local z where the causeway leaves the city plate (world z = -178) and where it meets the rim. */
+/** Local z where the causeway leaves the shore (world z = -178, the sand at the corner) and where it meets the rim. */
 export const CAUSE_Z0 = -178 - BALLPARK_AT[1];
 export const CAUSE_Z1 = BALLPARK_R - 1.5;
 
