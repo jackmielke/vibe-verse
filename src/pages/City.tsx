@@ -155,6 +155,8 @@ import { CableCarHud, sameCableUi } from "@/city/cableCar/CableCarHud";
 import { buildPlacida, type PlacidaUi } from "@/city/village";
 import { buildZoo, type Zoo } from "@/city/zoo";
 import { ZooHud } from "@/city/zoo/ZooHud";
+import { buildWilds, WILDS_SPAWNS, type Wilds, type WildsSpawn } from "@/city/wilds";
+import { WildsHud } from "@/city/wilds/WildsHud";
 import { buildCircus, type Circus } from "@/city/circus";
 import { CircusHud } from "@/city/circus/CircusHud";
 import { buildBallpark, type Ballpark } from "@/city/ballpark";
@@ -575,6 +577,14 @@ const DIRECT_SPAWNS = new Set([
   "dome",
   "barnacle",
   "hall",
+  "wilds",
+  "pyramid",
+  "tomb",
+  "sphinx",
+  "watchers",
+  "falls",
+  "statue",
+  "wildsbridge",
 ]);
 
 /** The spawn target in a query string, if it is one we land directly at. */
@@ -1392,6 +1402,10 @@ export default function City() {
   const zooActRef = useRef<(() => void) | null>(null);
   const zooSnapRef = useRef<(() => void) | null>(null);
   const zooHopRef = useRef<(() => void) | null>(null);
+  // The Wilds (src/city/wilds): the second land over the bridge, the Great Pyramid.
+  const wildsRef = useRef<Wilds | null>(null);
+  const wildsSpawnRef = useRef<((which: WildsSpawn) => void) | null>(null);
+  const wildsActRef = useRef<(() => void) | null>(null);
   // The Vibe Circus (src/city/circus): rides, the ringmaster, Balloon Blades.
   const circusRef = useRef<Circus | null>(null);
   const circusSpawnRef = useRef<(() => void) | null>(null);
@@ -2818,6 +2832,30 @@ export default function City() {
     scene.add(zoo.group);
     district.boxes.push(...zoo.boxes);
     zooRef.current = zoo;
+    // The Wilds, Vibe City's second land, east over the bridge at the end of
+    // the street at z = 20: the Safari, the desert and the Great Pyramid, the
+    // Watchers, Thunder Falls, and the Spirit of Vibes in the strait.
+    const wilds = buildWilds({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "fanfare") snd.fanfare();
+        else if (k === "coin") snd.chime(5);
+        else if (k === "rumble") snd.thud?.(0.6);
+        else if (k === "whoosh") snd.chime(11);
+        else snd.chime(4);
+      },
+      toast: (title, description) => toast(title, description ? { description } : undefined),
+    }, { lowDetail: smallScreen });
+    scene.add(wilds.group);
+    district.boxes.push(...wilds.boxes);
+    wildsRef.current = wilds;
     // The Vibe Circus, a big top on an island off the east shore at the end
     // of the street at z = 100: ride the lion or the elephant, run the show,
     // throw knives at balloons.
@@ -3130,7 +3168,7 @@ export default function City() {
     for (const g of [bay.group, concert.group, race.group, island.group, golf.group, launch.group]) snowCover.patchTree(g);
     // The arcade and the two hideouts are rooms you walk into, so only their
     // outsides take snow.
-    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials, ...chinatown.snowMaterials, ...market.snowMaterials, ...pier.snowMaterials, ...dude.snowMaterials]);
+    snowCover.patch([...arcade.snowMaterials, ...hideouts.snowMaterials, ...gallery.snowMaterials, ...opera.snowMaterials, ...ashram.snowMaterials, ...zoo.snowMaterials, ...wilds.snowMaterials, ...circus.snowMaterials, ...heights.snowMaterials, ...chinatown.snowMaterials, ...market.snowMaterials, ...pier.snowMaterials, ...dude.snowMaterials]);
 
     // ---- Penguin War: penguins hatched from Penguin Shop eggs ----------
     // See src/city/snow/penguinWar.ts. They fight the other colours anywhere
@@ -4244,6 +4282,7 @@ export default function City() {
       reg("vibe-ballpark", "Vibe Ballpark (Home Run Derby)", "Vibe City", ballpark.entrance.clone(), ["vibe ballpark", "ballpark", "the ballpark", "baseball", "baseball stadium", "stadium", "home run derby", "home run", "derby", "batting", "batting cage", "vibe cove", "splash hit", "robo-ace", "big sal", "golden bat"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-hill", "Vibe Hill (cable cars and the Crooked Street)", "Vibe City", new THREE.Vector3(HILL_SPAWN.x, 0.4, HILL_SPAWN.z), ["vibe hill", "the hill", "hill", "cable car", "cable cars", "cablecar", "trolley", "tram", "trams", "streetcar", "san francisco", "sf", "crooked street", "lombard", "lombard street", "crooked street dash", "painted ladies", "victorian houses", "steep street", "ding ding"]);
+      for (const w of wilds.places) reg(w.id, w.name, "Vibe City", w.at.clone(), w.words);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
@@ -6832,6 +6871,9 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && pierRef.current?.canAct(player.position)) {
           e.preventDefault();
           pierActRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && wildsRef.current?.act(player.position)) {
+          e.preventDefault();
+          ensureAudioRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && marketRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && bizRef.current?.act(player.position)) e.preventDefault();
@@ -7030,7 +7072,7 @@ export default function City() {
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
       // so first non-null wins is enough.
-      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? hillRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
+      analyticHeightAt: (x, z) => skiWorld.heightAt(x, z) ?? circusRef.current?.heightAt(x, z) ?? hillRef.current?.heightAt(x, z) ?? wildsRef.current?.heightAt(x, z) ?? beachHeightAt(x, z),
     });
 
     // Docks, piers and platforms in the sea: calm the swell round them so it
@@ -9137,6 +9179,29 @@ export default function City() {
       vel.set(0, 0, 0);
       camYaw = Math.PI;
       camPitch = 0.3;
+    };
+    // /city?spawn=wilds|pyramid|tomb|sphinx|watchers|falls|statue|wildsbridge.
+    wildsSpawnRef.current = (which) => {
+      const at = wilds.spawn(which);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = at.yaw;
+    };
+    wildsActRef.current = () => {
+      ensureAudioRef.current?.();
+      wilds.act(player.position);
+    };
+    (window as unknown as Record<string, unknown>).__cityWilds = {
+      go: (which: WildsSpawn = "wilds") => wildsSpawnRef.current?.(which),
+      act: () => wilds.act(player.position),
+      ui: () => wilds.ui(),
+      light: (sign: "star" | "sun" | "wave" | "moon") => wilds.light(sign),
+      answer: (i: number) => wilds.answer(i),
+      launch: () => wilds.launch(),
+      height: (x: number, z: number) => wilds.heightAt(x, z),
+      debug: () => wilds.debug(),
+      spawns: () => Object.keys(WILDS_SPAWNS),
     };
     // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
     zooSpawnRef.current = () => {
@@ -11687,6 +11752,16 @@ export default function City() {
           }
         }
         {
+          // The Wilds: the star shaft carries you to the capstone.
+          const wl = wilds.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+          if (wl) {
+            player.position.copy(wl);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = wl.y;
+          }
+        }
+        {
           // Vibe Airport: aboard a Vibe Air flight your feet ride in the cabin.
           const alock = airport.update(dt, { player: player.position });
           if (alock && !lock) {
@@ -13771,6 +13846,11 @@ export default function City() {
       placida.dispose();
       zoo.dispose();
       zooRef.current = null;
+      wilds.dispose();
+      wildsRef.current = null;
+      wildsSpawnRef.current = null;
+      wildsActRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityWilds;
       circus.dispose();
       ballpark.dispose();
       ballparkRef.current = null;
@@ -14093,6 +14173,7 @@ export default function City() {
       else if (spawn === "bus") busJoinRef.current?.();
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
+      else if (spawn === "wilds" || spawn === "pyramid" || spawn === "tomb" || spawn === "sphinx" || spawn === "watchers" || spawn === "falls" || spawn === "statue" || spawn === "wildsbridge") wildsSpawnRef.current?.(spawn);
       else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "hill" || spawn === "summit" || spawn === "crooked" || spawn === "cablecar") hillSpawnRef.current?.(spawn);
       else if (spawn === "ballpark") ballparkSpawnRef.current?.();
@@ -17087,6 +17168,7 @@ export default function City() {
           />
           <BallparkHud ballpark={ballparkRef} isTouch={isTouch} onAct={() => ballparkActRef.current?.()} onLeave={() => ballparkLeaveRef.current?.()} />
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
+          <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
           <ZooHud

@@ -89,13 +89,19 @@ function scallop(x: number, z: number) {
  * they keep off the shoals for free.
  *
  * Hard-coded rather than imported: this module is loaded by pure tests and
- * the islands' modules are not. Keep in step with ZOO_AT, ASHRAM_AT,
+ * the islands' modules are not. Keep in step with WILDS, STATUE, ZOO_AT, ASHRAM_AT,
  * PLACIDA_AT, PRISON_X/Z, ROCK_X/Z, RADIO_AT, CIRCUS_AT, BALLPARK_AT and HILL_ISLAND
  * (src/city/cableCar/layout.ts). (The airport flies
  * now, so it is not one.) `slope` overrides the 12% for a walled island.
  */
 export const SEA_ISLANDS: ReadonlyArray<{ x: number; z: number; hx: number; hz: number; r: number; name: string; slope?: number }> = [
-  { x: 300, z: -160, hx: 0, hz: 0, r: 70.6, name: "Vibe Safari" },
+  // The Safari's west rim stands on The Wilds' coast now (ZOO_AT moved Dec 9).
+  { x: 515, z: -160, hx: 0, hz: 0, r: 70.6, name: "Vibe Safari" },
+  // The Wilds (src/city/wilds/layout.ts WILDS): Vibe City's second land, east
+  // over the bridge. Its coast wobbles +-8 m round this rectangle.
+  { x: 720, z: -20, hx: 220, hz: 300, r: 60, name: "The Wilds" },
+  // The Spirit of Vibes' rock in the strait (wilds/layout.ts STATUE).
+  { x: 320, z: -60, hx: 0, hz: 0, r: 24, name: "Spirit of Vibes" },
   { x: 140, z: 252, hx: 0, hz: 0, r: 36, name: "Ashram" },
   { x: 140, z: -400, hx: 0, hz: 0, r: 45.8, name: "Placida" },
   { x: -340, z: -300, hx: 0, hz: 0, r: 35.5, name: "The Rock" },

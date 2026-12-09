@@ -1,0 +1,494 @@
+/**
+ * The Wilds: Vibe City's second land, every number and rule in it.
+ *
+ * Pure: no three.js, no DOM, so `src/test/cityWilds.test.ts` can walk the
+ * bridge, climb the pyramid and play the puzzles in node.
+ *
+ * World coordinates throughout (x east, z south, metres) unless a name says
+ * local. Jack's map (Dec 9 2026): Vibe City stays all city, and everything
+ * wild lives on one big land east of it, over a bridge: the Safari, a desert
+ * running out to the Great Pyramid, the Watchers (stone heads) on its north
+ * coast, jungle and Thunder Falls in the south. The Spirit of Vibes, a
+ * harbour statue, stands on a rock in the strait between the two lands.
+ *
+ *   city plate  x -180..180
+ *   the strait  x  200..440   (Circus at 285,100; the statue at 320,-60)
+ *   The Wilds   x  440..1000, z -380..340
+ *
+ * Keep in step with `SEA_ISLANDS` (src/city/ocean.ts), `NO_FLY`
+ * (src/city/airport/airspace.ts) and the sea life's obstacles.
+ */
+
+/** The land, as a rounded rectangle: centre, half size, corner radius. */
+export const WILDS = { x: 720, z: -20, hx: 220, hz: 300, r: 60 } as const;
+export const WILDS_BOUNDS = {
+  minX: WILDS.x - WILDS.hx - WILDS.r - 40,
+  maxX: WILDS.x + WILDS.hx + WILDS.r + 40,
+  minZ: WILDS.z - WILDS.hz - WILDS.r - 40,
+  maxZ: WILDS.z + WILDS.hz + WILDS.r + 40,
+};
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+export const smooth = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Signed distance to a rounded rectangle (negative inside). */
+export function sdRoundRect(x: number, z: number, cx: number, cz: number, hx: number, hz: number, r: number) {
+  const qx = Math.abs(x - cx) - hx;
+  const qz = Math.abs(z - cz) - hz;
+  const ox = Math.max(qx, 0);
+  const oz = Math.max(qz, 0);
+  return Math.hypot(ox, oz) + Math.min(Math.max(qx, qz), 0) - r;
+}
+
+// ---- The bridge -------------------------------------------------------------------
+
+/**
+ * The Wilds Bridge runs out the street at z = 20, between where the Safari
+ * used to be and the Circus, to the trailhead on the west coast.
+ */
+export const BRIDGE = {
+  z: 20,
+  /** Deck half-width, kerb to kerb, plus the walkways. */
+  half: 7,
+  x0: 176,
+  /** Top of the climb and start of the descent. */
+  up: 236,
+  down: 386,
+  x1: 468,
+  /** Deck height at the city end, over the span, and at the land end. */
+  y0: 0.25,
+  span: 9,
+  /** The two towers. */
+  towers: [262, 360] as const,
+  towerTop: 46,
+} as const;
+
+/** The trailhead plaza where the bridge lands. */
+export const TRAILHEAD = { x: 492, z: 20, r: 26, y: 2.4 } as const;
+
+/** Deck height along the bridge (null off it). Eased at both ends of each ramp. */
+export function bridgeDeckAt(x: number, z: number): number | null {
+  if (Math.abs(z - BRIDGE.z) > BRIDGE.half || x < BRIDGE.x0 || x > BRIDGE.x1) return null;
+  if (x <= BRIDGE.up) return lerp(BRIDGE.y0, BRIDGE.span, smooth(BRIDGE.x0, BRIDGE.up, x));
+  if (x <= BRIDGE.down) return BRIDGE.span;
+  return lerp(BRIDGE.span, TRAILHEAD.y, smooth(BRIDGE.down, BRIDGE.x1, x));
+}
+
+// ---- The Safari, moved here ------------------------------------------------------
+
+/** Copied from src/city/zoo/layout.ts (ZOO_AT, ZOO_R, GY) so this file stays standalone. */
+export const SAFARI = { x: 515, z: -160, r: 70, gy: 3.4 } as const;
+
+// ---- The Great Pyramid -----------------------------------------------------------
+
+/**
+ * Base 160 m, 102 m tall, which is the real one's 51.8 degrees. The desert
+ * around its foot is flat at `y`. The faces are climbable on purpose: the
+ * collision floor is the face itself (`heightAt`), and a body only steps up
+ * a surface less than 0.6 m above its feet, so from inside the passages the
+ * face overhead is ignored.
+ */
+export const PYRAMID = { x: 860, z: -60, half: 80, height: 102, y: 3 } as const;
+
+/** Height of the pyramid's face over a point, or null off its footprint. */
+export function pyramidSurface(x: number, z: number): number | null {
+  const m = Math.max(Math.abs(x - PYRAMID.x), Math.abs(z - PYRAMID.z));
+  if (m >= PYRAMID.half) return null;
+  return PYRAMID.y + PYRAMID.height * (1 - m / PYRAMID.half);
+}
+
+/** Interior rooms, local to the pyramid's centre (lx east, lz south), y absolute. */
+export interface Room { name: string; x0: number; x1: number; z0: number; z1: number; floor: number; ceil: number }
+const PY = PYRAMID.y;
+/** The way in: a passage through the west face, facing the bridge. */
+export const PASSAGE: Room = { name: "Hall of Glyphs", x0: -80, x1: -40, z0: -3, z1: 3, floor: PY, ceil: PY + 6.5 };
+/** The great hall with the four braziers and the sealed door. */
+export const SUN_HALL: Room = { name: "Sun Chamber", x0: -40, x1: 32, z0: -20, z1: 20, floor: PY, ceil: PY + 20 };
+/** The Grand Gallery: a stair up the north side, behind the sealed door. */
+export const GALLERY: Room = { name: "Grand Gallery", x0: -40, x1: 34, z0: -30, z1: -22, floor: PY, ceil: PY + 40 };
+/** The stair: from the landing at x = 24 up to the King's level at x = -36. */
+export const STAIR = { x0: 24, x1: -36, rise: 28, steps: 80 } as const;
+export const KING_Y = PY + STAIR.rise;
+/** The King's Chamber, over the Sun Chamber. */
+export const KINGS: Room = { name: "King's Chamber", x0: -40, x1: -6, z0: -22, z1: 0, floor: KING_Y, ceil: KING_Y + 10 };
+/** The door from the Sun Chamber into the Gallery's landing (in the wall at lz -21). */
+export const SEALED_DOOR = { x0: 25, x1: 31, z: -21, h: 6 } as const;
+/** The wall thickness between rooms. */
+export const WALL = 1;
+
+/** The stair's floor height at local x (null off the stair strip). */
+export function stairFloorAt(lx: number): number {
+  // Landing (flat) from x 24 to 34, then the climb west, then the top landing.
+  if (lx >= STAIR.x0) return PY;
+  if (lx <= STAIR.x1) return KING_Y;
+  const t = (STAIR.x0 - lx) / (STAIR.x0 - STAIR.x1);
+  const step = Math.min(STAIR.steps, Math.ceil(t * STAIR.steps));
+  return PY + (step / STAIR.steps) * STAIR.rise;
+}
+
+/** The four braziers round the sarcophagus dais (local), each with its sign. */
+export const BRAZIERS = [
+  { sign: "star", glyph: "✶", name: "the Star", x: -14, z: -8 },
+  { sign: "sun", glyph: "☀", name: "the Sun", x: 6, z: -8 },
+  { sign: "wave", glyph: "≈", name: "the Wave", x: 6, z: 8 },
+  { sign: "moon", glyph: "☾", name: "the Moon", x: -14, z: 8 },
+] as const;
+export type Sign = (typeof BRAZIERS)[number]["sign"];
+/** The order the Hall of Glyphs tells, panel by panel. */
+export const ORDER: Sign[] = ["star", "wave", "sun", "moon"];
+export const DAIS = { x: -4, z: 0, hx: 6, hz: 4 } as const;
+
+/** The star shaft in the King's Chamber's south wall: it throws you to the capstone. */
+export const SHAFT = { x: -22, z: -1.2 } as const;
+/** The sarcophagus of Queen Ama-Vibe, in the King's Chamber. */
+export const SARCOPHAGUS = { x: -22, z: -13 } as const;
+
+/** Lore panels down the Hall of Glyphs (local x, side: -1 north wall, +1 south). */
+export const PANELS: Array<{ x: number; side: -1 | 1; title: string; text: string }> = [
+  {
+    x: -72, side: -1, title: "I. Before the City",
+    text: "Before the towers, before the streets, there was only the hum. The first people called it the Vibe, and they built this house to keep it.",
+  },
+  {
+    x: -64, side: 1, title: "II. The Star",
+    text: "First a star fell into the desert, and where it landed the sand sang. That is where the Vibe began. Light the Star first.",
+  },
+  {
+    x: -56, side: -1, title: "III. The Wave",
+    text: "Then the sea came to hear the song, and carried it to every shore. The Wave follows the Star.",
+  },
+  {
+    x: -48, side: 1, title: "IV. The Sun and the Moon",
+    text: "The Sun rose to keep it warm by day, and the Moon kept watch by night, and has never once looked away. Sun, then Moon, and the way up opens.",
+  },
+];
+
+/** Room-local test: which room a point is in (null outside every room). */
+export function roomAt(x: number, y: number, z: number): Room | null {
+  const lx = x - PYRAMID.x;
+  const lz = z - PYRAMID.z;
+  for (const r of [PASSAGE, SUN_HALL, GALLERY, KINGS]) {
+    if (lx >= r.x0 && lx <= r.x1 && lz >= r.z0 && lz <= r.z1 && y >= r.floor - 1 && y <= r.ceil + 0.5) return r;
+  }
+  return null;
+}
+
+// ---- The Sphinx ------------------------------------------------------------------
+
+/** The Vibe Sphinx: a lion with Vibey's head, guarding the west face. */
+export const SPHINX = { x: 742, z: -60, len: 44, y: PYRAMID.y } as const;
+
+/** Its riddles; the day's one is `riddleFor(day)`. Each answer is one of three. */
+export const RIDDLES: Array<{ q: string; a: string[]; ok: number }> = [
+  { q: "I have streets but no cars, lakes but no water, and I fit in your pocket. What am I?", a: ["A map", "A dream", "A cloud"], ok: 0 },
+  { q: "The more of me you take, the more you leave behind. What am I?", a: ["Coins", "Footsteps", "Photos"], ok: 1 },
+  { q: "I speak without a mouth and hear without ears. In the canyons I answer you back. What am I?", a: ["A ghost", "The wind", "An echo"], ok: 2 },
+  { q: "What has a head and a tail, but no body?", a: ["A coin", "A comet", "A snake"], ok: 0 },
+  { q: "I am always in front of you and can never be seen. What am I?", a: ["The sky", "The future", "Your nose"], ok: 1 },
+  { q: "I go up and never come down, no matter how old you get. What am I?", a: ["A balloon", "Smoke", "Your age"], ok: 2 },
+  { q: "What can fill a room but takes up no space?", a: ["Light", "Water", "Sand"], ok: 0 },
+];
+export function riddleFor(dayIndex: number) {
+  const n = RIDDLES.length;
+  return RIDDLES[((dayIndex % n) + n) % n];
+}
+export const utcDay = (ms: number) => Math.floor(ms / 86400000);
+
+// ---- The Watchers (stone heads on the north coast) -------------------------------
+
+/** Seven heads on a long stone platform, facing inland, as the real ones do. */
+export const AHU = { x: 590, z: -330, hx: 62, hz: 5, y: 2.6 } as const;
+export const WATCHERS: Array<{ x: number; z: number; h: number; yaw: number; line: string }> = [
+  { line: "We have watched the pyramid for ten thousand years. It has not moved. We respect that." },
+  { line: "Somebody built a city over there. Loud. We like the lights, though." },
+  { line: "The Star, the Wave, the Sun, the Moon. We told the Sphinx. The Sphinx never listens." },
+  { line: "Do not ask us to turn around. We have seen the sea. It is mostly wet." },
+  { line: "The falls in the south sing at night. Go and listen, small one." },
+  { line: "There is a shaft in the King's Chamber that points at the stars. We are not saying more." },
+  { line: "Stand with us a while. Nobody ever stands with us." },
+].map((w, i) => {
+  const x = AHU.x - AHU.hx + 9 + i * ((AHU.hx * 2 - 18) / 6);
+  return { ...w, x, z: AHU.z, h: 8.5 + ((i * 37) % 5) * 0.5, yaw: 0 };
+});
+
+// ---- Thunder Falls and the jungle ------------------------------------------------
+
+/** The falls' plateau: a mesa in the south-east, cliff on all sides. */
+export const MESA = { x: 875, z: 250, hx: 70, hz: 45, r: 22, top: 30 } as const;
+/** Where the river leaves the mesa's west lip, and the plunge pool under it. */
+export const FALLS = { x: MESA.x - MESA.hx - MESA.r, z: 250, width: 16 } as const;
+export const POOL = { x: FALLS.x - 14, z: 250, r: 15, y: 1.6 } as const;
+/** The river from the plunge pool to the south coast. */
+export const RIVER: Array<[number, number]> = [
+  [POOL.x, POOL.z],
+  [740, 268],
+  [700, 296],
+  [668, 330],
+  [650, 372],
+];
+/** The river on the mesa top, from its spring to the lip. */
+export const UPPER_RIVER: Array<[number, number]> = [
+  [930, 236],
+  [900, 252],
+  [FALLS.x + 1, FALLS.z],
+];
+export const RIVER_HALF = 6;
+
+/** Distance to a polyline, and how far along it (0..1) the nearest point is. */
+export function polyDist(x: number, z: number, line: Array<[number, number]>) {
+  let best = Infinity;
+  let at = 0;
+  let total = 0;
+  const lens: number[] = [];
+  for (let i = 1; i < line.length; i++) {
+    const l = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    lens.push(l);
+    total += l;
+  }
+  let run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1];
+    const [bx, bz] = line[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const L2 = dx * dx + dz * dz;
+    const t = L2 > 0 ? clamp01(((x - ax) * dx + (z - az) * dz) / L2) : 0;
+    const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+    if (d < best) {
+      best = d;
+      at = (run + t * lens[i - 1]) / total;
+    }
+    run += lens[i - 1];
+  }
+  return { d: best, at };
+}
+
+// ---- The Spirit of Vibes (the harbour statue) ------------------------------------
+
+/** On its own rock in the strait, facing the city across the water. */
+export const STATUE = { x: 320, z: -60, r: 20, y: 3.2 } as const;
+
+/** The rock's top: a star fort, flat inside. */
+export function statueRockAt(x: number, z: number): number | null {
+  const d = Math.hypot(x - STATUE.x, z - STATUE.z);
+  if (d > STATUE.r + 8) return null;
+  if (d <= STATUE.r) return STATUE.y;
+  const h = STATUE.y - (d - STATUE.r) * 0.75;
+  return h > 0.05 ? h : null;
+}
+
+// ---- The terrain -----------------------------------------------------------------
+
+/** The coastline's wobble, kept to +-8 m so the shoal in ocean.ts still fits it. */
+function wobble(x: number, z: number) {
+  const w = 4.6 * Math.sin(x * 0.021 + z * 0.013 + 0.7) + 3.2 * Math.sin(x * 0.047 - z * 0.031 + 1.7);
+  // Straight where the bridge and the Safari causeway come ashore.
+  const nearWest = 1 - smooth(470, 560, x);
+  const calm = Math.min(smooth(18, 60, Math.abs(z - BRIDGE.z)), smooth(18, 60, Math.abs(z + 140)));
+  return w * (1 - nearWest * (1 - calm));
+}
+
+/** Signed distance to the coast (negative on land). */
+export function coastDist(x: number, z: number) {
+  return sdRoundRect(x, z, WILDS.x, WILDS.z, WILDS.hx, WILDS.hz, WILDS.r) + wobble(x, z);
+}
+
+/** How desert a point is (0 savanna/jungle .. 1 sand). */
+export function desertness(x: number, z: number) {
+  return smooth(640, 760, x) * (1 - smooth(110, 190, z));
+}
+/** How jungle a point is. */
+export function jungleness(x: number, z: number) {
+  return smooth(110, 190, z);
+}
+
+function mesaHeight(x: number, z: number) {
+  const d = sdRoundRect(x, z, MESA.x, MESA.z, MESA.hx, MESA.hz, MESA.r);
+  // A steep cliff over 7 m, a few metres of talus at its foot.
+  const cliff = 1 - smooth(-3, 4, d);
+  const talus = (1 - smooth(4, 16, d)) * 2.5;
+  let h = cliff * MESA.top + talus * (1 - cliff);
+  // The upper river cuts a shallow channel across the top to the lip.
+  const ur = polyDist(x, z, UPPER_RIVER);
+  if (cliff > 0.5) h -= (1 - smooth(RIVER_HALF - 2, RIVER_HALF + 2, ur.d)) * 1.6;
+  return h;
+}
+
+/**
+ * The land's height, with nothing standing on it: the mesh is built from
+ * this, and `heightAt` adds the bridge, the pyramid and the statue's rock.
+ * Below 0.05 is sea.
+ */
+export function groundAt(x: number, z: number): number {
+  const sd = coastDist(x, z);
+  if (sd > 60) return -6;
+  // The beach: under water a gentle shelf, on land up to a 1.8 m berm.
+  const coast = sd >= 0 ? -Math.min(sd * 0.12, 6) : Math.min(-sd * 0.09, 1.8);
+  const k = smooth(8, 60, -sd);
+  // Rolling ground everywhere, dunes in the desert, a lift towards the jungle.
+  const roll =
+    1.4 + 1.1 * Math.sin(x * 0.013 + 0.5) * Math.cos(z * 0.011) + 0.55 * Math.sin(x * 0.037 + z * 0.029 + 1.1);
+  const wd = desertness(x, z);
+  const dunes = 2.6 * (0.5 + 0.5 * Math.sin(x * 0.045 + 1.4 * Math.sin(z * 0.021))) * (0.65 + 0.35 * Math.sin(z * 0.033 + x * 0.011));
+  const wj = jungleness(x, z);
+  let inner = roll + wd * dunes + wj * (1.2 + 0.8 * Math.sin(x * 0.06) * Math.sin(z * 0.05));
+  inner = Math.max(inner, mesaHeight(x, z));
+  let h = coast + k * inner;
+
+  // The pyramid's apron: flat desert at PYRAMID.y round its foot.
+  const pm = Math.max(Math.abs(x - PYRAMID.x), Math.abs(z - PYRAMID.z));
+  h = lerp(PYRAMID.y, h, smooth(PYRAMID.half + 14, PYRAMID.half + 60, pm));
+  // The Sphinx's terrace.
+  const sp = sdRoundRect(x, z, SPHINX.x, SPHINX.z, SPHINX.len * 0.6, 14, 6);
+  h = lerp(PYRAMID.y, h, smooth(0, 24, sp));
+  // The trailhead.
+  const th = Math.hypot(x - TRAILHEAD.x, z - TRAILHEAD.z);
+  h = lerp(TRAILHEAD.y, h, smooth(TRAILHEAD.r, TRAILHEAD.r + 30, th));
+  // The Watchers' platform sits on a level strip.
+  const ah = sdRoundRect(x, z, AHU.x, AHU.z, AHU.hx + 6, AHU.hz + 14, 4);
+  if (sd < 0) h = lerp(AHU.y - 0.6, h, smooth(0, 18, ah));
+  // The Safari's savanna sits just under the top of its old cliff.
+  const sr = Math.hypot(x - SAFARI.x, z - SAFARI.z);
+  if (sd < 0) h = lerp(SAFARI.gy - 0.45, h, smooth(SAFARI.r, SAFARI.r + 28, sr));
+
+  // The plunge pool and the river: water a little under the banks.
+  const pool = Math.hypot(x - POOL.x, z - POOL.z);
+  const riv = polyDist(x, z, RIVER);
+  const inPool = pool / POOL.r < riv.d / RIVER_HALF;
+  const bed = Math.min(pool / POOL.r, riv.d / RIVER_HALF);
+  if (bed < 2.2) {
+    const bank = smooth(0.6, 2.2, bed);
+    const level = inPool ? POOL.y : riverLevel(riv.at);
+    // Never down to the sand shoal under the land (0.4), or the two z-fight.
+    const floor = Math.max(0.62, level - 0.9);
+    h = Math.min(h, lerp(floor, Math.max(h, level + 0.7), bank));
+  }
+  return h;
+}
+
+/** The river's water level at a point along it (0 at the pool, 1 at the sea). */
+export function riverLevel(at: number) {
+  return lerp(POOL.y - 0.2, 0.85, smooth(0.45, 1, at));
+}
+
+/** Inside the Safari's disc, its own boxes are the ground. */
+export function inSafari(x: number, z: number) {
+  return Math.hypot(x - SAFARI.x, z - SAFARI.z) < SAFARI.r + 0.6;
+}
+
+/** The passage's roof slabs: boxes over the way in, so the face is solid above it. */
+export function passageFootprint(lx: number, lz: number) {
+  return lx >= PASSAGE.x0 - 0.5 && lx <= PASSAGE.x1 && lz >= PASSAGE.z0 - 0.5 && lz <= PASSAGE.z1 + 0.5;
+}
+
+/**
+ * The collision floor for City's `analyticHeightAt`: the land, the bridge,
+ * the pyramid's faces and the statue's rock. Null where something else (the
+ * Safari's boxes, the sea) is the truth.
+ */
+export function heightAt(x: number, z: number): number | null {
+  const deck = bridgeDeckAt(x, z);
+  if (deck !== null) return deck;
+  const rock = statueRockAt(x, z);
+  if (rock !== null) return rock;
+  if (x < WILDS_BOUNDS.minX || x > WILDS_BOUNDS.maxX || z < WILDS_BOUNDS.minZ || z > WILDS_BOUNDS.maxZ) return null;
+  if (inSafari(x, z)) return null;
+  const lx = x - PYRAMID.x;
+  const lz = z - PYRAMID.z;
+  if (passageFootprint(lx, lz)) return PYRAMID.y;
+  const face = pyramidSurface(x, z);
+  if (face !== null) return face;
+  const h = groundAt(x, z);
+  return h > 0.05 ? h : null;
+}
+
+/** True anywhere on The Wilds or its bridge (for the music, toasts and the map). */
+export function inWilds(x: number, z: number) {
+  return bridgeDeckAt(x, z) !== null || coastDist(x, z) < 6;
+}
+
+// ---- Trees -----------------------------------------------------------------------
+
+export type TreeKind = "palm" | "broadleaf" | "acacia" | "fern";
+/** Seeded scatter of trees: where, which kind, how big. Pure and repeatable. */
+export function scatterTrees(count: number, seed = 7) {
+  let s = seed >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const out: Array<{ x: number; z: number; y: number; kind: TreeKind; s: number; yaw: number }> = [];
+  let tries = 0;
+  while (out.length < count && tries < count * 30) {
+    tries++;
+    const x = WILDS.x + (rand() * 2 - 1) * (WILDS.hx + WILDS.r);
+    const z = WILDS.z + (rand() * 2 - 1) * (WILDS.hz + WILDS.r);
+    const sd = coastDist(x, z);
+    if (sd > -14) continue;
+    if (inSafari(x, z) || Math.hypot(x - SAFARI.x, z - SAFARI.z) < SAFARI.r + 8) continue;
+    if (Math.max(Math.abs(x - PYRAMID.x), Math.abs(z - PYRAMID.z)) < PYRAMID.half + 30) continue;
+    if (sdRoundRect(x, z, SPHINX.x, SPHINX.z, SPHINX.len * 0.6, 14, 6) < 12) continue;
+    if (Math.hypot(x - TRAILHEAD.x, z - TRAILHEAD.z) < TRAILHEAD.r + 4) continue;
+    if (sdRoundRect(x, z, AHU.x, AHU.z, AHU.hx + 6, AHU.hz + 14, 4) < 4) continue;
+    if (polyDist(x, z, RIVER).d < RIVER_HALF + 3 || Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 4) continue;
+    if (polyDist(x, z, UPPER_RIVER).d < RIVER_HALF + 2) continue;
+    if (Math.abs(z - BRIDGE.z) < 12 && x < 560) continue;
+    if (Math.abs(z - TRAIL_Z(x)) < 5 && x > 520 && x < SPHINX.x) continue;
+    const wd = desertness(x, z);
+    const wj = jungleness(x, z);
+    // Thick in the jungle, sparse on the savanna, almost none in the desert.
+    const want = wj > 0.5 ? 0.95 : wd > 0.6 ? 0.03 : 0.22;
+    if (rand() > want) continue;
+    const kind: TreeKind = wj > 0.5 ? (rand() < 0.25 ? "palm" : rand() < 0.35 ? "fern" : "broadleaf") : wd > 0.3 ? "palm" : rand() < 0.75 ? "acacia" : "palm";
+    out.push({ x, z, y: groundAt(x, z), kind, s: 0.8 + rand() * 0.6, yaw: rand() * Math.PI * 2 });
+  }
+  return out;
+}
+
+/** The sand road from the trailhead to the Sphinx, a gentle S (z as a function of x). */
+export function TRAIL_Z(x: number) {
+  const t = clamp01((x - TRAILHEAD.x) / (SPHINX.x - TRAILHEAD.x));
+  return lerp(TRAILHEAD.z, SPHINX.z, t * t * (3 - 2 * t)) + Math.sin(t * Math.PI) * 18;
+}
+
+// ---- Rewards ---------------------------------------------------------------------
+
+/** Coins for each find, once per UTC day on a device, through the city jar. */
+export const PAY = {
+  braziers: 40,
+  sarcophagus: 30,
+  riddle: 15,
+  capstone: 20,
+  watchers: 15,
+  dailyCap: 120,
+} as const;
+export type PayKind = Exclude<keyof typeof PAY, "dailyCap">;
+
+/**
+ * The brazier puzzle as a pure step: given what is lit so far and the
+ * brazier just lit, the new state. A wrong one puts them all out.
+ */
+export function lightBrazier(lit: Sign[], sign: Sign): { lit: Sign[]; result: "ok" | "wrong" | "solved" | "already" } {
+  if (lit.includes(sign)) return { lit, result: "already" };
+  const next = ORDER[lit.length];
+  if (sign !== next) return { lit: [], result: "wrong" };
+  const out = [...lit, sign];
+  return { lit: out, result: out.length === ORDER.length ? "solved" : "ok" };
+}
+
+/** Spawn points for `?spawn=`. */
+export const SPAWNS = {
+  wilds: { x: TRAILHEAD.x - 6, z: TRAILHEAD.z, yaw: -Math.PI / 2 },
+  wildsbridge: { x: 200, z: BRIDGE.z, yaw: -Math.PI / 2 },
+  pyramid: { x: PYRAMID.x - PYRAMID.half - 34, z: PYRAMID.z + 10, yaw: -Math.PI / 2 },
+  sphinx: { x: SPHINX.x - 30, z: SPHINX.z + 6, yaw: -Math.PI / 2 },
+  tomb: { x: PYRAMID.x - 30, z: PYRAMID.z + 12, yaw: -Math.PI / 2 },
+  watchers: { x: AHU.x, z: AHU.z + 30, yaw: 0 },
+  falls: { x: POOL.x - 40, z: POOL.z + 18, yaw: -Math.PI / 2 - 0.3 },
+  statue: { x: STATUE.x + 12, z: STATUE.z + 6, yaw: Math.PI / 2 },
+} as const;
+export type WildsSpawn = keyof typeof SPAWNS;

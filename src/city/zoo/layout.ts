@@ -11,8 +11,8 @@
  */
 import { routeCurve, type RouteCurve } from "@/city/sealife/route";
 
-/** Where the island's centre sits in the world, off the north-east shore. */
-export const ZOO_AT: [number, number] = [300, -160];
+/** Where the savanna's centre sits: on The Wilds' west coast since Dec 9 2026 (it was an island at 300, -160). */
+export const ZOO_AT: [number, number] = [515, -160];
 /** The savanna's radius, and its level. */
 export const ZOO_R = 70;
 /**

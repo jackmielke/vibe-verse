@@ -379,6 +379,40 @@ catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
   `settle`. `node scripts/city-ballpark.mjs <dir> [views|derby|phone]` plays
   a round and photographs the fireworks.
 
+## The Wilds (second land, the Safari and the Great Pyramid)
+
+Vibe City stays all city; nature and wonders live on The Wilds, one big
+land east of it (Jack, Dec 9 2026: no more scattered small islands for
+them). `src/city/wilds/` (`layout.ts` pure, every number, the ground and
+the tomb's rooms; `index.ts` the build and the logic; `WildsHud.tsx`).
+Land x 440 to 1000, z -380 to 340, one `SEA_ISLANDS` rounded rect. The
+bridge runs out the z = 20 street from x = 176. Keep clear of the ballpark
+(190, -262) and the Circus (285, 100).
+
+- **The ground is analytic** (`heightAt`, chained into City's
+  `analyticHeightAt`): savanna west, desert east (`desertness`), jungle mesa
+  south-east (`mesaHeight`) with the falls, pool and river carved in. The
+  Safari now stands on it at (515, -160) (`ZOO_AT`), and its own floor wins
+  inside its ring.
+- **The Great Pyramid** (860, -60), 160 m base, 102 m tall. Its faces are
+  analytic, so you can climb the outside; the inside is boxes, because
+  `supportAt` ignores an analytic floor more than 0.6 m above your feet.
+  Door on the west face, Hall of Glyphs (four panels give the order), Sun
+  Chamber with four braziers (`ORDER` star, wave, sun, moon; a wrong one
+  resets), a sealed door sinks, the Grand Gallery stair to the King's
+  Chamber, the sarcophagus, and the star shaft that flies you to the
+  capstone (`update` returns the position for 3 s).
+- The Vibe Sphinx asks one riddle a UTC day (`riddleFor`), the Watchers
+  (seven heads on an ahu, north coast) each say a line, the Spirit of Vibes
+  (320, -60) is the harbour statue on its own rock. Coins via the city jar,
+  120 a day per device (`PAY`, localStorage `city.wilds`).
+- Budget: no real lights (braziers and torch are emissive and halo
+  sprites), terrain one mesh, trees instanced.
+- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue`;
+  `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug}`;
+  `node scripts/city-wilds.mjs <dir> [views|tomb|phone]` (tomb plays the
+  whole puzzle and fails if any step does not land).
+
 ## The Volt Roadster (the flying car)
 
 An original electric two-seater on a turntable at the Volt Skyport, block

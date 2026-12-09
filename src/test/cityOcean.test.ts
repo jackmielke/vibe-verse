@@ -174,6 +174,8 @@ describe("the seabed you can dive to", () => {
     // Anywhere with more than a couple of metres over it, within the shelf,
     // has to have something under it to look at.
     for (const [x, z] of ring(shelfEnd - 20)) {
+      // The Wilds is a whole land out there, not water to dive in.
+      if (islandBed(x, z) > -6) continue;
       expect(-bedHeight(x, z)).toBeGreaterThan(2);
     }
   });
@@ -260,7 +262,7 @@ describe("the islands in the sea", () => {
     }
   });
   it("shoals into open water within a hundred metres", () => {
-    const i = SEA_ISLANDS[0];
+    const i = SEA_ISLANDS.find((s) => s.name === "Placida")!;
     expect(bedHeight(i.x + i.r + 120, i.z)).toBeLessThan(-6);
     expect(islandBed(i.x + i.r + 20, i.z)).toBeLessThan(-2);
   });

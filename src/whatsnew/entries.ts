@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-the-wilds",
+    date: "2026-12-09",
+    emoji: "🏜️",
+    title: "The Wilds and the Great Pyramid",
+    body:
+      "A whole second land now sits east of Vibe City, across a big new bridge. The Safari moved there, and past it a desert trail leads to the Great Pyramid: find the hidden door, read the glyphs, light the four braziers in the right order and climb to the King's Chamber, where the star shaft fires you out onto the golden capstone. The Vibe Sphinx asks a new riddle every day, seven stone Watchers guard the north coast, a waterfall pours off the jungle mesa, and the Spirit of Vibes holds up her torch in the harbour between the two lands.",
+    tag: "new",
+    route: "/city?spawn=pyramid",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-09-hill-joins-the-city",
     date: "2026-12-09",
     emoji: "🏙️",

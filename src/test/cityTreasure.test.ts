@@ -38,8 +38,10 @@ function spots() {
     }
     if (!found) continue;
     r += 25;
-    // An island's shoal can rise again past the first deep spot; walk on over it.
-    for (let i = 0; i < 100 && waterDepthAt(dx * r, dz * r) <= 5; i++) r += 4;
+    // An island's shoal can rise again past the first deep spot. Step back
+    // to deep water rather than over it: past The Wilds' coast there is a
+    // whole land, and walking on would put a chest in the desert.
+    for (let i = 0; i < 100 && waterDepthAt(dx * r, dz * r) <= 5; i++) r -= 4;
     out.push({ x: dx * r, z: dz * r, depth: waterDepthAt(dx * r, dz * r) });
   }
   return out;

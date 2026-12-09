@@ -29,7 +29,11 @@ export const NO_FLY: readonly NoFly[] = [
   // The Sky Rings course round the carrier (src/city/jets/rings.ts).
   { name: "Sky Rings", x: 200, z: 705, hx: 345, hz: 255, y0: -30, y1: 110 },
   // The islands in the sea (src/city/ocean.ts SEA_ISLANDS), with a margin.
-  { name: "Vibe Safari", x: 300, z: -160, r: 95, y0: -30, y1: 80 },
+  // The Wilds (src/city/wilds/layout.ts): the land is low, the Great Pyramid
+  // is 105 m, Thunder Falls' mesa 30 m and the Spirit of Vibes 52 m.
+  { name: "The Wilds", x: 720, z: -20, hx: 300, hz: 380, y0: -30, y1: 60 },
+  { name: "Great Pyramid", x: 860, z: -60, hx: 110, hz: 110, y0: -30, y1: 140 },
+  { name: "Spirit of Vibes", x: 320, z: -60, r: 40, y0: -30, y1: 80 },
   { name: "Ashram", x: 140, z: 252, r: 60, y0: -30, y1: 70 },
   { name: "Placida", x: 140, z: -400, r: 70, y0: -30, y1: 80 },
   { name: "The Rock", x: -340, z: -300, r: 60, y0: -30, y1: 80 },

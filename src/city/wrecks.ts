@@ -112,8 +112,10 @@ function siteSpots(): Array<{ x: number; z: number; y: number }> {
     }
     if (!found) continue;
     r += 25;
-    // An island's shoal can rise again past the first deep spot; walk on over it.
-    for (let i = 0; i < 100 && waterDepthAt(dx * r, dz * r) <= 5; i++) r += 4;
+    // An island's shoal can rise again past the first deep spot. Step back
+    // to deep water rather than over it: past The Wilds' coast there is a
+    // whole land, and walking on would put a chest in the desert.
+    for (let i = 0; i < 100 && waterDepthAt(dx * r, dz * r) <= 5; i++) r -= 4;
     const x = dx * r;
     const z = dz * r;
     out.push({ x, z, y: -waterDepthAt(x, z) });

@@ -17,6 +17,7 @@ import { OPERA_AT } from "@/city/opera";
 import { ZOO_AT } from "@/city/zoo/layout";
 import { CIRCUS_AT, CIRCUS_R } from "@/city/circus/layout";
 import { BALLPARK_AT, BALLPARK_R } from "@/city/ballpark/layout";
+import { WILDS, STATUE, sdRoundRect } from "@/city/wilds/layout";
 
 export interface Disc {
   x: number;
@@ -35,6 +36,7 @@ export const OBSTACLES: Disc[] = [
   { x: ASHRAM_AT[0], z: ASHRAM_AT[1], r: 62, name: "Ashram" },
   { x: OPERA_AT[0], z: OPERA_AT[1], r: 62, name: "Opera" },
   { x: ZOO_AT[0], z: ZOO_AT[1], r: 92, name: "Vibe Safari" },
+  { x: STATUE.x, z: STATUE.z, r: STATUE.r + 24, name: "Spirit of Vibes" },
   { x: CIRCUS_AT[0], z: CIRCUS_AT[1], r: CIRCUS_R + 22, name: "Vibe Circus" },
   { x: BALLPARK_AT[0], z: BALLPARK_AT[1], r: BALLPARK_R + 22, name: "Vibe Ballpark" },
   // Bridge towers (the deck is 11 m up, so swimming under it is fine).
@@ -53,6 +55,9 @@ function carrierDist(x: number, z: number) {
 export function clearance(x: number, z: number): number {
   let best = carrierDist(x, z) - CARRIER_PAD;
   for (const o of OBSTACLES) best = Math.min(best, Math.hypot(x - o.x, z - o.z) - o.r);
+  // The Wilds is a whole land, so a rounded rectangle, with its coast's
+  // wobble (8 m) and the shoal's flare to spare.
+  best = Math.min(best, sdRoundRect(x, z, WILDS.x, WILDS.z, WILDS.hx, WILDS.hz, WILDS.r) - 40);
   return best;
 }
 
@@ -65,9 +70,9 @@ export type Route = Array<[number, number]>;
 
 /**
  * The blue whale's loop: out past the Pacific side, round the north, down the
- * east, and back west between the islands and the carrier, where it passes
+ * far side of The Wilds, and back west between the islands and the carrier, where it passes
  * close enough to the opera and the ashram to be seen from their terraces.
- * About 4.5 km: a lap is a little over twenty minutes.
+ * About 5 km: a lap is a little over twenty minutes.
  */
 export const BLUE_ROUTE: Route = [
   [-660, 330],
@@ -76,9 +81,12 @@ export const BLUE_ROUTE: Route = [
   [-380, -680],
   [60, -700],
   [470, -600],
-  [690, -250],
-  [700, 170],
-  [520, 440],
+  [880, -560],
+  [1110, -330],
+  [1150, 40],
+  [1080, 420],
+  [820, 520],
+  [520, 480],
   [300, 425],
   [60, 430],
   [-200, 440],
