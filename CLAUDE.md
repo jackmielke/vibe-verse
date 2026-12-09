@@ -449,9 +449,9 @@ company's names or marks.
   yet when the car is built, so the structures stand on `BEACH_Y` and only
   the runway is painted on the first frame: never call `world.floor` from a
   constructor here (it white-screened /city once in testing).
-- **Finding it**: a beacon and a size-constant FLYING CAR label over the
-  turntable, a sign at the block corner, and a 🚗 pin on the live map
-  (`pins`/`goPin` on the map feed: tap it, Go there).
+- **Finding it**: a faint beam over the turntable and a 🚗 pin on the live
+  map (`pins`/`goPin` on the map feed: tap it, Go there). No big text: Jack
+  found a size-constant FLYING CAR label and a corner sign too loud (Dec 9).
   `node scripts/city-roadster-stunts.mjs <dir> [views|loop|hop|slow|map]`
   runs both stunts, the slow-car case and the map pin.
 

@@ -1,7 +1,7 @@
 /**
  * The stunt beach's scenery: the Volt Loop, the Car Hop kicker and its five
  * parked cars, a runway painted on the sand, and the signs that say where
- * the flying car is (a pylon at the Skyport's corner and a beacon over it
+ * the flying car is (a faint beacon over it
  * that you can see from across the city). Numbers in `layout.ts`, motion in
  * `stunt.ts`.
  *
@@ -209,60 +209,25 @@ export function buildStuntBeach(floor: (x: number, z: number, y: number) => numb
     lanes.userData.alwaysDraw = true;
   };
 
-  // ---- Finding it: a pylon at the Skyport's corner and a beacon over it ----
-  {
-    const tex = signTexture(
-      [
-        { text: "FLYING CAR", size: 100, color: "#ffffff", font: "800" },
-        { text: "Volt Skyport  ·  Volt Loop on the beach", size: 38, color: "#7ff0ff" },
-      ],
-      "#0d1117",
-      1024,
-      256,
-      "#4de8ff",
-    );
-    texs.push(tex);
-    const sm = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
-    mats.push(sm);
-    const px = 148.5, pz = -67.5;
-    const pylon = add(new THREE.BoxGeometry(0.6, 9, 0.6), white);
-    pylon.position.set(px, 4.5, pz);
-    solid(boxes, px, pz, 0.8, 0.8, 0, 9);
-    // One face turned to the corner, printed both sides, so it reads from
-    // both streets that meet there.
-    const face = add(new THREE.PlaneGeometry(7, 1.75), sm);
-    face.position.set(px - 0.25, 7.6, pz + 0.25);
-    face.rotation.y = -Math.PI / 4;
-    face.userData.alwaysDraw = true;
-  }
-  // The beacon: a slim column of light over the turntable and a label that
-  // stays the same size on screen however far away you are.
+  // The beacon: a faint, slim column of light over the turntable. No text
+  // (Jack, Dec 9: a big FLYING CAR label was too loud); the map pin names it.
   const beacon = new THREE.Group();
   {
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0x4de8ff,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
     mats.push(beamMat);
-    const bg = new THREE.CylinderGeometry(0.7, 0.7, 140, 12, 1, true);
-    bg.translate(0, 70 + 6.6, 0);
+    const bg = new THREE.CylinderGeometry(0.45, 0.45, 60, 12, 1, true);
+    bg.translate(0, 30 + 6.6, 0);
     const beam = new THREE.Mesh(bg, beamMat);
     geos.push(bg);
     beam.userData.alwaysDraw = true;
     beacon.add(beam);
-    const lt = signTexture([{ text: "FLYING CAR", size: 120, color: "#ffffff", font: "800" }], "rgba(10,16,24,0.82)", 768, 160, "#4de8ff");
-    texs.push(lt);
-    const lm = new THREE.SpriteMaterial({ map: lt, toneMapped: false, sizeAttenuation: false, depthWrite: false });
-    mats.push(lm);
-    const label = new THREE.Sprite(lm);
-    label.scale.set(0.16, 0.033, 1);
-    label.position.set(0, 36, 0);
-    label.renderOrder = 2;
-    beacon.add(label);
     beacon.position.set(TURNTABLE.x, 0, TURNTABLE.z);
     group.add(beacon);
   }

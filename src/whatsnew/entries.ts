@@ -55,7 +55,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-09",
     emoji: "🔄",
     title: "The Volt Loop: drive the flying car up a giant curved ramp",
-    body: "The flying car is easy to find now: a beam of light over the Volt Skyport, a FLYING CAR sign on the corner, and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
+    body: "The flying car is easy to find now: a soft beam of light over the Volt Skyport and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
     tag: "new",
     route: "/city?spawn=roadster",
     world: "Vibe City",
