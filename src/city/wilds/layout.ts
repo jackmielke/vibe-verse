@@ -179,6 +179,36 @@ export function roomAt(x: number, y: number, z: number): Room | null {
   return null;
 }
 
+/**
+ * The pyramid is solid stone. Its faces are an analytic floor, and a floor
+ * only holds you when it is within 0.6 m of your feet, so a jetpack (or a
+ * fast run) carried you sideways into the slope and you fell through the
+ * inside (Jack, Dec 9). Inside the stone and not in a room, this is the
+ * nearest point back out on the face you came through; null when you are
+ * fine. Feet within `skin` of the face count as standing on it.
+ */
+export function pyramidPushOut(x: number, y: number, z: number, skin = 0.25): { x: number; y: number; z: number } | null {
+  const dx = x - PYRAMID.x;
+  const dz = z - PYRAMID.z;
+  const ax = Math.abs(dx);
+  const az = Math.abs(dz);
+  const m = Math.max(ax, az);
+  if (m >= PYRAMID.half || y < PYRAMID.y - 0.5) return null;
+  const surface = PYRAMID.y + PYRAMID.height * (1 - m / PYRAMID.half);
+  const f = surface - y;
+  if (f <= skin) return null;
+  // Rooms grown by their walls' thickness and a bit, so the doorways between
+  // them (the sealed door, the gallery's mouth) count as hollow too.
+  for (const r of [PASSAGE, SUN_HALL, GALLERY, KINGS]) {
+    if (dx >= r.x0 - 1.6 && dx <= r.x1 + 1.6 && dz >= r.z0 - 1.6 && dz <= r.z1 + 1.6 && y >= r.floor - 1.2 && y <= r.ceil + 0.5) return null;
+  }
+  // Along the face's normal: k is the slope, (k, 1) / sqrt(1 + k^2) the normal.
+  const k = PYRAMID.height / PYRAMID.half;
+  const d = f / (1 + k * k);
+  if (ax >= az) return { x: x + Math.sign(dx || 1) * k * d, y: y + d, z };
+  return { x, y: y + d, z: z + Math.sign(dz || 1) * k * d };
+}
+
 // ---- The Sphinx ------------------------------------------------------------------
 
 /** The Vibe Sphinx: a lion with Vibey's head, guarding the west face. */
@@ -326,6 +356,16 @@ function mesaHeight(x: number, z: number) {
  * Below 0.05 is sea.
  */
 export function groundAt(x: number, z: number): number {
+  const h = baseGround(x, z);
+  // The oasis: a spring-fed pool in a hollow on the way to the Sphinx.
+  const d = Math.hypot(x - OASIS.x, z - OASIS.z);
+  if (d > OASIS.r * 2) return h;
+  const level = oasisLevel();
+  const floor = Math.max(0.62, level - 1.0);
+  return Math.min(h, lerp(floor, Math.max(h, level + 0.6), smooth(OASIS.r * 0.75, OASIS.r * 2, d)));
+}
+
+function baseGround(x: number, z: number): number {
   const sd = coastDist(x, z);
   if (sd > 60) return -6;
   // The beach: under water a gentle shelf, on land up to a 1.8 m berm.
@@ -439,6 +479,7 @@ export function scatterTrees(count: number, seed = 7) {
     if (polyDist(x, z, RIVER).d < RIVER_HALF + 3 || Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 4) continue;
     if (polyDist(x, z, UPPER_RIVER).d < RIVER_HALF + 2) continue;
     if (Math.abs(z - BRIDGE.z) < 12 && x < 560) continue;
+    if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r * 2.2) continue;
     if (Math.abs(z - TRAIL_Z(x)) < 5 && x > 520 && x < SPHINX.x) continue;
     const wd = desertness(x, z);
     const wj = jungleness(x, z);
@@ -457,6 +498,50 @@ export function TRAIL_Z(x: number) {
   return lerp(TRAILHEAD.z, SPHINX.z, t * t * (3 - 2 * t)) + Math.sin(t * Math.PI) * 18;
 }
 
+// ---- The oasis, the scarabs and the Pyramid Dash ------------------------------
+
+/** A palm-ringed spring beside the trail, between the savanna and the dunes. */
+export const OASIS = { x: 690, z: 42, r: 14 } as const;
+let oasisMemo: number | null = null;
+/** The oasis's water level: under the lowest of its banks, never down to the shoal. */
+export function oasisLevel(): number {
+  if (oasisMemo !== null) return oasisMemo;
+  let lo = Infinity;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    lo = Math.min(lo, baseGround(OASIS.x + Math.cos(a) * OASIS.r * 1.6, OASIS.z + Math.sin(a) * OASIS.r * 1.6));
+  }
+  oasisMemo = Math.max(1.3, lo - 0.6);
+  return oasisMemo;
+}
+
+/**
+ * Nine golden scarabs hidden round The Wilds, inside the pyramid too. Walk
+ * into one to pick it up; this device keeps them for good. `y` null means on
+ * the ground there; `hint` is what the Scarab Keeper's tablet says.
+ */
+export const SCARABS: Array<{ id: string; x: number; z: number; y: number | null; hint: string }> = [
+  { id: "glyphs", x: PYRAMID.x - 58, z: PYRAMID.z - 2.2, y: PYRAMID.y + 0.5, hint: "Where the story is written on the walls." },
+  { id: "colossus", x: PYRAMID.x + 21, z: PYRAMID.z + 9, y: PYRAMID.y + 0.5, hint: "At the feet of the king who never stands up." },
+  { id: "treasury", x: PYRAMID.x - 38, z: PYRAMID.z - 4, y: KING_Y + 1.45, hint: "On a chest in the Queen's own room." },
+  { id: "sphinx", x: SPHINX.x - 27, z: SPHINX.z, y: null, hint: "Between the paws of the one who asks." },
+  { id: "oasis", x: OASIS.x + 9, z: OASIS.z - 11, y: null, hint: "In the shade by the water, where the palms drink." },
+  { id: "falls", x: POOL.x + 2, z: POOL.z - POOL.r - 7, y: null, hint: "Where the thunder falls into the pool." },
+  { id: "mesa", x: MESA.x + 24, z: MESA.z - 12, y: null, hint: "Up where the river starts." },
+  { id: "watchers", x: AHU.x + 34, z: AHU.z - 6, y: null, hint: "Behind the seven who look out to sea." },
+  { id: "arch", x: TRAILHEAD.x, z: TRAILHEAD.z, y: TRAILHEAD.y + 11.35, hint: "On top of the gate you walked in through." },
+];
+export function scarabY(s: (typeof SCARABS)[number]) {
+  return s.y ?? groundAt(s.x, s.z) + 0.5;
+}
+
+/** The Pyramid Dash: from the start stone on the Sphinx's terrace to the capstone. */
+export const DASH = { x: SPHINX.x - 34, z: SPHINX.z + 20, r: 3.2, limit: 240 } as const;
+/** On the capstone, for the Dash's finish and the capstone pay. */
+export function onCapstone(x: number, y: number, z: number) {
+  return y > PYRAMID.y + PYRAMID.height - 7 && Math.abs(x - PYRAMID.x) < 6 && Math.abs(z - PYRAMID.z) < 6;
+}
+
 // ---- Rewards ---------------------------------------------------------------------
 
 /** Coins for each find, once per UTC day on a device, through the city jar. */
@@ -466,8 +551,12 @@ export const PAY = {
   riddle: 15,
   capstone: 20,
   watchers: 15,
-  dailyCap: 120,
+  dash: 15,
+  scarabs: 30,
+  dailyCap: 200,
 } as const;
+/** Each golden scarab found pays this once (inside the daily cap); all nine pay `PAY.scarabs`. */
+export const SCARAB_PAY = 5;
 export type PayKind = Exclude<keyof typeof PAY, "dailyCap">;
 
 /**
@@ -492,5 +581,6 @@ export const SPAWNS = {
   watchers: { x: AHU.x, z: AHU.z + 30, yaw: 0 },
   falls: { x: POOL.x - 40, z: POOL.z + 18, yaw: -Math.PI / 2 - 0.3 },
   statue: { x: STATUE.x + 12, z: STATUE.z + 6, yaw: Math.PI / 2 },
+  oasis: { x: OASIS.x - 30, z: OASIS.z + 4, yaw: -Math.PI / 2 },
 } as const;
 export type WildsSpawn = keyof typeof SPAWNS;

@@ -6,6 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { HOP, LOOP } from "../city/roadster/layout";
 import {
+  OASIS,
+  SCARABS,
+  oasisLevel,
+  pyramidPushOut,
+  roomAt,
+  scarabY,
   BRIDGE,
   GALLERY,
   KINGS,
@@ -175,5 +181,41 @@ describe("The Wilds", () => {
   it("stands seven Watchers on the land", () => {
     expect(WATCHERS.length).toBe(7);
     for (const w of WATCHERS) expect(coastDist(w.x, w.z)).toBeLessThan(-5);
+  });
+
+  it("pushes a body out of the pyramid's stone, never out of a room", () => {
+    // Jetpacking sideways into the north-west face, 3 m deep in the stone.
+    const x = PYRAMID.x - 40, z = PYRAMID.z - 10;
+    const face = pyramidSurface(x, z)!;
+    const out = pyramidPushOut(x, face - 3, z)!;
+    expect(out).not.toBeNull();
+    expect(pyramidSurface(out.x, out.z)! - out.y).toBeLessThan(0.05);
+    expect(out.x).toBeLessThan(x);
+    // Standing on the face, or in the air over it: left alone.
+    expect(pyramidPushOut(x, face + 0.1, z)).toBeNull();
+    expect(pyramidPushOut(x, face + 20, z)).toBeNull();
+    // Every room and its doorway stays hollow.
+    for (const r of [PASSAGE, SUN_HALL, GALLERY, KINGS]) {
+      const cx = PYRAMID.x + (r.x0 + r.x1) / 2, cz = PYRAMID.z + (r.z0 + r.z1) / 2;
+      expect(pyramidPushOut(cx, r.floor + 0.1, cz)).toBeNull();
+    }
+    expect(pyramidPushOut(PYRAMID.x + PASSAGE.x0 + 0.5, PYRAMID.y + 0.1, PYRAMID.z)).toBeNull();
+  });
+
+  it("hides nine scarabs on dry land or inside a room", () => {
+    expect(SCARABS.length).toBe(9);
+    expect(new Set(SCARABS.map((s) => s.id)).size).toBe(9);
+    for (const s of SCARABS) {
+      const y = scarabY(s);
+      if (roomAt(s.x, y, s.z)) continue;
+      if (s.id === "arch") continue;
+      expect(coastDist(s.x, s.z)).toBeLessThan(-3);
+      expect(groundAt(s.x, s.z)).toBeGreaterThan(0.62);
+    }
+  });
+
+  it("keeps the oasis water above the sea and on the land", () => {
+    expect(oasisLevel()).toBeGreaterThan(0.62);
+    expect(coastDist(OASIS.x, OASIS.z)).toBeLessThan(-20);
   });
 });

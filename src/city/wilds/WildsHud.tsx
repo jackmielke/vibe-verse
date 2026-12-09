@@ -34,6 +34,16 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
   const blur = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.blur();
   return (
     <div className="flex flex-col items-center gap-2 pointer-events-auto select-none max-w-[92vw]" data-wilds>
+      {ui.dash && (
+        <div className={`${panel} rounded-full px-4 py-1.5 text-sm font-semibold tabular-nums border-amber-200/60`} style={bg}>
+          🏃 Pyramid Dash {ui.dash.t.toFixed(1)}s{ui.dash.best != null ? <span className="ml-2 text-xs opacity-70">best {ui.dash.best.toFixed(1)}s</span> : null}
+        </div>
+      )}
+      {ui.scarabs && ui.scarabs.found > 0 && (
+        <div className={`${panel} rounded-full px-3 py-1 text-xs border-amber-200/40`} style={bg}>
+          🪲 Golden scarabs {ui.scarabs.found} of {ui.scarabs.total}
+        </div>
+      )}
       {ui.braziers && (
         <div className={`${panel} rounded-full px-4 py-1.5 text-xs border-amber-200/50`} style={bg}>
           {ui.braziers.solved ? "☀️ The way up is open" : `🔥 Braziers lit: ${ui.braziers.lit} of ${ui.braziers.total}`}

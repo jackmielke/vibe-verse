@@ -21,11 +21,16 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { Kit } from "@/city/cableCar/kit";
+import { buildTomb } from "./tomb";
 import {
   AHU,
   BRAZIERS,
   BRIDGE,
   DAIS,
+  DASH,
+  OASIS,
+  SCARABS,
+  SCARAB_PAY,
   FALLS,
   GALLERY,
   KINGS,
@@ -61,10 +66,14 @@ import {
   inWilds,
   jungleness,
   lightBrazier,
+  oasisLevel,
+  onCapstone,
   polyDist,
+  pyramidPushOut,
   riddleFor,
   riverLevel,
   roomAt,
+  scarabY,
   scatterTrees,
   smooth,
   utcDay,
@@ -95,6 +104,10 @@ export interface WildsUi {
   room: string | null;
   /** On The Wilds or its bridge. */
   here: boolean;
+  /** Golden scarabs found on this device, out of all of them (on The Wilds only). */
+  scarabs: { found: number; total: number } | null;
+  /** The Pyramid Dash, while it runs: seconds so far and the device's best. */
+  dash: { t: number; best: number | null } | null;
 }
 
 export interface Wilds {
@@ -115,6 +128,8 @@ export interface Wilds {
   debug(): Record<string, unknown>;
   /** For scripts: light a brazier as if E were pressed beside it. */
   light(sign: Sign): string;
+  /** For scripts: forget the scarabs this device has found. */
+  resetScarabs(): void;
   launch(): void;
   dispose(): void;
 }
@@ -248,7 +263,10 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
         let h = groundAt(x, z);
         if (inSafari(x, z)) h = SAFARI.gy - 1.2;
         const m = Math.max(Math.abs(x - PX), Math.abs(z - PZ));
-        if (m < PYRAMID.half) h = PY - 0.02;
+        // Under the pyramid the ground drops away inward, so it never shares
+        // a height with the tomb's floors (it is drawn pulled forward, and it
+        // showed through the Sun Chamber as a pale band, Jack, Dec 9).
+        if (m < PYRAMID.half) h = PY - 0.02 - 1.5 * smooth(PYRAMID.half, PYRAMID.half - 6, m);
         const k = j * nx + i;
         hs[k] = h;
         pos[k * 3] = x;
@@ -884,6 +902,15 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
   // Darker than daylight stone: it is lit by torches in there, not the sun.
   const insideMat = mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0x8c7d6a }));
   addKit(inside, insideMat, "the-wilds/pyramid-inside");
+  const tomb = buildTomb({
+    group, low, mat, geo, addKit, glowMat, solid,
+    tex: (w, h, draw, repeat) => {
+      const t = canvasTex(w, h, draw, repeat);
+      trash.push(t);
+      return t;
+    },
+    glow: (r, g, b, size) => sprite(glowSprite(r, g, b, size)),
+  });
 
   // The glyph panels: painted, glowing faintly, readable with E.
   const panelMeshes: THREE.Mesh[] = [];
@@ -1094,6 +1121,150 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     group.add(tm);
   }
 
+  // ---- The oasis --------------------------------------------------------------------------
+  {
+    const level = oasisLevel();
+    const water = new THREE.Mesh(
+      geo(new THREE.CircleGeometry(OASIS.r * 1.12, 48).rotateX(-Math.PI / 2).translate(OASIS.x, level, OASIS.z)),
+      mat(new THREE.MeshStandardMaterial({ color: 0x2fb7b0, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.86, emissive: 0x0b4a4a, emissiveIntensity: 0.35 })),
+    );
+    water.name = "the-wilds/oasis-water";
+    group.add(water);
+    const ok = new Kit();
+    const fr = new Kit();
+    // Palms leaning over the water.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + 0.3;
+      const r = OASIS.r * (1.25 + (i % 3) * 0.18);
+      const bx = OASIS.x + Math.cos(a) * r;
+      const bz = OASIS.z + Math.sin(a) * r;
+      const by = groundAt(bx, bz) - 0.2;
+      const lean = 0.18 + (i % 2) * 0.1;
+      const hgt = 7 + (i % 4) * 1.3;
+      let px = bx;
+      let pz = bz;
+      let py = by;
+      for (let k = 0; k < 7; k++) {
+        const t = (k + 1) / 7;
+        const nx = bx - Math.cos(a) * lean * hgt * t * t;
+        const nz = bz - Math.sin(a) * lean * hgt * t * t;
+        const ny = by + hgt * t;
+        const d = Math.hypot(nx - px, ny - py, nz - pz);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx - px, ny - py, nz - pz).normalize());
+        ok.add(new THREE.CylinderGeometry(0.22 - k * 0.012, 0.26 - k * 0.012, d, 7), k % 2 ? 0x8a6a3e : 0x7a5c34, new THREE.Matrix4().compose(new THREE.Vector3((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2), q, new THREE.Vector3(1, 1, 1)));
+        px = nx;
+        py = ny;
+        pz = nz;
+      }
+      for (let f = 0; f < 8; f++) {
+        const fa = (f / 8) * Math.PI * 2;
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(px + Math.cos(fa) * 1.7, py - 0.35, pz + Math.sin(fa) * 1.7),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -fa, 0.42, "YXZ")),
+          new THREE.Vector3(1, 1, 1),
+        );
+        fr.add(new THREE.BoxGeometry(3.6, 0.06, 0.8), f % 2 ? 0x3f8a3a : 0x2f7a33, m);
+      }
+      fr.add(new THREE.SphereGeometry(0.35, 6, 5).translate(px, py - 0.4, pz), 0x7a5a2a);
+    }
+    // A ring of stones, a striped tent with rugs, and a camel having a rest.
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      const x = OASIS.x + Math.cos(a) * OASIS.r * 1.08;
+      const z = OASIS.z + Math.sin(a) * OASIS.r * 1.08;
+      ok.add(new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.2, 0).translate(x, Math.max(level, groundAt(x, z)) + 0.1, z), i % 2 ? 0xb69a72 : 0xa48660);
+    }
+    const tx = OASIS.x + 4;
+    const tz = OASIS.z + OASIS.r * 1.9;
+    const ty = groundAt(tx, tz);
+    // The tent: a striped peak on four poles, open at the front.
+    ok.add(new THREE.ConeGeometry(4, 2.4, 4, 1, true).rotateY(Math.PI / 4).translate(tx, ty + 3.6, tz), 0xf2e3c0);
+    ok.add(new THREE.ConeGeometry(4.05, 0.5, 4, 1, true).rotateY(Math.PI / 4).translate(tx, ty + 2.65, tz), 0xc0392b);
+    ok.add(new THREE.ConeGeometry(1.3, 0.8, 4, 1, true).rotateY(Math.PI / 4).translate(tx, ty + 4.4, tz), 0xc0392b);
+    for (const [dx, dz] of [[-2.7, -2.7], [2.7, -2.7], [-2.7, 2.7], [2.7, 2.7]]) ok.post(tx + dx, tz + dz, ty, ty + 2.5, 0.08, 0x6b4a2a);
+    ok.box(tx - 2.8, ty + 0.4, tz + 2.6, tx + 2.8, ty + 2.4, tz + 2.75, 0xe9d7b0);
+    ok.box(tx - 3.4, ty + 0.02, tz - 4.2, tx + 3.4, ty + 0.06, tz - 2.2, 0x9b2d30);
+    ok.box(tx - 2.6, ty + 0.06, tz - 3.9, tx + 2.6, ty + 0.08, tz - 2.5, 0xe0b04a);
+    {
+      const cx = OASIS.x - OASIS.r * 1.7;
+      const cz = OASIS.z - 5;
+      const cy = groundAt(cx, cz);
+      const CAMEL = 0xc8a06a;
+      ok.add(new THREE.SphereGeometry(1, 12, 8).scale(1.5, 0.75, 0.85).translate(cx, cy + 0.8, cz), CAMEL);
+      ok.add(new THREE.SphereGeometry(0.6, 10, 8).translate(cx, cy + 1.45, cz), CAMEL);
+      ok.add(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 8).rotateZ(-0.6).translate(cx + 1.65, cy + 1.45, cz), CAMEL);
+      ok.box(cx + 1.95, cy + 1.9, cz - 0.22, cx + 2.75, cy + 2.32, cz + 0.22, CAMEL);
+      ok.box(cx - 1.2, cy + 0.05, cz - 0.7, cx + 1.2, cy + 0.35, cz + 0.7, 0xb08850);
+      ok.box(cx - 0.7, cy + 1.25, cz - 0.95, cx + 0.7, cy + 1.32, cz + 0.95, 0x9b2d30);
+      solid(cx - 1.6, cx + 2.8, cz - 0.9, cz + 0.9, cy, cy + 1.9);
+    }
+    addKit(ok, vcMat, "the-wilds/oasis");
+    addKit(fr, mat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })), "the-wilds/oasis-fronds");
+  }
+
+  // ---- The scarabs, the Dash stone and the Scarab Keeper's tablet -----------------------------
+  const scarabMeshes: Array<{ id: string; mesh: THREE.Mesh; halo: THREE.Sprite; y: number }> = [];
+  {
+    const sk = new Kit();
+    sk.add(new THREE.SphereGeometry(0.32, 14, 10).scale(0.8, 0.5, 1.1), 0xe9b83f);
+    sk.add(new THREE.SphereGeometry(0.15, 10, 8).scale(1.1, 0.7, 0.8).translate(0, 0.02, 0.38), 0xc99a2a);
+    sk.box(-0.012, 0.12, -0.32, 0.012, 0.17, 0.3, 0x8a6a1a);
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 3; k++) sk.box(s * 0.2, -0.05, -0.18 + k * 0.17, s * 0.42, -0.02, -0.15 + k * 0.17, 0x8a6a1a);
+    }
+    const g = geo(sk.build());
+    const m = mat(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.25, emissive: 0x7a4a00, emissiveIntensity: 0.55 }));
+    for (const sc of SCARABS) {
+      const y = scarabY(sc);
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(sc.x, y, sc.z);
+      mesh.scale.setScalar(1.4);
+      mesh.name = "the-wilds/scarab-" + sc.id;
+      group.add(mesh);
+      const halo = sprite(glowSprite(255, 210, 90, 2.4));
+      halo.position.set(sc.x, y, sc.z);
+      group.add(halo);
+      scarabMeshes.push({ id: sc.id, mesh, halo, y });
+    }
+    // The Dash's start stone: a round pad and an obelisk with its name.
+    const dk = new Kit();
+    const dy = groundAt(DASH.x, DASH.z);
+    dk.add(new THREE.CylinderGeometry(DASH.r, DASH.r + 0.3, 0.3, 32).translate(DASH.x, dy + 0.1, DASH.z), 0xd9bf8e);
+    dk.add(new THREE.TorusGeometry(DASH.r - 0.35, 0.12, 6, 40).rotateX(Math.PI / 2).translate(DASH.x, dy + 0.27, DASH.z), 0xe0b04a);
+    dk.box(DASH.x - 0.7, dy, DASH.z - DASH.r - 2.2, DASH.x + 0.7, dy + 6, DASH.z - DASH.r - 0.8, 0xcfb07a);
+    dk.add(new THREE.ConeGeometry(1, 1.2, 4).rotateY(Math.PI / 4).translate(DASH.x, dy + 6.6, DASH.z - DASH.r - 1.5), 0xe0b04a);
+    solid(DASH.x - 0.7, DASH.x + 0.7, DASH.z - DASH.r - 2.2, DASH.z - DASH.r - 0.8, dy - 1, dy + 6);
+    // The tablet at the trailhead.
+    const tx = TRAILHEAD.x + 13;
+    const tz = TRAILHEAD.z - 12;
+    const ty = TRAILHEAD.y;
+    dk.box(tx - 0.4, ty, tz - 1.6, tx + 0.4, ty + 2.6, tz + 1.6, 0xb69a6a);
+    dk.box(tx - 0.6, ty, tz - 2, tx + 0.6, ty + 0.4, tz + 2, 0x9c8158);
+    solid(tx - 0.6, tx + 0.6, tz - 2, tz + 2, ty - 1, ty + 2.6);
+    addKit(dk, vcMat, "the-wilds/dash-and-tablet");
+    const paintSign = (text: string[], w: number, h: number) =>
+      canvasTex(512, Math.round((512 * h) / w), (c) => {
+        c.fillStyle = "#3a2614";
+        c.fillRect(0, 0, 512, 512);
+        c.fillStyle = "#f4cf72";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        const H = (512 * h) / w;
+        c.font = "bold 46px Georgia, serif";
+        text.forEach((t, i) => c.fillText(t, 256, ((i + 1) * H) / (text.length + 1)));
+      }, false);
+    const t1 = paintSign(["PYRAMID", "DASH", "Start here,", "finish on top"], 1.2, 4.4);
+    const t2 = paintSign(["🪲 THE NINE", "GOLDEN SCARABS", "E to read"], 3, 2.2);
+    trash.push(t1, t2);
+    const s1 = new THREE.Mesh(geo(new THREE.PlaneGeometry(1.2, 4.4)), mat(new THREE.MeshStandardMaterial({ map: t1, emissive: 0xffffff, emissiveMap: t1, emissiveIntensity: 0.35 })));
+    s1.position.set(DASH.x, dy + 3, DASH.z - DASH.r - 0.78);
+    group.add(s1);
+    const s2 = new THREE.Mesh(geo(new THREE.PlaneGeometry(3, 2.2)), mat(new THREE.MeshStandardMaterial({ map: t2, emissive: 0xffffff, emissiveMap: t2, emissiveIntensity: 0.35 })));
+    s2.position.set(tx - 0.42, ty + 1.4, tz);
+    s2.rotation.y = -Math.PI / 2;
+    group.add(s2);
+  }
+
   // ---- The game ------------------------------------------------------------------------------
   let saved = load();
   let lit: Sign[] = [];
@@ -1108,6 +1279,34 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
   const out = new THREE.Vector3();
   const apex = new THREE.Vector3(PX, PY + H + 0.15, PZ);
   let time = 0;
+  // The scarabs this device has found, for good (not reset each day).
+  const SCARAB_STORE = "city.wilds.scarabs";
+  const loadScarabs = (): string[] => {
+    try {
+      const v = JSON.parse(localStorage.getItem(SCARAB_STORE) || "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  let found = new Set(loadScarabs());
+  for (const sm of scarabMeshes) sm.mesh.visible = sm.halo.visible = !found.has(sm.id);
+  // The Pyramid Dash: armed on the start stone, running once you step off it.
+  const DASH_STORE = "city.wilds.dash";
+  let dashArmed = false;
+  let dashT0: number | null = null;
+  let dashBest: number | null = (() => {
+    const v = Number(localStorage.getItem(DASH_STORE));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  })();
+
+  const payN = (n: number, why: string) => {
+    saved = load();
+    const k = Math.max(0, Math.min(n, PAY.dailyCap - saved.paid));
+    saved.paid += k;
+    save(saved);
+    if (k > 0) host.earn(k, why);
+  };
 
   const pay = (kind: PayKind, why: string) => {
     saved = load();
@@ -1152,11 +1351,18 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       }
     }
     if (room === KINGS) {
+      if (tomb.nearWrappy(p)) {
+        return { key: "wrappy", emoji: "🧻", verb: "Talk to Wrappy", name: "The Queen's mummy", run: () => {
+          card = { title: "Wrappy", text: tomb.line() };
+          host.sound("chime");
+        } };
+      }
       if (Math.hypot(lx - SARCOPHAGUS.x, lz - SARCOPHAGUS.z) < 4.5 && !lidTaken) {
         return { key: "sarc", emoji: "⚱️", verb: "Open the sarcophagus", name: "Queen Ama-Vibe", run: () => {
           lidTaken = true;
           host.sound("rumble");
-          card = { title: "Queen Ama-Vibe", text: "Inside, no mummy: a mirror of polished gold, and words round its rim. \"Whoever reads this carries the Vibe now. Keep it loud.\" She left you her gold. The little square of starlight in the wall is the star shaft." };
+          card = { title: "Queen Ama-Vibe", text: "Inside, no Queen: a mirror of polished gold, and words round its rim. \"Whoever reads this carries the Vibe now. Keep it loud.\" She left you her gold. Then, behind you, a case in the corner creaks open..." };
+          tomb.wake();
           pay("sarcophagus", "Queen Ama-Vibe's gold");
         } };
       }
@@ -1165,6 +1371,18 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       }
     }
     if (!room) {
+      if (Math.hypot(p.x - (TRAILHEAD.x + 12), p.z - (TRAILHEAD.z - 12)) < 3.6) {
+        return { key: "tablet", emoji: "🪲", verb: "Read the tablet", name: "The nine golden scarabs", run: () => {
+          const left = SCARABS.filter((sc) => !found.has(sc.id));
+          card = {
+            title: `The nine golden scarabs: ${found.size} of ${SCARABS.length} found`,
+            text: left.length
+              ? "Queen Ama-Vibe hid nine gold scarabs round the Wilds. Walk into one to pick it up. Still out there:\n\n" + left.map((sc) => "🪲 " + sc.hint).join("\n")
+              : "You found all nine. The Queen would be proud. The capstone shines a little brighter for you.",
+          };
+          host.sound("chime");
+        } };
+      }
       if (Math.hypot(p.x - (SPHINX.x - 22), p.z - SPHINX.z) < 10 && p.y < SPHINX.y + 6) {
         return { key: "sphinx", emoji: "🦁", verb: "Hear the Sphinx's riddle", name: "The Vibe Sphinx", run: () => {
           if (riddle) {
@@ -1246,6 +1464,71 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       lid.rotation.z = -lidOpen * 0.35;
     }
     if (shaftGlow) shaftGlow.material.opacity = 0.6 + Math.sin(time * 2) * 0.3;
+    tomb.update(dt, time, near);
+    // Scarabs turn and bob; walk into one to pick it up.
+    for (const sm of scarabMeshes) {
+      if (!sm.mesh.visible) continue;
+      const dx = player.x - sm.mesh.position.x;
+      const dz = player.z - sm.mesh.position.z;
+      if (dx * dx + dz * dz > 160 * 160) continue;
+      sm.mesh.rotation.y = time * 1.6;
+      sm.mesh.position.y = sm.y + 0.25 + Math.sin(time * 2.2 + sm.y) * 0.15;
+      sm.halo.position.y = sm.mesh.position.y;
+      if (dx * dx + dz * dz < 2.2 * 2.2 && Math.abs(player.y + 0.8 - sm.mesh.position.y) < 2.4) {
+        found.add(sm.id);
+        try {
+          localStorage.setItem(SCARAB_STORE, JSON.stringify([...found]));
+        } catch {
+          /* private mode */
+        }
+        sm.mesh.visible = sm.halo.visible = false;
+        host.sound("coin");
+        if (found.size === SCARABS.length) {
+          host.sound("fanfare");
+          host.toast("🪲 All nine golden scarabs!", "Queen Ama-Vibe's whole collection. You are the Scarab Keeper now.");
+          payN(SCARAB_PAY, "A golden scarab");
+          pay("scarabs", "All nine golden scarabs");
+        } else {
+          host.toast(`🪲 Golden scarab ${found.size} of ${SCARABS.length}`, "The tablet at the trailhead has clues for the rest.");
+          payN(SCARAB_PAY, "A golden scarab");
+        }
+      }
+    }
+    // The Pyramid Dash.
+    {
+      const onStone = Math.hypot(player.x - DASH.x, player.z - DASH.z) < DASH.r;
+      if (dashT0 === null) {
+        if (onStone && !dashArmed) {
+          dashArmed = true;
+          host.toast("🏃 Pyramid Dash", "Step off the stone to start the clock. Finish on the capstone.");
+        } else if (dashArmed && !onStone && Math.hypot(player.x - DASH.x, player.z - DASH.z) > DASH.r + 0.6) {
+          dashArmed = false;
+          dashT0 = time;
+          host.sound("whoosh");
+        }
+      } else {
+        const t = time - dashT0;
+        if (onCapstone(player.x, player.y, player.z)) {
+          dashT0 = null;
+          const record = dashBest === null || t < dashBest;
+          if (record) {
+            dashBest = t;
+            try {
+              localStorage.setItem(DASH_STORE, String(t));
+            } catch {
+              /* private mode */
+            }
+          }
+          host.sound("fanfare");
+          host.toast(`${record ? "🏆 New record" : "🔺 On top"}: Pyramid Dash in ${t.toFixed(1)} s`, record ? "Your best yet." : `Your best is ${dashBest!.toFixed(1)} s.`);
+          pay("dash", "You ran the Pyramid Dash");
+        } else if (t > DASH.limit || Math.hypot(player.x - PX, player.z - PZ) > 420 || onStone) {
+          dashT0 = null;
+          dashArmed = onStone;
+          if (!onStone) host.toast("🏃 Pyramid Dash", "Out of time. Back to the start stone to try again.");
+        }
+      }
+    }
     if (near) {
       for (let i = 0; i < panelMeshes.length; i++) {
         const m = panelMeshes[i].material as THREE.MeshStandardMaterial;
@@ -1288,6 +1571,9 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       }
       return out;
     }
+    // Solid stone: a jetpack or a fast run into a face lands you back on it.
+    const push = pyramidPushOut(player.x, player.y, player.z);
+    if (push) return out.set(push.x, push.y, push.z);
     return null;
   };
 
@@ -1297,6 +1583,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     { id: "vibe-sphinx", name: "The Vibe Sphinx", at: new THREE.Vector3(SPAWNS.sphinx.x, PY + 0.3, SPAWNS.sphinx.z), words: ["sphinx", "the sphinx", "riddle", "riddles", "vibe sphinx"] },
     { id: "the-watchers", name: "The Watchers (stone heads)", at: new THREE.Vector3(SPAWNS.watchers.x, groundAt(SPAWNS.watchers.x, SPAWNS.watchers.z) + 0.3, SPAWNS.watchers.z), words: ["watchers", "the watchers", "stone heads", "giant heads", "easter island", "easter island heads", "moai", "head statues"] },
     { id: "thunder-falls", name: "Thunder Falls", at: new THREE.Vector3(SPAWNS.falls.x, groundAt(SPAWNS.falls.x, SPAWNS.falls.z) + 0.3, SPAWNS.falls.z), words: ["thunder falls", "falls", "waterfall", "the waterfall", "river", "jungle"] },
+    { id: "the-oasis", name: "The Oasis", at: new THREE.Vector3(SPAWNS.oasis.x, groundAt(SPAWNS.oasis.x, SPAWNS.oasis.z) + 0.3, SPAWNS.oasis.z), words: ["oasis", "the oasis", "camel", "palm trees", "desert spring", "scarab", "scarabs", "golden scarabs"] },
     { id: "spirit-of-vibes", name: "The Spirit of Vibes (harbour statue)", at: new THREE.Vector3(SPAWNS.statue.x, STATUE.y + 0.3, SPAWNS.statue.z), words: ["spirit of vibes", "the statue", "harbour statue", "harbor statue", "statue of liberty", "liberty", "the torch", "big statue"] },
   ];
 
@@ -1338,6 +1625,8 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
         braziers: room === SUN_HALL ? { lit: solved ? 4 : lit.length, total: 4, solved } : null,
         room: room ? room.name : null,
         here: inWilds(p.x, p.z),
+        scarabs: inWilds(p.x, p.z) ? { found: found.size, total: SCARABS.length } : null,
+        dash: dashT0 !== null ? { t: time - dashT0, best: dashBest } : null,
       };
     },
     spawn(which) {
@@ -1348,8 +1637,17 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     },
     places,
     snowMaterials,
-    debug: () => ({ player: lastPlayer.toArray().map((v) => Math.round(v * 10) / 10), lit: [...lit], solved, lidTaken, flight: !!flight, saved: load(), room: roomAt(lastPlayer.x, lastPlayer.y, lastPlayer.z)?.name ?? null, boxes: boxes.length }),
+    debug: () => ({ scarabs: [...found], dash: { armed: dashArmed, running: dashT0 !== null, best: dashBest }, wrappy: tomb.awake(), player: lastPlayer.toArray().map((v) => Math.round(v * 10) / 10), lit: [...lit], solved, lidTaken, flight: !!flight, saved: load(), room: roomAt(lastPlayer.x, lastPlayer.y, lastPlayer.z)?.name ?? null, boxes: boxes.length }),
     light: (sign) => lightOne(sign),
+    resetScarabs() {
+      found = new Set();
+      try {
+        localStorage.removeItem(SCARAB_STORE);
+      } catch {
+        /* private mode */
+      }
+      for (const sm of scarabMeshes) sm.mesh.visible = sm.halo.visible = true;
+    },
     launch,
     dispose() {
       for (const t of trash) t.dispose();

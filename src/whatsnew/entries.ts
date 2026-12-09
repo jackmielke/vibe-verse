@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-pyramid-secrets",
+    date: "2026-12-09",
+    emoji: "🪲",
+    title: "Pyramid secrets: scarabs, the Dash and a mummy",
+    body:
+      "The inside of the Great Pyramid got a full makeover: painted murals, flickering torches, a giant seated king in the Sun Chamber, a beam of light from the roof, and a King's Chamber full of treasure. Open the sarcophagus and Wrappy the mummy steps out of his case to chat. Nine golden scarabs are hidden around The Wilds (the tablet at the trailhead has clues), the Pyramid Dash times your run from the Sphinx to the capstone, and a palm oasis with a camel sits on the desert trail. Jetpacking up the pyramid no longer drops you inside it, and the Sun Chamber floor stopped flickering.",
+    tag: "update",
+    route: "/city?spawn=tomb",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-09-the-wilds",
     date: "2026-12-09",
     emoji: "🏜️",

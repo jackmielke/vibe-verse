@@ -5,7 +5,7 @@
  * the tomb: glyphs, braziers, the sealed door, the sarcophagus, the star shaft.
  * Dev server on 5184 (`npx vite --port 5184 --host 127.0.0.1`).
  *
- *     node scripts/city-wilds.mjs <outDir> [views|tomb|phone]...
+ *     node scripts/city-wilds.mjs <outDir> [views|tomb|extras|phone]...
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). Exits non-zero on a page error or a failed step.
@@ -52,9 +52,15 @@ if (want("views")) {
     ["doorway", { eye: [760, 6, -54], look: [780, 5, -60], fov: 60 }],
     ["hall-of-glyphs", { eye: [784, 4.6, -60], look: [810, 3.8, -60], fov: 70 }],
     ["sun-chamber", { eye: [822, 9, -48], look: [856, 4, -60], fov: 72 }],
+    ["colossus", { eye: [836, 8, -60], look: [888, 10, -60], fov: 70 }],
+    ["sun-murals", { eye: [850, 5, -52], look: [850, 8, -79], fov: 75 }],
+    ["sun-dais", { eye: [842, 4, -44], look: [856, 3, -60], fov: 70 }],
     ["gallery", { eye: [890, 6, -86], look: [860, 20, -86], fov: 72 }],
     ["kings-chamber", { eye: [850, 36, -64], look: [838, 32, -73], fov: 72 }],
     ["capstone-view", { eye: [860, 112, -50], look: [400, 0, 180], fov: 60 }],
+    ["kings-treasure", { eye: [848, 35, -66], look: [826, 32, -76], fov: 72 }],
+    ["oasis", { eye: [650, 12, 60], look: [690, 3, 42], fov: 60 }],
+    ["dash-start", { eye: [690, 8, -20], look: [708, 4, -40], fov: 60 }],
     ["watchers", { eye: [590, 8, -300], look: [590, 8, -330], fov: 65 }],
     ["falls", { eye: [720, 14, 262], look: [784, 14, 250], fov: 60 }],
     ["jungle-aerial", { eye: [660, 90, 380], look: [820, 10, 220], fov: 55 }],
@@ -123,6 +129,51 @@ if (want("tomb")) {
   await page.waitForTimeout(2500);
   await snap("tomb-on-the-capstone");
   await shot(null);
+}
+
+if (want("extras")) {
+  // Jetpack sideways into the north-west face: the push-out must put us back on it.
+  await page.evaluate(() => window.__cityWilds.go("pyramid"));
+  await page.waitForTimeout(3000);
+  const fx = P[0] - 40, fz = P[1] - 10;
+  const face = P[2] + 102 * (1 - 40 / 80);
+  await warp(fx, face - 4, fz);
+  await page.waitForTimeout(2500);
+  let pl = (await W()).player;
+  console.log("after jetpacking into the face", JSON.stringify(pl));
+  const m = Math.max(Math.abs(pl[0] - P[0]), Math.abs(pl[2] - P[1]));
+  const surf = P[2] + 102 * (1 - m / 80);
+  check(m >= 80 || pl[1] >= surf - 0.6, `pushed back onto the face (y ${pl[1]}, face ${surf.toFixed(1)})`);
+  // A scarab: walk onto the Sphinx's.
+  await page.evaluate(() => window.__cityWilds.resetScarabs());
+  await warp(742 - 27, 4, -60);
+  await page.waitForTimeout(3000);
+  let u = await ui();
+  check(!!u.scarabs && u.scarabs.found === 1, `picked up the Sphinx scarab (${JSON.stringify(u.scarabs)})`);
+  await snap("scarab-found");
+  // The Pyramid Dash: step on the start stone, then up to the capstone.
+  await warp(708, 4, -40);
+  await page.waitForTimeout(2500);
+  await warp(712, 4, -40);
+  await page.waitForTimeout(2500);
+  u = await ui();
+  check(!!u.dash, `the dash is running (${JSON.stringify(u.dash)})`);
+  await warp(P[0], P[2] + 102.5, P[1]);
+  await page.waitForTimeout(3000);
+  const d = await W();
+  check(d.dash.best != null, `the dash finished (${JSON.stringify(d.dash)})`);
+  // Wrappy, once the sarcophagus has been opened (run "tomb" first).
+  const before = await W();
+  if (before.wrappy) {
+    await warp(P[0] - 9, P[2] + 28.3, P[1] - 18.75);
+    await page.waitForTimeout(3000);
+    u = await ui();
+    check(!!u.near && /wrappy/i.test(u.near.verb), `Wrappy offers a chat (${u.near?.verb})`);
+    await shot({ eye: [846, 34, -76], look: [851, 32, -79], fov: 70 });
+    await page.waitForTimeout(2500);
+    await snap("wrappy");
+    await shot(null);
+  }
 }
 
 if (phone) {

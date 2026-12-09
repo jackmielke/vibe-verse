@@ -409,10 +409,26 @@ the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the ba
   120 a day per device (`PAY`, localStorage `city.wilds`).
 - Budget: no real lights (braziers and torch are emissive and halo
   sprites), terrain one mesh, trees instanced.
-- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue`;
-  `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug}`;
-  `node scripts/city-wilds.mjs <dir> [views|tomb|phone]` (tomb plays the
-  whole puzzle and fails if any step does not land).
+- **The pyramid is solid.** `pyramidPushOut` (layout.ts) puts a body that
+  ends up inside the stone (a jetpack carried sideways into a face, past
+  `supportAt`'s 0.6 m reach) back on the face; rooms grown 1.6 m count as
+  hollow so doorways work. The terrain under the pyramid sinks 1.5 m inside
+  its footprint, or it z-fights the tomb floor (Jack saw a pale band).
+- The tomb's dressing is `tomb.ts`: painted planes merged per material
+  (murals, friezes, starry ceilings, tiles, granite), torches as emissive plus
+  halos, the colossus, jackals, treasure, and Wrappy the mummy, who steps out
+  of his case once the sarcophagus is opened. The King's Chamber's north face
+  is the Gallery wall at `SUN_HALL.z0`, not `KINGS.z0` (2 m inside the wall).
+- Nine golden scarabs (`SCARABS`, localStorage `city.wilds.scarabs`, hints on
+  the trailhead tablet), the Pyramid Dash (`DASH`, Sphinx terrace to
+  `onCapstone`, best in `city.wilds.dash`) and the oasis (`OASIS`, carved in
+  `groundAt`). Daily cap 200.
+- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue|oasis`;
+  `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug,
+  resetScarabs}`;
+  `node scripts/city-wilds.mjs <dir> [views|tomb|extras|phone]` (tomb plays the
+  whole puzzle and fails if any step does not land; extras checks the
+  jetpack push-out, a scarab, the Dash and Wrappy).
 
 ## The Volt Roadster (the flying car)
 
