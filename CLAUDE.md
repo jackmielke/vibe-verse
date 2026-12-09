@@ -340,8 +340,10 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
 
 ## The Vibe Ballpark (Home Run Derby)
 
-A bayside ballpark on its own island off /city's north shore (centre 40,
--275, radius 72, causeway along x = 40): `src/city/ballpark/` (`layout.ts`
+A bayside ballpark on its own island off /city's north-east corner (centre
+190, -262, radius 72, a short causeway north along x = 190 from the corner's
+sand; it sat mid-north-shore at 40, -275 until Dec 9 2026, and Placida's city
+dock moved from x = 140 to x = 100 to clear its ferry): `src/city/ballpark/` (`layout.ts`
 pure numbers and the physics of a swing, `index.ts` the park and the game,
 `audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a derby: ten
 outs, Robo-Ace pitches, Space or Swing swings, the camera sits behind the
@@ -405,7 +407,13 @@ houses, the ride and the Dash, `CableCarHud.tsx`).
   in step. Neighbours: the marina pier (z 60), the seaside pier (z -88 to
   -32), the radio islet; `src/test/cityCableCar.test.ts` checks them.
 - **Two cars on the wall clock** (`carAt`), half a cycle apart, one per
-  track, a half turn on a turntable at each end. Riding is the Party Bus's
+  track, a half turn on a turntable at each end. The line starts
+  **downtown**, on a turntable in the x = -60 crossing, and runs out the z =
+  140 city street to the hill (Jack found the hill "random, off to the side";
+  this is what ties it in). Traffic queues behind a car on the city stretch
+  (`brakeFor(.., "cable")` in City.tsx). The Vibe Lookout tower on the summit
+  and the VIBE CITY letters on the north face (`LOOKOUT`, `HILL_LETTERS`) are
+  what you see of the hill from the bay and downtown. Riding is the Party Bus's
   scheme: you walk the car (running boards included), `update` carries you,
   and `ride: "cable:<car>:<x>,<z>"` stands your ghost on everybody's copy.
   E hops on and off, B rings the bell (synthesised).
