@@ -40,6 +40,15 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "party-invites",
+    date: "2026-12-09",
+    emoji: "🎟️",
+    title: "Scan to build with friends",
+    body: "Hosting a build night? The host shows a QR code, you scan it, sign in, and you can ask Vibey to add something of your own to Vibe City until the party ends. You land right next to the host.",
+    tag: "new",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-09-pyramid-secrets",
     date: "2026-12-09",
     emoji: "🪲",

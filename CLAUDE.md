@@ -125,6 +125,19 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/test/buildLimits.test.ts`) refuses rewrites, and the workflow caps the
   diff (`MAX_LINES` 5000, `MAX_FILES` 25) and the agent's spend
   (`--max-budget-usd`, Fast 3, Smart 12).
+- **Event invites** (Jack, Dec 9: a party where every guest ships a build).
+  Admins make a QR in the panel's **Invite** tab (profile menu, Event
+  invite). Scanning opens `/party?i=<invite>` (`src/pages/EventJoin.tsx`;
+  `/join/:code` is the older Vibecoin invite, a different thing), which signs
+  the guest in and calls `vibe-build` `join`. The invite is a signed claim
+  (`supabase/functions/vibe-build/invite.ts`, tested in
+  `src/test/eventInvite.test.ts`), joining writes `event_until` /
+  `event_credits` / `event_invite` into the guest's auth app_metadata, and
+  `whoIs` treats that as builder until it runs out, on the invite's own
+  credits (never more than a builder's). Who joined and an invite ended early
+  are rows in `wizard_requests` with world_id `invite`. No table of its own.
+  `/party?show&i=` is the TV view. Guests land via `/city?near=<host id>`,
+  which waits for the host's ghost and does what the map's Go to them does.
 - **Voice is metered too.** `elevenlabs-conversation-token` only mints for
   our own agents and holds daily call caps (per caller and for everybody, in
   `vibe_spend` via `vibe_spend_take`); each city agent stops at five minutes

@@ -22,7 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarDays, History, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
+import { CalendarDays, History, QrCode, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
 import { soundtrack } from "@/soundtrack/director";
 import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
 import { characterFace } from "@/lib/characterFaces";
@@ -288,6 +288,9 @@ function ProfileMenu({
               </DropdownMenuItem>
               {build.admin && (
                 <>
+                  <DropdownMenuItem onSelect={() => openBuildMode({ tab: "invite" })} className={item}>
+                    <QrCode className={ico} /> Event invite<span className={aside}>admin</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => openBuildMode({ tab: "builders" })} className={item}>
                     <Users className={ico} /> Builders<span className={aside}>admin</span>
                   </DropdownMenuItem>

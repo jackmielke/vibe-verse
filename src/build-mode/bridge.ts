@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 
-export type BridgeTab = "history" | "news" | "builders" | "daily";
+export type BridgeTab = "history" | "news" | "builders" | "daily" | "invite";
 export type BridgeBuildState = "idle" | "build" | "live";
 
 export interface BridgeState {

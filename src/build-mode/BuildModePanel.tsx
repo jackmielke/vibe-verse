@@ -9,7 +9,7 @@
  * Fast is Sonnet with a short leash; Smart is Opus with room to read around
  * and check its work. Both go through the same fence and the same checks.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
@@ -45,6 +45,8 @@ import { introStyle, sinceOpen } from "./opening";
 import WhatsNewList from "@/whatsnew/WhatsNewList";
 import DailyReport from "./DailyReport";
 import ThingMaker from "./ThingMaker";
+/** The QR encoder is only worth downloading for the admin who opens it. */
+const InviteTab = lazy(() => import("./InviteTab"));
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
@@ -75,7 +77,7 @@ const TAB_KEY = "vibe.buildMode.tab";
 /** What's New entries already shown inside build mode, by id. */
 const NEWS_KEY = "vibe.buildMode.newsSeen";
 
-type PanelTab = "history" | "news" | "builders" | "daily";
+type PanelTab = "history" | "news" | "builders" | "daily" | "invite";
 
 /**
  * What's New entries this device has not seen in build mode yet. Kept apart
@@ -833,6 +835,7 @@ export default function BuildModePanel({
             ["news", "✨ What's New", ""],
             ...(admin
               ? ([
+                  ["invite", "Invite", ""],
                   ["builders", "Builders", ""],
                   ["daily", "Daily", ""],
                 ] as const)
@@ -870,6 +873,12 @@ export default function BuildModePanel({
       ) : tab === "daily" && admin ? (
         <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
           <DailyReport />
+        </div>
+      ) : tab === "invite" && admin ? (
+        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+          <Suspense fallback={<div className="text-xs text-white/40">Loading…</div>}>
+            <InviteTab />
+          </Suspense>
         </div>
       ) : tab === "builders" && admin ? (
         <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">

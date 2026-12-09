@@ -26,6 +26,15 @@
 //   undo     { id }                               -> a checked revert of a shipped build
 //   ask      { text, history?, route? }           -> { route: thing|code|chat|too_big, say, prompt }
 //
+// Event invites (invite.ts): an admin mints a QR, a guest who scans it and
+// signs in can build until it runs out, on the invite's own small credit
+// allowance.
+//   invite      { hours, credits, spawn, label, guests } -> { token, claims }  (admin)
+//   join        { token }                        -> { until, credits, spawn, host, hostName, label }  (anyone signed in)
+//   guests      { invite? }                      -> { guests }               (admin)
+//   endInvite   { invite }                       -> {}  nobody new joins and its guests stop building (admin)
+//   removeGuest { user_id }                      -> {}                       (admin)
+//
 // THE BUDGET (Jack, Dec 4 2026)
 // Every builder has a daily allowance of build credits: a Fast build costs 1,
 // a Smart build 3, an undo nothing. `allowance()` is the one place that says
@@ -41,6 +50,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TOO_BIG_SAY, tooBig } from "./limits.ts";
+import { eventGrant, inviteClaims, mintInvite, verifyInvite } from "./invite.ts";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
 const WORKFLOW = "build-mode.yml";
@@ -60,8 +70,11 @@ const MAX_PROMPT = 1500;
  * the plan is that Vibey Coins buy more, which is a change here and nowhere
  * else.
  */
-function allowance(who: { admin: boolean }): number {
-  return who.admin ? ADMIN_CREDITS : BUILDER_CREDITS;
+function allowance(who: { admin: boolean; event?: { credits: number } | null }): number {
+  if (who.admin) return ADMIN_CREDITS;
+  // An event guest gets what their invite says, never more than a builder.
+  if (who.event) return Math.min(BUILDER_CREDITS, who.event.credits);
+  return BUILDER_CREDITS;
 }
 
 async function creditsUsed(supabase: Supa, userId: string): Promise<number> {
@@ -249,7 +262,16 @@ async function onMain(sha: string): Promise<boolean> {
 // Who is asking
 // ---------------------------------------------------------------------------
 
-type Who = { id: string; name: string; admin: boolean; builder: boolean };
+type Who = {
+  id: string;
+  name: string;
+  admin: boolean;
+  builder: boolean;
+  /** Set when they build only because of an event invite that is still on. */
+  event: { until: number; credits: number; invite: string } | null;
+  email: string | null;
+  meta: Record<string, unknown>;
+};
 
 async function whoIs(supabase: Supa, req: Request): Promise<Who> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -263,6 +285,11 @@ async function whoIs(supabase: Supa, req: Request): Promise<Who> {
       .eq("user_id", user.id).maybeSingle();
     builder = !!b;
   }
+  // Not on the list: an event invite may still let them build tonight.
+  const meta = (user.app_metadata ?? {}) as Record<string, unknown>;
+  let event = builder ? null : eventGrant(meta);
+  if (event && (await inviteEnded(supabase, event.invite))) event = null;
+  if (event) builder = true;
   const { data: row } = await supabase.from("users").select("name")
     .eq("auth_user_id", user.id).maybeSingle();
   return {
@@ -270,7 +297,114 @@ async function whoIs(supabase: Supa, req: Request): Promise<Who> {
     name: (row?.name as string | null) ?? user.email?.split("@")[0] ?? "builder",
     admin: !!admin,
     builder,
+    event,
+    email: user.email ?? null,
+    meta,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Event invites
+// ---------------------------------------------------------------------------
+
+const INVITE_LOG = "invite";
+
+function inviteSecret(): string {
+  const s = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!s) throw new Error("Invites are not set up on this server.");
+  return s;
+}
+
+async function inviteEnded(supabase: Supa, invite: string): Promise<boolean> {
+  if (!invite) return false;
+  const { count } = await supabase.from("wizard_requests").select("id", { count: "exact", head: true })
+    .eq("world_id", INVITE_LOG).eq("verdict", "ended").eq("prompt", invite);
+  return (count ?? 0) > 0;
+}
+
+async function makeInvite(who: Who, body: Record<string, unknown>) {
+  const claims = inviteClaims({
+    hostId: who.id, hostName: who.name, hours: body.hours, credits: body.credits,
+    spawn: body.spawn, label: body.label, guests: body.guests,
+  });
+  return { token: await mintInvite(inviteSecret(), claims), claims };
+}
+
+async function join(supabase: Supa, who: Who, body: Record<string, unknown>) {
+  const v = await verifyInvite(inviteSecret(), String(body.token ?? ""));
+  if (!v.ok) throw new Error(v.why);
+  const c = v.claims;
+  const out = {
+    until: c.e * 1000, credits: c.c, spawn: c.s, host: c.h, hostName: c.hn, label: c.l,
+    already: false,
+  };
+  if (await inviteEnded(supabase, c.i)) throw new Error("The host has closed this invite.");
+  // Admins and listed builders already build, with their own allowance.
+  const listed = who.admin || (who.builder && !who.event);
+  if (listed) return { ...out, already: true };
+  const hash = await sha(`invite:${c.i}:${who.id}`);
+  const { count: mine } = await supabase.from("wizard_requests").select("id", { count: "exact", head: true })
+    .eq("world_id", INVITE_LOG).eq("verdict", "joined").eq("device_hash", hash);
+  if (!mine) {
+    const { count } = await supabase.from("wizard_requests").select("id", { count: "exact", head: true })
+      .eq("world_id", INVITE_LOG).eq("verdict", "joined").eq("prompt", c.i);
+    if ((count ?? 0) >= c.m) throw new Error("This invite is full. Ask the host for another.");
+  }
+  // A guest holding two invites keeps whichever runs later.
+  const keep = who.event && who.event.until > out.until;
+  if (!keep) {
+    const { error } = await supabase.auth.admin.updateUserById(who.id, {
+      app_metadata: { ...who.meta, event_until: out.until, event_credits: c.c, event_invite: c.i },
+    });
+    if (error) throw new Error(`Could not let you in: ${error.message}`);
+  }
+  if (!mine) {
+    await supabase.from("wizard_requests").insert({
+      world_id: INVITE_LOG, device_hash: hash, author: who.name.slice(0, 32), prompt: c.i,
+      tier: c.l || null, verdict: "joined", reply: who.id, model: who.email, ms: c.c,
+    }).then(() => {}, () => {});
+  }
+  return keep ? { ...out, until: who.event!.until, credits: who.event!.credits } : out;
+}
+
+async function guests(supabase: Supa, body: Record<string, unknown>) {
+  let q = supabase.from("wizard_requests").select("prompt, author, reply, model, tier, created_at")
+    .eq("world_id", INVITE_LOG).eq("verdict", "joined").order("created_at", { ascending: false }).limit(200);
+  if (typeof body.invite === "string" && body.invite) q = q.eq("prompt", body.invite);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const { data: ended } = await supabase.from("wizard_requests").select("prompt")
+    .eq("world_id", INVITE_LOG).eq("verdict", "ended").limit(500);
+  const closed = new Set((ended ?? []).map((r: { prompt: string }) => r.prompt));
+  return {
+    guests: (data ?? []).map((r: Record<string, string>) => ({
+      invite: r.prompt, name: r.author, user_id: r.reply, email: r.model, label: r.tier,
+      joined_at: r.created_at, closed: closed.has(r.prompt),
+    })),
+  };
+}
+
+async function endInvite(supabase: Supa, who: Who, body: Record<string, unknown>) {
+  const invite = String(body.invite ?? "").slice(0, 32);
+  if (!invite) throw new Error("Which invite?");
+  if (await inviteEnded(supabase, invite)) return {};
+  const { error } = await supabase.from("wizard_requests").insert({
+    world_id: INVITE_LOG, device_hash: await sha(`invite-end:${invite}`), author: who.name.slice(0, 32),
+    prompt: invite, verdict: "ended", reply: who.id,
+  });
+  if (error) throw new Error(error.message);
+  return {};
+}
+
+async function removeGuest(supabase: Supa, body: Record<string, unknown>) {
+  const id = String(body.user_id ?? "");
+  const { data, error } = await supabase.auth.admin.getUserById(id);
+  if (error || !data?.user) throw new Error("No such person.");
+  const { error: e2 } = await supabase.auth.admin.updateUserById(id, {
+    app_metadata: { ...(data.user.app_metadata ?? {}), event_until: 0 },
+  });
+  if (e2) throw new Error(e2.message);
+  return {};
 }
 
 /** A builder may steer their own builds; admins may steer anybody's. */
@@ -574,15 +708,24 @@ Deno.serve(async (req) => {
       const credits = who.builder
         ? { left: Math.max(0, allowance(who) - (await creditsUsed(supabase, who.id))), perDay: allowance(who), cost: COST }
         : null;
-      return reply({ ok: true, data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO, credits } });
+      return reply({
+        ok: true,
+        data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO, credits, eventUntil: who.event?.until ?? null },
+      });
     }
+    // Joining is how a guest becomes a builder, so it comes before the check.
+    if (action === "join") return reply({ ok: true, data: await join(supabase, who, body) });
     if (!who.builder) throw new Error("Build mode is for builders. Ask Jack to add you.");
-    if (["builders", "addBuilder", "removeBuilder"].includes(action) && !who.admin) {
+    if (["builders", "addBuilder", "removeBuilder", "invite", "guests", "endInvite", "removeGuest"].includes(action) && !who.admin) {
       throw new Error("Only admins can change who builds.");
     }
     if (action === "builders") data = await builders(supabase);
     else if (action === "addBuilder") data = await addBuilder(supabase, who, body);
     else if (action === "removeBuilder") data = await removeBuilder(supabase, body);
+    else if (action === "invite") data = await makeInvite(who, body);
+    else if (action === "guests") data = await guests(supabase, body);
+    else if (action === "endInvite") data = await endInvite(supabase, who, body);
+    else if (action === "removeGuest") data = await removeGuest(supabase, body);
     else if (action === "create") data = await create(supabase, who, body);
     else if (action === "list") data = await list(supabase, body);
     else if (action === "ship") data = await ship(supabase, who, body);

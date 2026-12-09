@@ -15,6 +15,7 @@ import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
 import DailyHost from "./whatsnew/DailyHost";
+import InviteResume from "./lib/inviteResume.tsx";
 import HomeButton from "./components/HomeButton.tsx";
 import VibeRadio from "./components/VibeRadio.tsx";
 import SoundtrackHost from "./soundtrack/SoundtrackHost";
@@ -89,6 +90,7 @@ const Redesign = lazy(() => import("./pages/Redesign.tsx"));
 const HomeThemePage = lazy(() => import("./pages/Homes.tsx").then((m) => ({ default: m.HomeThemePage })));
 const Orbit = lazy(() => import("./pages/Orbit.tsx"));
 const Join = lazy(() => import("./pages/Join.tsx"));
+const EventJoin = lazy(() => import("./pages/EventJoin.tsx"));
 const StartFlow = lazy(() => import("./pages/StartFlow.tsx"));
 const FruitNinja = lazy(() => import("./pages/FruitNinja.tsx"));
 const Hub = lazy(() => import("./pages/Hub.tsx"));
@@ -291,6 +293,8 @@ const App = () => (
           {/* The Daily: a short film of what changed, once a day, on the
               front page only. See src/whatsnew/daily.ts. */}
           <DailyHost />
+          {/* Sends a guest who signed in by magic link back to finish joining an event. */}
+          <InviteResume />
           {/* iOS app only: terms gate, report/block, App Store edition routing. */}
           <SafetyLayer />
           {/* One Suspense for the whole router. There used to be fifteen of
@@ -419,6 +423,9 @@ const App = () => (
           {/* The front door of an event: /join/<code> hands somebody Vibecoin
               before it asks them for anything. */}
           <Route path="/join/:code" element={<Join />} />
+          {/* An event QR code: sign in, build until it runs out, land beside
+              the host. Not the Vibecoin invite above. See src/pages/EventJoin. */}
+          <Route path="/party" element={<EventJoin />} />
           {/* VIBE GO — Pokémon-GO-style real-world catching, PWA-first. */}
           <Route path="/go" element={<VibeGo />} />
           {/* First-time onboarding: name → character → email-or-guest. */}

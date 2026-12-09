@@ -7751,6 +7751,31 @@ export default function City() {
       };
       (window as unknown as Record<string, unknown>).__cityLiveMap = liveMapRef.current;
     }
+    // ---- 🎟️ `?near=<auth user id>`: an event invite (/party) lands a guest
+    // beside the host. Waits for the host's ghost to show up on the live
+    // map, then does exactly what "Go to them" does. Gives up quietly after
+    // two minutes, and stops the moment you go anywhere else on purpose.
+    let nearTimer = 0;
+    const nearId = new URLSearchParams(window.location.search).get("near");
+    if (nearId && /^[0-9a-f-]{36}$/i.test(nearId)) {
+      const started = Date.now();
+      let tries = 0;
+      nearTimer = window.setInterval(() => {
+        const feed = liveMapRef.current;
+        if (!feed || Date.now() - started > 120_000 || ++tries > 120) {
+          window.clearInterval(nearTimer);
+          return;
+        }
+        if (Date.now() - started < 3000) return; // let the arrival settle first
+        const host = mp.mapPeers().find((p) => p.userId === nearId);
+        if (!host) return;
+        const r = feed.goTo(host.id);
+        if (r.ok) {
+          window.clearInterval(nearTimer);
+          toast(`You're next to ${host.name}`);
+        }
+      }, 1000);
+    }
 
     setGuideWorld({
       setSky: (look) => {
@@ -13774,6 +13799,7 @@ export default function City() {
       mp.dispose();
       mpRef.current = null;
       liveMapRef.current = null;
+      window.clearInterval(nearTimer);
       delete (window as unknown as Record<string, unknown>).__cityLiveMap;
       postWorldEvent("leave");
       liveDirector?.dispose();
