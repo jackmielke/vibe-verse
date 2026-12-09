@@ -9,6 +9,7 @@ import {
   OUTS,
   PAY,
   PLATE,
+  REACH,
   STANDS,
   WINDOW,
   contact,
@@ -19,9 +20,15 @@ import {
   roundPay,
   sprayDir,
   standsOuter,
+  UPPER,
+  upperOuter,
+  sweetFor,
 } from "@/city/ballpark/layout";
 import { SEA_ISLANDS } from "@/city/ocean";
 import { OBSTACLES } from "@/city/sealife/waters";
+
+/** The lower bowl's back row, above the field: the upper deck has to clear it. */
+const GY_TOP_OF_LOWER = () => STANDS.rise * STANDS.tiers + 0.5;
 
 /** The rectangles other things own, world x/z. */
 const NEIGHBOURS = [
@@ -64,6 +71,15 @@ describe("the Vibe Ballpark", () => {
         expect(Math.hypot(PLATE.x + dx * r, PLATE.z + dz * r)).toBeLessThan(BALLPARK_R - 1);
       }
     }
+    for (let a = UPPER.from; a <= UPPER.to; a += 0.03) {
+      for (const s of [1, -1]) {
+        const [dx, dz] = sprayDir(a * s);
+        const r = Math.max(upperOuter(), UPPER.roofOut);
+        expect(Math.hypot(PLATE.x + dx * r, PLATE.z + dz * r), `upper deck at ${a}`).toBeLessThan(BALLPARK_R - 0.8);
+      }
+    }
+    expect(UPPER.r0).toBeLessThan(standsOuter());
+    expect(UPPER.y0).toBeGreaterThan(GY_TOP_OF_LOWER());
     expect(Math.hypot(BOARD.x - BOARD.w / 2, BOARD.z)).toBeLessThan(BALLPARK_R);
     expect(Math.hypot(BOARD.x + BOARD.w / 2, BOARD.z)).toBeLessThan(BALLPARK_R);
     expect(FENCE.rf).toBeLessThan(FENCE.cf);
@@ -75,17 +91,28 @@ describe("the Vibe Ballpark", () => {
     const b = pitchAt(p, p.flight);
     expect(a[2]).toBeCloseTo(MOUND.z, 5);
     expect(b[2]).toBeCloseTo(PLATE.z, 5);
-    expect(b[1]).toBeGreaterThan(0.6);
-    expect(b[1]).toBeLessThan(1.1);
+    expect(b[0]).toBeCloseTo(PLATE.x + p.loc[0], 5);
+    expect(b[1]).toBeCloseTo(p.loc[1], 5);
+    expect(p.kind).toBe("meatball");
+    // Breaking balls end where they say, after bending: a slider is off its line mid-flight.
+    const kinds = new Set<string>();
+    for (let n = 0; n < 60; n++) {
+      const q = pitchFor(4, n);
+      kinds.add(q.kind);
+      const end = pitchAt(q, q.flight);
+      expect(end[0]).toBeCloseTo(PLATE.x + q.loc[0], 5);
+      expect(end[1]).toBeCloseTo(q.loc[1], 5);
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(4);
     for (let n = 0; n < 40; n++) expect(pitchFor(9, n).flight).toBeGreaterThan(0.6);
   });
 
-  it("sends a square swing over the fence and a slightly early one into the bay", () => {
-    const square = judge(contact(0)!);
+  it("sends a loaded square swing over the fence and a slightly early one into the bay", () => {
+    const square = judge(contact(0, [0.5, 0.5], [0, 0], 1)!);
     expect(["homer", "splash"]).toContain(square.verdict);
     expect(square.feet).toBeGreaterThan(380);
-    const pulled = judge(contact(-0.03)!);
-    expect(judge(contact(0.03)!).verdict).toBe("homer");
+    const pulled = judge(contact(-0.03, [0.5, 0.5], [0, 0], 1)!);
+    expect(judge(contact(0.03, [0.5, 0.5], [0, 0], 1)!).verdict).toBe("homer");
     expect(pulled.verdict).toBe("splash");
     expect(Math.atan2(pulled.land[0], -(pulled.land[1] - PLATE.z))).toBeGreaterThan(0);
   });
@@ -98,6 +125,18 @@ describe("the Vibe Ballpark", () => {
     expect(judge(contact(0.1, [0.2, 0.5])!).verdict).toBe("out");
   });
 
+  it("needs the contact ring on the ball, and a full load shrinks the ring and the window", () => {
+    expect(sweetFor(1)).toBeLessThan(sweetFor(0));
+    expect(contact(WINDOW * 0.9, [0.5, 0.5], [0, 0], 1)).toBeNull();
+    expect(contact(0, [0.5, 0.5], [sweetFor(0) + REACH + 0.01, 0], 0)).toBeNull();
+    expect(contact(0, [0.5, 0.5], [0, sweetFor(1) + REACH + 0.01], 1)).toBeNull();
+    // Ring well above the ball: a topped grounder.
+    const topped = contact(0, [0.5, 0.5], [0, sweetFor(1)], 1)!;
+    expect(judge(topped).verdict).toBe("out");
+    // Loading hits it further than a tap.
+    expect(contact(0, [0.5, 0.5], [0, 0], 1)!.ev).toBeGreaterThan(contact(0, [0.5, 0.5], [0, 0], 0)!.ev + 5);
+  });
+
   it("pays per homer, more for splashes and moonshots, and a purse for beating the champ", () => {
     expect(roundPay([{ verdict: "out", feet: 200 }])).toBe(0);
     expect(roundPay([{ verdict: "homer", feet: 360 }])).toBe(PAY.homer);
@@ -107,6 +146,6 @@ describe("the Vibe Ballpark", () => {
     // A perfect round of splash moonshots still fits under the daily cap twice over at most.
     const best = Array.from({ length: 30 }, () => ({ verdict: "splash" as const, feet: 450 }));
     expect(roundPay(best)).toBeLessThan(PAY.dayCap * 2);
-    expect(OUTS).toBe(10);
+    expect(OUTS).toBe(5);
   });
 });

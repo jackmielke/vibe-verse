@@ -9067,7 +9067,11 @@ export default function City() {
       },
       act: () => ballparkActRef.current?.(),
       swing: () => ballpark.swing(),
-      swingAt: (err: number) => ballpark.swingAt(err),
+      swingAt: (err: number, aim?: [number, number], power?: number) => ballpark.swingAt(err, aim, power),
+      press: () => ballpark.press(),
+      release: () => ballpark.release(),
+      aim: (nx: number, ny: number) => ballpark.aimAtNdc(nx, ny),
+      setAim: (x: number, y: number) => ballpark.setAim(x, y),
       settle: (sec: number) => ballpark.settle(sec),
       again: () => ballpark.again(),
       leave: () => ballparkLeaveRef.current?.(),
@@ -10114,7 +10118,15 @@ export default function City() {
         peakY = pos.y;
         HELD_PHASE.v = ballpark.swingPhase();
         if (danceId !== "rest-bat") setDance("rest-bat", true);
-        if (jetInput && !circusSpaceHeld) ballpark.swing();
+        // Space down loads the swing, Space up lets it go. Keys or the
+        // stick move the contact ring (the mouse is the HUD's).
+        if (jetInput && !circusSpaceHeld) ballpark.press();
+        else if (!jetInput && circusSpaceHeld) ballpark.release();
+        ballpark.nudge(
+          (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (touchLen > 0.12 ? tm.x : 0),
+          (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (touchLen > 0.12 ? tm.y : 0),
+          dt,
+        );
       } else if (circus.knifeActive()) {
         // At Balloon Blades' counter, in your own eyes. Taps throw (see the
         // pointer handler); Space throws at the crosshair.

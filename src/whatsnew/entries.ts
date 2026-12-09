@@ -40,6 +40,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-09-derby-big-league",
+    date: "2026-12-09",
+    emoji: "🏟️",
+    title: "The Home Run Derby goes big league",
+    body:
+      "Rounds are five outs now, and every swing takes skill: aim the contact ring where the pitch will cross (mouse, WASD or a drag on a phone), hold to load up and let go to swing. A full load hits it further but tightens the ring and the timing. Robo-Ace throws heaters, changeups, sliders and curves, a strike you take is an out, and the Vibe Ballpark has a new upper deck, a canopy roof with light banks and fireworks for every homer. Beat Big Sal's 4 for the Golden Bat.",
+    tag: "update",
+    route: "/city?spawn=ballpark",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-08-vibe-hill-cable-cars",
     date: "2026-12-08",
     emoji: "🚋",
@@ -56,7 +67,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "⚾",
     title: "The Vibe Ballpark and its Home Run Derby",
     body:
-      "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and hit more than Big Sal's 8 homers in ten outs to win the Golden Bat. Homers pay Vibey Coins.",
+      "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and beat Big Sal's record to win the Golden Bat. Homers pay Vibey Coins.",
     tag: "new",
     route: "/city?spawn=ballpark",
     world: "Vibe City",

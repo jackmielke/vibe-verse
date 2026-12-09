@@ -7,7 +7,7 @@
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). A pitch crosses the plate between two SwiftShader
- * frames, so the derby is driven with `__cityBallpark.swingAt(err)` and
+ * frames, so the derby is driven with `__cityBallpark.swingAt(err, aim, power)` and
  * `settle(sec)`, which step the game without drawing.
  */
 import { chromium } from "playwright";
@@ -62,11 +62,24 @@ if (want("derby") || phone) {
   await page.waitForTimeout(3000);
   await bp("settle", 2.0);
   await page.waitForTimeout(2000);
+  await bp("setAim", 0.1, 0.95);
+  await page.waitForTimeout(2000);
   await snap("derby-windup");
-  // A slightly early swing: pulled to right, into the cove.
+  // Into the pitch: the ball most of the way to the plate, the ring loaded
+  // and on it. Snapped straight away: the game keeps running between frames.
+  for (let i = 0; i < 200; i++) {
+    const d = await bp("debug");
+    if (d.phase === "pitch" && d.phaseT > d.pitch.flight * 0.6) break;
+    if (d.phase === "windup" && d.phaseT > 0.6) await bp("press");
+    if (d.phase === "pitch") await bp("setAim", d.pitch.loc[0] + 0.03, d.pitch.loc[1] + 0.02);
+    await bp("settle", 0.04);
+  }
+  await snap("derby-pitch");
+  console.log("pitch", JSON.stringify((await bp("debug")).pitch), JSON.stringify(await bp("ui")));
+  // A slightly early, fully loaded swing with the ring on the ball: pulled to right, into the cove.
   let o = null;
   for (let tries = 0; tries < 6 && !o; tries++) {
-    o = await bp("swingAt", -0.03);
+    o = await bp("swingAt", -0.03, [0, 0], 1);
     if (!o) await bp("settle", 0.5);
   }
   console.log("swing", JSON.stringify(o));
@@ -81,25 +94,63 @@ if (want("derby") || phone) {
   await snap("derby-result");
   console.log("ui", JSON.stringify(await bp("ui")));
   // Play the rest of the round with a spread of timings.
-  const errs = [0.01, 0.2, -0.07, 0.04, 0.12, -0.02, 0.09, 0.3, 0, -0.1, 0.06, 0.14, 0.2, 0.2, 0.2, 0.2];
-  for (const e of errs) {
+  // [timing error, ring offset, load]
+  const errs = [
+    [0.01, [0, -0.04], 1],
+    [0.2, [0, 0], 1],
+    [-0.02, [0.05, 0], 1],
+    [0.0, [0, 0.15], 1],
+    [0.03, [0, 0], 0],
+    [0.0, [0.3, 0], 1],
+    [-0.01, [0, -0.06], 0.8],
+    [0.3, [0, 0], 1],
+    [0.0, [0, 0], 1],
+    [0.2, [0, 0], 1],
+    [0.2, [0, 0], 1],
+    [0.2, [0, 0], 1],
+    [0.2, [0, 0], 1],
+    [0.2, [0, 0], 1],
+  ];
+  for (const [e, aim, pw] of errs) {
     const u = await bp("ui");
     if (u.mode !== "bat") break;
     await bp("settle", 2.0);
     let r = null;
     for (let tries = 0; tries < 8 && r === null; tries++) {
       const d = await bp("debug");
-      if (d.phase === "windup" || d.phase === "pitch") r = (await bp("swingAt", e)) ?? "whiff";
+      if (d.phase === "windup" || d.phase === "pitch") r = (await bp("swingAt", e, aim, pw)) ?? "whiff";
       else await bp("settle", 0.4);
     }
-    await bp("settle", 6);
+    for (let i = 0; i < 60; i++) {
+      const q = await bp("debug");
+      if (q.mode !== "bat" || q.phase === "ready") break;
+      await bp("settle", 0.25);
+    }
     const d = await bp("debug");
-    console.log("pitch", e, d.last?.verdict, d.last?.feet, "HR", d.homers, "outs", d.outs);
+    console.log("pitch", d.pitch.kind, e, JSON.stringify(aim), pw, d.last?.verdict, d.last?.feet, "HR", d.homers, "outs", d.outs);
   }
   await bp("settle", 4);
   await page.waitForTimeout(2500);
   console.log("end", JSON.stringify(await bp("ui")));
   await snap("derby-end");
+  // Fireworks: another round, one homer, photographed from the stands as it lands.
+  await bp("again");
+  let fw = null;
+  for (let tries = 0; tries < 20 && !(fw && (fw.verdict === "homer" || fw.verdict === "splash")); tries++) {
+    await bp("settle", 0.4);
+    const d = await bp("debug");
+    if (d.phase === "windup" || d.phase === "pitch") fw = await bp("swingAt", 0.0, [0, -0.04], 1);
+    if (fw && fw.verdict !== "homer" && fw.verdict !== "splash") { await bp("settle", 4); fw = null; }
+  }
+  for (let i = 0; i < 60; i++) {
+    const d = await bp("debug");
+    if (d.phase === "result") break;
+    await bp("settle", 0.1);
+  }
+  await bp("settle", 0.5);
+  await shot({ eye: at(-30, 20, 60), look: at(-5, 30, -60), fov: 65 });
+  await snap("derby-fireworks");
+  await shot(null);
 }
 console.log("errors", errors);
 await browser.close();
