@@ -1675,6 +1675,8 @@ export default function City() {
   const [jetUi, setJetUi] = useState<JetUi | null>(null);
   const jetBrakeRef = useRef(false);
   const jetFireRef = useRef(false);
+  /** Left mouse button held down on the canvas while flying a jet. */
+  const jetMouseFireRef = useRef(false);
   // The Volt Roadster, the flying car at the Volt Skyport (src/city/roadster).
   const roadsterRef = useRef<Roadster | null>(null);
   const [roadsterUi, setRoadsterUi] = useState<RoadsterUi | null>(null);
@@ -6886,8 +6888,17 @@ export default function City() {
     // (Mars gremlins are now killed by stomping in the physics tick,
     // not by tapping — no raycaster needed.)
     let tapStart: { x: number; y: number; t: number } | null = null;
+    // Left click fires a jet's blasters (Jack, Dec 9: R alone felt wrong in a
+    // dogfight). Mouse only: phones have the HUD's Fire button. The jet camera
+    // ignores drags, so holding the button down costs nothing; and it is on
+    // the canvas, so HUD buttons never shoot.
+    let jetMouseFirePointer: number | null = null;
     const onPointerDown = (e: PointerEvent) => {
       arrivalStart = 0; // input ends the arrival cinematic
+      if (e.pointerType === "mouse" && e.button === 0 && jetsRef.current?.flying()) {
+        jetMouseFirePointer = e.pointerId;
+        jetMouseFireRef.current = true;
+      }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -6944,6 +6955,12 @@ export default function City() {
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinchStart = null;
       if (dragPointer === e.pointerId) dragPointer = null;
+      if (jetMouseFirePointer === e.pointerId) {
+        // A click that fired a shot is not also a tap on a prop.
+        jetMouseFirePointer = null;
+        jetMouseFireRef.current = false;
+        tapStart = null;
+      }
       // Tap (not drag): raycast for clickable props — the $VIBE emblem
       // over the shop and the God Orb in the sky. Gremlin stomps stay
       // physics-driven.
@@ -6987,6 +7004,11 @@ export default function City() {
       const scale = (e as unknown as { scale?: number }).scale || 1;
       camDist = clampDist(gestureStartDist / scale);
     };
+    const onJetFireBlur = () => {
+      jetMouseFirePointer = null;
+      jetMouseFireRef.current = false;
+    };
+    window.addEventListener("blur", onJetFireBlur);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
@@ -11723,7 +11745,7 @@ export default function City() {
               roll: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (stick ? tmJ.x : 0),
               burner: keys.has("ShiftLeft") || keys.has("ShiftRight") || touchJetRef.current ? 1 : 0,
               brake: keys.has("KeyQ") || keys.has("KeyB") || jetBrakeRef.current ? 1 : 0,
-              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current,
+              fire: keys.has("KeyR") || keys.has("KeyF") || jetFireRef.current || (jetMouseFireRef.current && angelJets.flying()),
             },
           });
           if (jlock) {
@@ -13884,6 +13906,7 @@ export default function City() {
       void voiceRef.current?.end().catch(() => {});
       voiceRef.current = null;
       canvas.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("blur", onJetFireBlur);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);

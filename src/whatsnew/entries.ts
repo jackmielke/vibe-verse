@@ -51,6 +51,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-09-jet-click-to-fire",
+    date: "2026-12-09",
+    emoji: "✈️",
+    title: "Click to fire in a jet",
+    body:
+      "Flying a jet off the carrier, you can now hold the left mouse button to fire your blasters, so a dogfight plays like a shooter. R still works too.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-08-vibe-hill-cable-cars",
     date: "2026-12-08",
     emoji: "🚋",
