@@ -70,6 +70,28 @@ export const STANDS = {
 } as const;
 export const standsOuter = () => STANDS.r0 + STANDS.depth * STANDS.tiers;
 
+/**
+ * The upper deck: a second bowl that overhangs the back of the lower one,
+ * on a concourse slab, under a cantilevered canopy roof with the light
+ * banks on it. It stops short of the gate so the way in stays open, and
+ * short of the island's rim.
+ */
+export const UPPER = {
+  r0: 24,
+  depth: 2.3,
+  tiers: 5,
+  rise: 1.15,
+  /** The concourse slab the deck sits on, above the field. */
+  y0: 7.6,
+  from: (54 * Math.PI) / 180,
+  to: (148 * Math.PI) / 180,
+  /** The canopy: its underside above the field, and how far it reaches in over the seats. */
+  roof: 16.5,
+  roofIn: 27,
+  roofOut: 37,
+} as const;
+export const upperOuter = () => UPPER.r0 + UPPER.depth * UPPER.tiers;
+
 /** The scoreboard, out past the centre-field fence. */
 export const BOARD = { x: -16, z: -64, w: 16, h: 8, y0: 4.5 } as const;
 
@@ -89,7 +111,6 @@ export function atPlate(x: number, z: number) {
 
 /** Release height over the mound and where the ball crosses the plate. */
 export const RELEASE_Y = 1.9;
-export const ZONE_Y = 0.85;
 /** The windup, so you can see it coming. */
 export const WINDUP = 1.3;
 /** Between pitches, after the ball is dead. */
@@ -99,29 +120,64 @@ export const SWING_LAG = 0.11;
 /** Half the timing window: beyond this the bat misses. */
 export const WINDOW = 0.16;
 
+/** The strike zone over the plate: half-width, and bottom and top above the field. */
+export const ZONE = { x: 0.3, y0: 0.5, y1: 1.15 } as const;
+export const ZONE_MID = (ZONE.y0 + ZONE.y1) / 2;
+
+export type PitchKind = "meatball" | "heater" | "changeup" | "slider" | "curve";
+export const PITCH_NAMES: Record<PitchKind, string> = {
+  meatball: "Meatball",
+  heater: "Heater",
+  changeup: "Changeup",
+  slider: "Slider",
+  curve: "Curveball",
+};
+
 export interface Pitch {
   /** Metres per second, mound to plate. */
   speed: number;
   /** Seconds in flight. */
   flight: number;
-  kind: "heater" | "meatball" | "changeup";
+  kind: PitchKind;
+  /** Where it crosses the plate: x across (from the plate's middle) and height above the field. */
+  loc: [number, number];
+  /** How far it moves late (x, y), metres: the path aims off by this and bends back onto `loc`. */
+  brk: [number, number];
 }
 
-/** The pitch sequence for a round, from a seed: mostly meatballs, a heater or a changeup now and then. */
+/**
+ * The pitch sequence for a round, from a seed. The first two are meatballs
+ * down the middle; after that Robo-Ace mixes heaters, changeups, sliders
+ * and curves, and paints corners, and some miss the zone (take those).
+ */
 export function pitchFor(seed: number, n: number): Pitch {
   const r = hash(seed * 131 + n * 977);
-  const kind: Pitch["kind"] = n < 2 ? "meatball" : r < 0.62 ? "meatball" : r < 0.84 ? "heater" : "changeup";
-  const speed = kind === "heater" ? 27 : kind === "changeup" ? 19 : 23 + hash(seed + n * 7) * 1.5;
-  return { speed, flight: (PLATE.z - MOUND.z) / speed, kind };
+  const kind: PitchKind = n < 2 ? "meatball" : r < 0.3 ? "meatball" : r < 0.5 ? "heater" : r < 0.66 ? "changeup" : r < 0.84 ? "slider" : "curve";
+  const speed = { meatball: 23, heater: 28, changeup: 19, slider: 24.5, curve: 21 }[kind] + (hash(seed + n * 7) - 0.5) * 1.2;
+  const u = hash(seed * 17 + n * 31);
+  const v = hash(seed * 29 + n * 53);
+  const spread = kind === "meatball" ? 0.45 : 1.25;
+  const loc: [number, number] = [(u - 0.5) * 2 * ZONE.x * spread, ZONE_MID + (v - 0.5) * (ZONE.y1 - ZONE.y0) * spread];
+  // A slider sweeps toward the batter's side (+x, he is a lefty in the
+  // right-hand box); a curve drops; a changeup fades down a little.
+  const brk: [number, number] = kind === "slider" ? [0.55, -0.12] : kind === "curve" ? [0.12, -0.75] : kind === "changeup" ? [-0.1, -0.25] : [0, 0];
+  return { speed, flight: (PLATE.z - MOUND.z) / speed, kind, loc, brk };
 }
+
+/** In the strike zone (a swing at anything else is a gamble; a take is free). */
+export const inZone = (p: Pitch) => Math.abs(p.loc[0]) <= ZONE.x + 0.04 && p.loc[1] >= ZONE.y0 - 0.04 && p.loc[1] <= ZONE.y1 + 0.04;
 
 /** Where the pitched ball is, t seconds after release (local, y above the field). */
 export function pitchAt(p: Pitch, t: number): [number, number, number] {
   const u = Math.max(0, t / p.flight);
+  const uu = Math.min(1, u);
+  const ex = PLATE.x + p.loc[0];
+  const ey = p.loc[1];
+  // Aim off by the break and bend back onto the location: zero at both ends.
+  const x = MOUND.x + (ex - p.brk[0] - MOUND.x) * uu + p.brk[0] * uu * uu + (u - uu) * (ex - MOUND.x + p.brk[0]);
+  const y = RELEASE_Y + (ey - p.brk[1] - RELEASE_Y) * uu + p.brk[1] * uu * uu + Math.sin(uu * Math.PI) * (p.kind === "changeup" ? 0.4 : 0.22) - (u - uu) * 1.4;
   const z = MOUND.z + (PLATE.z - MOUND.z) * u;
-  // A gentle arc: a little rise off the hand, settling into the zone.
-  const y = RELEASE_Y + (ZONE_Y - RELEASE_Y) * u + Math.sin(Math.min(1, u) * Math.PI) * (p.kind === "changeup" ? 0.55 : 0.25) - Math.max(0, u - 1) * 1.2;
-  return [MOUND.x + 0.1 * u, y, z];
+  return [x, y, z];
 }
 
 function hash(n: number) {
@@ -130,6 +186,15 @@ function hash(n: number) {
 }
 
 // ---- Contact ------------------------------------------------------------------------
+
+/** Holding the swing loads it: full power after this many seconds. */
+export const LOAD_TIME = 0.6;
+/** The contact ring's radius with no load (metres at the plate), and how much a full load shrinks it. */
+export const SWEET = 0.16;
+/** Past the ring the bat can still get a piece of it, weakly. */
+export const REACH = 0.1;
+export const windowFor = (power: number) => WINDOW * (1 - 0.3 * power);
+export const sweetFor = (power: number) => SWEET * (1 - 0.35 * power);
 
 export interface Hit {
   /** Exit speed (m/s), launch angle and spray angle (radians). */
@@ -142,20 +207,32 @@ export interface Hit {
 
 /**
  * What the bat does to the ball. `err` is when the bat reached the zone minus
- * when the ball did (seconds): negative is early. Null is a whiff. `jitter`
- * is two numbers in 0..1 (random in play, fixed in tests).
+ * when the ball did (seconds): negative is early. `aim` is where the contact
+ * ring was minus where the ball crossed (x across, y up, metres). `power` is
+ * the load, 0 (a tap: big ring, wide window) to 1 (held: more distance, a
+ * smaller ring and a tighter window). Null is a whiff. `jitter` is two
+ * numbers in 0..1 (random in play, fixed in tests).
  */
-export function contact(err: number, jitter: [number, number] = [0.5, 0.5]): Hit | null {
+export function contact(err: number, jitter: [number, number] = [0.5, 0.5], aim: [number, number] = [0, 0], power = 0): Hit | null {
+  const w = windowFor(power);
   const a = Math.abs(err);
-  if (a > WINDOW) return null;
-  const q = 1 - Math.pow(a / WINDOW, 1.25);
-  const ev = 21 + 20 * q + (jitter[0] - 0.5) * 2.4;
-  // Square contact lifts it at about 28 degrees; a glancing one is a grounder
-  // or a pop-up, depending on which way the bat caught it.
-  const miss = 1 - q;
-  const theta = ((28 + (jitter[1] - 0.5) * 6 + (jitter[0] < 0.5 ? -34 : 30) * miss * miss * 1.6) * Math.PI) / 180;
+  if (a > w) return null;
+  const r = sweetFor(power);
+  const d = Math.hypot(aim[0], aim[1]);
+  if (d > r + REACH) return null;
+  const qt = 1 - a / w;
+  const core = r * 0.35;
+  const qa = d <= core ? 1 : Math.max(0, 1 - Math.pow((d - core) / (r - core + REACH), 1.4));
+  const q = qt * qa;
+  const ev = 18 + 16 * q + 9 * power * q + (jitter[0] - 0.5) * 2.4;
+  // Square contact lifts it at about 28 degrees. Ring above the ball tops it
+  // into the dirt; ring under it gets under it and skies it. A mistimed bat
+  // glances it one way or the other.
+  const miss = 1 - qt;
+  const deg = 28 + (jitter[1] - 0.5) * 6 + (jitter[0] < 0.5 ? -34 : 30) * miss * miss * 1.6 - (aim[1] / (r + REACH)) * 38;
+  const theta = (deg * Math.PI) / 180;
   // Lefty: early pulls it to right field (positive), late slices it to left.
-  const phi = (-err / WINDOW) * ((52 * Math.PI) / 180) + (jitter[1] - 0.5) * 0.08;
+  const phi = (-err / w) * ((52 * Math.PI) / 180) + (jitter[1] - 0.5) * 0.08 - aim[0] * 0.5;
   return { ev, theta: Math.max(-0.2, Math.min(1.25, theta)), phi, q };
 }
 
@@ -220,10 +297,10 @@ export function judge(h: Hit): Outcome {
 
 // ---- A round ------------------------------------------------------------------------
 
-/** Ten outs, like the real thing. A take is not an out; any swing that is not a homer is. */
-export const OUTS = 10;
+/** Five outs (Jack, Dec 9: ten was too many). A take is not an out; any swing that is not a homer is. */
+export const OUTS = 5;
 /** Big Sal's park record: hit more than this to win the Golden Bat. */
-export const CHAMP = 8;
+export const CHAMP = 4;
 export const CHAMP_NAME = "Big Sal";
 
 export const PAY = {
@@ -255,7 +332,7 @@ export function roundPay(hits: Array<{ verdict: Verdict; feet: number }>): numbe
 export function rank(homers: number): string {
   if (homers > CHAMP) return "Derby Champion";
   if (homers === CHAMP) return `Tied ${CHAMP_NAME}`;
-  if (homers >= 4) return "All-Star";
+  if (homers >= 2) return "All-Star";
   if (homers >= 1) return "Rookie";
   return "Warming up";
 }

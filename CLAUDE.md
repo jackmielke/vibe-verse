@@ -344,26 +344,40 @@ A bayside ballpark on its own island off /city's north-east corner (centre
 190, -262, radius 72, a short causeway north along x = 190 from the corner's
 sand; it sat mid-north-shore at 40, -275 until Dec 9 2026, and Placida's city
 dock moved from x = 140 to x = 100 to clear its ferry): `src/city/ballpark/` (`layout.ts`
-pure numbers and the physics of a swing, `index.ts` the park and the game,
-`audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a derby: ten
-outs, Robo-Ace pitches, Space or Swing swings, the camera sits behind the
-plate and follows the ball. The batter is a lefty, so a slightly early swing
-is pulled to right, over the short wall into Vibe Cove (a splash hit); left
-of right-centre the outfield bleachers catch it. Beat Big Sal's 8 for the
-Golden Bat.
+pure numbers and the physics of a pitch and a swing, `index.ts` the park and
+the game, `audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a
+derby: five outs (Jack, Dec 9: ten was too many), Robo-Ace pitches, the
+camera sits low behind the plate and follows the ball. The batter is a
+lefty, so a slightly early swing is pulled to right, over the short wall
+into Vibe Cove (a splash hit); left of right-centre the outfield bleachers
+catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
 
-- Timing is the whole game: `contact(err)` in layout.ts turns "bat reached
-  the zone minus ball reached it" into exit speed, launch and spray; `judge`
-  says homer, splash, foul or out. Tested in `src/test/cityBallpark.test.ts`.
+- **Three things decide a swing** (Jack asked for it harder and "more
+  multidimensional"): timing, where the contact ring is, and the load.
+  `contact(err, jitter, aim, power)` turns them into exit speed, launch and
+  spray; `judge` says homer, splash, foul or out. The ring is aimed with the
+  mouse (absolute, through `aimAtNdc`), WASD/arrows/the stick (`nudge`, from
+  City's batting branch) or a drag on a phone (`aimBy`). Holding Space, the
+  mouse or the Swing button loads (`press`/`release`, full at `LOAD_TIME`): a
+  load adds distance but shrinks the ring (`sweetFor`) and the window
+  (`windowFor`). A tap barely clears the fence; homers want a load.
+- Pitches (`pitchFor`): two meatballs, then heaters, changeups, sliders and
+  curves to a location (`loc`) with a late break (`brk`) that ends exactly on
+  it. A strike taken is an out ("looking"); a ball taken is free.
+- The stadium: lower bowl, an upper deck on a concourse slab with an LED
+  ribbon board, a limestone facade, a canopy roof whose light banks are
+  emissive (no real lights), flags, fireworks (Points) on every homer.
+  `UPPER` in layout.ts, held on the island by the test.
 - Coins through the city jar mirror, paid once at the end of a round,
   capped 150 a day per device (`PAY`, localStorage `city.ballpark`).
-- No real lights, static build merged per material, the crowd is two
-  instanced meshes that only move while they cheer. The batter pose is
-  `rest-bat` in dances.ts, driven through `HELD_PHASE`.
-- `?spawn=ballpark`; `window.__cityBallpark.{go, plate, act, swing,
-  swingAt(err), settle, again, leave, ui, debug}`. A pitch crosses the plate
-  between two SwiftShader frames, so use `swingAt` and `settle`.
-  `node scripts/city-ballpark.mjs <dir> [views|derby|phone]` plays a round.
+- The crowd is two instanced meshes that only move while they cheer. The
+  batter pose is `rest-bat` in dances.ts, driven through `HELD_PHASE`.
+- Tested in `src/test/cityBallpark.test.ts`. `?spawn=ballpark`;
+  `window.__cityBallpark.{go, plate, act, swing, press, release, aim,
+  setAim, swingAt(err, aim, power), settle, again, leave, ui, debug}`. A pitch
+  crosses the plate between two SwiftShader frames, so use `swingAt` and
+  `settle`. `node scripts/city-ballpark.mjs <dir> [views|derby|phone]` plays
+  a round and photographs the fireworks.
 
 ## The Volt Roadster (the flying car)
 
