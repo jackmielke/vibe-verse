@@ -1,7 +1,9 @@
 # The Daily
 
-One short film a day about what changed, narrated by Vibey, shown once a day
-on the front page and above that day in What's New. Code: `src/whatsnew/daily.ts`.
+One short film a day about what changed, narrated by Vibey. It does not open
+over the front page. A fresh unwatched episode lights the glow on New, and
+the film sits at the top of What's New, with every older day still in the
+list. Code: `src/whatsnew/daily.ts`.
 
 ## Making a day
 
@@ -25,5 +27,5 @@ on the front page and above that day in What's New. Code: `src/whatsnew/daily.ts
 6. **Write-up.** `src/whatsnew/daily/<date>.json`: title, seconds, narrator,
    and a few plain paragraphs for players. No em dashes.
 
-`/?daily` on the front page forces the popup for a look. It never shows under
-a test browser or inside a world.
+`/?daily` on the front page forces the popup for a look. It never shows
+inside a world.

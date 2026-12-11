@@ -8,6 +8,9 @@
 import { useEffect, useState } from "react";
 import { ENTRIES, type WhatsNewEntry } from "./entries";
 
+export { default as NewsDot } from "./NewsDot";
+export { useUnwatchedDaily } from "./daily";
+
 export type { WhatsNewEntry, WhatsNewTag } from "./entries";
 
 const AUTO = import.meta.glob<{ default: Partial<WhatsNewEntry> }>("./auto/*.json", { eager: true });

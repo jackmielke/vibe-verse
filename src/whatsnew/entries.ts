@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "daily-waits",
+    date: "2026-12-11",
+    emoji: "✨",
+    title: "The daily film waits until you ask",
+    body: "Opening the Vibe Verse no longer plays a film over the page. When there is a new Daily, New glows. Open it and the film is at the top, and every day so far is still there to scroll.",
+    tag: "update",
+  },
+  {
     id: "party-invites",
     date: "2026-12-09",
     emoji: "🎟️",

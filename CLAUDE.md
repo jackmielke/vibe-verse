@@ -699,12 +699,13 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 ## The Daily
 
-A short film of what changed, narrated by Vibey, once a day on the front page
-(first visit of the visitor's local day, newest episode under three days old
-and not yet watched) and above each day in What's New. One JSON in
+A short film of what changed, narrated by Vibey. It does not open by itself.
+A fresh unwatched episode (the newest, under three days old) lights a small
+glow on New; the film sits at the top of What's New until that visit clears
+the glow, and every older one stays above its day in the list. One JSON in
 `src/whatsnew/daily/` plus `public/daily/<date>.mp4|jpg`; how to make one is
-`scripts/daily/README.md`. `/?daily` forces the popup; it never shows under
-`navigator.webdriver` or inside a world.
+`scripts/daily/README.md`. `/?daily` still forces the popup on the front page,
+for a look. It never shows inside a world.
 
 ## Dependencies
 

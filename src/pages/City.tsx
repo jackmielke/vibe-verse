@@ -22,7 +22,7 @@
  * "City plan" section below; everything regenerates from the seed.
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useUnseenCount } from "@/whatsnew";
+import { NewsDot, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 import { Link, useLocation } from "react-router-dom";
 import * as THREE from "three";
 import { releaseRenderer } from "@/lib/quality";
@@ -1008,6 +1008,7 @@ export default function City() {
   const deskMoreCls = deskMore ? "" : "md:hidden";
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const whatsNewUnseen = useUnseenCount();
+  const dailyWaiting = useUnwatchedDaily() !== null;
   const [chatOpen, setChatOpen] = useState(false);
   const chatOpenRef = useRef(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -15270,6 +15271,11 @@ export default function City() {
               {whatsNewUnseen > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[1rem] h-4 px-1 rounded-full bg-amber-300 text-[10px] font-bold text-black flex items-center justify-center">
                   {whatsNewUnseen}
+                </span>
+              )}
+              {whatsNewUnseen === 0 && dailyWaiting && (
+                <span className="absolute -top-0.5 -right-0.5">
+                  <NewsDot />
                 </span>
               )}
             </button>

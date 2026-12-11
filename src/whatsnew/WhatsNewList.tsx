@@ -2,10 +2,10 @@
  * The changelog itself: days, newest first, each update as a card with a way
  * to go and try it. Used full-page at /whats-new and as a sheet on Vibe Island.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import DailyFilm from "./DailyFilm";
-import { episodeFor } from "./daily";
+import { dailyToShow, dayLabel as filmDay, episodeFor, markDailyShown, type DailyEpisode } from "./daily";
 import { WHATS_NEW, byDay, dayLabel, isUnseen, type WhatsNewEntry, type WhatsNewTag } from "./index";
 
 const TAG: Record<WhatsNewTag, { label: string; cls: string }> = {
@@ -32,8 +32,13 @@ export default function WhatsNewList({
   days?: number;
 }) {
   // Read once, before the parent marks everything seen, so the dots stay put
-  // for this visit.
+  // for this visit. The film is captured the same way: opening this list is
+  // what clears the unread dot, and the episode has to stay on screen after.
   const [fresh] = useState(() => freshOverride ?? new Set(entries.filter((e) => isUnseen(e.id)).map((e) => e.id)));
+  const [featured] = useState<DailyEpisode | null>(() => dailyToShow());
+  useEffect(() => {
+    if (featured) markDailyShown(featured);
+  }, [featured]);
   const allDays = byDay(entries);
   const [limit, setLimit] = useState(initialDays);
   const days = allDays.slice(0, limit);
@@ -43,6 +48,19 @@ export default function WhatsNewList({
 
   return (
     <>
+    {featured && (
+      <div className="mb-7">
+        <h3 className="mb-2 flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200/90">
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: "hsl(45 93% 72%)", boxShadow: "0 0 8px 2px hsl(160 80% 50% / 0.9)" }}
+          />
+          {filmDay(featured.date)} in the Vibe Verse
+        </h3>
+        <DailyFilm ep={featured} compact={compact} />
+      </div>
+    )}
     <ol className="wn-list space-y-7">
       {days.map((day) => (
         <li key={day.date}>
@@ -51,11 +69,13 @@ export default function WhatsNewList({
           </h3>
           {(() => {
             const ep = episodeFor(day.date);
-            return ep ? (
+            // The unwatched film is already pinned at the top for this visit.
+            if (!ep || ep.date === featured?.date) return null;
+            return (
               <div className="mb-3">
                 <DailyFilm ep={ep} compact />
               </div>
-            ) : null;
+            );
           })()}
           <ul className="space-y-2.5">
             {day.entries.map((e) => (

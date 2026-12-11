@@ -290,8 +290,8 @@ const App = () => (
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />
-          {/* The Daily: a short film of what changed, once a day, on the
-              front page only. See src/whatsnew/daily.ts. */}
+          {/* The Daily: a short film of what changed. It stays closed until
+              somebody opens New, or arrives with `?daily`. See src/whatsnew/daily.ts. */}
           <DailyHost />
           {/* Sends a guest who signed in by magic link back to finish joining an event. */}
           <InviteResume />
