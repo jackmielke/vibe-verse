@@ -12,22 +12,57 @@
  */
 
 /**
- * Where the island's centre sits in the world: off the city's north-east
- * corner. It used to sit in front of the middle of the north shore (40, -275),
- * where it filled the view; Jack (Dec 9 2026) wanted it in a corner. Placida's
- * dock moved one avenue west (x = 100) to make room for its ferry.
+ * Where the island's centre sits in the world. It floats (Jack, Dec 9 2026:
+ * "I think the island should be floating"), south-west of the city, behind
+ * the Opera House and Vibe Hill as you look out from downtown, on the way to
+ * Trader Joe's Galaxy. It sat on the water off the north shore (40, -275),
+ * then off the north-east corner (190, -262), before it took off.
  */
-export const BALLPARK_AT: [number, number] = [190, -262];
-/** The island's radius and the level of its field (above the surf-zone swell, like the circus). */
+export const BALLPARK_AT: [number, number] = [-420, 330];
+/** The island's radius and the level of its field above the island's own base. */
 export const BALLPARK_R = 72;
 export const GY = 2.8;
+/** How high the whole island floats: its base is this far above the sea, the field GY above that. */
+export const LIFT = 58;
+/** The field's height in the world. */
+export const FIELD_Y = LIFT + GY;
 
-/** The causeway runs north along world x = 190 from the beach at the city's corner to the island's south rim. */
+/** The gate's mouth in the rim, south of the plate (local x), where the Sky Lift docks. */
 export const CAUSE_X = 0;
 export const CAUSE_HALF = 4;
-/** Local z where the causeway leaves the shore (world z = -178, the sand at the corner) and where it meets the rim. */
-export const CAUSE_Z0 = -178 - BALLPARK_AT[1];
-export const CAUSE_Z1 = BALLPARK_R - 1.5;
+
+/**
+ * The Sky Lift: a glowing beam from the summit of Vibe Hill up to the gate.
+ * `ground` is the pad on the hill (world), `top` the dock at the gate (local).
+ */
+export const SKY_LIFT = {
+  ground: { x: -304, y: 32.4, z: 152 },
+  top: { x: CAUSE_X, z: BALLPARK_R - 4 },
+  /** Seconds a ride takes, either way. */
+  time: 9,
+  /** How close counts as standing on a pad. */
+  padR: 3.2,
+} as const;
+
+type V3 = [number, number, number];
+/** The lift's path, world coordinates, as a cubic Bezier from the hill (0) to the gate (1). */
+export function skyLiftPoints(): [V3, V3, V3, V3] {
+  const g = SKY_LIFT.ground;
+  const p0: V3 = [g.x, g.y + 0.2, g.z];
+  const p3: V3 = [BALLPARK_AT[0] + SKY_LIFT.top.x, FIELD_Y + 0.05, BALLPARK_AT[1] + SKY_LIFT.top.z];
+  const p1: V3 = [g.x, g.y + 34, g.z];
+  const p2: V3 = [p3[0], p3[1] + 10, p3[2] + 46];
+  return [p0, p1, p2, p3];
+}
+/** Where a rider is at u in 0..1 along the lift (eased at both ends). */
+export function skyLiftAt(u: number): V3 {
+  const t0 = Math.max(0, Math.min(1, u));
+  const t = t0 * t0 * (3 - 2 * t0);
+  const [a, b, c, d] = skyLiftPoints();
+  const k = 1 - t;
+  const w = [k * k * k, 3 * k * k * t, 3 * k * t * t, t * t * t];
+  return [0, 1, 2].map((i) => w[0] * a[i] + w[1] * b[i] + w[2] * c[i] + w[3] * d[i]) as V3;
+}
 
 /** Home plate, and the mound 18.4 m (60 ft 6 in) north of it. */
 export const PLATE = { x: 0, z: 36 } as const;
@@ -97,9 +132,9 @@ export const BOARD = { x: -16, z: -64, w: 16, h: 8, y0: 4.5 } as const;
 
 // ---- Where things are ---------------------------------------------------------------
 
-/** On the island or its causeway (local), for the HUD and the music. */
+/** Over the island (local x, z), for the HUD and the music. Height is the caller's to check. */
 export function nearBallpark(x: number, z: number) {
-  return Math.hypot(x, z) < BALLPARK_R + 8 || (Math.abs(x - CAUSE_X) < CAUSE_HALF + 8 && z < 0 && z > CAUSE_Z0 - 6);
+  return Math.hypot(x, z) < BALLPARK_R + 8;
 }
 /** Close enough to the plate to step in (E). */
 export const BOX_R = 4.5;
@@ -288,7 +323,7 @@ export function judge(h: Hit): Outcome {
   // Over. Left of right-centre the outfield bleachers catch it; to right
   // field there is nothing behind the short wall but Vibe Cove.
   if (h.phi >= COVE_FROM && Math.hypot(land[0], land[1]) > BALLPARK_R - 1) {
-    const tSea = landTime(h, -GY);
+    const tSea = landTime(h, -FIELD_Y);
     const ds = vh * tSea;
     return { verdict: "splash", dist, feet, t: tSea, land: [PLATE.x + dx * ds, PLATE.z + dz * ds] };
   }

@@ -29,8 +29,8 @@ await page.waitForTimeout(8000);
 await page.evaluate(() => window.__cityDay?.(true));
 const snap = async (name) => { const url = await page.evaluate(() => window.__cityDebug.snapshot()); writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(",")[1], "base64")); console.log("→", name); };
 const shot = (s) => page.evaluate((s) => window.__cityLandmarks.shot(s), s);
-const A = [40, -275];
-const GY = 2.8;
+const A = [-420, 330];
+const GY = 60.8; // the field's height in the world: the island floats
 const at = (x, y, z) => [A[0] + x, y + GY, A[1] + z];
 const bp = (fn, ...a) => page.evaluate(([fn, a]) => window.__cityBallpark[fn](...a), [fn, a]);
 
@@ -42,7 +42,8 @@ if (want("views") || phone) {
 if (want("views")) {
   const views = [
     ["aerial", { eye: at(-40, 90, 150), look: at(0, 0, -5), fov: 50 }],
-    ["from-city", { eye: [40, 12, -150], look: at(0, 4, 40), fov: 55 }],
+    ["from-city", { eye: [10, 30, 250], look: at(0, -10, 0), fov: 50 }],
+    ["from-hill", { eye: [-300, 36, 150], look: at(0, -6, 0), fov: 60 }],
     ["behind-plate", { eye: at(0, 9, 62), look: at(0, 2, -20), fov: 60 }],
     ["cove", { eye: at(95, 14, -40), look: at(10, 3, -10), fov: 55 }],
     ["outfield", { eye: at(-5, 4, -40), look: at(0, 4, 50), fov: 65 }],
@@ -53,6 +54,24 @@ if (want("views")) {
     await snap(name);
   }
   await shot(null);
+}
+if (want("lift")) {
+  await bp("hill");
+  await page.waitForTimeout(3000);
+  console.log("at hill pad", JSON.stringify(await bp("ui")));
+  await shot({ eye: [-292, 40, 178], look: at(0, 0, 0), fov: 62 });
+  await page.waitForTimeout(2500);
+  await snap("lift-pad");
+  await shot(null);
+  await bp("act");
+  for (const [name, sec] of [["lift-ride", 4.5], ["lift-arrive", 6]]) {
+    await bp("settle", sec);
+    await page.waitForTimeout(3000);
+    await snap(name);
+    console.log(name, JSON.stringify(await bp("ui")));
+  }
+  await page.waitForTimeout(3000);
+  console.log("after", JSON.stringify(await page.evaluate(() => window.__cityLiveMap?.me?.() ?? null)));
 }
 if (want("derby") || phone) {
   await bp("plate");

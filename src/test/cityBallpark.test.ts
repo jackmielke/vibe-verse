@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   BALLPARK_AT,
   BALLPARK_R,
+  FIELD_Y,
+  LIFT,
+  SKY_LIFT,
+  skyLiftAt,
   BOARD,
   CHAMP,
   FENCE,
@@ -25,6 +29,7 @@ import {
   sweetFor,
 } from "@/city/ballpark/layout";
 import { SEA_ISLANDS } from "@/city/ocean";
+import { hillHeightAt } from "@/city/cableCar/layout";
 import { OBSTACLES } from "@/city/sealife/waters";
 
 /** The lower bowl's back row, above the field: the upper deck has to clear it. */
@@ -39,7 +44,9 @@ const NEIGHBOURS = [
 describe("the Vibe Ballpark", () => {
   it("keeps its island off the city plate and clear of its neighbours", () => {
     const [cx, cz] = BALLPARK_AT;
-    expect(cz + BALLPARK_R).toBeLessThan(-180);
+    // South-west of the city, past Vibe Hill and the Opera House, toward Trader Joe's Galaxy.
+    expect(cx + BALLPARK_R).toBeLessThan(-335);
+    expect(cz).toBeGreaterThan(262);
     for (const n of NEIGHBOURS) {
       const nx = Math.max(n.x0, Math.min(cx, n.x1));
       const nz = Math.max(n.z0, Math.min(cz, n.z1));
@@ -51,11 +58,30 @@ describe("the Vibe Ballpark", () => {
     }
   });
 
-  it("is a shoal in the sea and an obstacle to the whales", () => {
-    const s = SEA_ISLANDS.find((i) => i.name === "Vibe Ballpark");
-    expect(s?.x).toBe(BALLPARK_AT[0]);
-    expect(s?.z).toBe(BALLPARK_AT[1]);
-    expect(OBSTACLES.some((o) => o.name === "Vibe Ballpark")).toBe(true);
+  it("floats: no shoal in the sea, and the whales swim under it", () => {
+    expect(SEA_ISLANDS.some((i) => i.name === "Vibe Ballpark")).toBe(false);
+    expect(OBSTACLES.some((o) => o.name === "Vibe Ballpark")).toBe(false);
+    // High enough that the rock underneath clears the sea, well under Trader Joe's Galaxy.
+    expect(LIFT - 46).toBeGreaterThan(5);
+    expect(FIELD_Y).toBeLessThan(120);
+  });
+
+  it("runs the Sky Lift from the top of Vibe Hill to the gate", () => {
+    const [x0, y0, z0] = skyLiftAt(0);
+    expect(x0).toBeCloseTo(SKY_LIFT.ground.x, 3);
+    expect(z0).toBeCloseTo(SKY_LIFT.ground.z, 3);
+    expect(y0).toBeGreaterThan(SKY_LIFT.ground.y);
+    expect(hillHeightAt(SKY_LIFT.ground.x, SKY_LIFT.ground.z)).toBeCloseTo(SKY_LIFT.ground.y, 1);
+    const [x1, y1, z1] = skyLiftAt(1);
+    expect(x1).toBeCloseTo(BALLPARK_AT[0] + SKY_LIFT.top.x, 3);
+    expect(z1).toBeCloseTo(BALLPARK_AT[1] + SKY_LIFT.top.z, 3);
+    expect(y1).toBeCloseTo(FIELD_Y, 0);
+    // Never dips into the hill or the sea, never through the island's rock.
+    for (let u = 0; u <= 1; u += 0.01) {
+      const [x, y, z] = skyLiftAt(u);
+      expect(y).toBeGreaterThan(SKY_LIFT.ground.y - 0.1);
+      if (u < 0.95) expect(Math.hypot(x - BALLPARK_AT[0], z - BALLPARK_AT[1]) > BALLPARK_R - 1 || y > FIELD_Y - 0.5).toBe(true);
+    }
   });
 
   it("fits the field, the stands and the scoreboard on the island", () => {

@@ -6866,7 +6866,7 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
-        } else if (drivingKartRef.current < 0 && !activeMountRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.ui().near)) {
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.lifting() || ballparkRef.current.ui().near || ballparkRef.current.ui().lift)) {
           e.preventDefault();
           ballparkActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
@@ -9183,6 +9183,13 @@ export default function City() {
       leave: () => ballparkLeaveRef.current?.(),
       ui: () => ballpark.ui(),
       debug: () => ballpark.debug(),
+      ride: (dir: "up" | "down") => ballpark.ride(dir),
+      hill: () => {
+        ballpark.leave();
+        player.position.copy(ballpark.entrance);
+        vel.set(0, 0, 0);
+        onGround = false;
+      },
     };
     circusSpawnRef.current = () => {
       if (circus.riding()) circus.hopOff();
@@ -10235,6 +10242,18 @@ export default function City() {
         circusYaw = s.yaw;
         modelYaw = s.yaw;
         if (danceId !== "rest-ride") setDance("rest-ride", true);
+      } else if (ballpark.lifting()) {
+        // On the Sky Lift between Vibe Hill and the floating ballpark: it
+        // carries you; nothing you press moves you until it docks.
+        const s = ballpark.liftPose();
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          modelYaw = s.yaw;
+          modelHolder.rotation.y = modelYaw;
+        }
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
       } else if (ballpark.batting()) {
         // In the batter's box. The derby owns your position; Space swings.
         const s = ballpark.stance();

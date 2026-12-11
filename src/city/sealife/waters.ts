@@ -16,7 +16,6 @@ import { ASHRAM_AT } from "@/city/ashram";
 import { OPERA_AT } from "@/city/opera";
 import { ZOO_AT } from "@/city/zoo/layout";
 import { CIRCUS_AT, CIRCUS_R } from "@/city/circus/layout";
-import { BALLPARK_AT, BALLPARK_R } from "@/city/ballpark/layout";
 import { WILDS, STATUE, sdRoundRect } from "@/city/wilds/layout";
 
 export interface Disc {
@@ -38,7 +37,6 @@ export const OBSTACLES: Disc[] = [
   { x: ZOO_AT[0], z: ZOO_AT[1], r: 92, name: "Vibe Safari" },
   { x: STATUE.x, z: STATUE.z, r: STATUE.r + 24, name: "Spirit of Vibes" },
   { x: CIRCUS_AT[0], z: CIRCUS_AT[1], r: CIRCUS_R + 22, name: "Vibe Circus" },
-  { x: BALLPARK_AT[0], z: BALLPARK_AT[1], r: BALLPARK_R + 22, name: "Vibe Ballpark" },
   // Bridge towers (the deck is 11 m up, so swimming under it is fine).
   { x: -262, z: -140, r: 16, name: "Bridge east tower" },
   { x: -402, z: -140, r: 16, name: "Bridge west tower" },

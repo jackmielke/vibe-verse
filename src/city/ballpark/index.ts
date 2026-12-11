@@ -35,8 +35,11 @@ import {
   BOARD,
   CAUSE_HALF,
   CAUSE_X,
-  CAUSE_Z0,
-  CAUSE_Z1,
+  FIELD_Y,
+  LIFT,
+  SKY_LIFT,
+  skyLiftAt,
+  skyLiftPoints,
   CHAMP,
   CHAMP_NAME,
   COVE_FROM,
@@ -89,6 +92,10 @@ export interface BallparkHost {
 export interface BallparkUi {
   /** Close enough to the plate to step in. */
   near: boolean;
+  /** Standing on a Sky Lift pad: which way it would take you. */
+  lift: "up" | "down" | null;
+  /** Riding the Sky Lift. */
+  riding: boolean;
   mode: "walk" | "bat" | "done";
   homers: number;
   outs: number;
@@ -125,6 +132,12 @@ export interface Ballpark {
   /** E. Steps into the box (or out of it). True when it did something. */
   act(p: THREE.Vector3): boolean;
   batting(): boolean;
+  /** Riding the Sky Lift (City holds you on it). */
+  lifting(): boolean;
+  /** Where the Sky Lift has you this frame, and which way you face. */
+  liftPose(): { x: number; y: number; z: number; yaw: number } | null;
+  /** Dev: start a Sky Lift ride without standing on the pad. */
+  ride(dir: "up" | "down"): void;
   /** Where you stand and which way you face while batting. */
   stance(): { x: number; y: number; z: number; yaw: number } | null;
   /** 0 loaded, 1 follow-through: drives the `rest-bat` pose. */
@@ -145,7 +158,7 @@ export interface Ballpark {
   setAim(x: number, y: number): void;
   /** Another round, after one ends. */
   again(): void;
-  /** Out of the box. Returns where to stand. */
+  /** Out of the box (or off the lift). Returns where to stand. */
   leave(): THREE.Vector3 | null;
   cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
   ui(): BallparkUi;
@@ -223,7 +236,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   const low = !!opts.lowDetail;
   const group = new THREE.Group();
   group.name = "vibe-ballpark";
-  group.position.set(CX, 0, CZ);
+  group.position.set(CX, LIFT, CZ);
   const boxes: WorldBox[] = [];
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
@@ -234,7 +247,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   const rand = rng(1958);
 
   const collide = (x0: number, x1: number, z0: number, z1: number, base: number, top: number) => {
-    boxes.push({ minX: CX + Math.min(x0, x1), maxX: CX + Math.max(x0, x1), minZ: CZ + Math.min(z0, z1), maxZ: CZ + Math.max(z0, z1), base, height: top });
+    boxes.push({ minX: CX + Math.min(x0, x1), maxX: CX + Math.max(x0, x1), minZ: CZ + Math.min(z0, z1), maxZ: CZ + Math.max(z0, z1), base: base + LIFT, height: top + LIFT });
   };
 
   const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -398,14 +411,39 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     field.receiveShadow = true;
     field.userData.alwaysDraw = true;
     group.add(field);
-    const cg = new THREE.CylinderGeometry(BALLPARK_R, BALLPARK_R + 9, GY + 14, low ? 44 : 80, 2, true);
-    cg.translate(0, (GY - 14) / 2, 0);
-    group.add(new THREE.Mesh(geo(cg), cliffMat));
+    // The island floats: a stone rim, then a rough cone of rock and earth
+    // tapering to a point far below, like the other sky islands.
+    const rim = new THREE.CylinderGeometry(BALLPARK_R, BALLPARK_R - 1.5, 3.2, low ? 44 : 80, 1, true);
+    rim.translate(0, GY - 1.6, 0);
+    group.add(new THREE.Mesh(geo(rim), cliffMat));
+    const DEPTH = 46;
+    const cone = new THREE.CylinderGeometry(BALLPARK_R - 1.5, 3, DEPTH, low ? 36 : 64, low ? 6 : 10, false);
+    {
+      const cp = cone.attributes.position as THREE.BufferAttribute;
+      const rr = rng(77);
+      const jit = new Map<string, number>();
+      for (let i = 0; i < cp.count; i++) {
+        const x = cp.getX(i);
+        const y = cp.getY(i);
+        const z = cp.getZ(i);
+        if (y > DEPTH / 2 - 0.01) continue; // keep the top edge flush with the rim
+        const key = `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`;
+        let j = jit.get(key);
+        if (j === undefined) jit.set(key, (j = 0.82 + rr() * 0.32));
+        cp.setXYZ(i, x * j, y, z * j);
+      }
+      cone.computeVertexNormals();
+    }
+    cone.translate(0, GY - 3.2 - DEPTH / 2, 0);
+    const earthMat = mat(new THREE.MeshStandardMaterial({ color: 0x7a5636, roughness: 1, flatShading: true }));
+    const under = new THREE.Mesh(geo(cone), earthMat);
+    under.userData.alwaysDraw = true;
+    group.add(under);
     // Collision: the disc in strips.
     for (let z = -BALLPARK_R; z < BALLPARK_R; z += 2) {
       const mid = z < 0 && z + 2 > 0 ? 0 : Math.min(Math.abs(z), Math.abs(z + 2));
       const hw = Math.sqrt(Math.max(0, BALLPARK_R * BALLPARK_R - mid * mid));
-      if (hw > 0.5) collide(-hw, hw, z, z + 2, -3, GY);
+      if (hw > 0.5) collide(-hw, hw, z, z + 2, GY - 1.5, GY);
     }
     // A rail round the rim, so nobody strolls off into the cove.
     const segs = low ? 48 : 72;
@@ -414,7 +452,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       const a1 = ((i + 1) / segs) * Math.PI * 2;
       const mx = Math.cos((a0 + a1) / 2) * (BALLPARK_R - 0.4);
       const mz = Math.sin((a0 + a1) / 2) * (BALLPARK_R - 0.4);
-      // Leave the causeway's mouth open.
+      // Leave the gate's mouth open for the Sky Lift.
       if (mz > BALLPARK_R - 6 && Math.abs(mx - CAUSE_X) < CAUSE_HALF + 1) continue;
       const len = 2 * Math.PI * BALLPARK_R / segs;
       turned(metalMat, 0x2b2f38, mx, mz, len, 0.1, GY + 0.95, GY + 1.05, -(a0 + a1) / 2 + Math.PI / 2);
@@ -423,27 +461,57 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     }
   }
 
-  // ---- The causeway: a brick promenade with lamps ------------------------------------
+  // ---- The Sky Lift: a beam from Vibe Hill's summit up to the gate ------------------
+  // Pads glow; the path is a soft tube of light. Everything here is in the
+  // island's frame, so the hill pad is written relative to the island.
+  const liftPts = skyLiftPoints();
+  const toLocal = (p: [number, number, number]) => V(p[0] - CX, p[1] - LIFT, p[2] - CZ);
+  const liftBeamMat = mat(
+    new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  );
   {
-    const x0 = CAUSE_X - CAUSE_HALF;
-    const x1 = CAUSE_X + CAUSE_HALF;
-    const steps = 10;
-    for (let i = 0; i < steps; i++) {
-      const z0 = CAUSE_Z0 - i * 1;
-      box(paintMat, 0x9a5b45, x0, x1, -1, 1.2 + ((GY - 1.2) * (i + 1)) / steps, z0 - 1, z0);
-    }
-    const zs = CAUSE_Z0 - steps;
-    box(paintMat, 0xa6634a, x0, x1, GY - 0.4, GY, CAUSE_Z1, zs);
-    for (let z = zs - 2; z > CAUSE_Z1; z -= 4) for (const x of [x0 + 0.3, x1 - 0.3]) rod(paintMat, 0x5a4a40, V(x, -2.5, z), V(x, GY - 0.3, z), 0.22);
-    for (const x of [x0 + 0.15, x1 - 0.15]) {
-      rod(metalMat, 0x2b2f38, V(x, GY + 1, zs), V(x, GY + 1, CAUSE_Z1), 0.05, 6);
-      for (let z = zs; z >= CAUSE_Z1; z -= 2) rod(metalMat, 0x2b2f38, V(x, GY, z), V(x, GY + 1, z), 0.035, 5);
-      for (let z = zs - 3; z > CAUSE_Z1; z -= 9) {
-        rod(metalMat, 0x2b2f38, V(x, GY, z), V(x, GY + 4, z), 0.08, 8);
-        put(lampMat, new THREE.SphereGeometry(0.3, 12, 8).translate(x, GY + 4.2, z), 0xfff1c4);
-      }
-      collide(x - 0.2, x + 0.2, CAUSE_Z1, zs, GY, GY + 1.1);
-    }
+    const curve = new THREE.CubicBezierCurve3(...(liftPts.map(toLocal) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]));
+    const beam = new THREE.Mesh(geo(new THREE.TubeGeometry(curve, low ? 48 : 96, 0.9, 10, false)), liftBeamMat);
+    beam.frustumCulled = false;
+    beam.renderOrder = 5;
+    group.add(beam);
+    const core = new THREE.Mesh(geo(new THREE.TubeGeometry(curve, low ? 48 : 96, 0.22, 6, false)), mat(new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })));
+    core.frustumCulled = false;
+    group.add(core);
+    // The hill pad: a stone disc with a glowing ring, and a sign post.
+    const g = toLocal([SKY_LIFT.ground.x, SKY_LIFT.ground.y, SKY_LIFT.ground.z]);
+    put(paintMat, new THREE.CylinderGeometry(SKY_LIFT.padR + 0.6, SKY_LIFT.padR + 0.9, 0.3, 28).translate(g.x, g.y + 0.15, g.z), 0xd9d4c7);
+    put(glowMat, new THREE.TorusGeometry(SKY_LIFT.padR, 0.12, 6, 40).rotateX(Math.PI / 2).translate(g.x, g.y + 0.34, g.z), 0x9fe8ff);
+    put(glowMat, new THREE.CircleGeometry(1.2, 20).rotateX(-Math.PI / 2).translate(g.x, g.y + 0.32, g.z), 0xffd43b);
+    rod(metalMat, 0x2b2f38, V(g.x + SKY_LIFT.padR + 1.4, g.y, g.z), V(g.x + SKY_LIFT.padR + 1.4, g.y + 3.6, g.z), 0.08, 6);
+    // The dock at the gate.
+    const t = SKY_LIFT.top;
+    put(glowMat, new THREE.TorusGeometry(SKY_LIFT.padR, 0.12, 6, 40).rotateX(Math.PI / 2).translate(t.x, GY + 0.06, t.z), 0x9fe8ff);
+    put(glowMat, new THREE.CircleGeometry(1.2, 20).rotateX(-Math.PI / 2).translate(t.x, GY + 0.04, t.z), 0xffd43b);
+  }
+  // A sign on the hill: "SKY LIFT TO THE VIBE BALLPARK".
+  {
+    const g = toLocal([SKY_LIFT.ground.x, SKY_LIFT.ground.y, SKY_LIFT.ground.z]);
+    const signTex = tex(
+      canvasTex(512, 192, (x) => {
+        x.fillStyle = "#0d1526";
+        x.fillRect(0, 0, 512, 192);
+        x.strokeStyle = "#9fe8ff";
+        x.lineWidth = 8;
+        x.strokeRect(6, 6, 500, 180);
+        x.textAlign = "center";
+        x.fillStyle = "#9fe8ff";
+        x.font = "900 54px 'Arial Black', Impact, sans-serif";
+        x.fillText("SKY LIFT", 256, 78);
+        x.fillStyle = "#ffd43b";
+        x.font = "800 34px Arial, sans-serif";
+        x.fillText("to the Vibe Ballpark ⚾", 256, 140);
+      }),
+    );
+    const sign = new THREE.Mesh(geo(new THREE.PlaneGeometry(2.8, 1.05)), mat(new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })));
+    sign.position.set(g.x + SKY_LIFT.padR + 1.4, g.y + 3.9, g.z);
+    sign.rotation.y = Math.PI / 2;
+    group.add(sign);
   }
 
   // ---- The stands: tiers round the plate, a gap behind it for the gate ----------------
@@ -806,7 +874,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       k.add(head, body);
       const a = 0.28 + i * 0.16;
       const [kx, kz] = fromPlate(a, 112 + i * 7);
-      k.position.set(kx, 0.2, kz);
+      k.position.set(kx, 0.2 - LIFT, kz);
       k.rotation.y = a + i;
       kayaks.push(k);
       group.add(k);
@@ -948,13 +1016,13 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   let splashT = -1;
   const splashAt = (x: number, z: number) => {
     splashT = 0;
-    ring.position.set(x, 0.25, z);
+    ring.position.set(x, 0.25 - LIFT, z);
     ring.visible = true;
     drops.visible = true;
     for (let i = 0; i < DROPS; i++) {
       const a = rand() * Math.PI * 2;
       const s = 1 + rand() * 3;
-      dropPos.set([x, 0.3, z], i * 3);
+      dropPos.set([x, 0.3 - LIFT, z], i * 3);
       dropVel.set([Math.cos(a) * s, 5 + rand() * 6, Math.sin(a) * s], i * 3);
     }
   };
@@ -1077,6 +1145,23 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   let capped = false;
   let swingT = -1;
   let cheer = 0;
+  // The Sky Lift: direction, and progress 0 (hill) .. 1 (gate).
+  let liftDir: "up" | "down" | null = null;
+  let liftU = 0;
+  let liftPad: "up" | "down" | null = null;
+  const padAt = (p: THREE.Vector3): "up" | "down" | null => {
+    const g = SKY_LIFT.ground;
+    if (Math.hypot(p.x - g.x, p.z - g.z) < SKY_LIFT.padR + 0.6 && Math.abs(p.y - g.y) < 3) return "up";
+    const t = SKY_LIFT.top;
+    if (Math.hypot(p.x - (CX + t.x), p.z - (CZ + t.z)) < SKY_LIFT.padR + 0.6 && Math.abs(p.y - FIELD_Y) < 3) return "down";
+    return null;
+  };
+  const startLift = (dir: "up" | "down") => {
+    liftDir = dir;
+    liftU = dir === "up" ? 0 : 1;
+    audio.wake();
+    audio.whoosh();
+  };
   // The contact ring, in plate coordinates (x across, y above the field).
   let aimX = 0;
   let aimY = ZONE_MID;
@@ -1250,7 +1335,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       for (let i = 0; i < DROPS; i++) {
         dropVel[i * 3 + 1] -= 14 * dt;
         dropPos[i * 3] += dropVel[i * 3] * dt;
-        dropPos[i * 3 + 1] = Math.max(0, dropPos[i * 3 + 1] + dropVel[i * 3 + 1] * dt);
+        dropPos[i * 3 + 1] = Math.max(-LIFT, dropPos[i * 3 + 1] + dropVel[i * 3 + 1] * dt);
         dropPos[i * 3 + 2] += dropVel[i * 3 + 2] * dt;
       }
       (dropGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
@@ -1334,7 +1419,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         resolve(outcome.verdict, outcome.feet);
         [bx, by, bz] = flightAt(hit, endT);
       }
-      ball.position.set(bx, GY + Math.max(outcome.verdict === "splash" ? -GY : 0, by), bz);
+      ball.position.set(bx, GY + Math.max(outcome.verdict === "splash" ? -FIELD_Y : 0, by), bz);
       pushTrail(ball.position.x, ball.position.y, ball.position.z);
     }
     if (phase === "result") {
@@ -1371,14 +1456,22 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   const self: Ballpark = {
     group,
     boxes,
-    entrance: new THREE.Vector3(CX + CAUSE_X, 1, CZ + CAUSE_Z0 + 4),
-    spawn: new THREE.Vector3(CX + CAUSE_X, GY + 0.3, CZ + BALLPARK_R - 8),
+    entrance: new THREE.Vector3(SKY_LIFT.ground.x + SKY_LIFT.padR - 1.4, SKY_LIFT.ground.y + 0.4, SKY_LIFT.ground.z),
+    spawn: new THREE.Vector3(CX + CAUSE_X, FIELD_Y + 0.3, CZ + BALLPARK_R - 9),
     spawnYaw: 0,
     snowMaterials: [paintMat],
     contains(p) {
-      return nearBallpark(p.x - CX, p.z - CZ) && p.y > -5 && p.y < 80;
+      return nearBallpark(p.x - CX, p.z - CZ) && p.y > LIFT - 5 && p.y < LIFT + 80;
     },
     act(p) {
+      if (liftDir) return true;
+      if (mode === "walk") {
+        const pad = padAt(p);
+        if (pad) {
+          startLift(pad);
+          return true;
+        }
+      }
       if (mode !== "walk") {
         self.leave();
         return true;
@@ -1389,9 +1482,22 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       return true;
     },
     batting: () => mode !== "walk",
+    lifting: () => liftDir !== null,
+    liftPose() {
+      if (!liftDir) return null;
+      const [x, y, z] = skyLiftAt(liftU);
+      const [ax, , az] = skyLiftAt(Math.min(1, liftU + 0.02));
+      const [bx, , bz] = skyLiftAt(Math.max(0, liftU - 0.02));
+      const dx = liftDir === "up" ? ax - bx : bx - ax;
+      const dz = liftDir === "up" ? az - bz : bz - az;
+      return { x, y: y + Math.sin(Math.min(1, liftU) * Math.PI) * 0.4, z, yaw: Math.atan2(dx, dz) };
+    },
+    ride(dir) {
+      if (mode === "walk") startLift(dir);
+    },
     stance() {
       if (mode === "walk") return null;
-      return { x: CX + stanceAt.x, y: GY + 0.02, z: CZ + stanceAt.z, yaw: STANCE_YAW };
+      return { x: CX + stanceAt.x, y: FIELD_Y + 0.02, z: CZ + stanceAt.z, yaw: STANCE_YAW };
     },
     swingPhase() {
       if (swingT < 0) return 0;
@@ -1458,7 +1564,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       bat.visible = false;
       camInit = false;
       boardDirty = true;
-      return new THREE.Vector3(CX + PLATE.x - 3, GY + 0.3, CZ + PLATE.z + 5);
+      return new THREE.Vector3(CX + PLATE.x - 3, FIELD_Y + 0.3, CZ + PLATE.z + 5);
     },
     cameraShot(aspect) {
       if (mode === "walk") return null;
@@ -1473,14 +1579,16 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         camInit = true;
       }
       return {
-        eye: new THREE.Vector3(CX + eye.x, eye.y, CZ + eye.z),
-        look: new THREE.Vector3(CX + look.x, look.y, CZ + look.z),
+        eye: new THREE.Vector3(CX + eye.x, LIFT + eye.y, CZ + eye.z),
+        look: new THREE.Vector3(CX + look.x, LIFT + look.y, CZ + look.z),
         fov,
       };
     },
     ui() {
       return {
         near: mode === "walk" && near,
+        lift: mode === "walk" && !liftDir ? liftPad : null,
+        riding: liftDir !== null,
         mode,
         homers,
         outs,
@@ -1503,7 +1611,18 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       night = o.night;
       const lx = player.x - CX;
       const lz = player.z - CZ;
-      const inside = nearBallpark(lx, lz);
+      liftPad = padAt(player);
+      if (liftDir) {
+        liftU += ((liftDir === "up" ? 1 : -1) * Math.min(0.05, Math.max(0, dt))) / SKY_LIFT.time;
+        liftBeamMat.opacity = 0.45;
+        if (liftU >= 1 || liftU <= 0) {
+          liftU = Math.max(0, Math.min(1, liftU));
+          liftDir = null;
+          liftBeamMat.opacity = 0.28;
+        }
+      }
+      const onIsland = Math.abs(player.y - FIELD_Y) < 8;
+      const inside = nearBallpark(lx, lz) && onIsland;
       near = inside && atPlate(lx, lz);
       audio.setMuted(o.muted);
       audio.setLevel(inside ? (mode === "walk" ? 0.35 : 0.8) : 0);
@@ -1556,7 +1675,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       // The kayakers bob in the cove.
       for (let i = 0; i < kayaks.length; i++) {
         const k = kayaks[i];
-        k.position.y = 0.15 + Math.sin(clock * 1.3 + i * 2) * 0.12;
+        k.position.y = 0.15 - LIFT + Math.sin(clock * 1.3 + i * 2) * 0.12;
         k.rotation.z = Math.sin(clock * 1.1 + i) * 0.08;
       }
       if (boardDirty || (last && bannerAge() > 4 && bannerAge() < 4 + d + 1e-6)) {
@@ -1567,6 +1686,13 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     settle(sec) {
       const n = Math.ceil(sec / (1 / 60));
       for (let i = 0; i < n; i++) step(1 / 60);
+      if (liftDir) {
+        liftU += ((liftDir === "up" ? 1 : -1) * sec) / SKY_LIFT.time;
+        if (liftU >= 1 || liftU <= 0) {
+          liftU = Math.max(0, Math.min(1, liftU));
+          liftDir = null;
+        }
+      }
     },
     swingAt(err, aim = [0, 0], power = 1) {
       if (mode !== "bat") return null;

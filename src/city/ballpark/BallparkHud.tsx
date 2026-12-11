@@ -36,7 +36,7 @@ export function BallparkHud(props: {
     let id = 0;
     const tick = () => {
       const u = props.ballpark.current?.ui() ?? null;
-      const show = u && (u.near || u.mode !== "walk") ? u : null;
+      const show = u && (u.near || u.lift || u.riding || u.mode !== "walk") ? u : null;
       const key = show ? JSON.stringify({ ...show, bannerAge: show.bannerAge < 2.4 ? 1 : 0 }) : "";
       if (key !== lastKey.current) {
         lastKey.current = key;
@@ -104,6 +104,31 @@ export function BallparkHud(props: {
   const bg = { background: "rgba(13,21,38,0.72)" };
   const k = (key: string) => (props.isTouch ? "" : ` (${key})`);
   const blur = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.blur();
+
+  if (ui.mode === "walk" && (ui.riding || ui.lift)) {
+    if (ui.riding) {
+      return (
+        <div className="pointer-events-none select-none text-sm font-bold text-cyan-100 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" data-ballpark>
+          ☁️ Riding the Sky Lift
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-col items-center gap-2 pointer-events-auto select-none" data-ballpark>
+        <button
+          onClick={(e) => {
+            props.onAct();
+            blur(e);
+          }}
+          className={`${panel} rounded-full px-5 py-2.5 text-sm border-2 border-cyan-200/80 shadow-[0_0_18px_rgba(159,232,255,0.45)] hover:bg-white/10`}
+          style={bg}
+        >
+          {ui.lift === "up" ? "☁️ Sky Lift up to the Vibe Ballpark" : "☁️ Sky Lift down to Vibe Hill"}
+          {k("E")}
+        </button>
+      </div>
+    );
+  }
 
   if (ui.mode === "walk") {
     return (

@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "ballpark-floats",
+    date: "2026-12-11",
+    emoji: "⚾",
+    title: "The Vibe Ballpark floats now",
+    body: "The ballpark lifted off the north shore and now floats high over the bay behind the Opera House and Vibe Hill, near the Trader Joe's islands. Ride the Sky Lift from the top of Vibe Hill (E on the glowing pad) straight up to the gate. Splash hits now drop all the way to the sea.",
+    tag: "update",
+  },
+  {
     id: "daily-waits",
     date: "2026-12-11",
     emoji: "✨",

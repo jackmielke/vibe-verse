@@ -353,10 +353,18 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
 
 ## The Vibe Ballpark (Home Run Derby)
 
-A bayside ballpark on its own island off /city's north-east corner (centre
-190, -262, radius 72, a short causeway north along x = 190 from the corner's
-sand; it sat mid-north-shore at 40, -275 until Dec 9 2026, and Placida's city
-dock moved from x = 140 to x = 100 to clear its ferry): `src/city/ballpark/` (`layout.ts`
+A ballpark on a floating island in the sky south-west of /city, behind the
+Opera House and Vibe Hill toward the Trader Joe's islands (Jack, Dec 9 2026:
+"the island should be floating"). Centre (-420, 330), radius 72, the whole
+group lifted `LIFT` (58 m), so the field is at `FIELD_Y` (60.8): local
+coordinates are unchanged, and every world-space y (collision boxes, camera
+shots, spawn, splashes) adds `LIFT`. A jittered rock cone hangs under it. No
+`SEA_ISLANDS` or sea-life obstacle entry: it is not in the water. The way up
+is the **Sky Lift** (`SKY_LIFT`, `skyLiftAt`): a glowing beam from a pad on
+Vibe Hill's summit (-304, 152) to the gate, 9 s each way, E on either pad;
+City's movement branch holds the rider on `ballpark.liftPose()`. (It sat on
+the north shore at 190, -262 and 40, -275 before; Placida's city dock moved
+to x = 100 for it then.) `src/city/ballpark/` (`layout.ts`
 pure numbers and the physics of a pitch and a swing, `index.ts` the park and
 the game, `audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a
 derby: five outs (Jack, Dec 9: ten was too many), Robo-Ace pitches, the
@@ -387,9 +395,11 @@ catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
   batter pose is `rest-bat` in dances.ts, driven through `HELD_PHASE`.
 - Tested in `src/test/cityBallpark.test.ts`. `?spawn=ballpark`;
   `window.__cityBallpark.{go, plate, act, swing, press, release, aim,
-  setAim, swingAt(err, aim, power), settle, again, leave, ui, debug}`. A pitch
+  setAim, swingAt(err, aim, power), settle, again, leave, ui, debug,
+  ride(dir), hill}` (`hill` stands you on the lift pad). A pitch
   crosses the plate between two SwiftShader frames, so use `swingAt` and
-  `settle`. `node scripts/city-ballpark.mjs <dir> [views|derby|phone]` plays
+  `settle`. `node scripts/city-ballpark.mjs <dir> [views|lift|derby|phone]` rides
+  the lift, plays
   a round and photographs the fireworks.
 
 ## The Wilds (second land, the Safari and the Great Pyramid)
@@ -400,8 +410,7 @@ them). `src/city/wilds/` (`layout.ts` pure, every number, the ground and
 the tomb's rooms; `index.ts` the build and the logic; `WildsHud.tsx`).
 Land x 440 to 1000, z -380 to 340, one `SEA_ISLANDS` rounded rect. The
 bridge runs out the city's south edge street (z = 180) from x = 176;
-the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the ballpark
-(190, -262) and the Circus (285, 100).
+the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Circus (285, 100).
 
 - **The ground is analytic** (`heightAt`, chained into City's
   `analyticHeightAt`): savanna west, desert east (`desertness`), jungle mesa
