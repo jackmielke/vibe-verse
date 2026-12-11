@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T06:17:40.809Z",
+ "generated": "2026-12-11T09:35:29.405Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4400,6 +4400,14 @@
  "whatsNew": [
   {
    "date": "2026-12-11",
+   "emoji": "⚾",
+   "title": "The Vibe Ballpark floats now",
+   "body": "The ballpark lifted off the north shore and now floats high over the bay behind the Opera House and Vibe Hill, near the Trader Joe's islands. Ride the Sky Lift from the top of Vibe Hill (E on the glowing pad) straight up to the gate. Splash hits now drop all the way to the sea.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-11",
    "emoji": "✨",
    "title": "The daily film waits until you ask",
    "body": "Opening the Vibe Verse no longer plays a film over the page. When there is a new Daily, New glows. Open it and the film is at the top, and every day so far is still there to scroll.",
@@ -4868,14 +4876,6 @@
    "title": "The Vibe Circus",
    "body": "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
    "route": "/city?spawn=circus",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🛫",
-   "title": "Vibe Airport took off into the sky",
-   "body": "The airport is now a floating island, smaller and higher, hovering 40 metres over the sea on glowing thrusters. Walk the causeway off Vibe City's north-west shore and stand on the light in the Sky Lift to ride up. Planes now roll off the edge of the island when they take off, and a Vibe Air shuttle flies laps out to the aircraft carrier, lands on the deck and gets flung off the bow by the catapult.",
-   "route": "/city?spawn=airport",
    "world": "Vibe City"
   }
  ]
