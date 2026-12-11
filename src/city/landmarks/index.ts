@@ -383,7 +383,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
       radius: hydro ? 4.2 : 3.4,
       height: 2.6,
       swim: true,
-      available: () => !ride,
+      available: () => !ride && b.blown <= 0,
       act() {
         ride = { kind: "boat", b };
         emit({
@@ -419,7 +419,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     return b ? marina.landing(b.x, b.z, 4.5) : null;
   };
   const boatReadout = (b: Boat) => {
-    const kn = `${Math.round(Math.abs(b.speed) * 1.94)} kn`;
+    const kn = `${Math.round(Math.abs(b.speed) * 1.94)} kn${b.hp < 100 ? ` · hull ${Math.max(0, Math.round(b.hp))}%` : ""}`;
     const r = marina.race();
     if (r.lap === null) return b.id.startsWith("hydro") ? `${kn} · to the start gate` : kn;
     return `${kn} · ${clock(r.lap)} · gate ${r.next === 0 ? r.gates : r.next}/${r.gates}`;
@@ -523,6 +523,15 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         hb ? { boat: hb, throttle: THREE.MathUtils.clamp(throttle + touchThrottle, -1, 1), steer: THREE.MathUtils.clamp(steer + touchSteer, -1, 1) } : null,
       );
       for (const b of boats) boatSpots.get(b)!.set(b.x, b.seat.y - 0.9, b.z);
+      if (hb && hb.blown > 0) {
+        // The boat blew up under the driver: thrown clear into the water.
+        const a = Math.random() * Math.PI * 2;
+        release = new THREE.Vector3(hb.x + Math.cos(a) * 5, hb.seat.y - 0.6, hb.z + Math.sin(a) * 5);
+        ride = null;
+        emit({ type: "arrive", key: "marina", title: "💥 BOOM!", description: `${hb.spec.name} went up in a fireball. You were thrown clear. A new boat will be at the dock in a few seconds.` });
+      } else if (mev?.type === "boom") {
+        emit({ type: "depart", key: "marina", title: "💥 Boom!", description: `${mev.name} blew up. Ram boats and buoys hard enough and they go off.` });
+      }
       if (mev?.type === "start") emit({ type: "depart", key: "marina", title: "🏁 The clock is running", description: "Take every buoy gate in order, then back through the start." });
       else if (mev?.type === "gate") emit({ type: "depart", key: "marina" });
       else if (mev?.type === "lap")
