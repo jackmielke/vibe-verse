@@ -85,7 +85,12 @@ export interface ChatMessage {
   agent?: boolean;
   /** Sender's auth user id when known — what Report/Block keys on. */
   fromId?: string;
+  /** "near" = only people within NEARBY_CHAT_RADIUS heard it. */
+  scope?: "near" | "all";
 }
+
+/** How far a nearby message carries, in metres. */
+export const NEARBY_CHAT_RADIUS = 25;
 
 export type EmoteName = "wave" | "dance" | "sit" | "point" | "heart" | "laugh";
 
@@ -128,7 +133,7 @@ export interface Multiplayer {
   update(dt: number, me: PlayerState): void;
   peerStates(): Array<{ name: string; char: string; design: string | null; mount: MountKind | null; x: number; y: number; z: number; }>;
   skyState(): { it: string | null; self: boolean; players: number; name: string | null; online: boolean; };
-  sendChat(text: string): void;
+  sendChat(text: string, scope?: "near" | "all"): void;
   setName(name: string): void;
   setUserId(userId: string | null): void;
   sendTimeMode(day: boolean): void;
@@ -880,14 +885,18 @@ export function createMultiplayer(opts: {
       })
       .on("broadcast", { event: "sky-tag" }, ({payload}) => receiveTag(payload))
       .on("broadcast", { event: "chat" }, ({ payload }) => {
-        const m = payload as { id: string; name: string; text: string };
+        const m = payload as { id: string; name: string; text: string; near?: { x: number; z: number } };
         if (!m?.text) return;
+        if (m.near) {
+          const here = prevMe ?? ownState;
+          if (!here || Math.hypot(m.near.x - here.x, m.near.z - here.z) > NEARBY_CHAT_RADIUS) return;
+        }
         const g = ghosts.get(m.id);
         const fromId = g?.userId ?? peerMeta.get(m.id)?.userId ?? undefined;
         if (isBlocked(m.name, fromId) || keyBlocked(m.id)) return;
         if (g) showChatOn(g, m.text);
         noteSafetyContent("city", { name: m.name, id: fromId, text: m.text });
-        onChat({ id: `${m.id}-${Date.now()}`, name: m.name, text: m.text, ts: Date.now(), fromId });
+        onChat({ id: `${m.id}-${Date.now()}`, name: m.name, text: m.text, ts: Date.now(), fromId, scope: m.near ? "near" : "all" });
       })
       .on("broadcast", { event: "time-mode" }, ({ payload }) => {
         const p = payload as { day: boolean; id: string };
@@ -1242,9 +1251,11 @@ export function createMultiplayer(opts: {
       const spent = performance.now() - t0;
       stats.updateMs += (spent - stats.updateMs) * 0.1;
     },
-    sendChat(text) {
-      const msg = { id: sessionId, name: myName, text: text.slice(0, 280) };
-      onChat({ id: `${sessionId}-${Date.now()}`, name: myName, text: msg.text, ts: Date.now(), self: true });
+    sendChat(text, scope = "all") {
+      const here = prevMe ?? ownState;
+      const near = scope === "near" && here ? { x: Math.round(here.x * 10) / 10, z: Math.round(here.z * 10) / 10 } : undefined;
+      const msg = { id: sessionId, name: myName, text: text.slice(0, 280), ...(near ? { near } : {}) };
+      onChat({ id: `${sessionId}-${Date.now()}`, name: myName, text: msg.text, ts: Date.now(), self: true, scope: near ? "near" : "all" });
       if (online && channel) {
         void channel.send({ type: "broadcast", event: "chat", payload: msg });
       }

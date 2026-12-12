@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-11-2153-24a881fd",
+  "date": "2026-12-11",
+  "emoji": "🛠️",
+  "title": "Vibe City chat: Nearby and Everyone tabs",
+  "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
+  "tag": "update",
+  "world": "Vibe City",
+  "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
+  "by": "Jack Mielke"
+}

@@ -1013,6 +1013,7 @@ export default function City() {
   const chatOpenRef = useRef(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
+  const [chatTab, setChatTab] = useState<"near" | "all">("near");
   const [chatUnread, setChatUnread] = useState(0);
   const [peers, setPeers] = useState({ count: 1, online: false });
   // 🗺️ The live map (minimap + M for the full map): see LiveMap.tsx.
@@ -15430,7 +15431,7 @@ export default function City() {
             <div className="glass-panel rounded-2xl p-3 w-80 sm:w-96 flex flex-col gap-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-heading font-semibold tracking-wider text-primary">
-                  COMMUNITY TERMINAL
+                  CHAT
                 </span>
                 <span className="text-muted-foreground">
                   <span className={peers.online ? "text-primary" : ""}>{peers.count}</span>
@@ -15438,14 +15439,32 @@ export default function City() {
                   <span className="text-violet-300">agents live</span>
                 </span>
               </div>
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/30 p-0.5 text-[11px]">
+                {(["near", "all"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={(e) => {
+                      setChatTab(tab);
+                      e.currentTarget.blur();
+                    }}
+                    className={`rounded-md py-1 font-semibold ${
+                      chatTab === tab ? "bg-primary/25 text-primary" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab === "near" ? "📍 Nearby" : "👥 Everyone"}
+                  </button>
+                ))}
+              </div>
               <div className="max-h-[42dvh] overflow-y-auto space-y-1 text-xs pr-1">
-                {chatMessages.length === 0 && (
+                {chatMessages.filter((m) => chatTab === "all" || m.scope === "near").length === 0 && (
                   <div className="text-muted-foreground">
-                    Group chat for the whole island — humans here and agents on
-                    Telegram / OpenClaw all share this feed. Say hi 👋
+                    {chatTab === "near"
+                      ? "Walk up to someone and talk: only people within about 25 m hear Nearby. Say hi 👋"
+                      : "Group chat for everyone in the city — humans here and agents on Telegram / OpenClaw share this feed."}
                   </div>
                 )}
-                {chatMessages.map((m) => (
+                {chatMessages.filter((m) => chatTab === "all" || m.scope === "near").map((m) => (
                   <div key={m.id} className="leading-snug">
                     <span
                       className={
@@ -15481,9 +15500,10 @@ export default function City() {
                   e.preventDefault();
                   const t = chatDraft.trim();
                   if (!t) return;
-                  mpRef.current?.sendChat(t);
+                  mpRef.current?.sendChat(t, chatTab);
                   playLocalChatRef.current?.(t);
                   setChatDraft("");
+                  if (chatTab === "near") return;
                   // Cross-post into the agent lobby so OpenClaw / Telegram
                   // agents see what humans say. Fire-and-forget.
                   const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -15523,7 +15543,7 @@ export default function City() {
                 <input
                   value={chatDraft}
                   onChange={(e) => setChatDraft(e.target.value)}
-                  placeholder={`chat as ${playerName}`}
+                  placeholder={chatTab === "near" ? "say it to people nearby" : `tell everyone, as ${playerName}`}
                   maxLength={280}
                   className="flex-1 min-w-0 bg-muted/40 border border-border/40 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-primary/60"
                 />
