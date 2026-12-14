@@ -17,6 +17,7 @@ const PORT = Number(process.env.SF_PORT ?? 5177);
 const BASE = `http://127.0.0.1:${PORT}`;
 const FRAMES = process.env.EMP_DIR ?? "/tmp/empyrean-calm-frames";
 const OUT = process.argv[2] ?? "/opt/cursor/artifacts/empyrean-calm-flythrough.mp4";
+const STILLS = "/opt/cursor/artifacts";
 
 const POOL = { x: -32, z: -18 };
 const RIM = { x: -318, z: 28 };
@@ -112,40 +113,64 @@ await page.evaluate(({ pool, notes }) => {
 
 /**
  * Body position, camera yaw/pitch, boom length, breath seconds.
- * Pitch is positive downward.
+ * Pitch is positive downward. The lens sits at
+ * target + (sin(yaw), sin(pitch), cos(yaw)) * dist and looks back at the body,
+ * so a lantern between the lens and the body is yaw = +PI/2 when the body is
+ * west of it.
  */
 const shots = [];
-for (let i = 0; i < 16; i++) {
-  const yaw = -0.7 + i * 0.07;
+// Orbit the pool from above so the rise, the column and the rings fill the frame.
+for (let i = 0; i < 12; i++) {
+  const yaw = -0.5 + i * 0.2;
   shots.push({
-    at: [POOL.x + 2, 623.2, POOL.z + 2],
-    look: [yaw, 0.42],
-    dist: 11,
-    breath: i * (10 / 16),
+    at: [POOL.x + Math.sin(yaw) * 7, 622.5, POOL.z + Math.cos(yaw) * 7],
+    look: [yaw, 0.82],
+    dist: 16,
+    breath: (i / 12) * 10,
     name: `pool-${String(i).padStart(2, "0")}`,
+    still: i === 5 ? "empyrean-still-pool.jpg" : "",
   });
 }
-for (let i = 0; i < 8; i++) {
+// The body stays west of one lantern. The lens is east of it, so the paper
+// sits between them and the character does not stand inside the shell.
+const focus = { x: POOL.x - 18, y: 622 + 30, z: POOL.z + 10 };
+for (let i = 0; i < 12; i++) {
   shots.push({
-    at: [POOL.x, 628, POOL.z + 6],
-    look: [-0.15 + i * 0.04, -0.55 - i * 0.03],
-    dist: 5,
+    at: [focus.x - 5.5, focus.y - 0.3, focus.z + (i - 5.5) * 0.55],
+    look: [Math.PI / 2 + (i - 5.5) * 0.025, -0.02 + (i - 5.5) * 0.012],
+    dist: 15,
     breath: 4,
-    name: `sky-${String(i).padStart(2, "0")}`,
+    name: `lantern-${String(i).padStart(2, "0")}`,
+    still: i === 5 ? "empyrean-lantern-sky.jpg" : "",
   });
 }
+// Quiet Rim: stand south-east of the beacon and look west. A steeper pitch
+// fills the frame with paving and loses the column on the horizon; this one
+// keeps the lantern head, the beam and the rings beside an ordinary bench.
 for (let i = 0; i < 8; i++) {
+  const yaw = Math.PI / 2 + (i - 3.5) * 0.018;
   shots.push({
-    at: [RIM.x + 6, 622.4, RIM.z],
-    look: [Math.PI / 2 + i * 0.05, 0.08 - i * 0.04],
-    dist: 7,
-    breath: 2,
+    at: [RIM.x + 5, 622.2, RIM.z + 3],
+    look: [yaw, 0.12],
+    dist: 11,
+    breath: 3,
     name: `rim-${String(i).padStart(2, "0")}`,
+    still: i === 3 ? "empyrean-quiet-rim.jpg" : "",
   });
 }
 
+// EMP_ONLY=rim,horizon reshoots those beats and leaves the other frames in place.
+const only = (process.env.EMP_ONLY ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const wantShot = (name) => only.length === 0 || only.some((p) => name.startsWith(p));
+const wantHorizon = only.length === 0 || only.includes("horizon");
+
 let n = 0;
+let firstShot = true;
 for (const shot of shots) {
+  if (!wantShot(shot.name)) {
+    n++;
+    continue;
+  }
   await page.evaluate((s) => {
     const d = window.__empyrean;
     d.freeze(true);
@@ -154,11 +179,40 @@ for (const shot of shots) {
     d.look(s.look[0], s.look[1]);
     d.dist(s.dist);
   }, shot);
-  await page.waitForTimeout(n === 0 ? 4000 : 900);
+  // Warp clears the camera's placed flag, so the next frame snaps. Wait for
+  // that frame: a wall-clock pause under SwiftShader often screenshots the
+  // picture from before the snap.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  if (firstShot) await page.waitForTimeout(1500);
+  firstShot = false;
   const file = `${FRAMES}/${String(n).padStart(2, "0")}.jpg`;
   await page.screenshot({ path: file, type: "jpeg", quality: 82 });
+  if (shot.still) {
+    await page.screenshot({ path: `${STILLS}/${shot.still}`, type: "jpeg", quality: 86 });
+    console.log("still", shot.still);
+  }
   console.log(shot.name, file);
   n++;
+}
+
+if (wantHorizon) {
+  await page.goto(`${BASE}/horizon`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  await page.waitForSelector("iframe", { timeout: 60000 });
+  const garden = await (await page.locator("iframe").elementHandle()).contentFrame();
+  if (!garden) {
+    console.error("horizon frame never attached");
+  } else {
+    await garden.waitForFunction(() => typeof window.__horizon === "object" && window.__horizon.lanterns() >= 5, null, { timeout: 60000 });
+    await page.waitForTimeout(4000);
+    await garden.evaluate(() => {
+      const w = document.getElementById("welcome");
+      if (w) w.hidden = true;
+      document.getElementById("lanternAsk")?.setAttribute("hidden", "");
+    });
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${STILLS}/horizon-lanterns.jpg`, type: "jpeg", quality: 86 });
+    console.log("still horizon-lanterns.jpg");
+  }
 }
 
 await browser.close();

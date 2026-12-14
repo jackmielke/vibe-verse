@@ -45,7 +45,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "🏮",
     title: "Lanterns and a still pool in the Empyrean",
     body:
-      "In the Empyrean you can release a gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six, and the jetpack eases while you are near it. At the west rim, the Quiet Rim asks you to name one good thing.",
+      "In the Empyrean, release a paper gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six: the water rises, a column of light grows, and rings spread across the pool. The jetpack eases while you stand there. A warm beacon marks the Quiet Rim on the west edge, where you can name one good thing. Horizon Garden keeps a few of the same lanterns over the pond.",
     tag: "new",
     route: "/empyrean",
     world: "The Empyrean",

@@ -1,21 +1,28 @@
 /**
  * GRATITUDE LANTERNS — floating messages of thanks.
  *
- * A lantern is a paper shell and a halo sprite. It does not carry a real
- * light: a PointLight that appears and disappears changes every shader's
- * light count and recompiles the city. The shell climbs from wherever it was
- * released. Life is that climb, not a height above the snow, because the deck
- * itself is already six hundred metres up.
+ * A lantern is a paper shell, a brighter belly inside it, dark ribs and
+ * hoops, and a small halo. It does not carry a real light: a PointLight that
+ * appears and disappears changes every shader's light count and recompiles
+ * the city. The shell climbs from wherever it was released. Life is that
+ * climb, not a height above the snow, because the deck itself is already six
+ * hundred metres up.
+ *
+ * The halo stays just outside the paper. A halo many times the shell reads
+ * as a glowing orb and hides the ribs.
  */
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { BuildContext, FrameContext, InteractiveSystem, Interactable } from "./types";
-import { LANTERN_RISE, lanternOpacity } from "./wellbeing";
+import { LANTERN_RIBS, LANTERN_RISE, lanternOpacity, lanternProfile } from "./wellbeing";
 
 const MAX_LANTERNS = 48;
 const DRIFT_SPEED = 0.55;
 const SWAY = 0.22;
 const READ_RADIUS = 7;
+/** World size of the paper. Large enough to read from the orbit camera, small enough to stay a lantern. */
+const MODEL_SCALE = 1.5;
 
 export interface LanternData {
   id: string;
@@ -33,6 +40,8 @@ interface LanternMesh {
   data: LanternData;
   group: THREE.Group;
   shell: THREE.Mesh;
+  belly: THREE.Mesh;
+  frame: THREE.Mesh;
   halo: THREE.Sprite;
   age: number;
 }
@@ -50,17 +59,106 @@ export interface LanternsSystem extends InteractiveSystem {
   pick(raycaster: THREE.Raycaster): LanternHit | null;
 }
 
-function makeShellGeometry(): THREE.LatheGeometry {
+function shellPoints(): THREE.Vector2[] {
   const pts: THREE.Vector2[] = [];
-  const n = 14;
+  const n = 22;
   for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const y = (t - 0.5) * 2.4;
-    const belly = Math.sin(t * Math.PI);
-    const r = 0.28 + belly * 0.72 - Math.pow(Math.abs(t - 0.5) * 2, 6) * 0.08;
-    pts.push(new THREE.Vector2(Math.max(0.12, r), y));
+    const p = lanternProfile(i / n);
+    pts.push(new THREE.Vector2(p.r, p.y));
   }
-  return new THREE.LatheGeometry(pts, 12);
+  return pts;
+}
+
+function makeShellGeometry(): THREE.LatheGeometry {
+  const geo = new THREE.LatheGeometry(shellPoints(), 20);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+  }
+  const span = Math.max(0.001, yMax - yMin);
+  for (let i = 0; i < pos.count; i++) {
+    const yn = (pos.getY(i) - yMin) / span;
+    const belly = Math.sin(yn * Math.PI);
+    colors[i * 3] = 1;
+    colors[i * 3 + 1] = 0.78 + belly * 0.16;
+    colors[i * 3 + 2] = 0.48 + belly * 0.28;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/** Dark ribs, cinch hoops, a crown and a tassel. Shared by every lantern. */
+function makeFrameGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const samples = 16;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < LANTERN_RIBS; i++) {
+    const a = (i / LANTERN_RIBS) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const sx = -sa;
+    const sz = ca;
+    const hw = 0.042;
+    const base = positions.length / 3;
+    for (let k = 0; k <= samples; k++) {
+      const p = lanternProfile(k / samples);
+      const r = p.r + 0.045;
+      const cx = ca * r;
+      const cz = sa * r;
+      positions.push(cx + sx * hw, p.y, cz + sz * hw);
+      positions.push(cx - sx * hw, p.y, cz - sz * hw);
+    }
+    for (let k = 0; k < samples; k++) {
+      const o = base + k * 2;
+      indices.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    }
+  }
+  const ribs = new THREE.BufferGeometry();
+  ribs.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  const uv = new Float32Array((positions.length / 3) * 2);
+  ribs.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  ribs.setIndex(indices);
+  ribs.computeVertexNormals();
+  parts.push(ribs);
+
+  const hoopAt = (t: number, tube: number) => {
+    const p = lanternProfile(t);
+    const hoop = new THREE.TorusGeometry(p.r + 0.05, tube, 6, 20);
+    hoop.rotateX(Math.PI / 2);
+    hoop.translate(0, p.y, 0);
+    parts.push(hoop);
+  };
+  hoopAt(0.08, 0.062);
+  hoopAt(0.5, 0.09);
+  hoopAt(0.94, 0.062);
+
+  const cap = new THREE.ConeGeometry(0.24, 0.32, 8);
+  cap.translate(0, lanternProfile(1).y + 0.18, 0);
+  parts.push(cap);
+
+  const tassel = new THREE.CylinderGeometry(0.015, 0.022, 0.62, 5);
+  tassel.translate(0, lanternProfile(0).y - 0.42, 0);
+  parts.push(tassel);
+
+  const knot = new THREE.SphereGeometry(0.055, 7, 6);
+  knot.translate(0, lanternProfile(0).y - 0.76, 0);
+  parts.push(knot);
+
+  const flat = parts.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    if (n !== g) g.dispose();
+    return n;
+  });
+  const merged = mergeGeometries(flat, false);
+  for (const g of flat) g.dispose();
+  if (!merged) return new THREE.BufferGeometry();
+  return merged;
 }
 
 export function buildLanterns(_ctx: BuildContext): LanternsSystem {
@@ -72,15 +170,34 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
   const shells: THREE.Object3D[] = [];
 
   const shellGeo = makeShellGeometry();
+  const frameGeo = makeFrameGeometry();
   const shellMat = new THREE.MeshStandardMaterial({
-    color: 0xfff1d6,
-    emissive: 0xff9a3c,
-    emissiveIntensity: 1.35,
-    roughness: 0.45,
+    color: 0xfff4e2,
+    emissive: 0xffb15a,
+    emissiveIntensity: 0.85,
+    roughness: 0.78,
     metalness: 0,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.48,
     side: THREE.DoubleSide,
+    depthWrite: false,
+    vertexColors: true,
+  });
+  const bellyMat = new THREE.MeshBasicMaterial({
+    color: 0xfff8e6,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2416,
+    emissive: 0x1a0c06,
+    emissiveIntensity: 0.25,
+    roughness: 0.62,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 1,
   });
 
   const haloMap = new THREE.CanvasTexture(haloCanvas());
@@ -91,6 +208,7 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    opacity: 0.4,
   });
 
   function spawn(data: LanternData, age: number): void {
@@ -100,20 +218,31 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     shell.castShadow = false;
     shell.receiveShadow = false;
     shell.name = "lantern-shell";
+    shell.renderOrder = 2;
+
+    const belly = new THREE.Mesh(shellGeo, bellyMat.clone());
+    belly.scale.set(0.58, 0.72, 0.58);
+    belly.name = "lantern-belly";
+    belly.renderOrder = 1;
+
+    const frame = new THREE.Mesh(frameGeo, frameMat.clone());
+    frame.name = "lantern-frame";
+    frame.renderOrder = 3;
 
     const halo = new THREE.Sprite(haloMat.clone());
-    // Big enough to read from the street. A 1 m shell at 80 m up is a speck.
-    halo.scale.set(11, 11, 1);
-    halo.position.y = 0.4;
+    // Just outside the paper. A halo of many metres hides the shell.
+    halo.scale.set(3.1, 3.1, 1);
+    halo.position.y = 0.15;
+    halo.renderOrder = 0;
 
     const holder = new THREE.Group();
-    holder.scale.setScalar(2.4);
-    holder.add(shell, halo);
+    holder.scale.setScalar(MODEL_SCALE);
+    holder.add(belly, shell, frame, halo);
     holder.position.set(data.x, data.y, data.z);
     group.add(holder);
     shells.push(shell);
 
-    lanterns.push({ data, group: holder, shell, halo, age });
+    lanterns.push({ data, group: holder, shell, belly, frame, halo, age });
   }
 
   function retire(index: number): void {
@@ -123,6 +252,8 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     const si = shells.indexOf(lantern.shell);
     if (si >= 0) shells.splice(si, 1);
     (lantern.shell.material as THREE.Material).dispose();
+    (lantern.belly.material as THREE.Material).dispose();
+    (lantern.frame.material as THREE.Material).dispose();
     (lantern.halo.material as THREE.Material).dispose();
     lanterns.splice(index, 1);
   }
@@ -157,16 +288,20 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
       lantern.group.position.y += DRIFT_SPEED * ctx.dt;
       lantern.group.position.x += Math.sin(phase) * SWAY * ctx.dt;
       lantern.group.position.z += Math.cos(phase * 0.8) * SWAY * ctx.dt;
-      lantern.shell.rotation.y += ctx.dt * 0.15;
+      lantern.group.rotation.y += ctx.dt * 0.12;
 
       const risen = lantern.group.position.y - lantern.data.bornY;
       const opacity = lanternOpacity(risen);
-      const mat = lantern.shell.material as THREE.MeshStandardMaterial;
-      mat.opacity = 0.25 + opacity * 0.7;
-      mat.emissiveIntensity = 0.4 + opacity * 1.3;
-      (lantern.halo.material as THREE.SpriteMaterial).opacity = opacity * 0.85;
-      const pulse = 1 + Math.sin(lantern.age * 2.2 + lantern.data.seed * 6) * 0.06;
-      lantern.halo.scale.set(11 * pulse, 11 * pulse, 1);
+      const paper = lantern.shell.material as THREE.MeshStandardMaterial;
+      paper.opacity = 0.3 + opacity * 0.28;
+      paper.emissiveIntensity = 0.45 + opacity * 0.9;
+      (lantern.belly.material as THREE.MeshBasicMaterial).opacity = opacity * 0.95;
+      (lantern.frame.material as THREE.MeshStandardMaterial).opacity = Math.max(0.05, opacity);
+      (lantern.halo.material as THREE.SpriteMaterial).opacity = opacity * 0.42;
+      const pulse = 1 + Math.sin(lantern.age * 2.2 + lantern.data.seed * 6) * 0.05;
+      lantern.halo.scale.set(3.1 * pulse, 3.1 * pulse, 1);
+      const flicker = 0.92 + Math.sin(lantern.age * 5.1 + lantern.data.seed * 12) * 0.08;
+      (lantern.belly.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.93 * flicker, 0.72 * flicker);
 
       sync(lantern);
 
@@ -238,7 +373,10 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
   function dispose(): void {
     while (lanterns.length) retire(0);
     shellGeo.dispose();
+    frameGeo.dispose();
     shellMat.dispose();
+    bellyMat.dispose();
+    frameMat.dispose();
     haloMat.dispose();
     haloMap.dispose();
   }
@@ -262,9 +400,9 @@ function haloCanvas(): HTMLCanvasElement {
   c.height = 64;
   const g = c.getContext("2d");
   if (!g) return c;
-  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-  grd.addColorStop(0, "rgba(255,244,210,0.95)");
-  grd.addColorStop(0.25, "rgba(255,180,70,0.55)");
+  const grd = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  grd.addColorStop(0, "rgba(255,244,210,0.35)");
+  grd.addColorStop(0.45, "rgba(255,180,70,0.16)");
   grd.addColorStop(1, "rgba(255,140,40,0)");
   g.fillStyle = grd;
   g.fillRect(0, 0, 64, 64);

@@ -10,13 +10,18 @@ import { describe, expect, it } from "vitest";
 import { makeFlyer, stepFlyer, type FlyerWorld } from "@/empyrean/flight";
 import { ISLAND_Y } from "@/empyrean/config";
 import {
+  BREATH_COLUMN,
   BREATH_IN,
   BREATH_OUT,
+  BREATH_RISE,
   LANTERN_FADE,
+  LANTERN_RIBS,
   LANTERN_RISE,
+  QUIET_RIM_BEACON,
   breathAt,
   facingOffset,
   lanternOpacity,
+  lanternProfile,
   moderateGratitude,
 } from "@/empyrean/wellbeing";
 
@@ -49,6 +54,17 @@ describe("gratitude lanterns", () => {
     const long = "a".repeat(200);
     expect(moderateGratitude(long)?.length).toBe(120);
   });
+
+  it("pinches at the mouth and the crown, with ribs", () => {
+    const belly = lanternProfile(0.5);
+    const mouth = lanternProfile(0);
+    const crown = lanternProfile(1);
+    expect(belly.r).toBeGreaterThan(mouth.r * 4);
+    expect(belly.r).toBeGreaterThan(crown.r * 4);
+    expect(belly.y).toBeGreaterThan(mouth.y);
+    expect(crown.y).toBeGreaterThan(belly.y);
+    expect(LANTERN_RIBS).toBeGreaterThanOrEqual(6);
+  });
 });
 
 describe("breathing pool", () => {
@@ -69,6 +85,12 @@ describe("breathing pool", () => {
     const next = breathAt(BREATH_IN + BREATH_OUT);
     expect(next.inhaling).toBe(true);
     expect(next.value).toBeCloseTo(0);
+  });
+
+  it("rises far enough to read from the orbit camera", () => {
+    expect(BREATH_RISE).toBeGreaterThan(1.2);
+    expect(BREATH_COLUMN).toBeGreaterThan(BREATH_RISE * 3);
+    expect(QUIET_RIM_BEACON).toBeGreaterThan(5);
   });
 
   it("still climbs in a calm pocket, and tops out lower than open air", () => {

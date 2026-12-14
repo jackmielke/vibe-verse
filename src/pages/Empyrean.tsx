@@ -386,9 +386,9 @@ export default function Empyrean() {
               Eight avenues, three ring roads and a city of glass, six hundred
               metres over a frozen lake that shows you all of it upside down.
               Walk the Bazaar, ride the tram, race the rings, or just put the
-              pack on and go and look at the edge. The Still Pool waits on the
-              west side of the Halo, and a lantern will carry one thing you
-              are grateful for up into the sky.
+              pack on and go and look at the edge. The Still Pool breathes on the
+              west side of the Halo, a warm beacon marks the Quiet Rim, and a
+              paper lantern will carry one thing you are grateful for.
             </p>
             <button
               onClick={start}
