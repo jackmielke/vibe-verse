@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "city-phones-load",
+    date: "2026-12-14",
+    emoji: "📱",
+    title: "Vibe City loads on phones again",
+    body: "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "ballpark-floats",
     date: "2026-12-11",
     emoji: "⚾",

@@ -105,6 +105,7 @@ import { buildSplash, evalSwim, strokeRate, PRONE_PITCH } from "@/city/swim";
 import { createSnowCover } from "@/city/snowCover";
 import { createLawns } from "@/city/lawns";
 import { createCanvasDiet } from "@/city/canvasDiet";
+import { installPhoneCanvasCap, shareRealSize } from "@/city/phoneCanvas";
 import { createWarmReveal } from "@/city/warmReveal";
 import { createSnowPlay, type SnowHud, type SnowPlay } from "@/city/snow/snowPlay";
 import { createPenguinWar, LEGION, WAR_SIDES, type PenguinWar } from "@/city/snow/penguinWar";
@@ -2200,6 +2201,11 @@ export default function City() {
     if (Math.min(window.innerWidth, window.innerHeight) < 700 && window.matchMedia?.("(pointer: coarse)").matches) {
       renderer.capabilities.maxTextureSize = Math.min(renderer.capabilities.maxTextureSize, 1024);
     }
+    /* Phones: painted canvases shrink to 512 px the moment they become
+       textures, before the build piles them up (src/city/phoneCanvas.ts;
+       Jack Dec 14 2026, stuck on the loading screen). three sees their real
+       size through these wrapped entry points. */
+    if (installPhoneCanvasCap()) shareRealSize(renderer);
 
     /**
      * Tone mapping. The city rendered with none at all, which is why every

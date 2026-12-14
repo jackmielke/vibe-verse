@@ -19,6 +19,7 @@
  * `node scripts/city-memory.mjs` reports the before and after.
  */
 import * as THREE from "three";
+import { capOn, shrinkCanvas } from "./phoneCanvas";
 
 const MAX_SIDE = 384;
 /** A texture repainted within this long is a live screen and is left alone. */
@@ -75,7 +76,15 @@ export function createCanvasDiet(scene: THREE.Scene) {
     if (now - s.since < STILL_MS) return;
     done.add(img);
     try {
-      shrink(img);
+      // With the phone canvas cap on (phoneCanvas.ts), the canvas is already
+      // disguised at 512 px and keeps reporting its old size; take it on down.
+      if (capOn()) {
+        const saved = shrinkCanvas(img, MAX_SIDE);
+        if (saved > 0) {
+          shrunk++;
+          savedBytes += saved;
+        }
+      } else shrink(img);
     } catch {
       /* a tainted or odd canvas: keep it as it is */
     }
