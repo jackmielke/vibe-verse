@@ -16266,6 +16266,9 @@ export default function City() {
           <Link to="/summit" className="ml-3 rounded-full bg-sky-400/90 px-3 py-1 font-semibold text-slate-900 hover:bg-sky-300">
             🏔 Big mountain: Vibe Summit →
           </Link>
+          <Link to="/snowline" className="ml-2 rounded-full bg-white/90 px-3 py-1 font-semibold text-slate-900 hover:bg-white">
+            ⛷️ Race it: Snowline →
+          </Link>
         </div>
       )}
 

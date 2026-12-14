@@ -452,6 +452,36 @@ the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Ci
   whole puzzle and fails if any step does not land; extras checks the
   jetpack push-out, a scarab, the Dash and Wrappy).
 
+## Snowline (`/snowline`, the ski game)
+
+A standalone ski mountain, on purpose not inside /city (phone memory): `src/ski/`
+(`layout.ts` pure, every number: the analytic ground `heightAt`, the piste's
+centreline, gates, kickers, moguls, trees, the lift line, events and medals;
+`physics.ts` pure, the skier; `scene.ts`, `sky.ts`, `fx.ts`, `audio.ts`,
+`engine.ts`) plus `src/pages/Ski.tsx`. Powder Peak's chip in /city links here.
+
+- **The feel is carve versus skid** (`physics.ts`). The ski's sidecut turns the
+  heading at `speed * sin(edge) / SIDECUT`; the edge's grip takes the sideways
+  slide away and gives back part of its energy (not momentum, that once made
+  carving a perpetual motion machine) as forward speed. A hockey stop throws
+  the skis across. Kickers launch you because the ground falls away faster
+  than you do; holding Space crouches and letting go pops.
+- Events: Giant Slalom (24 gates, +3 s a miss), Downhill (splits against your
+  best), Big Air Park (four kickers, combo multiplier), Free Ride with a
+  chairlift (pure function of the clock, Skip). Bests and a ghost of the best
+  run per event live in localStorage (`ski.best`, `ski.ghost.<event>`).
+  No coins and no database.
+- `src/test/ski.test.ts` rides every event on the bots' autopilot
+  (`steerToward`) and checks medals, trees and the lift line. Medal marks were
+  set against that autopilot: it earns silver, a person should beat it.
+- Budget: two lights (hemisphere and sun), lamps are emissive with halos,
+  props merged per material, trees one InstancedMesh. About 40 draw calls.
+- `?event=downhill|slalom|park|free`, `?sky=bluebird|golden|powder|night`,
+  `?go` skips the splash, `?shot` or `?auto=1` lets the autopilot ski.
+  `window.__ski.{state, settle(s, auto), start, place, sky, liftNow,
+  liftSeek, snapshot, info}`; `node scripts/ski-shot.mjs <dir>
+  [views|run|phone|card]` (`run` fails if a race cannot be finished).
+
 ## The Volt Roadster (the flying car)
 
 An original electric two-seater on a turntable at the Volt Skyport, block

@@ -117,6 +117,7 @@ const Thalassa = lazy(() => import("./pages/Thalassa.tsx"));
 const Beyond = lazy(() => import("./pages/Beyond.tsx"));
 const FogCity = lazy(() => import("./pages/FogCity.tsx"));
 const Summit = lazy(() => import("./pages/Summit.tsx"));
+const Ski = lazy(() => import("./pages/Ski.tsx"));
 const CannonRun = lazy(() => import("./pages/CannonRun.tsx"));
 const Boxing = lazy(() => import("./pages/Boxing.tsx"));
 const GatchClip = lazy(() => import("./pages/GatchClip.tsx"));
@@ -497,6 +498,9 @@ const App = () => (
           <Route path="/conservatory" element={<Conservatory />} />
           <Route path="/glasshouse" element={<Conservatory />} />
 
+          {["/snowline", "/ski", "/slopes"].map((path) => (
+            <Route key={path} path={path} element={<Ski />} />
+          ))}
           {["/summit", "/vibe-summit"].map((path) => (
             <Route key={path} path={path} element={<Summit />} />
           ))}

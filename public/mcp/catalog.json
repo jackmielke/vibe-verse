@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T09:35:29.405Z",
+ "generated": "2026-12-14T03:00:12.854Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -64,6 +64,21 @@
    "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
    "source": "src/vibequest",
    "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "snowline",
+   "route": "/snowline",
+   "aliases": [
+    "/ski",
+    "/slopes"
+   ],
+   "name": "Snowline",
+   "emoji": "⛷️",
+   "kind": "game",
+   "blurb": "A ski mountain made for carving. Race the Giant Slalom through 24 gates, tuck the Downhill flat out down the Wall, spin and flip off four kickers in the Big Air Park, or ride the chairlift and free ride the whole hill. Your best run comes back as a ghost to beat.",
+   "status": "New: slalom, downhill, big air and a chairlift",
+   "source": "src/ski + src/pages/Ski.tsx",
+   "url": "https://myvibeverse.com/snowline"
   },
   {
    "key": "kart",
@@ -4399,6 +4414,22 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-14",
+   "emoji": "⛷️",
+   "title": "Snowline: a whole ski mountain",
+   "body": "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
+   "route": "/snowline",
+   "world": "Snowline"
+  },
+  {
+   "date": "2026-12-11",
+   "emoji": "🛠️",
+   "title": "Vibe City chat: Nearby and Everyone tabs",
+   "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
+   "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-11",
    "emoji": "⚾",
    "title": "The Vibe Ballpark floats now",
@@ -4860,22 +4891,6 @@
    "title": "The Vibe Verse has a soundtrack",
    "body": "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "👥",
-   "title": "Vibe City holds a whole crew now",
-   "body": "Bring your friends. Vibe City now paces how often everybody's moves are shared, so a big group stays connected instead of dropping everyone at once, and players keep gliding smoothly between updates. Far away players show as a name tag until you get close.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🎪",
-   "title": "The Vibe Circus",
-   "body": "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
-   "route": "/city?spawn=circus",
    "world": "Vibe City"
   }
  ]
