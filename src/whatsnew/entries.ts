@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-14-snowline",
+    date: "2026-12-14",
+    emoji: "⛷️",
+    title: "Snowline: a whole ski mountain",
+    body: "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
+    tag: "new",
+    route: "/snowline",
+    world: "Snowline",
+  },
+  {
     id: "ballpark-floats",
     date: "2026-12-11",
     emoji: "⚾",
