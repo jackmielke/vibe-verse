@@ -360,6 +360,39 @@ function crystalBody(c: CrystalId): THREE.Group {
   return g;
 }
 
+/** Beach finds for First Light: things Vibey can build with. Glowing a little, so they read at night. */
+export const BITS = {
+  driftwood: { color: 0x9a6b3f, glow: 0xffc27a },
+  shell: { color: 0xffc9d6, glow: 0xffd6e2 },
+  seaglass: { color: 0x5fe3b0, glow: 0x5fe3b0 },
+} as const;
+export type BitId = keyof typeof BITS;
+
+function bitBody(b: BitId): THREE.Group {
+  const g = new THREE.Group();
+  const { color, glow } = BITS[b];
+  const m = new THREE.MeshStandardMaterial({ color, emissive: glow, emissiveIntensity: b === "seaglass" ? 1.4 : 0.45, roughness: b === "seaglass" ? 0.15 : 0.8 });
+  let mesh: THREE.Mesh;
+  if (b === "driftwood") {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.9, 7), m);
+    mesh.rotation.z = Math.PI / 2.3;
+  } else if (b === "shell") {
+    mesh = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.32, 9), m);
+    mesh.rotation.x = 0.4;
+  } else {
+    mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), m);
+  }
+  mesh.position.y = 0.7;
+  mesh.scale.setScalar(1.7);
+  mesh.userData.alwaysDraw = true;
+  g.add(mesh);
+  const h = new THREE.Sprite(new THREE.SpriteMaterial({ color: glow, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, map: haloTex() }));
+  h.scale.setScalar(2.6);
+  h.position.y = 0.7;
+  g.add(h);
+  return g;
+}
+
 let halo: THREE.Texture | null = null;
 function haloTex(): THREE.Texture {
   if (halo) return halo;
@@ -547,6 +580,7 @@ export function createStage(): Stage {
   for (let i = 0; i < 5; i++) make(`crew${i}`, crewBody(2), 1.6);
   for (const [id, sq] of Object.entries(SQUAD)) make(id, rigBody(sq.char, sq.height), sq.height);
   for (const c of Object.keys(CRYSTAL_COLORS) as CrystalId[]) make(`crystal:${c}`, { root: crystalBody(c), limbs: {} }, 1.2);
+  for (const b of Object.keys(BITS) as BitId[]) make(`item:${b}`, { root: bitBody(b), limbs: {} }, 0.8);
 
   // Penguins live in the flock; an Actor wraps each pose.
   const sizes = new Map<string, number>();

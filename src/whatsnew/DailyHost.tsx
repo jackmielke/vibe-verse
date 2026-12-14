@@ -1,40 +1,35 @@
 /**
- * The Daily, once a day. The first time somebody opens the front page on a
- * given day, and there is a fresh film they have not seen, it plays over the
- * page. Never inside a world (nobody wants a film over a race), never under
- * a test browser (it would sit on top of every capture), and `?daily` on the
- * front page forces it for a look.
+ * The Daily, only when asked. Opening the front page never plays a film over
+ * it. `?daily` on `/` still does, for a direct link or a look, and that is
+ * the only path. Never inside a world.
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import DailyFilm from "./DailyFilm";
-import { DAILY, dailyToShow, dayLabel, markDailyShown, type DailyEpisode } from "./daily";
+import { DAILY, dayLabel, markDailyShown, wantsDailyPopup, type DailyEpisode } from "./daily";
 
 export default function DailyHost() {
   const { pathname, search } = useLocation();
   const [ep, setEp] = useState<DailyEpisode | null>(null);
+  const forced = pathname === "/" && wantsDailyPopup(search);
 
   useEffect(() => {
-    if (pathname !== "/") return;
-    const forced = new URLSearchParams(search).has("daily");
-    if (!forced && typeof navigator !== "undefined" && navigator.webdriver) return;
-    const pick = forced ? DAILY[0] ?? null : dailyToShow();
+    if (!forced) return;
+    const pick = DAILY[0] ?? null;
     if (!pick) return;
-    // Let the front page paint first; the film is a greeting, not a gate.
+    // Let the front page paint first; the film is a look, not a gate.
     const t = window.setTimeout(() => {
       setEp(pick);
       markDailyShown(pick);
     }, 900);
     return () => window.clearTimeout(t);
-    // Only on arrival at the front page, not on every query change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
+  }, [forced]);
 
   useEffect(() => {
-    if (pathname !== "/") setEp(null);
-  }, [pathname]);
+    if (!forced) setEp(null);
+  }, [forced]);
 
   useEffect(() => {
     if (!ep) return;

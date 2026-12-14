@@ -34,3 +34,16 @@ describe("audio safety: stuck tone detector", () => {
     expect(findTonalPeak(new Float32Array(N).fill(-Infinity), BIN_HZ)).toBe(-1);
   });
 });
+
+describe("audio safety: world hush", () => {
+  it("stacks keys so one caller cannot release another", async () => {
+    const { hushWorldAudio, worldAudioHushed } = await import("@/lib/audioSafety");
+    expect(worldAudioHushed()).toBe(false);
+    hushWorldAudio("a", true);
+    hushWorldAudio("b", true);
+    hushWorldAudio("a", false);
+    expect(worldAudioHushed()).toBe(true);
+    hushWorldAudio("b", false);
+    expect(worldAudioHushed()).toBe(false);
+  });
+});

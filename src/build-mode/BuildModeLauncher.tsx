@@ -20,7 +20,7 @@ import { useLocation } from "react-router-dom";
 
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 
-import { LIVE_STATUSES, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
+import { LIVE_STATUSES, STATUS_CHANGED, buildStatus, listBuilds, scopeForPath, type Build } from "./api";
 import { introStyle, markOpen } from "./opening";
 import { onOpenRequest, publishBuildState, type OpenRequest } from "./bridge";
 import { CHROMELESS_ROUTES } from "@/worlds/registry";
@@ -131,6 +131,13 @@ export default function BuildModeLauncher() {
     return v === "build" || v === "live" ? v : "idle";
   });
   const [since] = useState(() => Date.now());
+  // Joining an event makes you a builder without signing in again.
+  const [statusTick, setStatusTick] = useState(0);
+  useEffect(() => {
+    const on = () => setStatusTick((n) => n + 1);
+    window.addEventListener(STATUS_CHANGED, on);
+    return () => window.removeEventListener(STATUS_CHANGED, on);
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -149,7 +156,7 @@ export default function BuildModeLauncher() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, statusTick]);
 
   const allowed = (builder || devForce) && !!scope;
 

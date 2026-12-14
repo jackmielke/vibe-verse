@@ -31,7 +31,7 @@ import {
   useWorldList,
 } from "./shared";
 import type { WorldEntry } from "@/worlds/registry";
-import { WHATS_NEW, openWhatsNewInPlace, shortDay, useUnseenCount } from "@/whatsnew";
+import { NewsDot, WHATS_NEW, openWhatsNewInPlace, shortDay, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 
 const NAVY = "#06204a";
 const BLUE = "#1585f5";
@@ -118,6 +118,7 @@ export default function Arcade() {
   const list = useWorldList();
   const price = usePrice();
   const unseen = useUnseenCount();
+  const dailyWaiting = useUnwatchedDaily() !== null;
   const go = useNavigate();
 
   return (
@@ -168,6 +169,7 @@ export default function Arcade() {
             <span className="inline-flex items-center gap-1 whitespace-nowrap">
               {shortDay(WHATS_NEW[0].date).toUpperCase()}
               {unseen > 0 && <span className="vv-blink h-1.5 w-1.5 shrink-0 rounded-full bg-[#d1344b]" aria-label={`${unseen} new`} />}
+              {unseen === 0 && dailyWaiting && <NewsDot />}
             </span>
           </HudBox>
         </div>

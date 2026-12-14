@@ -403,3 +403,11 @@ export function hideEp1Props() {
 }
 
 export const EP1_ORDER = ["vl1-wake", "vl1-spark", "vl1-pip", "vl1-dawn", "vl1-watcher"];
+
+/**
+ * For the playable First Light mission (`../firstLight.ts`): the set's spots
+ * in world coordinates, the blocking-frame helper that put them there, and
+ * the prop driver, so a mission cut can dress the beach the way the episode does.
+ */
+export const EP1_SET = { at, VIBEY, LAMP, HOUSE, PIP_TO };
+export const ep1Props = (a: CueApi, t: number, s: PropState) => setProps(a, t, s);

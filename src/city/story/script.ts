@@ -11,7 +11,7 @@
 import type { SkyLook } from "@/city/sky";
 import type { GunKind } from "@/city/mayhem";
 import type { CastId } from "./cast";
-import type { CrystalId, Mood, Stage } from "./actors";
+import type { BitId, CrystalId, Mood, Stage } from "./actors";
 
 export type Vec3 = [number, number, number];
 
@@ -98,7 +98,8 @@ export type Step =
   | { kind: "tag"; label: string; actors: string[]; loan: GunKind[] }
   /** A getaway car out of the warehouse: stop it. */
   | { kind: "chase"; label: string; loan: GunKind[] }
-  | { kind: "collect"; label: string; items: Array<{ id: CrystalId; at: Vec3 }> }
+  /** Pick things up: crystals of the Frost Crown, or beach bits (`name` is what the toast calls it). */
+  | { kind: "collect"; label: string; items: Array<{ id: CrystalId | BitId; at: Vec3; name?: string }> }
   /** Get this many stars, then lose them. */
   | { kind: "escape"; label: string; stars: number };
 
@@ -114,6 +115,8 @@ export interface Mission {
   sky?: SkyLook;
   /** Place the actors who stand around for the whole mission. */
   setup?(api: CueApi): void;
+  /** Vibey waits here between cuts (facing you) instead of following you around. */
+  vibeyHome?: Vec3;
   steps: Step[];
 }
 

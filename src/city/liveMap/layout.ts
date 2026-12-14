@@ -7,7 +7,7 @@
  */
 
 /** How far out the painted base map reaches from the plaza, metres. */
-export const MAP_EXTENT = 900;
+export const MAP_EXTENT = 1060;
 /** Minimap radius in world metres at its default zoom. */
 export const MINI_RANGE = 140;
 /** Above this a player is in the sky worlds (Vibe Island, the moon, Mars...). */

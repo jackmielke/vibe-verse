@@ -1,0 +1,193 @@
+{
+ "date": "2026-12-10",
+ "kicker": "Thursday, December 10",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-10.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-10.mp4",
+ "shots": [
+  {
+   "image": "/mnt/project-files/wilds/pyramid-secrets.jpg",
+   "box": [
+    640,
+    760,
+    1280,
+    1140
+   ],
+   "zoom": 0.06,
+   "d": 5.9
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    0,
+    0,
+    640,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 4.8
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    640,
+    0,
+    1280,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 2.7
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    1280,
+    0,
+    1920,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 3.0
+  },
+  {
+   "image": "/mnt/project-files/wilds/pyramid-secrets.jpg",
+   "box": [
+    1280,
+    0,
+    1920,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 2.9
+  },
+  {
+   "image": "/mnt/project-files/wilds/pyramid-secrets.jpg",
+   "box": [
+    0,
+    380,
+    640,
+    760
+   ],
+   "zoom": 0.06,
+   "d": 2.3
+  },
+  {
+   "image": "/mnt/project-files/wilds/pyramid-secrets.jpg",
+   "box": [
+    0,
+    0,
+    640,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 2.1
+  },
+  {
+   "image": "/mnt/project-files/wilds/pyramid-secrets.jpg",
+   "box": [
+    640,
+    0,
+    1280,
+    380
+   ],
+   "zoom": 0.06,
+   "d": 4.0
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    0,
+    380,
+    640,
+    760
+   ],
+   "zoom": 0.06,
+   "d": 5.6
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/marina-hydroplane.mp4",
+   "t": 0.0,
+   "d": 4.9
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    640,
+    760,
+    1280,
+    1140
+   ],
+   "zoom": 0.06,
+   "d": 7.3
+  },
+  {
+   "image": "/mnt/project-files/wilds/the-wilds-tour.jpg",
+   "box": [
+    1280,
+    760,
+    1920,
+    1140
+   ],
+   "zoom": 0.06,
+   "d": 1.9
+  }
+ ],
+ "captions": [
+  [
+   0.0,
+   2.48,
+   "Daily log. December the tenth."
+  ],
+  [
+   2.96,
+   7.24,
+   "A second land opened east of the city, across a new bridge."
+  ],
+  [
+   7.44,
+   9.44,
+   "It's called The Wilds."
+  ],
+  [
+   9.68,
+   14.32,
+   "There is a pyramid. Light the braziers in the right order, and it lets you in."
+  ],
+  [
+   14.8,
+   17.9,
+   "Inside, there's treasure, and a very large king."
+  ],
+  [
+   18.0,
+   21.84,
+   "And a mummy named Wrappy, who mostly wants to chat."
+  ],
+  [
+   22.08,
+   26.72,
+   "The Sphinx asks a new riddle every day. I have not solved one."
+  ],
+  [
+   27.28,
+   31.44,
+   "Boats got proper physics. Hit enough piers, and they explode."
+  ],
+  [
+   31.84,
+   34.16,
+   "And these films won't pop up anymore."
+  ],
+  [
+   34.56,
+   38.48,
+   "When there's a new one, New glows. You'll find me there."
+  ],
+  [
+   38.72,
+   39.76,
+   "See you tomorrow."
+  ]
+ ]
+}

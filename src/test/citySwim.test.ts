@@ -259,7 +259,8 @@ describe("the sea surface a swimmer floats on", () => {
     let lo = Infinity;
     let hi = -Infinity;
     for (let t = 0; t < 20; t += 0.25) {
-      const y = seaSurfaceAt(500, 120, t);
+      // Open sea south of The Wilds (500, 120 is on its west coast now).
+      const y = seaSurfaceAt(500, 520, t);
       lo = Math.min(lo, y);
       hi = Math.max(hi, y);
     }

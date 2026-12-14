@@ -823,6 +823,30 @@ REST_LIST.push(
     },
   },
   {
+    // The Vibe Ballpark's batter, a lefty: hands by the back (left)
+    // shoulder, then the hips and shoulders turn through the zone.
+    id: "rest-bat",
+    label: "Bat",
+    emoji: "⚾",
+    blurb: "Load, stride, swing.",
+    beat: YOGA_BEAT,
+    lag: 0,
+    pose(_b, p) {
+      const v = hp();
+      const turn = v < 0.5 ? (v / 0.5) * 1.1 : 1.1 + ((v - 0.5) / 0.5) * 0.5;
+      p.rootY = -0.07;
+      p.hips.y = 0.25 - turn * 0.55;
+      p.torso.y = 0.45 - turn;
+      p.torso.x = 0.12;
+      p.head.y = -0.6 + turn * 0.35;
+      setLeg(p.legL, 1, 0.12, 0.28, 0.35);
+      setLeg(p.legR, -1, 0.25 * Math.min(1, v * 2), 0.22, 0.3);
+      const extend = Math.sin(Math.min(1, v * 1.4) * Math.PI);
+      setArm(p.armL, 1, 0.75 + 0.5 * extend, 0.15, 1.6 - 1.2 * extend, 0.55 - 0.9 * v);
+      setArm(p.armR, -1, 0.95 + 0.4 * extend, -0.1, 1.5 - 1.1 * extend, 0.65 - 0.9 * v);
+    },
+  },
+  {
     id: "rest-shoot",
     label: "Shoot",
     emoji: "🏀",

@@ -184,7 +184,7 @@ export default function Boxing() {
           const stats = { ...bout.stats };
           // Points for the Vibe Arcade: punches landed, more for a win, more
           // again for a knockout and for a tougher opponent.
-          reportArcadeScore("boxing", stats.landed * 5 + (win ? 150 * (pickRef.current + 1) + (e.type === "ko" ? 100 : 0) : 0), win);
+          reportArcadeScore("boxing", stats.landed * 5 + (win ? 150 * (pickRef.current + 1) + (e.type === "ko" ? 100 : 0) : 0), win, { tier: pickRef.current, ko: e.type === "ko" });
           const opp = bout.opponent;
           setTimeout(() => {
             setResult({ win, how, stats, opp });

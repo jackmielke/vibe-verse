@@ -22,13 +22,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarDays, History, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
+import { CalendarDays, History, QrCode, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
 import { soundtrack } from "@/soundtrack/director";
 import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
 import { characterFace } from "@/lib/characterFaces";
 import { guestNumber } from "@/lib/activity";
 import { openBuildMode, useBuildBridge } from "@/build-mode/bridge";
-import { openWhatsNewInPlace, useUnseenCount } from "@/whatsnew";
+import { NewsDot, openWhatsNewInPlace, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 
 /**
  * The character you are playing as, at avatar size — their actual face.
@@ -195,6 +195,7 @@ function ProfileMenu({
 }) {
   const build = useBuildBridge();
   const unseen = useUnseenCount();
+  const dailyWaiting = useUnwatchedDaily() !== null;
   const [settings, setSettings] = useState(false);
   const [myVibe, setMyVibe] = useState(false);
   const music = useSoundtrackState();
@@ -226,6 +227,11 @@ function ProfileMenu({
             )}
             {!building && !live && unseen > 0 && (
               <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300" style={{ boxShadow: "0 0 0 2px rgba(10,10,20,.9)" }} />
+            )}
+            {!building && !live && unseen === 0 && dailyWaiting && (
+              <span className="absolute -right-0.5 -top-0.5">
+                <NewsDot />
+              </span>
             )}
           </button>
         </DropdownMenuTrigger>
@@ -277,6 +283,11 @@ function ProfileMenu({
           >
             <Sparkles className={ico} /> What's New
             {unseen > 0 && <span className="ml-auto rounded-full bg-white px-1.5 text-[10.5px] font-bold text-[#0b0d16]">{unseen}</span>}
+            {unseen === 0 && dailyWaiting && (
+              <span className="ml-auto">
+                <NewsDot />
+              </span>
+            )}
           </DropdownMenuItem>
 
           {build.allowed && (
@@ -288,6 +299,9 @@ function ProfileMenu({
               </DropdownMenuItem>
               {build.admin && (
                 <>
+                  <DropdownMenuItem onSelect={() => openBuildMode({ tab: "invite" })} className={item}>
+                    <QrCode className={ico} /> Event invite<span className={aside}>admin</span>
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => openBuildMode({ tab: "builders" })} className={item}>
                     <Users className={ico} /> Builders<span className={aside}>admin</span>
                   </DropdownMenuItem>

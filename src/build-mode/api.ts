@@ -107,7 +107,15 @@ export interface Credits {
   cost: { fast: number; smart: number };
 }
 
-type StatusReply = { admin: boolean; builder?: boolean; configured: boolean; repo: string; credits?: Credits | null };
+type StatusReply = {
+  admin: boolean;
+  builder?: boolean;
+  configured: boolean;
+  repo: string;
+  credits?: Credits | null;
+  /** Set when they build only through an event invite: when it runs out (ms). */
+  eventUntil?: number | null;
+};
 /**
  * Who you are does not change while a page is open, so the launcher's answer
  * is the panel's too: opening Ask Vibey used to wait on a second cold call
@@ -128,6 +136,50 @@ export const buildStatus = (): Promise<StatusReply> => {
 /** The last status answer, if one has arrived, for drawing before asking. */
 let statusLast: StatusReply | null = null;
 export const cachedStatus = () => statusLast;
+/** Forget who you are (you just joined an event), and tell the launcher to ask again. */
+export const forgetStatus = () => {
+  statusMemo = null;
+  statusLast = null;
+  window.dispatchEvent(new Event(STATUS_CHANGED));
+};
+export const STATUS_CHANGED = "vibe-build-status-changed";
+
+// ---- Event invites (supabase/functions/vibe-build/invite.ts) ---------------
+
+export interface InviteClaims {
+  i: string;
+  h: string;
+  hn: string;
+  e: number;
+  c: number;
+  s: string;
+  l: string;
+  m: number;
+}
+export interface InviteGuest {
+  invite: string;
+  name: string | null;
+  user_id: string;
+  email: string | null;
+  label: string | null;
+  joined_at: string;
+  closed: boolean;
+}
+export interface JoinReply {
+  until: number;
+  credits: number;
+  spawn: string;
+  host: string;
+  hostName: string;
+  label: string;
+  already: boolean;
+}
+export const makeInvite = (input: { hours: number; credits: number; spawn: string; label: string; guests: number }) =>
+  call<{ token: string; claims: InviteClaims }>("invite", input);
+export const joinInvite = (token: string) => call<JoinReply>("join", { token });
+export const listGuests = (invite?: string) => call<{ guests: InviteGuest[] }>("guests", invite ? { invite } : {});
+export const endInvite = (invite: string) => call<Record<string, never>>("endInvite", { invite });
+export const removeGuest = (user_id: string) => call<Record<string, never>>("removeGuest", { user_id });
 
 export interface Builder {
   user_id: string;

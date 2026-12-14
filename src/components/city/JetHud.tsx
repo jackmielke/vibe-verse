@@ -140,7 +140,7 @@ export function JetHud({
         </div>
         {!touch && (
           <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
-            W climb · S dive · A/D bank · Shift burner · R fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · {ui.rolling ? "E climb out" : "hold P to eject"}
+            W climb · S dive · A/D bank · Shift burner · R or click fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · {ui.rolling ? "E climb out" : "hold P to eject"}
           </div>
         )}
       </div>

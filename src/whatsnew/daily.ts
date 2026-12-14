@@ -1,14 +1,17 @@
+import { useEffect, useState } from "react";
+
 /**
  * The Daily: one short film per day about what changed in the Vibe Verse,
  * narrated by Vibey. Each episode is one JSON file in `./daily/` plus its
  * video and poster in `public/daily/`, so adding a day is two files and
  * nothing to register.
  *
- * Shown in two places:
- *   - once a day, the first time somebody opens the front page that day
- *     (`DailyHost`, only while the newest episode is fresh and unwatched);
+ * Shown in two places, and never by itself:
+ *   - a fresh unwatched episode lights the unread dot on New (`useUnwatchedDaily`);
+ *     opening What's New plays it at the top of the list and clears the dot;
  *   - above that day's updates in What's New, so the changelog is a timeline
  *     of films you can scroll back through.
+ * `/?daily` on the front page is the only way the film opens over the page.
  *
  * Making one: `scripts/daily/README.md`.
  */
@@ -76,11 +79,12 @@ function daysBetween(a: string, b: string): number {
 }
 
 /**
- * Which episode to pop up on this visit, if any. Pure, so it is tested:
+ * Which episode is still news on this device, if any. Pure, so it is tested:
  * each episode at most once per device, and only while it is news (three
- * days). There is no once-per-day gate any more: a film that ships in the
- * afternoon must still reach somebody who already saw yesterday's that
- * morning (Jack, Dec 4). `shownOn` is kept for the signature only.
+ * days). This lights the unread dot. It does not open a modal. There is no
+ * once-per-day gate: a film that ships in the afternoon must still reach
+ * somebody who already saw yesterday's that morning (Jack, Dec 4). `shownOn`
+ * is kept for the signature only.
  */
 export function pickDaily(
   list: DailyEpisode[],
@@ -117,13 +121,39 @@ export function dailyToShow(): DailyEpisode | null {
   return pickDaily(DAILY, localDay(), read(SHOWN), read(WATCHED));
 }
 
+const SEEN = "vibe:daily-seen";
+
 export function markDailyShown(ep: DailyEpisode): void {
   write(SHOWN, localDay());
   const w = read(WATCHED);
   if (!w || w < ep.date) write(WATCHED, ep.date);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SEEN));
 }
 
-/** "Today", "Yesterday" or the weekday, for the popup's heading. */
+/**
+ * The film opens over the page only when the URL asks (`?daily`).
+ * Arriving at `/` never does.
+ */
+export function wantsDailyPopup(search: string): boolean {
+  return new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).has("daily");
+}
+
+/** The fresh film this device has not watched yet, if it is still news. */
+export function useUnwatchedDaily(): DailyEpisode | null {
+  const [ep, setEp] = useState<DailyEpisode | null>(() => (typeof window === "undefined" ? null : dailyToShow()));
+  useEffect(() => {
+    const on = () => setEp(dailyToShow());
+    window.addEventListener(SEEN, on);
+    window.addEventListener("storage", on);
+    return () => {
+      window.removeEventListener(SEEN, on);
+      window.removeEventListener("storage", on);
+    };
+  }, []);
+  return ep;
+}
+
+/** "Today", "Yesterday" or the weekday, for the film's heading. */
 export function dayLabel(date: string, today = localDay()): string {
   const age = daysBetween(date, today);
   if (age <= 0) return "Today";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DAILY, dayLabel, pickDaily, toEpisode, type DailyEpisode } from "@/whatsnew/daily";
+import { DAILY, dayLabel, pickDaily, toEpisode, wantsDailyPopup, type DailyEpisode } from "@/whatsnew/daily";
 import { existsSync, readdirSync } from "node:fs";
 
 const ep = (date: string): DailyEpisode => ({ date, title: "t", video: "/v.mp4", poster: "/p.jpg", writeup: [] });
 
 describe("The Daily", () => {
-  it("pops up once a day, for a fresh episode nobody here has watched", () => {
+  it("stays news once, while a fresh episode is still unwatched", () => {
     const list = [ep("2026-12-03"), ep("2026-12-02")];
     expect(pickDaily(list, "2026-12-03", null, null)?.date).toBe("2026-12-03");
     // A new film the same afternoon still shows after the morning one.
@@ -14,6 +14,14 @@ describe("The Daily", () => {
     expect(pickDaily(list, "2026-12-04", "2026-12-03", "2026-12-02")?.date).toBe("2026-12-03");
     expect(pickDaily(list, "2026-12-09", null, null)).toBeNull();
     expect(pickDaily([], "2026-12-03", null, null)).toBeNull();
+  });
+
+  it("opens over the page only when the url asks", () => {
+    expect(wantsDailyPopup("")).toBe(false);
+    expect(wantsDailyPopup("?look=sky")).toBe(false);
+    expect(wantsDailyPopup("?daily")).toBe(true);
+    expect(wantsDailyPopup("?look=arcade&daily")).toBe(true);
+    expect(wantsDailyPopup("daily=1")).toBe(true);
   });
 
   it("labels the day honestly", () => {

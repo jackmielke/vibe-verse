@@ -101,3 +101,35 @@ export function courierRoute(pads: Array<{ x: number; z: number; y: number }>, r
 function hop(a: { x: number; z: number }, b: { x: number; z: number }) {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
+
+/**
+ * The stunt beach, east of the Skyport across the x = 180 street: a dry
+ * strip of sand about x 184..206 (higher at x 192, the sea from about
+ * x 208). One lane up the middle runs north (towards -z):
+ *
+ *  - the **Car Hop** kicker at z 34, five parked cars broadside after it,
+ *    landing about z 0;
+ *  - then the **Volt Loop**, a towering curved ramp whose deck starts at
+ *    z -75 and curls back over itself 18 m up. Hang upside down at the lip,
+ *    drop, roll upright, land.
+ *
+ * Inspired by the flying roadster demo's giant curved ramp (Oct 2026), but
+ * our own shape, colours and name.
+ */
+export const STUNT_LANE_X = 194;
+/** The sand along the lane, surveyed with the car's own floor probe (0.8 to 1.1). */
+export const BEACH_Y = 0.9;
+/** Slower than this (m/s, about 30 mph) and the car just meets the ramp. */
+export const STUNT_MIN_SPEED = 13.5;
+export const LOOP = { x: STUNT_LANE_X, z0: -75, r: 9, w: 7 };
+export const HOP = {
+  x: STUNT_LANE_X,
+  /** Foot of the kicker; it rises to `h` over `len`, northwards. */
+  z: 34,
+  len: 5,
+  h: 1.5,
+  w: 5.6,
+  angle: 0.42,
+  /** The parked cars' centres (they sit broadside across the lane). */
+  cars: [24, 21.6, 19.2, 16.8, 14.4],
+};

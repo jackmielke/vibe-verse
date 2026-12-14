@@ -134,6 +134,8 @@ export interface AngelJets {
   /** Where to put someone who just got out, and how they are moving. */
   exitPoint(): { pos: THREE.Vector3; vel: THREE.Vector3 } | null;
   dev: {
+    /** Volleys fired since load. */
+    shots(): number;
     state(): unknown;
     /** Board without walking there (spot `i`, default the first with a jet). */
     board(i?: number): void;
@@ -444,6 +446,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   group.add(smoke.mesh);
   const lasers = createLasers(group, { floor: (x, z, y) => opts.floor(x, z, y), blocked: opts.blocked, wet: opts.wet }, { drones: 0 });
   let gunCool = 0;
+  /** Volleys fired since load, for scripts. */
+  let shotsFired = 0;
   const fanQ = new THREE.Quaternion();
   const aimQ = new THREE.Quaternion();
   const fanAxis = new THREE.Vector3(0, 1, 0);
@@ -971,6 +975,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           lasers.fire(state.pos, state.q, state.speed, gun, t.bolt, bl.size);
         }
         pew(t.bolt, bl.size);
+        shotsFired++;
       }
       for (const h of lasers.update(dt)) {
         if (h.type === "drone") {
@@ -1108,6 +1113,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     dev: {
+      shots: () => shotsFired,
       eject: () => {
         ejectFrom = 0;
         if (state && !wreck) land("exit");

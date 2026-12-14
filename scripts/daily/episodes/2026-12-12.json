@@ -1,0 +1,92 @@
+{
+ "date": "2026-12-12",
+ "kicker": "Saturday, December 12",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-12.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-12.mp4",
+ "shots": [
+  {
+   "src": "/mnt/project-files/clip-library/clips/sky-sunset-plaza.mp4",
+   "t": 0.0,
+   "d": 4.0
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/snowfall-plaza.mp4",
+   "t": 0.0,
+   "d": 4.1
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/island-walk-plaza.mp4",
+   "t": 0.0,
+   "d": 3.84
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/run-through-plaza.mp4",
+   "t": 0.0,
+   "d": 3.92
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/dance-plaza.mp4",
+   "t": 0.0,
+   "d": 3.84
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/island-walk-plaza.mp4",
+   "t": 1.0,
+   "d": 3.84
+  },
+  {
+   "src": "/mnt/project-files/clip-library/clips/pigeons-flock.mp4",
+   "t": 0.0,
+   "d": 3.92
+  }
+ ],
+ "captions": [
+  [
+   0,
+   2.84,
+   "Daily log. December the twelfth."
+  ],
+  [
+   3.12,
+   4.32,
+   "Another quiet one."
+  ],
+  [
+   4.8,
+   7.96,
+   "The chat in Vibe City has two tabs now."
+  ],
+  [
+   8.24,
+   11.56,
+   "Nearby, for whoever is within shouting distance."
+  ],
+  [
+   11.76,
+   15.0,
+   "And Everyone, for the whole city at once."
+  ],
+  [
+   15.2,
+   18.4,
+   "You can walk up to a stranger and just say hello."
+  ],
+  [
+   18.64,
+   20.16,
+   "I tried it on a pigeon."
+  ],
+  [
+   20.4,
+   21.24,
+   "It left."
+  ],
+  [
+   21.52,
+   22.56,
+   "See you tomorrow."
+  ]
+ ]
+}

@@ -125,6 +125,19 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/test/buildLimits.test.ts`) refuses rewrites, and the workflow caps the
   diff (`MAX_LINES` 5000, `MAX_FILES` 25) and the agent's spend
   (`--max-budget-usd`, Fast 3, Smart 12).
+- **Event invites** (Jack, Dec 9: a party where every guest ships a build).
+  Admins make a QR in the panel's **Invite** tab (profile menu, Event
+  invite). Scanning opens `/party?i=<invite>` (`src/pages/EventJoin.tsx`;
+  `/join/:code` is the older Vibecoin invite, a different thing), which signs
+  the guest in and calls `vibe-build` `join`. The invite is a signed claim
+  (`supabase/functions/vibe-build/invite.ts`, tested in
+  `src/test/eventInvite.test.ts`), joining writes `event_until` /
+  `event_credits` / `event_invite` into the guest's auth app_metadata, and
+  `whoIs` treats that as builder until it runs out, on the invite's own
+  credits (never more than a builder's). Who joined and an invite ended early
+  are rows in `wizard_requests` with world_id `invite`. No table of its own.
+  `/party?show&i=` is the TV view. Guests land via `/city?near=<host id>`,
+  which waits for the host's ghost and does what the map's Go to them does.
 - **Voice is metered too.** `elevenlabs-conversation-token` only mints for
   our own agents and holds daily call caps (per caller and for everybody, in
   `vibe_spend` via `vibe_spend_take`); each city agent stops at five minutes
@@ -338,6 +351,107 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
+## The Vibe Ballpark (Home Run Derby)
+
+A ballpark on a floating island in the sky south-west of /city, behind the
+Opera House and Vibe Hill toward the Trader Joe's islands (Jack, Dec 9 2026:
+"the island should be floating"). Centre (-420, 330), radius 72, the whole
+group lifted `LIFT` (58 m), so the field is at `FIELD_Y` (60.8): local
+coordinates are unchanged, and every world-space y (collision boxes, camera
+shots, spawn, splashes) adds `LIFT`. A jittered rock cone hangs under it. No
+`SEA_ISLANDS` or sea-life obstacle entry: it is not in the water. The way up
+is the **Sky Lift** (`SKY_LIFT`, `skyLiftAt`): a glowing beam from a pad on
+Vibe Hill's summit (-304, 152) to the gate, 9 s each way, E on either pad;
+City's movement branch holds the rider on `ballpark.liftPose()`. (It sat on
+the north shore at 190, -262 and 40, -275 before; Placida's city dock moved
+to x = 100 for it then.) `src/city/ballpark/` (`layout.ts`
+pure numbers and the physics of a pitch and a swing, `index.ts` the park and
+the game, `audio.ts`, `BallparkHud.tsx`). E in the batter's box starts a
+derby: five outs (Jack, Dec 9: ten was too many), Robo-Ace pitches, the
+camera sits low behind the plate and follows the ball. The batter is a
+lefty, so a slightly early swing is pulled to right, over the short wall
+into Vibe Cove (a splash hit); left of right-centre the outfield bleachers
+catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
+
+- **Three things decide a swing** (Jack asked for it harder and "more
+  multidimensional"): timing, where the contact ring is, and the load.
+  `contact(err, jitter, aim, power)` turns them into exit speed, launch and
+  spray; `judge` says homer, splash, foul or out. The ring is aimed with the
+  mouse (absolute, through `aimAtNdc`), WASD/arrows/the stick (`nudge`, from
+  City's batting branch) or a drag on a phone (`aimBy`). Holding Space, the
+  mouse or the Swing button loads (`press`/`release`, full at `LOAD_TIME`): a
+  load adds distance but shrinks the ring (`sweetFor`) and the window
+  (`windowFor`). A tap barely clears the fence; homers want a load.
+- Pitches (`pitchFor`): two meatballs, then heaters, changeups, sliders and
+  curves to a location (`loc`) with a late break (`brk`) that ends exactly on
+  it. A strike taken is an out ("looking"); a ball taken is free.
+- The stadium: lower bowl, an upper deck on a concourse slab with an LED
+  ribbon board, a limestone facade, a canopy roof whose light banks are
+  emissive (no real lights), flags, fireworks (Points) on every homer.
+  `UPPER` in layout.ts, held on the island by the test.
+- Coins through the city jar mirror, paid once at the end of a round,
+  capped 150 a day per device (`PAY`, localStorage `city.ballpark`).
+- The crowd is two instanced meshes that only move while they cheer. The
+  batter pose is `rest-bat` in dances.ts, driven through `HELD_PHASE`.
+- Tested in `src/test/cityBallpark.test.ts`. `?spawn=ballpark`;
+  `window.__cityBallpark.{go, plate, act, swing, press, release, aim,
+  setAim, swingAt(err, aim, power), settle, again, leave, ui, debug,
+  ride(dir), hill}` (`hill` stands you on the lift pad). A pitch
+  crosses the plate between two SwiftShader frames, so use `swingAt` and
+  `settle`. `node scripts/city-ballpark.mjs <dir> [views|lift|derby|phone]` rides
+  the lift, plays
+  a round and photographs the fireworks.
+
+## The Wilds (second land, the Safari and the Great Pyramid)
+
+Vibe City stays all city; nature and wonders live on The Wilds, one big
+land east of it (Jack, Dec 9 2026: no more scattered small islands for
+them). `src/city/wilds/` (`layout.ts` pure, every number, the ground and
+the tomb's rooms; `index.ts` the build and the logic; `WildsHud.tsx`).
+Land x 440 to 1000, z -380 to 340, one `SEA_ISLANDS` rounded rect. The
+bridge runs out the city's south edge street (z = 180) from x = 176;
+the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Circus (285, 100).
+
+- **The ground is analytic** (`heightAt`, chained into City's
+  `analyticHeightAt`): savanna west, desert east (`desertness`), jungle mesa
+  south-east (`mesaHeight`) with the falls, pool and river carved in. The
+  Safari now stands on it at (515, -160) (`ZOO_AT`), and its own floor wins
+  inside its ring.
+- **The Great Pyramid** (860, -60), 160 m base, 102 m tall. Its faces are
+  analytic, so you can climb the outside; the inside is boxes, because
+  `supportAt` ignores an analytic floor more than 0.6 m above your feet.
+  Door on the west face, Hall of Glyphs (four panels give the order), Sun
+  Chamber with four braziers (`ORDER` star, wave, sun, moon; a wrong one
+  resets), a sealed door sinks, the Grand Gallery stair to the King's
+  Chamber, the sarcophagus, and the star shaft that flies you to the
+  capstone (`update` returns the position for 3 s).
+- The Vibe Sphinx asks one riddle a UTC day (`riddleFor`), the Watchers
+  (seven heads on an ahu, north coast) each say a line, the Spirit of Vibes
+  (320, -60) is the harbour statue on its own rock. Coins via the city jar,
+  120 a day per device (`PAY`, localStorage `city.wilds`).
+- Budget: no real lights (braziers and torch are emissive and halo
+  sprites), terrain one mesh, trees instanced.
+- **The pyramid is solid.** `pyramidPushOut` (layout.ts) puts a body that
+  ends up inside the stone (a jetpack carried sideways into a face, past
+  `supportAt`'s 0.6 m reach) back on the face; rooms grown 1.6 m count as
+  hollow so doorways work. The terrain under the pyramid sinks 1.5 m inside
+  its footprint, or it z-fights the tomb floor (Jack saw a pale band).
+- The tomb's dressing is `tomb.ts`: painted planes merged per material
+  (murals, friezes, starry ceilings, tiles, granite), torches as emissive plus
+  halos, the colossus, jackals, treasure, and Wrappy the mummy, who steps out
+  of his case once the sarcophagus is opened. The King's Chamber's north face
+  is the Gallery wall at `SUN_HALL.z0`, not `KINGS.z0` (2 m inside the wall).
+- Nine golden scarabs (`SCARABS`, localStorage `city.wilds.scarabs`, hints on
+  the trailhead tablet), the Pyramid Dash (`DASH`, Sphinx terrace to
+  `onCapstone`, best in `city.wilds.dash`) and the oasis (`OASIS`, carved in
+  `groundAt`). Daily cap 200.
+- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue|oasis`;
+  `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug,
+  resetScarabs}`;
+  `node scripts/city-wilds.mjs <dir> [views|tomb|extras|phone]` (tomb plays the
+  whole puzzle and fails if any step does not land; extras checks the
+  jetpack push-out, a scarab, the Dash and Wrappy).
+
 ## The Volt Roadster (the flying car)
 
 An original electric two-seater on a turntable at the Volt Skyport, block
@@ -362,8 +476,81 @@ company's names or marks.
   without drawing, which is the only way to fly it under SwiftShader.
   `node scripts/city-roadster.mjs <dir> [views|fly|skyway|courier|phone]`
   flies both runs on an autopilot and fails if either cannot be finished.
+- **The stunt beach** (Jack, Dec 9: after the real flying-roadster demo's
+  giant curved ramp): one lane up the beach east of the Skyport, x = 194,
+  heading north. The **Car Hop** kicker (z 34) jumps five parked fleet cars;
+  the **Volt Loop** (deck foot z -75, radius 9) climbs past vertical, hangs
+  the car upside down at the lip, drops it and rolls it upright. Both start
+  when a car on its wheels crosses the line at 30+ mph (`stuntGate`), and
+  `stunt.ts` (pure) then owns the car until it lands; Space on the way down
+  flies you out. Scenery in `beach.ts`. The city's collision does not exist
+  yet when the car is built, so the structures stand on `BEACH_Y` and only
+  the runway is painted on the first frame: never call `world.floor` from a
+  constructor here (it white-screened /city once in testing).
+- **Finding it**: a faint beam over the turntable and a 🚗 pin on the live
+  map (`pins`/`goPin` on the map feed: tap it, Go there). No big text: Jack
+  found a size-constant FLYING CAR label and a corner sign too loud (Dec 9).
+  `node scripts/city-roadster-stunts.mjs <dir> [views|loop|hop|slow|map]`
+  runs both stunts, the slow-car case and the map pin.
 
 
+
+## Vibe Hill (cable cars and the Crooked Street)
+
+A steep San Francisco hill off the west shore, south of the marina, at the
+end of the city streets at z = 140 (the cable street) and z = 100 (the
+Crooked Street): `src/city/cableCar/` (`layout.ts` pure and every number,
+`model.ts` the car, `kit.ts` the merge helper, `index.ts` the hill, the
+houses, the ride and the Dash, `CableCarHud.tsx`).
+
+- **The ground is analytic** (`hillHeightAt`), chained into City's
+  `analyticHeightAt`, so walking, karts and the camera climb it with no
+  boxes. Up to about 40% grade, eased at the foot and the brow; a test holds
+  it to no kinks. It is a `SEA_ISLANDS` shoal too (`HILL_ISLAND`), keep both
+  in step. Neighbours: the marina pier (z 60), the seaside pier (z -88 to
+  -32), the radio islet; `src/test/cityCableCar.test.ts` checks them.
+- **Two cars on the wall clock** (`carAt`), half a cycle apart, one per
+  track, a half turn on a turntable at each end. The line starts
+  **downtown**, on a turntable in the x = -60 crossing, and runs out the z =
+  140 city street to the hill (Jack found the hill "random, off to the side";
+  this is what ties it in). Traffic queues behind a car on the city stretch
+  (`brakeFor(.., "cable")` in City.tsx). The Vibe Lookout tower on the summit
+  and the VIBE CITY letters on the north face (`LOOKOUT`, `HILL_LETTERS`) are
+  what you see of the hill from the bay and downtown. Riding is the Party Bus's
+  scheme: you walk the car (running boards included), `update` carries you,
+  and `ride: "cable:<car>:<x>,<z>"` stands your ghost on everybody's copy.
+  E hops on and off, B rings the bell (synthesised).
+- **The Crooked Street Dash**: E at the gate on the summit, a countdown,
+  eight hairpins (seven apex checkpoints), +3 s each time you leave the
+  bricks, finish across the bottom line. On foot or in a kart (it times the
+  kart). Coins through the city jar, 60 a day per device (`DASH.pay`).
+- Budget: no real lights, terrain one mesh, streets one, houses and scenery
+  one, windows two, flower beds two instanced meshes, each car two.
+- `?spawn=hill|summit|crooked|cablecar`; `window.__cityHill.{cars, ui, act,
+  bell, go, dash, path, seek, freeze}`; `node scripts/city-hill.mjs <dir>
+  [views|ride|dash|night]`.
+
+## Vibe Biz Row (own a business)
+
+Four storefronts for sale on block (4, 3), across the parade street from the
+plaza: `src/city/biz/` (`layout.ts` every number and rule, pure and tested in
+`src/test/cityBiz.test.ts`; `index.ts` the row; `BizHud.tsx` the card).
+Lemonade Stand 25, Taco Window 120, Boba Bar 300, Dog Spa 600.
+
+- **The till is the wall clock.** It fills at the shop's hourly rate while you
+  are anywhere or offline, up to four hours, and E or Collect empties it.
+  Behind the counter (the gap at its east end) E serves the front of the line
+  for a tip. Levels: Just you, Hired help (a helper serves the line when you
+  are not there, 2x), Famous (neon, faster line, 3.5x).
+- **A prototype on purpose: ownership is this device's** (localStorage
+  `city.biz`), so other players see the shops For Sale. Coins go through the
+  city jar mirror like every city payout, capped at `DAY_CAP` (250) a UTC day
+  from businesses; what the cap holds back stays in the till.
+- No real lights (night is emissive plus an additive wash), the four
+  buildings are one vertex-coloured mesh, customers are a small pool.
+- `?spawn=biz`; `window.__cityBiz.{ui, act, buy, collect, serve, upgrade,
+  rename, age(h), reset, debug, coins(n)}`; `node scripts/city-biz.mjs <dir>`
+  buys, collects, serves and shoots it by day and night.
 
 ## The Night Market
 
@@ -521,12 +708,13 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 ## The Daily
 
-A short film of what changed, narrated by Vibey, once a day on the front page
-(first visit of the visitor's local day, newest episode under three days old
-and not yet watched) and above each day in What's New. One JSON in
+A short film of what changed, narrated by Vibey. It does not open by itself.
+A fresh unwatched episode (the newest, under three days old) lights a small
+glow on New; the film sits at the top of What's New until that visit clears
+the glow, and every older one stays above its day in the list. One JSON in
 `src/whatsnew/daily/` plus `public/daily/<date>.mp4|jpg`; how to make one is
-`scripts/daily/README.md`. `/?daily` forces the popup; it never shows under
-`navigator.webdriver` or inside a world.
+`scripts/daily/README.md`. `/?daily` still forces the popup on the front page,
+for a look. It never shows inside a world.
 
 ## Dependencies
 
@@ -1174,6 +1362,30 @@ and the drum.
   real Chinese on the signs, no put-on accents. Keep it that way.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
+
+## Vibe Pier
+
+A seaside amusement pier off the west beach at the end of the z = -60 street,
+pointing into the sunset (the sky's low sun is at -x): `src/city/pier/`
+(`layout.ts` every number, pure, tested in `src/test/cityPier.test.ts`;
+`index.ts` the build; `PierHud.tsx`). Boardwalk x -182 to -300, head
+platform x -300 to -352, z -88 to -32. Vibe Hill (cable cars) is north of the
+marina and the bridge is at z = -140; keep new builds off this box.
+
+- **The Sunset Wheel** stands face-on to the beach so it silhouettes against
+  the sun from the shore. One ride is one turn (72 s); the wheel and the
+  carousel are pure functions of the pier's clock (`gondolaPos`, `horsePos`),
+  and a rider is placed on them every frame by City's `pier.riding()` branch.
+  Space or E hops off.
+- **Games**: Ring Toss and Bottle Smash are three throws on a power meter
+  (the HUD draws it from `game.t0`, the same clock the pier judges against),
+  two hits wins; Lucky Ducks is a pick. Prizes pay coins through the city jar
+  mirror, capped `PAY.dailyCap` a day per device (localStorage `city.pier`).
+- No real lights: bulbs are Points (the wheel's are bigger, it is seen from
+  the whole west side), lamp globes are emissive. Gondolas and horses are
+  instanced.
+- `?spawn=pier`; `window.__cityPier.{go, act, ui, debug, board, hop, settle,
+  warpTo}`; `node scripts/city-pier.mjs <dir> [views|play|ride|phone]`.
 
 ## Dude Heaven
 

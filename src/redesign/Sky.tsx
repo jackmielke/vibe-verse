@@ -8,7 +8,7 @@
  * Friendly, bright, and the closest of the three to the poster itself.
  */
 import { Link, useNavigate } from "react-router-dom";
-import { openWhatsNewInPlace } from "@/whatsnew";
+import { NewsDot, openWhatsNewInPlace, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 import { Search, X, ChevronDown, Shuffle } from "lucide-react";
 
 import { useHomeData } from "@/home/kit";
@@ -126,6 +126,9 @@ export default function Sky() {
   const list = useWorldList();
   const price = usePrice();
   const go = useNavigate();
+  const unseen = useUnseenCount();
+  const dailyWaiting = useUnwatchedDaily() !== null;
+  const newsWaiting = unseen > 0 || dailyWaiting;
 
   const chip =
     "flex h-9 items-center gap-2 rounded-full bg-white/20 px-3.5 text-[12.5px] font-semibold text-white ring-1 ring-white/35 backdrop-blur-md transition-colors hover:bg-white/30";
@@ -163,8 +166,9 @@ export default function Sky() {
           <Link to="/passport" className="hidden rounded-full px-3 py-2 text-[13px] font-semibold text-white/90 hover:text-white sm:block">
             Passport
           </Link>
-          <Link to="/whats-new" onClick={openWhatsNewInPlace} className="hidden rounded-full px-3 py-2 text-[13px] font-semibold text-white/90 hover:text-white sm:block">
+          <Link to="/whats-new" onClick={openWhatsNewInPlace} className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold text-white/90 hover:text-white sm:inline-flex">
             ✨ What&apos;s New
+            {newsWaiting && <NewsDot />}
           </Link>
           <Account className="ml-1 h-9 rounded-full bg-white px-4 text-[13px] font-bold shadow-sm transition-transform hover:scale-[1.03]" />
         </header>

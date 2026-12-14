@@ -1,0 +1,199 @@
+{
+ "date": "2026-12-09",
+ "kicker": "Wednesday, December 9",
+ "vo": "/mnt/project-files/daily/audio/r2-2026-12-09.mp3",
+ "music": "/mnt/project-files/daily/audio/daily-theme.mp3",
+ "vo_offset": 2.5,
+ "out": "../../../public/daily/2026-12-09.mp4",
+ "shots": [
+  {
+   "image": "/mnt/project-files/vibe-hill/01-aerial.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 7.4,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/vibe-hill/03-cable-car.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 3.9,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/vibe-hill/04-crooked-street.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 2.8,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/ballpark/05-big-league-aerial.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 2.9,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/ballpark/08-fireworks.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 5.0,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/pier/sunset-aerial.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 4.0,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/vibe-biz-row/02-open-for-business.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 3.7,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/odd-jobs/walk.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 3.3,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/odd-jobs/cab-fare.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 1.5,
+   "zoom": 0.06
+  },
+  {
+   "image": "/mnt/project-files/roadster/loop-hang.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 7.3,
+   "zoom": 0.06
+  },
+  {
+   "src": "/mnt/project-files/vibe-life/vibe-life-season-one-movie.mp4",
+   "t": 115,
+   "d": 6.4,
+   "crop": "vl"
+  },
+  {
+   "image": "/mnt/project-files/pier/ride-wheel-top.png",
+   "box": [
+    0,
+    0,
+    1280,
+    760
+   ],
+   "d": 1.8,
+   "zoom": 0.06
+  }
+ ],
+ "captions": [
+  [
+   0.0,
+   2.56,
+   "Daily log. December the ninth."
+  ],
+  [
+   3.04,
+   4.0,
+   "A busy one."
+  ],
+  [
+   4.56,
+   10.0,
+   "Vibe City grew a hill, with cable cars, and a crooked street you can race down."
+  ],
+  [
+   10.4,
+   12.56,
+   "There's a ballpark on the north shore now."
+  ],
+  [
+   12.96,
+   17.28,
+   "The Home Run Derby ends in fireworks, which seems generous."
+  ],
+  [
+   17.52,
+   20.88,
+   "A pier with a Ferris wheel, for watching the sunset."
+  ],
+  [
+   21.12,
+   24.16,
+   "You can buy a shop across from the plaza, and run it."
+  ],
+  [
+   24.48,
+   28.4,
+   "Or take odd jobs. Walk a dog. Drive a cab."
+  ],
+  [
+   28.48,
+   33.04,
+   "And the flying car has a loop. You hang upside down at the top."
+  ],
+  [
+   33.12,
+   34.48,
+   "I did not enjoy it."
+  ],
+  [
+   35.52,
+   41.28,
+   "Story mode now begins Vibe Life, with mission one. First Light."
+  ],
+  [
+   41.36,
+   42.32,
+   "See you tomorrow."
+  ]
+ ]
+}
