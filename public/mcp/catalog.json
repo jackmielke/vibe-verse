@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T03:00:12.854Z",
+ "generated": "2026-12-14T03:17:24.141Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,14 @@
  "whatsNew": [
   {
    "date": "2026-12-14",
+   "emoji": "📱",
+   "title": "Vibe City loads on phones again",
+   "body": "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-14",
    "emoji": "⛷️",
    "title": "Snowline: a whole ski mountain",
    "body": "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
@@ -4882,14 +4890,6 @@
    "emoji": "🌾",
    "title": "Real grass all over Vibe City, and waves that stop at the shore",
    "body": "Every lawn in the city now has real swaying grass when you walk on it: the parks, Placida's hilltop, the Rock, the radio island, the Circus, the sky airport, the sky islands and the Ashram, with tall gold grass across the Vibe Safari. The sea also knows where the islands are now, so waves turn turquoise and break white at their edges instead of washing over the Safari and the other islands. On slower devices the grass thins out on its own.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🎶",
-   "title": "The Vibe Verse has a soundtrack",
-   "body": "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
    "route": "/city",
    "world": "Vibe City"
   }
