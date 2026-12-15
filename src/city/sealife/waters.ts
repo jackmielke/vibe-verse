@@ -68,8 +68,8 @@ export type Route = Array<[number, number]>;
 
 /**
  * The blue whale's loop: out past the Pacific side, round the north, down the
- * far side of The Wilds, and back west between the islands and the carrier, where it passes
- * close enough to the opera and the ashram to be seen from their terraces.
+ * far side of The Wilds, then round the carrier's stern (Vibe Park's shoal
+ * fills the old gap north of it) and back west past the opera.
  * About 5 km: a lap is a little over twenty minutes.
  */
 export const BLUE_ROUTE: Route = [
@@ -84,9 +84,11 @@ export const BLUE_ROUTE: Route = [
   [1150, 40],
   [1080, 420],
   [820, 520],
-  [520, 480],
-  [300, 425],
-  [60, 430],
+  [560, 580],
+  [490, 810],
+  [220, 950],
+  [20, 780],
+  [-60, 580],
   [-200, 440],
   [-450, 430],
 ];

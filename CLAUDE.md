@@ -1399,6 +1399,33 @@ and the drum.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
 
+## Vibe Park (the theme park island)
+
+A whole amusement park on its own island south-east of /city, centre
+(285, 325) (a rounded rect, `ISLE` in `src/city/park/layout.ts`, one
+`SEA_ISLANDS` entry), reached by a boardwalk off the Wilds bridge
+(`BRIDGE_GAP` opens the bridge's south parapet). `src/city/park/`
+(`layout.ts` every number and the rides' clocks, pure; `track.ts` the
+coaster's physics; `coaster.ts`, `rides.ts`, `index.ts`, `audio.ts`,
+`ParkHud.tsx`). It replaced the small build-mode coaster on the pier.
+
+- **Hypernova** is a heartline coaster: `heartline()` is the rider's path
+  (48 degree lift to 54 m, 50 m drop, a vertical loop, a zero-g roll, a
+  camelback, a helix, brakes); rails hang `HEART` below it. `buildTrack`
+  gives every sample an energy-based speed, a bank from the real lateral
+  force, and a frame (RMF through the loop). The train is a pure function
+  of the wall clock (`headIndex`), so every client sees the same train.
+  The rider's camera is the front seat with `up` from the track (City
+  copies `shot.up`); V or the HUD swaps to a chase view.
+- **Sky Drop** (66 m) and **Star Swing** are clock functions too
+  (`dropHeight`, `swingState`). No real lights anywhere; bulbs are Points.
+- Keep the whale route and other sea paths clear of the island's shoal
+  (the blue whale now swims round the carrier's stern because of it).
+- `?spawn=park|coaster|droptower|swing`; `window.__cityPark.{go, act, ui,
+  view, debug, board, hop, freeze(tau, kind)}`; `node scripts/city-park.mjs
+  <dir> [views|ride|watch|drop|swing|phone]` (freeze steps the ride under
+  SwiftShader). Tested in `src/test/cityPark.test.ts`.
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

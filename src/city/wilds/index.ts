@@ -21,6 +21,7 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { Kit } from "@/city/cableCar/kit";
+import { BRIDGE_GAP as PARK_BRIDGE_GAP } from "@/city/park/layout";
 import { buildTomb } from "./tomb";
 import {
   AHU,
@@ -519,6 +520,8 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       const xb = Math.min(BRIDGE.x1, x + seg);
       const [ya, yb] = sloped(road, xa, xb, Z - W, Z + W, 1.1, 0, 0x3b3f47);
       for (const s of [-1, 1]) {
+        // Vibe Park's boardwalk leaves the south side here: no parapet.
+        if (s > 0 && xb > PARK_BRIDGE_GAP.x0 && xa < PARK_BRIDGE_GAP.x1) continue;
         const pz = Z + s * (W - 0.3);
         sloped(stone, xa, xb, pz - 0.3, pz + 0.3, 0, 1.15, 0xd8b98a);
         solid(xa, xb, pz - 0.3, pz + 0.3, Math.min(ya, yb) - 1, Math.max(ya, yb) + 1.15);

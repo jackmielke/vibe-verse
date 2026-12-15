@@ -17,12 +17,12 @@ describe("calm water under docks", () => {
   it("stills the swell on and round a deck, and leaves open water alone", () => {
     setSeaCalm(buildCalmField(calmRectsFromBoxes([PEN])));
     expect(calmAt(252, 600)).toBeGreaterThan(0.99);
-    expect(calmAt(252, 400)).toBe(0);
+    expect(calmAt(252, 470)).toBe(0);
     let top = -Infinity;
     for (let t = 0; t < 60; t += 0.37) top = Math.max(top, seaSurfaceAt(252, 600, t));
     expect(top).toBeLessThan(0.05);
     let open = -Infinity;
-    for (let t = 0; t < 60; t += 0.37) open = Math.max(open, seaSurfaceAt(252, 400, t));
+    for (let t = 0; t < 60; t += 0.37) open = Math.max(open, seaSurfaceAt(252, 470, t));
     expect(open).toBeGreaterThan(0.75);
     expect(open).toBeLessThan(MAX_CREST);
   });

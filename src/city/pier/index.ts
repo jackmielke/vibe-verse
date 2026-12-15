@@ -382,9 +382,7 @@ export function buildPier(host: PierHost, opts: { lowDetail?: boolean } = {}): P
   // The head: open where the boardwalk joins it.
   rail(HEAD.x1, HEAD.z0, HEAD.x1, WALK.z0);
   rail(HEAD.x1, WALK.z1, HEAD.x1, HEAD.z1);
-  // A gap at x -318 to -330 leads north to the Vibe Coaster's deck.
-  rail(HEAD.x1, HEAD.z0, -318, HEAD.z0);
-  rail(-330, HEAD.z0, HEAD.x0, HEAD.z0);
+  rail(HEAD.x1, HEAD.z0, HEAD.x0, HEAD.z0);
   rail(HEAD.x1, HEAD.z1, HEAD.x0, HEAD.z1);
   rail(HEAD.x0, HEAD.z0, HEAD.x0, HEAD.z1);
 

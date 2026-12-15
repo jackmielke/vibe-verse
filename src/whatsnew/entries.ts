@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-15-vibe-park",
+    date: "2026-12-15",
+    emoji: "🎢",
+    title: "Vibe Park: a whole theme park island",
+    body: "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
+    tag: "new",
+    route: "/city?spawn=park",
+    world: "Vibe City",
+  },
+  {
     id: "city-phones-load",
     date: "2026-12-14",
     emoji: "📱",
