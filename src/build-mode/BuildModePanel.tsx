@@ -747,7 +747,11 @@ export default function BuildModePanel({
         {layoutButtons}
       </div>
 
-      <div className="max-h-[72vh] shrink-0 space-y-3 overflow-y-auto border-b border-white/10 px-4 py-4">
+      {/* One scroller for the whole panel below the header (Jack, Dec 15: the
+          history list was a short box under a tall composer and its bottom
+          could not be reached). The tabs stick to the top as it scrolls. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+      <div className="space-y-3 border-b border-white/10 px-4 py-4">
         {configured === false && (
           <div className="rounded-md bg-amber-400/15 px-3 py-2 text-xs text-amber-100">
             Not switched on yet: the GitHub token for build mode has not been added.
@@ -828,7 +832,7 @@ export default function BuildModePanel({
         {notes}
       </div>
 
-      <div className="flex gap-1 border-b border-white/10 px-4 pt-2" role="tablist" aria-label="Build mode views">
+      <div className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-white/10 bg-[#0b0d18] px-4 pt-2" role="tablist" aria-label="Build mode views">
         {(
           [
             ["history", "History", total > 0 ? String(total) : ""],
@@ -848,7 +852,7 @@ export default function BuildModePanel({
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pb-2 pt-1 text-xs ${
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2 pt-1 text-xs ${
               tab === t ? "border-white font-semibold text-white" : "border-transparent text-white/50 hover:text-white/80"
             }`}
           >
@@ -865,34 +869,34 @@ export default function BuildModePanel({
       </div>
 
       {!lowerReady ? (
-        <div className="flex-1 space-y-2 px-4 py-3" aria-busy="true">
+        <div className="space-y-2 px-4 py-3" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-16 animate-pulse rounded-md border border-white/5 bg-white/[0.03]" />
           ))}
         </div>
       ) : tab === "daily" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <DailyReport />
         </div>
       ) : tab === "invite" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <Suspense fallback={<div className="text-xs text-white/40">Loading…</div>}>
             <InviteTab />
           </Suspense>
         </div>
       ) : tab === "builders" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <BuildersTab />
         </div>
       ) : tab === "news" ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <WhatsNewList compact days={2} fresh={news} onNavigate={leave} />
         </div>
       ) : (
-      <div className="vbn-fade flex-1 space-y-2 overflow-y-auto px-4 py-3" role="tabpanel">
+      <div className="vbn-fade space-y-2 px-4 pb-6 pt-3" role="tabpanel">
         {builds.length === 0 && <div className="text-xs text-white/40">Nothing built yet.</div>}
         {builds.map((b) => (
-          <div key={b.id} className="rounded-md border border-white/10 bg-white/[0.03] p-3">
+          <div key={b.id} className="min-w-0 rounded-md border border-white/10 bg-white/[0.03] p-3">
             <div className="mb-1 flex items-center justify-between gap-2">
               {chip(b)}
               <span className="text-[10px] text-white/40">
@@ -900,14 +904,14 @@ export default function BuildModePanel({
                 {b.requester_name ? ` · ${b.requester_name}` : ""}
               </span>
             </div>
-            <div className="text-xs text-white/85">{b.prompt}</div>
+            <div className="whitespace-pre-line break-words text-xs text-white/85 [overflow-wrap:anywhere]">{b.prompt}</div>
             {(b.status === "running" || b.status === "queued") && (
               <div className="mt-1 text-[11px] text-amber-200/80">
                 {b.step ?? (b.status === "queued" ? "Waiting its turn" : "Starting")}…
               </div>
             )}
             {b.summary && b.status !== "queued" && b.status !== "running" && (
-              <div className="mt-1.5 whitespace-pre-line text-[11px] leading-snug text-white/55">{b.summary}</div>
+              <div className="mt-1.5 whitespace-pre-line break-words text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">{b.summary}</div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
               {b.run_url && (
@@ -1001,6 +1005,7 @@ export default function BuildModePanel({
         )}
       </div>
       )}
+      </div>
     </div>,
     document.body,
   );
