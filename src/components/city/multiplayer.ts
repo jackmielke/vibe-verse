@@ -73,6 +73,8 @@ export interface PlayerState {
    * draw the ghost there exactly, instead of chasing a moving point.
    */
   ride?: string | null;
+  /** Set while flying an Angel jet: kind, livery, orientation quaternion, burner 0..1. */
+  jet?: { k: string; p: number; q: [number, number, number, number]; b: number } | null;
 }
 
 export interface ChatMessage {
@@ -150,6 +152,8 @@ export interface Multiplayer {
    * (interpolated and dead-reckoned, so it moves smoothly between packets).
    * Reads what the position broadcast already carries; costs no traffic.
    */
+  /** Peers currently flying a jet, at their smoothed position. */
+  jetPeers(): Array<{ id: string; x: number; y: number; z: number; k: string; p: number; q: [number, number, number, number]; b: number }>;
   mapPeers(): Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null; char: string }>;
   /** Visit every remote ghost position. Used for soft player–player collision. */
   forEachOccupant(cb: (x: number, y: number, z: number) => void): void;
@@ -228,6 +232,7 @@ interface Ghost {
   mount: PegasusWorld | null;
   mountKind: MountKind | null;
   flap: boolean;
+  jet: PlayerState["jet"];
   skyTag: boolean;
   heardAt: number;
   group: THREE.Group;
@@ -556,7 +561,7 @@ export function createMultiplayer(opts: {
     if (ghosts.has(key) || disposed) return;
     const placeholder: Ghost = {
       nameSprite: null, air: false,
-      mount: null, mountKind: null, flap: false, skyTag: false, heardAt: performance.now(),
+      mount: null, mountKind: null, jet: null, flap: false, skyTag: false, heardAt: performance.now(),
       group: new THREE.Group(),
       inst: null,
       baseFit: 1,
@@ -731,6 +736,12 @@ export function createMultiplayer(opts: {
           g.mountKind = p.mount === "dragon" || p.mount === "pegasus" || p.mount === "turkey" || p.mount === "helicopter" ? p.mount : null;
           g.flap = !!p.flap; g.skyTag = !!p.skyTag && !!g.mountKind;
           g.dance = typeof p.dance === "string" ? p.dance : null;
+          {
+            const j = p.jet;
+            g.jet = j && typeof j.k === "string" && Array.isArray(j.q) && j.q.length === 4 && j.q.every((n) => typeof n === "number" && Number.isFinite(n))
+              ? { k: j.k, p: typeof j.p === "number" ? j.p : 0, q: j.q, b: typeof j.b === "number" ? j.b : 0 }
+              : null;
+          }
           g.ride = typeof p.ride === "string" && p.ride.length < 40 ? p.ride : null;
           // Stickers ride only some packets now (on change, and every 10 s).
           if (p.stickers !== undefined) {
@@ -1031,7 +1042,7 @@ export function createMultiplayer(opts: {
           Math.abs(lastSent.z - me.z) > 0.03 ||
           Math.abs(lastSent.yaw - me.yaw) > 0.02 ||
           lastSent.char !== me.char ||
-          lastSent.mount !== me.mount || lastSent.flap !== me.flap || lastSent.skyTag !== me.skyTag || lastSent.air !== me.air ||
+          lastSent.mount !== me.mount || lastSent.flap !== me.flap || lastSent.skyTag !== me.skyTag || lastSent.air !== me.air || !!lastSent.jet !== !!me.jet || (!!me.jet && JSON.stringify(lastSent.jet) !== JSON.stringify(me.jet)) ||
           // A dance is a state, not an event, so it rides the position
           // broadcast — but starting one usually means standing perfectly
           // still, which is exactly the case this check would otherwise skip.
@@ -1109,6 +1120,8 @@ export function createMultiplayer(opts: {
           if (g.nameSprite) g.nameSprite.scale.set(lod >= 2 ? 7.2 : 3.6, lod >= 2 ? 1.58 : 0.79, 1);
           if (g.mount) g.mount.group.visible = lod < 2;
         }
+        // In a jet the pilot is in the cockpit: the jet is drawn instead.
+        g.group.visible = lod < 3 && !g.jet;
         if (g.bumpVel.lengthSq() > 0.0001) {
           p.x += g.bumpVel.x * dt;
           p.z += g.bumpVel.z * dt;
@@ -1355,6 +1368,15 @@ export function createMultiplayer(opts: {
       else if (online && channel) void channel.send({ type: "broadcast", event: "play", payload });
     },
     selfId: sessionId,
+    jetPeers() {
+      const out: Array<{ id: string; x: number; y: number; z: number; k: string; p: number; q: [number, number, number, number]; b: number }> = [];
+      for (const [id, g] of ghosts) {
+        if (!g.jet || g.lod >= 2) continue;
+        const p = g.group.position;
+        out.push({ id, x: p.x, y: p.y, z: p.z, ...g.jet });
+      }
+      return out;
+    },
     mapPeers() {
       const out: Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null; char: string }> = [];
       for (const [id, g] of ghosts) {

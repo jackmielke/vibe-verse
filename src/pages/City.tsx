@@ -13018,6 +13018,7 @@ export default function City() {
       stairPad.material.opacity = 1;
       stairPad.position.y = 0.06 + Math.sin(now * 0.004) * 0.03;
 
+      angelJets.syncRemote(dt, mp.jetPeers());
       mp.update(dt, {
         x: pos.x,
         y: pos.y,
@@ -13029,6 +13030,7 @@ export default function City() {
         dance: danceId,
         ride: partyBus.ride() ?? vibeHill.ride(),
         mount: activeMountRef.current,
+        jet: angelJets.localPose(),
         flap: keys.has("Space") || touchJetRef.current,
         skyTag: skyTagRef.current && !!activeMountRef.current,
         stickers: stickersRef.current,
