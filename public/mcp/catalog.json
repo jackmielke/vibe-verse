@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T03:17:24.141Z",
+ "generated": "2026-12-15T23:28:42.113Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4414,6 +4414,30 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-15",
+   "emoji": "🛠️",
+   "title": "Vibe City: add the Vibe Coaster, a rideable roller coaster",
+   "body": "A steel roller coaster now stands on a deck just north of Vibe Pier. A four-car train runs the track all day with a chain lift, a big drop, a vertical loop and a camelback hill. Walk through the gap in the pier head's north rail, press E at the station when the train is in, and ride one full lap. Use ?spawn=coaster to land at the station.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-15",
+   "emoji": "🛠️",
+   "title": "Vibe City: other players now show their whole jet when flying",
+   "body": "When someone flies a Vibe Angels jet, everybody else now sees that jet, in the same type and paint, banking and pitching as they fly, with the engine flames lighting when they hit the burner. The pilot's little character is hidden while they sit in the cockpit.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-15",
+   "emoji": "🎢",
+   "title": "Vibe Park: a whole theme park island",
+   "body": "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
+   "route": "/city?spawn=park",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-14",
    "emoji": "📱",
    "title": "Vibe City loads on phones again",
@@ -4866,30 +4890,6 @@
    "emoji": "🤫",
    "title": "A calmer arrival in Vibe City",
    "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "⏭️",
-   "title": "Previous and Next in the Film Library",
-   "body": "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
-   "route": "/films",
-   "world": "Film Library"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🕹️",
-   "title": "A tidier front page, with Vibe City up top",
-   "body": "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
-   "route": "/",
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🌾",
-   "title": "Real grass all over Vibe City, and waves that stop at the shore",
-   "body": "Every lawn in the city now has real swaying grass when you walk on it: the parks, Placida's hilltop, the Rock, the radio island, the Circus, the sky airport, the sky islands and the Ashram, with tall gold grass across the Vibe Safari. The sea also knows where the islands are now, so waves turn turquoise and break white at their edges instead of washing over the Safari and the other islands. On slower devices the grass thins out on its own.",
    "route": "/city",
    "world": "Vibe City"
   }
