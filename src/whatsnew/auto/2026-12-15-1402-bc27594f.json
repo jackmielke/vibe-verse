@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-15-1402-bc27594f",
+  "date": "2026-12-15",
+  "emoji": "🛠️",
+  "title": "Vibe City: add the Vibe Coaster, a rideable roller coaster",
+  "body": "A steel roller coaster now stands on a deck just north of Vibe Pier. A four-car train runs the track all day with a chain lift, a big drop, a vertical loop and a camelback hill. Walk through the gap in the pier head's north rail, press E at the station when the train is in, and ride one full lap. Use ?spawn=coaster to land at the station.",
+  "tag": "update",
+  "world": "Vibe City",
+  "route": "/city",
+  "by": "Jack Mielke"
+}
