@@ -1,0 +1,72 @@
+# Publish myvibeverse.com after an Ask Vibey build lands on main.
+#
+# Jack, Dec 15 2026: "auto publish from vibey builds". Pushing main only
+# syncs the Lovable project; the live site changes when somebody presses
+# Publish. This does it for him, but only for pushes that carry a build
+# (a commit with a `Build-Mode:` trailer, which both "Everyone" builds and
+# Ship it / Undo produce), so a hand push from a session stays a choice.
+#
+# Needs the Actions secret LOVABLE_API_KEY: a Lovable workspace key with
+# the projects:write scope (lovable.dev workspace settings, Admin, API keys).
+# Without it the job notes that and passes, so nothing goes red.
+name: Publish Vibey builds
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.message, ' '), 'Build-Mode:')
+    # On the job, not the workflow: a skipped run (a hand push) must not
+    # cancel a build's publish that is still waiting on Lovable.
+    concurrency:
+      group: lovable-publish
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LOVABLE_API_KEY: ${{ secrets.LOVABLE_API_KEY }}
+      PROJECT: 355ce46e-4705-41f9-9631-8167b9d50da8
+      API: https://api.lovable.dev/v1
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Publish once Lovable has the commit
+        run: |
+          set -euo pipefail
+          if [ -z "${LOVABLE_API_KEY:-}" ]; then
+            echo "::notice::LOVABLE_API_KEY is not set, so this build was not published. Press Publish in Lovable."
+            exit 0
+          fi
+          H=(-H "Lovable-API-Key: $LOVABLE_API_KEY" -H "Lovable-Version: 2026-09-11")
+          # Lovable syncs main from GitHub on its own, usually within a few
+          # minutes. Publishing before then would ship the previous commit.
+          for i in $(seq 1 60); do
+            HAVE="$(curl -sf "${H[@]}" "$API/projects/$PROJECT" | jq -r '.latest_commit_sha // ""' || true)"
+            [ "$HAVE" = "$SHA" ] && break
+            # A newer push supersedes this run (cancel-in-progress), so any
+            # other commit here just means Lovable has not caught up yet.
+            sleep 10
+          done
+          if [ "$HAVE" != "$SHA" ]; then
+            echo "::warning::Lovable still had ${HAVE:-nothing} after 10 minutes, not $SHA. Publishing what it has."
+          fi
+          RES="$(curl -sS -w '\n%{http_code}' -X POST "${H[@]}" -H "Content-Type: application/json" -d '{}' "$API/projects/$PROJECT/publish")"
+          CODE="$(echo "$RES" | tail -n1)"
+          BODY="$(echo "$RES" | sed '$d')"
+          if [ "$CODE" != "202" ] && [ "$CODE" != "200" ]; then
+            echo "::error::Publish refused ($CODE): $BODY"
+            exit 1
+          fi
+          DEP="$(echo "$BODY" | jq -r '.id')"
+          for i in $(seq 1 90); do
+            sleep 5
+            S="$(curl -sf "${H[@]}" "$API/projects/$PROJECT/publish/$DEP" || echo '{}')"
+            ST="$(echo "$S" | jq -r '.status // "unknown"')"
+            case "$ST" in
+              completed) echo "Published $SHA: $(echo "$S" | jq -r '.url')" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              error) echo "::error::Publish failed: $(echo "$S" | jq -r '.error_message')"; exit 1 ;;
+            esac
+          done
+          echo "::warning::Publish $DEP still running after 7 minutes; check Lovable."

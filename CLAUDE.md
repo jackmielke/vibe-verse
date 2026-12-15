@@ -153,6 +153,12 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   function, and one `case` in the workflow's fence step (`island` is the
   example; it stays so old builds can be retried and undone).
 - Edge function and migration changes are outside every fence on purpose.
+- **Shipped builds publish themselves** (Jack, Dec 15: "auto publish from
+  vibey builds"). `.github/workflows/lovable-publish.yml` runs on any push to
+  `main` that carries a `Build-Mode:` trailer, waits for Lovable to sync that
+  commit, then publishes myvibeverse.com through the Lovable API. It needs the
+  Actions secret `LOVABLE_API_KEY` (workspace key, `projects:write`); without
+  it the job just notes that. Hand pushes from a session still publish by hand.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
