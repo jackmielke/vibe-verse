@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-15T23:28:42.113Z",
+ "generated": "2026-12-16T20:50:12.464Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4414,6 +4414,30 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-16",
+   "emoji": "🏙️",
+   "title": "Burj Vibe: the tallest tower in the city",
+   "body": "A 242 m glass needle now rises north of the plaza. Ride the glass Sky Elevator up the outside to the Sky Deck at 158 m, then walk off the jump board and fly a parachute down to the target in the fountain lake. Every ten minutes the fountains dance and the tower lights up with them.",
+   "route": "/city?spawn=burj",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-16",
+   "emoji": "🏛️",
+   "title": "The Colosseum and its chariot race",
+   "body": "The Wilds has a Colosseum now, half ruined on its south side the way it really is, with a full crowd and the Emperor's box. Climb into the gold chariot and race three rivals four laps round the spina. Whip on the straights, but the horses tire, and cornering too hard skids you into the wall.",
+   "route": "/city?spawn=chariot",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-16",
+   "emoji": "🗿",
+   "title": "Watchers' Coast: walk a stone giant home",
+   "body": "Fourteen carved heads now stand on a long stone platform on the Wilds' north coast, some with red topknots, and the seven that are awake turn slowly to watch you. Up at the quarry, the Last Watcher is waiting: rock her down to the one empty place in the row with two ropes, pulling as she leans, and she turns round and opens her eyes.",
+   "route": "/city?spawn=quarry",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-15",
    "emoji": "🛠️",
    "title": "Vibe City: add the Vibe Coaster, a rideable roller coaster",
@@ -4866,30 +4890,6 @@
    "emoji": "🧈",
    "title": "Smooth moves on slower computers",
    "body": "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "📱",
-   "title": "Vibe City stays open on phones",
-   "body": "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone,. Change character any time from the world menu.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤖",
-   "title": "No more black screen on the way into Vibe City",
-   "body": "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker, now sharper and made for tall phone screens, and it follows your clock: sunrise in the morning, blue sky by day, sunset in the evening and the aurora at night.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤫",
-   "title": "A calmer arrival in Vibe City",
-   "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
    "route": "/city",
    "world": "Vibe City"
   }
