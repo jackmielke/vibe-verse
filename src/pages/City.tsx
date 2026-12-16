@@ -171,6 +171,8 @@ import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
 import { ParkHud } from "@/city/park/ParkHud";
+import { buildBurj, BURJ_RESERVE, type Burj, type BurjSpawn } from "@/city/burj";
+import { BurjHud } from "@/city/burj/BurjHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
@@ -601,6 +603,12 @@ const DIRECT_SPAWNS = new Set([
   "skydrop",
   "swing",
   "starswing",
+  "burj",
+  "burjvibe",
+  "skydeck",
+  "skyjump",
+  "fountain",
+  "fountains",
 ]);
 
 /** The spawn target in a query string, if it is one we land directly at. */
@@ -1445,6 +1453,9 @@ export default function City() {
   const pierHopRef = useRef<(() => void) | null>(null);
   // Vibe Park (src/city/park): the theme park island, Hypernova, Sky Drop, Star Swing.
   const parkRef = useRef<Park | null>(null);
+  const burjRef = useRef<Burj | null>(null);
+  const burjSpawnRef = useRef<((which: BurjSpawn) => void) | null>(null);
+  const burjActRef = useRef<(() => void) | null>(null);
   const parkSpawnRef = useRef<((k?: ParkRide) => void) | null>(null);
   const parkActRef = useRef<(() => void) | null>(null);
   const parkHopRef = useRef<(() => void) | null>(null);
@@ -2566,7 +2577,7 @@ export default function City() {
       lowDetail: smallScreen,
       // Landmarks, plus the warehouse (6,4) and police station (2,4) from
       // `src/city/hideouts.ts`.
-      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE, BIZ_RESERVE],
+      reserve: [...LANDMARK_RESERVE, { gx: 6, gz: 4, ground: "pave", trees: true }, { gx: 2, gz: 4, ground: "pave", trees: true }, ARCADE_RESERVE, CONCERT_RESERVE, CINEMA_RESERVE, GALLERY_RESERVE, PHYSICS_RESERVE, RETRO_RESERVE, HEIST_RESERVE, HEIGHTS_RESERVE, ...CHINATOWN_RESERVE, MARKET_RESERVE, SKYPORT_RESERVE, HUB_RESERVE, BIZ_RESERVE, ...BURJ_RESERVE],
     });
     scene.add(district.group);
     // The Space Needle, the Empire State and the Eiffel Tower, on the blocks
@@ -2956,6 +2967,21 @@ export default function City() {
     scene.add(park.group);
     district.boxes.push(...park.boxes);
     parkRef.current = park;
+    // Burj Vibe, the tallest tower, on block (4, 2), and its fountain lake on (5, 2).
+    const burj = buildBurj({
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        void why;
+      },
+      toast: (title, description) => toast(title, description ? { description } : undefined),
+      floorAt: (x, z, y) => supportHeightAt(x, z, y),
+      blocked: (x, z, y) => blockedAt(x, z, y),
+    }, { lowDetail: smallScreen });
+    scene.add(burj.group);
+    district.boxes.push(...burj.boxes);
+    burjRef.current = burj;
     let marketNightPin: () => boolean | null = () => null;
     let marketNightSeen = false;
     // Vibe Biz Row, block (4, 3) across the parade street from the plaza: buy a
@@ -4312,6 +4338,8 @@ export default function City() {
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
+      reg("burj-vibe", "Burj Vibe (the tallest tower, Sky Deck and Sky Jump)", "Vibe City", burj.spawn("burj").pos, ["burj vibe", "burj", "burj khalifa", "khalifa", "dubai", "tallest building", "tallest tower", "tallest", "skyscraper", "the tower", "sky elevator", "glass elevator", "burj sky deck", "observation deck", "sky jump", "skydive", "skydiving", "parachute", "base jump", "paraglide", "paragliding"]);
+      reg("burj-fountains", "Burj Lake (the fountain show)", "Vibe City", burj.spawn("lake").pos, ["fountain", "fountains", "fountain show", "dancing fountains", "dubai fountain", "water show", "burj lake", "lake"]);
       reg("vibe-park", "Vibe Park (Hypernova coaster, Sky Drop, Star Swing)", "Vibe City", park.spawn.clone(), ["vibe park", "theme park", "amusement park", "fun park", "funfair", "fairground", "thrill rides", "hypernova", "coaster", "roller coaster", "rollercoaster", "the coaster", "vibe coaster", "loop", "the loop", "drop tower", "sky drop", "free fall", "star swing", "swings", "swing ride", "theme park ride"]);
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
@@ -6909,6 +6937,9 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
           e.preventDefault();
           circusActRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && burjRef.current?.canAct(player.position)) {
+          e.preventDefault();
+          burjActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && parkRef.current?.canAct(player.position)) {
           e.preventDefault();
           parkActRef.current?.();
@@ -9190,6 +9221,32 @@ export default function City() {
       board: (k: ParkRide) => park.board(k),
       hop: () => parkHopRef.current?.(),
       freeze: (tau: number | null, k?: ParkRide) => park.freeze(tau, k),
+    };
+    // /city?spawn=burj|skydeck|fountain.
+    burjSpawnRef.current = (which) => {
+      const at = burj.spawn(which);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+    };
+    burjActRef.current = () => {
+      ensureAudioRef.current?.();
+      burj.act(player.position);
+    };
+    (window as unknown as Record<string, unknown>).__cityBurj = {
+      go: (which: BurjSpawn = "burj") => burjSpawnRef.current?.(which),
+      act: () => burjActRef.current?.(),
+      ui: () => burj.ui(),
+      debug: () => burj.debug(),
+      show: () => burj.startShow(),
+      freezeShow: (t: number | null) => burj.freezeShow(t),
+      jump: () => burj.jumpNow(),
+      sim: (s: number, steer?: number, brake?: number) => burj.sim(s, steer, brake),
+      steer: (s: number) => burj.steer(s),
+      brake: (on: boolean) => burj.brake(on),
+      pull: () => burj.pull(),
     };
     (window as unknown as Record<string, unknown>).__cityPier = {
       go: () => pierSpawnRef.current?.(),
@@ -11536,6 +11593,17 @@ export default function City() {
         biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
+        {
+          // Burj Vibe: the Sky Elevator carries you, and the Sky Jump flies you down.
+          const bj = burj.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
+          if (bj) {
+            player.position.copy(bj);
+            vel.set(0, 0, 0);
+            onGround = !burj.airborne();
+            peakY = bj.y;
+            if (burj.busy()) modelYaw = burj.heading();
+          }
+        }
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
         if (circusRiding && !circus.riding()) {
           circusRiding = false;
@@ -13518,6 +13586,7 @@ export default function City() {
           const jetShot = angelJets.cameraShot();
           const carShot = roadster.cameraShot();
           const parkShot = park.cameraShot(camera.aspect);
+          const burjShot = parkShot ? null : burj.cameraShot(camera.aspect);
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -13531,7 +13600,7 @@ export default function City() {
           const metroShot = devS || storyShot ? null : metro.cameraShot();
           const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect) ?? ballpark.cameraShot(camera.aspect);
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
-          const shot = devS ?? parkShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -13542,7 +13611,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot)) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot)) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -14027,6 +14096,11 @@ export default function City() {
       market.dispose();
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       park.dispose();
+      burj.dispose();
+      burjRef.current = null;
+      burjSpawnRef.current = null;
+      burjActRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBurj;
       parkRef.current = null;
       parkSpawnRef.current = null;
       parkActRef.current = null;
@@ -14355,6 +14429,9 @@ export default function City() {
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
       else if (spawn === "park" || spawn === "vibepark" || spawn === "themepark") parkSpawnRef.current?.();
+      else if (spawn === "burj" || spawn === "burjvibe") burjSpawnRef.current?.("burj");
+      else if (spawn === "skydeck" || spawn === "skyjump") burjSpawnRef.current?.("skydeck");
+      else if (spawn === "fountain" || spawn === "fountains") burjSpawnRef.current?.("lake");
       else if (spawn === "coaster" || spawn === "rollercoaster" || spawn === "hypernova") parkSpawnRef.current?.("coaster");
       else if (spawn === "droptower" || spawn === "skydrop") parkSpawnRef.current?.("drop");
       else if (spawn === "swing" || spawn === "starswing") parkSpawnRef.current?.("swing");
@@ -17374,6 +17451,7 @@ export default function City() {
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
           <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
+          <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
           <ZooHud
