@@ -357,6 +357,36 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
+## Burj Vibe (the tallest tower)
+
+A 242 m three-winged glass tower north of the plaza on block (4, 2), with its
+fountain lake on (5, 2) (`BURJ_RESERVE`): `src/city/burj/` (`layout.ts` pure:
+the tiers, the plan outline, the capsule's track, the jets and the Sky Jump's
+physics; `index.ts` the build and the logic; `audio.ts`; `BurjHud.tsx`).
+Original name and design, no real company's marks.
+
+- **The tower is tiers of one outline** (`TIERS`, `outline`): three wings
+  that step back one at a time, spiralling up, to the body at 196 m and the
+  spire. Walls are wound outward (a wrong winding shows the far wall's inside
+  from the street) and each setback cap has the next tier's outline cut out.
+  Collision is a core box plus wing boxes every three tiers. It is a no-fly
+  zone for Vibe Air (`airspace.ts`).
+- **Sky Elevator**: a glass capsule up the notch between wings 0 and 1
+  (`capsuleAt`), 16 s each way, E at the foot or on the deck. The **Sky Deck**
+  is a ring at 158 m (floor 148) with telescopes and a glass rail with one gap:
+  the jump board, due east.
+- **Sky Jump**: walking off the board starts it (`stepJump`): freefall, the
+  canopy opens on Space or at 4.2 s, A/D steer, S/Shift brake (a long brake
+  stalls). Land on the bullseye pad in the lake (30), the pad (18) or the
+  water (6), capped 120 a day per device. `src/test/cityBurj.test.ts` flies it
+  on an autopilot and holds it to the pad.
+- **The fountains** dance for 75 s every 10 minutes on the wall clock
+  (`scheduledShow`, `jetHeight`), and the glass's LED show follows them
+  (an `onBeforeCompile` patch, no lights). Jets are instanced.
+- `?spawn=burj|skydeck|fountain`; `window.__cityBurj.{go, act, ui, debug,
+  show, freezeShow, jump, sim, steer, brake, pull}`. The elevator is slow under
+  SwiftShader; `sim` steps the jump without frames.
+
 ## The Vibe Ballpark (Home Run Derby)
 
 A ballpark on a floating island in the sky south-west of /city, behind the
@@ -451,7 +481,25 @@ the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Ci
   the trailhead tablet), the Pyramid Dash (`DASH`, Sphinx terrace to
   `onCapstone`, best in `city.wilds.dash`) and the oasis (`OASIS`, carved in
   `groundAt`). Daily cap 200.
-- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue|oasis`;
+- **Watchers' Coast** (`watchers.ts`, `moai.ts`): fourteen heads on a long
+  ahu on the north coast, five with topknots, seven awake (coral eyes, a line
+  each, heads that turn to watch you). The quarry hill east of them (657,
+  -297) has the Last Watcher: **Walk the Stone** rocks her down to the empty
+  place in the row, a pull on the rope she leans toward per step, judged on
+  the wall clock (`judgePull`, `WALK`). Once a UTC day, pays 20.
+- **The Colosseum** (`colosseumLayout.ts` pure, `colosseum.ts` the build) at
+  (595, -20): an elliptical arena 30 by 20, seats on an analytic floor
+  (`colosseumHeight`, chained in `heightAt`), the outer wall standing four
+  storeys on the north and ruined to two on the south (`standing`), gates east
+  and west, the Emperor's box, sails on the north, an instanced crowd. Kits
+  here are built in the Colosseum's own coordinates and hung off its root
+  (`kitHere`); `addKit` alone would put them at the world origin. **The
+  chariot race**: E at the gold chariot, 4 laps round the spina against three
+  rivals (`stepChariot`, `rivalInput`): W/Space whips (stamina), A/D steer,
+  S brakes, cornering too hard skids, walls scrape. Pays 25/12/6/3 into the
+  Wilds' daily cap. `__cityWilds.chariot.{start, sim(s, auto), steer, whip,
+  brake, quit, debug}`; `src/test/cityColosseum.test.ts` races it.
+- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|quarry|colosseum|chariot|falls|statue|oasis`;
   `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug,
   resetScarabs}`;
   `node scripts/city-wilds.mjs <dir> [views|tomb|extras|phone]` (tomb plays the

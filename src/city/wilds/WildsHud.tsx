@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Wilds, WildsUi } from "./index";
 import type { WalkUi } from "./watchers";
+import type { RaceUi } from "./colosseum";
 
 const PULL_WORDS: Record<string, string> = {
   perfect: "Perfect pull!",
@@ -106,6 +107,61 @@ function WalkPanel(props: { walk: WalkUi; wilds: React.MutableRefObject<Wilds | 
   );
 }
 
+const ORD = ["1st", "2nd", "3rd", "4th"];
+
+/** The chariot race: countdown, lap, place, the horses' wind, and touch reins. */
+function RacePanel(props: { race: RaceUi; wilds: React.MutableRefObject<Wilds | null>; isTouch: boolean }) {
+  const { race } = props;
+  const c = () => props.wilds.current?.chariot;
+  const hold = (s: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); c()?.steer(s); },
+    onPointerUp: () => c()?.steer(0),
+    onPointerLeave: () => c()?.steer(0),
+    onPointerCancel: () => c()?.steer(0),
+  });
+  const btn = "rounded-xl border-2 border-amber-200/70 bg-white/10 py-3 text-base font-semibold active:bg-white/25 touch-none";
+  return (
+    <div className="glass-panel backdrop-blur-md border-2 border-amber-300/80 text-white rounded-2xl px-4 py-3 w-[min(460px,94vw)]" style={{ background: "rgba(42,28,12,0.78)" }}>
+      <div className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.2em] text-amber-200/90">
+        <span>🏛️ Chariot race</span>
+        {race.phase !== "countdown" && (
+          <span className="tabular-nums normal-case tracking-normal text-xs text-amber-50/90">
+            {(race.result ? race.result.time : race.t).toFixed(1)} s
+          </span>
+        )}
+      </div>
+      {race.phase === "countdown" ? (
+        <div className="mt-2 text-center text-4xl font-black tabular-nums text-amber-100">{Math.max(1, Math.ceil(race.t))}</div>
+      ) : race.phase === "done" && race.result ? (
+        <p className="mt-2 text-center text-lg font-semibold text-amber-50">
+          {race.result.place === 1 ? "🏆 Victor of the Colosseum!" : `You finished ${ORD[race.result.place - 1] ?? race.result.place}`}
+        </p>
+      ) : (
+        <>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-2xl font-black text-amber-100">{ORD[race.place - 1] ?? race.place}</span>
+            <span className="text-sm tabular-nums text-amber-50">Lap {Math.min(race.lap, race.laps)} / {race.laps}</span>
+          </div>
+          <div className="mt-2 h-2 rounded-full bg-black/40 overflow-hidden" title="Horses' wind">
+            <div className="h-full transition-[width] duration-150" style={{ width: `${Math.round(race.stamina * 100)}%`, background: race.stamina < 0.25 ? "#e06a4a" : "linear-gradient(90deg,#d99a2b,#ffe08a)" }} />
+          </div>
+          <div className="mt-1 h-4 text-[11px] text-amber-100/85">
+            {race.scrape ? "Off the wall! You are scraping" : race.whip ? "Yah!" : race.stamina < 0.25 ? "The horses are blown, ease off the whip" : props.isTouch ? "Whip on the straights, steer round the turns" : "W or Space to whip, A and D to steer, S to brake"}
+          </div>
+          {props.isTouch && (
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              <button className={btn} {...hold(-1)}>◀</button>
+              <button className={btn} onPointerDown={(e) => { e.preventDefault(); c()?.whip(); }}>Whip</button>
+              <button className={btn} onPointerDown={(e) => { e.preventDefault(); c()?.brake(true); }} onPointerUp={() => c()?.brake(false)} onPointerLeave={() => c()?.brake(false)}>Brake</button>
+              <button className={btn} {...hold(1)}>▶</button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; isTouch: boolean; onAct: () => void }) {
   const [ui, setUi] = useState<WildsUi | null>(null);
   const lastKey = useRef("");
@@ -113,13 +169,13 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
     let id = 0;
     const tick = () => {
       const u = props.wilds.current?.ui() ?? null;
-      const show = u && (u.near || u.card || u.riddle || u.braziers || u.walk) ? u : null;
+      const show = u && (u.near || u.card || u.riddle || u.braziers || u.walk || u.race) ? u : null;
       const key = show ? JSON.stringify(show) : "";
       if (key !== lastKey.current) {
         lastKey.current = key;
         setUi(show);
       }
-      id = window.setTimeout(tick, 250);
+      id = window.setTimeout(tick, show?.race ? 100 : 250);
     };
     tick();
     return () => window.clearTimeout(id);
@@ -132,6 +188,7 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
   const blur = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.blur();
   return (
     <div className="flex flex-col items-center gap-2 pointer-events-auto select-none max-w-[92vw]" data-wilds>
+      {ui.race && <RacePanel race={ui.race} wilds={props.wilds} isTouch={props.isTouch} />}
       {ui.walk && <WalkPanel walk={ui.walk} wilds={props.wilds} isTouch={props.isTouch} />}
       {ui.dash && (
         <div className={`${panel} rounded-full px-4 py-1.5 text-sm font-semibold tabular-nums border-amber-200/60`} style={bg}>

@@ -24,6 +24,8 @@ import { Kit } from "@/city/cableCar/kit";
 import { BRIDGE_GAP as PARK_BRIDGE_GAP } from "@/city/park/layout";
 import { buildTomb } from "./tomb";
 import { buildWatchers, type WalkUi } from "./watchers";
+import { buildColosseum, type RaceUi } from "./colosseum";
+import { colosseumPushOut } from "./colosseumLayout";
 import {
   AHU,
   BRAZIERS,
@@ -113,6 +115,8 @@ export interface WildsUi {
   dash: { t: number; best: number | null } | null;
   /** Walk the Stone, while it runs. */
   walk: WalkUi | null;
+  /** The chariot race, while it runs. */
+  race: RaceUi | null;
 }
 
 export interface Wilds {
@@ -139,6 +143,11 @@ export interface Wilds {
   pull(side: "left" | "right"): string | null;
   /** For scripts: the Watchers' own hooks. */
   watchers: { reset(): void; skipTo(s: number): void; debug(): Record<string, unknown> };
+  /** The chariot race: touch controls, and scripts' hooks. */
+  chariot: { steer(s: number): void; whip(): void; brake(on: boolean): void; start(): void; sim(seconds: number, auto?: boolean): RaceUi | null; quit(): void; debug(): Record<string, unknown> };
+  /** The camera while you race a chariot, and your body's heading. */
+  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  carryYaw(): number | null;
   launch(): void;
   dispose(): void;
 }
@@ -1021,6 +1030,14 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     payWalk: () => pay("walk", "You walked the Last Watcher home"),
   });
 
+  // ---- The Colosseum -------------------------------------------------------------------------------
+  const colosseum = buildColosseum({
+    group, low, mat, geo, addKit, vcMat, glowMat, solid,
+    sound: (k) => host.sound(k),
+    toast: (t, d) => host.toast(t, d),
+    pay: (n, why) => payN(n, why),
+  });
+
   // ---- The Spirit of Vibes ----------------------------------------------------------------------
   let torchGlow: THREE.Sprite | null = null;
   {
@@ -1384,6 +1401,12 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
           host.sound("chime");
         } };
       }
+      const cs = colosseum.spot(p);
+      if (cs) {
+        return { key: cs.key, emoji: cs.emoji, verb: cs.verb, name: cs.name, run: () => {
+          card = cs.run();
+        } };
+      }
       const ws = watchers.spot(p);
       if (ws) {
         return { key: ws.key, emoji: ws.emoji, verb: ws.verb, name: ws.name, run: () => {
@@ -1437,6 +1460,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     time += dt;
     lastPlayer.copy(player);
     const walkCarry = watchers.update(dt, player, o.night);
+    const raceCarry = colosseum.update(dt, player, o.night);
     for (const t of flowing) t.offset.y -= dt * 0.35;
     if (fallsTex) fallsTex.offset.y += dt * 1.1;
     if (torchGlow) torchGlow.scale.setScalar((o.night ? 22 : 15) + Math.sin(time * 3.1) * 1.2);
@@ -1570,6 +1594,10 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       return out;
     }
     if (walkCarry) return out.copy(walkCarry);
+    if (raceCarry) return out.copy(raceCarry);
+    // The Colosseum's stone: walked into from the gate cut or the terrace, back out.
+    const cpush = colosseumPushOut(player.x, player.y, player.z);
+    if (cpush) return out.set(cpush.x, player.y, cpush.z);
     // Solid stone: a jetpack or a fast run into a face lands you back on it.
     const push = pyramidPushOut(player.x, player.y, player.z);
     if (push) return out.set(push.x, push.y, push.z);
@@ -1583,6 +1611,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     { id: "the-watchers", name: "The Watchers (stone heads)", at: new THREE.Vector3(SPAWNS.watchers.x, groundAt(SPAWNS.watchers.x, SPAWNS.watchers.z) + 0.3, SPAWNS.watchers.z), words: ["watchers", "the watchers", "stone heads", "giant heads", "easter island", "easter island heads", "moai", "head statues"] },
     { id: "watchers-quarry", name: "The Quarry (Walk the Stone)", at: new THREE.Vector3(SPAWNS.quarry.x, groundAt(SPAWNS.quarry.x, SPAWNS.quarry.z) + 0.3, SPAWNS.quarry.z), words: ["quarry", "the quarry", "walk the stone", "last watcher", "the last watcher", "buried heads", "crater lake", "volcano"] },
     { id: "thunder-falls", name: "Thunder Falls", at: new THREE.Vector3(SPAWNS.falls.x, groundAt(SPAWNS.falls.x, SPAWNS.falls.z) + 0.3, SPAWNS.falls.z), words: ["thunder falls", "falls", "waterfall", "the waterfall", "river", "jungle"] },
+    { id: "the-colosseum", name: "The Colosseum (chariot race)", at: new THREE.Vector3(SPAWNS.colosseum.x, groundAt(SPAWNS.colosseum.x, SPAWNS.colosseum.z) + 0.3, SPAWNS.colosseum.z), words: ["colosseum", "the colosseum", "coliseum", "rome", "roman", "amphitheatre", "amphitheater", "arena", "gladiator", "gladiators", "chariot", "chariots", "chariot race", "circus maximus", "ben hur", "emperor", "horses", "horse race"] },
     { id: "the-oasis", name: "The Oasis", at: new THREE.Vector3(SPAWNS.oasis.x, groundAt(SPAWNS.oasis.x, SPAWNS.oasis.z) + 0.3, SPAWNS.oasis.z), words: ["oasis", "the oasis", "camel", "palm trees", "desert spring", "scarab", "scarabs", "golden scarabs"] },
     { id: "spirit-of-vibes", name: "The Spirit of Vibes (harbour statue)", at: new THREE.Vector3(SPAWNS.statue.x, STATUE.y + 0.3, SPAWNS.statue.z), words: ["spirit of vibes", "the statue", "harbour statue", "harbor statue", "statue of liberty", "liberty", "the torch", "big statue"] },
   ];
@@ -1628,6 +1657,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
         scarabs: inWilds(p.x, p.z) ? { found: found.size, total: SCARABS.length } : null,
         dash: dashT0 !== null ? { t: time - dashT0, best: dashBest } : null,
         walk: watchers.walk(),
+        race: colosseum.race(),
       };
     },
     spawn(which) {
@@ -1642,6 +1672,17 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
     light: (sign) => lightOne(sign),
     pull: (side) => watchers.pull(side),
     watchers: { reset: () => watchers.reset(), skipTo: (s) => watchers.skipTo(s), debug: () => watchers.debug() },
+    chariot: {
+      steer: (v) => colosseum.steer(v),
+      whip: () => colosseum.whip(),
+      brake: (on) => colosseum.brake(on),
+      start: () => colosseum.start(),
+      sim: (sec, auto) => colosseum.sim(sec, auto),
+      quit: () => colosseum.quit(),
+      debug: () => colosseum.debug(),
+    },
+    cameraShot: (aspect) => colosseum.cameraShot(aspect),
+    carryYaw: () => colosseum.yaw(),
     resetScarabs() {
       found = new Set();
       try {

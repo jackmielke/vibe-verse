@@ -19,6 +19,8 @@
  * (src/city/airport/airspace.ts) and the sea life's obstacles.
  */
 
+import { COL, ARENA, OUTER, colosseumApron, colosseumHeight } from "./colosseumLayout";
+
 /** The land, as a rounded rectangle: centre, half size, corner radius. */
 export const WILDS = { x: 720, z: -20, hx: 220, hz: 300, r: 60 } as const;
 export const WILDS_BOUNDS = {
@@ -537,6 +539,11 @@ function baseGround(x: number, z: number): number {
   if (sd < 0) h = lerp(AHU.y - 0.6, h, smooth(0, 18, ah));
   // The quarry hill and its crater.
   if (sd < 0) h += quarryLift(x, z) * k;
+  // The Colosseum stands on a levelled apron.
+  if (sd < 0) {
+    const ca = colosseumApron(x, z);
+    if (ca > 0) h = lerp(h, COL.y, ca);
+  }
   // The Safari's savanna sits just under the top of its old cliff.
   const sr = Math.hypot(x - SAFARI.x, z - SAFARI.z);
   if (sd < 0) h = lerp(SAFARI.gy - 0.45, h, smooth(SAFARI.r, SAFARI.r + 28, sr));
@@ -588,6 +595,8 @@ export function heightAt(x: number, z: number): number | null {
   if (passageFootprint(lx, lz)) return PYRAMID.y;
   const face = pyramidSurface(x, z);
   if (face !== null) return face;
+  const col = colosseumHeight(x, z);
+  if (col !== null) return col;
   const h = groundAt(x, z);
   return h > 0.05 ? h : null;
 }
@@ -625,6 +634,7 @@ export function scatterTrees(count: number, seed = 7) {
     if (polyDist(x, z, UPPER_RIVER).d < RIVER_HALF + 2) continue;
     if (Math.abs(z - BRIDGE.z) < 12 && x < 560) continue;
     if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r * 2.2) continue;
+    if (Math.hypot((x - COL.x) / (ARENA.a + OUTER), (z - COL.z) / (ARENA.b + OUTER)) < 1.5) continue;
     if (Math.abs(z - TRAIL_Z(x)) < 5 && x > 520 && x < SPHINX.x) continue;
     const wd = desertness(x, z);
     const wj = jungleness(x, z);
@@ -729,5 +739,7 @@ export const SPAWNS = {
   falls: { x: POOL.x - 40, z: POOL.z + 18, yaw: -Math.PI / 2 - 0.3 },
   statue: { x: STATUE.x + 12, z: STATUE.z + 6, yaw: Math.PI / 2 },
   oasis: { x: OASIS.x - 30, z: OASIS.z + 4, yaw: -Math.PI / 2 },
+  colosseum: { x: COL.x - ARENA.a - OUTER - 8, z: COL.z, yaw: -Math.PI / 2 },
+  chariot: { x: COL.x - 17.5, z: COL.z - 7.2, yaw: -Math.PI / 2 },
 } as const;
 export type WildsSpawn = keyof typeof SPAWNS;

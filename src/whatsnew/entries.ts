@@ -40,6 +40,36 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-16-burj-vibe",
+    date: "2026-12-16",
+    emoji: "🏙️",
+    title: "Burj Vibe: the tallest tower in the city",
+    body: "A 242 m glass needle now rises north of the plaza. Ride the glass Sky Elevator up the outside to the Sky Deck at 158 m, then walk off the jump board and fly a parachute down to the target in the fountain lake. Every ten minutes the fountains dance and the tower lights up with them.",
+    tag: "new",
+    route: "/city?spawn=burj",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-16-colosseum",
+    date: "2026-12-16",
+    emoji: "🏛️",
+    title: "The Colosseum and its chariot race",
+    body: "The Wilds has a Colosseum now, half ruined on its south side the way it really is, with a full crowd and the Emperor's box. Climb into the gold chariot and race three rivals four laps round the spina. Whip on the straights, but the horses tire, and cornering too hard skids you into the wall.",
+    tag: "new",
+    route: "/city?spawn=chariot",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-16-watchers-coast",
+    date: "2026-12-16",
+    emoji: "🗿",
+    title: "Watchers' Coast: walk a stone giant home",
+    body: "Fourteen carved heads now stand on a long stone platform on the Wilds' north coast, some with red topknots, and the seven that are awake turn slowly to watch you. Up at the quarry, the Last Watcher is waiting: rock her down to the one empty place in the row with two ropes, pulling as she leans, and she turns round and opens her eyes.",
+    tag: "new",
+    route: "/city?spawn=quarry",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-15-vibe-park",
     date: "2026-12-15",
     emoji: "🎢",
