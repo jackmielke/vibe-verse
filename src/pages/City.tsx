@@ -590,6 +590,7 @@ const DIRECT_SPAWNS = new Set([
   "statue",
   "wildsbridge",
   "oasis",
+  "quarry",
   "park",
   "vibepark",
   "themepark",
@@ -9324,6 +9325,8 @@ export default function City() {
       debug: () => wilds.debug(),
       spawns: () => Object.keys(WILDS_SPAWNS),
       resetScarabs: () => wilds.resetScarabs(),
+      pull: (side: "left" | "right") => wilds.pull(side),
+      watchers: wilds.watchers,
     };
     // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
     zooSpawnRef.current = () => {
@@ -14343,7 +14346,7 @@ export default function City() {
       else if (spawn === "bus") busJoinRef.current?.();
       else if (spawn === "placida") placidaSpawnRef.current?.();
       else if (spawn === "zoo") zooSpawnRef.current?.();
-      else if (spawn === "wilds" || spawn === "pyramid" || spawn === "tomb" || spawn === "sphinx" || spawn === "watchers" || spawn === "falls" || spawn === "statue" || spawn === "wildsbridge" || spawn === "oasis") wildsSpawnRef.current?.(spawn);
+      else if (spawn === "wilds" || spawn === "pyramid" || spawn === "tomb" || spawn === "sphinx" || spawn === "watchers" || spawn === "falls" || spawn === "statue" || spawn === "wildsbridge" || spawn === "oasis" || spawn === "quarry") wildsSpawnRef.current?.(spawn);
       else if (spawn === "circus") circusSpawnRef.current?.();
       else if (spawn === "hill" || spawn === "summit" || spawn === "crooked" || spawn === "cablecar") hillSpawnRef.current?.(spawn);
       else if (spawn === "ballpark") ballparkSpawnRef.current?.();
