@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T05:41:04.277Z",
+ "generated": "2026-12-18T08:49:24.927Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,14 @@
  "whatsNew": [
   {
    "date": "2026-12-18",
+   "emoji": "🤫",
+   "title": "A quieter way in",
+   "body": "The music on the front page is softer and fades in slowly. Landing in Vibe City next to people who are dancing no longer starts a dance beat; it plays when you dance yourself or step into the club.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-18",
    "emoji": "📱",
    "title": "Vibe City on a phone: calmer screen, no more surprise restarts",
    "body": "If your phone reloads the page in the middle of a session, you now come straight back as the same character, standing where you were, instead of starting over at the picker. An update no longer restarts the game while you play; a small note offers the reload for later. The flight readout only shows while you fly, your guns fold into one button until you tap it, and toasts stay short.",
@@ -4882,14 +4890,6 @@
    "emoji": "💡",
    "title": "Three new big ideas at the Science Center",
    "body": "Emmy Noether's symmetry, Vera Rubin's too-fast galaxies and David Deutsch's quantum computer now glow on lightboxes in the Vibe Science Center, with a spinning top, a turning galaxy and a qubit floating above them. Walk up and press E for the story behind each idea.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤫",
-   "title": "Calmer music, quieter streets",
-   "body": "The front page and Pick your vibe now play soft, calm music instead of the funky theme. The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
    "route": "/city",
    "world": "Vibe City"
   }
