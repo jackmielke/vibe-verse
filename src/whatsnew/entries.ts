@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-quiet-arrival",
+    date: "2026-12-18",
+    emoji: "🤫",
+    title: "A quieter way in",
+    body: "The music on the front page is softer and fades in slowly. Landing in Vibe City next to people who are dancing no longer starts a dance beat; it plays when you dance yourself or step into the club.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-18-city-calmer-phone",
     date: "2026-12-18",
     emoji: "📱",

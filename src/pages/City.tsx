@@ -13274,9 +13274,16 @@ export default function City() {
          anybody is standing. The radius is generous — you should hear a party
          from far enough away to want to walk over to it. */
       // At the Vibe Bowl the band is the music, so the dance track stays out of it.
-      const crowd = concert.near(pos)
+      /* And it only starts for you: when you are dancing yourself, or you
+         walked into the club. Other people dancing nearby no longer start a
+         beat on their own. New arrivals land beside whoever is online, who is
+         very often dancing, so the first thing anybody heard on entering the
+         city was a dance track they never asked for (Jack, Dec 18: "no
+         dancing music"). Once you dance, the crowd still adds its layers. */
+      const inClub = club.contains(pos);
+      const crowd = concert.near(pos) || !(dancingNow || inClub)
         ? 0
-        : (dancingNow ? 1 : 0) + peerDancers + floorDancers + (club.contains(pos) ? clubDancers : 0);
+        : (dancingNow ? 1 : 0) + peerDancers + floorDancers + (inClub ? clubDancers : 0);
       musicRef.current?.update(crowd);
 
       // ---- The soundtrack (src/soundtrack) -------------------------------

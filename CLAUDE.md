@@ -771,14 +771,18 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 - **It fills silence and never fights other music.** Menus, the front
   door and the /city picker ("Pick your vibe") get `calm`: Low Orbit at
-  half volume, reusing `space.mp3` through the cue's `file` alias. Jack
+  0.3 of a cue's level, easing in over 8 s as the first cue of a visit
+  (Jack, Dec 18: still too loud on arrival), reusing `space.mp3` through the cue's `file` alias. Jack
   found `menu-hub` and the main-theme intro too funky there (Dec 4) and
   wants calm unless you go somewhere loud; the listening page lets him pick
   which cues he likes. `/city` picks a cue every
   frame from where you stand (`cityCue`: Safari, Snow War,
   space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
   circus, a film, a dance crowd and the party bus. **The open streets are
-  silent on purpose**: a looping street score read as a beat with no source,
+  silent on purpose**, and so is arriving: the synthesised dance track
+  (`cityMusic`) starts only when *you* dance or walk into the club, never
+  because somebody you landed beside is dancing (Jack, Dec 18: "no dancing
+  music" on entry). The streets went quiet because a looping score read as a beat with no source,
   everywhere, and Jack asked for it gone (Dec 4). Music belongs to a place,
   and stays there: venue music fades out within about 25 to 30 m of the
   venue (the Bowl's band was audible 116 m away, in the cinema), and inside

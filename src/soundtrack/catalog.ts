@@ -47,8 +47,10 @@ export const CUES: Record<CueId, Cue> = {
   "menu-hub": { id: "menu-hub", title: "Every World at Once", where: "not playing anywhere right now (it was the menus)", loop: true, gain: 0.85 },
   /* What the menus and the character pickers play since Jack's note (Dec 4):
      "more peaceful and calm, and only loud if we go to a loud place". It is
-     Low Orbit, the gentlest thing in the score, well under the other cues. */
-  calm: { id: "calm", title: "Low Orbit (soft)", where: "the front door, menus and Pick your vibe", loop: true, gain: 0.5, file: "space" },
+     Low Orbit, the gentlest thing in the score, well under the other cues.
+     Dec 18: still too loud on arrival for Jack, so 0.5 -> 0.3, and the first
+     cue of a visit eases in over FIRST_FADE_S (director.ts). */
+  calm: { id: "calm", title: "Low Orbit (soft)", where: "the front door, menus and Pick your vibe", loop: true, gain: 0.3, file: "space" },
   loader: { id: "loader", title: "Almost There", where: "loading screens", loop: true, gain: 0.85 },
   "city-day": { id: "city-day", title: "Plaza Sunshine", where: "not playing anywhere right now (it was the city streets by day)", loop: true, gain: 0.85 },
   "city-night": { id: "city-night", title: "Neon After Dark", where: "not playing anywhere right now (it was the city streets by night)", loop: true, gain: 0.85 },
