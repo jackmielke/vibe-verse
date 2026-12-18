@@ -137,9 +137,13 @@ export default function GlobalNav() {
             <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden />
             <span className={labelClass}>New</span>
             {location.pathname !== "/whats-new" && unseen > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[1rem] h-4 px-1 rounded-full bg-amber-300 text-[10px] font-bold leading-none text-black flex items-center justify-center">
-                {unseen}
-              </span>
+              <>
+                {/* A phone gets a dot, not a big yellow number over the world. */}
+                <span className="absolute -top-1 -right-1 min-w-[1rem] h-4 px-1 rounded-full bg-amber-300 text-[10px] font-bold leading-none text-black hidden sm:flex items-center justify-center">
+                  {unseen}
+                </span>
+                <span aria-hidden className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-300 sm:hidden" style={{ boxShadow: "0 0 0 2px rgba(10,10,20,.9)" }} />
+              </>
             )}
             {location.pathname !== "/whats-new" && unseen === 0 && dailyWaiting && (
               <span className="absolute -top-0.5 -right-0.5">

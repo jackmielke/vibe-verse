@@ -11,7 +11,8 @@
  * downstream (`useVibeIdentity`, Vibecoin, the wardrobe, RLS) has to know
  * or care which one somebody came through.
  */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,7 +40,7 @@ import {
  * when the dialog opens, so the import fires on the tap that opens it and
  * nowhere else.
  */
-const VibeArc = lazy(() => import("@/components/VibeArc"));
+const VibeArc = safeLazy(() => import("@/components/VibeArc"));
 
 /** Holds the arch's square while it loads, so nothing below it jumps. */
 const ARC_SIZE = 140;

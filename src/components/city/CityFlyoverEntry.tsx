@@ -9,7 +9,8 @@
  *
  * Still one extra WebGL context (the character preview), same as before.
  */
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Dices, Lock, Shuffle } from "lucide-react";
 import LockTag from "@/components/city/CharacterLockTag";
@@ -26,8 +27,8 @@ import { flyoverShot, type FlyoverId } from "@/city/flyover";
 import { coverArt } from "./coverArt";
 
 // Only fetched when somebody presses Sign in, so the picker opens as fast as before.
-const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
-const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
+const VibeAuthDialog = safeLazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = safeLazy(() => import("@/components/city/CharacterUnlockDialog"));
 
 export type EntryLook = FlyoverId | "classic";
 

@@ -8,7 +8,8 @@
  * dialog for a locked tile. A pick goes through `setCharId`, which /city
  * listens for, so the body swaps live there too.
  */
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -21,8 +22,8 @@ import { accessTier, lockFor } from "@/lib/characterAccess";
 import LockTag from "@/components/city/CharacterLockTag";
 import type { UnlockTarget } from "@/components/city/CharacterUnlockDialog";
 
-const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
-const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = safeLazy(() => import("@/components/city/CharacterUnlockDialog"));
+const VibeAuthDialog = safeLazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
 
 const TIER_ORDER = { open: 0, members: 1, rare: 2 } as const;
 

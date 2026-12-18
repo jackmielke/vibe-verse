@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-18-city-calmer-phone",
+    date: "2026-12-18",
+    emoji: "📱",
+    title: "Vibe City on a phone: calmer screen, no more surprise restarts",
+    body: "If your phone reloads the page in the middle of a session, you now come straight back as the same character, standing where you were, instead of starting over at the picker. An update no longer restarts the game while you play; a small note offers the reload for later. The flight readout only shows while you fly, your guns fold into one button until you tap it, and toasts stay short.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-16-burj-vibe",
     date: "2026-12-16",
     emoji: "🏙️",

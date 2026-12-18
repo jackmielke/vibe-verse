@@ -230,6 +230,22 @@ each one to 384 px once it has stopped being repainted (`?canvasdiet=0|1`).
 `node scripts/city-memory.mjs [route] [seconds]` prints GPU and canvas memory
 by group on an emulated iPhone; check it before adding a big painted canvas.
 
+**Bounced back to the loading screen.** Two causes, both handled (Jack, Dec 18
+2026). A deploy used to reload the page the first time a lazy sheet opened
+mid-game (the top-level ErrorBoundary's stale-chunk reload); anything that opens
+*inside* a world uses `safeLazy` (`src/lib/safeLazy.ts`), which draws nothing and
+offers a Reload toast instead. Keep `lazy()` for routes only. And when iOS
+kills the tab, `src/city/resume.ts` brings the player back: a heartbeat plus
+their last ordinary spot in sessionStorage (and a 3-minute localStorage copy
+for the iOS app's restarts, which arrive with `?restored=1`) skips the picker
+and stands them there. Off under a test browser unless `?resume`; `?resume=0`
+turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x.
+
+**The phone HUD stays sparse.** The flight readout shows only in the air or on
+a star run, the weapon bar is one button until tapped, the pineapple shows only
+with a gun drawn, the snowball button hides while one is. Ask before adding a
+permanent on-screen button on a phone.
+
 ## Lawns (real grass, anywhere)
 
 `src/city/lawns.ts` grows instanced grass on any surface tagged with

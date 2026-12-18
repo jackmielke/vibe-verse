@@ -5,7 +5,7 @@
  * right (see `bridge.ts`); only pages with no top bar keep a corner button,
  * a glowing dot that slides open to "Ask Vibey" on hover.
  *
- * The panel itself is lazy, so everybody else pays for one function call
+ * The panel itself is so everybody else pays for one function call
  * (and only when signed in) and not one byte of UI. The check here is a
  * courtesy; the lock is in `vibe-build`, which asks again every time.
  *
@@ -14,7 +14,8 @@
  * hover, and a click draws a shell straight away while anything left
  * arrives (`opening.ts` keeps the two slide-ins in step).
  */
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
@@ -38,7 +39,7 @@ const loadPanel = () => (panelCode ??= import("./BuildModePanel").catch((e) => {
   panelCode = null;
   throw e;
 }));
-const BuildModePanel = lazy(loadPanel);
+const BuildModePanel = safeLazy(loadPanel);
 
 /**
  * What a click shows in the moment before the panel's code is in: the same

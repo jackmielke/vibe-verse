@@ -21,7 +21,8 @@
  * invitation. Extend the city by tweaking the constants in the
  * "City plan" section below; everything regenerates from the seed.
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { NewsDot, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 import { Link, useLocation } from "react-router-dom";
 import * as THREE from "three";
@@ -274,6 +275,7 @@ import BigWorldLoading from "@/components/city/BigWorldLoading";
 import CityLoader, { carouselActive, carouselPickSoFar, endCityVisit } from "@/components/city/CityLoader";
 import { carouselRequested, loaderCast, loaderRequested } from "@/city/loader/cast";
 import { saveLastFrame } from "@/city/loader/mood";
+import { clearResume, markResume, readResume, type ResumeNote } from "@/city/resume";
 import { flyoverFromSearch, flyoverShot } from "@/city/flyover";
 import { generateCharacterName } from "@/lib/character-naming";
 import { CHARACTERS as UNIVERSAL_CHARACTERS } from "@/lib/characters";
@@ -338,7 +340,7 @@ import { createCalmMotion, calmModeFromUrl, createLocoPicker, type LocoClip } fr
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
 /* Lazy: almost nobody opens the changelog mid-game, so it is not in the world's chunk. */
-const WhatsNewSheet = lazy(() => import("@/whatsnew/WhatsNewSheet"));
+const WhatsNewSheet = safeLazy(() => import("@/whatsnew/WhatsNewSheet"));
 
 // Universal playable character catalog. Keep City/Edge Island aligned
 // with /character-select, /profile, and the global active-character hook.
@@ -671,7 +673,25 @@ export default function City() {
       return false;
     }
   })();
-  const [entered, setEntered] = useState(isFreshDrop || isLive || isDirectSpawn || isReturning);
+  /* Back from a surprise reload (iOS memory kill, a deploy): straight in as
+     the same character, on the spot you were standing. See src/city/resume.ts. */
+  const resumeRef = useRef<ResumeNote | null | undefined>(undefined);
+  if (resumeRef.current === undefined) {
+    resumeRef.current =
+      typeof window === "undefined" || isFreshDrop || isLive || firstSpawn
+        ? null
+        : (() => {
+            const note = readResume(window.location.search, Date.now(), !!navigator.webdriver);
+            try {
+              const saved = localStorage.getItem("city.character");
+              return note && CHARACTERS.some((c) => c.name === saved) ? note : null;
+            } catch {
+              return null;
+            }
+          })();
+  }
+  const isResuming = !!resumeRef.current;
+  const [entered, setEntered] = useState(isFreshDrop || isLive || isDirectSpawn || isReturning || isResuming);
   /**
    * In the water, for the UI only.
    *
@@ -680,7 +700,9 @@ export default function City() {
    * render and swimming is a state you can be in for minutes at a time.
    */
   const [inWater, setInWater] = useState(false);
-  const enteredRef = useRef(isFreshDrop || isLive || isDirectSpawn || isReturning);
+  const enteredRef = useRef(isFreshDrop || isLive || isDirectSpawn || isReturning || isResuming);
+  // Leaving the city on purpose means the next visit starts with the picker.
+  useEffect(() => () => clearResume(), []);
   /* The picker sits over a slow drone flyover of the real city
      (src/city/flyover.ts), Jack's pick on 2026-11-28. `?entry=glide|tour|classic`
      still shows the other looks, with a switcher, for comparison. */
@@ -741,6 +763,8 @@ export default function City() {
     alt: 0,
     spd: 0,
     jet: false,
+    /** Off the ground: the flight readout only shows while you fly. */
+    air: false,
     stars: 0,
     totalStars: 0,
     gems: 0,
@@ -891,6 +915,13 @@ export default function City() {
   // Touch controls write straight into these; the tick reads them.
   const touchMoveRef = useRef<TouchMove>({ x: 0, y: 0 });
   const touchJetRef = useRef(false);
+  /** Phone weapon bar: folded to one button until tapped. */
+  const [armsOpen, setArmsOpen] = useState(false);
+  useEffect(() => {
+    if (!armsOpen) return;
+    const t = window.setTimeout(() => setArmsOpen(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [armsOpen]);
   /** The on-screen fire button, held. */
   const touchFireRef = useRef(false);
   /** GTA Junior: stars, cops and the gun in your hand. */
@@ -7825,6 +7856,18 @@ export default function City() {
       };
       (window as unknown as Record<string, unknown>).__cityLiveMap = liveMapRef.current;
     }
+    // ---- Back from a surprise reload: stand where you were standing.
+    {
+      const note = resumeRef.current;
+      if (note && typeof note.x === "number" && typeof note.y === "number" && typeof note.z === "number") {
+        player.position.set(note.x, note.y + 0.6, note.z);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = player.position.y;
+        arrivalStart = 0;
+        camSnap = true;
+      }
+    }
     // ---- 🎟️ `?near=<auth user id>`: an event invite (/party) lands a guest
     // beside the host. Waits for the host's ghost to show up on the live
     // map, then does exactly what "Go to them" does. Gives up quietly after
@@ -8583,11 +8626,21 @@ export default function City() {
       }
     }, 250);
 
+    // A hop off a kerb is not flight: the readout waits for a second up there.
+    let airSince = 0;
+    (window as unknown as Record<string, unknown>).__cityResume = {
+      note: () => resumeRef.current,
+      ground: () => ({ onGround, airSince, y: player.position.y }),
+    };
     const hudTimer = window.setInterval(() => {
+      const tNow = performance.now();
+      if (onGround) airSince = 0;
+      else if (!airSince) airSince = tNow;
       setHud({
         alt: Math.max(0, player.position.y),
         spd: vel.length(),
-        jet: keys.has("Space") && enteredRef.current,
+        jet: (keys.has("Space") || touchJetRef.current) && enteredRef.current,
+        air: airSince > 0 && tNow - airSince > 900,
         stars: collectedCount,
         totalStars: collectibles.length,
         gems: Math.max(0, Math.round(vibeBalanceRef.current)),
@@ -9984,6 +10037,9 @@ export default function City() {
     // The loading screen opens on the last frame this device saw, so every
     // half minute outdoors in the city a small copy of the frame is kept.
     let lastSnapAt = performance.now();
+    // The resume note (src/city/resume.ts): a heartbeat every few seconds,
+    // with the spot when you are standing somewhere a reload can put you back.
+    let lastResumeAt = 0;
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
       opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p) || chinatown.indoors(p) || dude.indoors(p);
@@ -10014,12 +10070,23 @@ export default function City() {
     (window as unknown as { __cityCalm?: unknown }).__cityCalm = {
       state: () => ({ calm: calmMotion.calm, fps: Math.round(calmMotion.fps), mode: calmMotion.mode, clip: locoPicker.current }),
     };
+    /* The iOS app fires `vibeverse:memorywarning` when iOS says memory is low,
+       which is the warning before it kills the page. Draw at 1x from then on:
+       the drawing buffers at 3x are the one big thing that can be given back
+       at once without a shader recompile (a tier change would compile every
+       program again, which costs memory of its own and freezes the frame). */
+    let memoryLow = false;
+    const onMemoryWarning = () => {
+      memoryLow = true;
+      glitchGuard.setDprCap(1);
+    };
+    window.addEventListener("vibeverse:memorywarning", onMemoryWarning);
     const tick = () => {
       const now = performance.now();
       // Phones: the flyover is a backdrop, so draw it at 1x until Enter.
       if (smallScreen && flyActive !== flyDprDropped) {
         flyDprDropped = flyActive;
-        glitchGuard.setDprCap(flyActive ? 1 : Infinity);
+        glitchGuard.setDprCap(flyActive || memoryLow ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || storyFilmRef.current || renderer.xr.isPresenting);
       const frameMs = now - lastTime;
@@ -13929,6 +13996,22 @@ export default function City() {
       }
       if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
       if (!devSkipRender && !warmReveal.ready) warmReveal.frame(now, frameMs);
+      if (enteredRef.current && !flyActive && now - lastResumeAt > 4000) {
+        lastResumeAt = now;
+        const pp = player.position;
+        const ordinary =
+          onGround &&
+          !undergroundActiveRef.current &&
+          drivingKartRef.current < 0 &&
+          !activeMountRef.current &&
+          !angelJets.flying() &&
+          !airport.flying() &&
+          !roadster.driving() &&
+          pp.y > -5 &&
+          pp.y < 160 &&
+          !snapIndoors(pp);
+        markResume(ordinary ? { x: pp.x, y: pp.y, z: pp.z } : undefined);
+      }
       if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
         !devSkipRender &&
@@ -13961,6 +14044,7 @@ export default function City() {
 
     return () => {
       renderer.setAnimationLoop(null);
+      window.removeEventListener("vibeverse:memorywarning", onMemoryWarning);
       guardWarm.forEach((t) => window.clearTimeout(t));
       warmReveal.dispose();
       delete (window as unknown as Record<string, unknown>).__cityReveal;
@@ -14923,10 +15007,19 @@ export default function City() {
         )}
       </div>
 
-      {/* HUD: altitude / speed / thrust readout (the Volt Roadster has its own). */}
-      {entered && !isLive && !roadsterUi?.inCar && (
-        <div className="absolute bottom-4 left-4 glass-panel rounded-2xl px-4 py-3 text-xs font-mono space-y-1 pointer-events-none">
-          <div className="flex items-center gap-2">
+      {/* HUD: altitude / speed / thrust readout (the Volt Roadster has its own).
+          Only while you are up in the air or on a star run: standing on the
+          street it read JETPACK READY ALT 0m forever, and on a phone it sat
+          under the joystick (Jack, Dec 18 2026: too much clutter). */}
+      {entered && !isLive && !roadsterUi?.inCar && (hud.air || hud.jet || hud.runMs !== null) && (
+        <div
+          className={`${
+            isTouch
+              ? "fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 text-[10px] leading-tight"
+              : "absolute bottom-4 left-4 px-4 py-3 text-xs space-y-1"
+          } glass-panel rounded-2xl font-mono pointer-events-none`}
+        >
+          <div className={isTouch ? "hidden" : "flex items-center gap-2"}>
             <Rocket
               className={`w-3.5 h-3.5 ${hud.jet ? "text-primary animate-pulse" : "text-muted-foreground"}`}
             />
@@ -14941,9 +15034,11 @@ export default function City() {
           </div>
           <div
             className={
-              hud.totalStars > 0 && hud.stars === hud.totalStars
-                ? "text-amber-300"
-                : "text-muted-foreground"
+              isTouch && hud.runMs === null
+                ? "hidden"
+                : hud.totalStars > 0 && hud.stars === hud.totalStars
+                  ? "text-amber-300"
+                  : "text-muted-foreground"
             }
           >
             ✦ <span className="text-foreground">{hud.stars}</span>/{hud.totalStars}
@@ -16626,12 +16721,36 @@ export default function City() {
           role="toolbar"
           aria-label="Weapons"
         >
-          {GUN_SLOTS.filter((k) => mayhemHud.owned.includes(k)).map((k, i) => {
+          {/* On a phone the bar is one button until you open it (Jack, Dec 18
+              2026: four gun buttons on screen all the time was clutter). It
+              shows the gun in your hand, or the first one you own, dimmed. */}
+          {isTouch && !armsOpen ? (
+            <button
+              onClick={() => setArmsOpen(true)}
+              aria-label={`Weapons (${mayhemHud.owned.length})`}
+              aria-expanded={false}
+              className={`relative grid h-12 w-12 place-items-center rounded-xl text-2xl transition-transform active:scale-90 touch-manipulation ${
+                mayhemHud.gun ? "bg-amber-400/90 ring-2 ring-white/80" : "glass-panel opacity-70"
+              }`}
+            >
+              <span className="leading-none">
+                {GUNS[mayhemHud.gun ?? GUN_SLOTS.find((k) => mayhemHud.owned.includes(k)) ?? mayhemHud.owned[0]]?.emoji ?? "🎒"}
+              </span>
+              {mayhemHud.owned.length > 1 && (
+                <span className="absolute -top-1 -right-1 min-w-[1.1rem] h-[1.1rem] rounded-full bg-black/70 text-[10px] font-bold text-white grid place-items-center">
+                  {mayhemHud.owned.length}
+                </span>
+              )}
+            </button>
+          ) : GUN_SLOTS.filter((k) => mayhemHud.owned.includes(k)).map((k, i) => {
             const active = mayhemHud.gun === k;
             return (
               <button
                 key={k}
-                onClick={() => mayhemRef.current?.select(active ? null : k)}
+                onClick={() => {
+                  mayhemRef.current?.select(active ? null : k);
+                  setArmsOpen(false);
+                }}
                 aria-pressed={active}
                 aria-label={active ? `Put away the ${GUNS[k].label}` : `Draw the ${GUNS[k].label}`}
                 title={GUNS[k].label}
@@ -16667,7 +16786,7 @@ export default function City() {
           FIRE
         </button>
       )}
-      {entered && isTouch && mayhemHud.bombs !== null && !rebelHud?.active && (
+      {entered && isTouch && mayhemHud.bombs !== null && !rebelHud?.active && (mayhemHud.gun || mayhemHud.owned.length === 0) && (
         <button
           onPointerDown={(e) => {
             touchThrowRef.current = true;
@@ -16689,7 +16808,7 @@ export default function City() {
       )}
 
       {/* Snowballs: the touch button, the frost when you are hit, and the line of news. */}
-      {entered && isTouch && snowHud?.canThrow && snowHud.onSnow && !snowHud.sledding && (
+      {entered && isTouch && snowHud?.canThrow && snowHud.onSnow && !snowHud.sledding && !mayhemHud.gun && (
         <button
           onPointerDown={(e) => {
             touchSnowRef.current = true;

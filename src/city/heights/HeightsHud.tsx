@@ -2,7 +2,7 @@
  * Vibe Heights' HUD: the E prompt, the elevator panel (which doubles as the
  * concierge's leasing board), the ride, and your home.
  *
- * Your home is the Vibe Lofts screen (`src/apartment/LoftScreen.tsx`), lazy
+ * Your home is the Vibe Lofts screen (`src/apartment/LoftScreen.tsx`)
  * loaded and mounted over the city only once the elevator doors open on your
  * floor, so the city never carries a home's furniture, textures or second
  * WebGL context until you are in one. While it is open the city is paused
@@ -12,7 +12,8 @@
  * and so on), like a hat or a character, so a home is yours on every device.
  * Anything you have not bought opens as a show home you can walk round.
  */
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { createPortal } from "react-dom";
 import type * as THREE from "three";
 import { buyCosmetic, getWardrobeState, owns, refreshWardrobe, subscribeWardrobe } from "@/lib/wardrobe";
@@ -30,7 +31,7 @@ export type HeightsCapture = (y: number) => { faces: HTMLCanvasElement[]; look: 
 /** Eye height on a floor of the tower. */
 const floorEyeY = (floor: number) => SHAFT.y0 + (floor - 1) * STOREY + 1.6;
 
-const LoftScreen = lazy(() => import("@/apartment/LoftScreen").then((m) => ({ default: m.Loft })));
+const LoftScreen = safeLazy(() => import("@/apartment/LoftScreen").then((m) => ({ default: m.Loft })));
 
 type Dest = "lobby" | "deck" | TierId;
 

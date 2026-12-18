@@ -9,7 +9,8 @@
  * Fast is Sonnet with a short leash; Smart is Opus with room to read around
  * and check its work. Both go through the same fence and the same checks.
  */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
@@ -46,7 +47,7 @@ import WhatsNewList from "@/whatsnew/WhatsNewList";
 import DailyReport from "./DailyReport";
 import ThingMaker from "./ThingMaker";
 /** The QR encoder is only worth downloading for the admin who opens it. */
-const InviteTab = lazy(() => import("./InviteTab"));
+const InviteTab = safeLazy(() => import("./InviteTab"));
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
