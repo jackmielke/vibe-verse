@@ -85,6 +85,11 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--cool);outline-o
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
 
 #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:8px 16px;border-radius:999px;font-size:12px;color:var(--ink-soft);z-index:4;white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis}
+#lanternAsk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:8;padding:14px;border-radius:16px;width:min(320px,calc(100vw - 32px));display:grid;gap:8px}
+#lanternAsk[hidden]{display:none}
+#lanternAsk label{font-size:12px;color:var(--ink-soft)}
+#lanternAsk input{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.85);color:var(--ink)}
+#lanternAsk .row{display:flex;gap:8px}
 #hint b{color:var(--ink);font-weight:600}
 
 .tag{position:fixed;left:0;top:0;transform:translate(-50%,-100%);pointer-events:none;font-family:var(--f-display);font-weight:500;font-size:13px;white-space:nowrap;padding:4px 10px;border-radius:999px;background:rgba(255,250,245,.78);color:var(--ink);z-index:2;transition:opacity .3s}
@@ -218,6 +223,7 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--cool);outline-o
     <button class="pill glass" id="lookBtn" type="button" hidden aria-haspopup="true" aria-expanded="false" title="Change the look (L)">◐<span class="lbl"> Look</span></button>
     <button class="pill glass" id="soundBtn" type="button" title="Garden sounds" aria-pressed="false">♪</button>
     <button class="pill glass" id="mapBtn" type="button" title="Bird's-eye map (M)">Map</button>
+    <button class="pill glass" id="lanternBtn" type="button" title="Release a gratitude lantern">Lantern</button>
     <button class="pill glass" id="atlasBtn" type="button">Atlas</button>
   </div>
 </div>
@@ -245,6 +251,14 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--cool);outline-o
 
 <div id="toast" class="glass" hidden role="status"></div>
 <div id="hint" class="glass"><b>WASD</b> walk · <b>Shift</b> run · <b>Space</b> jump · <b>drag</b> look around · <b>scroll</b> zoom · <b>M</b> map</div>
+<form id="lanternAsk" class="glass" hidden>
+  <label for="lanternLine">One thing you are grateful for</label>
+  <input id="lanternLine" maxlength="80" autocomplete="off" placeholder="A quiet hour">
+  <div class="row">
+    <button class="primary" type="submit">Release</button>
+    <button class="ghost" id="lanternCancel" type="button">Close</button>
+  </div>
+</form>
 <div id="joy" hidden aria-label="Move"><div id="joyKnob"></div></div>
 <button id="jumpBtn" type="button" hidden aria-label="Jump">⤒</button>
 <canvas id="minimap" hidden aria-label="Island map, click to travel"></canvas>
@@ -970,7 +984,9 @@ const endPointer = e=>{
   if(wasTap){
     ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc, camera);
     const hs = ray.intersectObjects(pickables);
-    if(hs.length){ const i=hs[0].object.userData.idx; if(mapK>.5){ flyDownTo(i); } else travelTo(i); }
+    const hl = ray.intersectObjects(lanternPick, false);
+    if(hl.length && hl[0].object.userData.message && (!hs.length || hl[0].distance < hs[0].distance)){ toast(hl[0].object.userData.message); }
+    else if(hs.length){ const i=hs[0].object.userData.idx; if(mapK>.5){ flyDownTo(i); } else travelTo(i); }
     else { const hg = ray.intersectObject(ground); if(hg.length){ target = hg[0].point.clone(); target.y=0; targetStation=-1; marker.position.set(target.x,.03,target.z); marker.visible=true; if(mapK>.5){ distT=HOMED; tiltT=0; } } }
   }
   if(pts.size===0) down=null;
@@ -1565,6 +1581,112 @@ choose(firstLook, false);
 if(qPref==="lite") setLite(true, true);
 window.__horizon = { look: id=>choose(id,false), looks: ORDER, current: ()=>curLook };
 
+// ---------- gratitude lanterns, this device only ----------
+/* A light cousin of the Empyrean's paper lanterns: a few over the pond,
+   and any line you release from the Lantern button. No shared server. */
+const lanternBtn = document.getElementById("lanternBtn");
+const lanternAsk = document.getElementById("lanternAsk");
+const lanternLine = document.getElementById("lanternLine");
+const H_LANTERN_KEY = "horizon.gratitude";
+const gardenLanterns = [];
+const lanternPick = [];
+function loadThanks(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(H_LANTERN_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter(s => typeof s === "string" && s.length > 1).slice(0, 8) : [];
+  } catch(e){ return []; }
+}
+function saveThanks(list){ try { localStorage.setItem(H_LANTERN_KEY, JSON.stringify(list.slice(0, 8))); } catch(e){} }
+function cleanThanks(raw){
+  const text = String(raw || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if(text.length < 2) return null;
+  if(/\b(fuck|shit|bitch|asshole|cunt|nigg\w*|fag\w*|slut|whore)\b/i.test(text)) return null;
+  return text;
+}
+const gardenPaperGeo = (()=>{
+  const pts = [];
+  for(let i=0;i<=16;i++){
+    const t=i/16, y=(t-0.42)*1.55;
+    const belly=Math.pow(Math.sin(t*Math.PI),0.72);
+    const gather=Math.pow(Math.abs(t-0.5)*2, 2.4);
+    pts.push(new THREE.Vector2(Math.max(0.1, 0.12+belly*0.5-gather*0.06), y));
+  }
+  return new THREE.LatheGeometry(pts, 12);
+})();
+function makeGardenLantern(message){
+  const g = new THREE.Group();
+  const paper = new THREE.Mesh(gardenPaperGeo, new THREE.MeshStandardMaterial({
+    color:0xfff3d8, emissive:0xffb15c, emissiveIntensity:0.9,
+    roughness:0.78, metalness:0, transparent:true, opacity:0.52, side:THREE.DoubleSide, depthWrite:false
+  }));
+  paper.userData.message = message || "";
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({color:0xfff7dc}));
+  belly.scale.set(1, 1.35, 1); belly.position.y = 0.06;
+  const wood = new THREE.MeshStandardMaterial({color:0x4a2c18, roughness:0.55});
+  for(let i=0;i<6;i++){
+    const a=i/6*Math.PI*2;
+    const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.28, 5), wood);
+    rib.position.set(Math.cos(a)*0.55, 0.06, Math.sin(a)*0.55);
+    g.add(rib);
+  }
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.2, 6), wood);
+  cap.position.y=0.98;
+  const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.025, 6, 16), wood);
+  hoop.rotation.x=Math.PI/2; hoop.position.y=0.08;
+  const tassel=new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.016, 0.34, 4), wood);
+  tassel.position.y=-0.95;
+  g.add(belly, paper, cap, hoop, tassel);
+  g.userData.paper = paper;
+  scene.add(g);
+  lanternPick.push(paper);
+  return g;
+}
+function parkLantern(message, i, n){
+  const g = makeGardenLantern(message);
+  const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.5;
+  const r = 2.1 + (i % 3) * 0.85;
+  g.position.set(Math.cos(a)*r, 1.8 + (i % 4) * 1.05, Math.sin(a)*r);
+  g.userData.born = 1.4;
+  g.userData.seed = i * 1.7;
+  gardenLanterns.push(g);
+}
+const thanks0 = loadThanks();
+["morning light","a quiet hour","someone who stayed","this garden","enough time"].forEach((msg, i)=>parkLantern(msg, i, 5));
+thanks0.forEach((msg, i)=>parkLantern(msg, i + 5, thanks0.length + 5));
+lanternBtn.onclick = ()=>{ lanternAsk.hidden=false; lanternLine.value=""; lanternLine.focus(); };
+document.getElementById("lanternCancel").onclick = ()=>{ lanternAsk.hidden=true; };
+lanternAsk.onsubmit = (e)=>{
+  e.preventDefault();
+  const text = cleanThanks(lanternLine.value);
+  if(!text){ toast("Try a short thanks"); return; }
+  const list = loadThanks().filter(s => s !== text);
+  list.unshift(text);
+  saveThanks(list);
+  const g = makeGardenLantern(text);
+  g.position.set(av.position.x, av.position.y + 1.8, av.position.z);
+  g.userData.born = g.position.y;
+  g.userData.seed = Math.random()*6;
+  gardenLanterns.push(g);
+  lanternAsk.hidden = true;
+  toast("The lantern is rising");
+};
+function tickLanterns(t, dt){
+  const drift = reduce ? 0 : dt * 0.32;
+  for(const g of gardenLanterns){
+    g.position.y += drift;
+    const s = g.userData.seed;
+    if(!reduce){
+      g.position.x += Math.sin(t*0.4+s)*dt*0.15;
+      g.position.z += Math.cos(t*0.33+s)*dt*0.15;
+      g.rotation.y += dt*0.25;
+    }
+    if(g.position.y - g.userData.born > 8.5) g.position.y = g.userData.born;
+    const flick = 0.86 + Math.sin(t*3.2+s)*0.14;
+    g.userData.paper.material.emissiveIntensity = 0.75 * flick;
+  }
+}
+window.__horizon.lanterns = ()=> gardenLanterns.length;
+
 // ---------- loop ----------
 const clock = new THREE.Clock(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), proj = new THREE.Vector3();
 let walkPhase = 0, frameN = 0, lastShadowAt = new THREE.Vector3(1e9,0,0);
@@ -1629,6 +1751,7 @@ function frame(){
   for(let k=0;k<FF;k++){ const sd=ffSeed[k]; ffPos[k*3]=ffBase[k*3]+Math.sin(t*.4+sd)*.8*amp; ffPos[k*3+1]=ffBase[k*3+1]+Math.sin(t*.7+sd*2)*.5*amp; ffPos[k*3+2]=ffBase[k*3+2]+Math.cos(t*.35+sd)*.8*amp; }
   ffGeo.attributes.position.needsUpdate = true;
   obelisk.rotation.y = t*.3; obelisk.position.y = 2.4 + Math.sin(t*1.2)*.15*amp;
+  tickLanterns(t, dt);
 
   // stations
   let near = -1, nearD = 1e9;
