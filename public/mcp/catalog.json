@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-16T20:50:12.464Z",
+ "generated": "2026-12-18T05:41:04.277Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4414,6 +4414,14 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-18",
+   "emoji": "📱",
+   "title": "Vibe City on a phone: calmer screen, no more surprise restarts",
+   "body": "If your phone reloads the page in the middle of a session, you now come straight back as the same character, standing where you were, instead of starting over at the picker. An update no longer restarts the game while you play; a small note offers the reload for later. The flight readout only shows while you fly, your guns fold into one button until you tap it, and toasts stay short.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-16",
    "emoji": "🏙️",
    "title": "Burj Vibe: the tallest tower in the city",
@@ -4882,14 +4890,6 @@
    "emoji": "🤫",
    "title": "Calmer music, quieter streets",
    "body": "The front page and Pick your vibe now play soft, calm music instead of the funky theme. The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🧈",
-   "title": "Smooth moves on slower computers",
-   "body": "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
    "route": "/city",
    "world": "Vibe City"
   }
