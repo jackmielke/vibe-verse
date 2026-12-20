@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18T08:49:24.927Z",
+ "generated": "2026-12-20T18:22:04.448Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4414,6 +4414,22 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-20",
+   "emoji": "🪐",
+   "title": "Fly to Planet Nova from the Vibe Spaceport",
+   "body": "Past the yacht club, a causeway leads to the Vibe Spaceport. Press E at the gate and the Starliner flies you to Planet Nova, a ringed planet with a sky city on top. The ship waits on the pad to fly you home.",
+   "route": "/city?spawn=spaceport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-20",
+   "emoji": "🛥️",
+   "title": "A brand new Vibe Marina, and the Mielke Way",
+   "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is the Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
+   "route": "/city?spawn=mielke",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-18",
    "emoji": "🤫",
    "title": "A quieter way in",
@@ -4876,22 +4892,6 @@
    "body": "Builders just type or say what they want. Vibey works out whether to sketch a thing for you to place, build a change to the code, or simply answer you. Code changes use daily build credits, and the biggest build is about the size of the Vibe Circus.",
    "route": null,
    "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🔑",
-   "title": "A clearer, faster sign in",
-   "body": "Tap Log in and the sign in window is ready straight away, spinning logo and all. Signing in with a password is now a big button right under the email one, and Google, GitHub and MetaMask are listed as on the way.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "💡",
-   "title": "Three new big ideas at the Science Center",
-   "body": "Emmy Noether's symmetry, Vera Rubin's too-fast galaxies and David Deutsch's quantum computer now glow on lightboxes in the Vibe Science Center, with a spinning top, a turning galaxy and a qubit floating above them. Walk up and press E for the story behind each idea.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
