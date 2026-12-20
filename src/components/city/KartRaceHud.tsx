@@ -1,4 +1,5 @@
 import { payoutFor, type RaceUi } from "@/city/kartRace";
+import { IOS_APP } from "@/lib/iosApp";
 
 /**
  * KartRaceHud — the Vibe Kart GP's board and its race readout.
@@ -7,7 +8,9 @@ import { payoutFor, type RaceUi } from "@/city/kartRace";
  * free) and go. During a race it is a lap counter, your place, the clock,
  * and a big 3, 2, 1, GO over the grid. Afterwards, the result card.
  */
-const BETS = [0, 10, 25, 50, 100];
+// The App Store build has no stakes: a coin bet counts as simulated gambling,
+// which Apple only accepts from an organisation account (Dec 19 2026 review).
+const BETS = IOS_APP ? [0] : [0, 10, 25, 50, 100];
 
 const fmt = (t: number) => {
   const m = Math.floor(t / 60);
@@ -40,8 +43,8 @@ export function KartRaceHud({
               Three laps of real city streets against Mad Mort, Linda and Vibey. Drive through every glowing gate. Traffic does not stop for you.
             </p>
             {ui?.best ? <p className="mt-2 text-center text-xs text-cyan-200">Your best: {fmt(ui.best)}</p> : null}
-            <div className="mt-4 text-xs font-bold uppercase tracking-widest text-white/50">Your stake</div>
-            <div className="mt-2 grid grid-cols-5 gap-2">
+            {!IOS_APP && <div className="mt-4 text-xs font-bold uppercase tracking-widest text-white/50">Your stake</div>}
+            <div className={IOS_APP ? "mt-4 grid grid-cols-1" : "mt-2 grid grid-cols-5 gap-2"}>
               {BETS.map((b) => {
                 const can = b <= balance;
                 return (
@@ -51,14 +54,20 @@ export function KartRaceHud({
                     onClick={() => onStart(b)}
                     className="rounded-xl border border-white/15 bg-white/5 py-2 text-sm font-bold hover:border-cyan-300 hover:bg-cyan-400/15 disabled:opacity-30"
                   >
-                    {b === 0 ? "Free" : `${b} ✦`}
+                    {b === 0 ? (IOS_APP ? "Race" : "Free") : `${b} ✦`}
                   </button>
                 );
               })}
             </div>
+            {IOS_APP ? (
+              <p className="mt-3 text-center text-[11px] text-white/50">
+                Finish on the podium for coins: {payoutFor(1, 0)} ✦ for a win, {payoutFor(2, 0)} ✦ for second.
+              </p>
+            ) : (
             <p className="mt-3 text-center text-[11px] text-white/50">
               Win and a stake pays three times over. Second gets it back. Free races still pay a little: {payoutFor(1, 0)} ✦ for a win. Winnings top out at 400 ✦ a day.
             </p>
+            )}
             <p className="mt-1 text-center text-[11px] text-white/40">You have {Math.max(0, Math.floor(balance))} ✦</p>
             <button onClick={onClose} className="mt-3 w-full rounded-full border border-white/20 py-2 text-sm text-white/70 hover:bg-white/10">
               Not now

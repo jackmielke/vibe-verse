@@ -34,6 +34,7 @@
 import * as THREE from "three";
 import { buildKart, type KartMesh } from "@/components/city/karts";
 import { registerPOI, unregisterPOI } from "@/world/worldIndex";
+import { IOS_APP } from "@/lib/iosApp";
 
 export const RACE_LAPS = 3;
 const COUNTDOWN = 3.2;
@@ -595,7 +596,8 @@ export function buildKartRace(opts: { lowDetail?: boolean } = {}): KartRace {
       return phase === "idle" && Math.hypot(p.x - kiosk.x, p.z - kiosk.z) < 3 && p.y < 3;
     },
     start(b) {
-      bet = Math.max(0, Math.floor(b));
+      // No stakes in the App Store build (see KartRaceHud).
+      bet = IOS_APP ? 0 : Math.max(0, Math.floor(b));
       phase = "countdown";
       countdown = COUNTDOWN;
       nextGate = 1;
