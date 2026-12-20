@@ -1494,6 +1494,37 @@ coaster's physics; `coaster.ts`, `rides.ts`, `index.ts`, `audio.ts`,
   <dir> [views|ride|watch|drop|swing|phone]` (freeze steps the ride under
   SwiftShader). Tested in `src/test/cityPark.test.ts`.
 
+## Vibe Marina, the Mielke Way and the Vibe Spaceport
+
+The marina lives in the north-east bay off the city's north edge street
+(Jack, Dec 20 2026: it was cramped against Vibe Hill on the west beach).
+`src/city/marina/` (`layout.ts` pure, every number: decks, homes, moored
+boats, the race course, the spaceport and the flight; `harbor.ts` the
+breakwater, lighthouse, yacht club and moored fleet; `tollycraft.ts` the
+Mielke Way; `spaceport.ts` the spaceport, the Starliner and Planet Nova)
+plus `src/city/landmarks/marina.ts` (the boats you drive) and
+`SpaceportHud.tsx`.
+
+- Ramp down from the edge street at x = 160, promenade north to the Grand
+  Pier (z -347 to -335), four finger docks, the yacht club on its own deck,
+  the breakwater with the lighthouse, the race dock and the hydroplane oval
+  in open water east of it. Keep clear of Placida (140, -400) and the Safari
+  causeway (z = -140).
+- **The Mielke Way** is Jack's family boat: a 1983 Tollycraft 48 cockpit
+  motor yacht, built to real specs (48 ft 2 in, beam 15 ft 2 in, draught
+  3 ft 8 in), stern-to the Grand Pier with her name in script on the
+  transom. Jack will send a photo of the real one for a second pass.
+- **The spaceport** is a platform at y 4 (`PAD_Y`) off the club deck over a
+  stepped causeway. E at the gate flies the Starliner to **Planet Nova**
+  (60, 300, -660), a ringed sky world; E beside the ship there flies home.
+  The flight is a pure function of its clock (`flightAt`), so
+  `__citySpaceport.seek(t)` is the same as waiting.
+- No real lights: lantern, beam (an additive cone faded by vertex colour),
+  windows and kerbs are emissive.
+- `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
+  act, seek, go}`; `node scripts/city-marina.mjs <dir> [views|flight|nova]`.
+  Tested in `src/test/cityMarina.test.ts`.
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

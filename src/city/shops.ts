@@ -53,14 +53,14 @@ export const CINEMA_CONCESSIONS_AT = { x: 150.5, z: 149.9 };
 /** Where the Penguin Shop stands: the paved forecourt west of the Vibe Cinema. */
 export const PENGUIN_SHOP_AT = { x: 141, z: 176 };
 
-export function shopDefs(o: { marinaZ: number; crepeAt: THREE.Vector3; ferryBooth: THREE.Vector3 }): ShopDef[] {
+export function shopDefs(o: { harbourAt: THREE.Vector3; crepeAt: THREE.Vector3; ferryBooth: THREE.Vector3 }): ShopDef[] {
   return [
     {
       id: "harbour",
       name: "Harbour Shack",
       emoji: "⚓",
       hello: "Ahoy! Bait, ice and the best ice cream on the water.",
-      at: new THREE.Vector3(-266, 1.5, o.marinaZ + 4.2),
+      at: o.harbourAt.clone(),
       reach: 2.8,
       items: [
         { id: "icecream", name: "Sea Salt Ice Cream", emoji: "🍦", price: 8, blurb: "Brain freeze speed: run faster for 30 seconds.", effect: SPEED() },

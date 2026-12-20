@@ -74,8 +74,9 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
   const GRANNY = new THREE.Vector3(12.6, 0, -3.2);
   const granny = buildGrannyQuest(host, { at: GRANNY, face: Math.atan2(-GRANNY.x, -GRANNY.z) });
   const fishing = buildFishing(host, {
-    spot: new THREE.Vector3(-222, 1.5, 60.9),
-    salAt: new THREE.Vector3(-218.6, 1.5, 61.0),
+    // The Grand Pier's south edge at Vibe Marina, casting south into the basin.
+    spot: new THREE.Vector3(200, 1.5, -335.6),
+    salAt: new THREE.Vector3(203.4, 1.5, -335.5),
     face: 0,
   });
   const racing = buildRacing(host);

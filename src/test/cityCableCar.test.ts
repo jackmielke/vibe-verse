@@ -25,13 +25,12 @@ import { SEA_ISLANDS } from "@/city/ocean";
 
 /** Rectangles other things own near the west shore, world x/z. */
 const NEIGHBOURS = [
-  { name: "marina pier", x0: -272, x1: -170, z0: 56, z1: 64 },
   { name: "seaside pier", x0: -352, x1: -170, z0: -88, z1: -32 },
   { name: "radio islet", x0: -270, x1: -210, z0: 210, z1: 270 },
 ];
 
 describe("Vibe Hill", () => {
-  it("stays clear of the marina, the pier and the radio islet", () => {
+  it("stays clear of the pier and the radio islet", () => {
     for (const n of NEIGHBOURS) {
       const overlap = HILL_BOUNDS.minX < n.x1 && HILL_BOUNDS.maxX > n.x0 && HILL_BOUNDS.minZ < n.z1 && HILL_BOUNDS.maxZ > n.z0;
       expect(overlap, n.name).toBe(false);

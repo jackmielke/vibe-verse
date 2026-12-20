@@ -193,6 +193,9 @@ import { buildMiniGolf, type GolfUi, type MiniGolf } from "@/city/miniGolf";
 import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
+import { buildSpaceport, type Spaceport, type SpaceportUi } from "@/city/marina/spaceport";
+import { NOVA } from "@/city/marina/layout";
+import { SpaceportHud } from "@/components/city/SpaceportHud";
 import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
 import { dutyFreeShop } from "@/city/airport/dutyFree";
 import { AirportHud } from "@/components/city/AirportHud";
@@ -613,6 +616,10 @@ const DIRECT_SPAWNS = new Set([
   "skyjump",
   "fountain",
   "fountains",
+  "marina",
+  "mielke",
+  "spaceport",
+  "nova",
 ]);
 
 /** The spawn target in a query string, if it is one we land directly at. */
@@ -1743,6 +1750,11 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
+  // The Vibe Spaceport off the marina, and Planet Nova (src/city/marina/spaceport.ts).
+  const spaceportRef = useRef<Spaceport | null>(null);
+  const spaceportActRef = useRef<(() => boolean) | null>(null);
+  const spaceportSpawnRef = useRef<((where: string) => void) | null>(null);
+  const [spaceportUi, setSpaceportUi] = useState<SpaceportUi | null>(null);
   // Vibe Airport, the island off the north-west shore (src/city/airport).
   const airportRef = useRef<Airport | null>(null);
   const [airportUi, setAirportUi] = useState<AirportUi | null>(null);
@@ -3192,6 +3204,16 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // The Vibe Spaceport, off the marina's yacht club: the Starliner flies
+    // to Planet Nova, a ringed planet with a sky city on top, and back.
+    const spaceport = buildSpaceport({ lowDetail: smallScreen });
+    scene.add(spaceport.group);
+    district.boxes.push(...spaceport.boxes);
+    spaceportRef.current = spaceport;
+    spaceportActRef.current = () => {
+      ensureAudioRef.current?.();
+      return spaceport.act(player.position);
+    };
     // The Vibe Angels: four jets flying their show over the city, and two
     // more on the carrier for you, reached by the tender from the south shore.
     const jetPassable = (b: WorldBox) => {
@@ -3412,7 +3434,8 @@ export default function City() {
         boxes: district.boxes,
         lowDetail: smallScreen,
         shops: shopDefs({
-          marinaZ: 60,
+          // In front of the Harbour Shack on the Grand Pier (src/city/landmarks/marina.ts SHACK).
+          harbourAt: new THREE.Vector3(226, 1.5, -340.2),
           crepeAt: new THREE.Vector3(efX - 12.5 + 1.1, 0, efZ - 9.5 + 1.1),
           ferryBooth: new THREE.Vector3(-192, 1.5, -176.3),
         }).concat(dutyFreeShop(), hotDogs.shops),
@@ -4345,6 +4368,8 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("vibe-airport", "Vibe Airport", "Vibe City", airport.entrance.clone(), ["vibe airport", "airport", "vibe air", "terminal", "flights", "flight", "departures", "duty free", "runway", "control tower", "fly somewhere", "plane ticket", "tickets", "airline", "airliner"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
+      reg("vibe-spaceport", "Vibe Spaceport (flights to Planet Nova)", "Vibe City", spaceport.entrance.clone(), ["vibe spaceport", "space port", "starliner", "rocket ship", "spaceship", "space ship", "fly to space", "another planet", "different planet", "new planet", "other planet"]);
+      reg("planet-nova", "Planet Nova", "Space", spaceport.novaSpawn.clone(), ["planet nova", "nova", "ringed planet", "sky city", "jetsons", "skypad"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
       reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
@@ -5023,6 +5048,7 @@ export default function City() {
         [MOON2_X, MOON2_Z, 140],
         [MARS_X, MARS_Z, 180],
         [TJS_X, TJS_Z, 180],
+        [NOVA.x, NOVA.z, 260],
       ];
       const r = rng(`${CITY_SEED}-clouds`);
       // Each landable cloud carries a WorldBox so the collision system
@@ -6645,6 +6671,13 @@ export default function City() {
           return roadster.ui(player.position);
         },
       };
+      (window as unknown as Record<string, unknown>).__citySpaceport = {
+        state: () => spaceport.devState(),
+        ui: () => spaceport.ui(player.position),
+        act: () => spaceport.act(player.position),
+        seek: (tt: number) => spaceport.devSeek(tt),
+        go: (where = "spaceport") => spaceportSpawnRef.current?.(where),
+      };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
         ui: () => launch.ui(player.position),
@@ -6954,6 +6987,7 @@ export default function City() {
           e.preventDefault();
           setGolfCardOpen(false);
         } else if (launchRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && spaceportActRef.current?.()) e.preventDefault();
         else if (shopsRef.current?.near(player.position)) {
           e.preventDefault();
           const s = shopsRef.current.near(player.position);
@@ -7800,6 +7834,7 @@ export default function City() {
     let prevJetInput = false;
     let coyoteTimer = 0; // grace window so jumping just after leaving ground feels right
     let wallJumpUsed = false; // one parkour wall-jump per air phase
+    let spaceportNight: boolean | null = null;
     let peakY = 0; // highest Y reached this air phase, for fall-damage
 
     // ---- Voice characters' powers (src/city/folk/voiceCall.ts) ----------
@@ -9223,6 +9258,21 @@ export default function City() {
         vibeBalanceRef.current = n;
         setVibeBalanceTick((k) => k + 1);
       },
+    };
+    // ?spawn=marina|mielke|spaceport|nova
+    spaceportSpawnRef.current = (where) => {
+      const at: Record<string, [number, number, number, number]> = {
+        marina: [184, 1.6, -200, -0.35],
+        mielke: [258, 1.6, -341, Math.PI],
+        spaceport: [spaceport.entrance.x, spaceport.entrance.y + 0.1, spaceport.entrance.z, -0.88],
+        nova: [spaceport.novaSpawn.x, spaceport.novaSpawn.y + 0.1, spaceport.novaSpawn.z, 0],
+      };
+      const a = at[where] ?? at.marina;
+      player.position.set(a[0], a[1], a[2]);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = a[1];
+      camYaw = a[3];
     };
     pierSpawnRef.current = () => {
       pier.hopOff();
@@ -12104,6 +12154,30 @@ export default function City() {
             onGround = true;
             peakY = llock.y;
           }
+          // The Starliner: aboard, your feet ride in its glass bubble.
+          const slock = spaceport.update(dt, player.position);
+          if (slock && !lock && !llock) {
+            player.position.copy(slock);
+            vel.set(0, 0, 0);
+            onGround = true;
+            peakY = slock.y;
+          }
+          for (const ev of spaceport.events()) {
+            if (ev.type === "liftoff") {
+              soundsRef.current?.chime(5);
+              toast("🚀 Liftoff!", { description: ev.dest === "nova" ? "The Starliner is on its way to Planet Nova." : "Heading home to Vibe Marina." });
+            } else if (ev.type === "landed") {
+              soundsRef.current?.fanfare?.();
+              if (ev.dest === "nova") toast("🪐 Welcome to Planet Nova", { description: "Walk the sky city. The Starliner waits on the pad to fly you home." });
+            }
+          }
+          {
+            const night = !isDayLook(citySky.get());
+            if (night !== spaceportNight) {
+              spaceportNight = night;
+              spaceport.setNight(night);
+            }
+          }
           for (const ev of launch.events()) {
             // Only for whoever is at Cape Vibe to watch it (Jack, Dec 5).
             const atCape = player.position.distanceTo(launch.entrance) < 300;
@@ -12530,6 +12604,12 @@ export default function City() {
               !!prev.flight === !!au.flight
                 ? prev
                 : au,
+            );
+          }
+          {
+            const su = spaceport.ui(pp);
+            setSpaceportUi((prev) =>
+              prev && prev.near === su.near && prev.riding === su.riding && prev.headline === su.headline && prev.caption === su.caption ? prev : su,
             );
           }
           {
@@ -13660,7 +13740,7 @@ export default function City() {
         // Binoculars (and dev shots): the landmarks take the camera.
         {
           const golfShot = golf.cameraShot();
-          const launchShot = launch.cameraShot();
+          const launchShot = launch.cameraShot() ?? spaceport.cameraShot();
           const airShot = airport.cameraShot();
           const jetShot = angelJets.cameraShot();
           const carShot = roadster.cameraShot();
@@ -14254,6 +14334,10 @@ export default function City() {
       golfRef.current = null;
       launch.dispose();
       launchRef.current = null;
+      spaceport.dispose();
+      spaceportRef.current = null;
+      spaceportActRef.current = null;
+      spaceportSpawnRef.current = null;
       angelJets.dispose();
       jetsRef.current = null;
       roadster.dispose();
@@ -14524,6 +14608,7 @@ export default function City() {
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
+      else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport" || spawn === "nova") spaceportSpawnRef.current?.(spawn);
       else if (spawn === "park" || spawn === "vibepark" || spawn === "themepark") parkSpawnRef.current?.();
       else if (spawn === "burj" || spawn === "burjvibe") burjSpawnRef.current?.("burj");
       else if (spawn === "skydeck" || spawn === "skyjump") burjSpawnRef.current?.("skydeck");
@@ -16085,6 +16170,7 @@ export default function City() {
         }}
       />
       <LaunchHud ui={launchUi} onFreeCam={() => launchRef.current?.freeCam()} />
+      <SpaceportHud ui={spaceportUi} isTouch={isTouch} onAct={() => spaceportActRef.current?.()} />
       <AirportHud
         ui={airportUi}
         open={airportOpen}

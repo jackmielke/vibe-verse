@@ -40,6 +40,26 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-20-vibe-spaceport",
+    date: "2026-12-20",
+    emoji: "🪐",
+    title: "Fly to Planet Nova from the Vibe Spaceport",
+    body: "Past the yacht club, a causeway leads to the Vibe Spaceport. Press E at the gate and the Starliner flies you to Planet Nova, a ringed planet with a sky city on top. The ship waits on the pad to fly you home.",
+    tag: "new",
+    route: "/city?spawn=spaceport",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-20-vibe-marina",
+    date: "2026-12-20",
+    emoji: "🛥️",
+    title: "A brand new Vibe Marina, and the Mielke Way",
+    body: "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is the Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
+    tag: "new",
+    route: "/city?spawn=mielke",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-18-quiet-arrival",
     date: "2026-12-18",
     emoji: "🤫",

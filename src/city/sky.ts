@@ -88,7 +88,7 @@ export interface CitySky {
 // Where City.tsx puts the light and the disk for ordinary day and night.
 const SUN_POS = new THREE.Vector3(300, 210, -170);
 const MOON_POS = new THREE.Vector3(620, 430, -900);
-// Sunset: over the Pacific, which is west (-x) past the marina, six degrees up.
+// Sunset: over the Pacific, which is west (-x) past Vibe Pier, six degrees up.
 // The shadows then run east down the avenues.
 const SUNSET_DIR = new THREE.Vector3(-1, 0, 0.32).normalize().setY(0.105).normalize();
 // Sunrise (src/city/sfClock.ts): the same low sun, mirrored to the east-southeast.

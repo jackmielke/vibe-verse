@@ -78,7 +78,7 @@ export const LOOKALIKE_FOLK: FolkDef[] = [
       "That speedboat? Commandeering. Nautical term. Means borrowing, forever.",
       "My compass points to what I want most. Currently: the hot dog stand.",
     ],
-    routine: hang(-262, 60, ["🏴‍☠️", "🧭"], 1.5, 0.6),
+    routine: hang(250, -341, ["🏴‍☠️", "🧭"], 1.5, 0.6),
   }),
   lookalike({
     id: "kermin", name: "Kermin the Frog", char: "lily", role: "Putting on a show. Any minute now.", y: 1.5, speed: 0.9,
@@ -87,7 +87,7 @@ export const LOOKALIKE_FOLK: FolkDef[] = [
       "The show starts in five minutes and I have no cast, no stage, and one boat. Yaaay?",
       "It's not easy being green. It's actually fine. Great, even.",
     ],
-    routine: hang(-240, 60.5, ["🎤", "🐸"], 1.6, 0.4),
+    routine: hang(160, -290, ["🎤", "🐸"], 1.6, 0.4),
   }),
   lookalike({
     id: "flipper", name: "Captain Flipper", char: "tuxedo", role: "Penguin commando. Classified.", y: 4.4, speed: 1.0,

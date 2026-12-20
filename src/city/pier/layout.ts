@@ -3,7 +3,8 @@
  *
  * A seaside amusement pier off the west beach at the end of the street at
  * z = -60, pointing straight into the sunset (the sky's low sun sits at -x,
- * a touch toward +z). The marina is at z = 60 and Vibe Hill beyond it, the
+ * a touch toward +z). Vibe Hill is north of it (the marina moved to the
+ * north-east bay in Dec 2026), the
  * Vibe Gate Bridge leaves at z = -140, so the whole thing lives in z -88..-32
  * and meets none of them. (The Crystal Isle floats over it at 85 m.)
  *
