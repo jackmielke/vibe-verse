@@ -40,6 +40,7 @@ import {
   type BuildScope,
 } from "./api";
 import { dictationSupported, say, useDictation } from "./voice";
+import { imagesIn, MAX_PHOTOS, shrinkPhoto, type Photo } from "./photos";
 import { LookFace, LookPicker, lookName } from "./LookPicker";
 import { useLook } from "./looks";
 import { introStyle, sinceOpen } from "./opening";
@@ -282,6 +283,27 @@ export default function BuildModePanel({
   const [shippedSinceOpen, setShippedSinceOpen] = useState(false);
   const seenShipped = useRef<Set<string> | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  /** Photos for context; they go with the next build and are cleared once it starts. */
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const addPhotos = async (files: File[]) => {
+    if (!files.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setError(`Up to ${MAX_PHOTOS} photos at a time.`);
+      return;
+    }
+    if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos at a time, so I kept the first ${room}.`);
+    else setError(null);
+    for (const f of files.slice(0, room)) {
+      try {
+        const p = await shrinkPhoto(f);
+        setPhotos((ps) => (ps.length >= MAX_PHOTOS ? ps : [...ps, p]));
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    }
+  };
   /** Seconds left before a spoken request sends itself; null when idle. */
   const [countdown, setCountdown] = useState<number | null>(null);
   const spoken = useRef<string | null>(null);
@@ -328,7 +350,7 @@ export default function BuildModePanel({
   }, [anyLive, refresh]);
 
   /** Start a code build. Vibey's router calls this when it picks "code". */
-  const build = async (text: string) => {
+  const build = async (text: string, withPhotos: Photo[] = []) => {
     if (text.length < 3 || sending) return;
     setSending(true);
     setError(null);
@@ -340,7 +362,12 @@ export default function BuildModePanel({
         billing: admin ? billing : "api",
         scope,
         route: here.route,
+        ...(withPhotos.length ? { photos: withPhotos.map((p) => p.dataUrl) } : {}),
       });
+      if (withPhotos.length) {
+        const sent = new Set(withPhotos.map((p) => p.id));
+        setPhotos((ps) => ps.filter((p) => !sent.has(p.id)));
+      }
       setBuilds((bs) => [build, ...bs]);
       setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
       setTab("history");
@@ -359,17 +386,19 @@ export default function BuildModePanel({
     setAsking(true);
     setError(null);
     const history = turns;
-    setTurns((t) => [...t, { who: "you", text }]);
+    const withPhotos = photos;
+    const label = withPhotos.length ? `${text}  (🖼️ ${withPhotos.length} photo${withPhotos.length > 1 ? "s" : ""})` : text;
+    setTurns((t) => [...t, { who: "you", text: label }]);
     setPrompt("");
     try {
-      const r = await askVibey(text, history, here.route);
+      const r = await askVibey(text, history, here.route, withPhotos.length);
       if (r.credits) setCredits(r.credits);
       if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
       if (usedVoice.current && r.say) say(r.say);
       if (r.route === "thing") setThingAsk(r.prompt || text);
       else if (r.route === "code") {
         setThingAsk(null);
-        await build(r.prompt || text);
+        await build(r.prompt || text, withPhotos);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -447,11 +476,28 @@ export default function BuildModePanel({
 
   const promptBox = (rows: number) => (
     <>
-      <div className="relative">
+      <div
+        className="relative"
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          const files = imagesIn(e.dataTransfer.files);
+          if (!files.length) return;
+          e.preventDefault();
+          void addPhotos(files);
+        }}
+      >
         <textarea
           ref={textRef}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
+          onPaste={(e) => {
+            const files = imagesIn(e.clipboardData?.items);
+            if (!files.length) return;
+            e.preventDefault();
+            void addPhotos(files);
+          }}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey || layout === "mini") && !e.shiftKey) {
@@ -467,8 +513,32 @@ export default function BuildModePanel({
               ? "Ask Vibey anything…"
               : "Make a lighthouse, make the zipline twice as fast, or just ask me something."
           }
-          className="w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 pr-11 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+          className={`w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 ${
+            canListen ? "pr-20" : "pr-11"
+          } text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none`}
         />
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = imagesIn(e.target.files);
+            e.target.value = "";
+            void addPhotos(files);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => photoInput.current?.click()}
+          disabled={photos.length >= MAX_PHOTOS}
+          aria-label="Add a photo for context"
+          title={`Add a photo for context (up to ${MAX_PHOTOS}). You can also paste or drop one.`}
+          className={`absolute bottom-2 ${canListen ? "right-11" : "right-2"} flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm text-white/80 hover:bg-white/20 disabled:opacity-40`}
+        >
+          🖼️
+        </button>
         {canListen && (
           <button
             type="button"
@@ -483,6 +553,25 @@ export default function BuildModePanel({
           </button>
         )}
       </div>
+      {photos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Photos for context">
+          {photos.map((p) => (
+            <div key={p.id} className="relative h-12 w-12 overflow-hidden rounded-md border border-white/15">
+              <img src={p.dataUrl} alt={p.name} className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}
+                aria-label={`Remove ${p.name}`}
+                title="Remove"
+                className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-bl bg-black/70 text-[10px] leading-none text-white hover:bg-rose-500"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <span className="text-[11px] text-white/45">Vibey's build will look at {photos.length > 1 ? "these" : "this"}.</span>
+        </div>
+      )}
       {dictation.listening && <div className="text-[11px] text-rose-200">Listening. Just say it.</div>}
       {dictation.error && <div className="text-[11px] text-amber-200">{dictation.error}</div>}
       {countdown !== null && (
@@ -809,6 +898,7 @@ export default function BuildModePanel({
           works and Vibey builds it, which uses credits. Or just chat. {ship
             ? "Code changes go live for everybody once the checks pass."
             : "Code changes wait on their own branch until you press Ship it."}{" "}
+          Add a photo (🖼️, paste or drop) and the build looks at it for context.{" "}
           Vibey never touches the database or deletes what is already here, and every change can be undone.{" "}
           {canListen ? "Tap the mic and just say it, or Ctrl/Cmd+Enter to send." : "Ctrl/Cmd+Enter sends."}
         </p>

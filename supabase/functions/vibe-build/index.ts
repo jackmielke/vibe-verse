@@ -17,14 +17,22 @@
 //   builders {}                                   -> { builders }           (admin)
 //   addBuilder    { email }                       -> { builder }            (admin)
 //   removeBuilder { user_id }                     -> {}                     (admin)
-//   create   { prompt, mode, ship, billing, route, scope } -> { build }
+//   create   { prompt, mode, ship, billing, route, scope, photos? } -> { build }
 //   list     { limit? }                           -> { builds }  (refreshes live ones)
 //   ship     { id }                               -> merge a held branch into main
 //   discard  { id }                               -> delete a held branch
 //   cancel   { id }                               -> stop a queued or running build
 //   retry    { id, prompt? }                      -> the same ask again (optionally edited)
 //   undo     { id }                               -> a checked revert of a shipped build
-//   ask      { text, history?, route? }           -> { route: thing|code|chat|too_big, say, prompt }
+//   ask      { text, history?, route?, photos? }  -> { route: thing|code|chat|too_big, say, prompt }
+//
+// PHOTOS FOR CONTEXT (Jack, Dec 20 2026)
+// `create` takes up to four JPEG/PNG/WebP data URLs (the panel shrinks them
+// first). They are committed, through the Git Data API, to an orphan branch
+// `build-photos/<first 8 of the build id>`, and the workflow gets that name as
+// its `photos` input, fetches it and shows the files to the agent. No table,
+// no bucket. A retry reuses the old build's photos branch if it has one. The
+// router in `ask` only hears how many there are.
 //
 // Event invites (invite.ts): an admin mints a QR, a guest who scans it and
 // signs in can build until it runs out, on the invite's own small credit
@@ -50,6 +58,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TOO_BIG_SAY, tooBig } from "./limits.ts";
+import { checkPhotos, MAX_PHOTOS, type PhotoIn, photosBranch } from "./photos.ts";
 import { eventGrant, inviteClaims, mintInvite, verifyInvite } from "./invite.ts";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
@@ -441,6 +450,34 @@ async function removeBuilder(supabase: Supa, body: Record<string, unknown>) {
 }
 
 // ---------------------------------------------------------------------------
+// Photos for context
+// ---------------------------------------------------------------------------
+
+async function ghPost<T>(path: string, body: unknown): Promise<T> {
+  const r = await gh(path, { method: "POST", body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  return (await r.json()) as T;
+}
+
+/** Commit the photos to their own orphan branch and return its name. */
+async function storePhotos(buildId: string, prompt: string, photos: PhotoIn[]): Promise<string> {
+  const tree = [];
+  for (let i = 0; i < photos.length; i++) {
+    const blob = await ghPost<{ sha: string }>(`/repos/${REPO}/git/blobs`, { content: photos[i].b64, encoding: "base64" });
+    tree.push({ path: `photo-${i + 1}.${photos[i].ext}`, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const t = await ghPost<{ sha: string }>(`/repos/${REPO}/git/trees`, { tree });
+  const commit = await ghPost<{ sha: string }>(`/repos/${REPO}/git/commits`, {
+    message: `Photos for build ${buildId}\n\n${prompt.slice(0, 300)}`,
+    tree: t.sha,
+    parents: [],
+  });
+  const branch = photosBranch(buildId);
+  await ghPost(`/repos/${REPO}/git/refs`, { ref: `refs/heads/${branch}`, sha: commit.sha });
+  return branch;
+}
+
+// ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 
@@ -449,8 +486,11 @@ async function create(
   who: Who,
   body: Record<string, unknown>,
   revertSha = "",
+  /** A retry passes the old build's photos branch; a client never can. */
+  reusePhotos = "",
 ) {
   const prompt = String(body.prompt ?? "").trim();
+  const photos = revertSha || reusePhotos ? [] : checkPhotos(body.photos);
   if (prompt.length < 3) throw new Error("Say what to change.");
   if (!revertSha && prompt.length > MAX_PROMPT) {
     throw new Error(`Keep it under ${MAX_PROMPT.toLocaleString("en-US")} characters. One idea at a time builds best.`);
@@ -486,6 +526,17 @@ async function create(
   }).select("*").single();
   if (error) throw new Error(error.message);
 
+  let photosRef = reusePhotos;
+  if (photos.length) {
+    try {
+      photosRef = await storePhotos(id, prompt, photos);
+    } catch (e) {
+      await supabase.from("vibe_builds").update({ status: "failed", summary: `Could not keep the photos: ${(e as Error).message}` })
+        .eq("id", id);
+      throw new Error(`Could not keep the photos (${(e as Error).message}). Try again, or send it without them.`);
+    }
+  }
+
   const r = await gh(`/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
     body: JSON.stringify({
@@ -500,6 +551,8 @@ async function create(
         requested_by: who.name,
         billing,
         revert_sha: revertSha,
+        // Only sent when there are photos, so a workflow without the input still takes every other build.
+        ...(photosRef ? { photos: photosRef } : {}),
       },
     }),
   });
@@ -579,10 +632,12 @@ async function retry(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const old = await load(supabase, body.id);
   mine(who, old);
   const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : old.prompt;
+  const oldPhotos = photosBranch(old.id);
+  const kept = await ghJson<{ ref: string }>(`/repos/${REPO}/git/ref/heads/${oldPhotos}`).catch(() => null);
   return await create(supabase, who, {
     prompt, mode: body.mode ?? old.mode, ship: body.ship ?? old.ship,
     billing: body.billing, scope: old.scope, route: old.route,
-  });
+  }, "", kept ? oldPhotos : "");
 }
 
 async function undo(supabase: Supa, who: Who, body: Record<string, unknown>) {
@@ -610,7 +665,8 @@ route:
 - "too_big": a rewrite of the whole Vibe Verse or several worlds at once, cloning another game, or anything far bigger than the Vibe Circus (one new island with a big top, two rideable animals and one mini game). Offer one smaller piece they could ask for instead.
 
 say: what Vibey says back, one to three short warm sentences, plain words, no markdown, never an em dash. For chat, actually answer. For thing or code, say briefly what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece.
-prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".`;
+prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".
+photos: if the message says they attached photos, those go to a code build only (a sketched thing cannot see them), so a request that leans on the photos ("make this", "like the picture") is code. Keep "the photo" or "the attached photos" in the prompt so the builder knows to look.`;
 
 async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const text = String(body.text ?? "").trim().slice(0, MAX_PROMPT);
@@ -629,6 +685,7 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
     .map((m: { who?: string; text?: string }) => `${m.who === "vibey" ? "Vibey" : "Player"}: ${String(m.text ?? "").slice(0, 400)}`)
     .join("\n");
   const here = typeof body.route === "string" ? body.route.slice(0, 300) : "";
+  const photos = Math.max(0, Math.min(MAX_PHOTOS, Math.floor(Number(body.photos) || 0)));
 
   // The cheap guard runs first and needs no model.
   let out: { route: string; say: string; prompt: string } | null = tooBig(text)
@@ -650,7 +707,7 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
               model: m,
               messages: [
                 { role: "system", content: ROUTER },
-                { role: "user", content: JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text }) },
+                { role: "user", content: JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text, attached_photos: photos || undefined }) },
               ],
               response_format: { type: "json_object" },
               max_completion_tokens: 1200,
@@ -676,6 +733,8 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
       if (!out) out = { route: "chat", say: "I lost my train of thought. Say that again?", prompt: "" };
     }
   }
+  // Only a code build can see photos, so a photo never goes to the sketcher.
+  if (photos && out.route === "thing") out = { ...out, route: "code" };
   // A rewritten prompt is checked again: the model can be talked into anything.
   if (out.route === "code" && tooBig(out.prompt)) out = { route: "too_big", say: TOO_BIG_SAY, prompt: "" };
 
