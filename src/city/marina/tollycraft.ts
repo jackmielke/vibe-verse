@@ -209,7 +209,7 @@ export interface Tollycraft {
 }
 
 export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?: boolean } = {}): Tollycraft {
-  const name = opts.name ?? "Mielke Way";
+  const name = opts.name ?? "The Mielke Way";
   const low = !!opts.lowDetail;
   const group = new THREE.Group();
   group.name = "tollycraft-48";

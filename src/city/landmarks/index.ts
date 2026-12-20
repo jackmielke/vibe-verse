@@ -378,7 +378,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     const yacht = b.id === "mielke";
     stations.push({
       id: `marina-${b.id}`,
-      label: hydro ? `Race the hydroplane ${b.spec.name}` : yacht ? "Take the Mielke Way out" : "Take the speedboat out",
+      label: hydro ? `Race the hydroplane ${b.spec.name}` : yacht ? "Take The Mielke Way out" : "Take the speedboat out",
       emoji: hydro ? "🏁" : yacht ? "🛥️" : "🚤",
       pos: spot,
       radius: hydro ? 4.2 : yacht ? 3.2 : 3.4,
@@ -390,7 +390,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         emit({
           type: "depart",
           key: "marina",
-          title: hydro ? `🏁 ${b.spec.name}` : yacht ? "🛥️ Mielke Way" : "🚤 Vibe Runner",
+          title: hydro ? `🏁 ${b.spec.name}` : yacht ? "🛥️ The Mielke Way" : "🚤 Vibe Runner",
           description: hydro
             ? "Out past the race dock is a loop of orange buoy gates. Go through the start gate to start the clock, take every gate in order, and come back through the start."
             : yacht

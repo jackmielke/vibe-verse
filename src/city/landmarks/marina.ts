@@ -135,7 +135,7 @@ const HYDROPLANE: CraftSpec = {
  * and 21 tonnes that take a while to get going and to stop.
  */
 const MIELKE: CraftSpec = {
-  name: "Mielke Way",
+  name: "The Mielke Way",
   maxFwd: 10.3,
   maxRev: 2.6,
   accel: 1.5,
@@ -355,7 +355,7 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
   }
 
   // ---- The Mielke Way's berth: a gangway and her name board on the pier ------
-  const tolly = buildTollycraft({ name: "Mielke Way", port: "VIBE CITY", lowDetail: opts.lowDetail });
+  const tolly = buildTollycraft({ name: "The Mielke Way", port: "VIBE CITY", lowDetail: opts.lowDetail });
   {
     const h = HOMES.mielke;
     const board = new THREE.Mesh(
@@ -365,7 +365,7 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
           map: keep(
             signTexture(
               [
-                { text: "Mielke Way", size: 92, color: "#14233f", font: "italic 700" },
+                { text: "The Mielke Way", size: 84, color: "#14233f", font: "italic 700" },
                 { text: "1983 TOLLYCRAFT 48 · COCKPIT MOTOR YACHT", size: 30, color: "#6b5a3a" },
               ],
               "#f6f1e4",
