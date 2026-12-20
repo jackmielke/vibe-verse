@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T18:22:04.448Z",
+ "generated": "2026-12-20T20:24:17.598Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4424,8 +4424,8 @@
   {
    "date": "2026-12-20",
    "emoji": "🛥️",
-   "title": "A brand new Vibe Marina, and the Mielke Way",
-   "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is the Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
+   "title": "A brand new Vibe Marina, and The Mielke Way",
+   "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is The Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
    "route": "/city?spawn=mielke",
    "world": "Vibe City"
   },
