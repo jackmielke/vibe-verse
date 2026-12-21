@@ -143,6 +143,39 @@ const BOSS_SCALE = 0.8;
 /** Seconds between reinforcement drops. */
 const WAVE_EVERY = 13;
 
+/**
+ * Phase 2, Kai's design (Dec 20 2026): beaten, the Metal Mechanic throws you
+ * into his furnace. Inside, he is a two-stack steam boiler. Metal platforms
+ * bob up and down on the heat, the firebox door puffs smoke clouds that fly
+ * straight at where you were (they do not follow you), and coal drops down the
+ * chute, lands, glows, and bursts into eight burning pieces across the box.
+ * Shoot the firebox door.
+ */
+const BOILER_MAX_HP = 260;
+const FURNACE_INTRO = 2.4;
+const BOILER_LEFT = 660;
+/** Where the firebox door is, the only place a bolt hurts him. */
+const DOOR = { x: 706, y: 345, r: 50 };
+const SMOKE_SPEED = 250;
+const SMOKE_R = 24;
+const SMOKE_DMG = 15;
+const SMOKE_EVERY = 2.3;
+const COAL_EVERY = 3.4;
+const COAL_FUSE = 0.75;
+const COAL_DMG = 15;
+const SHARD_DMG = 10;
+const SHARD_SPEED = 330;
+interface Platform { x: number; w: number; baseY: number; amp: number; speed: number; ph: number; y: number; vy: number }
+const makePlatforms = (): Platform[] => [
+  { x: 70, w: 130, baseY: 340, amp: 38, speed: 1.3, ph: 0, y: 340, vy: 0 },
+  { x: 285, w: 125, baseY: 270, amp: 52, speed: 1.0, ph: 2.1, y: 270, vy: 0 },
+  { x: 485, w: 120, baseY: 335, amp: 44, speed: 1.6, ph: 4.0, y: 335, vy: 0 },
+];
+interface Smoke { x: number; y: number; vx: number; vy: number; age: number; alive: boolean; seed: number }
+interface Coal { x: number; y: number; vy: number; fuse: number; landed: boolean; alive: boolean; on: Platform | null }
+interface Shard { x: number; y: number; vx: number; vy: number; life: number; alive: boolean }
+const makeBoiler = () => ({ hp: BOILER_MAX_HP, smokeTimer: 2.2, coalTimer: 2.8, hitFlash: 0, puff: 0, volley: 0, door: 0 });
+
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
 const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
@@ -183,6 +216,17 @@ export const StarWarsShooter = ({
     /** Kinds waiting to drop when the stomp lands. */
     pendingWave: [] as TrooperKind[],
     vader: makeVader(),
+    /** 1: the arena, 2: inside the furnace. */
+    phase: 1 as 1 | 2,
+    /** Seconds left of the throw into the furnace. */
+    intro: 0,
+    boiler: makeBoiler(),
+    platforms: makePlatforms(),
+    smokes: [] as Smoke[],
+    coals: [] as Coal[],
+    shards: [] as Shard[],
+    /** The platform Ferdi is standing on, if any. */
+    standing: null as Platform | null,
     score: 0,
     gameOver: false,
     victory: false,
@@ -270,6 +314,14 @@ export const StarWarsShooter = ({
     s.hatchHold = HATCHES.map(() => 0);
     s.pendingWave = [];
     s.vader = makeVader();
+    s.phase = 1;
+    s.intro = 0;
+    s.boiler = makeBoiler();
+    s.platforms = makePlatforms();
+    s.smokes = [];
+    s.coals = [];
+    s.shards = [];
+    s.standing = null;
     s.score = 0;
     s.gameOver = false;
     s.victory = false;
@@ -328,6 +380,286 @@ export const StarWarsShooter = ({
       }
     };
 
+    // ---- Phase 2: inside the furnace ----
+    const intoFurnace = () => {
+      if (s.phase === 2) return;
+      s.phase = 2;
+      s.intro = FURNACE_INTRO;
+      s.troopers = []; s.enemyBolts = []; s.shockwaves = []; s.pendingWave = [];
+      s.hatchOpen = HATCHES.map(() => 0); s.hatchHold = HATCHES.map(() => 0);
+      s.boiler = makeBoiler();
+      s.platforms = makePlatforms();
+      s.smokes = []; s.coals = []; s.shards = [];
+      s.standing = null;
+      s.bolts = [];
+      // thrown in from the left, landing on the grate
+      const pl = s.player;
+      pl.x = 60; pl.y = 120; pl.vx = 160; pl.vy = -200; pl.onGround = false; pl.invuln = FURNACE_INTRO + 0.6;
+      // a little health back for the second round
+      pl.hp = Math.min(PLAYER_MAX_HP, pl.hp + 30);
+      s.shake = 0.6;
+      s.score += 100; setScore(s.score);
+      setVaderHp(BOILER_MAX_HP);
+    };
+    const hitBoiler = () => {
+      const bo = s.boiler;
+      bo.hp -= PLAYER_BOLT_DMG;
+      bo.hitFlash = 0.25;
+      s.score += 10; setScore(s.score);
+      setVaderHp(Math.max(0, bo.hp));
+      if (bo.hp <= 0 && !s.victory) {
+        // the boiler blows: a burst of fire and iron
+        for (let i = 0; i < 80; i++) {
+          const a = Math.random() * Math.PI * 2, sp = 150 + Math.random() * 520;
+          emit({ x: DOOR.x, y: DOOR.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0.6 + Math.random() * 0.8,
+            size: 2 + Math.random() * 4, g: 700, drag: 0.6, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
+        }
+        s.shake = 0.8;
+        s.score += 250; setScore(s.score);
+        s.victory = true;
+        // let the explosion play for a moment before the menu
+        window.setTimeout(() => { s.running = false; setIsVictory(true); }, 900);
+      }
+    };
+    const furnaceUpdate = (dt: number, t: number) => {
+      const p = s.player;
+      const bo = s.boiler;
+      if (bo.hitFlash > 0) bo.hitFlash -= dt;
+      bo.puff = Math.max(0, bo.puff - dt * 2);
+      bo.door = Math.max(0, bo.door - dt * 1.5);
+      // bolts into the firebox door
+      for (const b of s.bolts) {
+        if (!b.alive || s.victory) continue;
+        if (Math.hypot(b.x - DOOR.x, b.y - DOOR.y) < DOOR.r) {
+          b.alive = false;
+          sparks(b.x, b.y, b.vx, '#ffd27a', 14);
+          s.shake = Math.max(s.shake, 0.1);
+          hitBoiler();
+        } else if (b.x > BOILER_LEFT + 10) {
+          // anywhere else on the boiler just clangs off the iron
+          b.alive = false;
+          sparks(b.x, b.y, b.vx, '#c9c9d4', 6);
+        }
+      }
+      s.bolts = s.bolts.filter(b => b.alive);
+      if (s.intro > 0 || s.victory) return;
+      const enraged = bo.hp < BOILER_MAX_HP * 0.4;
+      // Smoke clouds, aimed once at where Ferdi is, then straight on.
+      bo.smokeTimer -= dt;
+      if (bo.smokeTimer <= 0) {
+        bo.volley = enraged ? 3 : bo.hp < BOILER_MAX_HP * 0.75 ? 2 : 1;
+        bo.smokeTimer = SMOKE_EVERY * (enraged ? 0.8 : 1);
+      }
+      if (bo.volley > 0 && bo.smokeTimer < SMOKE_EVERY * 0.8 - (3 - bo.volley) * 0.35) {
+        bo.volley -= 1;
+        bo.door = 1;
+        bo.puff = 1;
+        const tx = p.x + PLAYER_W / 2, ty = p.y + PLAYER_H * 0.45;
+        const a = Math.atan2(ty - DOOR.y, tx - (DOOR.x - DOOR.r));
+        s.smokes.push({ x: DOOR.x - DOOR.r, y: DOOR.y, vx: Math.cos(a) * SMOKE_SPEED, vy: Math.sin(a) * SMOKE_SPEED, age: 0, alive: true, seed: Math.random() * 10 });
+      }
+      for (const sm of s.smokes) {
+        sm.age += dt;
+        sm.x += sm.vx * dt; sm.y += sm.vy * dt;
+        if (sm.x < -60 || sm.y < -60 || sm.y > CANVAS_H + 60) sm.alive = false;
+        const r = SMOKE_R * Math.min(1, 0.5 + sm.age * 2);
+        if (sm.alive && p.invuln <= 0 && sm.x + r > p.x && sm.x - r < p.x + PLAYER_W && sm.y + r > p.y && sm.y - r < p.y + PLAYER_H) {
+          if (hurt(SMOKE_DMG, 0.8)) { sm.alive = false; dust(sm.x, sm.y, 10, 30, 40); }
+        }
+        if (Math.random() < 0.3) emit({ x: sm.x + (Math.random() - 0.5) * 20, y: sm.y + (Math.random() - 0.5) * 20, vx: -sm.vx * 0.1, vy: -20,
+          life: 0.5, size: 5, g: -30, drag: 1, color: 'rgba(70,64,64,0.35)', glow: false, grow: true });
+      }
+      s.smokes = s.smokes.filter(sm => sm.alive);
+      // Coal down the chute: lands, glows, and bursts into eight.
+      bo.coalTimer -= dt;
+      if (bo.coalTimer <= 0) {
+        bo.coalTimer = COAL_EVERY * (enraged ? 0.7 : 1);
+        const n = enraged ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          // most coal falls near Ferdi, so standing still is not safe
+          const x = Math.max(40, Math.min(BOILER_LEFT - 40, p.x + PLAYER_W / 2 + (Math.random() - 0.5) * 300));
+          s.coals.push({ x, y: CEILING_Y - 20 - i * 60, vy: 60, fuse: COAL_FUSE, landed: false, alive: true, on: null });
+        }
+      }
+      for (const c of s.coals) {
+        if (!c.landed) {
+          c.vy += GRAVITY * 0.6 * dt;
+          const before = c.y;
+          c.y += c.vy * dt;
+          for (const pf of s.platforms) {
+            if (c.x > pf.x && c.x < pf.x + pf.w && before <= pf.y && c.y >= pf.y - 2) { c.y = pf.y - 12; c.landed = true; c.on = pf; }
+          }
+          if (!c.landed && c.y >= GROUND_Y - 12) { c.y = GROUND_Y - 12; c.landed = true; }
+          if (c.landed) { s.shake = Math.max(s.shake, 0.06); dust(c.x, c.y + 12, 5, 20, 40); }
+          if (!c.landed && p.invuln <= 0 && Math.abs(c.x - (p.x + PLAYER_W / 2)) < PLAYER_W / 2 + 12 && c.y > p.y && c.y - 14 < p.y + PLAYER_H) {
+            if (hurt(COAL_DMG, 0.8)) c.alive = false;
+          }
+        } else {
+          if (c.on) c.y = c.on.y - 12;
+          c.fuse -= dt;
+          if (c.fuse <= 0) {
+            c.alive = false;
+            for (let i = 0; i < 8; i++) {
+              const a = (i / 8) * Math.PI * 2;
+              s.shards.push({ x: c.x, y: c.y, vx: Math.cos(a) * SHARD_SPEED, vy: Math.sin(a) * SHARD_SPEED - 80, life: 1.6, alive: true });
+            }
+            for (let i = 0; i < 12; i++) emit({ x: c.x, y: c.y, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 300, life: 0.4,
+              size: 2 + Math.random() * 2, g: 600, drag: 1, color: '#ff7a1a', glow: true });
+            s.shake = Math.max(s.shake, 0.12);
+          }
+        }
+      }
+      s.coals = s.coals.filter(c => c.alive);
+      for (const sh of s.shards) {
+        sh.life -= dt;
+        sh.vy += 520 * dt;
+        sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+        if (sh.y > GROUND_Y - 4) { sh.y = GROUND_Y - 4; sh.vy *= -0.35; sh.vx *= 0.6; }
+        if (sh.life <= 0 || sh.x < -20 || sh.x > BOILER_LEFT + 20) sh.alive = false;
+        if (sh.alive && p.invuln <= 0 && sh.x > p.x && sh.x < p.x + PLAYER_W && sh.y > p.y && sh.y < p.y + PLAYER_H) {
+          if (hurt(SHARD_DMG, 0.6)) { sh.alive = false; sparks(sh.x, sh.y, sh.vx, '#ff9a3a', 6); }
+        }
+        if (Math.random() < 0.4) emit({ x: sh.x, y: sh.y, life: 0.25, size: 1.6, g: -40, color: '#ff8a2a', glow: true });
+      }
+      s.shards = s.shards.filter(sh => sh.alive);
+      // the stacks breathe
+      if (Math.random() < dt * (bo.puff > 0 ? 30 : 6)) {
+        for (const sx of [748, 838]) emit({ x: sx + (Math.random() - 0.5) * 14, y: 70, vx: (Math.random() - 0.5) * 20, vy: -40 - Math.random() * 40,
+          life: 1.2, size: 7, g: -20, drag: 0.6, color: 'rgba(90,84,84,0.35)', glow: false, grow: true });
+      }
+      void t;
+    };
+    const drawFurnace = (t: number) => {
+      // brick walls lit from below by the fire
+      const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+      bg.addColorStop(0, '#1a0703'); bg.addColorStop(0.6, '#4a1405'); bg.addColorStop(1, '#a8360a');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+      for (let y = 0, row = 0; y < GROUND_Y; y += 28, row++) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CANVAS_W, y); ctx.stroke();
+        for (let x = (row % 2) * 30; x < CANVAS_W; x += 60) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 28); ctx.stroke(); }
+      }
+      // heat shimmer glow over the grate
+      const hg = ctx.createLinearGradient(0, GROUND_Y - 160, 0, GROUND_Y);
+      hg.addColorStop(0, 'rgba(255,120,30,0)'); hg.addColorStop(1, `rgba(255,140,40,${0.35 + Math.sin(t * 4) * 0.08})`);
+      ctx.fillStyle = hg; ctx.fillRect(0, GROUND_Y - 160, CANVAS_W, 160);
+      // the coal chute in the ceiling
+      ctx.fillStyle = '#120604'; ctx.fillRect(0, 0, BOILER_LEFT, CEILING_Y);
+      ctx.fillStyle = 'rgba(255,120,40,0.4)'; ctx.fillRect(0, CEILING_Y - 2, BOILER_LEFT, 2);
+      // the grate floor, fire glowing between the bars
+      ctx.fillStyle = '#ff6a1a'; ctx.fillRect(0, GROUND_Y, CANVAS_W, CANVAS_H - GROUND_Y);
+      for (let x = 0; x < CANVAS_W; x += 22) {
+        const f = 0.5 + 0.5 * Math.sin(t * 7 + x * 0.3);
+        ctx.fillStyle = `rgba(255,${200 + Math.round(f * 55)},90,${0.5 + f * 0.4})`;
+        ctx.fillRect(x + 6, GROUND_Y + 6, 10, CANVAS_H - GROUND_Y);
+      }
+      ctx.fillStyle = '#2b2422';
+      for (let x = 0; x < CANVAS_W; x += 22) ctx.fillRect(x, GROUND_Y, 6, CANVAS_H - GROUND_Y);
+      ctx.fillRect(0, GROUND_Y, CANVAS_W, 6);
+      // the metal platforms, riveted, hot on the underside
+      for (const pf of s.platforms) {
+        const under = ctx.createLinearGradient(0, pf.y, 0, pf.y + 16);
+        under.addColorStop(0, '#6d6a72'); under.addColorStop(1, '#ff6a1a');
+        ctx.fillStyle = under; ctx.fillRect(pf.x, pf.y, pf.w, 16);
+        ctx.fillStyle = '#9a97a2'; ctx.fillRect(pf.x, pf.y, pf.w, 4);
+        ctx.fillStyle = '#3a363c';
+        for (let x = pf.x + 8; x < pf.x + pf.w - 4; x += 18) { ctx.beginPath(); ctx.arc(x, pf.y + 9, 2, 0, Math.PI * 2); ctx.fill(); }
+        // the hot air that lifts it
+        ctx.fillStyle = `rgba(255,170,80,${0.12 + 0.06 * Math.sin(t * 5 + pf.ph)})`;
+        ctx.fillRect(pf.x + 10, pf.y + 16, pf.w - 20, GROUND_Y - pf.y - 16);
+      }
+      // The boiler: the Mechanic's furnace body, two stacks, the firebox door.
+      const bo = s.boiler;
+      ctx.save();
+      if (bo.hitFlash > 0) ctx.globalAlpha = 0.6 + Math.sin(t * 40) * 0.4;
+      const body = ctx.createLinearGradient(BOILER_LEFT, 0, CANVAS_W, 0);
+      body.addColorStop(0, '#3a3840'); body.addColorStop(0.4, '#6a6772'); body.addColorStop(1, '#2a282e');
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.moveTo(BOILER_LEFT, GROUND_Y); ctx.lineTo(BOILER_LEFT, 170);
+      ctx.quadraticCurveTo(BOILER_LEFT, 120, BOILER_LEFT + 60, 120); ctx.lineTo(CANVAS_W, 120); ctx.lineTo(CANVAS_W, GROUND_Y); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#1a181c'; ctx.lineWidth = 3; ctx.stroke();
+      // bands and rivets
+      for (const by of [170, 250, 420]) {
+        ctx.fillStyle = '#2a282e'; ctx.fillRect(BOILER_LEFT, by, CANVAS_W - BOILER_LEFT, 8);
+        ctx.fillStyle = '#9a97a2';
+        for (let x = BOILER_LEFT + 10; x < CANVAS_W; x += 22) { ctx.beginPath(); ctx.arc(x, by + 4, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      }
+      // the two stacks
+      for (const sx of [748, 838]) {
+        ctx.fillStyle = '#2f2d33'; ctx.fillRect(sx - 18, 70, 36, 56);
+        ctx.fillStyle = '#4a4752'; ctx.fillRect(sx - 24, 62, 48, 12);
+      }
+      // eyes on the boiler, glaring like the Mechanic's
+      const glare = bo.hitFlash > 0 ? '#ffffff' : bo.hp < BOILER_MAX_HP * 0.4 ? '#ff3a1a' : '#ffb347';
+      ctx.fillStyle = glare;
+      ctx.beginPath(); ctx.ellipse(730, 205, 18, 9, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(800, 205, 18, 9, 0.2, 0, Math.PI * 2); ctx.fill();
+      // the firebox door, opening as it puffs; the fire inside is the target
+      const open = easeOut(bo.door);
+      const fireG = ctx.createRadialGradient(DOOR.x, DOOR.y, 4, DOOR.x, DOOR.y, DOOR.r);
+      fireG.addColorStop(0, '#fff1b0'); fireG.addColorStop(0.5, '#ff8a1a'); fireG.addColorStop(1, '#8a1a04');
+      ctx.fillStyle = fireG;
+      ctx.beginPath(); ctx.arc(DOOR.x, DOOR.y, DOOR.r, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(DOOR.x + DOOR.r, DOOR.y);
+      ctx.scale(1 - open * 0.75, 1);
+      ctx.fillStyle = '#4a4650';
+      ctx.beginPath(); ctx.arc(-DOOR.r, 0, DOOR.r - 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1a181c'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,140,40,0.85)';
+      for (let i = -2; i <= 2; i++) ctx.fillRect(-DOOR.r - 22, i * 9 - 2, 44, 4);
+      ctx.restore();
+      ctx.strokeStyle = '#1a181c'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(DOOR.x, DOOR.y, DOOR.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    };
+    const drawFurnaceHazards = (t: number) => {
+      // coal: black lumps, glowing hotter as the fuse runs out
+      for (const c of s.coals) {
+        const k = c.landed ? 1 - c.fuse / COAL_FUSE : 0;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        if (c.landed) ctx.translate((Math.random() - 0.5) * 3 * k, 0);
+        ctx.fillStyle = '#1a1614';
+        ctx.beginPath();
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2, r = 13 + ((i * 37) % 5);
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255,${Math.round(90 + 120 * k)},30,${0.25 + 0.7 * k})`;
+        ctx.beginPath(); ctx.arc(0, 0, 9 + 6 * k, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      // burning shards
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const sh of s.shards) {
+        ctx.fillStyle = '#ffb347';
+        ctx.beginPath(); ctx.arc(sh.x, sh.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,90,20,0.5)';
+        ctx.beginPath(); ctx.arc(sh.x, sh.y, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      // smoke clouds: lumpy grey puffs with a hot core
+      for (const sm of s.smokes) {
+        const r = SMOKE_R * Math.min(1, 0.5 + sm.age * 2);
+        ctx.save();
+        ctx.translate(sm.x, sm.y);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + sm.seed + t * 1.5;
+          ctx.fillStyle = i % 2 ? 'rgba(95,88,90,0.92)' : 'rgba(70,64,66,0.92)';
+          ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.45, r * 0.62, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,120,40,0.35)';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    };
+
     const step = (now: number) => {
       if (!s.running) return;
       const dt = Math.min((now - s.lastT) / 1000, 0.05);
@@ -344,12 +676,23 @@ export const StarWarsShooter = ({
       const shoot = K['KeyX'] || K['KeyZ'] || K['ControlLeft'] || K['ControlRight'] || T.shoot;
 
       const p = s.player;
-      if (p.stun > 0.25) p.vx *= 0.9; // still sliding from the bash
+      if (s.intro > 0) {
+        // Being thrown into the furnace: no control until you land inside.
+        s.intro -= dt;
+        if (s.intro <= 0) s.intro = 0;
+      }
+      if (s.intro > 0) p.vx *= 0.9;
+      else if (p.stun > 0.25) p.vx *= 0.9; // still sliding from the bash
       else if (left) { p.vx = -MOVE_SPEED; p.dir = -1; }
       else if (right) { p.vx = MOVE_SPEED; p.dir = 1; }
       else p.vx *= 0.75;
 
-      if (jump && p.onGround) {
+      if (s.phase === 2 && s.standing && p.onGround && (K['ArrowDown'] || K['KeyS'])) {
+        // drop through the platform you are on
+        s.standing = null; p.onGround = false; p.y += 6;
+      }
+      if (jump && p.onGround && s.intro <= 0) {
+        s.standing = null;
         p.vy = JUMP_V; p.onGround = false;
         dust(p.x + PLAYER_W / 2, GROUND_Y, 6, 26, 60);
       }
@@ -360,7 +703,7 @@ export const StarWarsShooter = ({
       p.kick = Math.max(0, p.kick - dt * 9);
       if (p.stun > 0) p.stun -= dt;
       if (p.healFlash > 0) p.healFlash -= dt;
-      if (shoot && p.boltCooldown <= 0 && p.stun <= 0) {
+      if (shoot && p.boltCooldown <= 0 && p.stun <= 0 && s.intro <= 0) {
         p.boltCooldown = BOLT_COOLDOWN;
         p.muzzle = 0.07;
         p.kick = 1;
@@ -378,12 +721,43 @@ export const StarWarsShooter = ({
       }
 
       // ---- Physics ----
-      p.vy += GRAVITY * dt;
+      const feetBefore = p.y + PLAYER_H;
+      if (s.phase === 2) {
+        // the platforms bob on the heat; one you stand on carries you
+        const tt = now / 1000;
+        for (const pf of s.platforms) {
+          const ny = pf.baseY + Math.sin(tt * pf.speed + pf.ph) * pf.amp;
+          pf.vy = dt > 0 ? (ny - pf.y) / dt : 0;
+          pf.y = ny;
+        }
+        if (s.standing) {
+          const pf = s.standing;
+          const cx = p.x + PLAYER_W / 2;
+          if (cx < pf.x - 6 || cx > pf.x + pf.w + 6) { s.standing = null; p.onGround = false; }
+          else { p.y = pf.y - PLAYER_H; p.vy = 0; }
+        }
+      }
+      if (!s.standing) p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      if (!s.standing) p.y += p.vy * dt;
       if (p.x < 20) p.x = 20;
-      if (p.x + PLAYER_W > CANVAS_W - VADER_W * 0.35) p.x = CANVAS_W - VADER_W * 0.35 - PLAYER_W;
-      if (p.y + PLAYER_H >= GROUND_Y) {
+      const wallX = s.phase === 2 ? BOILER_LEFT - 12 : CANVAS_W - VADER_W * 0.35;
+      if (p.x + PLAYER_W > wallX) p.x = wallX - PLAYER_W;
+      if (s.phase === 2 && !s.standing && p.vy >= 0) {
+        const cx = p.x + PLAYER_W / 2;
+        for (const pf of s.platforms) {
+          // land on top from above (the platform may have risen into your feet)
+          if (cx >= pf.x - 4 && cx <= pf.x + pf.w + 4 && feetBefore <= pf.y + 10 && p.y + PLAYER_H >= pf.y) {
+            if (!p.onGround) {
+              p.land = Math.min(1, p.vy / 900);
+              dust(cx, pf.y, 4, 30, 40);
+            }
+            s.standing = pf; p.y = pf.y - PLAYER_H; p.vy = 0; p.onGround = true;
+            break;
+          }
+        }
+      }
+      if (!s.standing && p.y + PLAYER_H >= GROUND_Y) {
         if (!p.onGround) {
           // landing: squash scales with how hard you came down
           p.land = Math.min(1, p.vy / 900);
@@ -453,7 +827,7 @@ export const StarWarsShooter = ({
           }
         }
         // Hit the boss
-        if (b.alive && b.x > vaderHitLeft && b.x < vaderHitRight && b.y > vaderScreenY + 60 && b.y < vaderScreenY + VADER_H - 80) {
+        if (s.phase === 1 && s.intro <= 0 && b.alive && b.x > vaderHitLeft && b.x < vaderHitRight && b.y > vaderScreenY + 60 && b.y < vaderScreenY + VADER_H - 80) {
           b.alive = false;
           s.vader.hp -= PLAYER_BOLT_DMG;
           s.vader.hitFlash = 0.3;
@@ -462,17 +836,15 @@ export const StarWarsShooter = ({
           s.score += 10;
           setVaderHp(s.vader.hp);
           setScore(s.score);
-          if (s.vader.hp <= 0 && !s.victory) {
-            s.victory = true;
-            s.running = false;
-            setIsVictory(true);
-          }
+          if (s.vader.hp <= 0 && s.phase === 1) intoFurnace();
         }
       }
       s.bolts = s.bolts.filter(b => b.alive);
 
-      // ---- Boss logic ----
       const v = s.vader;
+      if (s.phase === 2) furnaceUpdate(dt, now / 1000);
+      else {
+      // ---- Boss logic ----
       if (v.hitFlash > 0) v.hitFlash -= dt;
       if (v.recoil > 0) v.recoil = Math.max(0, v.recoil - dt * 2.5);
       // Pace back and forth when not attacking
@@ -719,6 +1091,7 @@ export const StarWarsShooter = ({
         }
       }
       s.shockwaves = s.shockwaves.filter(sw => sw.x + sw.w > -40);
+      } // end of phase 1
 
       // ---- Particles ----
       for (const q of s.particles) {
@@ -744,6 +1117,9 @@ export const StarWarsShooter = ({
         const m = s.shake * 22;
         ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
       }
+      const t = now / 1000;
+      if (s.phase === 2) drawFurnace(t);
+      else {
       // Sky/space background
       const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
       bg.addColorStop(0, '#02020a');
@@ -753,7 +1129,6 @@ export const StarWarsShooter = ({
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
       // Stars
-      const t = now / 1000;
       ctx.fillStyle = '#fff';
       for (const st of s.starField) {
         const a = 0.4 + Math.sin(t * 3 + st.tw) * 0.3;
@@ -962,6 +1337,7 @@ export const StarWarsShooter = ({
         }
       }
       for (const eb of s.enemyBolts) drawArrow(ctx, eb.x, eb.y, Math.sign(eb.vx));
+      } // end of phase 1 scenery
 
       // Player: one still sprite, animated by how it is held. Feet stay on
       // the ground; the body bobs twice a stride, leans into the run, squashes
@@ -994,6 +1370,25 @@ export const StarWarsShooter = ({
         ctx.rotate(lean + kickA);
         ctx.scale(p.dir * sx4, sy4);
         ctx.drawImage(s.playerImg, -PLAYER_W / 2, -PLAYER_H, PLAYER_W, PLAYER_H);
+        ctx.restore();
+      }
+
+      if (s.phase === 2) drawFurnaceHazards(t);
+
+      // The throw into the furnace: a white-hot flash fading to the fire.
+      if (s.intro > 0) {
+        const k = s.intro / FURNACE_INTRO;
+        ctx.save();
+        ctx.fillStyle = `rgba(255,${Math.round(200 * k)},${Math.round(120 * k)},${Math.min(1, k * 1.4)})`;
+        ctx.fillRect(-20, -20, CANVAS_W + 40, CANVAS_H + 40);
+        ctx.globalAlpha = Math.min(1, k * 2);
+        ctx.fillStyle = '#2a0a00';
+        ctx.font = 'bold 44px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('INTO THE FURNACE!', CANVAS_W / 2, CANVAS_H / 2 - 10);
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('Phase 2: shoot the firebox door', CANVAS_W / 2, CANVAS_H / 2 + 24);
+        ctx.textAlign = 'left';
         ctx.restore();
       }
 
@@ -1082,14 +1477,15 @@ export const StarWarsShooter = ({
       ctx.fillStyle = '#330000';
       ctx.fillRect(hbX, hbY, hbW, hbH);
       ctx.fillStyle = '#ef4444';
-      ctx.fillRect(hbX, hbY, hbW * Math.max(0, s.vader.hp) / VADER_MAX_HP, hbH);
+      const bossK = s.phase === 2 ? Math.max(0, s.boiler.hp) / BOILER_MAX_HP : Math.max(0, s.vader.hp) / VADER_MAX_HP;
+      ctx.fillRect(hbX, hbY, hbW * bossK, hbH);
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(hbX, hbY, hbW, hbH);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(`THE METAL MECHANIC  ${Math.max(0, Math.ceil(s.vader.hp))} HP`, hbX + hbW, hbY - 6);
+      ctx.fillText(s.phase === 2 ? `THE MECHANIC'S FURNACE  ${Math.max(0, Math.ceil(s.boiler.hp))} HP` : `THE METAL MECHANIC  ${Math.max(0, Math.ceil(s.vader.hp))} HP`, hbX + hbW, hbY - 6);
       ctx.textAlign = 'left';
 
       s.rafId = requestAnimationFrame(step);
@@ -1099,11 +1495,17 @@ export const StarWarsShooter = ({
     // For scripts: read the fight, and call a given wave in now.
     (window as unknown as { __metalDuel?: unknown }).__metalDuel = {
       state: () => ({
+        phase: s.phase,
         hp: s.player.hp, stun: s.player.stun, wave: s.wave, vaderHp: s.vader.hp, stomp: s.vader.stomp,
         hatches: [...s.hatchOpen],
         troopers: s.troopers.map(tr => ({ kind: tr.kind, state: tr.state, hp: Math.round(tr.hp), shield: tr.shield, burn: +tr.burn.toFixed(1), x: Math.round(tr.x), y: Math.round(tr.y) })),
       }),
       wave: (n: number) => { s.wave = n; s.troopers = []; s.trooperTimer = 0; },
+      phase2: () => intoFurnace(),
+      furnace: () => ({ phase: s.phase, intro: s.intro, boilerHp: s.boiler.hp, standing: s.standing ? s.platforms.indexOf(s.standing) : -1,
+        smokes: s.smokes.length, coals: s.coals.map(c => ({ x: Math.round(c.x), y: Math.round(c.y), landed: c.landed })), shards: s.shards.length,
+        player: { x: Math.round(s.player.x), y: Math.round(s.player.y), hp: s.player.hp } }),
+      shootDoor: (n = 1) => { for (let i = 0; i < n; i++) hitBoiler(); },
       heal: () => { s.player.hp = PLAYER_MAX_HP; },
       place: (x: number) => { s.player.x = x; },
     };
@@ -1167,11 +1569,12 @@ export const StarWarsShooter = ({
             {!isGameOver && !isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
-                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too.</p>
+                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too. Beat him and he throws you into his furnace for round two.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
                   <p>🏹 Bowman: 50 HP, walks into range and fires arrows</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
+                  <p>🔥 Phase 2, the Furnace: ride the bobbing platforms, dodge his smoke clouds and the coal that bursts into eight, and shoot the firebox door (Down drops through a platform)</p>
                 </div>
                 {isTouch ? (
                   <div className="text-left text-white/70 text-sm space-y-1">
