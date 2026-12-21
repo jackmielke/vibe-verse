@@ -2,7 +2,7 @@
  * Vibe Hill: every number, and everything that decides an outcome, as pure
  * functions (tested in src/test/cityCableCar.test.ts).
  *
- * A steep hill off the west shore, south of the marina. Two San Francisco
+ * A steep hill off the west shore. Two San Francisco
  * style cable cars run from a turntable downtown (the x = -60 crossing, in
  * the middle of the city) out along the z = 140 street and up the hill's main
  * street to a turntable on the summit, and down the hill's other street runs

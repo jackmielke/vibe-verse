@@ -27,10 +27,11 @@
  *    still": a person who asked for less motion should not be paying for a
  *    renderer either.
  */
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import VibeWink from "@/components/VibeWink";
 
-const VibeArc = lazy(() => import("@/components/VibeArc"));
+const VibeArc = safeLazy(() => import("@/components/VibeArc"));
 
 interface Props {
   /** Pixel size of the mark. */

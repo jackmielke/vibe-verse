@@ -19,6 +19,8 @@
  * (src/city/airport/airspace.ts) and the sea life's obstacles.
  */
 
+import { COL, ARENA, OUTER, colosseumApron, colosseumHeight } from "./colosseumLayout";
+
 /** The land, as a rounded rectangle: centre, half size, corner radius. */
 export const WILDS = { x: 720, z: -20, hx: 220, hz: 300, r: 60 } as const;
 export const WILDS_BOUNDS = {
@@ -232,20 +234,162 @@ export const utcDay = (ms: number) => Math.floor(ms / 86400000);
 
 // ---- The Watchers (stone heads on the north coast) -------------------------------
 
-/** Seven heads on a long stone platform, facing inland, as the real ones do. */
+/**
+ * Fifteen places on a long stone platform, facing inland, as the real ones
+ * do. Fourteen stand; slot `EMPTY_SLOT` waits for the Last Watcher, who never
+ * left the quarry until you walk her home. Seven of them are awake (they have
+ * eyes, they talk, and they turn their heads to watch you).
+ */
 export const AHU = { x: 590, z: -330, hx: 62, hz: 5, y: 2.6 } as const;
-export const WATCHERS: Array<{ x: number; z: number; h: number; yaw: number; line: string }> = [
-  { line: "We have watched the pyramid for ten thousand years. It has not moved. We respect that." },
-  { line: "Somebody built a city over there. Loud. We like the lights, though." },
-  { line: "The Star, the Wave, the Sun, the Moon. We told the Sphinx. The Sphinx never listens." },
-  { line: "Do not ask us to turn around. We have seen the sea. It is mostly wet." },
-  { line: "The falls in the south sing at night. Go and listen, small one." },
-  { line: "There is a shaft in the King's Chamber that points at the stars. We are not saying more." },
-  { line: "Stand with us a while. Nobody ever stands with us." },
-].map((w, i) => {
-  const x = AHU.x - AHU.hx + 9 + i * ((AHU.hx * 2 - 18) / 6);
-  return { ...w, x, z: AHU.z, h: 8.5 + ((i * 37) % 5) * 0.5, yaw: 0 };
-});
+/** The platform's top, where the heads stand. */
+export const AHU_TOP = AHU.y + 1.4;
+export const SLOT_COUNT = 15;
+export const EMPTY_SLOT = 8;
+/** The Elder, the tallest, in the middle. */
+export const ELDER_SLOT = 7;
+export const AWAKE_SLOTS = [1, 3, 5, 7, 10, 12, 14] as const;
+export function slotX(i: number) {
+  return AHU.x - AHU.hx + 6 + i * ((AHU.hx * 2 - 12) / (SLOT_COUNT - 1));
+}
+/** Height of the head in each slot (metres, base of torso to crown). */
+export function slotHeight(i: number) {
+  if (i === ELDER_SLOT) return 14.5;
+  return 9.4 + ((i * 37) % 7) * 0.55;
+}
+/** Which slots wear a red stone topknot. */
+export const TOPKNOTS = new Set([2, 5, 7, 11, 13]);
+
+const WATCHER_LINES = [
+  "We have watched the pyramid for ten thousand years. It has not moved. We respect that.",
+  "Somebody built a city over there. Loud. We like the lights, though.",
+  "The Star, the Wave, the Sun, the Moon. We told the Sphinx. The Sphinx never listens.",
+  "I am the Elder. One of us never arrived. She is still up at the quarry, waiting. Walk her home and our row is whole again.",
+  "Do not ask us to turn around. We have seen the sea. It is mostly wet.",
+  "The falls in the south sing at night. Go and listen, small one.",
+  "There is a shaft in the King's Chamber that points at the stars. We are not saying more.",
+];
+/** The seven who are awake, left to right. */
+export const WATCHERS: Array<{ x: number; z: number; h: number; yaw: number; line: string; slot: number }> = AWAKE_SLOTS.map((slot, i) => ({
+  slot,
+  line: WATCHER_LINES[i],
+  x: slotX(slot),
+  z: AHU.z,
+  h: slotHeight(slot),
+  yaw: 0,
+}));
+
+/**
+ * The quarry: a grassy volcanic hill east of the platform with a crater lake
+ * in its top. The Dreamers (heads buried to the chin) lie about its west
+ * slope, and an unfinished one is still in the rock.
+ */
+export const QUARRY = { x: 706, z: -290, r: 46, h: 22, crater: 13, lake: 13.4 } as const;
+
+/** The quarry hill's height over the land (0 off it). */
+export function quarryLift(x: number, z: number): number {
+  const d = Math.hypot(x - QUARRY.x, z - QUARRY.z);
+  if (d >= QUARRY.r) return 0;
+  const t = d / QUARRY.r;
+  // A dome with soft feet and a rim, then the crater inside the rim.
+  let h = QUARRY.h * Math.pow(Math.cos(t * Math.PI * 0.5), 1.4);
+  const rim = QUARRY.crater;
+  if (d < rim + 4) {
+    const k = smooth(rim + 4, rim - 3, d);
+    h = lerp(h, QUARRY.lake - 1.4, k);
+  }
+  return h;
+}
+export function quarryness(x: number, z: number) {
+  return 1 - smooth(QUARRY.r * 0.7, QUARRY.r * 1.15, Math.hypot(x - QUARRY.x, z - QUARRY.z));
+}
+
+/** The Dreamers: heads buried in the slope (angle round the hill, metres from its centre, tilt). */
+export const DREAMERS: Array<{ a: number; d: number; h: number; tilt: number }> = [
+  { a: 2.55, d: 25, h: 8.2, tilt: 0.12 },
+  { a: 2.78, d: 30, h: 7.4, tilt: -0.08 },
+  { a: 3.0, d: 23, h: 8.8, tilt: 0.05 },
+  { a: 3.2, d: 31, h: 7.0, tilt: 0.22 },
+  { a: 3.42, d: 26, h: 8.0, tilt: -0.15 },
+  { a: 3.66, d: 32, h: 6.8, tilt: 0.1 },
+  { a: 3.9, d: 24, h: 7.8, tilt: -0.05 },
+  { a: 2.3, d: 33, h: 6.5, tilt: -0.25 },
+  { a: 4.1, d: 30, h: 7.2, tilt: 0.18 },
+];
+export function dreamerAt(d: (typeof DREAMERS)[number]) {
+  return { x: QUARRY.x + Math.cos(d.a) * d.d, z: QUARRY.z + Math.sin(d.a) * d.d };
+}
+
+// ---- Walk the Stone -------------------------------------------------------------------
+
+/**
+ * The legend says the heads walked to the coast. The Last Watcher waits at
+ * the quarry's foot; you walk her home by rocking her with two ropes: pull
+ * left when she leans left, right when she leans right, and every good pull
+ * is a step. The path ends up the platform's steps into the empty slot.
+ */
+export const WALK_PATH: Array<[number, number]> = [
+  [664, -300],
+  [642, -310],
+  [620, -317],
+  [slotX(EMPTY_SLOT), -318],
+  [slotX(EMPTY_SLOT), AHU.z],
+];
+export const LAST_WATCHER_H = 10.2;
+export const WALK = {
+  /** One full sway, left and back, seconds. */
+  period: 1.3,
+  /** How far over she must lean (of full) for a pull to count, and for a perfect one. */
+  good: 0.55,
+  perfect: 0.88,
+  stepGood: 2.3,
+  stepPerfect: 3.4,
+  /** Where the climb up the steps starts, metres before the end. */
+  climb: 12,
+  pay: 20,
+} as const;
+
+/** Total length of a polyline. */
+export function pathLength(line: Array<[number, number]>) {
+  let L = 0;
+  for (let i = 1; i < line.length; i++) L += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+  return L;
+}
+export const WALK_LEN = pathLength(WALK_PATH);
+
+/** A point and heading (direction of travel) a distance along a polyline. */
+export function alongPath(line: Array<[number, number]>, s: number) {
+  let run = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1];
+    const [bx, bz] = line[i];
+    const L = Math.hypot(bx - ax, bz - az);
+    if (s <= run + L || i === line.length - 1) {
+      const t = L > 0 ? clamp01((s - run) / L) : 0;
+      return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, dx: (bx - ax) / (L || 1), dz: (bz - az) / (L || 1) };
+    }
+    run += L;
+  }
+  const [x, z] = line[line.length - 1];
+  return { x, z, dx: 0, dz: -1 };
+}
+
+/** Her lean at time t since the walk began: -1 full left .. +1 full right. */
+export const swayAt = (t: number) => Math.sin((2 * Math.PI * t) / WALK.period);
+
+export type Pull = "perfect" | "good" | "early" | "wrong" | "again";
+/**
+ * Judge a pull. `last` is the side of the last counted pull: you must
+ * alternate, one step per lean.
+ */
+export function judgePull(t: number, side: "left" | "right", last: "left" | "right" | null): { pull: Pull; step: number } {
+  const s = swayAt(t);
+  const lean = side === "left" ? -s : s;
+  if (side === last) return { pull: "again", step: 0 };
+  if (lean < -0.2) return { pull: "wrong", step: 0 };
+  if (lean < WALK.good) return { pull: "early", step: 0 };
+  if (lean < WALK.perfect) return { pull: "good", step: WALK.stepGood };
+  return { pull: "perfect", step: WALK.stepPerfect };
+}
 
 // ---- Thunder Falls and the jungle ------------------------------------------------
 
@@ -331,7 +475,7 @@ export function coastDist(x: number, z: number) {
 
 /** How desert a point is (0 savanna/jungle .. 1 sand). */
 export function desertness(x: number, z: number) {
-  return smooth(640, 760, x) * (1 - smooth(110, 190, z));
+  return smooth(640, 760, x) * (1 - smooth(110, 190, z)) * (1 - quarryness(x, z));
 }
 /** How jungle a point is. */
 export function jungleness(x: number, z: number) {
@@ -393,6 +537,13 @@ function baseGround(x: number, z: number): number {
   // The Watchers' platform sits on a level strip.
   const ah = sdRoundRect(x, z, AHU.x, AHU.z, AHU.hx + 6, AHU.hz + 14, 4);
   if (sd < 0) h = lerp(AHU.y - 0.6, h, smooth(0, 18, ah));
+  // The quarry hill and its crater.
+  if (sd < 0) h += quarryLift(x, z) * k;
+  // The Colosseum stands on a levelled apron.
+  if (sd < 0) {
+    const ca = colosseumApron(x, z);
+    if (ca > 0) h = lerp(h, COL.y, ca);
+  }
   // The Safari's savanna sits just under the top of its old cliff.
   const sr = Math.hypot(x - SAFARI.x, z - SAFARI.z);
   if (sd < 0) h = lerp(SAFARI.gy - 0.45, h, smooth(SAFARI.r, SAFARI.r + 28, sr));
@@ -444,6 +595,8 @@ export function heightAt(x: number, z: number): number | null {
   if (passageFootprint(lx, lz)) return PYRAMID.y;
   const face = pyramidSurface(x, z);
   if (face !== null) return face;
+  const col = colosseumHeight(x, z);
+  if (col !== null) return col;
   const h = groundAt(x, z);
   return h > 0.05 ? h : null;
 }
@@ -476,10 +629,12 @@ export function scatterTrees(count: number, seed = 7) {
     if (sdRoundRect(x, z, SPHINX.x, SPHINX.z, SPHINX.len * 0.6, 14, 6) < 12) continue;
     if (Math.hypot(x - TRAILHEAD.x, z - TRAILHEAD.z) < TRAILHEAD.r + 4) continue;
     if (sdRoundRect(x, z, AHU.x, AHU.z, AHU.hx + 6, AHU.hz + 14, 4) < 4) continue;
+    if (Math.hypot(x - QUARRY.x, z - QUARRY.z) < QUARRY.r + 4 || polyDist(x, z, WALK_PATH).d < 7) continue;
     if (polyDist(x, z, RIVER).d < RIVER_HALF + 3 || Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 4) continue;
     if (polyDist(x, z, UPPER_RIVER).d < RIVER_HALF + 2) continue;
     if (Math.abs(z - BRIDGE.z) < 12 && x < 560) continue;
     if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r * 2.2) continue;
+    if (Math.hypot((x - COL.x) / (ARENA.a + OUTER), (z - COL.z) / (ARENA.b + OUTER)) < 1.5) continue;
     if (Math.abs(z - TRAIL_Z(x)) < 5 && x > 520 && x < SPHINX.x) continue;
     const wd = desertness(x, z);
     const wj = jungleness(x, z);
@@ -528,7 +683,7 @@ export const SCARABS: Array<{ id: string; x: number; z: number; y: number | null
   { id: "oasis", x: OASIS.x + 9, z: OASIS.z - 11, y: null, hint: "In the shade by the water, where the palms drink." },
   { id: "falls", x: POOL.x + 2, z: POOL.z - POOL.r - 7, y: null, hint: "Where the thunder falls into the pool." },
   { id: "mesa", x: MESA.x + 24, z: MESA.z - 12, y: null, hint: "Up where the river starts." },
-  { id: "watchers", x: AHU.x + 34, z: AHU.z - 6, y: null, hint: "Behind the seven who look out to sea." },
+  { id: "watchers", x: AHU.x + 34, z: AHU.z - 6, y: null, hint: "Behind the platform where the stone heads stand." },
   { id: "arch", x: TRAILHEAD.x, z: TRAILHEAD.z, y: TRAILHEAD.y + 11.35, hint: "On top of the gate you walked in through." },
 ];
 export function scarabY(s: (typeof SCARABS)[number]) {
@@ -551,6 +706,7 @@ export const PAY = {
   riddle: 15,
   capstone: 20,
   watchers: 15,
+  walk: WALK.pay,
   dash: 15,
   scarabs: 30,
   dailyCap: 200,
@@ -579,8 +735,11 @@ export const SPAWNS = {
   sphinx: { x: SPHINX.x - 30, z: SPHINX.z + 6, yaw: -Math.PI / 2 },
   tomb: { x: PYRAMID.x - 30, z: PYRAMID.z + 12, yaw: -Math.PI / 2 },
   watchers: { x: AHU.x, z: AHU.z + 30, yaw: 0 },
+  quarry: { x: 657, z: -297, yaw: Math.PI / 2 + 0.4 },
   falls: { x: POOL.x - 40, z: POOL.z + 18, yaw: -Math.PI / 2 - 0.3 },
   statue: { x: STATUE.x + 12, z: STATUE.z + 6, yaw: Math.PI / 2 },
   oasis: { x: OASIS.x - 30, z: OASIS.z + 4, yaw: -Math.PI / 2 },
+  colosseum: { x: COL.x - ARENA.a - OUTER - 8, z: COL.z, yaw: -Math.PI / 2 },
+  chariot: { x: COL.x - 17.5, z: COL.z - 7.2, yaw: -Math.PI / 2 },
 } as const;
 export type WildsSpawn = keyof typeof SPAWNS;

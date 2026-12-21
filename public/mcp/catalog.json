@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-11T09:35:29.405Z",
+ "generated": "2026-12-20T20:24:17.598Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -64,6 +64,21 @@
    "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
    "source": "src/vibequest",
    "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "snowline",
+   "route": "/snowline",
+   "aliases": [
+    "/ski",
+    "/slopes"
+   ],
+   "name": "Snowline",
+   "emoji": "⛷️",
+   "kind": "game",
+   "blurb": "A ski mountain made for carving. Race the Giant Slalom through 24 gates, tuck the Downhill flat out down the Wall, spin and flip off four kickers in the Big Air Park, or ride the chairlift and free ride the whole hill. Your best run comes back as a ghost to beat.",
+   "status": "New: slalom, downhill, big air and a chairlift",
+   "source": "src/ski + src/pages/Ski.tsx",
+   "url": "https://myvibeverse.com/snowline"
   },
   {
    "key": "kart",
@@ -4399,6 +4414,110 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-20",
+   "emoji": "🪐",
+   "title": "Fly to Planet Nova from the Vibe Spaceport",
+   "body": "Past the yacht club, a causeway leads to the Vibe Spaceport. Press E at the gate and the Starliner flies you to Planet Nova, a ringed planet with a sky city on top. The ship waits on the pad to fly you home.",
+   "route": "/city?spawn=spaceport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-20",
+   "emoji": "🛥️",
+   "title": "A brand new Vibe Marina, and The Mielke Way",
+   "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is The Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
+   "route": "/city?spawn=mielke",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-18",
+   "emoji": "🤫",
+   "title": "A quieter way in",
+   "body": "The music on the front page is softer and fades in slowly. Landing in Vibe City next to people who are dancing no longer starts a dance beat; it plays when you dance yourself or step into the club.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-18",
+   "emoji": "📱",
+   "title": "Vibe City on a phone: calmer screen, no more surprise restarts",
+   "body": "If your phone reloads the page in the middle of a session, you now come straight back as the same character, standing where you were, instead of starting over at the picker. An update no longer restarts the game while you play; a small note offers the reload for later. The flight readout only shows while you fly, your guns fold into one button until you tap it, and toasts stay short.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-16",
+   "emoji": "🏙️",
+   "title": "Burj Vibe: the tallest tower in the city",
+   "body": "A 242 m glass needle now rises north of the plaza. Ride the glass Sky Elevator up the outside to the Sky Deck at 158 m, then walk off the jump board and fly a parachute down to the target in the fountain lake. Every ten minutes the fountains dance and the tower lights up with them.",
+   "route": "/city?spawn=burj",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-16",
+   "emoji": "🏛️",
+   "title": "The Colosseum and its chariot race",
+   "body": "The Wilds has a Colosseum now, half ruined on its south side the way it really is, with a full crowd and the Emperor's box. Climb into the gold chariot and race three rivals four laps round the spina. Whip on the straights, but the horses tire, and cornering too hard skids you into the wall.",
+   "route": "/city?spawn=chariot",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-16",
+   "emoji": "🗿",
+   "title": "Watchers' Coast: walk a stone giant home",
+   "body": "Fourteen carved heads now stand on a long stone platform on the Wilds' north coast, some with red topknots, and the seven that are awake turn slowly to watch you. Up at the quarry, the Last Watcher is waiting: rock her down to the one empty place in the row with two ropes, pulling as she leans, and she turns round and opens her eyes.",
+   "route": "/city?spawn=quarry",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-15",
+   "emoji": "🛠️",
+   "title": "Vibe City: add the Vibe Coaster, a rideable roller coaster",
+   "body": "A steel roller coaster now stands on a deck just north of Vibe Pier. A four-car train runs the track all day with a chain lift, a big drop, a vertical loop and a camelback hill. Walk through the gap in the pier head's north rail, press E at the station when the train is in, and ride one full lap. Use ?spawn=coaster to land at the station.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-15",
+   "emoji": "🛠️",
+   "title": "Vibe City: other players now show their whole jet when flying",
+   "body": "When someone flies a Vibe Angels jet, everybody else now sees that jet, in the same type and paint, banking and pitching as they fly, with the engine flames lighting when they hit the burner. The pilot's little character is hidden while they sit in the cockpit.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-15",
+   "emoji": "🎢",
+   "title": "Vibe Park: a whole theme park island",
+   "body": "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
+   "route": "/city?spawn=park",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-14",
+   "emoji": "📱",
+   "title": "Vibe City loads on phones again",
+   "body": "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-14",
+   "emoji": "⛷️",
+   "title": "Snowline: a whole ski mountain",
+   "body": "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
+   "route": "/snowline",
+   "world": "Snowline"
+  },
+  {
+   "date": "2026-12-11",
+   "emoji": "🛠️",
+   "title": "Vibe City chat: Nearby and Everyone tabs",
+   "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
+   "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-11",
    "emoji": "⚾",
    "title": "The Vibe Ballpark floats now",
@@ -4773,110 +4892,6 @@
    "body": "Builders just type or say what they want. Vibey works out whether to sketch a thing for you to place, build a change to the code, or simply answer you. Code changes use daily build credits, and the biggest build is about the size of the Vibe Circus.",
    "route": null,
    "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🔑",
-   "title": "A clearer, faster sign in",
-   "body": "Tap Log in and the sign in window is ready straight away, spinning logo and all. Signing in with a password is now a big button right under the email one, and Google, GitHub and MetaMask are listed as on the way.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "💡",
-   "title": "Three new big ideas at the Science Center",
-   "body": "Emmy Noether's symmetry, Vera Rubin's too-fast galaxies and David Deutsch's quantum computer now glow on lightboxes in the Vibe Science Center, with a spinning top, a turning galaxy and a qubit floating above them. Walk up and press E for the story behind each idea.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤫",
-   "title": "Calmer music, quieter streets",
-   "body": "The front page and Pick your vibe now play soft, calm music instead of the funky theme. The beat that followed you everywhere in the city is gone, and every venue now keeps its music to itself: you hear the band when you are at the Bowl, not from down the street. Step into the cinema and the only sound is the film. Music still plays at the Safari, the Snow War, the Moon and Mars, under the sea, the club and wherever people are dancing.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🧈",
-   "title": "Smooth moves on slower computers",
-   "body": "When your computer slows down in Vibe City, your character no longer flails. It holds still and glides wherever you steer, then picks its walk back up once things are smooth again. Walking, running and jumping also stop flickering between each other at kerbs and steps.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "📱",
-   "title": "Vibe City stays open on phones",
-   "body": "Phones were reloading Vibe City after a few seconds, which sent you back to the character picker. The city now uses far less memory on a phone,. Change character any time from the world menu.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤖",
-   "title": "No more black screen on the way into Vibe City",
-   "body": "While Vibe City loads you now see the Vibe Verse cover art, the robot and the dog over the floating islands, with a loading bar and a few lines to keep you company. The same picture sits behind the character picker, now sharper and made for tall phone screens, and it follows your clock: sunrise in the morning, blue sky by day, sunset in the evening and the aurora at night.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🤫",
-   "title": "A calmer arrival in Vibe City",
-   "body": "The first moments after you land in Vibe City are quiet now: ride prompts wait until you take a few steps, the Snow War banner waits a few seconds, and tips come one at a time instead of stacking up. The Snow War banner also has Not now and a close button, so you can wave off a battle you are not joining.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "⏭️",
-   "title": "Previous and Next in the Film Library",
-   "body": "While a film plays in the Film Library, arrows on either side of the picture jump to the previous or next episode or part. They stay on screen in full screen and when you turn your phone sideways, and fade away while you watch until you touch the screen. On a keyboard, N and P do the same.",
-   "route": "/films",
-   "world": "Film Library"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🕹️",
-   "title": "A tidier front page, with Vibe City up top",
-   "body": "The worlds list now opens with Vibe City, then Vibe Hoops, the Magician's valley and Vibe Quest, followed by the racers and the newest games. The little preview clips on the cards also stay inside their cards on phones instead of jumping to full screen while you scroll.",
-   "route": "/",
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🌾",
-   "title": "Real grass all over Vibe City, and waves that stop at the shore",
-   "body": "Every lawn in the city now has real swaying grass when you walk on it: the parks, Placida's hilltop, the Rock, the radio island, the Circus, the sky airport, the sky islands and the Ashram, with tall gold grass across the Vibe Safari. The sea also knows where the islands are now, so waves turn turquoise and break white at their edges instead of washing over the Safari and the other islands. On slower devices the grass thins out on its own.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🎶",
-   "title": "The Vibe Verse has a soundtrack",
-   "body": "A brand new main theme greets you on the front door, and Vibe City now scores where you are: sunny funk by day, synthwave at night, marimbas at the Safari, a silly battle march in the Snow War, jazz in the cinema lobby, space on the Moon and Mars and dreamy music under the sea. It fades away whenever VIBE FM, a film or a world's own music is playing. Change the volume or turn it off with the 🎶 button.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "👥",
-   "title": "Vibe City holds a whole crew now",
-   "body": "Bring your friends. Vibe City now paces how often everybody's moves are shared, so a big group stays connected instead of dropping everyone at once, and players keep gliding smoothly between updates. Far away players show as a name tag until you get close.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🎪",
-   "title": "The Vibe Circus",
-   "body": "A big top has gone up on its own island east of Vibe City, down a candy-striped pier. Ride Sir Pounce the lion through a flaming hoop or Peanut the elephant up onto the drum, or take the ringmaster's podium and call the tricks while the crowd roars. Next door, Balloon Blades puts you in first person with fifteen knives and sixty seconds to pop the board, golden balloon included.",
-   "route": "/city?spawn=circus",
-   "world": "Vibe City"
   }
  ]
 }

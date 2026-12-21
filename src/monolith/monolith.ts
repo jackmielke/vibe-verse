@@ -192,7 +192,6 @@ export function mountMonolith(opts: MonolithOptions): MonolithHandle {
   let pos: THREE.Vector3 | null = null;
   let chip: HTMLDivElement | null = null;
   let button: HTMLButtonElement | null = null;
-  let toast: HTMLDivElement | null = null;
   let charging = -1;
   let warping = false;
   let audio: AudioContext | null = null;
@@ -214,7 +213,7 @@ export function mountMonolith(opts: MonolithOptions): MonolithHandle {
   };
 
   if (placement) {
-    const { spot, host } = placement;
+    const { spot } = placement;
     pos = new THREE.Vector3(ox + spot.x, opts.groundAt(ox + spot.x, oz + spot.z), oz + spot.z);
     mesh = createMonolithMesh();
     mesh.group.position.copy(pos);
@@ -244,19 +243,6 @@ export function mountMonolith(opts: MonolithOptions): MonolithHandle {
     button.addEventListener("click", (e) => { e.stopPropagation(); touch(); });
     button.addEventListener("pointerdown", (e) => e.stopPropagation());
     opts.container.appendChild(button);
-
-    toast = document.createElement("div");
-    toast.setAttribute("data-ui", "1");
-    toast.textContent = `Something tall and dark has appeared in ${host.name}, ${spot.where}.`;
-    css(toast, {
-      position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 92px)", left: "50%", transform: "translateX(-50%)",
-      maxWidth: "min(90vw, 460px)", textAlign: "center", padding: "10px 16px", borderRadius: "14px",
-      background: "rgba(6,5,16,0.78)", color: "#efe9ff", font: "500 14px/1.35 system-ui, sans-serif",
-      zIndex: "40", pointerEvents: "none", opacity: "0", transition: "opacity 1.2s",
-    });
-    opts.container.appendChild(toast);
-    window.setTimeout(() => { if (toast) toast.style.opacity = "1"; }, 2500);
-    window.setTimeout(() => { if (toast) toast.style.opacity = "0"; }, 11000);
   }
 
   const go = async () => {
@@ -314,7 +300,7 @@ export function mountMonolith(opts: MonolithOptions): MonolithHandle {
     dispose() {
       window.removeEventListener("vibe:starborn", onStar);
       if (mesh) { opts.scene.remove(mesh.group); mesh.dispose(); }
-      chip?.remove(); button?.remove(); toast?.remove();
+      chip?.remove(); button?.remove();
       void audio?.close().catch(() => undefined);
       delete (window as unknown as { __monolith?: unknown }).__monolith;
     },

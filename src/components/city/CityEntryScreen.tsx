@@ -10,7 +10,8 @@
  * Name is pre-filled with a fun auto-name so visitors can just hit
  * "Jet in".
  */
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import LockTag from "@/components/city/CharacterLockTag";
 import { useCharacterAccess } from "@/lib/characterAccess";
 import type { UnlockTarget } from "@/components/city/CharacterUnlockDialog";
@@ -20,8 +21,8 @@ import { generateCharacterName } from "@/lib/character-naming";
 import { characterArt } from "@/lib/characterArt";
 import { ArrowRight, Check, Copy, Dices, Lock, Shuffle } from "lucide-react";
 
-const VibeAuthDialog = lazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
-const CharacterUnlockDialog = lazy(() => import("@/components/city/CharacterUnlockDialog"));
+const VibeAuthDialog = safeLazy(() => import("@/components/vibe-auth/VibeAuthDialog"));
+const CharacterUnlockDialog = safeLazy(() => import("@/components/city/CharacterUnlockDialog"));
 // The Vibe Verse cover art, robot and dog, without its wordmark (Jack, Dec 4 2026).
 import { coverArt } from "./coverArt";
 

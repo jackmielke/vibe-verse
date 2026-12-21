@@ -153,6 +153,12 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   function, and one `case` in the workflow's fence step (`island` is the
   example; it stays so old builds can be retried and undone).
 - Edge function and migration changes are outside every fence on purpose.
+- **Shipped builds publish themselves** (Jack, Dec 15: "auto publish from
+  vibey builds"). `.github/workflows/lovable-publish.yml` runs on any push to
+  `main` that carries a `Build-Mode:` trailer, waits for Lovable to sync that
+  commit, then publishes myvibeverse.com through the Lovable API. It needs the
+  Actions secret `LOVABLE_API_KEY` (workspace key, `projects:write`); without
+  it the job just notes that. Hand pushes from a session still publish by hand.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
@@ -223,6 +229,22 @@ biggest share, about 420 MB, so on a phone `src/city/canvasDiet.ts` shrinks
 each one to 384 px once it has stopped being repainted (`?canvasdiet=0|1`).
 `node scripts/city-memory.mjs [route] [seconds]` prints GPU and canvas memory
 by group on an emulated iPhone; check it before adding a big painted canvas.
+
+**Bounced back to the loading screen.** Two causes, both handled (Jack, Dec 18
+2026). A deploy used to reload the page the first time a lazy sheet opened
+mid-game (the top-level ErrorBoundary's stale-chunk reload); anything that opens
+*inside* a world uses `safeLazy` (`src/lib/safeLazy.ts`), which draws nothing and
+offers a Reload toast instead. Keep `lazy()` for routes only. And when iOS
+kills the tab, `src/city/resume.ts` brings the player back: a heartbeat plus
+their last ordinary spot in sessionStorage (and a 3-minute localStorage copy
+for the iOS app's restarts, which arrive with `?restored=1`) skips the picker
+and stands them there. Off under a test browser unless `?resume`; `?resume=0`
+turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x.
+
+**The phone HUD stays sparse.** The flight readout shows only in the air or on
+a star run, the weapon bar is one button until tapped, the pineapple shows only
+with a gun drawn, the snowball button hides while one is. Ask before adding a
+permanent on-screen button on a phone.
 
 ## Lawns (real grass, anywhere)
 
@@ -351,6 +373,36 @@ tricks, take riders and jump hoops; the ringmaster's podium calls tricks
   <dir> [views|tricks|ride|knife|phone]` photographs all of it. The show runs
   on `dt`, so use `settle` rather than waiting under SwiftShader.
 
+## Burj Vibe (the tallest tower)
+
+A 242 m three-winged glass tower north of the plaza on block (4, 2), with its
+fountain lake on (5, 2) (`BURJ_RESERVE`): `src/city/burj/` (`layout.ts` pure:
+the tiers, the plan outline, the capsule's track, the jets and the Sky Jump's
+physics; `index.ts` the build and the logic; `audio.ts`; `BurjHud.tsx`).
+Original name and design, no real company's marks.
+
+- **The tower is tiers of one outline** (`TIERS`, `outline`): three wings
+  that step back one at a time, spiralling up, to the body at 196 m and the
+  spire. Walls are wound outward (a wrong winding shows the far wall's inside
+  from the street) and each setback cap has the next tier's outline cut out.
+  Collision is a core box plus wing boxes every three tiers. It is a no-fly
+  zone for Vibe Air (`airspace.ts`).
+- **Sky Elevator**: a glass capsule up the notch between wings 0 and 1
+  (`capsuleAt`), 16 s each way, E at the foot or on the deck. The **Sky Deck**
+  is a ring at 158 m (floor 148) with telescopes and a glass rail with one gap:
+  the jump board, due east.
+- **Sky Jump**: walking off the board starts it (`stepJump`): freefall, the
+  canopy opens on Space or at 4.2 s, A/D steer, S/Shift brake (a long brake
+  stalls). Land on the bullseye pad in the lake (30), the pad (18) or the
+  water (6), capped 120 a day per device. `src/test/cityBurj.test.ts` flies it
+  on an autopilot and holds it to the pad.
+- **The fountains** dance for 75 s every 10 minutes on the wall clock
+  (`scheduledShow`, `jetHeight`), and the glass's LED show follows them
+  (an `onBeforeCompile` patch, no lights). Jets are instanced.
+- `?spawn=burj|skydeck|fountain`; `window.__cityBurj.{go, act, ui, debug,
+  show, freezeShow, jump, sim, steer, brake, pull}`. The elevator is slow under
+  SwiftShader; `sim` steps the jump without frames.
+
 ## The Vibe Ballpark (Home Run Derby)
 
 A ballpark on a floating island in the sky south-west of /city, behind the
@@ -445,12 +497,60 @@ the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Ci
   the trailhead tablet), the Pyramid Dash (`DASH`, Sphinx terrace to
   `onCapstone`, best in `city.wilds.dash`) and the oasis (`OASIS`, carved in
   `groundAt`). Daily cap 200.
-- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|falls|statue|oasis`;
+- **Watchers' Coast** (`watchers.ts`, `moai.ts`): fourteen heads on a long
+  ahu on the north coast, five with topknots, seven awake (coral eyes, a line
+  each, heads that turn to watch you). The quarry hill east of them (657,
+  -297) has the Last Watcher: **Walk the Stone** rocks her down to the empty
+  place in the row, a pull on the rope she leans toward per step, judged on
+  the wall clock (`judgePull`, `WALK`). Once a UTC day, pays 20.
+- **The Colosseum** (`colosseumLayout.ts` pure, `colosseum.ts` the build) at
+  (595, -20): an elliptical arena 30 by 20, seats on an analytic floor
+  (`colosseumHeight`, chained in `heightAt`), the outer wall standing four
+  storeys on the north and ruined to two on the south (`standing`), gates east
+  and west, the Emperor's box, sails on the north, an instanced crowd. Kits
+  here are built in the Colosseum's own coordinates and hung off its root
+  (`kitHere`); `addKit` alone would put them at the world origin. **The
+  chariot race**: E at the gold chariot, 4 laps round the spina against three
+  rivals (`stepChariot`, `rivalInput`): W/Space whips (stamina), A/D steer,
+  S brakes, cornering too hard skids, walls scrape. Pays 25/12/6/3 into the
+  Wilds' daily cap. `__cityWilds.chariot.{start, sim(s, auto), steer, whip,
+  brake, quit, debug}`; `src/test/cityColosseum.test.ts` races it.
+- `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|quarry|colosseum|chariot|falls|statue|oasis`;
   `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug,
   resetScarabs}`;
   `node scripts/city-wilds.mjs <dir> [views|tomb|extras|phone]` (tomb plays the
   whole puzzle and fails if any step does not land; extras checks the
   jetpack push-out, a scarab, the Dash and Wrappy).
+
+## Snowline (`/snowline`, the ski game)
+
+A standalone ski mountain, on purpose not inside /city (phone memory): `src/ski/`
+(`layout.ts` pure, every number: the analytic ground `heightAt`, the piste's
+centreline, gates, kickers, moguls, trees, the lift line, events and medals;
+`physics.ts` pure, the skier; `scene.ts`, `sky.ts`, `fx.ts`, `audio.ts`,
+`engine.ts`) plus `src/pages/Ski.tsx`. Powder Peak's chip in /city links here.
+
+- **The feel is carve versus skid** (`physics.ts`). The ski's sidecut turns the
+  heading at `speed * sin(edge) / SIDECUT`; the edge's grip takes the sideways
+  slide away and gives back part of its energy (not momentum, that once made
+  carving a perpetual motion machine) as forward speed. A hockey stop throws
+  the skis across. Kickers launch you because the ground falls away faster
+  than you do; holding Space crouches and letting go pops.
+- Events: Giant Slalom (24 gates, +3 s a miss), Downhill (splits against your
+  best), Big Air Park (four kickers, combo multiplier), Free Ride with a
+  chairlift (pure function of the clock, Skip). Bests and a ghost of the best
+  run per event live in localStorage (`ski.best`, `ski.ghost.<event>`).
+  No coins and no database.
+- `src/test/ski.test.ts` rides every event on the bots' autopilot
+  (`steerToward`) and checks medals, trees and the lift line. Medal marks were
+  set against that autopilot: it earns silver, a person should beat it.
+- Budget: two lights (hemisphere and sun), lamps are emissive with halos,
+  props merged per material, trees one InstancedMesh. About 40 draw calls.
+- `?event=downhill|slalom|park|free`, `?sky=bluebird|golden|powder|night`,
+  `?go` skips the splash, `?shot` or `?auto=1` lets the autopilot ski.
+  `window.__ski.{state, settle(s, auto), start, place, sky, liftNow,
+  liftSeek, snapshot, info}`; `node scripts/ski-shot.mjs <dir>
+  [views|run|phone|card]` (`run` fails if a race cannot be finished).
 
 ## The Volt Roadster (the flying car)
 
@@ -671,14 +771,18 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
 
 - **It fills silence and never fights other music.** Menus, the front
   door and the /city picker ("Pick your vibe") get `calm`: Low Orbit at
-  half volume, reusing `space.mp3` through the cue's `file` alias. Jack
+  0.3 of a cue's level, easing in over 8 s as the first cue of a visit
+  (Jack, Dec 18: still too loud on arrival), reusing `space.mp3` through the cue's `file` alias. Jack
   found `menu-hub` and the main-theme intro too funky there (Dec 4) and
   wants calm unless you go somewhere loud; the listening page lets him pick
   which cues he likes. `/city` picks a cue every
   frame from where you stand (`cityCue`: Safari, Snow War,
   space, sea) and goes quiet at the Bowl, club, opera, arcade, ashram,
   circus, a film, a dance crowd and the party bus. **The open streets are
-  silent on purpose**: a looping street score read as a beat with no source,
+  silent on purpose**, and so is arriving: the synthesised dance track
+  (`cityMusic`) starts only when *you* dance or walk into the club, never
+  because somebody you landed beside is dancing (Jack, Dec 18: "no dancing
+  music" on entry). The streets went quiet because a looping score read as a beat with no source,
   everywhere, and Jack asked for it gone (Dec 4). Music belongs to a place,
   and stays there: venue music fades out within about 25 to 30 m of the
   venue (the Bowl's band was audible 116 m away, in the cinema), and inside
@@ -1362,6 +1466,64 @@ and the drum.
   real Chinese on the signs, no put-on accents. Keep it that way.
 - `?spawn=chinatown`; `window.__cityChinatown.{state, near, act, order, seek,
   drum, freeze}`; `node scripts/city-chinatown.mjs <dir> [views|night|dance|play|phone]`.
+
+## Vibe Park (the theme park island)
+
+A whole amusement park on its own island south-east of /city, centre
+(285, 325) (a rounded rect, `ISLE` in `src/city/park/layout.ts`, one
+`SEA_ISLANDS` entry), reached by a boardwalk off the Wilds bridge
+(`BRIDGE_GAP` opens the bridge's south parapet). `src/city/park/`
+(`layout.ts` every number and the rides' clocks, pure; `track.ts` the
+coaster's physics; `coaster.ts`, `rides.ts`, `index.ts`, `audio.ts`,
+`ParkHud.tsx`). It replaced the small build-mode coaster on the pier.
+
+- **Hypernova** is a heartline coaster: `heartline()` is the rider's path
+  (48 degree lift to 54 m, 50 m drop, a vertical loop, a zero-g roll, a
+  camelback, a helix, brakes); rails hang `HEART` below it. `buildTrack`
+  gives every sample an energy-based speed, a bank from the real lateral
+  force, and a frame (RMF through the loop). The train is a pure function
+  of the wall clock (`headIndex`), so every client sees the same train.
+  The rider's camera is the front seat with `up` from the track (City
+  copies `shot.up`); V or the HUD swaps to a chase view.
+- **Sky Drop** (66 m) and **Star Swing** are clock functions too
+  (`dropHeight`, `swingState`). No real lights anywhere; bulbs are Points.
+- Keep the whale route and other sea paths clear of the island's shoal
+  (the blue whale now swims round the carrier's stern because of it).
+- `?spawn=park|coaster|droptower|swing`; `window.__cityPark.{go, act, ui,
+  view, debug, board, hop, freeze(tau, kind)}`; `node scripts/city-park.mjs
+  <dir> [views|ride|watch|drop|swing|phone]` (freeze steps the ride under
+  SwiftShader). Tested in `src/test/cityPark.test.ts`.
+
+## Vibe Marina, the Mielke Way and the Vibe Spaceport
+
+The marina lives in the north-east bay off the city's north edge street
+(Jack, Dec 20 2026: it was cramped against Vibe Hill on the west beach).
+`src/city/marina/` (`layout.ts` pure, every number: decks, homes, moored
+boats, the race course, the spaceport and the flight; `harbor.ts` the
+breakwater, lighthouse, yacht club and moored fleet; `tollycraft.ts` the
+Mielke Way; `spaceport.ts` the spaceport, the Starliner and Planet Nova)
+plus `src/city/landmarks/marina.ts` (the boats you drive) and
+`SpaceportHud.tsx`.
+
+- Ramp down from the edge street at x = 160, promenade north to the Grand
+  Pier (z -347 to -335), four finger docks, the yacht club on its own deck,
+  the breakwater with the lighthouse, the race dock and the hydroplane oval
+  in open water east of it. Keep clear of Placida (140, -400) and the Safari
+  causeway (z = -140).
+- **The Mielke Way** is Jack's family boat: a 1983 Tollycraft 48 cockpit
+  motor yacht, built to real specs (48 ft 2 in, beam 15 ft 2 in, draught
+  3 ft 8 in), stern-to the Grand Pier with her name in script on the
+  transom. Jack will send a photo of the real one for a second pass.
+- **The spaceport** is a platform at y 4 (`PAD_Y`) off the club deck over a
+  stepped causeway. E at the gate flies the Starliner to **Planet Nova**
+  (60, 300, -660), a ringed sky world; E beside the ship there flies home.
+  The flight is a pure function of its clock (`flightAt`), so
+  `__citySpaceport.seek(t)` is the same as waiting.
+- No real lights: lantern, beam (an additive cone faded by vertex colour),
+  windows and kerbs are emissive.
+- `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
+  act, seek, go}`; `node scripts/city-marina.mjs <dir> [views|flight|nova]`.
+  Tested in `src/test/cityMarina.test.ts`.
 
 ## Vibe Pier
 

@@ -41,6 +41,7 @@ const ORDER: string[] = [
   "hoops",               // three-on-three in the Vibe Dome, solo, couch or online
   "magician",            // the valley you talk to, which rebuilds itself as you speak
   "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
+  "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
   "kart",                // …and the racer it runs on, one tap from the front page
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
   "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
@@ -799,6 +800,22 @@ const WORLDS_RAW: WorldEntry[] = [
     source: "src/cannonrun + src/pages/CannonRun.tsx",
     nav: true,
     /* No passport stamp: the cockpit panel is full (see fogcity). */
+    chromeless: true,
+  },
+  {
+    key: "snowline",
+    route: "/snowline",
+    aliases: ["/ski", "/slopes"],
+    name: "Snowline",
+    emoji: "⛷️",
+    kind: "game",
+    blurb:
+      "A ski mountain made for carving. Race the Giant Slalom through 24 gates, tuck the Downhill flat out down the Wall, spin and flip off four kickers in the Big Air Park, or ride the chairlift and free ride the whole hill. Your best run comes back as a ghost to beat.",
+    status: "New: slalom, downhill, big air and a chairlift",
+    accent: "#7cc4ff",
+    backdrop: "#cfe6ff",
+    source: "src/ski + src/pages/Ski.tsx",
+    nav: true,
     chromeless: true,
   },
   {

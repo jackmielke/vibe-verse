@@ -40,6 +40,9 @@ export const NO_FLY: readonly NoFly[] = [
   { name: "Penguin Point", x: -492, z: -134, r: 70, y0: -30, y1: 70 },
   { name: "Vibe FM", x: -240, z: 240, r: 50, y0: -30, y1: 70 },
   { name: "Vibe Circus", x: 285, z: 100, r: 75, y0: -30, y1: 80 },
+  // Burj Vibe (src/city/burj/layout.ts), 242 m to the tip of its spire, the
+  // one thing in the city taller than the towers' ceiling below.
+  { name: "Burj Vibe", x: 0, z: -80, r: 40, y0: -30, y1: 275 },
   // Powder Peak, 150 m of mountain (src/components/city/skiWorld.ts).
   { name: "Powder Peak", x: -650, z: -550, r: 190, y0: -30, y1: 180 },
   // What floats: Vibe Island and Cape Vibe off its south rim (City.tsx

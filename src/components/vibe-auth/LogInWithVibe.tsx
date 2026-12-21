@@ -6,7 +6,8 @@
  *             Ask Vibey (builders), My Vibe, Shop, What's New, the builder
  *             tools, Settings (where Delete account now lives) and sign out.
  */
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
+import { Suspense, useEffect, useState, type CSSProperties } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { useNavigate } from "react-router-dom";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { useActiveCharacter } from "@/hooks/use-active-character";
@@ -14,7 +15,7 @@ import VibeAvatar from "@/components/vibe-auth/VibeAvatar";
 import VibeAuthDialog from "@/components/vibe-auth/VibeAuthDialog";
 import { preloadAuthArt, preloadAuthArtWhenIdle } from "@/components/vibe-auth/preloadAuthArt";
 import SettingsSheet from "@/components/vibe-auth/SettingsSheet";
-const QuickVibeSheet = lazy(() => import("@/components/vibe-auth/QuickVibeSheet"));
+const QuickVibeSheet = safeLazy(() => import("@/components/vibe-auth/QuickVibeSheet"));
 import {
   DropdownMenu,
   DropdownMenuContent,

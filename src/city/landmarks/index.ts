@@ -28,8 +28,9 @@
  *  - stand on the Loupe at the top of the Needle, which turns.
  *  - kick the ball about on the soccer pitch at Vibe Commons, the park on
  *    the west side (`park.ts`).
- *  - take the speedboat out from Vibe Marina, off the west beach
- *    (`marina.ts`): E at the boat, W/S throttle, A/D steer, E to step off.
+ *  - take a boat out from Vibe Marina in the north-east bay (`marina.ts`,
+ *    numbers in `src/city/marina/layout.ts`): the speedboat, the hydroplanes
+ *    or the Mielke Way. E at the boat, W/S throttle, A/D steer, E to step off.
  *
  * ## How the player is moved
  *
@@ -47,6 +48,7 @@ import { buildEiffel } from "./eiffel";
 import { buildCnTower } from "./cnTower";
 import { buildPark } from "./park";
 import { buildMarina, type Boat } from "./marina";
+import { GRAND, HOMES } from "@/city/marina/layout";
 import type { MatchEvent, MatchUi } from "./match";
 import type { Bench } from "../seats";
 
@@ -65,8 +67,6 @@ export const LANDMARK_RESERVE: Array<{ gx: number; gz: number; ground: "park" | 
   { gx: 1, gz: 1, ground: "pave", trees: false }, // CN Tower
 ];
 
-/** Where the marina's pier meets the west coast road. */
-const MARINA_Z = 60;
 
 export interface LandmarkUi {
   prompt: { emoji: string; label: string } | null;
@@ -192,7 +192,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     lookAt: [ang(CN, ES), ang(CN, SN), ang(CN, ISLAND)],
   });
   const park = buildPark({ boxes, pitchAt: { x: cell(1), z: cell(6) }, gardenAt: { x: cell(2), z: cell(6) }, lowDetail: opts.lowDetail });
-  const marina = buildMarina({ boxes, z: MARINA_Z, lowDetail: opts.lowDetail });
+  const marina = buildMarina({ boxes, lowDetail: opts.lowDetail });
   group.add(empire.group, needle.group, eiffel.group, cn.group, park.group, marina.group);
 
   const listeners: Array<(e: LandmarkEvent) => void> = [];
@@ -375,12 +375,13 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
     const spot = new THREE.Vector3();
     boatSpots.set(b, spot);
     const hydro = b.id.startsWith("hydro");
+    const yacht = b.id === "mielke";
     stations.push({
       id: `marina-${b.id}`,
-      label: hydro ? `Race the hydroplane ${b.spec.name}` : "Take the speedboat out",
-      emoji: hydro ? "🏁" : "🚤",
+      label: hydro ? `Race the hydroplane ${b.spec.name}` : yacht ? "Take The Mielke Way out" : "Take the speedboat out",
+      emoji: hydro ? "🏁" : yacht ? "🛥️" : "🚤",
       pos: spot,
-      radius: hydro ? 4.2 : 3.4,
+      radius: hydro ? 4.2 : yacht ? 3.2 : 3.4,
       height: 2.6,
       swim: true,
       available: () => !ride && b.blown <= 0,
@@ -389,10 +390,12 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         emit({
           type: "depart",
           key: "marina",
-          title: hydro ? `🏁 ${b.spec.name}` : "🚤 Vibe Runner",
+          title: hydro ? `🏁 ${b.spec.name}` : yacht ? "🛥️ The Mielke Way" : "🚤 Vibe Runner",
           description: hydro
-            ? "Out past the T-head is a loop of orange buoy gates. Go through the start gate to start the clock, take every gate in order, and come back through the start."
-            : "W and S for the throttle, A and D to steer. Press E beside a pier to tie up and step off.",
+            ? "Out past the race dock is a loop of orange buoy gates. Go through the start gate to start the clock, take every gate in order, and come back through the start."
+            : yacht
+              ? "You have the helm up on the flybridge. W and S for the throttles, A and D to steer. She is 21 tonnes: ease her out of the slip, and press E beside a pier to tie up."
+              : "W and S for the throttle, A and D to steer. Press E beside a pier to tie up and step off.",
         });
       },
     });
@@ -416,7 +419,7 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
   const helmBoat = () => (ride?.kind === "boat" ? ride.b : null);
   const boatLanding = () => {
     const b = helmBoat();
-    return b ? marina.landing(b.x, b.z, 4.5) : null;
+    return b ? marina.landing(b.x, b.z, 4.5 + (b.spec.length > 9 ? b.spec.length * 0.45 : 0)) : null;
   };
   const boatReadout = (b: Boat) => {
     const kn = `${Math.round(Math.abs(b.speed) * 1.94)} kn${b.hp < 100 ? ` · hull ${Math.max(0, Math.round(b.hp))}%` : ""}`;
@@ -505,8 +508,8 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         key: "marina",
         name: "Vibe Marina",
         entrance: marina.entrance.clone(),
-        deck: new THREE.Vector3(-236, 1.5, MARINA_Z + 4),
-        aliases: ["marina", "boat", "speedboat", "pier", "harbour", "harbor", "docks", "hydroplane", "boat race"],
+        deck: new THREE.Vector3(HOMES.mielke.x, 1.5, GRAND.z0 + 6),
+        aliases: ["marina", "boat", "speedboat", "harbour", "harbor", "docks", "hydroplane", "boat race", "yacht", "yacht club", "mielke way", "tollycraft", "lighthouse", "breakwater"],
       },
     ],
     update(dt, now, ctx) {
@@ -522,7 +525,12 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         now,
         hb ? { boat: hb, throttle: THREE.MathUtils.clamp(throttle + touchThrottle, -1, 1), steer: THREE.MathUtils.clamp(steer + touchSteer, -1, 1) } : null,
       );
-      for (const b of boats) boatSpots.get(b)!.set(b.x, b.seat.y - 0.9, b.z);
+      for (const b of boats) {
+        // A long boat is boarded over her stern (the Mielke Way lies stern-to
+        // the Grand Pier), from the pier's height; the rest amidships.
+        if (b.spec.length > 9) boatSpots.get(b)!.set(b.x - Math.sin(b.yaw) * (b.spec.length / 2 + 1.4), 1.5, b.z - Math.cos(b.yaw) * (b.spec.length / 2 + 1.4));
+        else boatSpots.get(b)!.set(b.x, b.seat.y - 0.9, b.z);
+      }
       if (hb && hb.blown > 0) {
         // The boat blew up under the driver: thrown clear into the water.
         const a = Math.random() * Math.PI * 2;
@@ -741,12 +749,13 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
           key: "marina",
           entrance: v(marina.entrance),
           boat: [boats[0].x, boats[0].seat.y, boats[0].z],
-          hydro: [boats[1].x, boats[1].seat.y, boats[1].z],
-          tHead: [-266, 1.6, MARINA_Z + 9.6],
+          hydro: [boats[2].x, boats[2].seat.y, boats[2].z],
+          tHead: [HOMES.mielke.x, 1.6, GRAND.z0 + 4],
           gates: marina.gates(),
-          finger: [-235.9, 1.6, MARINA_Z + 6],
-          eye: [-200, 22, MARINA_Z + 45],
-          look: [-238, 0, MARINA_Z],
+          finger: [200, 1.6, -250],
+          mielke: [boats[1].x, boats[1].seat.y, boats[1].z],
+          eye: [262, 18, -300],
+          look: [262, 2, -332],
         },
       ];
     },

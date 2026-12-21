@@ -1,9 +1,13 @@
 /**
- * Vibe Marina: a timber pier off the west beach, two finger piers, a T-head
- * with the harbour shack, three sailboats on their moorings, and a speedboat
- * you can take out.
+ * Vibe Marina, in the north-east bay off the city's north edge street (every
+ * number is in `src/city/marina/layout.ts`): the Promenade and four docks,
+ * the Grand Pier, the breakwater and lighthouse, the Yacht Club (all
+ * dressed by `src/city/marina/harbor.ts`), and the boats you take out: the
+ * speedboat, two hydroplanes for the buoy course, and the Mielke Way, a 1983
+ * Tollycraft 48 (`src/city/marina/tollycraft.ts`). It moved here on Dec 20
+ * 2026 from one cramped pier off the west beach next to Vibe Hill.
  *
- * The pier is ordinary collision (boxes), so it is walked like any street and
+ * The piers are ordinary collision (boxes), so it is walked like any street and
  * jumped off like any pier. The speedboat is not physics at all: it is a
  * little state machine (`Boat`) that `index.ts` locks the player to, the same
  * way it locks a rider to an elevator car. It floats on `seaSurfaceAt`, the
@@ -14,10 +18,12 @@ import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { seaSurfaceAt, waterDepthAt } from "@/city/ocean";
 import { canvas, merge, rng, signTexture, solid, tex } from "./common";
+import { BREAK_HEAD, BREAKWATER, COURSE, DECK, DECKS, ENTRANCE, GRAND, HOMES, RAMP, TOLLY_DRAFT, TOLLY_LEN, boatWalls, gateAt as courseGate } from "@/city/marina/layout";
+import { buildHarbor } from "@/city/marina/harbor";
+import { buildTollycraft } from "@/city/marina/tollycraft";
 
-const DECK = 1.5;
-const MAIN_W = 3;
-const FINGER_W = 1.6;
+/** The harbour shack on the Grand Pier, facing the basin. */
+const SHACK = { x: 226, z: GRAND.z0 + 4.5 };
 
 /** How one kind of boat handles. Speeds in m/s. */
 export interface CraftSpec {
@@ -123,6 +129,26 @@ const HYDROPLANE: CraftSpec = {
   length: 7.4,
 };
 
+/**
+ * The Mielke Way, a 1983 Tollycraft 48: twin diesels, about 16 knots at
+ * cruise and 20 flat out, a long keel that tracks straight and turns slowly,
+ * and 21 tonnes that take a while to get going and to stop.
+ */
+const MIELKE: CraftSpec = {
+  name: "The Mielke Way",
+  maxFwd: 10.3,
+  maxRev: 2.6,
+  accel: 1.5,
+  turn: 0.42,
+  turnAtSpeed: 0.85,
+  draught: TOLLY_DRAFT,
+  radius: 2.6,
+  lift: 0.06,
+  rake: 0.035,
+  seat: [0, 0, 0],
+  length: TOLLY_LEN,
+};
+
 const RACE_KEY = "city.hydroplane.best";
 
 function plankTexture() {
@@ -187,11 +213,10 @@ function sailTexture(stripe: string) {
   return tex(c, false);
 }
 
-export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boolean }): Marina {
+export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Marina {
   const { boxes } = opts;
-  const Z = opts.z;
   const group = new THREE.Group();
-  group.name = "vibe-marina";
+  group.name = "marina";
   const trash: Array<{ dispose(): void }> = [];
   const keep = <T extends { dispose(): void }>(t: T) => (trash.push(t), t);
 
@@ -199,29 +224,27 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
   const wood = keep(new THREE.MeshStandardMaterial({ map: planks, roughness: 0.92, color: 0xd9c2a0 }));
   const piling = keep(new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }));
   const white = keep(new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.45 }));
-  const rope = keep(new THREE.MeshStandardMaterial({ color: 0xd8c79a, roughness: 1 }));
   const metal = keep(new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.7, roughness: 0.35 }));
-  const lampMat = keep(new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffd27a, emissiveIntensity: 0.15 }));
 
   // ---- Piers ---------------------------------------------------------------
-  // Each deck is [x0, x1, z0, z1]. The walkable surface is the box's top.
-  const decks: Array<[number, number, number, number]> = [
-    [-268, -179, Z - MAIN_W / 2, Z + MAIN_W / 2], // main pier
-    [-270, -262, Z - 11, Z + 11], // T-head
-    [-236 - FINGER_W / 2, -236 + FINGER_W / 2, Z - 11, Z + 11], // finger piers
-    [-252 - FINGER_W / 2, -252 + FINGER_W / 2, Z - 11, Z + 11],
-  ];
+  // Every deck is a rectangle in layout.ts; the walkable surface is the box's
+  // top. The breakwater is stone and the harbour builds it; the rest are
+  // planks on pilings.
+  const decks: Array<[number, number, number, number]> = DECKS.map((d) => [d.x0, d.x1, d.z0, d.z1]);
+  const stoneDecks = new Set([BREAKWATER.name, BREAK_HEAD.name]);
   const deckParts: THREE.BufferGeometry[] = [];
   const pilePos: Array<[number, number]> = [];
-  for (const [x0, x1, z0, z1] of decks) {
+  for (const d of DECKS) {
+    const { x0, x1, z0, z1 } = d;
     const w = x1 - x0;
-    const d = z1 - z0;
+    const dd = z1 - z0;
     boxes.push({ minX: x0, maxX: x1, minZ: z0, maxZ: z1, base: DECK - 0.35, height: DECK });
-    const g = new THREE.BoxGeometry(w, 0.3, d);
+    if (stoneDecks.has(d.name)) continue;
+    const g = new THREE.BoxGeometry(w, 0.3, dd);
     // World-scaled planks: one texture tile is 2 m, planks run across the walk.
     const uv = g.attributes.uv as THREE.BufferAttribute;
     const pos = g.attributes.position as THREE.BufferAttribute;
-    const along = w >= d;
+    const along = w >= dd;
     for (let i = 0; i < uv.count; i++) {
       const a = along ? pos.getX(i) : pos.getZ(i);
       const b = along ? pos.getZ(i) : pos.getX(i);
@@ -229,54 +252,50 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
     }
     g.translate((x0 + x1) / 2, DECK - 0.15, (z0 + z1) / 2);
     deckParts.push(g);
-    // Pilings every 4 m down both edges.
-    const n = Math.max(2, Math.round(Math.max(w, d) / 4));
+    // Pilings every 4 m down both edges (a wide deck gets a middle row too),
+    // only where there is water or sand under them.
+    const n = Math.max(2, Math.round(Math.max(w, dd) / 4));
+    const across = Math.min(w, dd) > 14 ? [0, 0.5, 1] : [0, 1];
     for (let k = 0; k <= n; k++) {
       const t = k / n;
-      if (along) {
-        pilePos.push([x0 + t * w, z0 - 0.1], [x0 + t * w, z1 + 0.1]);
-      } else {
-        pilePos.push([x0 - 0.1, z0 + t * d], [x1 + 0.1, z0 + t * d]);
+      for (const c of across) {
+        if (along) pilePos.push([x0 + t * w, z0 - 0.1 + c * (dd + 0.2)]);
+        else pilePos.push([x0 - 0.1 + c * (w + 0.2), z0 + t * dd]);
       }
     }
   }
-  // A ramp from the coast road up onto the boards. It used to be four 0.375 m
-  // steps, and the last of them had a zero-width collision box (its maxX was
-  // its own minX), so a walker dropped into a slot in front of the deck and a
-  // car met the deck's edge as a wall: the only way on was the jetpack.
-  //
-  // Now it is a slab drawn as a slope over ten thin collision steps. Each step
-  // is 0.15 m, well under the 0.4 m a walker or a car steps up, and they
-  // overlap the deck so there is no gap anywhere along it.
+  // A ramp from the north edge street up onto the boards, along -z: a slab
+  // drawn as a slope over ten thin collision steps, each 0.15 m (well under
+  // the 0.4 m a walker or a car steps up), overlapping the deck so there is
+  // no gap anywhere along it. (The first marina ramp had a zero-width last
+  // step and the only way on was the jetpack.)
   {
-    const RAMP_X0 = -179; // meets the deck
-    const RAMP_X1 = -170.5; // meets the road
+    const { x0, x1, zRoad, zDeck } = RAMP;
     const N = 10;
-    const run = RAMP_X1 - RAMP_X0;
+    const run = zRoad - zDeck; // positive: the road is south of the deck
     for (let i = 0; i < N; i++) {
-      // Step i sits nearest the road at i = 0.
       const top = DECK * ((i + 1) / N);
-      const xHi = RAMP_X1 - (i * run) / N;
-      boxes.push({ minX: RAMP_X0 - 0.5, maxX: xHi, minZ: Z - MAIN_W / 2, maxZ: Z + MAIN_W / 2, base: -1, height: top });
+      const zLo = zRoad - (i * run) / N;
+      boxes.push({ minX: x0, maxX: x1, minZ: zDeck - 0.5, maxZ: zLo, base: -1, height: top });
     }
     const len = Math.hypot(run, DECK);
-    const slab = new THREE.BoxGeometry(len, 0.3, MAIN_W);
-    slab.rotateZ(Math.atan2(DECK, run));
-    slab.translate((RAMP_X0 + RAMP_X1) / 2, DECK / 2 - 0.12, Z);
+    const slab = new THREE.BoxGeometry(x1 - x0, 0.3, len);
+    slab.rotateX(-Math.atan2(DECK, run));
+    slab.translate((x0 + x1) / 2, DECK / 2 - 0.12, (zRoad + zDeck) / 2);
     deckParts.push(slab);
     // Low side cheeks so the slope does not float.
-    const cheek = new THREE.BoxGeometry(run, 1, 0.2);
-    for (const s of [-1, 1]) {
+    const cheek = new THREE.BoxGeometry(0.2, 1, run);
+    for (const s of [x0 - 0.05, x1 + 0.05]) {
       const c = cheek.clone();
       const pos = c.attributes.position as THREE.BufferAttribute;
       for (let k = 0; k < pos.count; k++) {
         if (pos.getY(k) > 0) {
-          const xw = pos.getX(k) + (RAMP_X0 + RAMP_X1) / 2;
-          pos.setY(k, DECK * ((RAMP_X1 - xw) / run) - 0.28);
+          const zw = pos.getZ(k) + (zRoad + zDeck) / 2;
+          pos.setY(k, DECK * ((zRoad - zw) / run) - 0.28);
         } else pos.setY(k, -0.6);
       }
       c.computeVertexNormals();
-      c.translate((RAMP_X0 + RAMP_X1) / 2, 0, Z + s * (MAIN_W / 2 + 0.05));
+      c.translate(s, 0, (zRoad + zDeck) / 2);
       deckParts.push(c);
     }
     cheek.dispose();
@@ -285,75 +304,23 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
   deckMesh.castShadow = deckMesh.receiveShadow = true;
   group.add(deckMesh);
 
-  const pileGeo = keep(new THREE.CylinderGeometry(0.17, 0.2, 6, 7));
-  pileGeo.translate(0, DECK + 0.35 - 3, 0);
+  const pileGeo = keep(new THREE.CylinderGeometry(0.17, 0.2, 8, 7));
+  pileGeo.translate(0, DECK + 0.35 - 4, 0);
   const piles = new THREE.InstancedMesh(pileGeo, piling, pilePos.length);
   const m4 = new THREE.Matrix4();
   pilePos.forEach(([x, z], i) => piles.setMatrixAt(i, m4.makeTranslation(x, 0, z)));
-  piles.castShadow = true;
+  piles.castShadow = !opts.lowDetail;
   group.add(piles);
 
-  // Bollards with a turn of rope, and lamps down the main pier.
-  const bollardParts: THREE.BufferGeometry[] = [];
-  const lampParts: THREE.BufferGeometry[] = [];
-  const bulbParts: THREE.BufferGeometry[] = [];
-  for (let x = -186; x > -266; x -= 10) {
-    for (const s of [-1, 1]) {
-      const b = new THREE.CylinderGeometry(0.16, 0.2, 0.45, 10);
-      b.translate(x, DECK + 0.22, Z + s * (MAIN_W / 2 - 0.25));
-      bollardParts.push(b);
-    }
-    if (Math.round(x) % 20 === 6 || x === -186) {
-      const s = (Math.round(x / 10) % 2) * 2 - 1;
-      const post = new THREE.CylinderGeometry(0.06, 0.08, 3.2, 8);
-      post.translate(x + 5, DECK + 1.6, Z + s * (MAIN_W / 2 - 0.15));
-      lampParts.push(post);
-      const bulb = new THREE.SphereGeometry(0.22, 12, 8);
-      bulb.translate(x + 5, DECK + 3.3, Z + s * (MAIN_W / 2 - 0.15));
-      bulbParts.push(bulb);
-    }
-  }
-  group.add(new THREE.Mesh(keep(merge(bollardParts)), piling));
-  group.add(new THREE.Mesh(keep(merge(lampParts)), metal));
-  group.add(new THREE.Mesh(keep(merge(bulbParts)), lampMat));
-  const lights: THREE.PointLight[] = [];
-  if (!opts.lowDetail) {
-    for (const x of [-196, -236, -266]) {
-      const l = new THREE.PointLight(0xffd59a, 0, 16, 2);
-      l.position.set(x, DECK + 3, Z);
-      group.add(l);
-      lights.push(l);
-    }
-  }
+  // ---- The harbour: breakwater, lighthouse, the Yacht Club, lamps, the fleet --
+  const harbor = buildHarbor({ boxes, lowDetail: opts.lowDetail });
+  group.add(harbor.group);
+  const roofs: THREE.Material[] = [...harbor.roofs];
 
-  // Life rings on the T-head rail.
-  const ringGeo = keep(new THREE.TorusGeometry(0.38, 0.1, 8, 20));
-  const ringMat = keep(new THREE.MeshStandardMaterial({ color: 0xff5a36, roughness: 0.6 }));
-  for (const z of [Z - 8, Z + 8]) {
-    const r = new THREE.Mesh(ringGeo, ringMat);
-    r.position.set(-270.15, DECK + 0.9, z);
-    r.rotation.y = Math.PI / 2;
-    group.add(r);
-  }
-  // A low rail round the end of the T-head, the only railed edge: the rest is
-  // for jumping off.
+  // ---- Harbour shack on the Grand Pier ------------------------------------------
   {
-    const rail = new THREE.Mesh(keep(new THREE.BoxGeometry(0.12, 0.12, 22)), wood);
-    rail.position.set(-269.9, DECK + 1, Z);
-    group.add(rail);
-    for (let z = Z - 11; z <= Z + 11; z += 2.75) {
-      const p = new THREE.Mesh(keep(new THREE.BoxGeometry(0.14, 1, 0.14)), wood);
-      p.position.set(-269.9, DECK + 0.5, z);
-      group.add(p);
-    }
-    boxes.push({ minX: -270, maxX: -269.7, minZ: Z - 11, maxZ: Z + 11, base: DECK, height: DECK + 1.05 });
-  }
-
-  // ---- Harbour shack on the T-head ------------------------------------------
-  const roofs: THREE.Material[] = [];
-  {
-    const sx = -266;
-    const sz = Z + 6.5;
+    const sx = SHACK.x;
+    const sz = SHACK.z;
     const hutMat = keep(new THREE.MeshStandardMaterial({ color: 0x6fa8c8, roughness: 0.8 }));
     const roofMat = keep(new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7 }));
     roofs.push(roofMat);
@@ -367,14 +334,13 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
     roof.position.set(sx, DECK + 3.45, sz);
     group.add(roof);
     solid(boxes, sx, sz, 5, 3.6, DECK, DECK + 2.8);
-    // Hatch, awning and the sign over it, facing the main pier (-z).
+    // Hatch, awning and the sign over it, facing the basin (+z).
     const hatch = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 1)), keep(new THREE.MeshStandardMaterial({ color: 0x23323d, emissive: 0xffcc77, emissiveIntensity: 0.05 })));
-    hatch.position.set(sx, DECK + 1.6, sz - 1.81);
-    hatch.rotation.y = Math.PI;
+    hatch.position.set(sx, DECK + 1.6, sz + 1.81);
     group.add(hatch);
     const awn = new THREE.Mesh(keep(new THREE.BoxGeometry(3, 0.06, 1)), keep(new THREE.MeshStandardMaterial({ color: 0xfff4e0 })));
-    awn.position.set(sx, DECK + 2.25, sz - 2.25);
-    awn.rotation.x = 0.25;
+    awn.position.set(sx, DECK + 2.25, sz + 2.25);
+    awn.rotation.x = -0.25;
     group.add(awn);
     const sign = new THREE.Mesh(
       keep(new THREE.PlaneGeometry(4, 0.8)),
@@ -384,78 +350,44 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
         }),
       ),
     );
-    sign.position.set(sx, DECK + 2.9, sz - 1.82);
-    sign.rotation.y = Math.PI;
+    sign.position.set(sx, DECK + 2.9, sz + 1.82);
     group.add(sign);
   }
-  // The arch over the land end.
+
+  // ---- The Mielke Way's berth: a gangway and her name board on the pier ------
+  const tolly = buildTollycraft({ name: "The Mielke Way", port: "VIBE CITY", lowDetail: opts.lowDetail });
   {
-    const arch = new THREE.Group();
-    for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 4.4, 0.35)), wood);
-      post.position.set(-180.5, DECK + 2.2, Z + s * (MAIN_W / 2 + 0.1));
-      arch.add(post);
-      solid(boxes, -180.5, Z + s * (MAIN_W / 2 + 0.1), 0.35, 0.35, DECK, DECK + 4.4);
-    }
-    const face = keep(
-      new THREE.MeshStandardMaterial({
-        map: keep(signTexture([{ text: "VIBE MARINA", size: 130, color: "#ffffff" }], "#14506e", 1024, 220, "#ffd27a")),
-      }),
+    const h = HOMES.mielke;
+    const board = new THREE.Mesh(
+      keep(new THREE.PlaneGeometry(3.4, 1.1)),
+      keep(
+        new THREE.MeshStandardMaterial({
+          map: keep(
+            signTexture(
+              [
+                { text: "The Mielke Way", size: 84, color: "#14233f", font: "italic 700" },
+                { text: "1983 TOLLYCRAFT 48 · COCKPIT MOTOR YACHT", size: 30, color: "#6b5a3a" },
+              ],
+              "#f6f1e4",
+              900,
+              290,
+              "#b08a4a",
+            ),
+          ),
+        }),
+      ),
     );
-    // BoxGeometry faces go +x, -x, +y, -y, +z, -z; the board is read from ±x.
-    const sign = new THREE.Mesh(keep(new THREE.BoxGeometry(0.2, 1.1, MAIN_W + 1.4)), [face, face, wood, wood, wood, wood]);
-    sign.position.set(-180.5, DECK + 4.7, Z);
-    arch.add(sign);
-    group.add(arch);
+    board.position.set(h.x + 4.6, DECK + 1.3, GRAND.z1 - 0.6);
+    group.add(board);
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6)), metal);
+      post.position.set(h.x + 4.6 + s * 1.5, DECK + 0.65, GRAND.z1 - 0.62);
+      group.add(post);
+    }
   }
 
-  // ---- Sailboats on their moorings -------------------------------------------
-  type Bobber = { obj: THREE.Object3D; x: number; z: number; yaw: number; ph: number };
-  const bobbers: Bobber[] = [];
-  const hullWhite = keep(hullGeometry(7.5, 2.5, 1.1));
-  const navy = keep(new THREE.MeshStandardMaterial({ color: 0x1d3557, roughness: 0.5 }));
   const teak = keep(new THREE.MeshStandardMaterial({ color: 0xb7834c, roughness: 0.8 }));
-  const stripes = ["#e63946", "#2a9d8f", "#f4a261"];
-  const moorings: Array<[number, number, number]> = [
-    [-244, Z + 7, 0.0],
-    [-244, Z - 7, Math.PI],
-    [-259, Z - 7, Math.PI + 0.05],
-  ];
-  moorings.forEach(([x, z, yaw], i) => {
-    const b = new THREE.Group();
-    const hull = new THREE.Mesh(hullWhite, i === 1 ? navy : white);
-    hull.castShadow = true;
-    b.add(hull);
-    const deck = new THREE.Mesh(keep(new THREE.BoxGeometry(1.8, 0.05, 4.8)), teak);
-    deck.position.set(0, 1.23, -0.4);
-    b.add(deck);
-    const cabin = new THREE.Mesh(keep(new THREE.BoxGeometry(1.4, 0.55, 2)), white);
-    cabin.position.set(0, 1.5, 0.2);
-    b.add(cabin);
-    const mast = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.08, 9, 6)), metal);
-    mast.position.set(0, 5.6, 1.1);
-    b.add(mast);
-    const boom = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6)), metal);
-    boom.rotation.x = Math.PI / 2;
-    boom.position.set(0, 2.2, -0.45);
-    b.add(boom);
-    // Furled main on the boom, and a jib up forward.
-    const furl = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.16, 0.12, 3, 8)), keep(new THREE.MeshStandardMaterial({ color: 0x264653 })));
-    furl.rotation.x = Math.PI / 2;
-    furl.position.set(0, 2.36, -0.45);
-    b.add(furl);
-    const jibGeo = new THREE.BufferGeometry();
-    jibGeo.setAttribute("position", new THREE.Float32BufferAttribute([0, 9.8, 1.15, 0, 1.4, 1.2, 0, 1.4, 3.6], 3));
-    jibGeo.setAttribute("uv", new THREE.Float32BufferAttribute([0.5, 1, 0, 0, 1, 0], 2));
-    jibGeo.computeVertexNormals();
-    const jib = new THREE.Mesh(keep(jibGeo), keep(new THREE.MeshStandardMaterial({ map: keep(sailTexture(stripes[i])), side: THREE.DoubleSide, roughness: 0.9 })));
-    b.add(jib);
-    b.position.set(x, 0, z);
-    b.rotation.y = yaw;
-    group.add(b);
-    bobbers.push({ obj: b, x, z, yaw, ph: i * 1.7 });
-  });
-
+  const lampMat = keep(new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffd27a, emissiveIntensity: 0.15 }));
 
   // ---- The speedboat ---------------------------------------------------------
   const speedboat = new THREE.Group();
@@ -605,10 +537,12 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
     const boat: Boat = { id, spec, x: home.x, z: home.z, yaw: home.yaw, speed: 0, seat: new THREE.Vector3(), home, hp: 100, blown: 0 };
     crafts.push({ boat, obj, pitch: 0, roll: 0, idle: 0, spray: 0, vx: 0, vz: 0, yawRate: 0, y: seaSurfaceAt(home.x, home.z, 0), vy: 0, seen: 0, smoke: 0, sink: 0 });
   };
-  addCraft("speedboat", SPEEDBOAT, speedboat, { x: -233.6, z: Z + 6, yaw: 0 });
+  addCraft("speedboat", SPEEDBOAT, speedboat, { ...HOMES.speedboat });
+  // The Mielke Way, stern-to the Grand Pier: take her out from the flybridge.
+  addCraft("mielke", { ...MIELKE, seat: tolly.helm }, tolly.group, { ...HOMES.mielke });
   // The hydroplanes sit off the T-head's corners, bows to the course.
-  addCraft("hydro-1", { ...HYDROPLANE, name: "Miss Vibe" }, buildHydroplane(0xd62828, 0xffc300, "1", "MISS VIBE"), { x: -267, z: Z + 13.4, yaw: -Math.PI / 2 });
-  addCraft("hydro-7", { ...HYDROPLANE, name: "Blue Blur" }, buildHydroplane(0x1d4ed8, 0xf1f5f9, "7", "BLUE BLUR"), { x: -267, z: Z - 13.4, yaw: -Math.PI / 2 });
+  addCraft("hydro-1", { ...HYDROPLANE, name: "Miss Vibe" }, buildHydroplane(0xd62828, 0xffc300, "1", "MISS VIBE"), { ...HOMES.hydro1 });
+  addCraft("hydro-7", { ...HYDROPLANE, name: "Blue Blur" }, buildHydroplane(0x1d4ed8, 0xf1f5f9, "7", "BLUE BLUR"), { ...HOMES.hydro7 });
 
   // Wake: a trail of foam patches that spread and fade, shared by every boat.
   const WAKE = opts.lowDetail ? 24 : 60;
@@ -823,23 +757,11 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
   };
 
   // ---- The course ---------------------------------------------------------------
-  // An oval of buoy gates west of the T-head, run anticlockwise seen from
-  // above. Gate 0, nearest the marina, is start and finish.
-  const C = { x: -352, z: Z };
-  const RX = 56;
-  const RZ = 118;
-  const GATES = 8;
-  const GATE_HALF = 8;
-  const gateAt = (i: number) => {
-    const a = (i / GATES) * Math.PI * 2;
-    const x = C.x + Math.cos(a) * RX;
-    const z = C.z + Math.sin(a) * RZ;
-    // Radial direction (the gate spans across the course) and the way round.
-    const nx = Math.cos(a) / RX;
-    const nz = Math.sin(a) / RZ;
-    const nl = Math.hypot(nx, nz);
-    return { x, z, rx: nx / nl, rz: nz / nl };
-  };
+  // An oval of buoy gates in the open bay south of the race dock (layout.ts
+  // COURSE). Gate 0, nearest the race dock, is start and finish.
+  const GATES = COURSE.gates;
+  const GATE_HALF = COURSE.half;
+  const gateAt = courseGate;
   const gates = Array.from({ length: GATES }, (_, i) => gateAt(i));
   const buoyMat = keep(new THREE.MeshStandardMaterial({ color: 0xff7b1c, roughness: 0.5, emissive: 0xff5a00, emissiveIntensity: 0.05 }));
   const buoyGeo = keep(merge([new THREE.CylinderGeometry(0.55, 0.65, 1.1, 12).translate(0, 0.3, 0), new THREE.ConeGeometry(0.5, 1.2, 12).translate(0, 1.45, 0)]));
@@ -907,14 +829,22 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
   }
   let lastGateD = Infinity;
 
-  const insideDeck = (x: number, z: number, pad: number) => {
-    for (const [x0, x1, z0, z1] of decks) if (x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad) return true;
+  const walls = boatWalls();
+  const insideWall = (x: number, z: number, pad: number) => {
+    for (const w of walls) if (x > w.x0 - pad && x < w.x1 + pad && z > w.z0 - pad && z < w.z1 + pad) return true;
     return false;
   };
-  /** Somewhere a hull of this draught can be, clear of the piers and the other boats. */
+  /** Somewhere a hull of this draught can be, clear of the piers and the moored boats. */
+  const clear = (sp: CraftSpec, x: number, z: number) => waterDepthAt(x, z) > sp.draught && !insideWall(x, z, sp.radius * 0.75) && x > -1400 && Math.abs(z) < 1400;
   const water = (c: Craft, x: number, z: number) => {
     const sp = c.boat.spec;
-    if (!(waterDepthAt(x, z) > sp.draught && !insideDeck(x, z, sp.radius * 0.75) && x > -1400 && Math.abs(z) < 1400)) return false;
+    if (!clear(sp, x, z)) return false;
+    // A long hull is checked at its bow and stern too, not just amidships.
+    if (sp.length > 9) {
+      const fx = Math.sin(c.boat.yaw) * sp.length * 0.38;
+      const fz = Math.cos(c.boat.yaw) * sp.length * 0.38;
+      if (!clear(sp, x + fx, z + fz) || !clear(sp, x - fx, z - fz)) return false;
+    }
     return true;
   };
 
@@ -956,7 +886,7 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
 
   return {
     group,
-    entrance: new THREE.Vector3(-170, 0, Z),
+    entrance: new THREE.Vector3(ENTRANCE.x, 0, ENTRANCE.z),
     boats: crafts.map((c) => c.boat),
     roofs,
     race: () => race,
@@ -1395,9 +1325,10 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
       } else flash.visible = false;
 
       // Moored boats and buoys ride the swell.
-      for (const b of bobbers) {
+      harbor.update(t);
+      for (const b of harbor.bobbers) {
         const y = seaSurfaceAt(b.x, b.z, t);
-        b.obj.position.y = y - 0.25;
+        b.obj.position.y = y - b.sink;
         b.obj.rotation.set(Math.sin(t * 0.9 + b.ph) * 0.03, b.yaw + Math.sin(t * 0.3 + b.ph) * 0.04, Math.sin(t * 1.1 + b.ph) * 0.05);
       }
       for (const b of buoys) {
@@ -1409,7 +1340,8 @@ export function buildMarina(opts: { boxes: WorldBox[]; z: number; lowDetail: boo
     setNight(night) {
       lampMat.emissiveIntensity = night ? 2.4 : 0.15;
       buoyMat.emissiveIntensity = night ? 0.9 : 0.05;
-      for (const l of lights) l.intensity = night ? 18 : 0;
+      harbor.setNight(night);
+      tolly.setNight(night);
     },
     dispose() {
       trash.forEach((x) => x.dispose());

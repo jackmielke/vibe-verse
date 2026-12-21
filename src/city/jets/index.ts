@@ -165,7 +165,22 @@ export interface AngelJets {
     /** Sky Rings: the course and the run. */
     rings(): { course: Array<{ pos: number[]; dir: number[] }>; ui: RingUi | null; best: number | null };
   };
+  /** What a remote player needs to draw your jet, or null when you are not in one. */
+  localPose(): { k: JetKind; p: number; q: [number, number, number, number]; b: number } | null;
+  /** Draw other players' jets (id, where, and what they sent). Ids not listed are removed. */
+  syncRemote(dt: number, list: RemoteJet[]): void;
   dispose(): void;
+}
+
+export interface RemoteJet {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  k: string;
+  p: number;
+  q: [number, number, number, number];
+  b: number;
 }
 
 export interface JetOptions {
@@ -654,8 +669,12 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     }
   };
 
+  const remoteJets = new Map<string, { jet: Jet; key: string; init: boolean }>();
+  const remoteQ = new THREE.Quaternion();
+  let lastBurner = 0;
   const flameOn = (on: boolean, burner: number, dt: number) => {
     if (flyingSlot < 0) return;
+    lastBurner = burner;
     const j = parkedJets[flyingSlot];
     const ion = flyingType().sound === "ion";
     for (const f of j.flames) {
@@ -1051,6 +1070,56 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     },
 
     flying: () => !!state,
+
+    localPose: () =>
+      state && !wreck
+        ? {
+            k: line[Math.max(0, flyingSlot)].kind,
+            p: line[Math.max(0, flyingSlot)].paint ?? 0,
+            q: [state.q.x, state.q.y, state.q.z, state.q.w],
+            b: Math.round(lastBurner * 10) / 10,
+          }
+        : null,
+
+    syncRemote(dt, list) {
+      const seen = new Set<string>();
+      for (const r of list) {
+        if (!(r.k in JET_TYPES)) continue;
+        seen.add(r.id);
+        let e = remoteJets.get(r.id);
+        if (!e) {
+          e = { jet: makeJet(true), key: "", init: false };
+          remoteJets.set(r.id, e);
+        }
+        const key = r.k + ":" + r.p;
+        if (e.key !== key) {
+          e.key = key;
+          dress(e.jet, { kind: r.k as JetKind, paint: r.p || undefined, readyAt: 0 });
+        }
+        const root = e.jet.root;
+        root.visible = true;
+        e.jet.gear.visible = false;
+        // The ghost's position is the pilot's feet, 0.4 m under the jet.
+        root.position.set(r.x, r.y + 0.4, r.z);
+        remoteQ.set(r.q[0], r.q[1], r.q[2], r.q[3]);
+        if (remoteQ.lengthSq() < 0.5) remoteQ.identity();
+        remoteQ.normalize();
+        if (!e.init) { root.quaternion.copy(remoteQ); e.init = true; }
+        else root.quaternion.slerp(remoteQ, 1 - Math.pow(0.001, dt));
+        const ion = JET_TYPES[r.k as JetKind].sound === "ion";
+        for (const f of e.jet.flames) {
+          f.visible = !!f.userData.on && (ion || r.b > 0.05);
+          const sx = f.scale.x;
+          f.scale.set(sx, sx, 0.5 + r.b * 0.8 + (ion ? 0.35 : 0) + Math.random() * 0.15);
+        }
+        if (e.jet.prop && e.jet.prop.visible) e.jet.prop.rotation.z += dt * (40 + r.b * 30);
+      }
+      for (const [id, e] of remoteJets) {
+        if (seen.has(id)) continue;
+        group.remove(e.jet.root);
+        remoteJets.delete(id);
+      }
+    },
 
     ui(player) {
       return {

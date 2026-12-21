@@ -199,6 +199,8 @@ export const createBuild = (input: {
   billing: BuildBilling;
   scope: BuildScope;
   route: string;
+  /** Up to four JPEG data URLs (photos.ts), for the agent to look at. */
+  photos?: string[];
 }) => call<{ build: Build }>("create", input);
 
 /** The latest list anybody on this page fetched, so history draws at once. */
@@ -239,20 +241,21 @@ export interface AskTurn {
   text: string;
 }
 
-export const askVibey = (text: string, history: AskTurn[], route: string) => {
+export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0) => {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("wizard") === "local") {
-    return Promise.resolve(localAsk(text));
+    return Promise.resolve(localAsk(text, photos));
   }
-  return call<AskReply>("ask", { text, history: history.slice(-8), route });
+  // The router only hears how many photos there are; the build sees them.
+  return call<AskReply>("ask", { text, history: history.slice(-8), route, ...(photos ? { photos } : {}) });
 };
 
 /** `?wizard=local`: a keyword stand-in for the router, so the box runs offline. */
-function localAsk(text: string): AskReply {
+function localAsk(text: string, photos = 0): AskReply {
   const t = text.toLowerCase();
   if (/\?$|^(hi|hey|hello|what|how|why|who|can you)\b/.test(t)) {
     return { route: "chat", say: "Hello! Ask me to make a thing, or to change how something works.", prompt: "" };
   }
-  if (/\b(fast|faster|slower|ride|play|game|score|when|make it (move|spin|jump)|fix|button)\b/.test(t)) {
+  if (photos > 0 || /\b(fast|faster|slower|ride|play|game|score|when|make it (move|spin|jump)|fix|button)\b/.test(t)) {
     return { route: "code", say: "That needs a real change to the code. Building it now.", prompt: text };
   }
   return { route: "thing", say: "Sketching that for you.", prompt: text };

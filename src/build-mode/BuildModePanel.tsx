@@ -9,7 +9,8 @@
  * Fast is Sonnet with a short leash; Smart is Opus with room to read around
  * and check its work. Both go through the same fence and the same checks.
  */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 
@@ -39,6 +40,7 @@ import {
   type BuildScope,
 } from "./api";
 import { dictationSupported, say, useDictation } from "./voice";
+import { imagesIn, MAX_PHOTOS, shrinkPhoto, type Photo } from "./photos";
 import { LookFace, LookPicker, lookName } from "./LookPicker";
 import { useLook } from "./looks";
 import { introStyle, sinceOpen } from "./opening";
@@ -46,7 +48,7 @@ import WhatsNewList from "@/whatsnew/WhatsNewList";
 import DailyReport from "./DailyReport";
 import ThingMaker from "./ThingMaker";
 /** The QR encoder is only worth downloading for the admin who opens it. */
-const InviteTab = lazy(() => import("./InviteTab"));
+const InviteTab = safeLazy(() => import("./InviteTab"));
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
@@ -281,6 +283,27 @@ export default function BuildModePanel({
   const [shippedSinceOpen, setShippedSinceOpen] = useState(false);
   const seenShipped = useRef<Set<string> | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  /** Photos for context; they go with the next build and are cleared once it starts. */
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const addPhotos = async (files: File[]) => {
+    if (!files.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setError(`Up to ${MAX_PHOTOS} photos at a time.`);
+      return;
+    }
+    if (files.length > room) setError(`Up to ${MAX_PHOTOS} photos at a time, so I kept the first ${room}.`);
+    else setError(null);
+    for (const f of files.slice(0, room)) {
+      try {
+        const p = await shrinkPhoto(f);
+        setPhotos((ps) => (ps.length >= MAX_PHOTOS ? ps : [...ps, p]));
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    }
+  };
   /** Seconds left before a spoken request sends itself; null when idle. */
   const [countdown, setCountdown] = useState<number | null>(null);
   const spoken = useRef<string | null>(null);
@@ -327,7 +350,7 @@ export default function BuildModePanel({
   }, [anyLive, refresh]);
 
   /** Start a code build. Vibey's router calls this when it picks "code". */
-  const build = async (text: string) => {
+  const build = async (text: string, withPhotos: Photo[] = []) => {
     if (text.length < 3 || sending) return;
     setSending(true);
     setError(null);
@@ -339,7 +362,12 @@ export default function BuildModePanel({
         billing: admin ? billing : "api",
         scope,
         route: here.route,
+        ...(withPhotos.length ? { photos: withPhotos.map((p) => p.dataUrl) } : {}),
       });
+      if (withPhotos.length) {
+        const sent = new Set(withPhotos.map((p) => p.id));
+        setPhotos((ps) => ps.filter((p) => !sent.has(p.id)));
+      }
       setBuilds((bs) => [build, ...bs]);
       setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
       setTab("history");
@@ -358,17 +386,19 @@ export default function BuildModePanel({
     setAsking(true);
     setError(null);
     const history = turns;
-    setTurns((t) => [...t, { who: "you", text }]);
+    const withPhotos = photos;
+    const label = withPhotos.length ? `${text}  (🖼️ ${withPhotos.length} photo${withPhotos.length > 1 ? "s" : ""})` : text;
+    setTurns((t) => [...t, { who: "you", text: label }]);
     setPrompt("");
     try {
-      const r = await askVibey(text, history, here.route);
+      const r = await askVibey(text, history, here.route, withPhotos.length);
       if (r.credits) setCredits(r.credits);
       if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
       if (usedVoice.current && r.say) say(r.say);
       if (r.route === "thing") setThingAsk(r.prompt || text);
       else if (r.route === "code") {
         setThingAsk(null);
-        await build(r.prompt || text);
+        await build(r.prompt || text, withPhotos);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -446,11 +476,28 @@ export default function BuildModePanel({
 
   const promptBox = (rows: number) => (
     <>
-      <div className="relative">
+      <div
+        className="relative"
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          const files = imagesIn(e.dataTransfer.files);
+          if (!files.length) return;
+          e.preventDefault();
+          void addPhotos(files);
+        }}
+      >
         <textarea
           ref={textRef}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
+          onPaste={(e) => {
+            const files = imagesIn(e.clipboardData?.items);
+            if (!files.length) return;
+            e.preventDefault();
+            void addPhotos(files);
+          }}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey || layout === "mini") && !e.shiftKey) {
@@ -466,8 +513,32 @@ export default function BuildModePanel({
               ? "Ask Vibey anything…"
               : "Make a lighthouse, make the zipline twice as fast, or just ask me something."
           }
-          className="w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 pr-11 text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+          className={`w-full resize-none rounded-md border border-white/15 bg-black/40 px-3 py-2 ${
+            canListen ? "pr-20" : "pr-11"
+          } text-sm text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none`}
         />
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = imagesIn(e.target.files);
+            e.target.value = "";
+            void addPhotos(files);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => photoInput.current?.click()}
+          disabled={photos.length >= MAX_PHOTOS}
+          aria-label="Add a photo for context"
+          title={`Add a photo for context (up to ${MAX_PHOTOS}). You can also paste or drop one.`}
+          className={`absolute bottom-2 ${canListen ? "right-11" : "right-2"} flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm text-white/80 hover:bg-white/20 disabled:opacity-40`}
+        >
+          🖼️
+        </button>
         {canListen && (
           <button
             type="button"
@@ -482,6 +553,25 @@ export default function BuildModePanel({
           </button>
         )}
       </div>
+      {photos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Photos for context">
+          {photos.map((p) => (
+            <div key={p.id} className="relative h-12 w-12 overflow-hidden rounded-md border border-white/15">
+              <img src={p.dataUrl} alt={p.name} className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}
+                aria-label={`Remove ${p.name}`}
+                title="Remove"
+                className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-bl bg-black/70 text-[10px] leading-none text-white hover:bg-rose-500"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <span className="text-[11px] text-white/45">Vibey's build will look at {photos.length > 1 ? "these" : "this"}.</span>
+        </div>
+      )}
       {dictation.listening && <div className="text-[11px] text-rose-200">Listening. Just say it.</div>}
       {dictation.error && <div className="text-[11px] text-amber-200">{dictation.error}</div>}
       {countdown !== null && (
@@ -747,7 +837,11 @@ export default function BuildModePanel({
         {layoutButtons}
       </div>
 
-      <div className="max-h-[72vh] shrink-0 space-y-3 overflow-y-auto border-b border-white/10 px-4 py-4">
+      {/* One scroller for the whole panel below the header (Jack, Dec 15: the
+          history list was a short box under a tall composer and its bottom
+          could not be reached). The tabs stick to the top as it scrolls. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+      <div className="space-y-3 border-b border-white/10 px-4 py-4">
         {configured === false && (
           <div className="rounded-md bg-amber-400/15 px-3 py-2 text-xs text-amber-100">
             Not switched on yet: the GitHub token for build mode has not been added.
@@ -804,6 +898,7 @@ export default function BuildModePanel({
           works and Vibey builds it, which uses credits. Or just chat. {ship
             ? "Code changes go live for everybody once the checks pass."
             : "Code changes wait on their own branch until you press Ship it."}{" "}
+          Add a photo (🖼️, paste or drop) and the build looks at it for context.{" "}
           Vibey never touches the database or deletes what is already here, and every change can be undone.{" "}
           {canListen ? "Tap the mic and just say it, or Ctrl/Cmd+Enter to send." : "Ctrl/Cmd+Enter sends."}
         </p>
@@ -828,7 +923,7 @@ export default function BuildModePanel({
         {notes}
       </div>
 
-      <div className="flex gap-1 border-b border-white/10 px-4 pt-2" role="tablist" aria-label="Build mode views">
+      <div className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-white/10 bg-[#0b0d18] px-4 pt-2" role="tablist" aria-label="Build mode views">
         {(
           [
             ["history", "History", total > 0 ? String(total) : ""],
@@ -848,7 +943,7 @@ export default function BuildModePanel({
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-2.5 pb-2 pt-1 text-xs ${
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2 pt-1 text-xs ${
               tab === t ? "border-white font-semibold text-white" : "border-transparent text-white/50 hover:text-white/80"
             }`}
           >
@@ -865,34 +960,34 @@ export default function BuildModePanel({
       </div>
 
       {!lowerReady ? (
-        <div className="flex-1 space-y-2 px-4 py-3" aria-busy="true">
+        <div className="space-y-2 px-4 py-3" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-16 animate-pulse rounded-md border border-white/5 bg-white/[0.03]" />
           ))}
         </div>
       ) : tab === "daily" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <DailyReport />
         </div>
       ) : tab === "invite" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <Suspense fallback={<div className="text-xs text-white/40">Loading…</div>}>
             <InviteTab />
           </Suspense>
         </div>
       ) : tab === "builders" && admin ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <BuildersTab />
         </div>
       ) : tab === "news" ? (
-        <div className="vbn-fade flex-1 overflow-y-auto px-4 pb-6 pt-3" role="tabpanel">
+        <div className="vbn-fade px-4 pb-6 pt-3" role="tabpanel">
           <WhatsNewList compact days={2} fresh={news} onNavigate={leave} />
         </div>
       ) : (
-      <div className="vbn-fade flex-1 space-y-2 overflow-y-auto px-4 py-3" role="tabpanel">
+      <div className="vbn-fade space-y-2 px-4 pb-6 pt-3" role="tabpanel">
         {builds.length === 0 && <div className="text-xs text-white/40">Nothing built yet.</div>}
         {builds.map((b) => (
-          <div key={b.id} className="rounded-md border border-white/10 bg-white/[0.03] p-3">
+          <div key={b.id} className="min-w-0 rounded-md border border-white/10 bg-white/[0.03] p-3">
             <div className="mb-1 flex items-center justify-between gap-2">
               {chip(b)}
               <span className="text-[10px] text-white/40">
@@ -900,14 +995,14 @@ export default function BuildModePanel({
                 {b.requester_name ? ` · ${b.requester_name}` : ""}
               </span>
             </div>
-            <div className="text-xs text-white/85">{b.prompt}</div>
+            <div className="whitespace-pre-line break-words text-xs text-white/85 [overflow-wrap:anywhere]">{b.prompt}</div>
             {(b.status === "running" || b.status === "queued") && (
               <div className="mt-1 text-[11px] text-amber-200/80">
                 {b.step ?? (b.status === "queued" ? "Waiting its turn" : "Starting")}…
               </div>
             )}
             {b.summary && b.status !== "queued" && b.status !== "running" && (
-              <div className="mt-1.5 whitespace-pre-line text-[11px] leading-snug text-white/55">{b.summary}</div>
+              <div className="mt-1.5 whitespace-pre-line break-words text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">{b.summary}</div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
               {b.run_url && (
@@ -1001,6 +1096,7 @@ export default function BuildModePanel({
         )}
       </div>
       )}
+      </div>
     </div>,
     document.body,
   );

@@ -6,13 +6,14 @@
  * and nothing about it reaches anybody else until you put it down in the
  * world yourself, where it lands for everybody on the island.
  */
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { safeLazy } from "@/lib/safeLazy";
 import { useNavigate } from "react-router-dom";
 
 import { askDesign, offlineDesigns, recentDesigns, rememberDesign } from "./design";
 import { PLACE_ROUTE, currentPlacer, stashPending, usePlacer, type Design } from "./placement";
 
-const ThingPreview = lazy(() => import("./ThingPreview"));
+const ThingPreview = safeLazy(() => import("./ThingPreview"));
 
 const IDEAS = [
   ["🗼", "A red and white lighthouse"],

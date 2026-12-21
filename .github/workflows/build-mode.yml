@@ -52,6 +52,10 @@ on:
         description: "Display name, for the commit trailer"
         required: false
         default: ""
+      photos:
+        description: "build-photos/<id> branch holding photos the builder attached for context"
+        required: false
+        default: ""
 
 # One build at a time. Each one lands on main before the next starts, so
 # the next one is built on top of it instead of racing it.
@@ -76,6 +80,7 @@ jobs:
       BUILD_BY: ${{ inputs.requested_by }}
       BUILD_BILLING: ${{ inputs.billing }}
       REVERT_SHA: ${{ inputs.revert_sha }}
+      BUILD_PHOTOS: ${{ inputs.photos }}
       # One build may be at most about the size of the Vibe Circus (4,426 lines in 13 files).
       MAX_LINES: "5000"
       MAX_FILES: "25"
@@ -207,12 +212,40 @@ jobs:
             echo "  sentences a player would understand. No markdown, no em dashes."
           } > "$RULES"
 
+          # Photos for context: vibe-build committed them to their own
+          # orphan branch. They live outside the repo, so nothing ships them
+          # by accident; the agent may copy one in if it is asked to.
+          PHOTO_DIR="$RUNNER_TEMP/photos"
+          mkdir -p "$PHOTO_DIR"
+          PHOTO_LIST=""
+          if [ -n "${BUILD_PHOTOS:-}" ]; then
+            if printf '%s' "$BUILD_PHOTOS" | grep -qE '^build-photos/[0-9a-f]{8}$'; then
+              if git fetch -q origin "+refs/heads/$BUILD_PHOTOS:refs/build-photos" \
+                && git archive refs/build-photos | tar -x -C "$PHOTO_DIR"; then
+                PHOTO_LIST="$(find "$PHOTO_DIR" -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' \) | sort)"
+                echo "Photos for context: $(printf '%s\n' "$PHOTO_LIST" | grep -c .)" | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::warning::Could not fetch the photos on $BUILD_PHOTOS; building without them."
+              fi
+            else
+              echo "::warning::Ignoring an odd photos input."
+            fi
+          fi
+
           ASK="$RUNNER_TEMP/ask.txt"
           {
             echo "Request: $BUILD_PROMPT"
             if [ -n "$BUILD_ROUTE" ]; then
               echo ""
               echo "They were on this page when they asked: $BUILD_ROUTE"
+            fi
+            if [ -n "$PHOTO_LIST" ]; then
+              echo ""
+              echo "They attached photos for context. Before anything else, open every one with the Read tool and"
+              echo "look closely: shapes, colours, proportions, lettering. Let them guide the change. They are"
+              echo "context, not files to ship; only if the request asks for a photo itself to appear in the world"
+              echo "(a poster, a painting, a texture) copy it into public/ under a plain name. The photos:"
+              printf '%s\n' "$PHOTO_LIST" | sed 's/^/- /'
             fi
           } > "$ASK"
 
@@ -221,6 +254,7 @@ jobs:
             --max-turns "$TURNS" \
             --max-budget-usd "$BUDGET" \
             --append-system-prompt "$(cat "$RULES")" \
+            --add-dir "$PHOTO_DIR" \
             --dangerously-skip-permissions \
             --output-format json > "$RUNNER_TEMP/claude.json" || {
               echo "::error::The agent stopped with an error."

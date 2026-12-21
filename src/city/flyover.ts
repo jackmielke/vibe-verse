@@ -51,7 +51,7 @@ function drone(t: number): FlyoverShot {
 
 /* B: a lower glide through the landmarks, as a closed loop. */
 const GLIDE_POINTS = [
-  [-215, 46, 120], // over the marina
+  [-215, 46, 120], // over Vibe Hill
   [-110, 58, 150], // the park and the pitch
   [10, 72, 175], // past the Eiffel Tower
   [120, 78, 110],
@@ -66,7 +66,7 @@ const GLIDE_POINTS = [
 const GLIDE = new THREE.CatmullRomCurve3(GLIDE_POINTS, true, "centripetal");
 const GLIDE_LAP = 160;
 const GLIDE_LABELS = [
-  "The marina",
+  "Vibe Hill",
   "Vibe Commons",
   "The Eiffel Tower",
   "Downtown",
@@ -76,7 +76,7 @@ const GLIDE_LABELS = [
   "The bay",
   "Vibe Gate Bridge",
   "Penguin Point",
-  "The marina",
+  "Vibe Hill",
 ];
 function glide(t: number): FlyoverShot {
   const u = ((t / GLIDE_LAP) % 1 + 1) % 1;
@@ -98,7 +98,7 @@ const TOUR: Card[] = [
   { label: "The Empire State", from: [60, 30, 75], to: [45, 42, 55], look: [-40, 85, -80], fov: 52 },
   { label: "Vibe Island", from: [215, 150, 70], to: [235, 140, 50], look: [330, 112, -30], fov: 55 },
   { label: "The Space Needle", from: [-30, 25, 50], to: [-8, 34, 32], look: [80, 62, -40], fov: 54 },
-  { label: "The marina", from: [-195, 30, 118], to: [-205, 22, 100], look: [-245, 0, 55], fov: 55 },
+  { label: "The marina", from: [205, 34, -262], to: [222, 24, -284], look: [262, 3, -330], fov: 55 },
 ];
 const CARD_SECONDS = 9;
 const DIP = 0.7;

@@ -26,6 +26,8 @@ import { trustAudioContext } from "@/lib/audioSafety";
 import { CUES, cueUrl, type CueId, type StingerId } from "./catalog";
 
 const FADE_S = 2.4;
+/** The first cue of a visit eases in slowly, so opening the Vibe Verse never starts with a wall of sound. */
+const FIRST_FADE_S = 8;
 /** A new place has to hold this long before the music changes (doorways). */
 const SETTLE_MS = 1200;
 const STORE_KEY = "vv.soundtrack";
@@ -90,6 +92,8 @@ class Director {
   private listeners = new Set<Listener>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private introDone = false;
+  /** True until the first cue of this visit has started fading in. */
+  private firstFade = true;
   private hidden = false;
   private stingerEl: HTMLAudioElement | null = null;
 
@@ -312,7 +316,8 @@ class Director {
       };
       next.el.addEventListener("loadedmetadata", seek, { once: true });
     }
-    this.fadeDeck(next, CUES[play].gain, false);
+    this.fadeDeck(next, CUES[play].gain, false, this.firstFade ? FIRST_FADE_S : FADE_S);
+    this.firstFade = false;
     this.apply();
   }
 
@@ -320,13 +325,13 @@ class Director {
     if (d.cue && CUES[d.cue].loop && d.el.currentTime > 0) this.positions.set(d.cue, d.el.currentTime);
   }
 
-  private fadeDeck(d: Deck, to: number, stopAfter: boolean) {
+  private fadeDeck(d: Deck, to: number, stopAfter: boolean, secs = FADE_S) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const g = d.gain.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(to, t + FADE_S);
+    g.linearRampToValueAtTime(to, t + secs);
     if (stopAfter) {
       const el = d.el;
       const cue = d.cue;
