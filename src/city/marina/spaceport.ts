@@ -34,6 +34,11 @@ import {
   PLATFORM,
   PORT_PAD,
   TERMINAL,
+  BEAM_NOVA,
+  BEAM_PORT,
+  BEAM_T,
+  beamAt,
+  beamPoint,
   flightAt,
   novaFloor,
   type FlightPhase,
@@ -42,7 +47,7 @@ import {
 
 export interface SpaceportUi {
   /** At the departures gate ("port") or beside the ship on Nova ("nova"). */
-  near: "port" | "nova" | null;
+  near: "port" | "nova" | "beam-up" | "beam-down" | null;
   riding: boolean;
   phase: FlightPhase | null;
   headline: string | null;
@@ -51,7 +56,7 @@ export interface SpaceportUi {
   dest: "nova" | "home" | null;
 }
 
-export type SpaceportEvent = { type: "liftoff"; dest: "nova" | "home" } | { type: "landed"; dest: "nova" | "home" };
+export type SpaceportEvent = { type: "liftoff"; dest: "nova" | "home" } | { type: "landed"; dest: "nova" | "home" } | { type: "beamed"; up: boolean };
 
 export interface Spaceport {
   group: THREE.Group;
@@ -699,6 +704,55 @@ export function buildSpaceport(opts: { lowDetail?: boolean }): Spaceport {
   };
   pose(null);
 
+  // ---- The Nova Beam ---------------------------------------------------------------------
+  // A tube along the beam's curve, its stripes scrolling upward, and a glowing
+  // pad at each end. Additive, no lights.
+  let beam: { t: number; up: boolean; startMs: number } | null = null;
+  const beamTex = (() => {
+    const { c, x } = canvas(256, 64);
+    const g = x.createLinearGradient(0, 0, 256, 0);
+    g.addColorStop(0, "rgba(120,240,255,0.15)");
+    g.addColorStop(0.5, "rgba(190,255,255,0.9)");
+    g.addColorStop(1, "rgba(120,240,255,0.15)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 256, 64);
+    const t = tex(c, false);
+    t.wrapS = THREE.RepeatWrapping;
+    t.repeat.set(26, 1);
+    return t;
+  })();
+  trash.push(beamTex);
+  const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, color: 0x9ff4ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  trash.push(beamMat);
+  {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 80; i++) {
+      const p = beamPoint(i / 80);
+      pts.push(new THREE.Vector3(p[0], p[1] + 1, p[2]));
+    }
+    const tubeG = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 1.4, 10, false);
+    trash.push(tubeG);
+    const tube = new THREE.Mesh(tubeG, beamMat);
+    tube.name = "nova-beam";
+    tube.frustumCulled = false;
+    group.add(tube);
+    const padMat = new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+    trash.push(padMat);
+    const padG = new THREE.RingGeometry(1.2, 2.6, 32).rotateX(-Math.PI / 2);
+    trash.push(padG);
+    for (const e of [BEAM_PORT, BEAM_NOVA]) {
+      const m = new THREE.Mesh(padG, padMat);
+      m.position.set(e[0], e[1] + 0.06, e[2]);
+      group.add(m);
+    }
+  }
+  const beamPortV = new THREE.Vector3(...BEAM_PORT);
+  const beamNovaV = new THREE.Vector3(...BEAM_NOVA);
+  const nearBeamPort = (p: THREE.Vector3) => Math.hypot(p.x - BEAM_PORT[0], p.z - BEAM_PORT[2]) < 3.2 && Math.abs(p.y - BEAM_PORT[1]) < 2.5;
+  const nearBeamNova = (p: THREE.Vector3) => Math.hypot(p.x - BEAM_NOVA[0], p.z - BEAM_NOVA[2]) < 3.2 && Math.abs(p.y - BEAM_NOVA[1]) < 2.5;
+  void beamPortV;
+  void beamNovaV;
+
   // ---- Friends' flights --------------------------------------------------------------
   // A rider sends when their flight started (wall clock); the flight is a pure
   // function of its clock, so every copy draws the same ship in the same place.
@@ -761,6 +815,19 @@ export function buildSpaceport(opts: { lowDetail?: boolean }): Spaceport {
     novaSpawn,
     update(dt, player) {
       clock += dt;
+      beamTex.offset.x -= dt * 0.9;
+      if (beam) {
+        // On the wall clock, so a friend's copy (from the ride tag) agrees.
+        beam.t = (Date.now() - beam.startMs) / 1000;
+        if (beam.t >= BEAM_T) {
+          const end = beam.up ? BEAM_NOVA : BEAM_PORT;
+          beam = null;
+          events.push({ type: "beamed", up: end === BEAM_NOVA });
+          return lock.set(end[0] + (end === BEAM_NOVA ? -3 : -3), end[1] + 0.05, end[2]);
+        }
+        const p = beamAt(beam.t, beam.up);
+        return lock.set(p[0], p[1] + 0.1, p[2]);
+      }
       for (const m of moons) {
         const a = m.ph + clock * m.s;
         m.m.position.set(NOVA.x + Math.cos(a) * m.r, m.y + Math.sin(a * 0.7) * 20, NOVA.z + Math.sin(a) * m.r);
@@ -825,11 +892,16 @@ export function buildSpaceport(opts: { lowDetail?: boolean }): Spaceport {
       return events.splice(0, events.length);
     },
     canAct(player) {
-      if (flight) return false;
+      if (flight || beam) return false;
+      if (nearBeamPort(player) || nearBeamNova(player)) return true;
       return (shipAt === "port" && nearPort(player)) || (shipAt === "nova" && nearNova(player));
     },
     act(player) {
-      if (flight) return false;
+      if (flight || beam) return false;
+      if (nearBeamPort(player) || nearBeamNova(player)) {
+        beam = { t: 0, up: nearBeamPort(player), startMs: Date.now() };
+        return true;
+      }
       if (shipAt === "port" && nearPort(player)) {
         start("nova");
         return true;
@@ -840,14 +912,22 @@ export function buildSpaceport(opts: { lowDetail?: boolean }): Spaceport {
       }
       return false;
     },
-    riding: () => !!flight,
+    riding: () => !!flight || !!beam,
     rideTag() {
+      if (beam) return `nbeam:${beam.up ? "up" : "down"}:${beam.startMs}`;
       if (!flight) return null;
       // Seeked or frozen by a script: say where the flight really is.
       if (devFrozen) flightStartMs = Date.now() - flight.t * 1000;
       return `star:${flight.dest}:${Math.round(flightStartMs)}`;
     },
     rideAt(tag) {
+      if (tag.startsWith("nbeam:")) {
+        const [, dir, ms] = tag.split(":");
+        const t = (Date.now() - Number(ms)) / 1000;
+        if (!Number.isFinite(t) || t < 0 || t > BEAM_T) return null;
+        const p = beamAt(t, dir === "up");
+        return { x: p[0], y: p[1] + 0.1, z: p[2] };
+      }
       const f = parseTag(tag);
       if (!f) return null;
       poseOf(f, remotePos, remoteQ);
@@ -875,6 +955,12 @@ export function buildSpaceport(opts: { lowDetail?: boolean }): Spaceport {
       for (let i = n; i < ghosts.length; i++) ghosts[i].visible = false;
     },
     ui(player) {
+      if (beam) {
+        const left = Math.max(1, Math.ceil(BEAM_T - beam.t));
+        return { near: null, riding: true, phase: null, headline: beam.up ? "NOVA BEAM" : "BEAMING DOWN", caption: beam.up ? `Up to Planet Nova, ${left} s. Do not look down. Okay, look down.` : `Back to the Vibe Spaceport, ${left} s.`, dest: beam.up ? "nova" : "home" };
+      }
+      if (!flight && nearBeamPort(player)) return { near: "beam-up", riding: false, phase: null, headline: null, caption: null, dest: null };
+      if (!flight && nearBeamNova(player)) return { near: "beam-down", riding: false, phase: null, headline: null, caption: null, dest: null };
       const near = flight ? null : shipAt === "port" && nearPort(player) ? "port" : shipAt === "nova" && nearNova(player) ? "nova" : null;
       if (!flight) return { near, riding: false, phase: null, headline: null, caption: null, dest: null };
       const { phase } = flightAt(flight.t, flight.from, flight.to);

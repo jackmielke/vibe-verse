@@ -1528,6 +1528,11 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   (60, 300, -660), a ringed sky world; E beside the ship there flies home.
   The flight is a pure function of its clock (`flightAt`), so
   `__citySpaceport.seek(t)` is the same as waiting.
+- **The Nova Beam** (Kai, Dec 20): a tractor beam from a pad on the
+  platform's north-east corner (`BEAM_PORT`) to Nova's plaza rim
+  (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
+  tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
+  on a pad and rides it.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
 - `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,

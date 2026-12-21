@@ -194,7 +194,7 @@ import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
 import { buildSpaceport, type Spaceport, type SpaceportUi } from "@/city/marina/spaceport";
-import { NOVA } from "@/city/marina/layout";
+import { BEAM_NOVA, BEAM_PORT, NOVA } from "@/city/marina/layout";
 import { SpaceportHud } from "@/components/city/SpaceportHud";
 import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
 import { dutyFreeShop } from "@/city/airport/dutyFree";
@@ -6683,6 +6683,12 @@ export default function City() {
         rideTag: () => spaceport.rideTag(),
         rideAt: (t: string) => spaceport.rideAt(t),
         go: (where = "spaceport") => spaceportSpawnRef.current?.(where),
+        /** Stand on a Nova Beam pad (the port's, or Nova's with up false) and ride it. */
+        beam: (up = true) => {
+          const e = up ? BEAM_PORT : BEAM_NOVA;
+          player.position.set(e[0], e[1] + 0.05, e[2]);
+          return spaceport.act(player.position);
+        },
       };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),

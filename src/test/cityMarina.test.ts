@@ -157,3 +157,28 @@ describe("Flight to Planet Nova", () => {
     expect(Math.hypot(NOVA.pad.x, NOVA.pad.z)).toBeLessThan(NOVA.plaza - 12);
   });
 });
+
+import { BEAM_NOVA, BEAM_PORT, BEAM_T, beamAt, NOVA as NOVA2, PLATFORM as PLATFORM2, PAD as PAD2, TERMINAL as TERMINAL2, GATE as GATE2 } from "@/city/marina/layout";
+describe("the Nova Beam", () => {
+  it("starts on the spaceport platform, clear of the pad, the gate and the terminal", () => {
+    const [x, , z] = BEAM_PORT;
+    expect(x > PLATFORM2.x0 + 2 && x < PLATFORM2.x1 - 2 && z > PLATFORM2.z0 + 2 && z < PLATFORM2.z1 - 2).toBe(true);
+    expect(Math.hypot(x - PAD2.x, z - PAD2.z)).toBeGreaterThan(PAD2.r + 3);
+    expect(Math.hypot(x - GATE2.x, z - GATE2.z)).toBeGreaterThan(6);
+    expect(x < TERMINAL2.x0 - 2 || x > TERMINAL2.x1 + 2 || z < TERMINAL2.z0 - 2 || z > TERMINAL2.z1 + 2).toBe(true);
+  });
+  it("ends on Nova's plaza, away from the ship", () => {
+    const d = Math.hypot(BEAM_NOVA[0] - NOVA2.x, BEAM_NOVA[2] - NOVA2.z);
+    expect(d).toBeLessThan(NOVA2.plaza - 4);
+    expect(Math.hypot(BEAM_NOVA[0] - (NOVA2.x + NOVA2.pad.x), BEAM_NOVA[2] - (NOVA2.z + NOVA2.pad.z))).toBeGreaterThan(14);
+  });
+  it("rides end to end both ways and never dips under the pad", () => {
+    for (const up of [true, false]) {
+      const a = beamAt(0, up);
+      const b = beamAt(BEAM_T, up);
+      expect(up ? a : b).toEqual(BEAM_PORT);
+      expect(up ? b : a).toEqual(BEAM_NOVA);
+      for (let t = 0; t <= BEAM_T; t += 0.25) expect(beamAt(t, up)[1]).toBeGreaterThanOrEqual(BEAM_PORT[1] - 1e-9);
+    }
+  });
+});
