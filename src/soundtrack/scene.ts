@@ -53,6 +53,8 @@ export interface CityWhere {
   safari: boolean;
   /** Inside the cinema and not sat in front of a film. */
   cinemaLobby: boolean;
+  /** Riding Hypernova: the coaster gets the city's sunny cue (Kai, Dec 20: "put the music on"). */
+  coaster?: boolean;
   /**
    * Something else is playing music here: the Vibe Bowl's band, the opera,
    * the club, the arcade cabinets, the ashram's class, a film, a dance crowd,
@@ -80,6 +82,7 @@ export function cityCue(w: CityWhere): CueId | null {
       if (Math.hypot(w.x - sx, w.z - sz) < 140) return "space";
     }
   }
+  if (w.coaster) return "city-day";
   if (w.snowWar) return "snow-war";
   if (w.safari) return "safari";
   // The cinema is quiet apart from its films (Jack, Dec 4): no lobby jazz.

@@ -115,9 +115,10 @@ export interface CoasterParts {
   /** Place the train for the wall clock; returns the head's index. */
   place(): number;
   /** The rider's seat (front car, front row, left): eye position, forward and up, world. */
-  seat(head: number, out: { eye: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3; hip: THREE.Vector3 }): void;
+  /** Seat `slot` of the front car (0 front left, 1 front right, 2 and 3 the row behind). */
+  seat(head: number, out: { eye: THREE.Vector3; fwd: THREE.Vector3; up: THREE.Vector3; hip: THREE.Vector3 }, slot?: number): void;
   /** Hide the dummy rider in your own seat (POV) or show it. */
-  showSeatDummy(v: boolean): void;
+  showSeatDummy(v: boolean, slot?: number): void;
   speed(head: number): number;
   setNight(k: number): void;
   dispose(): void;
@@ -420,13 +421,17 @@ export function buildHypernova(opts: { low: boolean }): CoasterParts {
   const CAR_COLS = [0xff2fb4, 0x6b2bd6, 0x1fb5ff, 0x6b2bd6, 0xff2fb4];
   const cars: THREE.Mesh[] = [];
   const carGeos: THREE.BufferGeometry[] = [];
-  let seatDummy: THREE.Mesh | null = null;
+  // The front car's four seats keep their riders apart from the car, one mesh
+  // each, so a seat can be emptied for you or for a friend riding with you.
+  const SLOTS: Array<[number, number]> = [[-0.36, ROWS[0]], [0.36, ROWS[0]], [-0.36, ROWS[1]], [0.36, ROWS[1]]];
+  const seatDummies: THREE.Mesh[] = [];
   for (let k = 0; k < CARS; k++) {
     const g = carBody(k === 0, CAR_COLS[k % CAR_COLS.length]);
-    const mine: THREE.BufferGeometry[] = [];
+    const mine: THREE.BufferGeometry[][] = SLOTS.map(() => []);
     for (const z of ROWS) {
       for (const sx of [-0.36, 0.36]) {
-        if (k === 0 && z === ROWS[0] && sx < 0) dummy(sx, z, mine);
+        const slot = k === 0 ? SLOTS.findIndex(([x, zz]) => x === sx && zz === z) : -1;
+        if (slot >= 0) dummy(sx, z, mine[slot]);
         else if (rnd() < 0.72) dummy(sx, z, g);
       }
     }
@@ -437,12 +442,14 @@ export function buildHypernova(opts: { low: boolean }): CoasterParts {
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
     m.castShadow = true;
-    if (mine.length) {
-      const dg = mergeGeometries(mine, false)!;
-      for (const x of mine) x.dispose();
+    for (const parts of mine) {
+      if (!parts.length) continue;
+      const dg = mergeGeometries(parts, false)!;
+      for (const x of parts) x.dispose();
       carGeos.push(dg);
-      seatDummy = new THREE.Mesh(dg, paintMat);
-      m.add(seatDummy);
+      const d = new THREE.Mesh(dg, paintMat);
+      m.add(d);
+      seatDummies.push(d);
     }
     group.add(m);
     cars.push(m);
@@ -480,16 +487,18 @@ export function buildHypernova(opts: { low: boolean }): CoasterParts {
     track: tr,
     tau: () => lapClock(tr, wall()).tau,
     place,
-    seat(head, out) {
+    seat(head, out, slot = 0) {
       carMatrix(head, mtx);
-      out.eye.copy(local.set(-0.36, 1.68, ROWS[0] + 0.02)).applyMatrix4(mtx);
-      out.hip.copy(local.set(-0.36, 0.62, ROWS[0] + 0.1)).applyMatrix4(mtx);
+      const [sx, sz] = SLOTS[Math.max(0, Math.min(SLOTS.length - 1, slot))];
+      out.eye.copy(local.set(sx, 1.68, sz + 0.02)).applyMatrix4(mtx);
+      out.hip.copy(local.set(sx, 0.62, sz + 0.1)).applyMatrix4(mtx);
       const e = mtx.elements;
       out.up.set(e[4], e[5], e[6]).normalize();
       out.fwd.set(-e[8], -e[9], -e[10]).normalize();
     },
-    showSeatDummy(v) {
-      if (seatDummy) seatDummy.visible = v;
+    showSeatDummy(v, slot = 0) {
+      const d = seatDummies[slot];
+      if (d) d.visible = v;
     },
     speed: (head) => speedAt(tr, head),
     setNight(k) {

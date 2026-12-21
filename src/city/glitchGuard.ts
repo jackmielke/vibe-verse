@@ -380,7 +380,23 @@ export function createGlitchGuard(opts: {
     });
   };
   const lp = new THREE.Vector3();
-  const budgetLights = () => {
+  // A light that swaps in or out of the budget fades instead of popping (Kai,
+  // Dec 20: "the lighting is really glitchy" walking through the park). The
+  // count of live lights must never change, or every shader recompiles, so a
+  // swap is a pair: the leaving light dims to nothing, and in the same frame it
+  // goes dark the joining one comes on at nothing and brightens.
+  const FADE = 0.35;
+  interface LightFade { base: number; f: number; wrote: number; leaving: boolean }
+  const fades = new Map<THREE.Light, LightFade>();
+  let joining: THREE.Light[] = [];
+  const baseOf = (l: THREE.Light) => fades.get(l)?.base ?? l.intensity;
+  const settleFade = (l: THREE.Light) => {
+    const st = fades.get(l);
+    if (!st) return;
+    l.intensity = st.base;
+    fades.delete(l);
+  };
+  const budgetLights = (hard = false) => {
     const ranked: Array<[THREE.Light, number]> = [];
     for (const l of lights) {
       if (!shown(l)) continue;
@@ -389,19 +405,88 @@ export function createGlitchGuard(opts: {
       // How far the camera is outside the light's reach. Zero-intensity lights
       // (a jetpack at rest, a flash between bangs) are pure cost and go last.
       let score = Math.max(0, lp.distanceTo(camPos) - range);
-      if (l.intensity <= 0) score += 1e6;
+      if (baseOf(l) <= 0) score += 1e6;
       // Keep what is already on unless something is clearly closer.
       if (l.layers.isEnabled(0)) score -= 12;
       ranked.push([l, score]);
     }
     ranked.sort((a, b) => a[1] - b[1]);
-    lightsLive = 0;
-    ranked.forEach(([l], i) => {
-      if (i < lightBudget) {
-        l.layers.enable(0);
-        lightsLive++;
-      } else l.layers.disable(0);
-    });
+    const want = new Set(ranked.slice(0, lightBudget).map(([l]) => l));
+    if (hard) {
+      joining = [];
+      lightsLive = 0;
+      for (const l of lights) {
+        settleFade(l);
+        if (want.has(l)) {
+          l.layers.enable(0);
+          lightsLive++;
+        } else l.layers.disable(0);
+      }
+      return;
+    }
+    // Live now, worst first, and wanted but dark, best first.
+    const live = ranked.filter(([l]) => l.layers.isEnabled(0)).map(([l]) => l);
+    for (const l of lights) if (l.layers.isEnabled(0) && !shown(l)) live.push(l);
+    const leavers = live.filter((l) => !want.has(l)).reverse();
+    let joiners = ranked.filter(([l]) => want.has(l) && !l.layers.isEnabled(0)).map(([l]) => l);
+    // A changed budget (or the first pass) changes the count anyway: do it now.
+    let count = live.length;
+    while (count < lightBudget && joiners.length) {
+      joiners.shift()!.layers.enable(0);
+      count++;
+    }
+    while (count > lightBudget && leavers.length) {
+      const l = leavers.shift()!;
+      settleFade(l);
+      l.layers.disable(0);
+      count--;
+    }
+    for (const l of live) {
+      const st = fades.get(l);
+      if (st && st.leaving && want.has(l)) st.leaving = false;
+    }
+    // Pair each joiner with a leaver; a leaver nobody replaces stays on.
+    const pairs = Math.min(leavers.length, joiners.length);
+    for (let i = 0; i < pairs; i++) {
+      const l = leavers[i];
+      const st = fades.get(l) ?? { base: l.intensity, f: 1, wrote: l.intensity, leaving: true };
+      st.leaving = true;
+      fades.set(l, st);
+    }
+    joiners = joiners.slice(0, pairs);
+    joining = joiners;
+    lightsLive = count;
+  };
+  let fadeAt = performance.now();
+  const tickFades = () => {
+    const now = performance.now();
+    const dt = Math.min(0.25, (now - fadeAt) / 1000);
+    fadeAt = now;
+    if (!fades.size) return;
+    for (const [l, st] of [...fades]) {
+      // Somebody else set the light (a flicker, a flash): that is the new full.
+      if (Math.abs(l.intensity - st.wrote) > 1e-4) st.base = l.intensity;
+      if (st.leaving) {
+        st.f -= dt / FADE;
+        if (st.f <= 0) {
+          settleFade(l);
+          l.layers.disable(0);
+          while (joining.length) {
+            const j = joining.shift()!;
+            if (j.layers.isEnabled(0) || !shown(j)) continue;
+            fades.set(j, { base: j.intensity, f: 0, wrote: 0, leaving: false });
+            j.intensity = 0;
+            j.layers.enable(0);
+            break;
+          }
+          continue;
+        }
+      } else st.f = Math.min(1, st.f + dt / FADE);
+      const v = st.base * st.f;
+      l.intensity = v;
+      st.wrote = v;
+      if (!st.leaving && st.f >= 1) fades.delete(l);
+    }
   };
 
   // ---- shader warm-up ------------------------------------------------------
@@ -419,7 +504,7 @@ export function createGlitchGuard(opts: {
     // Same light set the next frame will use, or the warm-up compiles the
     // wrong variant of every shader.
     refreshLightList();
-    budgetLights();
+    budgetLights(true);
     const done = () => {
       warming = null;
       warmedAt = performance.now();
@@ -483,7 +568,7 @@ export function createGlitchGuard(opts: {
         if (lightBudget !== TIERS[ti].lights) lightBudget = TIERS[ti].lights;
       }
       apply("manual");
-      budgetLights();
+      budgetLights(true);
       void warm();
     },
     sample(ms) {
@@ -526,6 +611,7 @@ export function createGlitchGuard(opts: {
         lightClock = 0;
         budgetLights();
       }
+      tickFades();
       const every = Math.max(TIERS[ti].shadowEvery, relief.shadowEvery);
       renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || frame % every === 0;
     },
@@ -579,7 +665,10 @@ export function createGlitchGuard(opts: {
       disposed = true;
       proto.intersectsObject = original;
       shadowMap.render = shadowRender;
-      for (const l of lights) l.layers.enable(0);
+      for (const l of lights) {
+        settleFade(l);
+        l.layers.enable(0);
+      }
       renderer.shadowMap.autoUpdate = true;
       listeners.clear();
     },

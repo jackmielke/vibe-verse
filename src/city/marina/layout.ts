@@ -253,3 +253,38 @@ export function flightAt(t: number, from: V3, to: V3): { p: V3; phase: FlightPha
   }
   return { p: [...to], phase: "landed" };
 }
+
+// ---- The Nova Beam: a way up without the ship ------------------------------------------
+
+/**
+ * A glowing tractor beam from a pad on the spaceport's north-east corner up to
+ * the rim of Nova's plaza (Kai, Dec 20 2026: a way up into Planet Nova). You
+ * ride it standing, no seat, no countdown; E on either pad.
+ */
+export const BEAM_T = 20;
+export const BEAM_PORT: V3 = [374, PAD_Y, -370];
+/** On Nova's plaza, toward the port, clear of the ship's pad. */
+export const BEAM_NOVA: V3 = (() => {
+  const dx = PORT_PAD[0] - NOVA.x;
+  const dz = PORT_PAD[2] - NOVA.z;
+  const d = Math.hypot(dx, dz);
+  return [NOVA.x + (dx / d) * 36, NOVA.top, NOVA.z + (dz / d) * 36] as V3;
+})();
+
+/** A point on the beam, u from 0 (the port's pad) to 1 (Nova's). */
+export function beamPoint(u: number): V3 {
+  const a = BEAM_PORT;
+  const b = BEAM_NOVA;
+  return [
+    bez(a[0], a[0], b[0], b[0], u),
+    bez(a[1], a[1] + 230, b[1] + 90, b[1], u),
+    bez(a[2], a[2], b[2], b[2], u),
+  ];
+}
+
+/** Where a rider is `t` seconds into a ride, up (to Nova) or down. Eased at both ends. */
+export function beamAt(t: number, up: boolean): V3 {
+  const k = Math.max(0, Math.min(1, t / BEAM_T));
+  const e = k * k * (3 - 2 * k);
+  return beamPoint(up ? e : 1 - e);
+}

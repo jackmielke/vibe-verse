@@ -58,6 +58,8 @@ interface Chain {
   input: GainNode;
   notch: BiquadFilterNode;
   duck: GainNode;
+  limiter: DynamicsCompressorNode;
+  tap?: MediaStreamAudioDestinationNode;
   analyser: AnalyserNode;
   bins: Float32Array<ArrayBuffer>;
   lastPeak: number;
@@ -163,6 +165,7 @@ function buildChain(ac: AudioContext, real: AudioNode): Chain {
     input,
     notch,
     duck,
+    limiter,
     analyser,
     bins: new Float32Array(analyser.frequencyBinCount),
     lastPeak: -1,
@@ -281,6 +284,37 @@ function onVisibility(): void {
 const trusted = new WeakSet<object>();
 export function trustAudioContext(ctx: BaseAudioContext): void {
   trusted.add(ctx);
+}
+
+/**
+ * One MediaStream per game AudioContext, carrying exactly what it plays (after
+ * the limiter), for a recorder to mix. Taps are made on demand and stay until
+ * `untapAudio`, so nothing runs while nobody records. Trusted contexts (the
+ * soundtrack) are not tapped: they bypass the chain.
+ */
+export function tapAudioStreams(): MediaStream[] {
+  const out: MediaStream[] = [];
+  for (const c of chains) {
+    if (c.ac.state === "closed") continue;
+    try {
+      if (!c.tap) {
+        c.tap = c.ac.createMediaStreamDestination();
+        c.limiter.connect(c.tap);
+      }
+      out.push(c.tap.stream);
+    } catch {
+      /* a context that cannot make a stream just is not in the clip */
+    }
+  }
+  return out;
+}
+
+export function untapAudio(): void {
+  for (const c of chains) {
+    if (!c.tap) continue;
+    try { c.limiter.disconnect(c.tap); } catch { /* already gone */ }
+    c.tap = undefined;
+  }
 }
 
 export function installAudioSafety(): void {

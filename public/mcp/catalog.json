@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T20:24:17.598Z",
+ "generated": "2026-12-21T07:29:37.856Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4414,6 +4414,46 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-21",
+   "emoji": "🏛️",
+   "title": "Watch the games, or fight in them, at the Colosseum",
+   "body": "In The Wilds, press E in the Colosseum's stands to watch a chariot race and then a gladiator bout. Or grab a sword and shield or a spear from the racks by the east gate and fight a gladiator yourself. Kai Mielke's idea.",
+   "route": "/city?spawn=colosseum",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-21",
+   "emoji": "🎬",
+   "title": "Replay: save the last half minute as a video",
+   "body": "Turn on Replay under More in Vibe City and it quietly keeps the last 30 seconds or so, sound included. When something cool happens, press Save clip (or the backslash key) to watch it, download it or share it. Nothing is kept unless you save it. Kai Mielke's idea.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-21",
+   "emoji": "✨",
+   "title": "The Nova Beam: a way up to Planet Nova",
+   "body": "A glowing beam now runs from the corner of the Vibe Spaceport straight up to Planet Nova. Stand on the pad and press E to float up, no ship needed, and ride it back down from Nova's plaza. Kai Mielke's idea.",
+   "route": "/city?spawn=spaceport",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-21",
+   "emoji": "🎢",
+   "title": "Ride the Hypernova and the Starliner with friends",
+   "body": "On the Hypernova coaster you now sit next to a friend who is already aboard, with music and a little camera shake on the drops. Friends on the Starliner fly in a ship you can see. The cinema no longer jumps back to the start of the saga when a film ends, and lights in the city fade in and out instead of popping. Ideas from Kai and Mike Mielke.",
+   "route": "/city?spawn=coaster",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-21",
+   "emoji": "🔥",
+   "title": "Metal Mechanic phase 2: into the furnace",
+   "body": "Beat the Metal Mechanic in Vibe Quest and his furnace wakes up: bobbing metal platforms, straight smoke clouds and coal that bursts into eight pieces. Jump up and blast the firebox door to win. Kai Mielke's design. The penguin eggs at the Penguin Shop also look like real eggs now, in little straw nests.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
    "date": "2026-12-20",
    "emoji": "🪐",
    "title": "Fly to Planet Nova from the Vibe Spaceport",
@@ -4852,46 +4892,6 @@
    "body": "The glowing disc by the plaza now asks before it takes you down to THE BASEMENT, and the Vibe Metro stairs only start from inside the glass kiosk. You can land on the kiosk's roof too.",
    "route": "/city",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "⚓",
-   "title": "Dry docks",
-   "body": "Waves in Vibe City used to roll straight up through the Sub Pen, the piers and every other dock, and standing on one could drop you into a swim on dry planks. The water round anything built in the sea is now calm harbour water, and standing on a deck always means standing.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🦅",
-   "title": "Smoother views from up high",
-   "body": "Flying high over Vibe City used to make slower laptops stall, because the whole city was being drawn at once. From up there the city now skips specks too small to see and redraws its shadows less often, about a third less work a frame, with no difference you can spot.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🚀",
-   "title": "Steady jetpack flying",
-   "body": "Tapping the jetpack to hover in Vibe City used to make your character pop up and down out of the pack on every tap. Now you hang in the air standing tall until you land.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🙂",
-   "title": "A tidier profile menu, and Settings",
-   "body": "Tap your face in the top right for My Vibe, the Shop, What's New and a new Settings page with your account, sounds and the legal bits. A dot on your face lights up when there is something new to see.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "💬",
-   "title": "Ask Vibey is one box now",
-   "body": "Builders just type or say what they want. Vibey works out whether to sketch a thing for you to place, build a change to the code, or simply answer you. Code changes use daily build credits, and the biggest build is about the size of the Vibe Circus.",
-   "route": null,
-   "world": null
   }
  ]
 }

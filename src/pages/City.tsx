@@ -194,7 +194,7 @@ import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
 import { buildSpaceport, type Spaceport, type SpaceportUi } from "@/city/marina/spaceport";
-import { NOVA } from "@/city/marina/layout";
+import { BEAM_NOVA, BEAM_PORT, NOVA } from "@/city/marina/layout";
 import { SpaceportHud } from "@/components/city/SpaceportHud";
 import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
 import { dutyFreeShop } from "@/city/airport/dutyFree";
@@ -269,6 +269,7 @@ import { createCityJar, type CityJar } from "@/lib/cityJar";
 import RockPaperScissors, { RpsDevHook } from "@/components/city/RockPaperScissors";
 import { PhotoGalleryModal } from "@/components/city/PhotoGalleryModal";
 import { PhotoMode } from "@/components/city/PhotoMode";
+import { ReplayHud, loadReplayOn, saveReplayOn } from "@/components/city/ReplayHud";
 import CharacterDashboardModal from "@/components/city/CharacterDashboardModal";
 import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticker } from "@/components/city/stickers";
 import { applyStickers } from "@/components/city/stickerMesh";
@@ -1065,6 +1066,9 @@ export default function City() {
   const [deskMore, setDeskMore] = useState(false);
   /** Photo Mode (P, or 📸 Photo under More): see components/city/PhotoMode.tsx. */
   const [photoOpen, setPhotoOpen] = useState(false);
+  /** Replay (🎬 under More): keeps the last half minute, see components/city/ReplayHud.tsx. */
+  const [replayOn, setReplayOn] = useState(loadReplayOn);
+  const replayCanvas = useCallback(() => canvasRef.current, []);
   const photoCaptureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
   const photoPlaceRef = useRef("Vibe City");
   const deskMoreCls = deskMore ? "" : "md:hidden";
@@ -4809,7 +4813,7 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r),
+      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r),
       onPlay: (ev, from) => {
         if (ev.k === "bus") {
           // Somebody on the Party Bus is calling the crew.
@@ -6676,7 +6680,15 @@ export default function City() {
         ui: () => spaceport.ui(player.position),
         act: () => spaceport.act(player.position),
         seek: (tt: number) => spaceport.devSeek(tt),
+        rideTag: () => spaceport.rideTag(),
+        rideAt: (t: string) => spaceport.rideAt(t),
         go: (where = "spaceport") => spaceportSpawnRef.current?.(where),
+        /** Stand on a Nova Beam pad (the port's, or Nova's with up false) and ride it. */
+        beam: (up = true) => {
+          const e = up ? BEAM_PORT : BEAM_NOVA;
+          player.position.set(e[0], e[1] + 0.05, e[2]);
+          return spaceport.act(player.position);
+        },
       };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
@@ -9326,6 +9338,8 @@ export default function City() {
       board: (k: ParkRide) => park.board(k),
       hop: () => parkHopRef.current?.(),
       freeze: (tau: number | null, k?: ParkRide) => park.freeze(tau, k),
+      rideTag: () => park.rideTag(),
+      rideAt: (t: string) => park.rideAt(t),
     };
     // /city?spawn=burj|skydeck|fountain.
     burjSpawnRef.current = (which) => {
@@ -9490,6 +9504,7 @@ export default function City() {
       pull: (side: "left" | "right") => wilds.pull(side),
       watchers: wilds.watchers,
       chariot: wilds.chariot,
+      gladiator: wilds.gladiator,
     };
     // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
     zooSpawnRef.current = () => {
@@ -13329,6 +13344,12 @@ export default function City() {
       stairPad.position.y = 0.06 + Math.sin(now * 0.004) * 0.03;
 
       angelJets.syncRemote(dt, mp.jetPeers());
+      {
+        // Friends' rides: a seat next to them on Hypernova, their Starliner in the sky.
+        const peerRides = mp.peerRides();
+        park.setPeerRides(peerRides);
+        spaceport.syncRemote(peerRides);
+      }
       mp.update(dt, {
         x: pos.x,
         y: pos.y,
@@ -13338,7 +13359,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
-        ride: partyBus.ride() ?? vibeHill.ride(),
+        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag(),
         mount: activeMountRef.current,
         jet: angelJets.localPose(),
         flap: keys.has("Space") || touchJetRef.current,
@@ -13383,6 +13404,7 @@ export default function City() {
           snowWar: snowWar.active() && snowWar.inZone(pos),
           safari: zoo.contains(pos),
           cinemaLobby: cinema.contains(pos) && !cinemaSeatedRef.current,
+          coaster: park.riding() === "coaster",
           otherMusic:
             crowd > 0 ||
             concert.near(pos) ||
@@ -13770,7 +13792,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot)) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -14886,6 +14908,12 @@ export default function City() {
           setCarouselOn(false);
         }}
       />}
+      <ReplayHud
+        canvas={replayCanvas}
+        on={replayOn && !photoOpen}
+        onOff={() => { setReplayOn(false); saveReplayOn(false); }}
+        isTouch={isTouch}
+      />
       {photoOpen && (
         <PhotoMode
           capture={() => photoCaptureRef.current?.() ?? null}
@@ -15705,6 +15733,20 @@ export default function City() {
               data-testid="hud-photo"
             >
               📸 Photo
+            </button>
+            <button
+              onClick={(e) => {
+                const next = !replayOn;
+                setReplayOn(next);
+                saveReplayOn(next);
+                setHudMenuOpen(false);
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${replayOn ? "text-red-300" : ""} ${deskMoreCls}`}
+              title="Replay: keep the last half minute of play, and save it as a video when something cool happens (\ key)"
+              data-testid="hud-replay"
+            >
+              🎬 {replayOn ? "Replay: on" : "Replay"}
             </button>
             <button
               onClick={(e) => {

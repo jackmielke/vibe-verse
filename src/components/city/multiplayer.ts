@@ -155,6 +155,8 @@ export interface Multiplayer {
   /** Peers currently flying a jet, at their smoothed position. */
   jetPeers(): Array<{ id: string; x: number; y: number; z: number; k: string; p: number; q: [number, number, number, number]; b: number }>;
   mapPeers(): Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null; char: string }>;
+  /** What every peer is riding (their `ride` tags), for rides that draw friends' vehicles. */
+  peerRides(): string[];
   /** Visit every remote ghost position. Used for soft player–player collision. */
   forEachOccupant(cb: (x: number, y: number, z: number) => void): void;
   /** Locally shove remote ghosts so bumping other players feels playful. */
@@ -1386,6 +1388,11 @@ export function createMultiplayer(opts: {
         if (keyBlocked(id)) continue;
         out.push({ id, name: g.label, userId: g.userId, x: p.x, y: p.y, z: p.z, mount: g.mountKind, char: g.proc?.group.userData.characterId ?? g.char });
       }
+      return out;
+    },
+    peerRides() {
+      const out: string[] = [];
+      for (const [id, g] of ghosts) if (g.ride && !keyBlocked(id)) out.push(g.ride);
       return out;
     },
     forEachPeer(cb) {

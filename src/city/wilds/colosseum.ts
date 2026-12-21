@@ -61,6 +61,8 @@ import {
   trackAt,
   type Chariot,
 } from "./colosseumLayout";
+import { buildArena, type ArenaUi } from "./arena";
+import type { Weapon } from "./arenaRules";
 
 export interface ColosseumCtx {
   group: THREE.Group;
@@ -97,7 +99,19 @@ export interface Colosseum {
   race(): RaceUi | null;
   /** The chariot's heading while you drive it (for your body), else null. */
   yaw(): number | null;
-  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean } | null;
+  /** The games: watching, or a gladiator bout you are in. */
+  arena(): ArenaUi | null;
+  gladiator: {
+    move(fwd: number, side: number): void;
+    attack(): void;
+    block(on: boolean): void;
+    fight(w: Weapon): void;
+    watch(p: THREE.Vector3): void;
+    leave(): void;
+    sim(seconds: number, auto?: boolean): ArenaUi | null;
+    debug(): Record<string, unknown>;
+  };
   /** Touch controls and scripts. */
   steer(s: number): void;
   whip(): void;
@@ -761,6 +775,8 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
   const camLook = new THREE.Vector3();
   let camInit = false;
   let cheer = 0;
+  /** An exhibition: all four chariots are the computer's, for watching. */
+  let exh = false;
 
   const onKey = (down: boolean) => (e: KeyboardEvent) => {
     if (phase !== "race" && phase !== "countdown") return;
@@ -780,7 +796,8 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
     document.addEventListener("keyup", ku, true);
   }
 
-  const startRace = () => {
+  const startRace = (exhibition = false) => {
+    exh = exhibition;
     cs = startGrid();
     phase = "countdown";
     t = 3.2;
@@ -795,6 +812,15 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
   };
 
   const finish = () => {
+    if (exh) {
+      const pl = places(cs);
+      const won = pl.indexOf(1);
+      phase = "done";
+      doneT = 0;
+      ctx.sound("fanfare");
+      ctx.toast(`🐎 ${TEAMS[won]?.name ?? "Gold"} wins the race!`, "The gladiators are next.");
+      return;
+    }
     const pl = places(cs)[PLAYER];
     const time = cs[PLAYER].finished ?? t;
     result = { place: pl, time };
@@ -829,7 +855,7 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
       qq.setFromAxisAngle(up, c.heading);
       mm.compose(pp.set(c.x, FLOOR_Y, c.z), qq, ss);
       carts.setMatrixAt(i, mm);
-      if (i === PLAYER) mm.makeScale(0, 0, 0);
+      if (i === PLAYER && !exh) mm.makeScale(0, 0, 0);
       else {
         const lean = Math.sin(phaseG * 0.5) * 0.04;
         mm.compose(pp.set(c.x, FLOOR_Y + 0.55, c.z), qq.setFromEuler(new THREE.Euler(0.15 + lean, c.heading, 0, "YXZ")), ss);
@@ -891,7 +917,7 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
         stepChariot(c, dt, rivalInput(c, LANES[i], 0.5, t), 0.55);
         continue;
       }
-      const inp = i === PLAYER ? (autoPlayer ? auto(c) : input) : rivalInput(c, LANES[i], SKILL[i], t);
+      const inp = i === PLAYER ? (autoPlayer || exh ? auto(c) : input) : rivalInput(c, LANES[i], SKILL[i], t);
       stepChariot(c, dt, inp, i === PLAYER ? 1 : PACE[i]);
       if (c.dist >= TRACK.laps * LAP_LEN) c.finished = t;
     }
@@ -901,8 +927,34 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
       lastLap = lap;
       ctx.sound("chime");
     }
-    if (cs[PLAYER].finished !== null) finish();
+    if (exh ? cs.some((c) => c.finished !== null) : cs[PLAYER].finished !== null) finish();
   };
+
+  const arena = buildArena({
+    root,
+    mat,
+    geo,
+    toast: ctx.toast,
+    sound: ctx.sound,
+    pay: ctx.pay,
+    chariots: {
+      idle: () => phase === "idle",
+      exhibition: () => startRace(true),
+      stop: () => {
+        if (!exh) return;
+        phase = "idle";
+        exh = false;
+        cs = startGrid();
+        place(0);
+      },
+      leader: () => {
+        if (phase === "idle") return null;
+        const c = cs.reduce((p, q) => (q.dist > p.dist ? q : p));
+        return { x: c.x, z: c.z };
+      },
+      done: () => exh && phase === "done" && doneT > 4,
+    },
+  });
 
   const api: Colosseum = {
     update(dt, player, night) {
@@ -925,12 +977,13 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
         doneT += d;
         if (doneT > 7) {
           phase = "idle";
+          exh = false;
           cs = startGrid();
         }
       }
       // The crowd: on their feet while a race runs and when someone wins.
       const near = Math.hypot(player.x - COL.x, player.z - COL.z) < 140;
-      cheer += ((phase === "race" || (phase === "done" && doneT < 5) ? 1 : 0.15) - cheer) * Math.min(1, d * 2);
+      cheer += ((phase === "race" || (phase === "done" && doneT < 5) || arena.excited() ? 1 : 0.15) - cheer) * Math.min(1, d * 2);
       if (near) {
         const m = new THREE.Matrix4();
         const now = performance.now() / 1000;
@@ -946,14 +999,18 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
         heads.instanceMatrix.needsUpdate = true;
         place(d);
       }
-      if (phase === "countdown" || phase === "race" || (phase === "done" && doneT < 7)) {
+      const held = arena.update(d, player);
+      if (held) return held;
+      if (!exh && (phase === "countdown" || phase === "race" || (phase === "done" && doneT < 7))) {
         const c = cs[PLAYER];
         return carry.set(COL.x + c.x, FLOOR_Y + 0.6, COL.z + c.z);
       }
       return null;
     },
     spot(p) {
-      if (phase !== "idle") return null;
+      const as = arena.spot(p, phase === "idle");
+      if (as) return as;
+      if (phase !== "idle" || arena.active()) return null;
       const c = cs[PLAYER];
       if (Math.hypot(p.x - (COL.x + c.x), p.z - (COL.z + c.z)) > 4.2 || Math.abs(p.y - FLOOR_Y) > 3) return null;
       return {
@@ -968,7 +1025,7 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
       };
     },
     race() {
-      if (phase === "idle") return null;
+      if (phase === "idle" || exh) return null;
       const c = cs[PLAYER];
       return {
         phase: phase === "countdown" ? "countdown" : phase === "race" ? "race" : "done",
@@ -983,10 +1040,13 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
       };
     },
     yaw() {
-      return phase === "idle" ? null : cs[PLAYER].heading;
+      if (arena.active()) return arena.yaw();
+      return phase === "idle" || exh ? null : cs[PLAYER].heading;
     },
     cameraShot(aspect) {
-      if (phase === "idle") return null;
+      const as = arena.cameraShot(aspect);
+      if (as) return as;
+      if (phase === "idle" || exh) return null;
       const c = cs[PLAYER];
       const hx = Math.sin(c.heading);
       const hz = Math.cos(c.heading);
@@ -1023,11 +1083,23 @@ export function buildColosseum(ctx: ColosseumCtx): Colosseum {
     },
     quit() {
       phase = "idle";
+      exh = false;
       cs = startGrid();
       place(0);
     },
+    arena: () => arena.ui(),
+    gladiator: {
+      move: (f, sd) => arena.move(f, sd),
+      attack: () => arena.attack(),
+      block: (on) => arena.block(on),
+      fight: (w) => { if (phase !== "idle") api.quit(); arena.fight(w); },
+      watch: (p) => arena.watch(p),
+      leave: () => arena.leave(),
+      sim: (sec, auto) => arena.sim(sec, auto),
+      debug: () => arena.debug(),
+    },
     debug() {
-      return { phase, t, cs: cs.map((c) => ({ x: +c.x.toFixed(1), z: +c.z.toFixed(1), v: +c.speed.toFixed(1), d: +c.dist.toFixed(0), fin: c.finished })) };
+      return { phase, exh, t, cs: cs.map((c) => ({ x: +c.x.toFixed(1), z: +c.z.toFixed(1), v: +c.speed.toFixed(1), d: +c.dist.toFixed(0), fin: c.finished })) };
     },
   };
   void TERRACE_S0;
