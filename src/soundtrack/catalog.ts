@@ -52,7 +52,7 @@ export const CUES: Record<CueId, Cue> = {
      cue of a visit eases in over FIRST_FADE_S (director.ts). */
   calm: { id: "calm", title: "Low Orbit (soft)", where: "the front door, menus and Pick your vibe", loop: true, gain: 0.3, file: "space" },
   loader: { id: "loader", title: "Almost There", where: "loading screens", loop: true, gain: 0.85 },
-  "city-day": { id: "city-day", title: "Plaza Sunshine", where: "not playing anywhere right now (it was the city streets by day)", loop: true, gain: 0.85 },
+  "city-day": { id: "city-day", title: "Plaza Sunshine", where: "riding Hypernova at Vibe Park (it was the city streets by day)", loop: true, gain: 0.85 },
   "city-night": { id: "city-night", title: "Neon After Dark", where: "not playing anywhere right now (it was the city streets by night)", loop: true, gain: 0.85 },
   safari: { id: "safari", title: "Golden Giraffe", where: "Vibe Safari", loop: true, gain: 0.85 },
   "snow-war": { id: "snow-war", title: "March of the Frostwing", where: "the Snow War", loop: true, gain: 0.85 },

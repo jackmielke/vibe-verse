@@ -4809,7 +4809,7 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r),
+      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r),
       onPlay: (ev, from) => {
         if (ev.k === "bus") {
           // Somebody on the Party Bus is calling the crew.
@@ -6676,6 +6676,8 @@ export default function City() {
         ui: () => spaceport.ui(player.position),
         act: () => spaceport.act(player.position),
         seek: (tt: number) => spaceport.devSeek(tt),
+        rideTag: () => spaceport.rideTag(),
+        rideAt: (t: string) => spaceport.rideAt(t),
         go: (where = "spaceport") => spaceportSpawnRef.current?.(where),
       };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
@@ -9326,6 +9328,8 @@ export default function City() {
       board: (k: ParkRide) => park.board(k),
       hop: () => parkHopRef.current?.(),
       freeze: (tau: number | null, k?: ParkRide) => park.freeze(tau, k),
+      rideTag: () => park.rideTag(),
+      rideAt: (t: string) => park.rideAt(t),
     };
     // /city?spawn=burj|skydeck|fountain.
     burjSpawnRef.current = (which) => {
@@ -13329,6 +13333,12 @@ export default function City() {
       stairPad.position.y = 0.06 + Math.sin(now * 0.004) * 0.03;
 
       angelJets.syncRemote(dt, mp.jetPeers());
+      {
+        // Friends' rides: a seat next to them on Hypernova, their Starliner in the sky.
+        const peerRides = mp.peerRides();
+        park.setPeerRides(peerRides);
+        spaceport.syncRemote(peerRides);
+      }
       mp.update(dt, {
         x: pos.x,
         y: pos.y,
@@ -13338,7 +13348,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
-        ride: partyBus.ride() ?? vibeHill.ride(),
+        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag(),
         mount: activeMountRef.current,
         jet: angelJets.localPose(),
         flap: keys.has("Space") || touchJetRef.current,
@@ -13383,6 +13393,7 @@ export default function City() {
           snowWar: snowWar.active() && snowWar.inZone(pos),
           safari: zoo.contains(pos),
           cinemaLobby: cinema.contains(pos) && !cinemaSeatedRef.current,
+          coaster: park.riding() === "coaster",
           otherMusic:
             crowd > 0 ||
             concert.near(pos) ||

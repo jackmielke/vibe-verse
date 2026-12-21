@@ -1720,7 +1720,12 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
             // most one jump every few seconds, so a slow connection cannot
             // be seeked into a standstill.
             const late = filmAt - deck.slip - v.currentTime;
-            if (late > 1.5 && deck.slip + late <= MAX_SLIP) deck.slip += late;
+            // A film you picked is a private screening: a stall pushes its
+            // clock back instead of running up slip, so the end is never cut
+            // off and the next episode waits for this one to really finish
+            // (Kai, Dec 20: Part 2 "just cutting" and jumping back).
+            if (late > 1.5 && late <= MAX_SLIP && hall.picked && deck.shown && !v.ended) hall.picked.start += late;
+            else if (late > 1.5 && deck.slip + late <= MAX_SLIP) deck.slip += late;
             else if ((late > 1.5 || late < -1.5) && clock - deck.seekedAt > 4) {
               deck.slip = 0;
               deck.seekedAt = clock;
@@ -1729,7 +1734,10 @@ export function buildCinema(opts: { lowDetail?: boolean } = {}): Cinema {
           }
           if (!needsTap) v.muted = muted;
           v.volume = inAud || screenHost ? 1 : 0.3;
-          tryPlay();
+          // play() on a video that has ended starts it again from 0, which
+          // is how the end of a film replayed the start of the saga. Hold the
+          // last frame until the programme moves on instead.
+          if (!v.ended) tryPlay();
         }
         if (rolling && videoTex && hall.screenMat.map !== videoTex) {
           hall.screenMat.map = videoTex;

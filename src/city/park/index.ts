@@ -91,6 +91,12 @@ export interface Park {
   ui(): ParkUi;
   update(dt: number, player: THREE.Vector3, o: { night: boolean; muted: boolean }): void;
   board(k: RideKind): void;
+  /** What a rider adds to their position broadcast (`coaster:<seat>`, `drop`, `swing`). */
+  rideTag(): string | null;
+  /** Where a friend with that tag sits right now. */
+  rideAt(tag: string): { x: number; y: number; z: number } | null;
+  /** Friends' ride tags, so you get a free seat next to them and their seat's dummy steps aside. */
+  setPeerRides(tags: string[]): void;
   /** For scripts: pin the park's clock so Hypernova is `tau` seconds into its lap (null lets it run). */
   freeze(tau: number | null, kind?: RideKind): void;
   debug(): Record<string, unknown>;
@@ -602,6 +608,15 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
     return new THREE.Vector3(swingPt.x + SWING.crownR + SWING.chain + 2.5, GY + 0.4, swingPt.z);
   };
 
+  // Friends on the coaster sit in the front car with you (Kai, Dec 20: "what if
+  // you actually sit next to someone"). Seats 0 and 1 are the front row.
+  let slot = 0;
+  let peerTags: string[] = [];
+  const takenSlots = () => {
+    const t = new Set<number>();
+    for (const tag of peerTags) if (tag.startsWith("coaster:")) t.add(Number(tag.slice(8)));
+    return t;
+  };
   const doBoard = (k: RideKind) => {
     const s = status(k);
     if (!s.boarding) {
@@ -610,7 +625,12 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
     }
     riding = { kind: k, end: cycleOf(k) + 1, said: false };
     host.sound?.("chime");
-    host.say(k === "coaster" ? "Front row! Hands up for the drop." : k === "drop" ? "Strapped in. Enjoy the view on the way up." : "Hold the chain, here we go.", EMOJI[k]);
+    if (k === "coaster") {
+      const taken = takenSlots();
+      slot = [0, 1, 2, 3].find((i) => !taken.has(i)) ?? 0;
+    }
+    const friend = k === "coaster" && slot > 0 && takenSlots().size > 0;
+    host.say(k === "coaster" ? (friend ? "Sat next to your friend. Hands up for the drop!" : "Front row! Hands up for the drop.") : k === "drop" ? "Strapped in. Enjoy the view on the way up." : "Hold the chain, here we go.", EMOJI[k]);
   };
 
   const hipFromSeat = (y: number) => y - 0.05;
@@ -648,7 +668,7 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
         return { x: d.x, y: d.y, z: d.z, yaw: k === "coaster" ? Math.PI : 0, done: true };
       }
       if (k === "coaster") {
-        coaster.seat(lastHead, seatOut);
+        coaster.seat(lastHead, seatOut, slot);
         const f = seatOut.fwd;
         if (!riding.said && coaster.tau() > coaster.track.tau[coaster.track.iCrest] - 1.2) {
           riding.said = true;
@@ -678,11 +698,22 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
     },
     cameraShot(aspect) {
       if (!riding || riding.kind !== "coaster") return null;
-      coaster.seat(lastHead, seatOut);
+      coaster.seat(lastHead, seatOut, slot);
       if (view === "pov") {
         const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(100) / 2) / Math.max(0.4, aspect))), 72, 100);
+        // A little rattle that grows with speed, on top of the track's own
+        // motion (Kai: "the camera should be shaking a little bit"). Smooth
+        // noise, a few centimetres, so it reads as the train and not as lag.
+        const sp = Math.min(1, coaster.speed(lastHead) / 30);
+        const t = performance.now() / 1000;
+        const amp = 0.012 + 0.05 * sp * sp;
+        const shake = new THREE.Vector3(
+          Math.sin(t * 23.1) * 0.6 + Math.sin(t * 37.7 + 1.3) * 0.4,
+          Math.sin(t * 29.3 + 0.7) * 0.6 + Math.sin(t * 41.9 + 2.1) * 0.4,
+          0,
+        ).multiplyScalar(amp);
         return {
-          eye: seatOut.eye.clone(),
+          eye: seatOut.eye.clone().add(shake),
           look: seatOut.eye.clone().addScaledVector(seatOut.fwd, 12).addScaledVector(seatOut.up, -1.2),
           up: seatOut.up.clone(),
           fov,
@@ -696,6 +727,25 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
       const eye = new THREE.Vector3(tr.heart[i * 3], tr.heart[i * 3 + 1] + 5.5, tr.heart[i * 3 + 2]);
       const look = seatOut.hip.clone();
       return { eye, look, fov: 62 };
+    },
+    rideTag() {
+      if (!riding) return null;
+      return riding.kind === "coaster" ? `coaster:${slot}` : riding.kind;
+    },
+    rideAt(tag) {
+      if (tag.startsWith("coaster:")) {
+        const n = Number(tag.slice(8));
+        if (!(n >= 0 && n < 4)) return null;
+        const o = { eye: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), hip: new THREE.Vector3() };
+        coaster.seat(lastHead, o, n);
+        return { x: o.hip.x, y: hipFromSeat(o.hip.y) - 0.55, z: o.hip.z };
+      }
+      if (tag === "drop") return drop.seat(1);
+      if (tag === "swing") return swing.seat(1);
+      return null;
+    },
+    setPeerRides(tags) {
+      peerTags = tags;
     },
     toggleView() {
       view = view === "pov" ? "watch" : "pov";
@@ -745,7 +795,6 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
         const n = tr.n;
         const i = Math.floor(((lastHead % n) + n) % n);
         audio.ride(coaster.speed(lastHead), !!(tr.kind[i] & 1) && coaster.tau() > DWELL, 1);
-        coaster.showSeatDummy(view !== "pov");
       } else if (riding?.kind === "drop") {
         const f = dropFalling(wall());
         const was = drop.height();
@@ -755,6 +804,15 @@ export function buildPark(host: ParkHost, opts: { lowDetail?: boolean } = {}): P
       } else if (riding?.kind === "swing") {
         audio.ride(swing.spin() * 12, false, 0.6);
       } else audio.ride(0, false, 0);
+      // Seat dummies: yours steps aside in the front-seat view, a friend's
+      // whenever they are in it.
+      {
+        const taken = takenSlots();
+        for (let i = 0; i < 4; i++) {
+          const mine = riding?.kind === "coaster" && i === slot;
+          coaster.showSeatDummy(mine ? view !== "pov" : !taken.has(i), i);
+        }
+      }
 
       const near = riding ? null : nearRide(player);
       const k = riding?.kind ?? near;
