@@ -187,12 +187,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "c02b5ca9", iso: "2026-06-17T20:19:43+00:00", subject: "Changes" },
   ],
   "empyrean": [
+    { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
     { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
     { sha: "7fb2a3d8", iso: "2026-12-08T06:24:50+00:00", subject: "chore: let the flythrough place lanterns that have already climbed" },
     { sha: "13203424", iso: "2026-12-08T06:24:13+00:00", subject: "fix: make gratitude lanterns readable from the street" },
     { sha: "aaf992f6", iso: "2026-12-08T06:13:15+00:00", subject: "feat: make the Still Pool and Quiet Rim actually calm" },
     { sha: "d0b990d4", iso: "2026-12-08T06:09:04+00:00", subject: "fix: keep gratitude lanterns alive above the city deck" },
-    { sha: "38341cb2", iso: "2026-12-08T06:02:10+00:00", subject: "refactor: improve lantern spawn positioning" },
   ],
   "evolve": [
     { sha: "9064949f", iso: "2026-07-01T12:12:14-07:00", subject: "Add universal character selector" },
@@ -277,12 +277,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9c61a2f9", iso: "2026-11-27T08:09:15+00:00", subject: "Vibe Hoops: three-on-three basketball in the Vibe Dome" },
   ],
   "horizon": [
+    { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
     { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
     { sha: "3b7e9af8", iso: "2026-10-09T09:22:41-07:00", subject: "Horizon Garden: retire Ten Sports a Year, 22 frontiers" },
     { sha: "bab3a010", iso: "2026-10-06T22:30:29-07:00", subject: "Horizon Garden: films for the last six stations, arrival sweep, generated garden sounds, phone layout fixes" },
     { sha: "33be83f4", iso: "2026-10-06T22:25:22-07:00", subject: "Horizon Garden: live real-sun sky and clock, station films, visitors and notes, other walkers, decluttered labels, smooth mode" },
     { sha: "8f65a8bd", iso: "2026-10-06T21:50:27-07:00", subject: "Horizon Garden: Vibe Island-style controls (orbit tilt, zoom to bird's-eye map, run, jump, joystick, minimap), fly-around and station videos" },
-    { sha: "c8d520f2", iso: "2026-10-06T17:36:15-07:00", subject: "Horizon Garden: look picker with Photoreal, Golden Hour, Vibe Island, Night, Neon, Winter and Live" },
   ],
   "i-spy": [
     { sha: "e29527aa", iso: "2026-08-18T22:20:14+00:00", subject: "Light the level, and stack it into a Spire" },
