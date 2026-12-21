@@ -269,6 +269,7 @@ import { createCityJar, type CityJar } from "@/lib/cityJar";
 import RockPaperScissors, { RpsDevHook } from "@/components/city/RockPaperScissors";
 import { PhotoGalleryModal } from "@/components/city/PhotoGalleryModal";
 import { PhotoMode } from "@/components/city/PhotoMode";
+import { ReplayHud, loadReplayOn, saveReplayOn } from "@/components/city/ReplayHud";
 import CharacterDashboardModal from "@/components/city/CharacterDashboardModal";
 import { STICKER_ART, STICKER_SLOTS, placeSticker, sanitizeStickers, type Sticker } from "@/components/city/stickers";
 import { applyStickers } from "@/components/city/stickerMesh";
@@ -1065,6 +1066,9 @@ export default function City() {
   const [deskMore, setDeskMore] = useState(false);
   /** Photo Mode (P, or 📸 Photo under More): see components/city/PhotoMode.tsx. */
   const [photoOpen, setPhotoOpen] = useState(false);
+  /** Replay (🎬 under More): keeps the last half minute, see components/city/ReplayHud.tsx. */
+  const [replayOn, setReplayOn] = useState(loadReplayOn);
+  const replayCanvas = useCallback(() => canvasRef.current, []);
   const photoCaptureRef = useRef<(() => HTMLCanvasElement | null) | null>(null);
   const photoPlaceRef = useRef("Vibe City");
   const deskMoreCls = deskMore ? "" : "md:hidden";
@@ -14897,6 +14901,12 @@ export default function City() {
           setCarouselOn(false);
         }}
       />}
+      <ReplayHud
+        canvas={replayCanvas}
+        on={replayOn && !photoOpen}
+        onOff={() => { setReplayOn(false); saveReplayOn(false); }}
+        isTouch={isTouch}
+      />
       {photoOpen && (
         <PhotoMode
           capture={() => photoCaptureRef.current?.() ?? null}
@@ -15716,6 +15726,20 @@ export default function City() {
               data-testid="hud-photo"
             >
               📸 Photo
+            </button>
+            <button
+              onClick={(e) => {
+                const next = !replayOn;
+                setReplayOn(next);
+                saveReplayOn(next);
+                setHudMenuOpen(false);
+                e.currentTarget.blur();
+              }}
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${replayOn ? "text-red-300" : ""} ${deskMoreCls}`}
+              title="Replay: keep the last half minute of play, and save it as a video when something cool happens (\ key)"
+              data-testid="hud-replay"
+            >
+              🎬 {replayOn ? "Replay: on" : "Replay"}
             </button>
             <button
               onClick={(e) => {
