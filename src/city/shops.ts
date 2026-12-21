@@ -194,10 +194,50 @@ export function createMiniShops(o: { boxes: WorldBox[]; shops: ShopDef[]; lowDet
     sign.position.set(0, 3.0, -1.62);
     sign.rotation.y = Math.PI;
     g.add(sign);
-    // Eggs on the counter, one per colour.
-    [0x3fa4ff, 0xb36bff, 0xff7a2e, 0xd0182c, 0x8a5a30].forEach((c, i) => {
-      const egg = new THREE.Mesh(keep(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 1.3, 1)), keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })));
-      egg.position.set(-1.2 + i * 0.6, 1.26, -1.9);
+    // Eggs on the counter, one per colour, each in a little straw nest. A real
+    // egg's shape (wider at the bottom, a point at the top) and speckles, not
+    // a stretched ball (Kai, Dec 20: the eggs "look wrong").
+    const eggProfile: THREE.Vector2[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const th = (i / 16) * Math.PI;
+      const r = Math.sin(th) * 0.13 * (1 + 0.14 * Math.cos(th));
+      eggProfile.push(new THREE.Vector2(Math.max(0.0001, r), -Math.cos(th) * 0.175 + 0.175));
+    }
+    const eggGeo = keep(new THREE.LatheGeometry(eggProfile, 18));
+    const nestGeo = keep(new THREE.TorusGeometry(0.13, 0.055, 6, 14).rotateX(Math.PI / 2));
+    const straw = keep(new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 1 }));
+    straw.userData.noSnow = true;
+    const speckle = (base: string, dot: string, seed: number) => {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 64;
+      const x = c.getContext("2d")!;
+      x.fillStyle = base;
+      x.fillRect(0, 0, 128, 64);
+      let k = seed * 9301 + 49297;
+      const rnd = () => ((k = (k * 9301 + 49297) % 233280) / 233280);
+      x.fillStyle = dot;
+      for (let i = 0; i < 70; i++) {
+        x.globalAlpha = 0.35 + rnd() * 0.5;
+        x.beginPath();
+        x.arc(rnd() * 128, rnd() * 64, 0.6 + rnd() * 1.8, 0, Math.PI * 2);
+        x.fill();
+      }
+      x.globalAlpha = 1;
+      const t = keep(new THREE.CanvasTexture(c));
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const EGGS: [string, string][] = [["#9fcff2", "#2f6f9e"], ["#d2b8f0", "#6a3fa0"], ["#f6c08e", "#a8521c"], ["#ecdccb", "#b0182a"], ["#d9c2a0", "#5a3a1c"]];
+    EGGS.forEach(([base, dot], i) => {
+      const x0 = -1.2 + i * 0.6;
+      const nest = new THREE.Mesh(nestGeo, straw);
+      nest.position.set(x0, 1.03, -1.9);
+      g.add(nest);
+      const egg = new THREE.Mesh(eggGeo, keep(new THREE.MeshStandardMaterial({ map: speckle(base, dot, i + 1), roughness: 0.55 })));
+      egg.position.set(x0, 1.02, -1.9);
+      egg.rotation.set((i % 2 ? 1 : -1) * 0.12, i * 1.3, (i % 3 - 1) * 0.1);
+      egg.castShadow = true;
       g.add(egg);
     });
     // A big penguin statue on the roof ridge.
