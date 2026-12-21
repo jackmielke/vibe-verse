@@ -13,6 +13,13 @@ export const LANTERN_RISE = 120;
 export const LANTERN_FADE = 72;
 /** Vertical ribs on the paper shell. Enough to read as a lantern, not a lamp. */
 export const LANTERN_RIBS = 8;
+/**
+ * Half-width of a bamboo rib, in the shell's own metres.
+ * Last week's 0.042 read as a cage at a glance; this stays a hairline.
+ */
+export const LANTERN_RIB_HALF = 0.011;
+/** Tube radius of the warm collar at the mouth. A hoop, not a black band. */
+export const LANTERN_COLLAR = 0.016;
 
 /**
  * Paper-lantern profile, in the shell's own metres.
@@ -38,8 +45,11 @@ export const BREATH_OUT = 6;
  * A rise under a metre disappears from the orbit camera.
  */
 export const BREATH_RISE = 1.55;
-/** Height of the luminous breath column at a full inhale, in metres. */
-export const BREATH_COLUMN = 7.4;
+/**
+ * How far mist and light motes climb on a full inhale, in metres.
+ * Soft and feathered: a solid column read as a glass dome over the water.
+ */
+export const BREATH_MIST = 3.4;
 /** Mast and lantern of the Quiet Rim, metres above the deck. Taller than a street lamp's glow. */
 export const QUIET_RIM_BEACON = 7.6;
 
@@ -83,4 +93,14 @@ export function breathAt(time: number): { phase: number; value: number; inhaling
   const u = inhaling ? t / BREATH_IN : (t - BREATH_IN) / BREATH_OUT;
   const s = u * u * (3 - 2 * u);
   return { phase: t / total, value: inhaling ? s : 1 - s, inhaling };
+}
+
+/**
+ * How high a mist mote sits at breath `value`.
+ * Inhale lifts it; exhale lets it settle. `lift` is 0 at the water, 1 at the crown.
+ */
+export function mistHeight(value: number, lift: number): number {
+  const v = Math.min(1, Math.max(0, value));
+  const u = Math.min(1, Math.max(0, lift));
+  return 0.35 + v * BREATH_MIST * (0.25 + u * 0.75);
 }

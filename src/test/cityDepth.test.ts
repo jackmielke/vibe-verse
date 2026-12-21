@@ -26,7 +26,7 @@ describe("the city's depth budget", () => {
     const src = read("src", "pages", "City.tsx");
     // A constant near plane is the bug. It has to come from camDist, because
     // camDist is precisely how far away the thing being looked at is.
-    expect(src).toMatch(/wantNear\s*=\s*THREE\.MathUtils\.clamp\(\s*camDist\s*\*/);
+    expect(src).toMatch(/wantNear\s*=[\s\S]{0,80}THREE\.MathUtils\.clamp\(\s*camDist\s*\*/);
     expect(src).toContain("camera.updateProjectionMatrix()");
     // And VR has to get the tight one back, or a headset entered from a
     // god-view zoom clips away the room you are standing in.

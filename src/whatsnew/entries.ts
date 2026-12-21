@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-21-lantern-breath",
+    date: "2026-12-21",
+    emoji: "🏮",
+    title: "Softer lanterns and a quieter breath",
+    body: "Empyrean gratitude lanterns are paper now, with thin bamboo ribs and a warm collar, and a few already hang together in the sky. The Still Pool breathes with rings and mist. Horizon Garden's pond lanterns are larger, and the Lantern button is easier to find.",
+    tag: "update",
+    route: "/empyrean",
+    world: "The Empyrean",
+  },
+  {
     id: "2026-12-20-vibe-spaceport",
     date: "2026-12-20",
     emoji: "🪐",
@@ -323,7 +333,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "🏮",
     title: "Lanterns and a still pool in the Empyrean",
     body:
-      "In the Empyrean, release a paper gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six: the water rises, a column of light grows, and rings spread across the pool. The jetpack eases while you stand there. A warm beacon marks the Quiet Rim on the west edge, where you can name one good thing. Horizon Garden keeps a few of the same lanterns over the pond.",
+      "In the Empyrean, release a paper gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six: the water rises, rings spread, and a soft mist lifts and settles. The jetpack eases while you stand there. A warm beacon marks the Quiet Rim on the west edge, where you can name one good thing. Horizon Garden keeps a few of the same lanterns over the pond.",
     tag: "new",
     route: "/empyrean",
     world: "The Empyrean",

@@ -122,10 +122,24 @@ export default function Empyrean() {
     if (saved.phase !== null) worldRef.current.setDayPhase(saved.phase);
     if (saved.weather !== null) worldRef.current.setWeather(saved.weather as Condition);
     
-    // Restore gratitude lanterns from local storage
+    // Restore gratitude lanterns from local storage. An empty sky gets a
+    // small cluster of starter lanterns so the paper reads together, not as
+    // one isolated glow. They stay on this device like every other lantern.
     const savedLanterns = loadLanterns();
     if (savedLanterns.length > 0) {
       worldRef.current.lanterns.setLanterns(savedLanterns);
+    } else {
+      const starters: Array<[string, number, number, number]> = [
+        ["Grateful for the morning light", -18, 648, -8],
+        ["Grateful for a quiet hour", 14, 662, -22],
+        ["Grateful for someone who stayed", -8, 676, 18],
+        ["Grateful for this city of glass", 22, 654, 10],
+        ["Grateful for warm hands", 4, 690, -16],
+        ["Grateful for enough time", -24, 668, 12],
+      ];
+      for (const [text, x, y, z] of starters) {
+        worldRef.current.lanterns.addLantern(text, x, y, z);
+      }
     }
     const calmSeconds = Number(localStorage.getItem("empyrean.calmSeconds") ?? "0");
     if (calmSeconds > 0) worldRef.current.breathingPool.remember(calmSeconds);
@@ -388,7 +402,8 @@ export default function Empyrean() {
               Walk the Bazaar, ride the tram, race the rings, or just put the
               pack on and go and look at the edge. The Still Pool breathes on the
               west side of the Halo, a warm beacon marks the Quiet Rim, and a
-              paper lantern will carry one thing you are grateful for.
+              paper lantern will carry one thing you are grateful for. A few
+              lanterns are already in the sky.
             </p>
             <button
               onClick={start}

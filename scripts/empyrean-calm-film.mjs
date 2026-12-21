@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * A slow flythrough of the Still Pool, the gratitude lanterns and the Quiet Rim.
+ * A slow flythrough of the Still Pool, the gratitude lanterns, the Quiet Rim
+ * and Horizon Garden.
  *
  * SwiftShader draws about a frame a second, so this does not record the live
  * loop. It places the body, seeks the breath clock, and grabs a still. The
@@ -16,7 +17,7 @@ import { dirname } from "node:path";
 const PORT = Number(process.env.SF_PORT ?? 5177);
 const BASE = `http://127.0.0.1:${PORT}`;
 const FRAMES = process.env.EMP_DIR ?? "/tmp/empyrean-calm-frames";
-const OUT = process.argv[2] ?? "/opt/cursor/artifacts/empyrean-calm-flythrough.mp4";
+const OUT = process.argv[2] ?? "/opt/cursor/artifacts/vibe-verse-flythrough.mp4";
 const STILLS = "/opt/cursor/artifacts";
 
 const POOL = { x: -32, z: -18 };
@@ -30,6 +31,16 @@ const LANTERNS = [
   ["Grateful for warm hands", 6, 78, -20],
   ["Grateful for the long way home", -22, 52, -8],
   ["Grateful for enough time", 12, 26, 24],
+];
+
+/** Papers already high over the Halo, so a look-up from the cistern holds a cluster. */
+const CLUSTER = [
+  ["Grateful for the morning light", -18, 652, -8],
+  ["Grateful for a quiet hour", 10, 664, -20],
+  ["Grateful for someone who stayed", -6, 674, 12],
+  ["Grateful for this city of glass", 16, 658, 6],
+  ["Grateful for warm hands", -24, 668, 4],
+  ["Grateful for enough time", 4, 682, -10],
 ];
 
 async function up(url, ms) {
@@ -74,6 +85,7 @@ const browser = await chromium.launch({
 
 mkdirSync(FRAMES, { recursive: true });
 mkdirSync(dirname(OUT), { recursive: true });
+mkdirSync(STILLS, { recursive: true });
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
@@ -96,7 +108,6 @@ if (!ready) {
   process.exit(1);
 }
 
-// Let the first shaders compile, then hide the HUD so the picture is the world.
 await page.waitForTimeout(8000);
 await page.keyboard.press("h");
 await page.waitForTimeout(500);
@@ -114,52 +125,58 @@ await page.evaluate(({ pool, notes }) => {
 /**
  * Body position, camera yaw/pitch, boom length, breath seconds.
  * Pitch is positive downward. The lens sits at
- * target + (sin(yaw), sin(pitch), cos(yaw)) * dist and looks back at the body,
- * so a lantern between the lens and the body is yaw = +PI/2 when the body is
- * west of it.
+ * target + (sin(yaw), sin(pitch), cos(yaw)) * dist and looks back at the body.
  */
 const shots = [];
-// Orbit the pool from above so the rise, the column and the rings fill the frame.
-for (let i = 0; i < 12; i++) {
-  const yaw = -0.5 + i * 0.2;
+// Orbit the pool from above so the rise, the ripples and the mist fill the frame.
+for (let i = 0; i < 10; i++) {
+  const yaw = -0.5 + i * 0.18;
   shots.push({
     at: [POOL.x + Math.sin(yaw) * 7, 622.5, POOL.z + Math.cos(yaw) * 7],
     look: [yaw, 0.82],
     dist: 16,
-    breath: (i / 12) * 10,
+    breath: (i / 10) * 10,
     name: `pool-${String(i).padStart(2, "0")}`,
-    still: i === 5 ? "empyrean-still-pool.jpg" : "",
+    still: i === 4 ? "empyrean-still-pool.jpg" : "",
   });
 }
-// The body stays west of one lantern. The lens is east of it, so the paper
-// sits between them and the character does not stand inside the shell.
+// Close on one lantern: paper, bamboo ribs, warm collar, inner flame.
 const focus = { x: POOL.x - 18, y: 622 + 30, z: POOL.z + 10 };
-for (let i = 0; i < 12; i++) {
+for (let i = 0; i < 8; i++) {
   shots.push({
-    at: [focus.x - 5.5, focus.y - 0.3, focus.z + (i - 5.5) * 0.55],
-    look: [Math.PI / 2 + (i - 5.5) * 0.025, -0.02 + (i - 5.5) * 0.012],
-    dist: 15,
+    at: [focus.x - 3.4, focus.y - 0.15, focus.z + (i - 3.5) * 0.28],
+    look: [Math.PI / 2 + (i - 3.5) * 0.02, -0.04 + (i - 3.5) * 0.01],
+    dist: 9,
     breath: 4,
     name: `lantern-${String(i).padStart(2, "0")}`,
-    still: i === 5 ? "empyrean-lantern-sky.jpg" : "",
+    still: i === 3 ? "empyrean-lantern-close.jpg" : "",
   });
 }
-// Quiet Rim: stand south-east of the beacon and look west. A steeper pitch
-// fills the frame with paving and loses the column on the horizon; this one
-// keeps the lantern head, the beam and the rings beside an ordinary bench.
-for (let i = 0; i < 8; i++) {
-  const yaw = Math.PI / 2 + (i - 3.5) * 0.018;
+// Look up from the cistern so several papers share the sky between the towers.
+for (let i = 0; i < 6; i++) {
   shots.push({
-    at: [RIM.x + 5, 622.2, RIM.z + 3],
-    look: [yaw, 0.12],
-    dist: 11,
+    at: [0, 623, 40],
+    look: [0.05 + (i - 2.5) * 0.018, -0.62],
+    dist: 16,
+    breath: 2,
+    name: `cluster-${String(i).padStart(2, "0")}`,
+    still: i === 2 ? "empyrean-lantern-sky.jpg" : "",
+    placeCluster: i === 0,
+  });
+}
+// Quiet Rim from the east: crescent seat, bench and beacon share the frame,
+// and the sunset sits to the right of the column rather than behind it.
+for (let i = 0; i < 6; i++) {
+  shots.push({
+    at: [-314.2, 622.4, 29.2],
+    look: [1.72 + (i - 2.5) * 0.012, 0.2],
+    dist: 10,
     breath: 3,
     name: `rim-${String(i).padStart(2, "0")}`,
-    still: i === 3 ? "empyrean-quiet-rim.jpg" : "",
+    still: i === 2 ? "empyrean-quiet-rim.jpg" : "",
   });
 }
 
-// EMP_ONLY=rim,horizon reshoots those beats and leaves the other frames in place.
 const only = (process.env.EMP_ONLY ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const wantShot = (name) => only.length === 0 || only.some((p) => name.startsWith(p));
 const wantHorizon = only.length === 0 || only.includes("horizon");
@@ -171,6 +188,14 @@ for (const shot of shots) {
     n++;
     continue;
   }
+  if (shot.placeCluster) {
+    await page.evaluate(({ pool, notes }) => {
+      const d = window.__empyrean;
+      for (const [text, x, y, z] of notes) {
+        d.placeLantern(text, x, y, z);
+      }
+    }, { pool: POOL, notes: CLUSTER });
+  }
   await page.evaluate((s) => {
     const d = window.__empyrean;
     d.freeze(true);
@@ -179,9 +204,6 @@ for (const shot of shots) {
     d.look(s.look[0], s.look[1]);
     d.dist(s.dist);
   }, shot);
-  // Warp clears the camera's placed flag, so the next frame snaps. Wait for
-  // that frame: a wall-clock pause under SwiftShader often screenshots the
-  // picture from before the snap.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   if (firstShot) await page.waitForTimeout(1500);
   firstShot = false;
@@ -203,15 +225,28 @@ if (wantHorizon) {
     console.error("horizon frame never attached");
   } else {
     await garden.waitForFunction(() => typeof window.__horizon === "object" && window.__horizon.lanterns() >= 5, null, { timeout: 60000 });
-    await page.waitForTimeout(4000);
     await garden.evaluate(() => {
+      window.__horizon.framePond();
       const w = document.getElementById("welcome");
       if (w) w.hidden = true;
       document.getElementById("lanternAsk")?.setAttribute("hidden", "");
     });
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${STILLS}/horizon-lanterns.jpg`, type: "jpeg", quality: 86 });
-    console.log("still horizon-lanterns.jpg");
+    // The passport stamp sits over the pond for about three seconds.
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => {
+      document.querySelectorAll('[aria-live="polite"]').forEach((el) => el.remove());
+    });
+    for (let i = 0; i < 6; i++) {
+      await page.waitForTimeout(700);
+      const file = `${FRAMES}/${String(n).padStart(2, "0")}.jpg`;
+      await page.screenshot({ path: file, type: "jpeg", quality: 82 });
+      if (i === 2) {
+        await page.screenshot({ path: `${STILLS}/horizon-lanterns.jpg`, type: "jpeg", quality: 86 });
+        console.log("still horizon-lanterns.jpg");
+      }
+      console.log(`horizon-${String(i).padStart(2, "0")}`, file);
+      n++;
+    }
   }
 }
 
@@ -229,13 +264,4 @@ execFileSync("ffmpeg", [
   OUT,
 ], { stdio: "inherit" });
 
-const gif = OUT.replace(/\.mp4$/, ".gif");
-execFileSync("ffmpeg", [
-  "-y",
-  "-framerate", "2",
-  "-i", `${FRAMES}/%02d.jpg`,
-  "-vf", "fps=2,scale=640:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse",
-  gif,
-], { stdio: "inherit" });
-
-console.log("wrote", OUT);
+console.log("wrote", OUT, "frames", n);

@@ -158,7 +158,7 @@ describe("the reference behind ?", () => {
     // "Q / E roll", and a substring check would have called that a hit.
     const bound = keyReference({ scheme: "simple", schemeLabel: "SIMPLE", assist: true, flySens: 1 })
       .flatMap(([, rows]: [string, Chip[]]) => rows.map((r) => r[0]));
-    for (const k of ["V", "F", "G", "T", "M", "E", "1 - 5", "TAB", "X", "SHIFT"]) {
+    for (const k of ["V", "F", "G", "T", "M", "E", "1 - 6", "TAB", "X", "SHIFT"]) {
       expect(bound).toContain(k);
     }
   });
