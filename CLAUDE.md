@@ -515,6 +515,15 @@ the east beach north of z 45 is the Volt Loop's stunt lane. Keep clear of the Ci
   S brakes, cornering too hard skids, walls scrape. Pays 25/12/6/3 into the
   Wilds' daily cap. `__cityWilds.chariot.{start, sim(s, auto), steer, whip,
   brake, quit, debug}`; `src/test/cityColosseum.test.ts` races it.
+  **Watch or join** (Kai, Dec 20 2026; `arenaRules.ts` pure, `arena.ts`):
+  E in the stands or at the west gate watches the games (an exhibition race
+  with four computer drivers, then two gladiators, round and round until
+  you leave); E at the weapon racks by the east gate fights a gladiator,
+  sword and shield against a spear or the other way round (Space strikes,
+  Shift blocks, A/D circle; your city body is hidden and you are the gold
+  gladiator, via `hideBody` on the shot). Pays 20 a win, 4 a loss, in the
+  Wilds' cap. `__cityWilds.gladiator.{fight(w), watch(p), sim(s, auto),
+  move, attack, block, leave, debug}`; `src/test/cityArena.test.ts`.
 - `?spawn=wilds|wildsbridge|pyramid|tomb|sphinx|watchers|quarry|colosseum|chariot|falls|statue|oasis`;
   `window.__cityWilds.{go, act, ui, light, answer, launch, height, debug,
   resetScarabs}`;

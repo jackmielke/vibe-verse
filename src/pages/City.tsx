@@ -9498,6 +9498,7 @@ export default function City() {
       pull: (side: "left" | "right") => wilds.pull(side),
       watchers: wilds.watchers,
       chariot: wilds.chariot,
+      gladiator: wilds.gladiator,
     };
     // /city?spawn=zoo: on the plaza inside the gate, looking at the jeep.
     zooSpawnRef.current = () => {
@@ -13785,7 +13786,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot)) modelHolder.visible = false;
+            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);

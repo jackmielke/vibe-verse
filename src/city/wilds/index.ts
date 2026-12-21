@@ -24,7 +24,8 @@ import { Kit } from "@/city/cableCar/kit";
 import { BRIDGE_GAP as PARK_BRIDGE_GAP } from "@/city/park/layout";
 import { buildTomb } from "./tomb";
 import { buildWatchers, type WalkUi } from "./watchers";
-import { buildColosseum, type RaceUi } from "./colosseum";
+import { buildColosseum, type Colosseum, type RaceUi } from "./colosseum";
+import type { ArenaUi } from "./arena";
 import { colosseumPushOut } from "./colosseumLayout";
 import {
   AHU,
@@ -117,6 +118,8 @@ export interface WildsUi {
   walk: WalkUi | null;
   /** The chariot race, while it runs. */
   race: RaceUi | null;
+  /** The Colosseum's games: watching, or your gladiator bout. */
+  arena: ArenaUi | null;
 }
 
 export interface Wilds {
@@ -145,8 +148,10 @@ export interface Wilds {
   watchers: { reset(): void; skipTo(s: number): void; debug(): Record<string, unknown> };
   /** The chariot race: touch controls, and scripts' hooks. */
   chariot: { steer(s: number): void; whip(): void; brake(on: boolean): void; start(): void; sim(seconds: number, auto?: boolean): RaceUi | null; quit(): void; debug(): Record<string, unknown> };
-  /** The camera while you race a chariot, and your body's heading. */
-  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  /** Gladiators: touch controls, and scripts' hooks. */
+  gladiator: Colosseum["gladiator"];
+  /** The camera while you race a chariot, watch the games or fight (hideBody: you are drawn as the gold gladiator). */
+  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean } | null;
   carryYaw(): number | null;
   launch(): void;
   dispose(): void;
@@ -1658,6 +1663,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
         dash: dashT0 !== null ? { t: time - dashT0, best: dashBest } : null,
         walk: watchers.walk(),
         race: colosseum.race(),
+        arena: colosseum.arena(),
       };
     },
     spawn(which) {
@@ -1681,6 +1687,7 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
       quit: () => colosseum.quit(),
       debug: () => colosseum.debug(),
     },
+    gladiator: colosseum.gladiator,
     cameraShot: (aspect) => colosseum.cameraShot(aspect),
     carryYaw: () => colosseum.yaw(),
     resetScarabs() {

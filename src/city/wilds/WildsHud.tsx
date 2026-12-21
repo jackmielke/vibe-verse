@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Wilds, WildsUi } from "./index";
 import type { WalkUi } from "./watchers";
 import type { RaceUi } from "./colosseum";
+import type { ArenaUi } from "./arena";
 
 const PULL_WORDS: Record<string, string> = {
   perfect: "Perfect pull!",
@@ -162,6 +163,69 @@ function RacePanel(props: { race: RaceUi; wilds: React.MutableRefObject<Wilds | 
   );
 }
 
+/** The Colosseum's games: two health bars, the call, and (in a fight on a phone) the controls. */
+function ArenaPanel(props: { arena: ArenaUi; wilds: React.MutableRefObject<Wilds | null>; isTouch: boolean }) {
+  const { arena } = props;
+  const g = () => props.wilds.current?.gladiator;
+  const duel = arena.mode === "duel";
+  const hold = (fwd: number, side: number) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); g()?.move(fwd, side); },
+    onPointerUp: () => g()?.move(0, 0),
+    onPointerLeave: () => g()?.move(0, 0),
+    onPointerCancel: () => g()?.move(0, 0),
+  });
+  const btn = "rounded-xl border-2 border-amber-200/70 bg-white/10 py-3 text-base font-semibold active:bg-white/25 touch-none";
+  const W = (w: string) => (w === "sword" ? "🗡️" : "🔱");
+  return (
+    <div className="glass-panel backdrop-blur-md border-2 border-amber-300/80 text-white rounded-2xl px-4 py-3 w-[min(480px,94vw)]" style={{ background: "rgba(42,28,12,0.78)" }} data-testid="arena-panel">
+      <div className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.2em] text-amber-200/90">
+        <span>{arena.event === "chariots" ? "🐎 Watching the chariots" : duel ? "🏛️ Gladiator bout" : "🏟️ Watching the gladiators"}</span>
+        <button className="rounded-full px-2 py-0.5 text-[11px] normal-case tracking-normal hover:bg-white/15" onClick={(e) => { g()?.leave(); e.currentTarget.blur(); }}>
+          Leave (E)
+        </button>
+      </div>
+      {arena.event === "chariots" ? (
+        <p className="mt-2 text-center text-sm text-amber-50/90">Four teams, four laps. The gladiators fight after the race.</p>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            {arena.side.map((sd, i) => (
+              <div key={i}>
+                <div className={`flex justify-between text-xs ${i === 1 ? "flex-row-reverse" : ""}`}>
+                  <span className="font-semibold">{W(sd.weapon)} {sd.name}</span>
+                  <span className="tabular-nums opacity-80">{sd.hp}</span>
+                </div>
+                <div className={`mt-1 h-2.5 overflow-hidden rounded-full bg-black/40 ${i === 1 ? "flex justify-end" : ""}`}>
+                  <div className="h-full transition-[width] duration-150" style={{ width: `${sd.hp}%`, background: i === 0 ? "linear-gradient(90deg,#d99a2b,#ffe08a)" : "linear-gradient(90deg,#e06a4a,#a32a2a)" }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 h-5 text-center text-sm font-semibold text-amber-100">
+            {arena.phase === "intro"
+              ? `Ready... ${Math.max(1, Math.ceil(arena.t))}`
+              : arena.phase === "done"
+                ? arena.winner === 0
+                  ? duel ? "🏆 You win! The crowd roars" : `🏆 ${arena.side[0].name} wins`
+                  : duel ? "👍 The Emperor spares you" : `🏆 ${arena.side[1].name} wins`
+                : arena.call ?? (duel ? (props.isTouch ? "Hit, block, circle round them" : "Space to strike, hold Shift to block, A and D to circle") : "")}
+          </div>
+          {duel && props.isTouch && arena.phase !== "done" && (
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <button className={btn} {...hold(0, 1)}>⟲</button>
+              <button className={btn} {...hold(1, 0)}>▲</button>
+              <button className={btn} {...hold(0, -1)}>⟳</button>
+              <button className={btn} onPointerDown={(e) => { e.preventDefault(); g()?.block(true); }} onPointerUp={() => g()?.block(false)} onPointerLeave={() => g()?.block(false)}>🛡️ Block</button>
+              <button className={btn} {...hold(-1, 0)}>▼</button>
+              <button className={btn} onPointerDown={(e) => { e.preventDefault(); g()?.attack(); }}>⚔️ Strike</button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; isTouch: boolean; onAct: () => void }) {
   const [ui, setUi] = useState<WildsUi | null>(null);
   const lastKey = useRef("");
@@ -169,13 +233,13 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
     let id = 0;
     const tick = () => {
       const u = props.wilds.current?.ui() ?? null;
-      const show = u && (u.near || u.card || u.riddle || u.braziers || u.walk || u.race) ? u : null;
+      const show = u && (u.near || u.card || u.riddle || u.braziers || u.walk || u.race || u.arena) ? u : null;
       const key = show ? JSON.stringify(show) : "";
       if (key !== lastKey.current) {
         lastKey.current = key;
         setUi(show);
       }
-      id = window.setTimeout(tick, show?.race ? 100 : 250);
+      id = window.setTimeout(tick, show?.race || show?.arena ? 100 : 250);
     };
     tick();
     return () => window.clearTimeout(id);
@@ -188,6 +252,7 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
   const blur = (e: React.MouseEvent<HTMLButtonElement>) => e.currentTarget.blur();
   return (
     <div className="flex flex-col items-center gap-2 pointer-events-auto select-none max-w-[92vw]" data-wilds>
+      {ui.arena && <ArenaPanel arena={ui.arena} wilds={props.wilds} isTouch={props.isTouch} />}
       {ui.race && <RacePanel race={ui.race} wilds={props.wilds} isTouch={props.isTouch} />}
       {ui.walk && <WalkPanel walk={ui.walk} wilds={props.wilds} isTouch={props.isTouch} />}
       {ui.dash && (
@@ -253,7 +318,7 @@ export function WildsHud(props: { wilds: React.MutableRefObject<Wilds | null>; i
           )}
         </div>
       )}
-      {ui.near && (
+      {ui.near && !ui.arena && (
         <button
           onClick={(e) => {
             props.onAct();
