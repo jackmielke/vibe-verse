@@ -124,7 +124,7 @@ type Travel =
   | { kind: "vine"; up: boolean; raft: boolean; start: number }
   | { kind: "root"; up: boolean; t: number }
   | { kind: "dock"; from: V3; t: number }
-  | { kind: "slide"; t: number; start: number; steer: number; caught: boolean[]; from: number; pitch: number; cam: V3 | null }
+  | { kind: "slide"; t: number; start: number; steer: number; caught: boolean[]; from: number; pitch: number; cam: V3 | null; eye: V3; fwd: V3; turn: number; yaw: number | null }
   | { kind: "swing"; t: number; start: number };
 
 export type Blueprint = ReturnType<typeof buildBlueprint>;
@@ -137,7 +137,11 @@ const QUILL_LINES = [
   "Take one, carry it out to whoever built it. I would do it myself, but I am very bad at stairs.",
 ];
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 export function buildBlueprint(deps: BlueprintDeps) {
+  let slideFirst = true;
+  const lean = new THREE.Vector3();
   const low = deps.lowDetail;
   const look = buildLook();
   const signs = buildSigns(low ? 1024 : 2048);
@@ -231,7 +235,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
       {
         // From the top, or from wherever along the water you are standing.
         const from = rideTime(slideFrom(...local(p)) ?? 0);
-        travel = { kind: "slide", t: from, start: Date.now() - (from - PUSH_LOST) * 1000, steer: 0, caught: LOTUS.map(() => false), from, pitch: 0, cam: null };
+        travel = { kind: "slide", t: from, start: Date.now() - (from - PUSH_LOST) * 1000, steer: 0, caught: LOTUS.map(() => false), from, pitch: 0, cam: null, eye: [0, 0, 0], fwd: [0, 0, 0], turn: 0, yaw: null };
         audio.whoosh(false, 2);
         audio.splash(0.4);
       }
@@ -335,7 +339,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
     }
   };
 
-  const carry = (dt: number, steer: number): V3 | null => {
+  const carry = (dt: number, steer: number, yaw: number): V3 | null => {
     face = null;
     if (!travel) return null;
     const turnTo = (a: V3, b: V3) => {
@@ -384,7 +388,19 @@ export function buildBlueprint(deps: BlueprintDeps) {
       if (!flying) p[1] -= r.up * Math.max(0, 1 - (tr.t - tr.from) / 0.7);
       turnTo(p, next);
       const run = Math.hypot(next[0] - p[0], next[2] - p[2]) || 1;
-      tr.pitch += (Math.max(-0.75, Math.min(0.5, -Math.atan2(next[1] - p[1], run) * -1)) - tr.pitch) * Math.min(1, dt * 9);
+      tr.pitch += (Math.max(-0.5, Math.min(0.75, -Math.atan2(next[1] - p[1], run))) - tr.pitch) * Math.min(1, dt * 9);
+      // Your own eyes, sitting on the pad: down the water, eased so a drop
+      // tips you over it instead of snapping. A drag looks round, then lets go.
+      {
+        const far = slideAt(tr.t + 0.5, tr.steer), dx = far[0] - p[0], dy = (far[1] - p[1]) * 0.8 - 0.35, dz = far[2] - p[2], l = Math.hypot(dx, dy, dz);
+        const e = tr.yaw === null ? 1 : Math.min(1, dt * 7);
+        // The last half second before the sea has nothing further ahead to look at.
+        if (l > 2) tr.fwd = [tr.fwd[0] + (dx / l - tr.fwd[0]) * e, tr.fwd[1] + (dy / l - tr.fwd[1]) * e, tr.fwd[2] + (dz / l - tr.fwd[2]) * e];
+        const turned = tr.yaw === null ? 0 : Math.atan2(Math.sin(yaw - tr.yaw), Math.cos(yaw - tr.yaw));
+        tr.turn = Math.max(-2.4, Math.min(2.4, tr.turn + turned)) * Math.max(0, 1 - dt * 0.7);
+        tr.yaw = yaw;
+        tr.eye = [p[0], p[1] + 1.12, p[2]];
+      }
       wake(p, r.v, tr.steer, flying ? 1 : Math.min(1, r.up / 0.3), run, next, dt);
       for (const s of RIDE_SPLASHES) if (was < s.t && tr.t >= s.t && tr.t - tr.from > 0.7) {
         audio.splash(s.power);
@@ -438,12 +454,12 @@ export function buildBlueprint(deps: BlueprintDeps) {
     entrance: new THREE.Vector3(DOCK_SPOT[0] + CENTER[0], DOCK_SPOT[1] + CENTER[1] + 0.05, DOCK_SPOT[2] + CENTER[2]),
     knot: new THREE.Vector3(PIER_KNOT[0] + 2.2, PIER_KNOT[1] + 0.05, PIER_KNOT[2]),
 
-    update(dt: number, p: THREE.Vector3, cam: THREE.Vector3, o: { sky: SkyLook; muted: boolean; steer: number; moving: boolean; grounded: boolean }): THREE.Vector3 | null {
+    update(dt: number, p: THREE.Vector3, cam: THREE.Vector3, o: { sky: SkyLook; muted: boolean; steer: number; moving: boolean; grounded: boolean; yaw: number }): THREE.Vector3 | null {
       clock += dt;
       look.u.uTime.value = clock % 3600;
       camL.copy(cam).sub(root.position);
       const dist = camL.length();
-      const moved = carry(dt, o.steer);
+      const moved = carry(dt, o.steer, o.yaw);
       if (moved) out.set(...moved);
       me.copy(moved ? out : p).sub(root.position);
       const was = zone;
@@ -471,7 +487,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
         home: shown,
         carrying,
         me,
-        slide: travel?.kind === "slide" ? { p: [me.x, me.y - 0.06, me.z], yaw: face ?? 0, pitch: travel.pitch, roll: -travel.steer * 0.3, caught: travel.caught } : null,
+        slide: travel?.kind === "slide" ? { p: [me.x, me.y - 0.06, me.z], yaw: slideFirst ? Math.atan2(travel.fwd[0], travel.fwd[2]) : face ?? 0, pitch: travel.pitch, roll: -travel.steer * 0.3, caught: travel.caught } : null,
         swing: travel?.kind === "swing" ? swingAt(travel.t) : null,
         petals,
         inside: int.hall.visible && (inPlanet || dist < 260),
@@ -517,6 +533,11 @@ export function buildBlueprint(deps: BlueprintDeps) {
 
     busy: () => travel !== null || form,
     riding: () => travel?.kind ?? null,
+    /** The lily pad opens in first person; the 1st / 3rd switch or V changes it, and it stays changed for the visit. */
+    slideFirst: () => slideFirst,
+    toggleView() {
+      slideFirst = !slideFirst;
+    },
     heading: () => face,
     /** Which held pose the body takes on a ride. */
     pose: (): string | null => (travel?.kind === "swing" || travel?.kind === "slide" ? "rest-bench" : null),
@@ -555,7 +576,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
       };
     },
 
-    cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean } | null {
+    cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean; up?: THREE.Vector3 } | null {
       const tall = aspect < 1 ? 1.3 : 1;
       const at = (p: V3, v: THREE.Vector3) => v.set(p[0] + CENTER[0], p[1] + CENTER[1], p[2] + CENTER[2]);
       if (bloomShot > 0) {
@@ -567,6 +588,14 @@ export function buildBlueprint(deps: BlueprintDeps) {
       }
       if (travel?.kind === "slide") {
         const t = travel.t, st = travel.steer;
+        if (slideFirst) {
+          const f = travel.fwd, c = Math.cos(travel.turn), s = Math.sin(travel.turn), e = travel.eye;
+          at(e, eye);
+          at([e[0] + f[0] * c + f[2] * s, e[1] + f[1], e[2] + f[2] * c - f[0] * s], aim);
+          // Lean with the pad, a little.
+          lean.set(-f[2], 0, f[0]).multiplyScalar(st * 0.1).add(UP).normalize();
+          return { eye, look: aim, fov: Math.min(100, (70 + Math.min(16, rideAt(Math.min(t, SLIDE_T)).v * 1.1)) * tall), hideBody: true, up: lean };
+        }
         if (t < SLIDE_T - 0.4) {
           // Close behind and low, so the drops open up in front of you. The
           // camera stays nearer the water than you do: a jump goes up the frame.

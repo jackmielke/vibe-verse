@@ -62,7 +62,7 @@ export function BlueprintHud(props: { planet: React.MutableRefObject<Blueprint |
         </div>
       )}
       {ui.slide && (
-        <div className="pointer-events-none fixed inset-x-0 top-16 z-30 select-none text-center text-white" style={shade} data-bp-slide>
+        <div className={`pointer-events-none fixed inset-x-0 z-30 select-none text-center text-white ${props.isTouch ? "top-[15.5rem]" : "top-16"}`} style={shade} data-bp-slide>
           <span className="rounded-full px-4 py-2 text-sm font-semibold tabular-nums" style={glass}>
             🪷 {ui.slide.lotus} of {ui.slide.of}
             <span className="mx-2 opacity-40">|</span>

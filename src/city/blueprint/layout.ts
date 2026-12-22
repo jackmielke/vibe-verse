@@ -81,6 +81,8 @@ export const WALK: readonly [number, number] = [7, 11];
 export const TERRACE: readonly [number, number] = [11, 23.7];
 export const LIP_D = 1.3;
 export const PARAPET = 0.9;
+/** Where the Pour's parapet is left open, for the water and whoever is on it. */
+export const POUR_GAP: readonly [number, number] = [0.015, 0.05];
 /** The water in canyon 2 runs beside the stair. */
 export const POUR = 2;
 export const CHANNEL: readonly [number, number] = [11, 14.6];
@@ -125,7 +127,7 @@ export const terraceCount = (f: number) => TERRACES[f];
 /** The floor of canyon i at s, d metres from the back wall. */
 export function canyonFloor(i: number, s: number, d: number): number {
   const y = yLine(s);
-  if (d > DEPTH - LIP_D) return i === POUR && s < 0.05 && s > 0.015 ? y - 0.35 : y + PARAPET;
+  if (d > DEPTH - LIP_D) return i === POUR && s < POUR_GAP[1] && s > POUR_GAP[0] ? y - 0.35 : y + PARAPET;
   if (i === POUR && d > CHANNEL[0] && d < CHANNEL[1] && s > 0.02 && s < 0.945) return y - 0.35;
   if (d > inner(i)) return terraceAt(i, s, d)?.y ?? y;
   return y;
@@ -339,12 +341,17 @@ const FLY_G = 9.5;
 /** Across the water you can steer this far each side. */
 export const STEER = 1.15;
 
+/** How far out the middle of the stream runs at s: straight down its channel, then across the last yard and off the edge. */
+export function streamD(s: number): number {
+  const out = Math.max(0, Math.min(1, (0.075 - s) / 0.045));
+  return CHANNEL_MID + (DEPTH + 1.5 - CHANNEL_MID) * out * out;
+}
+
 /** On the water: k from 0 (top) to 1 (the lip). */
 export function slideOn(k: number, steer = 0): V3 {
   const e = Math.max(0, Math.min(1, k));
   const s = SLIDE_S0 + (SLIDE_S1 - SLIDE_S0) * e;
-  const out = Math.max(0, Math.min(1, (0.075 - s) / 0.045));
-  const d = CHANNEL_MID + steer + (DEPTH + 1.5 - CHANNEL_MID) * out * out;
+  const d = streamD(s) + steer;
   const r = rhoIn(s) + d, t = thetaAt(POUR, s);
   // Leaning takes you a little way up the side.
   return [r * Math.cos(t), yLine(s) + 0.05 + 0.22 * (steer / STEER) ** 2, r * Math.sin(t)];

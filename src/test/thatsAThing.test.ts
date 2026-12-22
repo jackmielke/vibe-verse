@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { autopilot, drain, FRIENDIES, levelJar, newGame, send, STAGES, step, UNITS, type Game } from "@/thing/game";
+import { autopilot, BADDIES, hurt, make, DEFAULT_SQUAD, drain, FRIENDIES, LEGENDS, levelJar, newGame, send, SQUAD_SIZE, STAGES, step, UNITS, type Game, type Kind } from "@/thing/game";
+
+const LEGEND_SQUAD: Kind[] = ["sunny", "fluff", "boombox", "rex", "chill"];
 
 function run(g: Game, seconds: number, play: (g: Game) => void) {
   for (let t = 0; t < seconds && !g.over; t += 1 / 30) {
@@ -11,9 +13,14 @@ function run(g: Game, seconds: number, play: (g: Game) => void) {
 }
 
 describe("That's a Thing", () => {
-  it("has three friendies and three bad vibes", () => {
-    expect(FRIENDIES).toHaveLength(3);
-    expect(Object.values(UNITS).filter((u) => u.side === "bad")).toHaveLength(3);
+  it("has six common friendies, two legendaries and seven bad vibes", () => {
+    expect(FRIENDIES).toHaveLength(8);
+    expect(LEGENDS).toEqual(["rex", "chill"]);
+    expect(BADDIES).toHaveLength(9);
+    for (const k of FRIENDIES) expect(UNITS[k].side).toBe("good");
+    for (const k of BADDIES) expect(UNITS[k].side).toBe("bad");
+    expect(DEFAULT_SQUAD).toHaveLength(SQUAD_SIZE);
+    expect(LEGEND_SQUAD).toHaveLength(SQUAD_SIZE);
   });
 
   it("loses if you never send anybody", () => {
@@ -21,12 +28,15 @@ describe("That's a Thing", () => {
     expect(g.over?.won).toBe(false);
   });
 
+  // The first three stages fall to commons alone; the last three are where
+  // the legendaries earn their keep.
   for (let s = 0; s < STAGES.length; s++) {
+    const squad = s < 3 ? DEFAULT_SQUAD : LEGEND_SQUAD;
     it(`the autopilot clears ${STAGES[s].name} on several seeds`, () => {
       let wins = 0;
       const times: number[] = [];
       for (const seed of [1, 2, 3, 4, 5]) {
-        const g = run(newGame(s, seed), 900, autopilot);
+        const g = run(newGame(s, seed), 900, (g) => autopilot(g, squad));
         if (g.over?.won) {
           wins++;
           times.push(Math.round(g.over.time));
@@ -36,6 +46,30 @@ describe("That's a Thing", () => {
       expect(wins).toBeGreaterThanOrEqual(4);
     });
   }
+
+  it("the last stage is led by King Gloom", () => {
+    expect(STAGES[STAGES.length - 1].boss).toBe("king");
+    const g = newGame(STAGES.length - 1, 3);
+    g.fortHp = g.fortMax * 0.4;
+    step(g, 1 / 30);
+    expect(g.units.some((u) => u.kind === "king")).toBe(true);
+  });
+
+  it("Rattles pulls itself back together once, and Boo-Hoo shrugs off half a single hit", () => {
+    const g = newGame(6, 1);
+    const sk = make(g, "bones");
+    hurt(g, sk, 9999, false);
+    expect(sk.state).not.toBe("dead");
+    expect(sk.hp).toBeGreaterThan(0);
+    hurt(g, sk, 9999, false);
+    expect(sk.state).toBe("dead");
+    const gh = make(g, "boohoo");
+    const full = gh.hp;
+    hurt(g, gh, 40, false);
+    expect(full - gh.hp).toBeCloseTo(20);
+    hurt(g, gh, 40, true);
+    expect(full - gh.hp).toBeCloseTo(60);
+  });
 
   it("spending checks the wallet and the cooldown", () => {
     const g = newGame(0, 1);

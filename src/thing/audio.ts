@@ -98,12 +98,12 @@ export class ThingAudio {
           }
           break;
         case "hit":
-          if (e.kind === "boombox") {
+          if (e.kind === "boombox" || e.kind === "chill" || e.kind === "bubbles") {
             if (this.ok("boom", 0.2)) {
               this.tone("sine", 120, 50, 0.3, 0.3);
               this.tone("square", 880, 660, 0.12, 0.05, 0.02);
             }
-          } else if (e.kind === "golem") {
+          } else if (e.kind === "golem" || e.kind === "rex" || e.kind === "king" || e.kind === "hugs") {
             if (this.ok("stomp", 0.2)) {
               this.tone("sine", 90, 40, 0.35, 0.35);
               this.noise(0.25, 0.15, 500);
@@ -136,6 +136,9 @@ export class ThingAudio {
           break;
         case "jar":
           [660, 880, 1320].forEach((f, i) => this.tone("sine", f, f, 0.15, 0.1, 0.07 * i));
+          break;
+        case "rise":
+          if (this.ok("rise", 0.15)) [0, 0.05, 0.1, 0.15].forEach((d, i) => this.tone("square", 900 - i * 90, 700 - i * 90, 0.04, 0.05, d));
           break;
         case "rush":
           [220, 207, 196, 185].forEach((f, i) => this.tone("sawtooth", f, f * 0.98, 0.3, 0.07, 0.25 * i));

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T18:13:37.190Z",
+ "generated": "2026-12-22T19:54:04.867Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -1029,8 +1029,8 @@
    "name": "That's a Thing",
    "emoji": "🌈",
    "kind": "game",
-   "blurb": "Good vibes versus bad vibes, down one lane. Spend your Vibes to send friendies out of the Vibe Tower: Sunny is quick and cheap, Fluff the cloud soaks up hits, and Boombox blasts the whole crowd from far back. Grumps, Gloom Golems and Buzzkills march the other way from the Gloom Fort. Pop them to fill your Vibe Jar, level it up, fire the Good Vibes Blast, and knock the fort down. Three stages, three stars each.",
-   "status": "Playable on phone and desktop (1 2 3 to send, Q for the jar, Space to blast)",
+   "blurb": "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems, then the graveyard's Rattles and Boo-Hoo. Eight stages end in the Gloom Crypt, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+   "status": "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
    "source": "src/thing + src/pages/ThatsAThing.tsx",
    "url": "https://myvibeverse.com/thats-a-thing"
   },
@@ -4510,6 +4510,30 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🦖",
+   "title": "That's a Thing: legends, a squad and five new stages",
+   "body": "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it past King Gloom's Castle into the graveyard, where Rattles the skeleton puts itself back together and Boo-Hoo the ghost lets single hits pass halfway through. Play it in the Vibe Arcade or on its own.",
+   "route": "/thats-a-thing",
+   "world": "That's a Thing"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "👀",
+   "title": "First person, one tap away",
+   "body": "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
+   "route": "/city?spawn=thepour",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🐢",
+   "title": "Vibey Pinball slows down",
+   "body": "Pick a table speed before you play. Chill is the new default and gives you time to react, Classic is a real table's pace, and Turbo is the old full speed. Your pick is remembered.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌈",
    "title": "That's a Thing: good vibes versus bad vibes",
    "body": "A new cabinet in the Vibe Arcade. Send Sunny, Fluff and Boombox out of the Vibe Tower to fight off Grumps, Gloom Golems and Buzzkills, level up your Vibe Jar, fire the Good Vibes Blast and knock over the Gloom Fort. Three stages to clear, three stars on each.",
@@ -4962,30 +4986,6 @@
    "title": "Vibe City chat: Nearby and Everyone tabs",
    "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
    "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "⚾",
-   "title": "The Vibe Ballpark floats now",
-   "body": "The ballpark lifted off the north shore and now floats high over the bay behind the Opera House and Vibe Hill, near the Trader Joe's islands. Ride the Sky Lift from the top of Vibe Hill (E on the glowing pad) straight up to the gate. Splash hits now drop all the way to the sea.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "✨",
-   "title": "The daily film waits until you ask",
-   "body": "Opening the Vibe Verse no longer plays a film over the page. When there is a new Daily, New glows. Open it and the film is at the top, and every day so far is still there to scroll.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-10",
-   "emoji": "🛠️",
-   "title": "Boats: real handling, bouncy crashes and explosions",
-   "body": "Boats now slide in hard turns, heel over, bob on a springy waterline and can be launched off a swell with a splash on landing. Bumping piers, buoys and other boats bounces you off and damages the hull. Wreck one and it smokes, burns, then blows up in a fireball with flying hull chunks, a shock ring and a water column that can set off nearby boats. You are thrown clear, and a fresh boat is back at",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

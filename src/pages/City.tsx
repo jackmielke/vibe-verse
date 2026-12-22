@@ -94,7 +94,7 @@ import { sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/share
 import { putWorldSetting } from "@/city/worldSettings";
 import { buildChristmas } from "@/city/christmas";
 import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
-import { CAM_MODES, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
+import { CAM_MODES, flipCamMode, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
 import { buildTurkey } from "@/city/turkey";
 import {
   buildOcean,
@@ -198,6 +198,7 @@ import { LifeStarHud } from "@/city/lifestar/LifeStarHud";
 import { buildBlueprint, type Blueprint, type BlueprintSpawn } from "@/city/blueprint";
 import { CENTER as BLUEPRINT_AT, R as BLUEPRINT_R } from "@/city/blueprint/layout";
 import { BlueprintHud } from "@/city/blueprint/BlueprintHud";
+import { ViewSwitch, type ViewNow } from "@/components/city/ViewSwitch";
 import { buildJungle, type Jungle } from "@/city/jungle";
 import { CENTER as JUNGLE_AT, R as JUNGLE_R, type JungleSpawn } from "@/city/jungle/layout";
 import { JungleHud } from "@/city/jungle/JungleHud";
@@ -1044,6 +1045,28 @@ export default function City() {
   const glitchGuardRef = useRef<GlitchGuard | null>(null);
   const camModeRef = useRef<CamMode>(camMode);
   camModeRef.current = camMode;
+  /** The third person to come back to from first: whichever was last in use. */
+  const thirdRef = useRef<CamMode>("default");
+  if (camMode !== "first") thirdRef.current = camMode;
+  /** A ride or a game has the camera and only one view of it (set by the frame loop). */
+  const camOwnedRef = useRef(false);
+  /** The 1st / 3rd switch under the minimap, and V. On a ride with two views it is that ride's. */
+  const readView = useCallback((): ViewNow | null => {
+    const bp = blueprintRef.current, park = parkRef.current;
+    if (bp?.riding() === "slide") return { first: bp.slideFirst(), ride: true };
+    if (park?.riding() === "coaster") return { first: park.ui().view === "pov", ride: true };
+    return camOwnedRef.current ? null : { first: camModeRef.current === "first", ride: false };
+  }, []);
+  const flipView = useCallback(() => {
+    const bp = blueprintRef.current, park = parkRef.current;
+    if (bp?.riding() === "slide") return bp.toggleView();
+    if (park?.riding() === "coaster") return park.toggleView();
+    if (camOwnedRef.current) return;
+    const next = flipCamMode(camModeRef.current, thirdRef.current);
+    camModeRef.current = next;
+    setCamMode(next);
+    saveCamMode(next);
+  }, []);
   const mayhemCycleRef = useRef<(() => void) | null>(null);
   /** What the number keys see: the guns you own and the one in hand. */
   const mayhemSlotsRef = useRef<{ owned: GunKind[]; gun: GunKind | null }>({ owned: [], gun: null });
@@ -7316,10 +7339,9 @@ export default function City() {
           });
         }
       }
-      if (e.code === "KeyV" && parkRef.current?.riding() === "coaster") {
-        parkRef.current.toggleView();
-      } else if (e.code === "KeyV") {
-        vrFirstPerson = !vrFirstPerson;
+      if (e.code === "KeyV" && !e.repeat && !e.ctrlKey && !e.metaKey) {
+        if (renderer.xr.isPresenting) vrFirstPerson = !vrFirstPerson;
+        else if (enteredRef.current) flipView();
       }
       // "P" takes / releases the zeppelin helm while standing on its deck.
       if (e.code === "KeyP" && ridingZeppelin) {
@@ -10874,6 +10896,7 @@ export default function City() {
        at once without a shader recompile (a tier change would compile every
        program again, which costs memory of its own and freezes the frame). */
     let memoryLow = false;
+    let cabinetDprDropped = false;
     const onMemoryWarning = () => {
       memoryLow = true;
       glitchGuard.setDprCap(1);
@@ -10885,6 +10908,14 @@ export default function City() {
       if (smallScreen && flyActive !== flyDprDropped) {
         flyDprDropped = flyActive;
         glitchGuard.setDprCap(flyActive || memoryLow ? 1 : Infinity);
+      }
+      // Phones: an arcade cabinet covers the whole screen and loads a second
+      // page in its frame. The city's drawing buffers are hidden behind it, so
+      // give them back while it is open (iOS killed the tab on opening a
+      // cabinet, which the app shows as the loading screen; Jack, Dec 22 2026).
+      if (smallScreen && cabinetOpenRef.current !== cabinetDprDropped) {
+        cabinetDprDropped = cabinetOpenRef.current;
+        glitchGuard.setDprCap(cabinetDprDropped ? 0.25 : flyActive || memoryLow ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || storyFilmRef.current || renderer.xr.isPresenting);
       const frameMs = now - lastTime;
@@ -12646,6 +12677,7 @@ export default function City() {
             steer: right - left + tm.x,
             moving: ["KeyW", "KeyA", "KeyS", "KeyD", "Escape"].some((k) => keys.has(k)) || Math.hypot(tm.x, tm.y) > 0.3,
             grounded: onGround,
+            yaw: camYaw,
           });
           if (bp) {
             player.position.copy(bp);
@@ -14728,7 +14760,10 @@ export default function City() {
         }
         // Binoculars (and dev shots): the landmarks take the camera.
         {
-          const lifeShot = lifeStar.cameraShot(camera.aspect) ?? blueprint.cameraShot(camera.aspect);
+          const starShot = lifeStar.cameraShot(camera.aspect);
+          const blueShot = starShot ? null : blueprint.cameraShot(camera.aspect);
+          const lifeShot = starShot ?? blueShot;
+          const rideUp = blueShot?.up;
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot() ?? spaceport.cameraShot();
           const airShot = airport.cameraShot();
@@ -14752,12 +14787,14 @@ export default function City() {
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
           const shot = devS ?? lifeShot ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
+          camOwnedRef.current = !!shot || !!activeMountRef.current || swimming || ridingBad !== null;
           if (shot) {
             camera.position.copy(shot.eye);
             // A jet's camera leans into the bank; everything else is upright.
             if (shot === jetShot && jetShot) camera.up.copy(jetShot.up);
             else if (shot === carShot && carShot) camera.up.copy(carShot.up);
             else if (shot === parkShot && parkShot?.up) camera.up.copy(parkShot.up);
+            else if (rideUp && shot === lifeShot) camera.up.copy(rideUp);
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
@@ -14875,7 +14912,10 @@ export default function City() {
          * tight behind them. `polygonOffset` on the pavement in district.ts is
          * the other half, and that one is resolution-independent.
          */
-        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
+        // Out of your own eyes the zoom you left behind means nothing: a pad or
+        // a doorway is an arm's length away.
+        const ownEyes = blueprint.riding() === "slide" || (camModeRef.current === "first" && !camOwnedRef.current);
+        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
         if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
           camera.near = wantNear;
           camera.updateProjectionMatrix();
@@ -16299,6 +16339,7 @@ export default function City() {
           hidden={!!cabinetGame || cinemaFull || !!royaleHud}
         />
       )}
+      {entered && !isLive && <ViewSwitch read={readView} onToggle={flipView} isTouch={isTouch} hidden={!!cabinetGame || cinemaFull || !!royaleHud} />}
 
       {/* World controls: day/night toggle + character picker. The
           blur() calls keep focus off the buttons so Space stays on

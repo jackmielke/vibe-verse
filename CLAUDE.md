@@ -285,12 +285,26 @@ kills the tab, `src/city/resume.ts` brings the player back: a heartbeat plus
 their last ordinary spot in sessionStorage (and a 3-minute localStorage copy
 for the iOS app's restarts, which arrive with `?restored=1`) skips the picker
 and stands them there. Off under a test browser unless `?resume`; `?resume=0`
-turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x.
+turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x. An arcade cabinet
+is a second copy of the app in a frame, so on a phone the city drops to 0.25x
+while one is open, and a page framed with `from=arcade` (`IN_CABINET` in
+App.tsx) skips the global hosts the city already runs (Jack, Dec 22 2026:
+opening a cabinet sent the iOS app back to the loading screen).
 
 **The phone HUD stays sparse.** The flight readout shows only in the air or on
 a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
+
+## First or third person (one switch, always there)
+
+`ViewSwitch.tsx`, the 1st / 3rd pill under the minimap on every device, and V
+(Jack, Dec 22 2026: "there should always be a button"). It flips `camMode`
+between first and the last third person used. A ride with two views of its own
+answers it instead (`readView` / `flipView` in City.tsx: the lily pad, the
+coaster), and it hides while a ride or game with one fixed view has the camera.
+A new ride with a first person view goes in those two functions, never a new
+button.
 
 ## Round solids (you cannot fly through the Moon)
 
@@ -955,6 +969,9 @@ device has not opened yet. **When you ship something a player would notice,
 add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
 checks the shape.
+A big feature also gets a screenshot: a 960x540 JPEG of a real frame at
+`public/whatsnew/<entry id>.jpg` and `image: "/whatsnew/<entry id>.jpg"` on
+the entry (Jack, Dec 22 2026: "screenshots for each big feature").
 
 ## The soundtrack
 
@@ -1831,6 +1848,7 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   `RIDE_SPLASHES` where it lands. `slideFrom` lets you hop on anywhere along
   the stream; the ride tag's start is shifted to match. Drops, mist and foam
   are two GPU pools (`spray.ts`). `node scripts/city-blueprint.mjs <dir> slide`.
+  It opens in first person (`slideFirst`), whatever the city's camera is on.
 - **Only what you can see is drawn**: the hall from its door or a landing, the
   garden from above or inside, leaves by distance. No real lights: lamps,
   windows and halos are emissive, eased by night. City clouds thin out as they

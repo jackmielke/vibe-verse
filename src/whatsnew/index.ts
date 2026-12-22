@@ -33,6 +33,8 @@ export function fromAuto(file: string, raw: Partial<WhatsNewEntry>): WhatsNewEnt
     route: raw.route,
     world: raw.world,
     auto: true,
+    // A screenshot, only from our own public/whatsnew/ folder.
+    ...(typeof raw.image === "string" && /^\/whatsnew\/[\w.-]+\.(jpg|jpeg|png|webp)$/.test(raw.image) ? { image: raw.image } : {}),
     // Who asked for it (build mode's Requested-By). Shown on /creators.
     ...(typeof raw.by === "string" && raw.by.trim() ? { by: raw.by.trim().slice(0, 60) } : {}),
   };
