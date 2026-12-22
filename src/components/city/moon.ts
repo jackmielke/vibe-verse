@@ -16,6 +16,7 @@
  */
 import * as THREE from "three";
 import type { WorldBox } from "./cardboardIsland";
+import { sphere, type Solid } from "@/city/player/solids";
 
 export interface MoonWorld {
   group: THREE.Group;
@@ -27,6 +28,16 @@ export interface MoonWorld {
 }
 
 const MOON_RADIUS = 38;
+
+/**
+ * The moon's body as a collision solid. The pad is a box; this is the rest
+ * of it, so you can no longer fly through the side (Jack, Dec 22 2026).
+ * The sphere's centre sits MOON_RADIUS + 2.5 under the pad, as built below,
+ * a touch smaller than drawn so the cratered surface is what you touch.
+ */
+export function moonSolids(centerX: number, centerZ: number, topY: number, name = "moon"): Solid[] {
+  return [sphere(centerX, topY - MOON_RADIUS - 2.5, centerZ, MOON_RADIUS - 0.3, name)];
+}
 const PAD_HALF = 14; // half-size of the square landing zone
 
 // ------------------------------------------------------------------

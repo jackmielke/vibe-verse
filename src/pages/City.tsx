@@ -32,15 +32,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast, hushToasts, resetToasts } from "@/city/quietToast";
 import { Rocket } from "lucide-react";
 import { enableVR } from "@/lib/webxr";
-import { buildCardboardIsland, signTexture, VIBEVERSE_POSTER_URL, SNACK_MENU, type WorldBox } from "@/components/city/cardboardIsland";
+import { buildCardboardIsland, islandSolids, signTexture, VIBEVERSE_POSTER_URL, SNACK_MENU, type WorldBox } from "@/components/city/cardboardIsland";
 import { SITE, SPAWN } from "@/components/city/islandPlan";
 import VibeAccountCard from "@/components/VibeAccountCard";
 import VibeArc from "@/components/VibeArc";
 const iridescentArcUrl = "/models/iridescent-arc.glb";
-import { buildMoon } from "@/components/city/moon";
-import { buildMars } from "@/components/city/mars";
+import { buildMoon, moonSolids } from "@/components/city/moon";
+import { buildMars, marsSolids } from "@/components/city/mars";
 import { buildTradersGalaxy } from "@/components/city/tradersGalaxy";
-import { buildSkyIslands } from "@/components/city/skyIslands";
+import { buildSkyIslands, skyIslandSolids } from "@/components/city/skyIslands";
 import { buildPegasus, type PegasusWorld } from "@/components/city/pegasus";
 import { createRiderPose } from "@/components/city/riderPose";
 import { buildHelicopter } from "@/components/city/helicopter";
@@ -74,6 +74,11 @@ import {
   PLAYER_RADIUS,
 } from "@/lib/worldPhysics";
 import { CollisionWorld } from "@/city/player/collision";
+import { solidOverlaps, type Solid } from "@/city/player/solids";
+import { ballparkSolids } from "@/city/ballpark/layout";
+import { airportSolids } from "@/city/airport/layout";
+import { statueSolids } from "@/city/wilds/layout";
+import { burjSolids } from "@/city/burj/layout";
 import { buildDistrict } from "@/city/district";
 import { buildLandmarks, LANDMARK_RESERVE, type Landmarks } from "@/city/landmarks";
 import { LandmarkHud } from "@/city/landmarks/LandmarkHud";
@@ -3286,6 +3291,9 @@ export default function City() {
     // Held live by reference — every world that loads after this pushes its
     // own collision into the same array. See CollisionWorld's constructor.
     const boxes = district.boxes;
+    // Round solids (src/city/player/solids.ts), filled in as worlds build and
+    // handed to the CollisionWorld with the boxes.
+    const solids: Solid[] = [];
     const pads = district.pads;
     // The sea, the seabed and the beach the city sits on all come out of
     // `src/city/ocean.ts` — but it is built further down, after the sky
@@ -3332,7 +3340,7 @@ export default function City() {
     island.setSnackMenu(Math.max(0, Math.round(vibeBalanceRef.current)), {});
     // Vibe Links: six holes of mini golf on a green off the island's east
     // rim, over a rope bridge behind Ninja's Palace.
-    const golf = buildMiniGolf({ cx: ISLAND_X + 100, cz: ISLAND_Z, top: ISLAND_TOP, lowDetail: smallScreen });
+    const golf = buildMiniGolf({ cx: ISLAND_X + 100, cz: ISLAND_Z, top: ISLAND_TOP, lowDetail: smallScreen, solids });
     scene.add(golf.group);
     district.boxes.push(...golf.boxes);
     golfRef.current = golf;
@@ -3347,6 +3355,7 @@ export default function City() {
       mars: new THREE.Vector3(MARS_X + 9, MARS_TOP, MARS_Z + 9),
       lowDetail: smallScreen,
       muted: () => mutedRef.current,
+      solids,
     });
     scene.add(launch.group);
     district.boxes.push(...launch.boxes);
@@ -4157,6 +4166,7 @@ export default function City() {
       centerZ: TJS_Z,
       topY: TJS_TOP,
       boxes,
+      solids,
     });
     scene.add(tjsWorld.group);
 
@@ -5215,7 +5225,15 @@ export default function City() {
     const moonMat = new THREE.MeshBasicMaterial({ color: "#e8f1ff", fog: false });
     const moon = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 32), moonMat);
     moon.position.set(620, 430, -900);
-    scene.add(moon);
+    // The disk is part of the sky, so it travels with the camera like the
+    // stars do: its position (set by sky.ts and skyFade) is an offset from
+    // wherever you are. In world space it was a 60 m ball 430 m up that a
+    // jet could fly through (Jack, Dec 22 2026: "I'm able to fly through
+    // the moon").
+    const skyAnchor = new THREE.Group();
+    skyAnchor.name = "sky-anchor";
+    skyAnchor.add(moon);
+    scene.add(skyAnchor);
     const nightSky = createNightSky({ renderer, oldMoonMat: moonMat, quality: glitchGuard.tier.key });
     const stars = nightSky.group;
     scene.add(stars);
@@ -7494,8 +7512,25 @@ export default function City() {
     // this world uses and asserts it stays walkable. `boxes` is passed by
     // reference because worlds push into it as they load and the drifting
     // clouds mutate theirs in place every frame.
+    // Round solids: the bodies that are not boxes (src/city/player/solids.ts).
+    // Before these, the Moon was only as solid as its landing pad, and Mars,
+    // Moon II and the rock under every floating island were air you could
+    // fly straight through (Jack, Dec 22 2026). A new floating world or
+    // planet adds its body here, next to the geometry that draws it.
+    solids.push(
+      ...moonSolids(MOON_X, MOON_Z, MOON_TOP, "moon"),
+      ...moonSolids(MOON2_X, MOON2_Z, MOON2_TOP, "moon-2"),
+      ...marsSolids(MARS_X, MARS_Z, MARS_TOP),
+      ...islandSolids(ISLAND_X, ISLAND_Z, ISLAND_TOP),
+      ...skyIslandSolids(),
+      ...ballparkSolids(),
+      ...airportSolids(),
+      ...statueSolids(),
+      ...burjSolids(),
+    );
     const collision = new CollisionWorld(boxes, {
       radius: PLAYER_RADIUS,
+      solids,
       // Powder Peak's snow is computed, not boxed.
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
@@ -7524,6 +7559,76 @@ export default function City() {
     };
     const blockedAt = (x: number, z: number, y: number): boolean =>
       collision.isBlocked(x, z, y);
+    // `__citySolids.conflicts()` lists every collision box a solid swallows:
+    // a floor, a door or a stair inside a round solid is a place nobody can
+    // stand any more, so a new solid should come back with none.
+    (window as unknown as Record<string, unknown>).__citySolids = {
+      list: () => collision.solidList().map((s) => ({ ...s })),
+      at: (x: number, y: number, z: number) => collision.solidList().filter((s) => solidOverlaps(s, x, y, z, PLAYER_RADIUS, 1.7, 0.4)).map((s) => s.name),
+      conflicts: () => {
+        const out: { solid: string | undefined; box: WorldBox }[] = [];
+        for (const b of boxes) {
+          const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+          for (const s of collision.solidList()) {
+            // Standing on the box, in its middle: is that inside the solid?
+            if (solidOverlaps(s, cx, b.height, cz, PLAYER_RADIUS, 1.7, 0.4)) out.push({ solid: s.name, box: { ...b } });
+          }
+        }
+        return out;
+      },
+      /**
+       * Big closed meshes you can still fly through: samples points inside
+       * every large mesh (a ray up and a ray down both cross its surface an
+       * odd number of times) and reports the ones no box or solid holds.
+       * Slow, a debugging tool: `node scripts/city-solids.mjs`.
+       */
+      audit: (minSize = 20) => {
+        const ray = new THREE.Raycaster();
+        const up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
+        const bb = new THREE.Box3(), p = new THREE.Vector3();
+        const found: { name: string; path: string; box: number[]; open: number; of: number; at: number[] }[] = [];
+        scene.updateMatrixWorld(true);
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || !m.visible) return;
+          let shown = true;
+          for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) { shown = false; break; }
+          if (!shown) return;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          if (mats.every((mt) => mt.transparent || !mt.depthWrite)) return;
+          bb.setFromObject(m);
+          const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+          if (Math.max(sx, sy, sz) < minSize || Math.min(sx, sy, sz) < 4 || sx * sy * sz > 4e8) return;
+          const sides = mats.map((mt) => mt.side);
+          mats.forEach((mt) => (mt.side = THREE.DoubleSide));
+          let open = 0, of = 0;
+          const at: number[] = [];
+          for (let k = 0; k < 9; k++) {
+            const fx = k === 0 ? 0.5 : 0.2 + 0.6 * ((k * 0.618) % 1);
+            const fy = k === 0 ? 0.5 : 0.2 + 0.6 * ((k * 0.414) % 1);
+            const fz = k === 0 ? 0.5 : 0.2 + 0.6 * ((k * 0.732) % 1);
+            p.set(bb.min.x + sx * fx, bb.min.y + sy * fy, bb.min.z + sz * fz);
+            ray.set(p, up);
+            const nu = ray.intersectObject(m, false).length;
+            ray.set(p, down);
+            const nd = ray.intersectObject(m, false).length;
+            if (nu % 2 !== 1 || nd % 2 !== 1) continue;
+            of++;
+            if (!collision.isBlocked(p.x, p.z, p.y - 0.85)) {
+              open++;
+              if (at.length === 0) at.push(+p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1));
+            }
+          }
+          mats.forEach((mt, n) => (mt.side = sides[n]));
+          if (open > 0) {
+            const path: string[] = [];
+            for (let q: THREE.Object3D | null = m; q && path.length < 4; q = q.parent) if (q.name) path.push(q.name);
+            found.push({ name: m.name || (m.geometry as THREE.BufferGeometry).type, path: path.join(" < "), box: [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map((v) => Math.round(v)), open, of, at });
+          }
+        });
+        return found.sort((a, b) => (b.box[3] - b.box[0]) * (b.box[4] - b.box[1]) * (b.box[5] - b.box[2]) - (a.box[3] - a.box[0]) * (a.box[4] - a.box[1]) * (a.box[5] - a.box[2]));
+      },
+    };
     // Snack Storm's food lands on whatever is under it: street, roof or car.
     weather.setGround((x, z, y) => collision.supportAt(x, z, y).height);
 
@@ -11735,6 +11840,11 @@ export default function City() {
           vel.y = 0;
         }
       }
+      // Round solids (the moons, Mars, the rock under floating islands): a
+      // body that came into one this frame goes back out to the nearest
+      // face, and loses the speed it carried in. Down a steep side that is a
+      // slide; under one it is a ceiling.
+      collision.pushOut(pos, vel);
 
       // The Life Star's hull is round and solid: slide along it, or stand on top.
       if (lifeStar.solid(pos, vel)) {
@@ -13115,6 +13225,7 @@ export default function City() {
           skyFade.update(underwater.submerged());
           citySky.update(dt, camera.position);
           nightSky.update(dt, camera);
+          skyAnchor.position.copy(camera.position);
         }
         {
           const di = drivingKartRef.current;

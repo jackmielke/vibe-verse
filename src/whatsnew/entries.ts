@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-solid-moons",
+    date: "2026-12-22",
+    emoji: "🌕",
+    title: "The Moon is solid now",
+    body: "You can no longer fly through the Moon, the second Moon or Mars: bump into the side, land anywhere on top, or slide down if it is too steep. The rock under Vibe Island, the sky islands, the floating ballpark, the airport, Cape Vibe, Vibe Links and the Trader Joe's islets is solid too, and so are the harbour statue and the top of Burj Vibe. The big moon in the sky now stays in the sky, however far a jet flies.",
+    tag: "fix",
+    route: "/city?spawn=moon",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-gravity-isles",
     date: "2026-12-22",
     emoji: "🧲",

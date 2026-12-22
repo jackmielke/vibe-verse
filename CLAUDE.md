@@ -292,6 +292,36 @@ a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
 
+## Round solids (you cannot fly through the Moon)
+
+Collision in /city is boxes, plus a live list of round solids
+(`src/city/player/solids.ts`): spheres and upright frustums (a cone with
+its point down is a frustum with `rBottom` 0). `CollisionWorld` takes them
+as `solids` beside its boxes, so `supportAt` stands you on a sphere's cap
+(up to 50 degrees) or a frustum's top, `isBlocked` stops you, and
+`segmentFraction` stops the camera; walking, the jetpack, the jets and the
+Volt Roadster all ask those. The on-foot loop also calls
+`collision.pushOut(pos, vel)` after it moves you, which puts a body that got
+inside back on the nearest face and takes the speed it carried into it
+(Jack, Dec 22 2026: he could fly through the Moon, which was only a square
+pad on a 38 m sphere).
+
+- **A new floating world or planet registers its body**, next to the code
+  that draws it: a `fooSolids()` helper (`moonSolids`, `islandSolids`,
+  `skyIslandSolids`, `ballparkSolids`, `airportSolids`, `statueSolids`,
+  `burjSolids`) spread into `solids` in City.tsx, or a `solids` option the
+  builder pushes into (`buildMiniGolf`, `buildLaunchSite`,
+  `buildTradersGalaxy`). Keep tops a little under the walkable boxes.
+- **Stacked solids say so** (`capped: "above" | "below" | "both"`), or a body
+  caught where a drum meets the cone under it is bounced between them.
+- The sky's own bodies follow the camera (`skyAnchor` holds the old moon
+  disk, the night sky follows at 2 km); never put a celestial body at a
+  world position a jet can reach.
+- `node scripts/city-solids.mjs` lists the solids, any box one swallows
+  (`__citySolids.conflicts()`), drops you inside each and checks you come
+  out, then audits big closed meshes nobody can stand in. Its header lists
+  what the audit reports on purpose.
+
 ## Lawns (real grass, anywhere)
 
 `src/city/lawns.ts` grows instanced grass on any surface tagged with

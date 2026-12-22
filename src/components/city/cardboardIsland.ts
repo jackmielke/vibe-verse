@@ -20,6 +20,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { lawnTextures, buildGrassField, buildGroundCover } from "./islandGrass";
 import { SITE, PLAZA, ROAD, makeGrassDensity } from "./islandPlan";
+import { frustum, type Solid } from "@/city/player/solids";
 import palm1Url from "@/assets/glb/kits/pirate/environment/PalmTree_1.glb";
 import palm2Url from "@/assets/glb/kits/pirate/environment/PalmTree_2.glb";
 import palm3Url from "@/assets/glb/kits/pirate/environment/PalmTree_3.glb";
@@ -86,6 +87,22 @@ export interface IslandWorld {
 }
 
 const ISLAND_RADIUS = 55;
+
+/**
+ * The island's underside as collision solids: the soil band under the turf,
+ * then the rock keel down to its point, as built in `buildCardboardIsland`
+ * (band centred 5.9 under the top, keel 34 tall centred 25.6 under it). The
+ * top stays 3 m under the grass, so nothing up there changes; the boxes on
+ * top are still the ground. A little inside the drawn rock, whose rim
+ * wobbles by 7%.
+ */
+export function islandSolids(centerX: number, centerZ: number, topY: number): Solid[] {
+  const r = (ISLAND_RADIUS - 4) * 0.93;
+  return [
+    frustum(centerX, centerZ, topY - 3, topY - 8.6, (ISLAND_RADIUS - 0.5) * 0.93, r, "vibe-island-band", "both"),
+    frustum(centerX, centerZ, topY - 8.6, topY - 42.6, r, 0, "vibe-island-keel", "above"),
+  ];
+}
 
 /** The SnackFe menu — one source of truth for the 3D kiosk board and
  *  the order rail in City. `msg` is the flavor line shown on purchase. */

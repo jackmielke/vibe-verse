@@ -13,6 +13,7 @@
  * main tick can drive collisions every frame.
  */
 import * as THREE from "three";
+import { sphere, type Solid } from "@/city/player/solids";
 import type { WorldBox } from "./cardboardIsland";
 
 export interface MarsPlayerSample {
@@ -44,6 +45,11 @@ export interface MarsWorld {
 }
 
 const MARS_RADIUS = 52;
+
+/** Mars's body as a collision solid; the landing zone on top is still boxes. */
+export function marsSolids(centerX: number, centerZ: number, topY: number): Solid[] {
+  return [sphere(centerX, topY - MARS_RADIUS - 2.5, centerZ, MARS_RADIUS - 0.3, "mars")];
+}
 const PAD_HALF = 16;
 const GREMLIN_BODY_R = 0.55;
 const STOMP_HEAD_Y = 1.2;     // gremlin world-Y of "top of head" above pad
