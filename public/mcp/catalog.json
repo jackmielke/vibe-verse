@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T09:22:58.345Z",
+ "generated": "2026-12-22T09:30:02.962Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -149,6 +149,22 @@
    "status": null,
    "source": "src/components/city",
    "url": "https://myvibeverse.com/city?spawn=island"
+  },
+  {
+   "key": "boomtown",
+   "route": "/boomtown",
+   "aliases": [
+    "/atomic-town",
+    "/test-town",
+    "/paintball"
+   ],
+   "name": "Boomtown",
+   "emoji": "🎨",
+   "kind": "game",
+   "blurb": "Paintball in a little 1957 desert test town: ranch houses, a rocket diner, a filling station and a fallout shelter to fight round. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Online with whoever is here, bots fill in to six.",
+   "status": "Playable — online free for all, laptop or phone; ?practice for bots only",
+   "source": "src/boomtown + src/pages/Boomtown.tsx",
+   "url": "https://myvibeverse.com/boomtown"
   },
   {
    "key": "oni",
@@ -4462,6 +4478,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🎨",
+   "title": "Boomtown: paintball in a 1957 test town",
+   "body": "A new arena game. Fight round pastel ranch houses, a rocket diner, a filling station and a fallout shelter with a paint marker and water balloons. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Everybody on the page plays together and bots fill in to six.",
+   "route": "/boomtown",
+   "world": "Boomtown"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "⚛️",
    "title": "Vibe '64, a World's Fair of Tomorrow",
    "body": "Cross the bridge to The Wilds and turn right: a whole World's Fair. Ride the Skyline Monorail, take the lift up the Saucer Spire, catch the Felt Frontier puppet show every three minutes, and walk Builders' Row, where every pavilion belongs to a builder.",
@@ -4930,14 +4954,6 @@
    "title": "The Vibe Ballpark and its Home Run Derby",
    "body": "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and beat Big Sal's record to win the Golden Bat. Homers pay Vibey Coins.",
    "route": "/city?spawn=ballpark",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "📋",
-   "title": "Odd jobs in Vibe City",
-   "body": "Gigi's Odd Jobs kiosk in the corner of Vibe Plaza pays coins for little jobs. Walk a dog round the plaza (watch out for squirrels, and bring a bag), run a pizza across town before it goes cold, or drive a cab and pick up fares in any car.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
