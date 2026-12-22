@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T05:58:03.701Z",
+ "generated": "2026-12-22T06:11:06.866Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4430,6 +4430,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🌻",
+   "title": "Garden Guard replaces the Root Pack",
+   "body": "Vibe Quest's Boss Rush is now Garden Guard, one fight in three phases. Big Dig the Shovel slams down on one side of the garden, so run to the other side and shoot it till it snaps. Lenny the Lizard watches the flies trace a triangle, a circle or a square, then his tongue follows the same path, so stay off the line. Last, a fly that drank super fertilizer grows huge and spits three glowing triangles at a time, each flying straight in its own random direction. Jack's design.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🎺",
    "title": "Vibe Quest got a whole new sound",
    "body": "Every game in Vibe Quest now sounds the part, and a little silly. The Metal Mechanic fight has a tuba march, frying pan bonks on every hit, knights that crash down like pots and pans, a roaring wave of fire, and a furnace that chugs, coughs smoke, ticks like a cartoon bomb and blows apart with a kazoo fanfare. Lose and you get the sad trombone.",
@@ -4898,14 +4906,6 @@
    "title": "One jar of Vibey Coins",
    "body": "Coins you earn in Vibe City from quests, the Safari, races, golf and the circus now land in the same wallet as the shop, so they buy hats, characters and Vibe Heights homes. Whatever you had saved in the city comes across automatically. Sign in to keep your coins on every device.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🔑",
-   "title": "Buying a home in Vibe Heights is a big moment now",
-   "body": "Every home in Vibe Heights has a real listing: photos, beds and baths, the floor plan and the features, listed by Tux the concierge. Buy one and the sign goes SOLD, you get your keys and the confetti flies. Inside, the windows now look out on the real Vibe City from your floor, and mirrors actually reflect, in Vibe Lofts too.",
-   "route": "/city?spawn=heights",
    "world": "Vibe City"
   }
  ]
