@@ -40,6 +40,26 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-flipper",
+    date: "2026-12-22",
+    emoji: "🐬",
+    title: "Flipper: ride sea animals round Vibe City",
+    body: "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. E climbs off.",
+    tag: "new",
+    route: "/city?spawn=flipper",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-22-glowtide-big-air",
+    date: "2026-12-22",
+    emoji: "🏄",
+    title: "Glowtide Big Air",
+    body: "A new Glowtide mode with giant rolling waves. Boost up the face, fly off the crest and catch fifteen metres of air, then land clean for the points. Ninety seconds, best air counts.",
+    tag: "new",
+    route: "/glowtide",
+    world: "Glowtide",
+  },
+  {
     id: "2026-12-22-garden-guard",
     date: "2026-12-22",
     emoji: "🌻",

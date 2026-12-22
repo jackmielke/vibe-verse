@@ -29,7 +29,7 @@ export default function Glowtide() {
     try { const v = localStorage.getItem("glowtide.mount") as MountKey; if (v && MOUNTS[v]) return v; } catch { /* private mode */ }
     return "orca";
   });
-  const [mode, setMode] = useState<GameMode>(params.get("mode") === "free" ? "free" : "run");
+  const [mode, setMode] = useState<GameMode>(params.get("mode") === "free" ? "free" : params.get("mode") === "air" ? "air" : "run");
   const [hud, setHud] = useState<TideHud | null>(null);
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -147,7 +147,7 @@ export default function Glowtide() {
           </div>
 
           {/* Next ring hint. */}
-          {hud.nextKind !== "surface" && !hud.result ? (
+          {hud.mode !== "air" && hud.nextKind !== "surface" && !hud.result ? (
             <div className="pointer-events-none absolute inset-x-0 flex justify-center" style={{ top: phone ? "max(env(safe-area-inset-top), 160px)" : "max(env(safe-area-inset-top), 64px)" }}>
               <div className="rounded-full bg-[#060b22]/50 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm" style={{ color: KIND[hud.nextKind].c }}>Next: {KIND[hud.nextKind].t}</div>
             </div>
@@ -289,6 +289,10 @@ function Picker({ mount, mode, onGo, big }: { mount: MountKey; mode: GameMode; o
         <button className={`rounded-xl bg-white/10 px-3 font-bold ring-1 ring-white/20 transition hover:bg-white/15 active:scale-95 ${big ? "py-3 text-[16px]" : "py-2 text-[14px]"} ${mode === "free" && !big ? "ring-2 ring-white" : ""}`} onClick={(e) => { onGo("free", k); e.currentTarget.blur(); }}>
           🌌 Free Swim
           <div className="text-[11px] font-medium text-white/70">No clock, just the sea</div>
+        </button>
+        <button className={`col-span-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-amber-400 px-3 font-bold text-white shadow-lg transition hover:scale-[1.02] active:scale-95 ${big ? "py-3 text-[16px]" : "py-2 text-[14px]"} ${mode === "air" && !big ? "ring-2 ring-white" : ""}`} onClick={(e) => { onGo("air", k); e.currentTarget.blur(); }}>
+          🏄 Big Air
+          <div className="text-[11px] font-medium text-white/85">Giant waves. Launch off the crests, 90 seconds</div>
         </button>
       </div>
     </div>

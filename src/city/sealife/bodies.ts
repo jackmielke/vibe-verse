@@ -297,3 +297,83 @@ export function dolphin(): BodySpec {
     ],
   };
 }
+
+/**
+ * Swordfish, for Flipper (src/city/flipper): a long flat bill, a dark blue
+ * back over silver, a tall stiff dorsal, sickle pectorals and a crescent tail
+ * that stands up and beats side to side. 4.6 m.
+ */
+export function swordfish(): BodySpec {
+  const fin = "#25335a";
+  return {
+    L: 4.6,
+    radius: (t) => {
+      if (t < 0.27) return 0.007 + 0.007 * (t / 0.27);
+      if (t < 0.38) return 0.014 + 0.066 * Math.sin(((t - 0.27) / 0.11) * (Math.PI / 2));
+      if (t < 0.5) return 0.08 + 0.006 * Math.sin(((t - 0.38) / 0.12) * Math.PI);
+      return 0.08 - 0.071 * Math.pow((t - 0.5) / 0.5, 1.2);
+    },
+    wx: 0.85,
+    hy: 1.05,
+    flat: 0.1,
+    top: "#1c2a50",
+    belly: "#cfd7df",
+    line: -0.05,
+    rings: 30,
+    sides: 12,
+    fins: [
+      quad([0, 0.07, 0.38], [0, 0.22, 0.42], [0, 0.19, 0.46], [0, 0.075, 0.47], fin),
+      ...pair([[0.06, -0.04, 0.4], [0.24, -0.13, 0.55], [0.22, -0.135, 0.57], [0.055, -0.05, 0.47]], fin),
+      // The crescent tail: two long lobes, up and down.
+      quad([0, 0.006, 0.93], [0, 0.2, 1.06], [0, 0.17, 1.08], [0, 0, 0.99], fin),
+      quad([0, -0.006, 0.93], [0, -0.2, 1.06], [0, -0.17, 1.08], [0, 0, 0.99], fin),
+      // The keel and a stripe of eye.
+      ...pair([[0.012, 0, 0.9], [0.05, 0.004, 0.94], [0.012, 0, 0.97]], fin),
+      ...pair([[0.045, 0.018, 0.33], [0.055, 0.026, 0.345], [0.045, 0.012, 0.35]], "#05070c"),
+    ],
+  };
+}
+
+/**
+ * Sea otter, for Flipper: a giant one, so somebody can sit on it. A round
+ * head with a pale face, small ears, a long body, webbed hind feet and a
+ * thick tapering tail. It swims by rippling up and down. 3.8 m nose to tail.
+ */
+export function seaOtter(): BodySpec {
+  const fur = "#4a2e1c";
+  const paw = "#2f1d12";
+  return {
+    L: 3.8,
+    radius: (t) => {
+      if (t < 0.13) return 0.03 + 0.05 * Math.sin((t / 0.13) * (Math.PI / 2));
+      if (t < 0.2) return 0.08 - 0.012 * Math.sin(((t - 0.13) / 0.07) * Math.PI);
+      if (t < 0.6) return 0.08 + 0.022 * Math.sin(((t - 0.2) / 0.4) * Math.PI);
+      if (t < 0.66) return 0.08 - 0.045 * ((t - 0.6) / 0.06);
+      return 0.035 - 0.027 * ((t - 0.66) / 0.34);
+    },
+    wx: 1.12,
+    hy: 0.9,
+    flat: 0.25,
+    top: "#5b3a24",
+    belly: "#a9825c",
+    line: -0.35,
+    rings: 28,
+    sides: 12,
+    fins: [
+      // Ears.
+      ...pair([[0.045, 0.06, 0.09], [0.06, 0.095, 0.11], [0.068, 0.058, 0.13]], fur),
+      // A pale muzzle and dark eyes, nose.
+      ...pair([[0.02, 0.012, 0.015], [0.05, 0.035, 0.035], [0.03, 0.0, 0.05]], "#d8c3a0"),
+      ...pair([[0.045, 0.05, 0.06], [0.06, 0.058, 0.07], [0.05, 0.042, 0.075]], "#080504"),
+      tri([-0.012, 0.018, 0.0], [0.012, 0.018, 0.0], [0, 0.03, 0.012], "#120a06"),
+      // Front paws, tucked, and big webbed hind feet.
+      ...pair([[0.07, -0.05, 0.22], [0.11, -0.1, 0.25], [0.07, -0.06, 0.29]], paw),
+      ...pair([[0.08, -0.03, 0.56], [0.2, -0.04, 0.66], [0.16, -0.035, 0.72], [0.07, -0.03, 0.64]], paw),
+    ],
+  };
+}
+
+/** The top of the back at t (nose 0, tail 1), in the body's own space. */
+export function backAt(spec: BodySpec, t: number): { y: number; z: number } {
+  return { y: spec.radius(t) * spec.L * spec.hy, z: spec.L / 2 - t * spec.L };
+}

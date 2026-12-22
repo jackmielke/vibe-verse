@@ -115,7 +115,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
 
   // ---- The ride ---------------------------------------------------------------------
   let mountKey: MountKey = (q.get("mount") as MountKey) in MOUNTS ? (q.get("mount") as MountKey) : opts.mount;
-  let mode: GameMode = q.get("mode") === "free" ? "free" : opts.mode;
+  let mode: GameMode = q.get("mode") === "free" ? "free" : q.get("mode") === "air" ? "air" : opts.mode;
   let game: Game = newGame(MOUNTS[mountKey], mode);
   const holder = new THREE.Group();   // position + yaw
   const tilt = new THREE.Group();     // pitch, roll, tricks, about the body's middle
@@ -181,6 +181,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
 
   const readInput = (): Input => {
     const r = game.rider;
+    if (autopilotOn && mode === "air") return { steer: Math.sin(game.t * 0.15) * 0.15, pitch: 0, boost: r.meter > 0.3 && !r.air, dive: false, jump: false };
     if (autopilotOn) return autopilot(r, game.course.ring(game.next), game.course.ring(game.next + 1));
     const left = keys.has("a") || keys.has("arrowleft");
     const right = keys.has("d") || keys.has("arrowright");
@@ -217,7 +218,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
     const surf = waveH(r.x, r.z, game.t);
     opts.onHud?.({
       mode, mount: mountKey,
-      time: mode === "run" ? game.timeLeft : null,
+      time: mode === "run" || mode === "air" ? game.timeLeft : null,
       score: finalScore(game),
       streak: game.streak,
       speed: Math.round(r.speed * 3.6),
@@ -364,7 +365,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
           const nr = game.course.ring(game.next);
           if (nr.kind === "surface") { shot.ring = nr; shot.side = Math.random() < 0.5 ? 1 : -1; cut("ringback"); }
         }
-      } else if (e.k === "miss") {
+      } else if (e.k === "miss" && mode !== "air") {
         audio.miss();
         if (game.streak === 0 && e.ring.kind !== "surface") say(e.ring.kind === "air" ? "Dive deep, let go to breach" : "Hold S to dive", "info", 2);
       } else if (e.k === "spark") {
@@ -399,7 +400,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
     result = null;
     world.trail.forEach((v) => v.set(0, 0, 0, 0));
     cut("chase");
-    say(mode === "run" ? "Swim through the rings to keep the clock alive" : "Free swim. Go anywhere.", "info", 2.6);
+    say(mode === "run" ? "Swim through the rings to keep the clock alive" : mode === "air" ? "Big Air: boost up the face, fly off the crest" : "Free swim. Go anywhere.", "info", 2.6);
   };
   start(mode, mountKey);
   if (q.get("seed")) game = newGame(MOUNTS[mountKey], mode, Number(q.get("seed")) || 7);
@@ -450,7 +451,7 @@ export function createGlowtide(mount: HTMLElement, opts: Opts): TideGame {
     for (let i = game.next; i < game.next + LOOKAHEAD; i++) upcoming.push(game.course.ring(i));
     world.update({
       t: game.t, dt, cam: camera, player: holder.position, heading: r.h, speed: r.speed,
-      rings: upcoming, sparks: [...game.sparks.values()], boost: r.boosting ? 1 : 0, streaks: shot.kind === "chase",
+      rings: mode === "air" ? [] : upcoming, sparks: mode === "air" ? [] : [...game.sparks.values()], boost: r.boosting ? 1 : 0, streaks: shot.kind === "chase",
     });
     audio.tick(r.speed, r.y < surf - 1.6, r.air, r.boosting);
 

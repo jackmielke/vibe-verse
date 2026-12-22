@@ -36,20 +36,52 @@ export const START_TIME = 45;
 export const ringTime = (kind: RingKind, ringsSoFar: number) => RING_TIME[kind] * Math.max(0.3, 1 - ringsSoFar * 0.012);
 export const SPARKS_PER_GAP = 4;
 
+/**
+ * Big Air's giant swell: sharp-crested ridges, BIG_A metres high and
+ * BIG_LEN apart, rolling toward -z (into the rider, who sets off along +z),
+ * their crest lines bent a little across x so no two launches are the same.
+ * 0 outside Big Air. Keep in step with WAVE_GLSL.
+ */
+export const BIG_A = 13;
+export const BIG_LEN = 120;
+export const BIG_SPEED = 9;
+let bigK = 0;
+export const setBigSwell = (k: number) => { bigK = k; };
+export const bigSwell = () => bigK;
+
+function big(x: number, z: number, t: number): number {
+  const k = (Math.PI * 2) / BIG_LEN;
+  const ph = k * (z + BIG_SPEED * t) + 1.4 * Math.sin(0.011 * x) + 0.6 * Math.sin(0.027 * x + 1.7);
+  const u = 0.5 + 0.5 * Math.sin(ph);
+  // A tall swell every second ridge, a smaller one between.
+  const tall = 0.75 + 0.25 * Math.sin(ph * 0.5 + 0.9);
+  return BIG_A * tall * (Math.pow(u, 2.4) - 0.28);
+}
+
 /** The swell. Keep in step with WAVE_GLSL. */
 export function waveH(x: number, z: number, t: number): number {
   return (
     0.34 * Math.sin(0.08 * x + 0.9 * t) +
     0.26 * Math.sin(0.11 * z - 1.1 * t + 1.3) +
-    0.14 * Math.sin(0.21 * (x + z) + 1.7 * t)
+    0.14 * Math.sin(0.21 * (x + z) + 1.7 * t) +
+    (bigK > 0 ? bigK * big(x, z, t) : 0)
   );
 }
 
 export const WAVE_GLSL = /* glsl */ `
+uniform float uBig;
 float waveH(vec2 p, float t) {
-  return 0.34 * sin(0.08 * p.x + 0.9 * t)
+  float h = 0.34 * sin(0.08 * p.x + 0.9 * t)
        + 0.26 * sin(0.11 * p.y - 1.1 * t + 1.3)
        + 0.14 * sin(0.21 * (p.x + p.y) + 1.7 * t);
+  if (uBig > 0.0) {
+    float k = 6.28318530718 / ${BIG_LEN.toFixed(1)};
+    float ph = k * (p.y + ${BIG_SPEED.toFixed(1)} * t) + 1.4 * sin(0.011 * p.x) + 0.6 * sin(0.027 * p.x + 1.7);
+    float u = 0.5 + 0.5 * sin(ph);
+    float tall = 0.75 + 0.25 * sin(ph * 0.5 + 0.9);
+    h += uBig * ${BIG_A.toFixed(2)} * tall * (pow(u, 2.4) - 0.28);
+  }
+  return h;
 }
 `;
 
