@@ -10,6 +10,7 @@
  * that is a touch early is pulled to right field, where the wall is short
  * and the water starts right behind it: that is the splash hit.
  */
+import { frustum, type Solid } from "@/city/player/solids";
 
 /**
  * Where the island's centre sits in the world. It floats (Jack, Dec 9 2026:
@@ -24,6 +25,21 @@ export const BALLPARK_R = 72;
 export const GY = 2.8;
 /** How high the whole island floats: its base is this far above the sea, the field GY above that. */
 export const LIFT = 58;
+
+/**
+ * The floating island's underside as collision solids, as built in
+ * `index.ts`: a rim band from the field down 3.2 m, then the rock and earth
+ * cone (46 m, jittered 0.82 to 1.14) to a 3 m point. World coordinates.
+ * The field itself is the strip boxes; the band's top stays under them.
+ */
+export function ballparkSolids(): Solid[] {
+  const [x, z] = BALLPARK_AT;
+  const top = GY + LIFT;
+  return [
+    frustum(x, z, top - 1.6, top - 3.2, BALLPARK_R - 0.8, BALLPARK_R - 1.6, "ballpark-rim", "both"),
+    frustum(x, z, top - 3.2, top - 3.2 - 46, (BALLPARK_R - 1.5) * 0.86, 3 * 0.86, "ballpark-rock", "above"),
+  ];
+}
 /** The field's height in the world. */
 export const FIELD_Y = LIFT + GY;
 

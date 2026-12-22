@@ -28,6 +28,7 @@
 import * as THREE from "three";
 import { markLawn } from "@/city/lawns";
 import type { WorldBox } from "./cardboardIsland";
+import { frustum, type Solid } from "@/city/player/solids";
 
 /** Live ride state for the circling zeppelin's walkable deck. */
 export interface ZeppelinRide {
@@ -979,6 +980,25 @@ const SPECS: Spec[] = [
   { key: "sky-grove", name: "Lantern Grove", x: 40, y: 80, z: -230, radius: 16, seed: 404, theme: themeLanternGrove, fall: 1.03,
     avoid: (x, z) => Math.hypot(x, z) < 16 * 0.34 },
 ];
+
+/**
+ * Each island's body as collision solids: the grass cap (its top is the
+ * walkable surface) and the dirt-and-rock cone hanging under it, as built in
+ * `makeIslandBase`. The floor box only covers the middle 72% of the cap, so
+ * the cap also makes the rim walkable. Drawn a little inside the mesh, whose
+ * rim wobbles by 10%.
+ */
+export function skyIslandSolids(): Solid[] {
+  const out: Solid[] = [];
+  for (const s of SPECS) {
+    const r = s.radius * 0.9;
+    const depth = s.radius * 1.7;
+    const coneTop = s.y - CAP_H + 0.6;
+    out.push(frustum(s.x, s.z, s.y - 0.05, s.y - CAP_H, r, r * 0.95, `${s.key}-cap`, "below"));
+    out.push(frustum(s.x, s.z, coneTop, coneTop - depth, r * 0.93, 0, `${s.key}-rock`, "above"));
+  }
+  return out;
+}
 
 export function buildSkyIslands({ boxes }: { boxes: WorldBox[] }): SkyIslandsWorld {
   const root = new THREE.Group();

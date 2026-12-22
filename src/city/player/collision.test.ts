@@ -183,3 +183,148 @@ describe("skip predicate", () => {
     expect(w.supportAt(0, 0, 210, (b) => !!b.bouncy).height).toBe(0);
   });
 });
+
+/**
+ * Round solids (Jack, Dec 22 2026: "I'm able to fly through the moon").
+ * The Moon was a square pad on a sphere; everything but the pad was air.
+ */
+import { frustum } from "./solids";
+
+describe("round solids: you cannot fly through the moon", () => {
+  // The Moon as it sits in Vibe City: pad at 175, a 38 m body under it.
+  const moon = { kind: "sphere" as const, x: 360, y: 175 - 40.5, z: -200, r: 37.7, name: "moon" };
+  const solidWorld = () => new CollisionWorld([], { radius: 0.4, solids: [moon] });
+
+  it("blocks a jetpack flying level into the side", () => {
+    const w = solidWorld();
+    // Level with the centre, approaching from the west.
+    expect(w.isBlocked(360 - 60, -200, 134.5)).toBe(false);
+    expect(w.isBlocked(360 - 37, -200, 134.5)).toBe(true);
+    expect(w.isBlocked(360, -200, 134.5)).toBe(true);
+  });
+
+  it("blocks the underside and the top, not just the middle", () => {
+    const w = solidWorld();
+    expect(w.isBlocked(360, -200, 134.5 - 37)).toBe(true);
+    expect(w.isBlocked(360 + 20, -200, 160)).toBe(true);
+  });
+
+  it("lets you stand on the cap away from the pad", () => {
+    const w = solidWorld();
+    const x = 360 + 20;
+    const s = w.supportAt(x, -200, 200).height;
+    expect(s).toBeGreaterThan(160);
+    expect(s).toBeLessThan(175);
+    // Standing there is not being inside it, and a step uphill is allowed.
+    expect(w.isBlocked(x, -200, s)).toBe(false);
+    expect(w.isBlocked(x - 0.3, -200, s)).toBe(false);
+  });
+
+  it("does not hold you up from below or on the steep side", () => {
+    const w = solidWorld();
+    // Under the moon, the moon is not a floor.
+    expect(w.supportAt(360, -200, 90).height).toBe(0);
+    // Past 50 degrees the side is too steep to stand on.
+    expect(w.supportAt(360 + 36, -200, 200).height).toBe(0);
+  });
+
+  it("pushes a body that got inside back out and stops it going further in", () => {
+    const w = solidWorld();
+    // Diving into the side, two metres deep.
+    const pos = { x: 360 - 36, y: 134.5, z: -200 };
+    const vel = { x: 40, y: -5, z: 0 };
+    const p = w.pushOut(pos, vel);
+    expect(p).not.toBeNull();
+    expect(w.pushOut({ ...pos }, null)).toBeNull();
+    // Nothing left of the dive into the face.
+    expect(vel.x * p!.nx + vel.y * p!.ny + vel.z * p!.nz).toBeGreaterThanOrEqual(-1e-9);
+    expect(pos.x).toBeLessThan(360 - 37.7);
+    // A climb into the underside comes back down, with the climb taken away.
+    const under = { x: 360 + 5, y: 134.5 - 39, z: -200 };
+    const up = { x: 0, y: 30, z: 0 };
+    const q = w.pushOut(under, up)!;
+    expect(q.ny).toBeLessThan(-0.9);
+    expect(up.x * q.nx + up.y * q.ny + up.z * q.nz).toBeGreaterThanOrEqual(-1e-9);
+    expect(up.y).toBeLessThan(3);
+    expect(w.isBlocked(under.x, under.z, under.y)).toBe(false);
+  });
+
+  it("a jetpack flight through it never ends up inside", () => {
+    const w = solidWorld();
+    const pos = { x: 360 - 80, y: 150, z: -200 };
+    const vel = { x: 25, y: 0, z: 0 };
+    for (let i = 0; i < 600; i++) {
+      const nx = pos.x + vel.x / 60;
+      if (!w.isBlocked(nx, pos.z, pos.y)) pos.x = nx;
+      else vel.x = 0;
+      w.pushOut(pos, vel);
+      const dx = pos.x - moon.x, dy = pos.y + 0.85 - moon.y;
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(moon.r);
+    }
+    expect(pos.x).toBeLessThan(360);
+  });
+
+  it("gives the camera a wall at the moon", () => {
+    const w = solidWorld();
+    const f = w.segmentFraction(360 - 60, 134.5, -200, 360 + 60, 134.5, -200);
+    expect(f).toBeGreaterThan(0.1);
+    expect(f).toBeLessThan(0.2);
+  });
+});
+
+describe("round solids: the rock under a floating island", () => {
+  // A sky island: grass top at 80, a point 30 m below.
+  const keel = frustum(40, -230, 79, 50, 15, 0, "keel");
+  const w = new CollisionWorld([], { radius: 0.4, solids: [keel] });
+
+  it("stands you on top anywhere out to the rim", () => {
+    expect(w.supportAt(40 + 14, -230, 85).height).toBe(79);
+    expect(w.isBlocked(40 + 14, -230, 79)).toBe(false);
+  });
+
+  it("blocks flying into the rock, and is thinner near the point", () => {
+    expect(w.isBlocked(40 + 10, -230, 72)).toBe(true);
+    expect(w.isBlocked(40 + 10, -230, 55)).toBe(false);
+    expect(w.isBlocked(40 + 1, -230, 55)).toBe(true);
+  });
+
+  it("a jetpack rising into the underside slides off it, never into it", () => {
+    const pos = { x: 40 + 6, y: 40, z: -230 };
+    const vel = { x: 0, y: 20, z: 0 };
+    for (let i = 0; i < 240; i++) {
+      pos.y += vel.y / 60;
+      w.pushOut(pos, vel);
+      expect(w.pushOut({ ...pos }, null)).toBeNull();
+    }
+    // It went round the rock, out past the rim, rather than through it.
+    expect(Math.hypot(pos.x - 40, pos.z + 230)).toBeGreaterThan(15);
+  });
+
+  it("straight up under the point is a ceiling", () => {
+    const pos = { x: 40, y: 49, z: -230 };
+    const vel = { x: 0, y: 20, z: 0 };
+    w.pushOut(pos, vel);
+    expect(vel.y).toBeLessThanOrEqual(0);
+    expect(pos.y + 1.7).toBeLessThanOrEqual(50 + 1e-6);
+  });
+
+  it("a walker on the top edge is never pushed", () => {
+    const pos = { x: 40 + 14.5, y: 79, z: -230 };
+    expect(w.pushOut(pos, null)).toBeNull();
+  });
+});
+
+describe("round solids: stacked solids do not bounce you between them", () => {
+  // A Trader Joe's islet: a drum on top of a cone.
+  const drum = frustum(0, 0, 120, 115, 9, 11, "drum", "below");
+  const rock = frustum(0, 0, 115, 95, 9.5, 0, "rock", "above");
+  const w = new CollisionWorld([], { radius: 0.4, solids: [drum, rock] });
+
+  it("a body caught where they meet ends up outside both", () => {
+    const pos = { x: 0, y: 114.5, z: 0 };
+    const vel = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 40; i++) w.pushOut(pos, vel);
+    expect(w.pushOut({ ...pos }, null)).toBeNull();
+    expect(Math.hypot(pos.x, pos.z) > 9 || pos.y >= 120 || pos.y + 1.7 <= 95).toBe(true);
+  });
+});

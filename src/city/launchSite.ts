@@ -33,6 +33,7 @@
  * the city and recompile all of it.
  */
 import * as THREE from "three";
+import { frustum, type Solid } from "@/city/player/solids";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { calmSounds } from "@/lib/worldSound";
@@ -176,6 +177,8 @@ export function buildLaunchSite(opts: {
   mars: THREE.Vector3;
   lowDetail?: boolean;
   muted?: () => boolean;
+  /** Round collision solids; the rock under the islet goes in here. */
+  solids?: Solid[];
 }): LaunchSite {
   const { cx, cz, top } = opts;
   const low = !!opts.lowDetail;
@@ -256,6 +259,8 @@ export function buildLaunchSite(opts: {
     const under = add(site, new THREE.ConeGeometry(38, 30, 10, 1), rock, 0, -16, 0, false);
     under.rotation.x = Math.PI;
     under.scale.set(1, 1, HZ / HX);
+    // The rock as a solid, under the islet's box (which ends 9 m down).
+    opts.solids?.push(frustum(cx, cz, top - 9, top - 31, 38 * (22 / 30) * (HZ / HX) * 0.95, 0, "cape-vibe-rock", "above"));
   }
 
   // ---- The walkway to Vibe Island -------------------------------------------

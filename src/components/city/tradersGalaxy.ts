@@ -12,6 +12,7 @@
  *             [ BANANA STAND ]
  */
 import * as THREE from "three";
+import { frustum, type Solid } from "@/city/player/solids";
 import { cardboardTexture, signTexture, type WorldBox } from "./cardboardIsland";
 
 export interface TradersGalaxyWorld {
@@ -170,6 +171,8 @@ export function buildTradersGalaxy(opts: {
   centerZ: number;
   topY: number;
   boxes: WorldBox[];
+  /** Round collision solids: each islet's drum and the cone under it. */
+  solids?: Solid[];
 }): TradersGalaxyWorld {
   const { centerX, centerZ, topY, boxes } = opts;
   const group = new THREE.Group();
@@ -197,6 +200,12 @@ export function buildTradersGalaxy(opts: {
     under.rotation.x = Math.PI;
     under.position.set(o.dx, -15, o.dz);
     group.add(under);
+    // The drum (wider at the foot) and the cone under it, as solids: the box
+    // below only covers the middle of the islet.
+    opts.solids?.push(
+      frustum(centerX + o.dx, centerZ + o.dz, topY - 0.05, topY - 5, o.islet * 0.97, (o.islet + 2) * 0.97, "tjs-islet", "below"),
+      frustum(centerX + o.dx, centerZ + o.dz, topY - 5, topY - 25, (o.islet + 0.5) * 0.95, 0, "tjs-rock", "above"),
+    );
 
     // Collision box for islet
     boxes.push({

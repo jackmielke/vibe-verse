@@ -21,6 +21,7 @@
 
 import { COL, ARENA, OUTER, colosseumApron, colosseumHeight } from "./colosseumLayout";
 import { FAIR, fairApron } from "../fair/layout";
+import { frustum, sphere, type Solid } from "@/city/player/solids";
 
 /** The land, as a rounded rectangle: centre, half size, corner radius. */
 export const WILDS = { x: 720, z: -20, hx: 220, hz: 300, r: 60 } as const;
@@ -448,6 +449,29 @@ export function polyDist(x: number, z: number, line: Array<[number, number]>) {
 
 /** On its own rock in the strait, facing the city across the water. */
 export const STATUE = { x: 320, z: -60, r: 20, y: 3.2 } as const;
+
+/**
+ * The statue's figure as collision solids (the pedestal under it is a box):
+ * the robe, shoulders, head and the raised arm with its torch, matching the
+ * shapes `index.ts` draws. A jetpack used to pass straight through her.
+ */
+export function statueSolids(): Solid[] {
+  const { x, z } = STATUE;
+  const fy = STATUE.y + 17;
+  const out: Solid[] = [
+    frustum(x, z, fy + 17, fy, 2.6, 4.2, "statue-robe", "both"),
+    sphere(x, fy + 17.2, z, 3.2, "statue-shoulders"),
+    sphere(x, fy + 20.4, z, 2.7, "statue-head"),
+  ];
+  // The arm, shoulder to hand, as a row of balls, then the torch.
+  const sh = [x, fy + 17.6, z - 3.2], hd = [x + 0.6, fy + 27.5, z - 4.4];
+  for (let i = 0; i <= 4; i++) {
+    const t = i / 4;
+    out.push(sphere(sh[0] + (hd[0] - sh[0]) * t, sh[1] + (hd[1] - sh[1]) * t, sh[2] + (hd[2] - sh[2]) * t, 1.1, "statue-arm"));
+  }
+  out.push(frustum(hd[0], hd[2], hd[1] + 3.9, hd[1] - 0.3, 1.5, 0.6, "statue-torch", "below"));
+  return out;
+}
 
 /** The rock's top: a star fort, flat inside. */
 export function statueRockAt(x: number, z: number): number | null {
