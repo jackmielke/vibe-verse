@@ -1648,6 +1648,16 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
   tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
   on a pad and rides it.
+- **Boats are solid and every one drives** (Jack, Dec 22 2026). A craft with
+  `spec.slabs` (boat-space boxes: `tollySlabs()` in tollycraft.ts,
+  `mooredSlabs()` in layout.ts) gets collision boxes that `syncSolid` moves
+  with the hull every frame (rotated bounds, so hulls are sliced lengthwise),
+  parked while you are at her helm or she is a wreck. E anywhere aboard or
+  alongside takes the helm; E away from a pier steps you onto her deck. The
+  Yacht Club's slips (`MOORED`, each with a name) are crafts now, not walls:
+  hulls keep off each other in `water()` (`inHull`). Harbor hulls used to be
+  built bow at -z; `hull()` turns them round. The Mielke Way's deck follows
+  the sheer (`deckY`). The pier pirate is Captain Jack Sparrowophagus.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
 - `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,

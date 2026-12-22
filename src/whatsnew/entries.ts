@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-marina-solid-boats",
+    date: "2026-12-22",
+    emoji: "⛵",
+    title: "Drive any boat at the Yacht Club",
+    body: "Every boat in the Vibe Marina slips can now be taken out, from the little sailboats to the Stargazer superyacht: walk aboard and press E. Boats are solid too, so you can jump onto The Mielke Way and walk her decks, up to the flybridge. Her foredeck and bow rail were tidied up, and the pier's pirate is now Captain Jack Sparrowophagus.",
+    tag: "update",
+    route: "/city?spawn=marina",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-pinball-vortex",
     date: "2026-12-22",
     emoji: "🌀",

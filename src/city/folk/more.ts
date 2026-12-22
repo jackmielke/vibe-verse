@@ -72,9 +72,9 @@ export const LOOKALIKE_FOLK: FolkDef[] = [
     routine: hang(-196, -130, ["🧅", "😤"], 1.5, 1.5),
   }),
   lookalike({
-    id: "swallow", name: "Captain Jack Swallow", char: "Pirate_Captain_Barbarossa", role: "Pirate between ships", y: 1.5, speed: 0.8,
+    id: "swallow", name: "Captain Jack Sparrowophagus", char: "Pirate_Captain_Barbarossa", role: "Pirate between ships", y: 1.5, speed: 0.8,
     lines: [
-      "You have heard of me. Everyone's heard of me. Captain. Captain Jack Swallow.",
+      "You have heard of me. Everyone's heard of me. Captain. Captain Jack Sparrowophagus.",
       "That speedboat? Commandeering. Nautical term. Means borrowing, forever.",
       "My compass points to what I want most. Currently: the hot dog stand.",
     ],

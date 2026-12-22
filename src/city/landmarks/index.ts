@@ -370,32 +370,50 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
 
   // The boats: board one from a pier or out of the water.
   const boats = marina.boats;
+  /** Is the player on a boat's deck or within `pad` of her hull (her length by her beam, turned)? */
+  const nearHull = (b: Boat, pad: number) => {
+    const dx = player.x - b.x;
+    const dz = player.z - b.z;
+    const s = Math.sin(b.yaw);
+    const k = Math.cos(b.yaw);
+    return Math.abs(dx * s + dz * k) < b.spec.length / 2 + pad && Math.abs(dx * k - dz * s) < (b.spec.beam ?? 3) / 2 + pad;
+  };
   const boatSpots = new Map<Boat, THREE.Vector3>();
   for (const b of boats) {
     const spot = new THREE.Vector3();
     boatSpots.set(b, spot);
     const hydro = b.id.startsWith("hydro");
     const yacht = b.id === "mielke";
+    const kind = b.spec.kind;
+    const fleet = b.id.startsWith("fleet");
+    // A solid boat is boarded from anywhere aboard or right alongside: the
+    // spot is her middle, and the reach covers her length.
+    const aboard = !!b.spec.slabs;
+    const fleetEmoji = kind === "sail" ? "⛵" : kind === "superyacht" ? "🛳️" : "🛥️";
     stations.push({
       id: `marina-${b.id}`,
-      label: hydro ? `Race the hydroplane ${b.spec.name}` : yacht ? "Take The Mielke Way out" : "Take the speedboat out",
-      emoji: hydro ? "🏁" : yacht ? "🛥️" : "🚤",
+      label: hydro ? `Race the hydroplane ${b.spec.name}` : yacht ? "Take The Mielke Way out" : fleet ? `Take ${b.spec.name} out` : "Take the speedboat out",
+      emoji: hydro ? "🏁" : yacht ? "🛥️" : fleet ? fleetEmoji : "🚤",
       pos: spot,
-      radius: hydro ? 4.2 : yacht ? 3.2 : 3.4,
-      height: 2.6,
+      radius: hydro ? 4.2 : aboard ? b.spec.length / 2 + 3 : 3.4,
+      height: aboard ? 14 : 2.6,
       swim: true,
-      available: () => !ride && b.blown <= 0,
+      available: () => !ride && b.blown <= 0 && (!aboard || nearHull(b, 1.6)),
       act() {
         ride = { kind: "boat", b };
         emit({
           type: "depart",
           key: "marina",
-          title: hydro ? `🏁 ${b.spec.name}` : yacht ? "🛥️ The Mielke Way" : "🚤 Vibe Runner",
+          title: hydro ? `🏁 ${b.spec.name}` : yacht ? "🛥️ The Mielke Way" : fleet ? `${fleetEmoji} ${b.spec.name}` : "🚤 Vibe Runner",
           description: hydro
             ? "Out past the race dock is a loop of orange buoy gates. Go through the start gate to start the clock, take every gate in order, and come back through the start."
             : yacht
               ? "You have the helm up on the flybridge. W and S for the throttles, A and D to steer. She is 21 tonnes: ease her out of the slip, and press E beside a pier to tie up."
-              : "W and S for the throttle, A and D to steer. Press E beside a pier to tie up and step off.",
+              : kind === "superyacht"
+                ? "You have the bridge. W and S for the throttles, A and D to steer. She is 40 metres long and turns like it: back her off the breakwater slowly. E steps you off onto her deck."
+                : fleet
+                  ? "W and S for the throttle, A and D to steer. Back her out of the slip first. E beside a pier ties up, out on the water E steps you off onto her deck."
+                  : "W and S for the throttle, A and D to steer. Press E beside a pier to tie up and step off.",
         });
       },
     });
@@ -524,11 +542,12 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         dt,
         now,
         hb ? { boat: hb, throttle: THREE.MathUtils.clamp(throttle + touchThrottle, -1, 1), steer: THREE.MathUtils.clamp(steer + touchSteer, -1, 1) } : null,
+        player,
       );
       for (const b of boats) {
-        // A long boat is boarded over her stern (the Mielke Way lies stern-to
-        // the Grand Pier), from the pier's height; the rest amidships.
-        if (b.spec.length > 9) boatSpots.get(b)!.set(b.x - Math.sin(b.yaw) * (b.spec.length / 2 + 1.4), 1.5, b.z - Math.cos(b.yaw) * (b.spec.length / 2 + 1.4));
+        // A solid boat is boarded from anywhere aboard or alongside: the spot
+        // sits low in her middle (the pier, her deck, her roof all count).
+        if (b.spec.slabs) boatSpots.get(b)!.set(b.x, -1.2, b.z);
         else boatSpots.get(b)!.set(b.x, b.seat.y - 0.9, b.z);
       }
       if (hb && hb.blown > 0) {
@@ -603,6 +622,10 @@ export function buildLandmarks(opts: { boxes: WorldBox[]; pitch: number; lowDeta
         if (land) {
           release = land;
           boat.speed = 0;
+        } else if (boat.spec.slabs) {
+          // A solid boat: step away from the wheel onto her own deck.
+          boat.speed = 0;
+          release = boat.seat.clone().setY(boat.seat.y + 0.1);
         } else {
           // Over the side, into the water next to the boat.
           const sx = Math.cos(boat.yaw) * 2.2;

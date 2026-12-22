@@ -23,9 +23,17 @@ export interface Bobber {
   sink: number;
 }
 
+/** A moored boat, built at the origin and handed to the marina to float and drive. */
+export interface FleetBoat {
+  m: Moored;
+  obj: THREE.Group;
+}
+
 export interface Harbor {
   group: THREE.Group;
   bobbers: Bobber[];
+  /** The Yacht Club's boats: `marina.ts` makes each one a craft you can take out. */
+  fleet: FleetBoat[];
   roofs: THREE.Material[];
   update(t: number): void;
   setNight(night: boolean): void;
@@ -49,6 +57,9 @@ function hullShape(len: number, beam: number, bow = 0.42) {
 function hull(len: number, beam: number, h: number, bow = 0.42) {
   const g = new THREE.ExtrudeGeometry(hullShape(len, beam, bow), { depth: h, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 2, curveSegments: 10 });
   g.rotateX(-Math.PI / 2);
+  // That put the stem at -z; turn it round so the bow leads, the way the
+  // cabins, masts and the superyacht's name on her stern were laid out.
+  g.rotateY(Math.PI);
   g.translate(0, -0.5, 0);
   // Taper the bottom: a vee below the waterline.
   const p = g.attributes.position as THREE.BufferAttribute;
@@ -453,14 +464,23 @@ export function buildHarbor(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ha
         b.add(top);
       }
     }
+    if (m.kind !== "superyacht") {
+      // Her name across the transom, now that she can be taken out.
+      const hh = m.kind === "sail" ? 1.6 : m.kind === "trawler" ? 2.2 : 1.8;
+      const nm = new THREE.Mesh(
+        keep(new THREE.PlaneGeometry(B * 0.62, B * 0.62 * 0.2)),
+        keep(new THREE.MeshStandardMaterial({ map: keep(signTexture([{ text: m.name, size: 64, color: "#14233f", font: "italic 700" }], "#ffffff", 512, 102)), roughness: 0.4 })),
+      );
+      nm.rotation.y = Math.PI;
+      nm.position.set(0, hh - 0.85, -L / 2 - 0.13);
+      b.add(nm);
+    }
     b.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = !low;
     });
-    b.position.set(m.x, 0, m.z);
-    b.rotation.y = m.yaw;
-    group.add(b);
-    bobbers.push({ obj: b, x: m.x, z: m.z, yaw: m.yaw, ph: i * 1.37, sink: m.kind === "superyacht" ? 0.6 : 0.25 });
+    fleet.push({ m, obj: b });
   };
+  const fleet: FleetBoat[] = [];
   const canvasTop = keep(new THREE.MeshStandardMaterial({ color: 0x1c2b4a, roughness: 0.95 }));
   MOORED.forEach(build);
 
@@ -475,6 +495,7 @@ export function buildHarbor(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ha
   return {
     group,
     bobbers,
+    fleet,
     roofs,
     update(t) {
       beam.rotation.y = t * 0.9;

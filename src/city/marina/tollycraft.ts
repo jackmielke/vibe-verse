@@ -22,7 +22,7 @@
  */
 import * as THREE from "three";
 import { merge } from "@/city/landmarks/common";
-import { TOLLY_BEAM, TOLLY_DRAFT, TOLLY_LEN, TOLLY_STEP } from "./layout";
+import { TOLLY_BEAM, TOLLY_DRAFT, TOLLY_LEN, TOLLY_STEP, type Slab } from "./layout";
 
 const L = TOLLY_LEN;
 const HL = L / 2;
@@ -75,6 +75,77 @@ function section(u: number, n: number): Array<[number, number]> {
     pts.push([x, y]);
   }
   return pts;
+}
+
+/** Inside width of the hull at the deck: the deck plates' outline. */
+const deckHalf = (u: number) => halfBeam(u) - 0.12;
+const uOf = (z: number) => (z + HL) / L;
+
+const COCKPIT_Y = 0.98;
+const DECK_Y = 1.5;
+const AFTCAB_Z0 = zAt(0) + 2.0; // aft cabin's after bulkhead: the cockpit is ~2 m deep
+const SALON_Z0 = AFTCAB_Z0 + 4.1;
+const SALON_Z1 = SALON_Z0 + 5.4;
+const AFT_TOP = 2.7;
+const ROOF = 3.62;
+const FLY = ROOF + 0.12;
+/** The flybridge's half width, inside its coaming. */
+const FLY_HW = deckHalf(0.55) - 0.95;
+const SALON_HW = deckHalf(0.55) - 0.72;
+
+/**
+ * The main deck's height: level along the salon, then following the sheer up
+ * into the bow so the bulwark stays about 0.42 m tall. A flat deck sank out of
+ * sight under the rising sheer forward and its teak poked out through the hull.
+ */
+export function deckY(u: number) {
+  return Math.max(DECK_Y, sheerAt(u) - 0.42);
+}
+
+
+/** The cockpit steps up to the aft deck, starboard side against the aft cabin. */
+const STAIR = Array.from({ length: 4 }, (_, k) => ({
+  top: COCKPIT_Y + ((AFT_TOP - COCKPIT_Y) * (k + 1)) / 5,
+  z1: AFTCAB_Z0 - (3 - k) * 0.3,
+}));
+/** The ladder from the aft deck up to the flybridge, port side, rising forward. */
+const LADDER = Array.from({ length: 3 }, (_, k) => ({ top: AFT_TOP + ((FLY - AFT_TOP) * (k + 1)) / 4, z: SALON_Z0 - 0.75 + k * 0.25 }));
+
+/**
+ * What you can stand on, as boxes in the boat's own space: the swim step,
+ * cockpit, stairs, aft deck, side decks and foredeck in slices that follow
+ * the hull in, the salon roof (the flybridge), the ladder, the bimini top and
+ * the pulpit. Each slice is as narrow as the hull anywhere along it, so the
+ * edge never stands on water.
+ */
+export function tollySlabs(): Slab[] {
+  const out: Slab[] = [];
+  const box = (x0: number, x1: number, z0: number, z1: number, base: number, top: number) => out.push({ x0, x1, z0, z1, base, top });
+  const z0 = zAt(0);
+  const sw = halfBeam(0) - 0.2;
+  box(-sw, sw, z0 - TOLLY_STEP - 0.02, z0, -1.4, 0.46);
+  box(-halfBeam(0), halfBeam(0), z0, AFTCAB_Z0, -1.4, COCKPIT_Y + 0.03);
+  const ahw = deckHalf(0.2) - 0.05;
+  for (const st of STAIR) box(-ahw, -ahw + 0.75, st.z1 - 0.3, st.z1, COCKPIT_Y, st.top);
+  box(-ahw, ahw, AFTCAB_Z0, SALON_Z0, -1.4, AFT_TOP + 0.04);
+  // Side decks and foredeck, in slices.
+  const uA = uOf(SALON_Z0);
+  const uB = 0.97;
+  const N = 9;
+  for (let i = 0; i < N; i++) {
+    const a = uA + ((uB - uA) * i) / N;
+    const b = uA + ((uB - uA) * (i + 1)) / N;
+    const w = Math.min(deckHalf(a), deckHalf(b));
+    box(-w, w, zAt(a), zAt(b), -1.4, deckY((a + b) / 2) + 0.03);
+  }
+  // Salon roof: the flybridge sole.
+  box(-SALON_HW - 0.15, SALON_HW + 0.15, SALON_Z0, SALON_Z1 - 0.7, DECK_Y, FLY);
+  for (const l of LADDER) box(FLY_HW - 0.7, FLY_HW - 0.1, l.z - 0.125, l.z + 0.125, AFT_TOP, l.top);
+  // The bimini top (navy canvas): somewhere to land from a jetpack.
+  box(-FLY_HW - 0.1, FLY_HW + 0.1, SALON_Z0 + 0.3, SALON_Z1 - 0.8, FLY + 1.98, FLY + 2.08);
+  // The pulpit plank.
+  box(-0.31, 0.31, zAt(0.97), zAt(0.97) + 1.2, sheerAt(1) - 0.3, sheerAt(1) - 0.01);
+  return out;
 }
 
 const Y_MIN = -1.2;
@@ -330,48 +401,63 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
     add(merge(rub), steel, 0, 0, 0, false);
   }
 
-  /** Inside width of the hull at the deck: the deck plates' outline. */
-  const deckHalf = (u: number) => halfBeam(u) - 0.12;
 
   // ---- Decks --------------------------------------------------------------------------
-  const COCKPIT_Y = 0.98;
-  const DECK_Y = 1.5;
-  const AFTCAB_Z0 = zAt(0) + 2.0; // aft cabin's after bulkhead: the cockpit is ~2 m deep
-  const SALON_Z0 = AFTCAB_Z0 + 4.1;
-  const SALON_Z1 = SALON_Z0 + 5.4;
+  /**
+   * A strip of deck lofted along the hull, between xa(u) and xb(u) at y(u):
+   * it follows both the hull's taper and the sheer's rise, faces up.
+   */
+  const loft = (u0: number, u1: number, n: number, xa: (u: number) => number, xb: (u: number) => number, y: (u: number) => number) => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const u = u0 + ((u1 - u0) * i) / n;
+      pos.push(xa(u), y(u), zAt(u), xb(u), y(u), zAt(u));
+      if (i > 0) {
+        const a = (i - 1) * 2;
+        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    // Planking UVs: across the strip and along it, in metres.
+    const uv: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const u = u0 + ((u1 - u0) * i) / n;
+      const zz = zAt(u) / 1.2;
+      uv.push(xa(u) / 1.2, zz, xb(u) / 1.2, zz);
+    }
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
   {
-    // Main deck plate (bulwarks stand above it all the way round).
-    const shape = new THREE.Shape();
-    const N = 24;
-    const u0 = (AFTCAB_Z0 + HL) / L;
-    for (let i = 0; i <= N; i++) {
-      const u = u0 + (i / N) * (0.985 - u0);
-      const p: [number, number] = [deckHalf(u), zAt(u)];
-      if (i === 0) shape.moveTo(p[0], -p[1]);
-      else shape.lineTo(p[0], -p[1]);
+    // Main deck plate (bulwarks stand above it all the way round), lofted so
+    // it rises with the sheer into the bow.
+    const u0 = uOf(AFTCAB_Z0);
+    add(loft(u0, 0.985, 36, (u) => -deckHalf(u), (u) => deckHalf(u), deckY), gel, 0, 0, 0, false);
+    // Teak side decks along the salon, and the foredeck planking, laid on top
+    // and following the hull in, so none of it can stand proud of the topsides.
+    const uS0 = uOf(SALON_Z0);
+    const uS1 = uOf(SALON_Z1);
+    const ty = (u: number) => deckY(u) + 0.012;
+    for (const sd of [1, -1]) {
+      add(
+        loft(uS0, uS1, 16, (u) => (sd > 0 ? deckHalf(u) - 0.62 : -deckHalf(u) + 0.02), (u) => (sd > 0 ? deckHalf(u) - 0.02 : -deckHalf(u) + 0.62), ty),
+        teak, 0, 0, 0, false,
+      );
     }
-    for (let i = N; i >= 0; i--) {
-      const u = u0 + (i / N) * (0.985 - u0);
-      shape.lineTo(-deckHalf(u), -zAt(u));
+    const fw = (u: number) => Math.max(0.05, Math.min(1.3, deckHalf(u) - 0.18));
+    add(loft(uS1 + 0.01, 0.955, 14, (u) => -fw(u), fw, ty), teak, 0, 0, 0, false);
+    // The cockpit stairs up to the aft deck: teak treads on white risers.
+    {
+      const ahw = deckHalf(0.2) - 0.05;
+      for (const st of STAIR) {
+        add(new THREE.BoxGeometry(0.75, st.top - COCKPIT_Y, 0.3), gel, -ahw + 0.375, (st.top + COCKPIT_Y) / 2, st.z1 - 0.15);
+        add(new THREE.BoxGeometry(0.75, 0.03, 0.3), teak, -ahw + 0.375, st.top + 0.005, st.z1 - 0.15, false);
+      }
     }
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    add(g, gel, 0, DECK_Y - 0.08, 0, false);
-    // Teak side decks and foredeck planking: strips laid on top.
-    const strips: THREE.BufferGeometry[] = [];
-    for (const side of [1, -1]) {
-      const sz0 = AFTCAB_Z0;
-      const sz1 = SALON_Z1;
-      const w = 0.62;
-      const zc = (sz0 + sz1) / 2;
-      const s = new THREE.BoxGeometry(w, 0.03, sz1 - sz0);
-      s.translate(side * (deckHalf(0.5) - w / 2 - 0.02), DECK_Y + 0.015, zc);
-      strips.push(s);
-    }
-    const fd = new THREE.BoxGeometry(2.6, 0.03, 2.6);
-    fd.translate(0, DECK_Y + 0.015, SALON_Z1 + 1.6);
-    strips.push(fd);
-    add(merge(strips), teak, 0, 0, 0, false);
 
     // Cockpit sole (teak) and its coaming, a step down aft.
     const cw = deckHalf(0.03) * 2;
@@ -389,7 +475,6 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
   }
 
   // ---- Aft cabin, with the aft deck on its roof --------------------------------------
-  const AFT_TOP = 2.7;
   {
     const z0 = AFTCAB_Z0;
     const z1 = SALON_Z0;
@@ -484,11 +569,10 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
   }
 
   // ---- Salon -------------------------------------------------------------------------
-  const ROOF = 3.62;
   {
     const z0 = SALON_Z0;
     const z1 = SALON_Z1;
-    const hw = deckHalf(0.55) - 0.72; // walkaround side decks either side
+    const hw = SALON_HW; // walkaround side decks either side
     // Side profile: a box with a raked windshield face, extruded across the beam.
     // Shape x is the boat's z; rotateY(-90deg) maps (x, y, z) to (-z, y, x), so
     // the profile keeps its z and the extrusion runs across the beam.
@@ -539,30 +623,35 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
     add(new THREE.BoxGeometry(hw * 2 + 0.3, 0.12, z1 - z0 - 0.7), gel, 0, ROOF + 0.06, z0 + (z1 - z0 - 0.7) / 2);
     // Foredeck: hatch, windlass, cleats, and a sun pad on the cabin top.
     const fz0 = SALON_Z1 + 0.6;
-    add(new THREE.BoxGeometry(0.75, 0.12, 0.75), gelShade, 0, DECK_Y + 0.08, fz0 + 0.9);
-    add(new THREE.BoxGeometry(0.62, 0.02, 0.62), glass, 0, DECK_Y + 0.15, fz0 + 0.9, false);
-    add(new THREE.CylinderGeometry(0.18, 0.2, 0.3, 10), steel, 0, DECK_Y + 0.15, zAt(0.93));
-    for (const s of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.3), steel, s * 0.7, DECK_Y + 0.07, zAt(0.9), false);
+    const hy = deckY(uOf(fz0 + 0.9));
+    add(new THREE.BoxGeometry(0.75, 0.12, 0.75), gelShade, 0, hy + 0.08, fz0 + 0.9);
+    add(new THREE.BoxGeometry(0.62, 0.02, 0.62), glass, 0, hy + 0.15, fz0 + 0.9, false);
+    add(new THREE.CylinderGeometry(0.18, 0.2, 0.3, 10), steel, 0, deckY(0.93) + 0.15, zAt(0.93));
+    for (const s of [1, -1]) add(new THREE.BoxGeometry(0.06, 0.06, 0.3), steel, s * 0.5, deckY(0.9) + 0.07, zAt(0.9), false);
   }
 
   // ---- Bow pulpit and anchor --------------------------------------------------------
   {
     const zs = zAt(0.97);
-    const len = 1.55;
+    const len = 1.2;
     const y = sheerAt(1) - 0.05;
     add(new THREE.BoxGeometry(0.62, 0.07, len), teak, 0, y, zs + len / 2);
-    const rail: THREE.BufferGeometry[] = [];
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 12; i++) {
-      const a = (i / 12) * Math.PI;
-      pts.push(new THREE.Vector3(Math.cos(a) * 0.45, y + 0.68, zs + len - 0.3 + Math.sin(a) * 0.35));
+    // The pulpit rail carries on from the side rails' last posts, at their
+    // height, round the plank's tip and back: one continuous run.
+    const railY = sheerAt(0.97) + 0.62;
+    const ex = halfBeam(0.97) - 0.08;
+    const pts: THREE.Vector3[] = [new THREE.Vector3(ex, railY, zs)];
+    pts.push(new THREE.Vector3(0.36, railY, zs + len * 0.45));
+    for (let i = 0; i <= 10; i++) {
+      const a = (i / 10) * Math.PI;
+      pts.push(new THREE.Vector3(Math.cos(a) * 0.36, railY, zs + len * 0.65 + Math.sin(a) * 0.32));
     }
-    const back0 = new THREE.Vector3(0.45, y + 0.68, zs - 0.4);
-    const back1 = new THREE.Vector3(-0.45, y + 0.68, zs - 0.4);
-    rail.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([back0, ...pts, back1]), 30, 0.022, 5, false));
-    for (const [x, z] of [[0.45, zs + len - 0.3], [-0.45, zs + len - 0.3], [0.45, zs + 0.3], [-0.45, zs + 0.3], [0, zs + len + 0.05]]) {
-      const p = new THREE.CylinderGeometry(0.018, 0.018, 0.68, 5);
-      p.translate(x, y + 0.34, z);
+    pts.push(new THREE.Vector3(-0.36, railY, zs + len * 0.45));
+    pts.push(new THREE.Vector3(-ex, railY, zs));
+    const rail: THREE.BufferGeometry[] = [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 5, false)];
+    for (const [x, z] of [[0.36, zs + len * 0.45], [-0.36, zs + len * 0.45], [0.36, zs + len * 0.65], [-0.36, zs + len * 0.65], [0, zs + len * 0.65 + 0.32]]) {
+      const p = new THREE.CylinderGeometry(0.018, 0.018, railY - y, 5);
+      p.translate(x, (railY + y) / 2, z);
       rail.push(p);
     }
     add(merge(rail), steel, 0, 0, 0, false);
@@ -573,12 +662,11 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
   }
 
   // ---- Flybridge ---------------------------------------------------------------------
-  const FLY = ROOF + 0.12;
   const helmZ = SALON_Z1 - 2.1;
   {
     const z0 = SALON_Z0 + 0.4;
     const z1 = SALON_Z1 - 0.9;
-    const hw = deckHalf(0.55) - 0.95;
+    const hw = FLY_HW;
     // Coaming round the flybridge.
     add(new THREE.BoxGeometry(hw * 2, 0.55, 0.1), gel, 0, FLY + 0.27, z1);
     for (const s of [1, -1]) add(new THREE.BoxGeometry(0.1, 0.55, z1 - z0), gel, s * hw, FLY + 0.27, (z0 + z1) / 2);
@@ -604,7 +692,12 @@ export function buildTollycraft(opts: { name?: string; port?: string; lowDetail?
     add(new THREE.BoxGeometry(0.55, 0.4, 1.6), cushion, hw - 0.4, FLY + 0.2, z0 + 1.3);
     add(new THREE.BoxGeometry(0.9, 0.05, 0.6), teak, -0.2, FLY + 0.55, z0 + 1.3, false);
     // Ladder down to the aft deck.
-    for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.5, 0.04, 0.12), steel, -hw + 0.4, AFT_TOP + 0.25 + k * 0.28, z0 - 0.2 - k * 0.12, false);
+    for (const l of LADDER) add(new THREE.BoxGeometry(0.6, 0.04, 0.2), steel, hw - 0.4, l.top - 0.02, l.z, false);
+    for (const sx of [hw - 0.72, hw - 0.08]) {
+      const rl = new THREE.CylinderGeometry(0.02, 0.02, 1.25, 5);
+      rl.rotateX(-0.72);
+      add(rl, steel, sx, (AFT_TOP + FLY) / 2 + 0.05, SALON_Z0 - 0.4, false);
+    }
     // The bimini: navy canvas on a stainless frame, over the helm and settee.
     const top = new THREE.BoxGeometry(hw * 2 + 0.2, 0.05, z1 - z0 + 0.2);
     add(top, canvasNavy, 0, FLY + 2.05, (z0 + z1) / 2, true);
