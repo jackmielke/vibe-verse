@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T06:21:52.415Z",
+ "generated": "2026-12-22T06:56:46.155Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -264,6 +264,21 @@
    "status": "Playable on phone (swipe) and desktop, three mazes",
    "source": "src/mortmaze",
    "url": "https://myvibeverse.com/mort-maze"
+  },
+  {
+   "key": "pinball",
+   "route": "/pinball",
+   "aliases": [
+    "/vibey-pinball",
+    "/flippers"
+   ],
+   "name": "Vibey Pinball",
+   "emoji": "🤖",
+   "kind": "game",
+   "blurb": "A real pinball table with Vibey the robot in the middle of it. Pull the plunger, keep the ball alive with the flippers and roll through the V I B E lanes for 25,000 and overdrive bumpers. Light targets 1 and 2 for double bonus, hit Vibey for triple, and hit him three times for VIBEY BOOST, a two-ball multiball with jackpots. Five balls, one to four players, ratings from Spare Parts to VIBEY.",
+   "status": "Playable on phone (tap the left and right halves) and desktop (Z and M, Space to shoot)",
+   "source": "src/pinball + src/pages/Pinball.tsx",
+   "url": "https://myvibeverse.com/pinball"
   },
   {
    "key": "volley",
@@ -760,7 +775,7 @@
    "route": "/edm-town",
    "aliases": [],
    "name": "EDM Town",
-   "emoji": "🪩",
+   "emoji": "🤖",
    "kind": "hangout",
    "blurb": "Low-poly neon festival town — lasers, a dancing crowd, photo mode, and a guestbook.",
    "status": "Playable",
@@ -4430,6 +4445,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🤖",
+   "title": "Vibey Pinball",
+   "body": "A real pinball table with Vibey the robot in the middle. Roll through the V I B E lanes for 25,000, light targets 1 and 2 for double bonus, then hit Vibey for triple. Hit him three times and he spits out a second ball for VIBEY BOOST multiball. Five balls, up to four players. Tap the left and right halves of your phone to flip.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🟢",
    "title": "See who's online",
    "body": "When somebody else is in the Vibe Verse, the front page shows a green dot with their name. Tap it to see everybody online, their character and which world they are in. You can also change your name straight from Settings now.",
@@ -4898,14 +4921,6 @@
    "title": "The Night Market opens after dark",
    "body": "West of Chinatown, the Vibe Farmers Market sells fruit, bread and Big Foam Hands while San Francisco's sun is up. When it sets, the same stalls turn into a Night Market: paper lanterns, dumplings, boba, a Fortune Cat, sky lanterns you can float over the city, and Glow Gloves that leave light trails wherever your hands go. Find it as Night Market in the travel menu.",
    "route": "/city?spawn=market",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏮",
-   "title": "Chinatown opens in Vibe City",
-   "body": "Walk under the dragon gate just north-west of the plaza and up a street strung with red lanterns, past tea, herb, kite and jade shops and two pagoda towers. Sit down for dim sum at Jade Lantern, get a fresh fortune cookie from Mr. Chan in the alley, and bang the big drum in the square to wake the dragon. The dragon dance comes up the street every ten minutes, and at night every lantern glows.",
-   "route": "/city?spawn=chinatown",
    "world": "Vibe City"
   }
  ]
