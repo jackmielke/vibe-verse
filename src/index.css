@@ -544,6 +544,11 @@ body.vibe-cinema-seated [data-cinema-keep] {
 
 /* Vibe City: the Vibe Circus knife booth (src/city/circus/CircusHud.tsx) is
    first person, so nothing but the world and the booth's own overlay. */
+/* Planet Blueprint has something to say or offer: one prompt at a time (T still talks). */
+body.vibe-bp-prompt [data-folk-pill] {
+  display: none;
+}
+
 body.vibe-circus-knife {
   visibility: hidden;
 }

@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-planet-blueprint",
+    date: "2026-12-22",
+    emoji: "🪜",
+    title: "Planet Blueprint: a cracked blue planet full of stairs",
+    body: "There is a new planet over the sea west of Vibe City. The Bureau ordered one smooth blue ball to file away everything it ever stopped, then a seed got in and split it into three canyons of stairs, gardens and stacked houses. Climb the Long Vine from the end of Vibe Pier, or fly in through the round door. Carry six stopped builds back to the people who made them, ride a lily pad down the Pour, and find out what is in the last drawer.",
+    tag: "new",
+    route: "/city?spawn=blueprint",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-solid-moons",
     date: "2026-12-22",
     emoji: "🌕",

@@ -71,6 +71,8 @@ const SKY_WORLDS: Array<[number, number]> = [
   [-780, 540],
   // The Life Star (src/city/lifestar/layout.ts).
   [-70, 450],
+  // Planet Blueprint (src/city/blueprint/layout.ts).
+  [-520, 120],
 ];
 
 export function cityCue(w: CityWhere): CueId | null {
