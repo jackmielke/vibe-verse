@@ -154,6 +154,7 @@ const Pool = lazy(() => import("./pages/Pool.tsx"));
 const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const Pinball = lazy(() => import("./pages/Pinball.tsx"));
+const ThatsAThing = lazy(() => import("./pages/ThatsAThing.tsx"));
 const Phosphor = lazy(() => import("./pages/Phosphor.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
@@ -646,6 +647,10 @@ const App = () => (
           {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
           {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
             <Route key={path} path={path} element={<VoltVolley />} />
+          ))}
+          {/* THAT'S A THING: good vibes vs bad vibes, send friendies down the lane. */}
+          {["/thats-a-thing", "/thing", "/good-vibes", "/vibe-battle"].map((path) => (
+            <Route key={path} path={path} element={<ThatsAThing />} />
           ))}
           {/* VIBEY PINBALL: a robot pinball table with Vibey as the centre target. */}
           {["/pinball", "/vibey-pinball", "/flippers"].map((path) => (

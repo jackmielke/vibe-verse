@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-thats-a-thing",
+    date: "2026-12-22",
+    emoji: "🌈",
+    title: "That's a Thing: good vibes versus bad vibes",
+    body: "A new cabinet in the Vibe Arcade. Send Sunny, Fluff and Boombox out of the Vibe Tower to fight off Grumps, Gloom Golems and Buzzkills, level up your Vibe Jar, fire the Good Vibes Blast and knock over the Gloom Fort. Three stages to clear, three stars on each.",
+    tag: "new",
+    route: "/thats-a-thing",
+    world: "Vibe Arcade",
+  },
+  {
     id: "2026-12-22-glass-jungle",
     date: "2026-12-22",
     emoji: "🌴",
