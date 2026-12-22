@@ -105,6 +105,8 @@ export interface Roadster {
   toggleCourier(): void;
   /** Next paint on the turntable (only while standing by it). */
   nextPaint(): void;
+  /** Out of the car wherever it is, and the car back on its turntable. */
+  stow(): void;
   dev: {
     state(): RoadsterState;
     place(x: number, y: number, z: number, yaw?: number, mode?: Mode): void;
@@ -837,6 +839,16 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
         if (run) endRun(false);
         startCourier();
       }
+    },
+    stow() {
+      if (!inCar) return;
+      inCar = false;
+      autoLand = false;
+      lastInput = idleInput();
+      if (run) endRun(false);
+      s = home();
+      onTable = true;
+      awayFor = 0;
     },
     nextPaint() {
       paintIx = (paintIx + 1) % PAINTS.length;
