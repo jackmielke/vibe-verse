@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T18:57:21.372Z",
+ "generated": "2026-12-22T19:48:25.052Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -1029,8 +1029,8 @@
    "name": "That's a Thing",
    "emoji": "🌈",
    "kind": "game",
-   "blurb": "Good vibes versus bad vibes, down one lane. Spend your Vibes to send friendies out of the Vibe Tower: Sunny is quick and cheap, Fluff the cloud soaks up hits, and Boombox blasts the whole crowd from far back. Grumps, Gloom Golems and Buzzkills march the other way from the Gloom Fort. Pop them to fill your Vibe Jar, level it up, fire the Good Vibes Blast, and knock the fort down. Three stages, three stars each.",
-   "status": "Playable on phone and desktop (1 2 3 to send, Q for the jar, Space to blast)",
+   "blurb": "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems. Six stages end at King Gloom's Castle, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+   "status": "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
    "source": "src/thing + src/pages/ThatsAThing.tsx",
    "url": "https://myvibeverse.com/thats-a-thing"
   },
@@ -4510,6 +4510,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🦖",
+   "title": "That's a Thing: legends, a squad and three new stages",
+   "body": "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it all the way to King Gloom's Castle. Play it in the Vibe Arcade or on its own.",
+   "route": "/thats-a-thing",
+   "world": "That's a Thing"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "👀",
    "title": "First person, one tap away",
    "body": "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
@@ -4979,14 +4987,6 @@
    "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
    "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "⚾",
-   "title": "The Vibe Ballpark floats now",
-   "body": "The ballpark lifted off the north shore and now floats high over the bay behind the Opera House and Vibe Hill, near the Trader Joe's islands. Ride the Sky Lift from the top of Vibe Hill (E on the glowing pad) straight up to the gate. Splash hits now drop all the way to the sea.",
-   "route": null,
-   "world": null
   }
  ]
 }
