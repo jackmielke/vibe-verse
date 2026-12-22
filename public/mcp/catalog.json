@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T09:05:08.986Z",
+ "generated": "2026-12-22T09:15:30.229Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4462,6 +4462,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "📋",
+   "title": "The Bureau Strikes, every hour at half past",
+   "body": "Undersecretary Stamford's penguin inspectors march out of the Building Department to stamp five buildings ON HOLD, and every raid has a new Directive that changes the rules. Knock them over with snowballs or paint, then hold E at the tape to rip it off. Whatever is still taped when the clock runs out stays taped for everybody until somebody frees it, and the Bureau Report comic on the forecourt and in the Vibe Gallery tells what really happened, names and all.",
+   "route": "/city?spawn=bureau",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "⚔️",
    "title": "Dogfights now have levels",
    "body": "Press G in a fighter jet and the Rascals come at you one level at a time: Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm and Legend, then Endless. Each win unlocks a harder round and pays more coins. Watch out for the Boss Rascal, who takes several hits and fires three at once, and the Jinkers, who break hard when you get on their tail. On a keyboard, [ and ] replay any level you have reached.",
@@ -4930,14 +4938,6 @@
    "title": "Win games, win coins",
    "body": "Winning in the Vibe Arcade now pays Vibey Coins on top of tickets. Haymaker Boxing is a pro career: every opponent pays a bigger purse, a knockout pays extra, and your record builds toward the belt.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🏪",
-   "title": "Own a business on Vibe Biz Row",
-   "body": "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
-   "route": "/city?spawn=biz",
    "world": "Vibe City"
   }
  ]
