@@ -86,6 +86,9 @@ export function absorb(fx: Fx, events: GameEvent[], groundY = 0) {
     } else if (e.k === "spawn" && (UNITS[e.kind].legend || e.kind === "king")) {
       fx.banner = { text: e.kind === "king" ? "KING GLOOM IS HERE!" : `${UNITS[e.kind].name.toUpperCase()}!`, t: 0 };
       fx.shake = Math.max(fx.shake, 6);
+    } else if (e.k === "rise") {
+      for (let i = 0; i < 8; i++) fx.parts.push({ x: e.x, y: 20, vx: (Math.random() - 0.5) * 160, vy: 80 + Math.random() * 80, life: 0, max: 0.6, color: "#ece6d6", r: 2.5, kind: "dot" });
+      fx.parts.push({ x: e.x, y: 70, vx: 0, vy: 40, life: 0, max: 0.9, color: "#ece6d6", r: 0, kind: "text", text: "RATTLE!" });
     } else if (e.k === "rush") {
       fx.banner = { text: "THE GLOOM FORT IS FURIOUS!", t: 0 };
     } else if (e.k === "jar") {
@@ -124,10 +127,14 @@ const SKIES: Array<[string, string, string]> = [
   ["#4a6a6a", "#7a9a8a", "#c0d0a0"],
   ["#2a4a3a", "#4a7a5a", "#9ac08a"],
   ["#1a1030", "#3a1e4a", "#7a3a6a"],
+  ["#10182a", "#26304a", "#4a6a6a"],
+  ["#0a0a18", "#1a1430", "#3a2a4a"],
 ];
-const GRASS = ["#7ad35a", "#c2a24a", "#5a4a7a", "#5a7a4a", "#3a6a3a", "#3a2a4a"];
-const HILLS: Array<[string, string]> = [["#9fdcf0", "#8ccf7a"], ["#e0a070", "#cf8a58"], ["#4a3a70", "#3a2c5a"], ["#5a7a7a", "#4a6a5a"], ["#2a5a3a", "#1e4a2e"], ["#2a1a3a", "#1e1230"]];
-const DARK = (stage: number) => stage === 2 || stage === 5;
+const GRASS = ["#7ad35a", "#c2a24a", "#5a4a7a", "#5a7a4a", "#3a6a3a", "#3a2a4a", "#3a4a3a", "#2a2434"];
+const HILLS: Array<[string, string]> = [["#9fdcf0", "#8ccf7a"], ["#e0a070", "#cf8a58"], ["#4a3a70", "#3a2c5a"], ["#5a7a7a", "#4a6a5a"], ["#2a5a3a", "#1e4a2e"], ["#2a1a3a", "#1e1230"], ["#2a3a40", "#1e2c2a"], ["#1a1428", "#120e1e"]];
+const DARK = (stage: number) => stage === 2 || stage >= 5;
+/** The graveyard stages get headstones and mist. */
+const GRAVES = (stage: number) => stage >= 6;
 
 function hills(x: CanvasRenderingContext2D, v: View, par: number, base: number, amp: number, color: string, seed: number) {
   x.fillStyle = color;
@@ -142,6 +149,35 @@ function hills(x: CanvasRenderingContext2D, v: View, par: number, base: number, 
   x.lineTo(v.w, v.h);
   x.closePath();
   x.fill();
+}
+
+/** A row of crooked headstones and the odd cross, drawn with parallax. */
+function headstones(x: CanvasRenderingContext2D, v: View, par: number, color: string) {
+  const step = 90;
+  const off = v.left * v.scale * par;
+  const s = 0.6 + par * 0.5;
+  x.fillStyle = color;
+  for (let i = -1; i < v.w / step + 2; i++) {
+    const n = i + Math.floor(off / step);
+    const gx = i * step - (off % step) + ((n * 37) % 23);
+    const h = (26 + ((n * 53) % 17)) * s;
+    const w = (16 + ((n * 29) % 9)) * s;
+    x.save();
+    x.translate(gx, v.ground - 2);
+    x.rotate((((n * 17) % 11) - 5) * 0.02);
+    if (n % 4 === 0) {
+      x.fillRect(-w * 0.12, -h * 1.2, w * 0.24, h * 1.2);
+      x.fillRect(-w * 0.45, -h * 0.9, w * 0.9, w * 0.22);
+    } else {
+      x.beginPath();
+      x.moveTo(-w / 2, 0);
+      x.lineTo(-w / 2, -h + w / 2);
+      x.arc(0, -h + w / 2, w / 2, Math.PI, 0);
+      x.lineTo(w / 2, 0);
+      x.fill();
+    }
+    x.restore();
+  }
 }
 
 function background(x: CanvasRenderingContext2D, v: View, stage: number, time: number) {
@@ -169,7 +205,19 @@ function background(x: CanvasRenderingContext2D, v: View, stage: number, time: n
     }
   }
   hills(x, v, 0.3, v.ground - 30, 60, (HILLS[stage] ?? HILLS[0])[0], 1.3);
+  if (GRAVES(stage)) headstones(x, v, 0.45, "#3a3a50");
   hills(x, v, 0.6, v.ground - 6, 36, (HILLS[stage] ?? HILLS[0])[1], 4.1);
+  if (GRAVES(stage)) {
+    headstones(x, v, 0.8, "#5a5a72");
+    // Low mist drifting over the road.
+    x.fillStyle = "rgba(190,210,230,0.12)";
+    for (let i = 0; i < 7; i++) {
+      const mx = ((i * 230 + time * 12 - v.left * v.scale * 0.5) % (v.w + 400)) - 200;
+      x.beginPath();
+      x.ellipse(mx, v.ground - 4, 160, 18, 0, 0, Math.PI * 2);
+      x.fill();
+    }
+  }
   // The road.
   x.fillStyle = GRASS[stage] ?? GRASS[0];
   x.fillRect(0, v.ground, v.w, v.h - v.ground);
@@ -860,6 +908,121 @@ export function drawUnit(x: CanvasRenderingContext2D, kind: Kind, r: number, fac
       }
       break;
     }
+    case "bones": {
+      // Rattles: a little skeleton with a big grin of a skull.
+      const bone = "#ece6d6";
+      x.strokeStyle = bone;
+      x.lineCap = "round";
+      x.lineWidth = Math.max(2, r * 0.16);
+      const sw = Math.sin(walk) * r * 0.35;
+      x.beginPath();
+      x.moveTo(-r * 0.2, -r * 0.7);
+      x.lineTo(-r * 0.25 + sw, 0);
+      x.moveTo(r * 0.2, -r * 0.7);
+      x.lineTo(r * 0.25 - sw, 0);
+      x.stroke();
+      x.translate(0, -r * 0.8);
+      // Spine and ribs.
+      x.beginPath();
+      x.moveTo(0, 0);
+      x.lineTo(0, -r * 0.9);
+      x.stroke();
+      x.lineWidth = Math.max(1.5, r * 0.11);
+      for (let i = 0; i < 3; i++) {
+        const y = -r * (0.3 + i * 0.22);
+        x.beginPath();
+        x.ellipse(0, y, r * (0.45 - i * 0.04), r * 0.08, 0, Math.PI, 0, true);
+        x.stroke();
+      }
+      // Arms, the front one swinging a bone.
+      x.lineWidth = Math.max(2, r * 0.13);
+      x.beginPath();
+      x.moveTo(0, -r * 0.8);
+      x.lineTo(-r * 0.5, -r * 0.35 - sw * 0.4);
+      x.moveTo(0, -r * 0.8);
+      const ax = r * (0.55 + strike * 0.4);
+      x.lineTo(ax, -r * (0.45 + wind * 0.6));
+      x.stroke();
+      x.translate(0, -r * 1.35);
+      x.fillStyle = bone;
+      x.beginPath();
+      x.arc(0, 0, r * 0.6, 0, Math.PI * 2);
+      x.fill();
+      x.fillRect(-r * 0.35, r * 0.3, r * 0.7, r * 0.32);
+      x.fillStyle = "#2a2234";
+      x.beginPath();
+      x.ellipse(-r * 0.22, -r * 0.02, r * 0.16, r * 0.19, 0, 0, Math.PI * 2);
+      x.ellipse(r * 0.24, -r * 0.02, r * 0.16, r * 0.19, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#ff4a6b";
+      x.beginPath();
+      x.arc(-r * 0.2, 0, r * 0.06, 0, Math.PI * 2);
+      x.arc(r * 0.26, 0, r * 0.06, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = "#2a2234";
+      x.lineWidth = Math.max(1, r * 0.06);
+      for (let i = -2; i <= 2; i++) {
+        x.beginPath();
+        x.moveTo(i * r * 0.12, r * 0.34);
+        x.lineTo(i * r * 0.12, r * 0.58);
+        x.stroke();
+      }
+      break;
+    }
+    case "boohoo": {
+      // Boo-Hoo: a sheet ghost that never stops crying.
+      const hover = Math.sin(p.age * 2.5) * r * 0.15;
+      x.translate(0, -r * 1.6 + hover);
+      x.fillStyle = "rgba(235,240,255,0.88)";
+      x.beginPath();
+      x.moveTo(-r * 0.9, r * 0.8);
+      x.lineTo(-r * 0.9, -r * 0.1);
+      x.arc(0, -r * 0.1, r * 0.9, Math.PI, 0);
+      x.lineTo(r * 0.9, r * 0.8);
+      for (let i = 0; i < 4; i++) {
+        const wx = r * 0.9 - (i + 0.5) * r * 0.45;
+        x.quadraticCurveTo(wx, r * (0.8 + 0.3 * Math.sin(p.age * 5 + i)), wx - r * 0.225, r * 0.8);
+      }
+      x.closePath();
+      x.fill();
+      x.fillStyle = "#2a2a44";
+      x.beginPath();
+      x.ellipse(-r * 0.3, -r * 0.2, r * 0.14, r * 0.2, 0, 0, Math.PI * 2);
+      x.ellipse(r * 0.3, -r * 0.2, r * 0.14, r * 0.2, 0, 0, Math.PI * 2);
+      x.fill();
+      // Sad brows.
+      x.strokeStyle = "#2a2a44";
+      x.lineWidth = Math.max(1.5, r * 0.07);
+      x.beginPath();
+      x.moveTo(-r * 0.5, -r * 0.42);
+      x.lineTo(-r * 0.18, -r * 0.52);
+      x.moveTo(r * 0.5, -r * 0.42);
+      x.lineTo(r * 0.18, -r * 0.52);
+      x.stroke();
+      // A wobbly wail.
+      x.fillStyle = "#2a2a44";
+      x.beginPath();
+      x.ellipse(0, r * 0.2, r * 0.16, r * (0.1 + strike * 0.12 + Math.abs(Math.sin(p.age * 6)) * 0.05), 0, 0, Math.PI * 2);
+      x.fill();
+      // Tears.
+      x.fillStyle = "#7ad0ff";
+      for (const sd of [-1, 1]) {
+        const tt = (p.age * 1.4 + (sd > 0 ? 0.5 : 0)) % 1;
+        x.beginPath();
+        x.arc(sd * r * 0.3, r * (0.05 + tt * 0.7), r * 0.07, 0, Math.PI * 2);
+        x.fill();
+      }
+      if (strike > 0 || wind > 0.6) {
+        x.strokeStyle = "rgba(200,220,255,0.7)";
+        x.lineWidth = Math.max(1.5, r * 0.08);
+        for (let i = 1; i <= 3; i++) {
+          x.beginPath();
+          x.arc(r * 0.6, r * 0.2, r * (0.3 + i * 0.3 + strike * 0.3), -0.6, 0.6);
+          x.stroke();
+        }
+      }
+      break;
+    }
     case "king": {
       // King Gloom: a towering storm with a crown and a cape.
       legs(x, r, walk * 0.4, "#2a1a3a");
@@ -950,7 +1113,7 @@ export function drawFrame(x: CanvasRenderingContext2D, v: View, g: Game, fx: Fx,
     // Health bar once hurt.
     if (u.state !== "dead" && u.hp < u.maxHp) {
       const bw = r * 1.8;
-      const by = -r * (u.kind === "buzzkill" || u.kind === "whiner" ? 3.5 : u.kind === "king" ? 3.1 : 2.7);
+      const by = -r * (u.kind === "buzzkill" || u.kind === "whiner" ? 3.5 : u.kind === "boohoo" ? 3.2 : u.kind === "king" ? 3.1 : 2.7);
       x.fillStyle = "rgba(0,0,0,0.35)";
       x.fillRect(-bw / 2, by, bw, 4);
       x.fillStyle = u.side === "good" ? "#7cff6b" : "#ff4a6b";
@@ -1026,7 +1189,7 @@ export function portrait(c: HTMLCanvasElement, kind: Kind, age = 0) {
   const h = c.height;
   x.clearRect(0, 0, w, h);
   x.save();
-  const fly = kind === "buzzkill" || kind === "whiner" || kind === "zip" || kind === "static";
+  const fly = kind === "buzzkill" || kind === "whiner" || kind === "zip" || kind === "static" || kind === "boohoo";
   const big = kind === "golem" || kind === "fluff" || kind === "king" || kind === "rex" || kind === "hugs";
   const r = Math.min(w, h) * (fly ? 0.2 : big ? 0.25 : kind === "chill" ? 0.24 : 0.3);
   x.translate(w / 2 - (kind === "rex" ? -r * 0.3 : 0), h * (fly ? 0.86 : kind === "king" ? 0.97 : 0.92));

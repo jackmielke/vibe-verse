@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autopilot, BADDIES, DEFAULT_SQUAD, drain, FRIENDIES, LEGENDS, levelJar, newGame, send, SQUAD_SIZE, STAGES, step, UNITS, type Game, type Kind } from "@/thing/game";
+import { autopilot, BADDIES, hurt, make, DEFAULT_SQUAD, drain, FRIENDIES, LEGENDS, levelJar, newGame, send, SQUAD_SIZE, STAGES, step, UNITS, type Game, type Kind } from "@/thing/game";
 
 const LEGEND_SQUAD: Kind[] = ["sunny", "fluff", "boombox", "rex", "chill"];
 
@@ -16,7 +16,7 @@ describe("That's a Thing", () => {
   it("has six common friendies, two legendaries and seven bad vibes", () => {
     expect(FRIENDIES).toHaveLength(8);
     expect(LEGENDS).toEqual(["rex", "chill"]);
-    expect(BADDIES).toHaveLength(7);
+    expect(BADDIES).toHaveLength(9);
     for (const k of FRIENDIES) expect(UNITS[k].side).toBe("good");
     for (const k of BADDIES) expect(UNITS[k].side).toBe("bad");
     expect(DEFAULT_SQUAD).toHaveLength(SQUAD_SIZE);
@@ -53,6 +53,22 @@ describe("That's a Thing", () => {
     g.fortHp = g.fortMax * 0.4;
     step(g, 1 / 30);
     expect(g.units.some((u) => u.kind === "king")).toBe(true);
+  });
+
+  it("Rattles pulls itself back together once, and Boo-Hoo shrugs off half a single hit", () => {
+    const g = newGame(6, 1);
+    const sk = make(g, "bones");
+    hurt(g, sk, 9999, false);
+    expect(sk.state).not.toBe("dead");
+    expect(sk.hp).toBeGreaterThan(0);
+    hurt(g, sk, 9999, false);
+    expect(sk.state).toBe("dead");
+    const gh = make(g, "boohoo");
+    const full = gh.hp;
+    hurt(g, gh, 40, false);
+    expect(full - gh.hp).toBeCloseTo(20);
+    hurt(g, gh, 40, true);
+    expect(full - gh.hp).toBeCloseTo(60);
   });
 
   it("spending checks the wallet and the cooldown", () => {

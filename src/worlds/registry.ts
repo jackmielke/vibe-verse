@@ -626,7 +626,7 @@ const WORLDS_RAW: WorldEntry[] = [
     emoji: "🌈",
     kind: "game",
     blurb:
-      "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems. Six stages end at King Gloom's Castle, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+      "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems, then the graveyard's Rattles and Boo-Hoo. Eight stages end in the Gloom Crypt, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
     status: "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
     accent: "#ffe14d",
     featured: true,

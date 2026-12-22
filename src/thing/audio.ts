@@ -137,6 +137,9 @@ export class ThingAudio {
         case "jar":
           [660, 880, 1320].forEach((f, i) => this.tone("sine", f, f, 0.15, 0.1, 0.07 * i));
           break;
+        case "rise":
+          if (this.ok("rise", 0.15)) [0, 0.05, 0.1, 0.15].forEach((d, i) => this.tone("square", 900 - i * 90, 700 - i * 90, 0.04, 0.05, d));
+          break;
         case "rush":
           [220, 207, 196, 185].forEach((f, i) => this.tone("sawtooth", f, f * 0.98, 0.3, 0.07, 0.25 * i));
           break;

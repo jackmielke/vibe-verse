@@ -20,7 +20,7 @@
 export type Side = "good" | "bad";
 export type Kind =
   | "sunny" | "fluff" | "boombox" | "zip" | "hugs" | "bubbles" | "rex" | "chill"
-  | "grump" | "golem" | "buzzkill" | "whiner" | "sulk" | "static" | "king";
+  | "grump" | "golem" | "buzzkill" | "whiner" | "sulk" | "static" | "king" | "bones" | "boohoo";
 
 export interface UnitSpec {
   kind: Kind;
@@ -53,6 +53,10 @@ export interface UnitSpec {
   legend?: number;
   /** Its hit throws everything it touches back. */
   shove?: boolean;
+  /** Pops, then pulls itself back together once. */
+  revive?: boolean;
+  /** Single-target hits go half through it; area hits land in full. */
+  ghostly?: boolean;
 }
 
 export const LANE = 1000;
@@ -130,6 +134,16 @@ export const UNITS: Record<Kind, UnitSpec> = {
     hp: 150, dmg: 18, range: 95, speed: 48, windup: 0.6, rest: 1.6, kb: 2, area: true, size: 16,
     cost: 0, cooldown: 0, reward: 60,
   },
+  bones: {
+    kind: "bones", side: "bad", name: "Rattles", blurb: "A graveyard skeleton that falls apart, then puts itself back together",
+    hp: 110, dmg: 16, range: 24, speed: 62, windup: 0.35, rest: 0.8, kb: 1, area: false, size: 14,
+    cost: 0, cooldown: 0, reward: 30, revive: true,
+  },
+  boohoo: {
+    kind: "boohoo", side: "bad", name: "Boo-Hoo", blurb: "A sobbing graveyard ghost. Single hits go half through it",
+    hp: 260, dmg: 24, range: 70, speed: 40, windup: 0.6, rest: 1.3, kb: 2, area: false, size: 18,
+    cost: 0, cooldown: 0, reward: 70, ghostly: true,
+  },
   king: {
     kind: "king", side: "bad", name: "King Gloom", blurb: "Boss. The gloomiest thing there is",
     hp: 1500, dmg: 60, range: 60, speed: 16, windup: 0.9, rest: 1.4, kb: 4, area: true, size: 40,
@@ -141,7 +155,7 @@ export const ALL_KINDS = Object.keys(UNITS) as Kind[];
 /** Every friendie, commons first, legendaries last. */
 export const FRIENDIES: Kind[] = ["sunny", "zip", "fluff", "hugs", "bubbles", "boombox", "rex", "chill"];
 export const LEGENDS: Kind[] = FRIENDIES.filter((k) => UNITS[k].legend);
-export const BADDIES: Kind[] = ["grump", "whiner", "sulk", "buzzkill", "static", "golem", "king"];
+export const BADDIES: Kind[] = ["grump", "whiner", "sulk", "buzzkill", "static", "golem", "bones", "boohoo", "king"];
 /** How many friendies you take into a stage. */
 export const SQUAD_SIZE = 5;
 export const DEFAULT_SQUAD: Kind[] = ["sunny", "zip", "fluff", "hugs", "boombox"];
@@ -179,7 +193,9 @@ export const STAGES: StageSpec[] = [
   { name: "Gloom Fort", blurb: "The bad vibes' home turf.", fortHp: 4500, power: 1.8, gapStart: 3.8, gapEnd: 1.8, ramp: 150, mix: { golem: 0.16, buzzkill: 0.22, sulk: 0.08, static: 0.06 }, rush: 8, boss: "golem", par: 270, start: 180 },
   { name: "Static Swamp", blurb: "Everything crackles. Keep your crowd spread.", fortHp: 5500, power: 2.0, gapStart: 3.4, gapEnd: 1.7, ramp: 150, mix: { golem: 0.12, buzzkill: 0.14, static: 0.2, whiner: 0.15, sulk: 0.08 }, rush: 9, boss: "golem", par: 300, start: 260 },
   { name: "Whiner Woods", blurb: "Swarms of whiners behind walls of sulks.", fortHp: 6500, power: 2.2, gapStart: 3, gapEnd: 1.4, ramp: 160, mix: { whiner: 0.3, sulk: 0.14, golem: 0.12, static: 0.12, buzzkill: 0.1 }, rush: 12, boss: "golem", par: 330, start: 320 },
-  { name: "King Gloom's Castle", blurb: "The last fort. The King comes out himself.", fortHp: 8000, power: 2.5, gapStart: 3, gapEnd: 1.4, ramp: 180, mix: { golem: 0.16, buzzkill: 0.14, static: 0.16, sulk: 0.12, whiner: 0.12 }, rush: 12, boss: "king", par: 360, start: 380 },
+  { name: "King Gloom's Castle", blurb: "The King comes out himself.", fortHp: 8000, power: 2.5, gapStart: 3, gapEnd: 1.4, ramp: 180, mix: { golem: 0.16, buzzkill: 0.14, static: 0.16, sulk: 0.12, whiner: 0.12 }, rush: 12, boss: "king", par: 360, start: 380 },
+  { name: "Graveyard Gate", blurb: "Rattles and Boo-Hoo rise from the graves.", fortHp: 8500, power: 2.5, gapStart: 3, gapEnd: 1.4, ramp: 180, mix: { bones: 0.3, boohoo: 0.14, golem: 0.1, static: 0.1, whiner: 0.1 }, rush: 12, boss: "golem", par: 390, start: 420 },
+  { name: "Gloom Crypt", blurb: "Under the graveyard, the King's last stand.", fortHp: 9500, power: 2.6, gapStart: 2.9, gapEnd: 1.35, ramp: 190, mix: { bones: 0.24, boohoo: 0.18, golem: 0.14, static: 0.12, sulk: 0.1, buzzkill: 0.08 }, rush: 12, boss: "king", par: 420, start: 460 },
 ];
 
 export const TOWER_HP = 2000;
@@ -210,6 +226,8 @@ export interface Unit {
   boss: boolean;
   /** Seconds alive, for animation. */
   age: number;
+  /** A skeleton that has already pulled itself back together. */
+  revived?: boolean;
 }
 
 export type GameEvent =
@@ -221,6 +239,7 @@ export type GameEvent =
   | { k: "blast" }
   | { k: "jar"; level: number }
   | { k: "rush" }
+  | { k: "rise"; x: number }
   | { k: "over"; won: boolean };
 
 export interface Game {
@@ -284,7 +303,7 @@ const size = (u: Unit) => spec(u).size * (u.boss ? 1.6 : 1);
 /** Where a unit's front is: good units face -x, bad +x. */
 const front = (u: Unit) => (u.side === "good" ? u.x - size(u) : u.x + size(u));
 
-function make(g: Game, kind: Kind, boss = false): Unit {
+export function make(g: Game, kind: Kind, boss = false): Unit {
   const sp = UNITS[kind];
   const power = sp.side === "bad" ? STAGES[g.stage].power : 1;
   const mul = boss ? 3 : 1;
@@ -340,7 +359,7 @@ export function blast(g: Game): boolean {
   for (const u of g.units) {
     if (u.side !== "bad" || u.state === "dead") continue;
     if (TOWER_X - u.x > BLAST.reach) continue;
-    hurt(g, u, BLAST.dmg);
+    hurt(g, u, BLAST.dmg, true);
     if ((u.state as Unit["state"]) !== "dead") {
       u.state = "knock";
       u.t = 0;
@@ -349,9 +368,21 @@ export function blast(g: Game): boolean {
   return true;
 }
 
-function hurt(g: Game, u: Unit, dmg: number) {
+export function hurt(g: Game, u: Unit, dmg: number, area: boolean) {
   if (u.state === "dead") return;
+  const sp = spec(u);
+  if (sp.ghostly && !area) dmg *= 0.5;
   u.hp -= dmg;
+  if (u.hp <= 0 && sp.revive && !u.revived) {
+    // Falls apart, then the bones roll back together a little way back.
+    u.revived = true;
+    u.hp = u.maxHp * 0.6;
+    u.kbAt = [];
+    u.state = "knock";
+    u.t = 0;
+    g.events.push({ k: "rise", x: u.x });
+    return;
+  }
   if (u.hp <= 0) {
     u.hp = 0;
     u.state = "dead";
@@ -482,7 +513,7 @@ export function step(g: Game, dt: number): void {
           const t = targets(g, u);
           let any = false;
           for (const o of t.units) {
-            hurt(g, o, u.dmg);
+            hurt(g, o, u.dmg, sp.area);
             if (sp.shove && o.state !== "dead") {
               o.state = "knock";
               o.t = 0;
@@ -546,7 +577,7 @@ export function autopilot(g: Game, squad: Kind[] = DEFAULT_SQUAD): void {
     return;
   }
   for (const k of LEGENDS) if (bads.length >= 3 && go(k)) return;
-  const ranged = bads.some((u) => u.kind === "buzzkill" || u.kind === "golem" || u.kind === "static" || u.kind === "king");
+  const ranged = bads.some((u) => u.kind === "buzzkill" || u.kind === "golem" || u.kind === "static" || u.kind === "king" || u.kind === "boohoo");
   const far: Kind | null = has("boombox") ? "boombox" : has("bubbles") ? "bubbles" : null;
   if (far && (ranged || count(far) < 2) && g.vibes >= UNITS[far].cost && go(far)) return;
   if (count("fluff") < 3 && go("fluff")) return;
