@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-real-night-sky",
+    date: "2026-12-22",
+    emoji: "🌌",
+    title: "The real night sky over Vibe City",
+    body: "At night Vibe City now shows the actual sky over San Francisco: the real stars and constellations, the Milky Way, and the Moon at its real phase with Jupiter, Saturn, Mars and Venus where they really are. Look up and the sky names itself, including all 57 stars sailors navigate by and Polaris. Watch for the space station going over every 15 minutes, Comet Vibey low over the sea in the west, and shooting stars, with extra during real meteor showers.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-city-shared-weather",
     date: "2026-12-22",
     emoji: "🥪",
