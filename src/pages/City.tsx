@@ -329,6 +329,7 @@ import { createWizardNpc } from "@/wizard/npc";
 import { createPlacer } from "@/wizard/placer";
 import { registerPlacer } from "@/build-mode/placement";
 import WizardHud from "@/wizard/WizardHud";
+import { createNightSky } from "@/city/nightSky";
 import { createCitySky, isDayLook, lookFor, parseLook, SKY_LOOKS, type SkyLook } from "@/city/sky";
 import { clockSky, effectiveSky, holdUntil, sfTime, sunTimes } from "@/city/sfClock";
 import { createSkyFade } from "@/city/skyFade";
@@ -5018,32 +5019,15 @@ export default function City() {
       (window as unknown as Record<string, unknown>).__cityOcean = ocean.group;
     }
 
-    // Stars + moon (fog-exempt so they read at any distance).
-    const starGeo = new THREE.BufferGeometry();
-    {
-      const r = rng(`${CITY_SEED}-stars`);
-      const pts: number[] = [];
-      for (let i = 0; i < 1400; i++) {
-        const theta = r() * Math.PI * 2;
-        const phi = r() * Math.PI * 0.48;
-        const rad = 1500;
-        pts.push(
-          Math.cos(theta) * Math.cos(phi) * rad,
-          Math.sin(phi) * rad + 40,
-          Math.sin(theta) * Math.cos(phi) * rad,
-        );
-      }
-      starGeo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    }
-    const stars = new THREE.Points(
-      starGeo,
-      new THREE.PointsMaterial({ color: 0xcfe8ff, size: 2.2, sizeAttenuation: false, fog: false }),
-    );
-    scene.add(stars);
+    // Moon disk (fog-exempt so it reads at any distance). The stars are the
+    // real night sky over SF, built just below (src/city/nightSky).
     const moonMat = new THREE.MeshBasicMaterial({ color: "#e8f1ff", fog: false });
     const moon = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 32), moonMat);
     moon.position.set(620, 430, -900);
     scene.add(moon);
+    const nightSky = createNightSky({ renderer, oldMoonMat: moonMat, quality: glitchGuard.tier.key });
+    const stars = nightSky.group;
+    scene.add(stars);
 
     // ---- Puffy daytime clouds (v2: solid low-poly puffs) -------------
     // The old version used giant billboard sprites in a low ring — when
@@ -5194,7 +5178,7 @@ export default function City() {
     });
     scene.add(citySky.group);
     // The aurora's step count follows the frame budget.
-    const offSkyGuard = glitchGuard.onChange((tier) => citySky.setQuality(tier.key));
+    const offSkyGuard = glitchGuard.onChange((tier) => { citySky.setQuality(tier.key); nightSky.setQuality(tier.key); });
     // Timed changes (the San Francisco clock) crossfade; see src/city/skyFade.ts.
     const skyFade = createSkyFade({
       scene, fog: scene.fog as THREE.Fog, ambient, hemi, sun: moonlight, plazaGlow, moon, moonMat, stars, clouds, skyUniforms,
@@ -12666,6 +12650,7 @@ export default function City() {
           }
           skyFade.update(underwater.submerged());
           citySky.update(dt, camera.position);
+          nightSky.update(dt, camera);
         }
         {
           const di = drivingKartRef.current;
@@ -14342,6 +14327,7 @@ export default function City() {
       wetStreets.dispose();
       offSkyGuard();
       citySky.dispose();
+      nightSky.dispose();
       landmarksRef.current = null;
       quests.dispose();
       story.dispose();
