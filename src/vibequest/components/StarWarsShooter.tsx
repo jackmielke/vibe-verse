@@ -46,7 +46,7 @@ const TROOPER_SPEC: Record<TrooperKind, {
   fireEvery: number; damage: number; w: number; h: number; score: number;
 }> = {
   // Daggerman (Jack, Dec 22: replaces the archers): walks up to you at a normal pace and stabs
-  dagger: { hp: 15, shield: 0, speed: 90, fastSpeed: 90, range: 26, fireEvery: 1.2, damage: 2, w: 40, h: 74, score: 25 },
+  dagger: { hp: 15, shield: 0, speed: 90, fastSpeed: 90, range: 26, fireEvery: 1.2, damage: 10, w: 40, h: 74, score: 25 },
   // Sword and shield: creeps in behind the shield and slashes up close; charges once the shield is gone
   sword: { hp: 75, shield: 50, speed: 42, fastSpeed: 185, range: 52, fireEvery: 1.3, damage: 30, w: 46, h: 76, score: 50 },
   // Horse knight: rides you down and runs you through with a lance
@@ -1117,7 +1117,9 @@ export const StarWarsShooter = ({
             tr.strike += dt / 0.55;
             if (!tr.struck && tr.strike > 0.6) {
               tr.struck = true;
-              if (Math.abs(dist) < reach + 14 && p.y + PLAYER_H > GROUND_Y - sp.h) {
+              // Jack, Dec 22: a daggerman only stabs what is in front of him; get behind him and the blade misses
+              const inFront = tr.kind !== 'dagger' || dist * tr.dir > 0;
+              if (inFront && Math.abs(dist) < reach + 14 && p.y + PLAYER_H > GROUND_Y - sp.h) {
                 if (hurt(sp.damage, 0.9)) {
                   // the bash breaks your guard: knocked back, gun down for a moment
                   p.vx = tr.dir * (tr.kind === 'dagger' ? 300 : 520); p.vy = tr.kind === 'dagger' ? -160 : -260; p.onGround = false; p.stun = tr.kind === 'sword' ? 0.7 : tr.kind === 'dagger' ? 0.2 : 0.35;
@@ -1735,7 +1737,7 @@ export const StarWarsShooter = ({
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
                 <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic (5 damage a shot). Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too. Beat him and he throws you into his furnace for round two.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
-                  <p>🗡️ Daggerman: 15 HP (three shots), walks right up to you and stabs for 2</p>
+                  <p>🗡️ Daggerman: 15 HP (three shots), walks right up to you and stabs for 10, but only from the front</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
                   <p>🔥 Level 2, the Furnace: the floor is fire, so stay on the bolted platforms. Coal drops into the gaps and bursts into eight flaming pieces. Dodge his smoke and shoot the firebox door (Down drops through a platform)</p>
