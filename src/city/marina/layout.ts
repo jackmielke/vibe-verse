@@ -139,27 +139,29 @@ export interface Moored extends Home {
   kind: MooredKind;
   len: number;
   beam: number;
+  /** The name on her transom, and on the "Take her out" prompt. */
+  name: string;
 }
 
 /** Alongside a finger: `side` -1 is its north face, +1 its south face. */
-function along(i: number, x: number, side: -1 | 1, kind: MooredKind, len: number, beam: number, flip = false): Moored {
-  return { kind, len, beam, x, z: FINGER_Z[i] + side * (FINGER.half + beam / 2 + 0.35), yaw: flip ? -Math.PI / 2 : Math.PI / 2 };
+function along(i: number, x: number, side: -1 | 1, kind: MooredKind, len: number, beam: number, name: string, flip = false): Moored {
+  return { kind, len, beam, name, x, z: FINGER_Z[i] + side * (FINGER.half + beam / 2 + 0.35), yaw: flip ? -Math.PI / 2 : Math.PI / 2 };
 }
 
 export const MOORED: Moored[] = [
-  along(0, 186, -1, "sail", 10, 3.2),
-  along(0, 206, -1, "cruiser", 12, 3.8, true),
-  along(1, 184, 1, "sportfish", 13, 4.2),
-  along(1, 220, 1, "sail", 11, 3.4, true),
-  along(1, 192, -1, "trawler", 12, 4.2),
-  along(1, 224, -1, "cruiser", 11, 3.6),
-  along(2, 182, 1, "sail", 9, 3, true),
-  along(2, 206, 1, "sportfish", 12, 4),
-  along(2, 196, -1, "cruiser", 14, 4.2),
-  along(3, 186, 1, "trawler", 13, 4.4, true),
-  along(3, 214, 1, "sail", 12, 3.6),
+  along(0, 186, -1, "sail", 10, 3.2, "Salt Shaker"),
+  along(0, 206, -1, "cruiser", 12, 3.8, "Nauti Buoy", true),
+  along(1, 184, 1, "sportfish", 13, 4.2, "Reel Vibes"),
+  along(1, 220, 1, "sail", 11, 3.4, "Knot Today", true),
+  along(1, 192, -1, "trawler", 12, 4.2, "Slow Poke"),
+  along(1, 224, -1, "cruiser", 11, 3.6, "Wake Up Call"),
+  along(2, 182, 1, "sail", 9, 3, "Breeze Louise", true),
+  along(2, 206, 1, "sportfish", 12, 4, "Hooked on Vibes"),
+  along(2, 196, -1, "cruiser", 14, 4.2, "Aqua Holic"),
+  along(3, 186, 1, "trawler", 13, 4.4, "Tug of Love", true),
+  along(3, 214, 1, "sail", 12, 3.6, "Seas the Day"),
   // The superyacht along the breakwater's inner face, bow south.
-  { kind: "superyacht", len: 40, beam: 8, x: 289, z: -296, yaw: 0 },
+  { kind: "superyacht", len: 40, beam: 8, name: "Stargazer", x: 289, z: -296, yaw: 0 },
 ];
 
 // ---- The hydroplane course ------------------------------------------------------------
@@ -178,18 +180,87 @@ export function gateAt(i: number) {
   return { x, z, rx: nx / nl, rz: nz / nl };
 }
 
-/** Where a hull can never go: decks, the platform, moored boats (as rectangles). */
+/**
+ * Where a hull can never go: decks, the platform and the causeway. The moored
+ * boats used to be walls here too; since they can be driven (Jack, Dec 22)
+ * they are craft, and hulls keep off each other in `marina.ts`.
+ */
 export function boatWalls(): Rect[] {
   const walls: Rect[] = DECKS.map(({ x0, x1, z0, z1 }) => ({ x0, x1, z0, z1 }));
   walls.push({ x0: PLATFORM.x0, x1: PLATFORM.x1, z0: PLATFORM.z0, z1: PLATFORM.z1 });
   walls.push({ x0: CAUSEWAY.x0, x1: CAUSEWAY.x1, z0: CAUSEWAY.z0, z1: CAUSEWAY.z1 });
-  for (const m of MOORED) {
-    const ew = Math.abs(Math.sin(m.yaw)) > 0.5;
-    const hx = (ew ? m.len : m.beam) / 2;
-    const hz = (ew ? m.beam : m.len) / 2;
-    walls.push({ x0: m.x - hx, x1: m.x + hx, z0: m.z - hz, z1: m.z + hz });
-  }
   return walls;
+}
+
+/** A walkable box in a boat's own space (x across, z forward, y up from the waterline). */
+export interface Slab {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  base: number;
+  top: number;
+}
+
+/** How far a moored hull sits under the swell: big hulls sit deeper. */
+export const mooredSink = (m: Pick<Moored, "kind">) => (m.kind === "superyacht" ? 0.6 : 0.25);
+/** Hull height of each kind, keel to sheer plus 0.5 (`hull()` in harbor.ts). */
+export const mooredHullH = (m: Pick<Moored, "kind">) => (m.kind === "sail" ? 1.6 : m.kind === "trawler" ? 2.2 : m.kind === "superyacht" ? 3.4 : 1.8);
+
+/**
+ * Half the width of a moored hull at a point along it (`zn` -1 stern to +1
+ * bow), from the outline in harbor.ts: near full beam aft, closing to the
+ * stem over the last `bow` of the length.
+ */
+export function mooredHalfBeam(m: Pick<Moored, "kind" | "beam">, zn: number) {
+  const bow = m.kind === "sail" ? 0.5 : m.kind === "superyacht" ? 0.36 : 0.45;
+  const B = m.beam / 2;
+  const k = 1 - bow;
+  if (zn <= k) return B * 0.92;
+  return B * 0.92 * Math.sqrt(Math.max(0, (1 - zn) / bow));
+}
+
+/**
+ * What you can stand on aboard a moored boat, in the boat's own space with
+ * the waterline at 0 (before it sinks by `mooredSink`): the deck in slices
+ * that follow the hull in to the bow, the cabin roofs, a sportfisher's tower,
+ * a trawler's and a cruiser's canvas tops, a superyacht's three decks.
+ */
+export function mooredSlabs(m: Moored): Slab[] {
+  const out: Slab[] = [];
+  const L = m.len;
+  const B = m.beam;
+  const deck = mooredHullH(m) - 0.4;
+  const N = 6;
+  for (let i = 0; i < N; i++) {
+    const a = -1 + (2 * i) / N;
+    const b = -1 + (2 * (i + 1)) / N;
+    const w = Math.min(mooredHalfBeam(m, a), mooredHalfBeam(m, b)) - 0.05;
+    if (w < 0.25) continue;
+    out.push({ x0: -w, x1: w, z0: (a * L) / 2, z1: (b * L) / 2, base: -0.6, top: deck });
+  }
+  const box = (w: number, d: number, zc: number, base: number, top: number) => out.push({ x0: -w / 2, x1: w / 2, z0: zc - d / 2, z1: zc + d / 2, base, top });
+  if (m.kind === "sail") {
+    box(B * 0.55, L * 0.3, L * 0.02, deck, 1.725);
+  } else if (m.kind === "superyacht") {
+    box(B * 0.86, L * 0.62, -L * 0.04, deck, 5.9);
+    box(B * 0.74, L * 0.44, -L * 0.08, 5.9, 8.2);
+    box(B * 0.6, L * 0.26, -L * 0.06, 8.2, 10.2);
+  } else {
+    const cabW = B * 0.72;
+    const lift = m.kind === "trawler" ? 0.3 : 0;
+    box(cabW, L * 0.42, L * 0.02, deck, 2.6 + lift);
+    if (m.kind === "sportfish") box(cabW * 0.8, 1.6, L * 0.05, 5.36, 5.44);
+    else if (m.kind === "trawler") box(cabW * 0.9, L * 0.3, 0, 4.25, 4.35);
+    else box(cabW * 0.9, L * 0.28, -L * 0.05, 3.86, 3.94);
+  }
+  return out;
+}
+
+/** Where the skipper stands aboard a moored boat, in the same space as `mooredSlabs`. */
+export function mooredHelm(m: Moored): [number, number, number] {
+  if (m.kind === "superyacht") return [0, 10.2, m.len * 0.03];
+  return [0, mooredHullH(m) - 0.4, -m.len * (m.kind === "sail" ? 0.36 : 0.33)];
 }
 
 // ---- The flight to Nova ----------------------------------------------------------------

@@ -28,7 +28,7 @@
  *     players taking turns.
  */
 import {
-  BALL_R, BUMPERS, CX, DRAIN_Y, FLIP_L, FLIP_R, KICKBACKS, LANES, POSTS, SHOOTER, SIDE_ROLLS, VIBEY, WALLS,
+  BALL_R, BUMPERS, CX, DISC, DRAIN_Y, FLIP_L, FLIP_R, KICKBACKS, LANES, POSTS, SHOOTER, SIDE_ROLLS, VIBEY, WALLS,
   inShooterLane, type FlipperDef, type Vec,
 } from "./table";
 
@@ -103,6 +103,7 @@ export type GameEvent =
   | { k: "dunk"; big: boolean; master: boolean }
   | { k: "splash" }
   | { k: "roll"; id: string; x: number; y: number }
+  | { k: "disc"; x: number; y: number }
   | { k: "kick"; id: string; x: number; y: number }
   | { k: "launch"; power: number }
   | { k: "drain" }
@@ -671,6 +672,32 @@ function autopilot(g: Game, dt: number) {
   }
 }
 
+/** The Vortex drags a ball on it toward the disc's own surface speed. */
+function spinDisc(g: Game, b: Ball, h: number) {
+  const dx = b.x - DISC.c.x, dy = b.y - DISC.c.y;
+  const inside = dx * dx + dy * dy < DISC.r * DISC.r;
+  if (!inside) {
+    b.inside.delete("disc");
+    return;
+  }
+  if (!b.inside.has("disc")) {
+    b.inside.add("disc");
+    g.hit.disc = g.t;
+    addScore(g, 100);
+    g.events.push({ k: "disc", x: b.x, y: b.y });
+  }
+  const w = DISC.spin * (g.t < g.overdriveUntil ? 1.6 : 1);
+  // Surface velocity of a disc turning clockwise on screen (y is down).
+  const sx = -w * dy, sy = w * dx;
+  const grip = Math.min(1, 9 * h);
+  b.vx += (sx - b.vx) * grip * 0.5;
+  b.vy += (sy - b.vy) * grip * 0.5;
+  // And a fling outward, like a record throwing a coin off.
+  const d = Math.hypot(dx, dy) || 1;
+  b.vx += (dx / d) * 900 * h;
+  b.vy += (dy / d) * 900 * h;
+}
+
 // ---- The step --------------------------------------------------------------------------------
 export function step(g: Game, dt: number) {
   dt = Math.min(dt, 0.05);
@@ -716,6 +743,7 @@ export function step(g: Game, dt: number) {
       collideWalls(g, b);
       collidePosts(g, b);
       collideFlippers(g, b, h);
+      spinDisc(g, b, h);
       clampSpeed(b);
       if (!inShooterLane(b)) sensors(g, b);
       if (b.y > DRAIN_Y || b.x < -40 || b.x > 600 || b.y < -60) drained(g, b);

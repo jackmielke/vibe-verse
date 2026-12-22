@@ -12766,6 +12766,7 @@ export default function City() {
           monolith.update(dt);
           mayhem.update(dt, {
             player: player.position,
+            ear: camera.position,
             yaw: modelYaw,
             driving: dk ? { x: dk.x, y: dk.y, z: dk.z, yaw: dk.yaw, speed: dk.speed } : null,
             inCity,

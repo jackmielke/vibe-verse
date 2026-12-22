@@ -25,7 +25,7 @@ import {
   BALLS_PER_GAME, RATINGS, ballInLane, newGame, nudge, pullPlunger, ratingFor, setFlipper, step, summary,
   type Game,
 } from "@/pinball/game";
-import { drawFrame, eventFx, fitView, newFx, paintPlayfield, stepFx, type Fx, type View } from "@/pinball/render";
+import { drawFrame, eventFx, eventQuip, fitView, newFx, paintPlayfield, stepFx, type Fx, type View } from "@/pinball/render";
 import { PinballAudio } from "@/pinball/audio";
 
 type Screen = "title" | "playing" | "paused" | "over";
@@ -179,6 +179,7 @@ export default function Pinball() {
       for (const e of g.events) {
         if (!quiet) audioRef.current.play(e);
         eventFx(fx, e);
+        if (sc === "playing") eventQuip(fx, e);
         if (!quiet && (e.k === "bumper" || e.k === "kick" || e.k === "boost")) {
           try { navigator.vibrate?.(e.k === "boost" ? [30, 30, 60] : 10); } catch { /* fine */ }
         }
@@ -305,7 +306,10 @@ export default function Pinball() {
         const fx = fxRef.current;
         for (let t = 0; t < seconds; t += 1 / 60) {
           step(g, 1 / 60);
-          for (const e of g.events) eventFx(fx, e);
+          for (const e of g.events) {
+            eventFx(fx, e);
+            if (screenRef.current === "playing") eventQuip(fx, e);
+          }
           g.events.length = 0;
           stepFx(fx, 1 / 60);
         }

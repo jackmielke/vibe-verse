@@ -168,6 +168,13 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   commit, then publishes myvibeverse.com through the Lovable API. It needs the
   Actions secret `LOVABLE_API_KEY` (workspace key, `projects:write`); without
   it the job just notes that. Hand pushes from a session still publish by hand.
+  **That key cannot exist on Jack's Lovable Pro plan** (the API is Business
+  only), so since Dec 22 2026 two other things do it: an hourly Claude
+  scheduled task publishes the Lovable project whenever something synced in
+  the last hour (any push, build or hand), and Vercel project `vibe-verse`
+  (team jack-mielkes-projects) deploys every push to main by itself at
+  https://vibe-verse-jack-mielkes-projects.vercel.app (`vercel.json` holds
+  its SPA fallback). myvibeverse.com still points at Lovable.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
@@ -1665,6 +1672,16 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
   tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
   on a pad and rides it.
+- **Boats are solid and every one drives** (Jack, Dec 22 2026). A craft with
+  `spec.slabs` (boat-space boxes: `tollySlabs()` in tollycraft.ts,
+  `mooredSlabs()` in layout.ts) gets collision boxes that `syncSolid` moves
+  with the hull every frame (rotated bounds, so hulls are sliced lengthwise),
+  parked while you are at her helm or she is a wreck. E anywhere aboard or
+  alongside takes the helm; E away from a pier steps you onto her deck. The
+  Yacht Club's slips (`MOORED`, each with a name) are crafts now, not walls:
+  hulls keep off each other in `water()` (`inHull`). Harbor hulls used to be
+  built bow at -z; `hull()` turns them round. The Mielke Way's deck follows
+  the sheer (`deckY`). The pier pirate is Captain Jack Sparrowophagus.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
 - `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
