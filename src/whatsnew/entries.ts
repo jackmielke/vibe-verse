@@ -70,6 +70,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibey Pinball",
   },
   {
+    id: "2026-12-22-quiet-sirens-up-high",
+    date: "2026-12-22",
+    emoji: "🚓",
+    title: "Sirens fade when you fly high",
+    body: "Police sirens in Vibe City now fade with how far up you are, not just how far across the map. Fly over a chase and it sounds far away, the way it should.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-vibe-life-comics",
     date: "2026-12-22",
     emoji: "📖",
