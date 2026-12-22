@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T16:32:40.833Z",
+ "generated": "2026-12-22T17:28:51.257Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4494,6 +4494,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🪷",
+   "title": "Ride the Pour on a lily pad",
+   "body": "The stream on Planet Blueprint is a proper water slide now. Step into the water anywhere along it, hop on a lily pad and go. It gets fast, it throws you into the air at the top of every drop, and it ends with a long fall into the sea. Lean to catch the lotus lights on the way. Also, nobody can fall through the planet's stairs any more.",
+   "route": "/city?spawn=thepour",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🪜",
    "title": "Planet Blueprint: a cracked blue planet full of stairs",
    "body": "There is a new planet over the sea west of Vibe City. The Bureau ordered one smooth blue ball to file away everything it ever stopped, then a seed got in and split it into three canyons of stairs, gardens and stacked houses. Climb the Long Vine from the end of Vibe Pier, or fly in through the round door. Carry six stopped builds back to the people who made them, ride a lily pad down the Pour, and find out what is in the last drawer.",
@@ -4962,14 +4970,6 @@
    "title": "The Wilds and the Great Pyramid",
    "body": "A whole second land now sits east of Vibe City, across a big new bridge. The Safari moved there, and past it a desert trail leads to the Great Pyramid: find the hidden door, read the glyphs, light the four braziers in the right order and climb to the King's Chamber, where the star shaft fires you out onto the golden capstone. The Vibe Sphinx asks a new riddle every day, seven stone Watchers guard the north coast, a waterfall pours off the jungle mesa, and the Spirit of Vibes holds up her torch in the harbour between the two lands.",
    "route": "/city?spawn=pyramid",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🔄",
-   "title": "The Volt Loop: drive the flying car up a giant curved ramp",
-   "body": "The flying car is easy to find now: a soft beam of light over the Volt Skyport and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
-   "route": "/city?spawn=roadster",
    "world": "Vibe City"
   }
  ]

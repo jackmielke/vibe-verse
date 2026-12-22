@@ -113,6 +113,16 @@ export function buildJungle(deps: JungleDeps) {
       if (far(ax, az) && far(bx, bz)) return 1;
       return sightLocal(ax - CX, ay - CY, az - CZ, bx - CX, by - CY, bz - CZ);
     },
+    near(x, y, z) {
+      const lx = x - CX, ly = y - CY, lz = z - CZ;
+      return lx > -RIM - 6 && lx < 165 && Math.abs(lz) < RIM + 6 && ly > -50 && ly < R + 20;
+    },
+    lift(x, y, z) {
+      if (far(x, z)) return null;
+      const h = supportLocal(x - CX, z - CZ, y - CY + 0.6);
+      return h !== null && h + CY > y ? h + CY : null;
+    },
+    keep: () => false,
   };
 
   /** The rock under the floor, so a jetpack cannot rise up through it. */

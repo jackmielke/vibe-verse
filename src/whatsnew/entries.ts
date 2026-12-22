@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-22-lily-pad-slide",
+    date: "2026-12-22",
+    emoji: "🪷",
+    title: "Ride the Pour on a lily pad",
+    body: "The stream on Planet Blueprint is a proper water slide now. Step into the water anywhere along it, hop on a lily pad and go. It gets fast, it throws you into the air at the top of every drop, and it ends with a long fall into the sea. Lean to catch the lotus lights on the way. Also, nobody can fall through the planet's stairs any more.",
+    tag: "update",
+    route: "/city?spawn=thepour",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-planet-blueprint",
     date: "2026-12-22",
     emoji: "🪜",

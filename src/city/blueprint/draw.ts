@@ -274,10 +274,14 @@ const FRAG = /* glsl */ `
     } else if (kind == 6.0) {
       glow = vCol * (0.9 + 0.1 * sin(uTime * 1.7 + seed * 40.0)); base = vec3(0.0);
     } else if (kind == 7.0) { // water, going down
+      // Steep water runs in long white ropes; flat water slows down and goes glassy.
+      float st = smoothstep(0.03, 0.22, 1.0 - n.y);
       float w = vn(vec2(q.x * 3.0, q.y * 0.9 + uTime * 2.6)) * 0.6 + vn(vec2(q.x * 7.0, q.y * 2.4 + uTime * 4.2)) * 0.4;
+      w = mix(w, vn(vec2(q.x * 5.0 + sin(q.y * 0.7) * 0.4, q.y * 0.34 + uTime * 3.4)) * 0.62 + vn(vec2(q.x * 13.0, q.y * 0.9 + uTime * 7.5)) * 0.38, st);
       n = normalize(n + vec3(w - 0.5, 0.0, 0.5 - w) * 0.5);
       base = mix(vec3(0.012, 0.075, 0.095), vec3(0.03, 0.17, 0.17), w);
-      float foam = smoothstep(0.60, 0.80, w * (0.55 + seed)) ;
+      float foam = smoothstep(0.60 - 0.13 * st, 0.80 - 0.06 * st, w * (0.55 + seed));
+      if (seed > 0.6) foam = max(foam, smoothstep(0.42, 0.05, min(q.x, 3.6 - q.x) - 0.16 * w));
       base = mix(base, vec3(0.72, 0.84, 0.86), foam * 0.75); gloss = 0.9 * (1.0 - foam);
     } else if (kind == 9.0) { // filing drawers, thousands
       vec2 cell = vec2(1.15, 0.72); vec2 g = q / cell; vec2 id = floor(g); vec2 k = (fract(g) - 0.5) * cell;

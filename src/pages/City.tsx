@@ -11931,19 +11931,7 @@ export default function City() {
       const nx = THREE.MathUtils.clamp(pos.x + vel.x * dt, Math.min(-CITY_HALF - 40, TJS_X - 120), MARS_X + 120);
       // South far enough for the Vibe Angels' carrier, whose stern is at 800.
       const nz = THREE.MathUtils.clamp(pos.z + vel.z * dt, MARS_Z - 120, Math.max(CITY_HALF + 40, TJS_Z + 120, 840));
-      if (!blockedAt(nx, nz, pos.y)) {
-        pos.x = nx;
-        pos.z = nz;
-      } else if (!blockedAt(nx, pos.z, pos.y)) {
-        pos.x = nx;
-        vel.z = 0;
-      } else if (!blockedAt(pos.x, nz, pos.y)) {
-        pos.z = nz;
-        vel.x = 0;
-      } else {
-        vel.x = 0;
-        vel.z = 0;
-      }
+      collision.slide(pos, vel, nx, nz);
 
       // Soft personal-space buffer: if someone is still overlapping us,
       // keep a tiny fallback nudge so characters do not get stuck together.
@@ -12112,6 +12100,13 @@ export default function City() {
       } else if (pos.y > support + 0.05) {
         onGround = false;
         if (pos.y > peakY) peakY = pos.y;
+      }
+      // Planet Blueprint has floors over floors: whatever happened above, no
+      // frame may end with a body inside its stone.
+      if (collision.keep(pos)) {
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
       }
       } // end of free-movement physics (vs. riding the zipline)
 

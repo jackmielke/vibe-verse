@@ -315,8 +315,6 @@ export function vineAt(t: number, up: boolean, from: V3): V3 {
 
 export const SLIDE_S0 = 0.925;
 const SLIDE_S1 = 0.03;
-/** Seconds in the water, then in the air. */
-export const SLIDE_T = 21;
 const FLY_G = 9.5;
 /** Across the water you can steer this far each side. */
 export const STEER = 1.15;
@@ -324,14 +322,80 @@ export const STEER = 1.15;
 /** On the water: k from 0 (top) to 1 (the lip). */
 export function slideOn(k: number, steer = 0): V3 {
   const e = Math.max(0, Math.min(1, k));
-  // A slow push off, then it runs.
-  const p = e < 0.12 ? (e * e) / 0.24 : e - 0.06;
-  const s = SLIDE_S0 + (SLIDE_S1 - SLIDE_S0) * (p / 0.94);
+  const s = SLIDE_S0 + (SLIDE_S1 - SLIDE_S0) * e;
   const out = Math.max(0, Math.min(1, (0.075 - s) / 0.045));
   const d = CHANNEL_MID + steer + (DEPTH + 1.5 - CHANNEL_MID) * out * out;
   const r = rhoIn(s) + d, t = thetaAt(POUR, s);
-  return [r * Math.cos(t), yLine(s) + 0.05, r * Math.sin(t)];
+  // Leaning takes you a little way up the side.
+  return [r * Math.cos(t), yLine(s) + 0.05 + 0.22 * (steer / STEER) ** 2, r * Math.sin(t)];
 }
+export const slideKAt = (s: number) => Math.max(0, Math.min(1, (SLIDE_S0 - s) / (SLIDE_S0 - SLIDE_S1)));
+
+/**
+ * The ride, worked out once, a thirtieth of a second at a time: it runs away
+ * down each flight, and where a landing ends and the next drop begins it
+ * leaves the water altogether, flies, and comes down with a splash.
+ */
+export interface RideStep {
+  k: number;
+  /** Metres a second along the stream. */
+  v: number;
+  /** Height over the water. */
+  up: number;
+}
+export const RIDE_DT = 1 / 30;
+/** When the pad comes back down on the water, and how hard, 0 to 1. */
+export const RIDE_SPLASHES: Array<{ t: number; power: number }> = [];
+export const RIDE: RideStep[] = (() => {
+  const out: RideStep[] = [{ k: 0, v: 2, up: 0 }];
+  const sub = 4, dt = RIDE_DT / sub;
+  let k = 0, v = 2, y = slideOn(0)[1], vy = 0, air = 0;
+  for (let i = 1; k < 1 && i < 4000; i++) {
+    const a = slideOn(k), b = slideOn(k + 1e-3), per = Math.hypot(b[0] - a[0], b[2] - a[2]) / 1e-3;
+    const slope = (a[1] - b[1]) / (per * 1e-3);
+    if (y > a[1] + 0.02) v -= 0.4 * dt;
+    else v += (8.4 * slope - 0.021 * v * v + (v < 9 ? 4 : 0)) * dt;
+    k = Math.min(1, k + (v * dt) / per);
+    const w = slideOn(k)[1], was = y;
+    vy -= 17 * dt;
+    y += vy * dt;
+    if (y <= w) {
+      const drop = (slideOn(k)[1] - slideOn(k + 4e-3)[1]) / (per * 4e-3);
+      if (air > 0.25) RIDE_SPLASHES.push({ t: i * dt, power: Math.min(1, 0.35 + air * 0.55) });
+      y = w;
+      // The edge of a drop has a curl of water on it, and it throws you.
+      vy = slope < 0.05 && drop > 0.2 ? 1.4 : (w - was) / dt;
+      air = 0;
+    } else if (y > w + 0.02) air += dt;
+    if (i % sub === 0 || k >= 1) out.push({ k, v, up: y - w });
+  }
+  return out;
+})();
+/** Seconds on the water, before the last jump. */
+export const SLIDE_T = (RIDE.length - 1) * RIDE_DT;
+export function rideAt(t: number): RideStep {
+  const f = Math.max(0, Math.min(RIDE.length - 1, t / RIDE_DT)), i = Math.min(RIDE.length - 2, Math.floor(f)), w = f - i;
+  const a = RIDE[i], b = RIDE[i + 1];
+  return { k: a.k + (b.k - a.k) * w, v: a.v + (b.v - a.v) * w, up: a.up + (b.up - a.up) * w };
+}
+/** When the ride passes this part of the stream: you can hop on anywhere. */
+export function rideTime(k: number): number {
+  let lo = 0, hi = RIDE.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (RIDE[m].k <= k) lo = m;
+    else hi = m;
+  }
+  return lo * RIDE_DT;
+}
+/** Which way a pair of feet by the water could set off from, 0 to 1, or null if they are not by it. */
+export function slideFrom(x: number, y: number, z: number): number | null {
+  const s = sAt(POUR, Math.atan2(z, x));
+  if (s === null || s < 0.1 || s > 0.955 || Math.abs(y - yLine(s)) > 2.2) return null;
+  const d = Math.hypot(x, z) - rhoIn(s);
+  return d > CHANNEL[0] - 0.9 && d < CHANNEL[1] + 0.7 ? slideKAt(s) : null;
+}
+
 const LIP = slideOn(1);
 const LAUNCH: V3 = (() => {
   const a = slideOn(0.99);
@@ -344,7 +408,11 @@ export const FLY_T = (() => {
   return (LAUNCH[1] + Math.sqrt(LAUNCH[1] ** 2 + 2 * FLY_G * h)) / FLY_G;
 })();
 export function slideAt(t: number, steer = 0): V3 {
-  if (t < SLIDE_T) return slideOn(t / SLIDE_T, steer * Math.min(1, t / 2) * Math.min(1, (SLIDE_T - t) / 1.5));
+  if (t < SLIDE_T) {
+    const r = rideAt(t), p = slideOn(r.k, steer * Math.min(1, (SLIDE_T - t) / 1.2));
+    p[1] += r.up;
+    return p;
+  }
   const f = Math.min(FLY_T, t - SLIDE_T);
   return [LIP[0] + LAUNCH[0] * f, LIP[1] + LAUNCH[1] * f - (FLY_G * f * f) / 2, LIP[2] + LAUNCH[2] * f];
 }
@@ -355,7 +423,11 @@ export const RAFT_R = 5;
 export const SLIDE_TOP: V3 = spot(POUR, 0.945, 9.6);
 
 /** Lotus lights on the water: catch them by leaning. */
-export const LOTUS = Array.from({ length: 24 }, (_, i) => ({ k: 0.12 + (i / 24) * 0.8, side: Math.sin(i * 1.05) * 0.95 }));
+export const LOTUS = Array.from({ length: 24 }, (_, i) => {
+  const k = 0.1 + (i / 24) * 0.82;
+  // The ones over a drop hang in the air, along the jump.
+  return { k, side: Math.sin(i * 1.05) * 0.95, up: rideAt(rideTime(k)).up };
+});
 export const LOTUS_REACH = 0.62;
 
 // ---- Six builds that were told to stop ----------------------------------------------------

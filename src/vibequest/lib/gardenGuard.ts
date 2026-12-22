@@ -80,6 +80,8 @@ const BEE_CHANCE = 4 / 16;
 const BEE_HP = 20;
 const BEE_SHOTS = 3;
 const BEE_SHOT_SPEED = 330;
+/** Jack: the bee waits 0.9 s from one triangle to the next (windup included). */
+const BEE_GAP = 0.9;
 const FLOWER_W = 96;
 /** Jack, Dec 22 2026: the shovel at half its old size (drawn scaled about its blade tip). */
 const SH = 0.5;
@@ -1934,7 +1936,7 @@ export class GardenGuardEngine {
       if (b.wind > 0) {
         b.wind -= dt;
         if (b.wind <= 0) this.beeShoot();
-      } else if (b.t > 0.9 + b.shots * 1.35) {
+      } else if (b.t > 0.9 + b.shots * BEE_GAP) {
         if (b.shots >= BEE_SHOTS) { b.state = 'out'; b.t = 0; this.sfx?.whoosh(this.at(b.x), 0.3); }
         else { b.wind = 0.5; this.sfx?.windup(0.5, this.at(b.x)); }
       }
