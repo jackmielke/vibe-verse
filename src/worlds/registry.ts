@@ -47,6 +47,7 @@ const ORDER: string[] = [
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
   "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
   "island",              // the front door — magical, gentle, works on a phone
+  "boomtown",            // new: paintball in a 1957 desert test town, online, bots fill to six (Jack, Dec 22)
   "oni",                 // the room game: everybody's phone, one square, zombie tag
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
   "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
@@ -182,6 +183,23 @@ const WORLDS_RAW: WorldEntry[] = [
     featured: true,
     source: "src/bots + src/pages/Bots.tsx + supabase/functions/bot-forge",
     nav: true,
+  },
+  {
+    key: "boomtown",
+    route: "/boomtown",
+    aliases: ["/atomic-town", "/test-town", "/paintball"],
+    name: "Boomtown",
+    emoji: "🎨",
+    kind: "game",
+    blurb:
+      "Paintball in a little 1957 desert test town: ranch houses, a rocket diner, a filling station and a fallout shelter to fight round. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Online with whoever is here, bots fill in to six.",
+    status: "Playable — online free for all, laptop or phone; ?practice for bots only",
+    accent: "#ff6f61",
+    backdrop: "#efd9b4",
+    source: "src/boomtown + src/pages/Boomtown.tsx",
+    nav: true,
+    passport: true,
+    chromeless: true,
   },
   {
     key: "oni",
