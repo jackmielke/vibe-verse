@@ -14,6 +14,7 @@
  * sits near y = -0.6 so the shared landing gear reaches the deck.
  */
 import * as THREE from "three";
+import { seedshipParts } from "./seedship";
 import { DARK, done, fin, GLASS, mirror, paint, panel, tube, type Palette } from "./model";
 
 type Parts = THREE.BufferGeometry[];
@@ -237,6 +238,17 @@ export function buildOrigamiGeometry(): THREE.BufferGeometry {
   seat.scale(1, 0.8, 1.4);
   seat.translate(0, 0.95, 1.0);
   add(seat, GLASS);
+  return done(parts);
+}
+
+/** The Life Star's seedship, legs up, turned to this frame's nose +Z. */
+export function buildSeedshipGeometry(p: Palette): THREE.BufferGeometry {
+  const parts: Parts = [];
+  for (const { g, color } of seedshipParts(p.hull, p.trim, false)) {
+    g.translate(0, -1.9, 0);
+    g.rotateY(Math.PI);
+    parts.push(paint(g, color));
+  }
   return done(parts);
 }
 

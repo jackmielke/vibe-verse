@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T09:36:44.369Z",
+ "generated": "2026-12-22T10:10:42.482Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4494,6 +4494,38 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "💀",
+   "title": "Skeletons raid the Life Star",
+   "body": "There is a big red button in the Life Star's command center, and pressing it is a bad idea. Watch the skeleton ships come round the planet and land in the dock, then help the Green Hats hold it. Skeletons have the worst aim in the universe, your seeds turn them into flower beds, and there are six different endings to find. Kai dreamed up the ships, the Green Hats and the secret doors.",
+   "route": "/city?spawn=lifestar",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌱",
+   "title": "Fly a ship out of the Life Star",
+   "body": "The ships parked in the dock are yours to take now: walk up to one and press E to fly out over the city. Grass hangs from the planet's gardens, the mind in the Cradle has a new look and a new name, Dawn, and zooming out inside no longer drops the camera through the floor.",
+   "route": "/city?spawn=lifestar",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🖼️",
+   "title": "The Vibe Gallery has an upstairs",
+   "body": "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once.",
+   "route": "/city?spawn=gallery",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌕",
+   "title": "The Moon is solid now",
+   "body": "You can no longer fly through the Moon, the second Moon or Mars: bump into the side, land anywhere on top, or slide down if it is too steep. The rock under Vibe Island, the sky islands, the floating ballpark, the airport, Cape Vibe, Vibe Links and the Trader Joe's islets is solid too, and so are the harbour statue and the top of Burj Vibe. The big moon in the sky now stays in the sky, however far a jet flies.",
+   "route": "/city?spawn=moon",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🧲",
    "title": "Gravity Isles: walk on walls, flip the sky, float",
    "body": "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and stroll round the edge onto the underside of the island. On Flipside you press F and fall up to the island hanging overhead. On Floatside there is no gravity at all, just you, the rocks and some very confused cows. Find all 18 gems. Get there from the Gravity Gate inside the Vibe Science Center, or from the front page.",
@@ -4938,38 +4970,6 @@
    "title": "Story mode now plays Vibe Life, starting with First Light",
    "body": "Open 📖 Story in Vibe City and play the first episode of Season 1 yourself. Vibey wakes up alone on the beach, meets you, and sends you off to find driftwood, a shell and some sea glass so it can build the very first lamp. Every line is voiced by the Season 1 cast, with Vibey in its British robot voice. More episodes are on the way.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🏙️",
-   "title": "The cable car now starts downtown",
-   "body": "Vibe Hill is part of the city now. The cable cars leave from a turntable in the middle of downtown, ride out along the street and climb straight up the hill, and traffic waits behind them. Big VIBE CITY letters stand on the hill facing the bay, and a white lookout tower crowns the summit. The Vibe Ballpark moved to the north-east corner, so the north shore is open sea again.",
-   "route": "/city?spawn=cablecar",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🏟️",
-   "title": "The Home Run Derby goes big league",
-   "body": "Rounds are five outs now, and every swing takes skill: aim the contact ring where the pitch will cross (mouse, WASD or a drag on a phone), hold to load up and let go to swing. A full load hits it further but tightens the ring and the timing. Robo-Ace throws heaters, changeups, sliders and curves, a strike you take is an out, and the Vibe Ballpark has a new upper deck, a canopy roof with light banks and fireworks for every homer. Beat Big Sal's 4 for the Golden Bat.",
-   "route": "/city?spawn=ballpark",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "✈️",
-   "title": "Click to fire in a jet",
-   "body": "Flying a jet off the carrier, you can now hold the left mouse button to fire your blasters, so a dogfight plays like a shooter. R still works too.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🚋",
-   "title": "Cable cars on Vibe Hill",
-   "body": "Walk to the west end of the street past the Vibe Commons and you reach Vibe Hill: a steep street of painted Victorian houses with two classic cable cars clanging up and down it. Hop on (E), hang off the running board, ring the bell (B). At the summit, the Crooked Street Dash races you down eight hairpins between the flower beds, with coins for a good time.",
-   "route": "/city?spawn=hill",
    "world": "Vibe City"
   }
  ]

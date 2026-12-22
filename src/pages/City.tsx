@@ -1560,6 +1560,8 @@ export default function City() {
   // The Life Star, over the south bay (src/city/lifestar).
   const lifeStarRef = useRef<LifeStar | null>(null);
   const lifeStarActRef = useRef<(() => boolean) | null>(null);
+  /** The Life Star raid's trigger: where the pointer is held on the canvas (-1 to 1), or the HUD's button. */
+  const starFireRef = useRef<{ x: number; y: number } | "button" | null>(null);
   const lifeStarSpawnRef = useRef<((where: StarSpawn) => void) | null>(null);
   const lifeStarUiRef = useRef<(() => ReturnType<LifeStar["ui"]>) | null>(null);
   const readLifeStar = useCallback(() => lifeStarUiRef.current?.() ?? null, []);
@@ -3396,6 +3398,8 @@ export default function City() {
         persistVibeBalanceRef.current?.();
       },
       share: (what) => mpRef.current?.sendPlay({ k: "life", what }),
+      flying: () => jetsRef.current?.flying() ?? false,
+      fly: (i, at, home) => jetsRef.current?.launch("seedship", i, at, Math.PI, 46, home) ?? false,
     });
     scene.add(lifeStar.group);
     district.boxes.push(...lifeStar.boxes);
@@ -4644,7 +4648,7 @@ export default function City() {
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
-      reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "wink", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
+      reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
       reg("planet-blueprint", "Planet Blueprint (canyons, stairs, the round door)", "Space", blueprint.entrance.clone(), ["planet blueprint", "blueprint", "blue canyons", "blue canyon", "canyon planet", "stairs planet", "the round door", "filing room", "first garden", "long steps", "lantern cut", "the pour", "edge swing", "lily pad slide"]);
       reg("long-vine", "The Long Vine (up to Planet Blueprint)", "Vibe City", blueprint.knot.clone(), ["long vine", "the vine", "vine", "beanstalk"]);
@@ -7431,6 +7435,10 @@ export default function City() {
         jetMouseFirePointer = e.pointerId;
         jetMouseFireRef.current = true;
       }
+      if (e.button === 0 && lifeStar.armed()) {
+        const r = canvas.getBoundingClientRect();
+        starFireRef.current = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: 1 - ((e.clientY - r.top) / r.height) * 2 };
+      }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -7484,6 +7492,7 @@ export default function City() {
       camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.0052, minCamPitch(), 1.25);
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (starFireRef.current !== "button") starFireRef.current = null;
       pointers.delete(e.pointerId);
       if (pointers.size < 2) pinchStart = null;
       if (dragPointer === e.pointerId) dragPointer = null;
@@ -7539,6 +7548,7 @@ export default function City() {
     const onJetFireBlur = () => {
       jetMouseFirePointer = null;
       jetMouseFireRef.current = false;
+      starFireRef.current = null;
     };
     window.addEventListener("blur", onJetFireBlur);
     canvas.addEventListener("pointerdown", onPointerDown);
@@ -8697,6 +8707,8 @@ export default function City() {
     let glideEased = 0;
     const swimPose = createDancePose();
     let lastRebelShot = 0; // KeyF autofire cooldown
+    const starRay = new THREE.Raycaster();
+    const starNdc = new THREE.Vector2();
     let modelYaw = 0;
     let lastTime = performance.now();
     let riding = false; // on the zipline
@@ -9866,6 +9878,10 @@ export default function City() {
       ui: () => lifeStar.ui(player.position),
       dock: () => lifeStar.dock(player.position),
       share: (what: string) => lifeStar.onShare(what),
+      /** Hold the trigger (or let go), as F does. */
+      trigger: (on: boolean) => (starFireRef.current = on ? "button" : null),
+      zoom: (d: number) => (camDist = d),
+      eye: () => lifeStar.dev.local(camera.position),
       calls: () => renderer.info.render.calls,
     };
     // /city?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine.
@@ -12328,7 +12344,16 @@ export default function City() {
       moonGolf.update(dt, now, player.position, vel);
       rebel.update(dt, now, player.position);
       // F = rapid fire (button on mobile). 220ms between bolts.
-      if (keys.has("KeyF") && now - lastRebelShot > 220) {
+      if (lifeStar.armed()) {
+        // The Life Star raid: click where you want a seed to go; F and the
+        // phone's button are kinder and find somebody in front of you.
+        const held = starFireRef.current;
+        if (held || keys.has("KeyF")) {
+          const at = held && held !== "button" ? held : null;
+          starRay.setFromCamera(starNdc.set(at?.x ?? 0, at?.y ?? 0), camera);
+          lifeStar.shoot(starRay.ray.origin, starRay.ray.direction, at ? 0.13 : 0.7);
+        }
+      } else if (keys.has("KeyF") && now - lastRebelShot > 220) {
         lastRebelShot = now;
         rebelFireRef.current?.();
       }
@@ -12466,6 +12491,12 @@ export default function City() {
             player.position.copy(ls);
             onGround = true;
             peakY = ls.y;
+          }
+          const turned = lifeStar.takeYaw();
+          if (turned !== null) {
+            camYaw = turned;
+            modelYaw = turned + Math.PI;
+            camSnap = true;
           }
           if (lifeStar.busy()) {
             vel.set(0, 0, 0);
@@ -13291,6 +13322,7 @@ export default function City() {
             onSnow:
               snowWar.inZone(player.position) ||
               (snowCover.depth() > 0.3 &&
+                !lifeStar.inside() &&
                 onGround &&
                 !(Math.abs(player.position.x - CARRIER.x) < CARRIER.half + 4 && player.position.z > CARRIER.bow - 10 && player.position.z < CARRIER.stern + 10 && player.position.y > CARRIER.top - 4) &&
                 !bay.ferry.info(player.position).aboard &&
@@ -14552,6 +14584,18 @@ export default function City() {
             );
             // Pressed right up behind your own head: see past it, not into it.
             if (camera.position.distanceTo(camHead.set(pos.x, hy, pos.z)) < 0.8) modelHolder.visible = false;
+          }
+        }
+        if (arrivalStart === 0 && lifeStar.inside()) {
+          /* The Life Star's floors are its room's analytic edge and its walls
+             are thin, so zooming out used to slide the eye out through the
+             bottom of the hull (Jack, Dec 22). Same idea as the wall check:
+             stop where the room does. */
+          camHead.set(pos.x, pos.y + 1.5, pos.z);
+          const k = lifeStar.camRoom(camHead, camera.position);
+          if (k < 1) {
+            camera.position.lerpVectors(camHead, camera.position, k);
+            if (camera.position.distanceTo(camHead) < 0.8) modelHolder.visible = false;
           }
         }
         camera.lookAt(pos.x, pos.y + 1.5, pos.z);
@@ -18613,7 +18657,7 @@ export default function City() {
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
           <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
-          <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} />
+          <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} onFire={(on) => (starFireRef.current = on ? "button" : null)} />
           <BlueprintHud planet={blueprintRef} read={readBlueprint} isTouch={isTouch} onAct={() => blueprintActRef.current?.()} />
           <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />

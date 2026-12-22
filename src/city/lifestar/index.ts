@@ -2,13 +2,15 @@
  * The Life Star: a garden planet in the southern sky of Vibe City that you
  * can fly into. A dock, a canteen, a museum of how machines began to think, a
  * garden, a library, a room with no gravity, a command center over the real
- * city, and in the middle a mind that is not born yet. Bring it six sparks.
+ * city, and in the middle a mind that is not born yet. Bring it six sparks. And on
+ * the bridge a red button that starts a raid: skeletons who cannot aim.
  *
  * An original place: a seed the size of a moon that grows things. Nobody
  * else's ship, names or music are in here.
  *
  * `layout.ts` holds every number, `exterior.ts` the hull and Pip,
- * `interior.ts` the rooms, `mind.ts` the mind. This file is what happens.
+ * `interior.ts` the rooms, `mind.ts` the mind, `raid.ts` the raid's rules and
+ * `raidFx.ts` what a raid looks like. This file is what happens.
  * City gives it the player's feet each frame; when `update` returns a point,
  * the station is carrying you and your feet go there.
  */
@@ -37,9 +39,14 @@ import {
   MEMORY,
   PAY,
   PIT_CATCH,
+  PODS,
+  POD_OUT,
+  POD_REACH,
+  POD_YAW,
   PIP,
   R,
   READ_FOR_SPARK,
+  SEALED,
   ROOMS,
   ROOM_IDS,
   SCOPE,
@@ -52,6 +59,7 @@ import {
   firstAt,
   giggleAt,
   hullPush,
+  keepCam,
   liftAt,
   memoryPad,
   memorySong,
@@ -68,11 +76,24 @@ import { Kit, buildMats } from "./kit";
 import { buildExterior, type SkyLook } from "./exterior";
 import { NEIGHBOURS, buildInterior } from "./interior";
 import { MIND_Y, buildMind } from "./mind";
-import { createStarAudio } from "./audio";
+import { createStarAudio, type RaidSound } from "./audio";
+import { BONK, ENDINGS, ENDING_IDS, QUIPS, RAID, createBattle, shipAt, type Battle, type Ending, type Ev } from "./raid";
+import { buildRaidFx } from "./raidFx";
+import { SEED_PAINT } from "@/city/jets/seedship";
+import { calmSounds } from "@/lib/worldSound";
 import type { Bench } from "@/city/seats";
 
 const KEY = "city.lifestar";
+const RAID_KEY = "city.lifestar.raid";
 const PARTY_S = 12;
+/** The film the raid opens on, for whoever pressed the button. */
+const FILM_T = 13.6;
+/** Where you stand when it ends: behind the Green Hats' line, facing the mouth. */
+const MUSTER: V3 = [0, DECK + 0.05, -94.5];
+/** A seedship leaving: seconds from the floor to out of the mouth. */
+const POD_T = 3.4;
+/** Coins for holding the dock, once a day. */
+const RAID_PAY = 20;
 
 export interface StarBox {
   minX: number;
@@ -107,6 +128,25 @@ export interface StarUi {
   giggles: number | null;
   scope: { name: string; text: string } | null;
   floating: boolean;
+  raid: RaidUi | null;
+}
+export interface RaidUi {
+  phase: "coming" | "fight" | "over";
+  /** 1 is Life, 0 is Death. */
+  life: number;
+  wave: number;
+  waves: number;
+  left: number;
+  awake: number;
+  crew: number;
+  boss: boolean;
+  dark: boolean;
+  dancing: boolean;
+  /** You are on the dock and can spit seeds. */
+  armed: boolean;
+  /** Bolts that have found you: the screen blinks when it goes up. */
+  hits: number;
+  end: { name: string; text: string; css: string; won: boolean; found: number; of: number; fresh: boolean; mine: number; shots: number; hits: number } | null;
 }
 
 export type StarSpawn = "dock" | "bridge" | "cradle" | "hall" | "grove" | "archive" | "zero" | "canteen" | "vent" | "shore";
@@ -121,15 +161,21 @@ export interface LifeStarDeps {
   peers: () => Array<{ x: number; y: number; z: number }>;
   /** Coins, once. */
   pay: (n: number) => void;
-  /** Tell the others: the beam was fired, or the button was pressed. */
-  share: (what: "beam" | "party") => void;
+  /** Tell the others: `beam`, `raid:<start ms>`, or `bloom:<skeleton>`. */
+  share: (what: string) => void;
+  /** Put the player in seedship `i`, in the air at `at` heading north. False if they cannot fly now. */
+  fly: (i: number, at: THREE.Vector3, home: THREE.Vector3) => boolean;
+  /** In a craft of any kind. */
+  flying: () => boolean;
 }
 
 type Travel =
   | { kind: "lift"; up: boolean; start: number }
   | { kind: "tube"; i: number; up: boolean; t: number }
   | { kind: "dock"; from: V3; t: number }
-  | { kind: "updraft"; a: number; t: number; r: number };
+  | { kind: "updraft"; a: number; t: number; r: number }
+  | { kind: "film"; t: number }
+  | { kind: "pod"; i: number; t: number };
 
 export type LifeStar = ReturnType<typeof buildLifeStar>;
 
@@ -167,6 +213,8 @@ export function buildLifeStar(deps: LifeStarDeps) {
   const mind = buildMind(low);
   int.rooms.cradle.add(mind.group);
   const audio = createStarAudio();
+  const fx = buildRaidFx(low);
+  ext.group.add(fx.group);
   const trash: Array<{ dispose(): void }> = [];
 
   // ---- What this device remembers ---------------------------------------------------------
@@ -179,6 +227,15 @@ export function buildLifeStar(deps: LifeStarDeps) {
     }
   };
   const has = (id: SparkId) => save.sparks.includes(id);
+
+  /** Which endings this device has seen, and the last day it was paid for one. */
+  let seen: { found: Ending[]; paid: string } = { found: [], paid: "" };
+  try {
+    const v = JSON.parse(localStorage.getItem(RAID_KEY) ?? "{}") as Partial<typeof seen>;
+    seen = { found: (Array.isArray(v.found) ? v.found : []).filter((e) => ENDING_IDS.includes(e)), paid: typeof v.paid === "string" ? v.paid : "" };
+  } catch {
+    /* nothing saved */
+  }
 
   // ---- The crew --------------------------------------------------------------------------
   const buds = BUDS.map((b, i) => {
@@ -335,6 +392,218 @@ export function buildLifeStar(deps: LifeStarDeps) {
     audio.party(PARTY_S);
   };
 
+  // ---- The raid ---------------------------------------------------------------------------
+  let raid: { start: number; b: Battle; mine: boolean; fought: boolean; fresh: boolean; quiet: number; tip: number } | null = null;
+  let doorK = 0;
+  /** Stopped, for a photograph. */
+  let held = false;
+  /** Doors stand open until here, on the raid's clock. */
+  let doorsTill = 0;
+  let turnCam: number | null = null;
+  let podOut = -1;
+  const aimDir = new THREE.Vector3(0, 0, -1);
+  let aimHold = 0;
+  let bodyYaw = 0;
+  const landed = [false, false, false];
+  /** A raid somebody else called stays quiet under Calm sounds until you join in. */
+  const noise = (what: RaidSound) => {
+    if (raid && room && (raid.mine || raid.fought || !calmSounds())) audio.raid(what);
+  };
+  const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+  const startRaid = (start: number, mine: boolean) => {
+    raid = { start, b: createBattle(Math.floor(start / 1000)), mine, fought: false, fresh: false, quiet: 0, tip: 0 };
+    fx.clear();
+    landed.fill(false);
+    doorsTill = 0;
+    if (mine) {
+      travel = { kind: "film", t: 0 };
+      scope = null;
+    }
+    noise("siren");
+    noise("roar");
+    if (room) say("Commander Fern", mine ? "That was not the disco. Green Hats to the dock, everybody!" : "Somebody pressed the button. Skeletons inbound! To the Bloom Dock!", "#ff8f8f", null, 6);
+  };
+  const quip = (id: number, list: readonly string[], css: string, chance: number) => {
+    if (!raid || clock < raid.quiet || Math.random() > chance) return;
+    const s = raid.b.list.find((q) => q.id === id);
+    if (!s) return;
+    raid.quiet = clock + 1.9;
+    fx.say([s.x, DECK + 2.7 * s.scale, s.z], pick(s.kind === "captain" ? QUIPS.captain : list), css);
+  };
+  const onEv = (e: Ev, live: boolean) => {
+    if (!raid) return;
+    const b = raid.b;
+    switch (e.k) {
+      case "doors":
+        doorsTill = b.state().t + (e.night ? 4 : 4.6);
+        if (live) noise("door");
+        if (e.night && live) say("Commander Fern", "Wake the night shift!", "#7dffd0", null, 4);
+        break;
+      case "wave":
+        if (live && e.n > 0) noise(e.n === 2 ? "roar" : "siren");
+        if (live && e.n === 2 && room === "dock") say("Commander Fern", "One more ship. A big one. Oh no, he has a hat.", "#ff8f8f", null, 5);
+        break;
+      case "shoot":
+        if (live) noise("pew");
+        break;
+      case "spit":
+        if (live && !e.mine) noise("spit");
+        break;
+      case "near":
+        if (live) noise("zip");
+        quip(e.s, QUIPS.miss, "#c08bff", 0.4);
+        break;
+      case "ouch":
+        if (live) noise("ouch");
+        raid.quiet = 0;
+        quip(e.s, QUIPS.ouch, "#ff8ad8", 1);
+        break;
+      case "nap": {
+        const q = b.bots[e.bot];
+        fx.puff([q.x, DECK + 1, q.z], 0xc08bff, 8, 2.4);
+        if (live) noise("nap");
+        if (live && raid.tip++ < 1 && room === "dock") say("Commander Fern", "A Green Hat is down for a nap. Stand beside it and it will wake up.", "#7dffd0", null, 6);
+        break;
+      }
+      case "wake": {
+        const q = b.bots[e.bot];
+        fx.puff([q.x, DECK + 1.4, q.z], 0x7dff8a, 12, 2.4);
+        noise("wake");
+        break;
+      }
+      case "oops":
+        if (live) noise("rattle");
+        quip(e.by, QUIPS.oops, "#ffd166", 0.8);
+        break;
+      case "trip":
+        if (live) noise("rattle");
+        quip(e.s.id, QUIPS.trip, "#ffd166", 0.7);
+        break;
+      case "clang":
+        fx.puff([e.s.x, DECK + 1.6 * e.s.scale, e.s.z], 0xffd166, 7, 3);
+        if (live) noise("clang");
+        break;
+      case "bloom":
+        fx.flowers([e.s.x, DECK, e.s.z], e.s.kind === "captain");
+        if (live) noise("bloom");
+        if (clock > raid.quiet && Math.random() < 0.4) {
+          raid.quiet = clock + 1.6;
+          fx.say([e.s.x, DECK + 2.3, e.s.z], pick(QUIPS.bloom), "#7dffa0", 2.2);
+        }
+        if (e.mine) deps.share(`bloom:${e.s.id}`);
+        break;
+      case "splat":
+        fx.puff(e.at, e.seed ? 0x9dff7a : 0xb35cff, 5, 2.2, 0.5);
+        if (live && !e.seed) noise("splat");
+        break;
+      case "dark":
+        if (live) noise(e.on ? "dark" : "door");
+        if (e.on && live) say("Commander Fern", "They hit the light switch. Nobody has ever hit the light switch.", "#ff8f8f", null, 5);
+        break;
+      case "dance":
+        if (e.on && live) {
+          party = 8;
+          if (room) audio.party(8);
+          say("Commander Fern", "They hit the disco button. Hold your fire. This is a good one.", "#7dffd0", null, 6);
+        }
+        break;
+      case "end": {
+        const won = ENDINGS[e.how].won;
+        const here = room === "dock" || raid.fought;
+        if (live) noise(won ? "win" : "lose");
+        card = null;
+        if (won && live && room) party = 10;
+        if (!here) break;
+        raid.fresh = !seen.found.includes(e.how);
+        if (raid.fresh) seen.found.push(e.how);
+        const day = new Date().toISOString().slice(0, 10);
+        if (won && raid.fought && seen.paid !== day) {
+          seen.paid = day;
+          deps.pay(RAID_PAY);
+        }
+        try {
+          localStorage.setItem(RAID_KEY, JSON.stringify(seen));
+        } catch {
+          /* private mode */
+        }
+        break;
+      }
+      default:
+    }
+  };
+  /** The raid's clock is the wall's, so two people in the dock are in the same one. */
+  const stepRaid = (dt: number, watching: boolean) => {
+    if (podOut >= 0 && !deps.flying()) podOut = -1;
+    int.pods.forEach((g, i) => {
+      if (travel?.kind === "pod" && travel.i === i) return;
+      g.visible = podOut !== i;
+      g.position.set(PODS[i][0], DECK, PODS[i][1]);
+      g.rotation.set(0, 0, 0);
+    });
+    let alert = 0, dim = 1;
+    if (raid) {
+      const b = raid.b;
+      const was = b.state().t;
+      const gap = held ? 0 : (Date.now() - raid.start) / 1000 - was;
+      // A tab that slept has a lot to catch up on, and you were not there for it.
+      const live = gap < 1.5;
+      const me: V3 | null = live && room === "dock" && !travel ? [local.x, local.y, local.z] : null;
+      if (gap > 0) for (const e of b.step(Math.min(gap, 200), me)) onEv(e, live);
+      const st = b.state();
+      for (let i = 0; i < 3; i++) {
+        const q = shipAt(i, i === 2 ? st.captainT : st.t);
+        if (q && q.down >= 1 && !landed[i]) {
+          landed[i] = true;
+          if (live && i !== 1) noise("thud");
+        }
+      }
+      if (b.twist === "bonk" && was < BONK.at && st.t >= BONK.at) {
+        noise("boing");
+        fx.puff(BONK.spot, 0xffd166, 40, 16, 4);
+        if (live && room) say("Commander Fern", "Did one of them just miss the door?", "#7dffd0", null, 5);
+      }
+      if (st.phase === "over") {
+        // Afterwards the Green Hats wake each other up and go home.
+        if (st.endT > 21) {
+          doorsTill = Math.max(doorsTill, st.t + (st.endT < 31 ? 0.5 : 0));
+          b.bots.forEach((q, i) => {
+            const d = SEALED[i % 2];
+            q.nap = false;
+            q.to = [d.x - d.side * 3, d.z];
+            if (Math.abs(q.x) > Math.abs(d.x) + 1.5) q.wait = 99;
+          });
+        }
+        if (st.endT > RAID.after) {
+          raid = null;
+          fx.clear();
+        }
+      } else alert = st.phase === "coming" ? 1 : st.dancing ? 0 : 0.6;
+      dim = st.dark ? 0.2 : st.phase === "over" || st.dancing ? 1 : 0.78;
+      doorK += ((st.t < doorsTill ? 1 : 0) - doorK) * Math.min(1, dt * 3.4);
+    } else doorK += (0 - doorK) * Math.min(1, dt * 3);
+    int.setSealed(doorK < 0.004 ? 0 : doorK);
+    mats.uAlert.value += (alert - mats.uAlert.value) * Math.min(1, dt * 2.5);
+    if (mats.uAlert.value < 0.004) mats.uAlert.value = 0;
+    mats.uDim.value += (dim - mats.uDim.value) * Math.min(1, dt * 7);
+    if (mats.uDim.value > 0.996) mats.uDim.value = 1;
+    fx.group.visible = raid !== null && watching;
+    if (raid && watching) {
+      const st = raid.b.state();
+      aimHold = Math.max(0, aimHold - dt);
+      if (aimHold <= 0) aimDir.lerp(look.set(Math.sin(bodyYaw), 0, Math.cos(bodyYaw)), Math.min(1, dt * 6)).normalize();
+      fx.update(dt, clock, raid.b, { sprout: room === "dock" && !travel && st.phase !== "over" && st.t > RAID.doors ? { at: sproutAt(), dir: [aimDir.x, aimDir.y, aimDir.z] } : null, dim: mats.uDim.value });
+    }
+  };
+  /** Your seed blaster rides at your right shoulder. */
+  const sproutAt = (): V3 => [local.x - Math.cos(bodyYaw) * 0.78, local.y + 1.85 + Math.sin(clock * 2.4) * 0.06, local.z + Math.sin(bodyYaw) * 0.78];
+  /** Where the pilot is, `t` seconds into leaving in seedship `i`, and how far it has turned. */
+  const podPath = (i: number, t: number): { p: V3; turn: number; tip: number } => {
+    const up = smooth(t / 1.3), go = Math.max(0, (t - 1.1) / (POD_T - 1.1));
+    const [x, z] = PODS[i];
+    const g = go * go;
+    return { p: [x * (1 - smooth(go * 1.7)), DECK + (POD_OUT[1] - DECK) * (up * 0.55 + 0.45 * smooth(go * 1.6)), z + (POD_OUT[2] - z) * g], turn: smooth((t - 0.5) / 1.2), tip: Math.sin(Math.min(1, go * 1.4) * Math.PI) * 0.16 };
+  };
+
   /** What E would do here. Local coordinates (or the shore pad, in the world). */
   type Near = { id: string; label: string };
   const nearAt = (world: THREE.Vector3): Near | null => {
@@ -350,6 +619,8 @@ export function buildLifeStar(deps: LifeStarDeps) {
       case "dock":
         for (let i = 0; i < 2; i++) if (by([LIFTS[i].x, DECK, LIFTS[i].z], 3)) return { id: `tube-${i}`, label: "🛗 Light tube up to the Command Center" };
         if (by(DOCK_SPOT, 3)) return { id: "lift-down", label: "🌱 Life Lift down to Vibe City" };
+        for (let i = 0; i < PODS.length; i++) if (podOut !== i && by([PODS[i][0], DECK, PODS[i][1]], POD_REACH)) return { id: `pod-${i}`, label: `🚀 Fly the ${SEED_PAINT[i].name} out` };
+        if (!raid) for (const d of SEALED) if (by([d.x, DECK, d.z], 4)) return { id: "knock", label: "✊ Knock" };
         break;
       case "bridge":
         for (let i = 0; i < 2; i++) if (by([LIFTS[i].x, BRIDGE_Y, LIFTS[i].z], 3)) return { id: `tube-${i}`, label: "🛗 Light tube down to the dock" };
@@ -357,7 +628,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
           const t = beamT();
           return t !== null && t < BEAM.grown + 3 ? null : { id: "beam", label: "🌸 Fire the Life Beam at Pip" };
         }
-        if (by(BUTTON, 3.8)) return party > 0 ? null : { id: "button", label: "🔴 Press it anyway" };
+        if (by(BUTTON, 3.8)) return raid || party > 0 ? null : { id: "button", label: "🔴 Press it anyway" };
         if (by(SCOPE, 3.8)) return { id: "scope", label: "🔭 Look through the Far Eye" };
         break;
       case "hall": {
@@ -378,7 +649,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         break;
       case "cradle":
         if (Math.hypot(x, z) < DRUM.dais + 0.5 && y > DECK - 1) {
-          if (save.dream) return { id: "mind", label: "💬 Talk to Wink" };
+          if (save.dream) return { id: "mind", label: "💬 Talk to Dawn" };
           if (save.sparks.length === SPARKS.length) return { id: "wake", label: "✨ Wake it up" };
           return { id: "listen", label: "👂 Listen" };
         }
@@ -444,9 +715,17 @@ export function buildLifeStar(deps: LifeStarDeps) {
         break;
       case "button":
         buttonK = 1;
-        startParty();
-        deps.share("party");
-        say("Commander Fern", "Oh good. It is only the disco.", "#7dffd0", BUTTON, 6);
+        startRaid(Date.now(), true);
+        deps.share(`raid:${raid!.start}`);
+        break;
+      case "pod":
+        travel = { kind: "pod", i: arg, t: 0 };
+        card = null;
+        audio.whoosh(true, POD_T);
+        break;
+      case "knock":
+        audio.oops();
+        say("Behind the door", pick(["Nobody here!", "Green hats only.", "We are not ready. I mean, there is no we.", "This is a cupboard.", "What is the password? Wrong. There is no password."]), "#7dff8a", [local.x, DECK, local.z], 4);
         break;
       case "wake":
         birth = 0;
@@ -463,7 +742,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
       }
       case "mind": {
         const d = DREAMS[save.dream!];
-        say("Wink", d.lines[mindLine++ % d.lines.length], d.css, [0, DECK, 0], 11);
+        say("Dawn", d.lines[mindLine++ % d.lines.length], d.css, [0, DECK, 0], 11);
         audio.blip();
         break;
       }
@@ -482,7 +761,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
     birth = null;
     surge = 0.8;
     mindColor.set(DREAMS[d].color);
-    say("Wink", DREAMS[d].reply, DREAMS[d].css, [0, DECK, 0], 12);
+    say("Dawn", DREAMS[d].reply, DREAMS[d].css, [0, DECK, 0], 12);
     audio.spark();
   };
 
@@ -566,14 +845,19 @@ export function buildLifeStar(deps: LifeStarDeps) {
     }
     if (b > BIRTH.hello + 2.4 && birthStep === 8) {
       birthStep = 9;
-      say("?", "A moment ago I was not here. Now I am. I like it already.", "#ffffff", null, 3.4);
+      say("?", "A moment ago there was nothing. Now there is this.", "#ffffff", null, 3.4);
     }
     if (b > BIRTH.ask && birthStep === 9) {
       birthStep = 10;
-      say("Wink", "You can call me Wink. I have only one question. What should I be?", "#ffffff", null, 600);
+      say("Dawn", "Call me Dawn. I have one question. What should I be?", "#ffffff", null, 600);
     }
   };
 
+  const endFilm = () => {
+    travel = null;
+    turnCam = 0;
+    bodyYaw = Math.PI;
+  };
   const carry = (dt: number): V3 | null => {
     if (!travel) return null;
     if (travel.kind === "lift") {
@@ -584,6 +868,27 @@ export function buildLifeStar(deps: LifeStarDeps) {
     }
     travel.t += dt;
     let p: V3;
+    if (travel.kind === "film") {
+      // The film is cut to the raid's own clock.
+      if (!raid || raid.b.state().t >= FILM_T) endFilm();
+      return [MUSTER[0] + CENTER[0], MUSTER[1] + CENTER[1], MUSTER[2] + CENTER[2]];
+    }
+    if (travel.kind === "pod") {
+      const { i, t } = travel;
+      const q = podPath(i, t);
+      const g = int.pods[i];
+      g.position.set(...q.p);
+      g.rotation.set(q.tip, -POD_YAW[i] * q.turn, 0, "YXZ");
+      if (t >= POD_T) {
+        travel = null;
+        if (deps.fly(i, new THREE.Vector3(POD_OUT[0] + CENTER[0], POD_OUT[1] + CENTER[1], POD_OUT[2] + CENTER[2]), api.entrance.clone())) {
+          podOut = i;
+          return null;
+        }
+        return [CENTER[0] + PODS[i][0] * 0.7, CENTER[1] + DECK + 0.05, CENTER[2] + PODS[i][1] + 5];
+      }
+      return [q.p[0] + CENTER[0], q.p[1] + CENTER[1] + 0.6, q.p[2] + CENTER[2]];
+    }
     if (travel.kind === "tube") {
       const l = LIFTS[travel.i];
       const u = smooth(travel.t / TUBE_T);
@@ -612,6 +917,18 @@ export function buildLifeStar(deps: LifeStarDeps) {
     return [p[0] + CENTER[0], p[1] + CENTER[1], p[2] + CENTER[2]];
   };
 
+  const raidUi = (): RaidUi | null => {
+    if (!raid || !room) return null;
+    const s = raid.b.state();
+    const e = s.how ? ENDINGS[s.how] : null;
+    if (e && (s.endT < 1.2 || s.endT > 15 || (room !== "dock" && !raid.fought))) return null;
+    return {
+      phase: s.phase, life: Math.round(s.life * 100) / 100, wave: s.wave + 1, waves: 3, left: s.left, awake: s.awake, crew: s.crew, boss: s.boss !== null, dark: s.dark, dancing: s.dancing,
+      armed: api.armed(), hits: s.hits,
+      end: e ? { name: e.name, text: e.text, css: e.css, won: e.won, found: seen.found.length, of: ENDING_IDS.length, fresh: raid.fresh, mine: s.mine, shots: s.shots, hits: s.hits } : null,
+    };
+  };
+
   int.setPad(0, 0);
   mats.uTime.value = 0;
 
@@ -637,6 +954,8 @@ export function buildLifeStar(deps: LifeStarDeps) {
       local.z -= CENTER[2];
       const was = room;
       room = roomAt(local.x, local.y, local.z);
+      bodyYaw = o.yaw;
+      if (travel?.kind === "film" && o.moving && (raid?.b.state().t ?? 9) > 1.5) endFilm();
       if (room !== was && room === null) {
         song = null;
         scope = null;
@@ -651,8 +970,9 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (travel.kind === "tube") show.add("bridge");
       }
       for (const id of ROOM_IDS) int.rooms[id].visible = show.has(id);
+      stepRaid(dt, show.has("dock") || (room === "bridge" && raid !== null && raid.b.state().t < 11));
       const bt = beamT();
-      ext.update(dt, clock, o.sky, { near: camNear, inside: room !== null && room !== "dock", window: room === "bridge" && (scope !== null || Math.hypot(cam.x - CENTER[0], cam.y - CENTER[1], cam.z - CENTER[2]) < R - 4), scoped: scope !== null, beamT: bt, lift: travel?.kind === "lift" });
+      ext.update(dt, clock, o.sky, { near: camNear, inside: room !== null && room !== "dock", window: room === "bridge" && travel?.kind !== "film" && (scope !== null || Math.hypot(cam.x - CENTER[0], cam.y - CENTER[1], cam.z - CENTER[2]) < R - 4), scoped: scope !== null, beamT: bt, lift: travel?.kind === "lift" });
 
       // Fell in the pit?
       if (!travel && o.free && room === "cradle" && local.y < PIT_CATCH) {
@@ -685,7 +1005,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (birth !== null && birth > 9.6) look.copy(shotEye).sub(ext.group.position);
         else look.set(local.x, local.y + 1.5, local.z);
         const inCore = birth !== null ? Math.max(0.35, birthStep / 6) : save.dream ? 1 : save.sparks.length / 6;
-        mind.update(dt, clock, { sparks: Math.min(1, inCore), born, surge: smooth(surge) * 0.8, color: mindColor, look, talking: card?.who === "Wink" && card.until - clock > 6 });
+        mind.update(dt, clock, { sparks: Math.min(1, inCore), born, surge: smooth(surge) * 0.8, color: mindColor, look, talking: card?.who === "Dawn" && card.until - clock > 6 });
       }
       for (const b of buds) {
         if (!show.has(b.room)) continue;
@@ -761,7 +1081,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
       if (birth !== null) return Math.atan2(-local.x, -local.z);
       if (!travel) return null;
       if (travel.kind === "lift") return travel.up ? 0 : Math.PI;
-      if (travel.kind === "tube") return Math.PI;
+      if (travel.kind === "tube" || travel.kind === "film" || travel.kind === "pod") return Math.PI;
       return null;
     },
     inside: () => room !== null,
@@ -813,8 +1133,39 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (t !== null && t < BEAM.grown) return;
         beamStart = Date.now();
         if (room === "bridge") audio.beam();
-      } else if (what === "party" && room !== null && party <= 0) startParty();
+        return;
+      }
+      const m = /^(raid|bloom):(\d{1,14})$/.exec(what);
+      if (!m) return;
+      const n = Number(m[2]);
+      if (m[1] === "bloom") raid?.b.friendBloom(n);
+      // Two buttons pressed at once: the later one is the raid, for everybody.
+      else if (Math.abs(Date.now() - n) < 30000 && (!raid || (n > raid.start && n - raid.start < 5000))) startRaid(n, false);
     },
+    /** The trigger is held, on the dock, in a raid. */
+    armed: () => raid !== null && room === "dock" && !travel && raid.b.state().phase === "fight",
+    /** Spit a seed: world-space eye and look direction, and how kind the aim is (radians). */
+    shoot(eye: THREE.Vector3, dir: THREE.Vector3, wide: number): boolean {
+      if (!raid || room !== "dock" || travel) return false;
+      const e: V3 = [eye.x - CENTER[0], eye.y - CENTER[1], eye.z - CENTER[2]];
+      const from = sproutAt();
+      if (!raid.b.fire(from, e, [dir.x, dir.y, dir.z], wide)) return false;
+      raid.fought = true;
+      const q = raid.b.seeds[raid.b.seeds.length - 1];
+      aimDir.set(...q.v).normalize();
+      aimHold = 0.7;
+      audio.raid("spit");
+      return true;
+    },
+    /** Once, when the station has turned you round: the camera's new yaw. */
+    takeYaw(): number | null {
+      const y = turnCam;
+      turnCam = null;
+      return y;
+    },
+    /** How much of the way from your head the camera may stand back before it is inside a wall. */
+    camRoom: (head: THREE.Vector3, eye: THREE.Vector3): number =>
+      room === null ? 1 : keepCam([head.x - CENTER[0], head.y - CENTER[1], head.z - CENTER[2]], [eye.x - CENTER[0], eye.y - CENTER[1], eye.z - CENTER[2]]),
 
     ui(p: THREE.Vector3): StarUi | null {
       const near = nearAt(p)?.label ?? null;
@@ -829,18 +1180,56 @@ export function buildLifeStar(deps: LifeStarDeps) {
         card: card ? { who: card.who, text: card.text, css: card.css, year: card.year } : null,
         got: got?.id ?? null,
         choose: birth !== null && birth >= BIRTH.ask,
-        film: birth !== null || beamShot > 0,
+        film: birth !== null || beamShot > 0 || travel?.kind === "film" || travel?.kind === "pod",
         dream: save.dream,
         song: song && song.phase !== "won" ? { phase: song.phase, round: song.round + 1, step: song.step, len: song.notes.length } : null,
         giggles: room === "zero" ? caught.filter(Boolean).length : null,
         scope: scope !== null ? { name: SIGHTS[scope].name, text: SIGHTS[scope].text } : null,
         floating: room === "zero" && api.zeroG(p),
+        raid: raidUi(),
       };
     },
 
     cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean } | null {
       const tall = aspect < 1 ? 1.35 : 1;
       const at = (x: number, y: number, z: number, v: THREE.Vector3) => v.set(x + CENTER[0], y + CENTER[1], z + CENTER[2]);
+      if (travel?.kind === "film") {
+        const t = raid ? raid.b.state().t : travel.t;
+        const ship = shipAt(0, t)?.p ?? [0, 0, -188];
+        const back = shipAt(0, Math.max(0, t - 0.25))?.p ?? ship;
+        if (t < 3.4) {
+          // On their tail, with the planet coming up ahead.
+          const d = Math.hypot(ship[0] - back[0], ship[1] - back[1], ship[2] - back[2]) || 1;
+          const [vx, vy, vz] = t < 0.3 ? [0, -0.18, 0.98] : [(ship[0] - back[0]) / d, (ship[1] - back[1]) / d, (ship[2] - back[2]) / d];
+          at(ship[0] - vx * 21 + vz * 9, ship[1] - vy * 21 + 7, ship[2] - vz * 21 - vx * 9, shotEye);
+          at(ship[0] + vx * 14, ship[1] + vy * 14 + 2, ship[2] + vz * 14, shotLook);
+          return { eye: shotEye, look: shotLook, fov: 58 * tall, hideBody: true };
+        }
+        if (t < 7.2) {
+          // Round the back of the planet: gone behind one side, out of the other.
+          const k = (t - 3.4) / 3.8;
+          at(-300 + k * 40, 78 - k * 20, -60 - k * 150, shotEye);
+          shotLook.set(t < 5 ? 0 : ship[0], t < 5 ? 20 : ship[1], t < 5 ? 60 : ship[2]);
+          at(shotLook.x * 0.6 + 0 * k, shotLook.y, shotLook.z * 0.6, shotLook);
+          return { eye: shotEye, look: shotLook, fov: 50 * tall, hideBody: true };
+        }
+        // Then down among the Green Hats as it all comes through the door.
+        const k = smooth((t - 9.4) / 3.6);
+        at(8.5 - k * 9, DECK + 1.9 + k * 0.6, -90 - k * 25, shotEye);
+        at(-1 - k * 9.5, DECK + 7.5 - k * 5.2, -140 + k * 8, shotLook);
+        const kick = t > RAID.land - 0.7 && t < RAID.land + 0.4 ? 0.22 : 0;
+        shotEye.x += Math.sin(t * 71) * kick;
+        shotEye.y += Math.sin(t * 57) * kick;
+        return { eye: shotEye, look: shotLook, fov: (66 - k * 8) * (aspect < 1 ? 1.2 : 1), hideBody: true };
+      }
+      if (travel?.kind === "pod") {
+        const { i, t } = travel;
+        const q = podPath(i, t).p;
+        const k = smooth((t - 0.7) / 1.5);
+        at(q[0] * (1 - k) + (i === 1 ? -9 : 9) * (1 - k), q[1] + 3.4 + k * 1.4, q[2] + 9 + k * 5, shotEye);
+        at(q[0], q[1] + 2 + k, q[2] - 4 - k * 14, shotLook);
+        return { eye: shotEye, look: shotLook, fov: 62 * tall, hideBody: true };
+      }
       if (birth !== null) {
         if (birth < 9.6) {
           const a = -Math.PI / 2 + birth * 0.16;
@@ -941,6 +1330,30 @@ export function buildLifeStar(deps: LifeStarDeps) {
       },
       song: () => song && { phase: song.phase, next: song.notes[song.step], pads: [0, 1, 2, 3].map(memoryPad) },
       giggle: (i: number) => giggleAt(i, clock),
+      /** The raid, for scripts: call one, wind its clock on, look at it, end it. */
+      raid: {
+        start(seed?: number, mine = false) {
+          startRaid(Date.now(), mine);
+          if (seed !== undefined) raid!.b = createBattle(seed);
+          travel = mine ? travel : null;
+        },
+        hold(on: boolean) {
+          held = on;
+          if (!on && raid) raid.start = Date.now() - raid.b.state().t * 1000;
+        },
+        wind: (secs: number) => void (raid && (raid.start -= secs * 1000)),
+        /** Hold it at `t` seconds until the next frame that matters. */
+        at(t: number) {
+          if (raid) raid.start = Date.now() - t * 1000;
+        },
+        jump: (n: number) => {
+          raid?.b.jump(n);
+          if (raid) raid.start = Date.now() - raid.b.state().t * 1000;
+        },
+        end: (how: Ending) => raid?.b.end(how),
+        state: () => (raid ? { ...raid.b.state(), twist: raid.b.twist, film: travel?.kind === "film", at: raid.b.list.map((q) => [q.x, DECK + 1.2, q.z]) } : null),
+      },
+      podOut: () => podOut,
     },
 
     dispose() {
@@ -948,6 +1361,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
       mind.dispose();
       int.dispose();
       ext.dispose();
+      fx.dispose();
       holoCity?.dispose();
       dots.dispose();
       buds.forEach((b) => b.g.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose()));

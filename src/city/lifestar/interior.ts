@@ -28,14 +28,17 @@ import {
   MEMORY,
   MOUTH,
   PODS,
+  POD_YAW,
   ROOMS,
   SCOPE,
   SPARKS,
+  SEALED,
   STACKS,
   firstAt,
   memoryPad,
   type RoomId,
 } from "./layout";
+import { SEED_PAINT, seedshipParts } from "@/city/jets/seedship";
 import { Kit, SignAtlas, rng, signText, type Amb, type Lamp, type Mats } from "./kit";
 
 const PI = Math.PI;
@@ -62,6 +65,10 @@ export const NEIGHBOURS: Record<RoomId, RoomId[]> = {
 
 export interface Interior {
   rooms: Record<RoomId, THREE.Group>;
+  /** The seedships in the dock, each about its own spot on the floor. */
+  pods: THREE.Group[];
+  /** The two sealed doors: 0 shut, 1 wide open. */
+  setSealed(k: number): void;
   atlas: SignAtlas;
   /** The archive's four pads: brightness 0..1 each. */
   setPad(i: number, k: number): void;
@@ -88,6 +95,8 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
   const signMat = new THREE.MeshBasicMaterial({ map: atlas.texture, fog: false });
   trash.push(signMat, atlas.texture);
   const rooms = {} as Record<RoomId, THREE.Group>;
+  const pods: THREE.Group[] = [];
+  const sealed: THREE.Group[][] = [];
   const kit = (id: RoomId, lamps: Lamp[], amb: Amb) => {
     const g = new THREE.Group();
     g.name = `life-star-${id}`;
@@ -146,13 +155,15 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
   // ==== The Bloom Dock =======================================================================
   {
     const r = ROOMS.dock;
-    const k = kit("dock", [
+    const dockLamps: Lamp[] = [
       { at: [0, 24, -132], color: 0x9fdcff, i: 1.7, r: 30 },
       { at: [0, 20, -100], color: 0xffe2b8, i: 1.3, r: 26 },
       { at: [-34, -6, -112], color: 0x4fc3ff, i: 1.0, r: 16 },
       { at: [34, -6, -112], color: 0xffa861, i: 0.9, r: 16 },
       { at: [0, -8, -88], color: 0x7dffc8, i: 1.1, r: 13 },
-    ], { up: 0x9ab8d6, down: 0x27405c, i: 0.42 });
+    ];
+    const dockAmb: Amb = { up: 0x9ab8d6, down: 0x27405c, i: 0.42 };
+    const k = kit("dock", dockLamps, dockAmb);
     shell(k, "dock", { floor: 0x6f8aa3, wall: 0x9db7cc, ceil: 0x57718a }, ["z0"]);
     // The front wall, with the mouth in it.
     {
@@ -197,10 +208,19 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     }
     // Landing circles and the seedships on them.
     PODS.forEach(([x, z], i) => {
-      const yaw = [0.5, -0.5, 1.2][i];
+      const yaw = POD_YAW[i];
       k.put(new THREE.RingGeometry(6.2, 6.7, 48), x, DECK + 0.04, z, [CYAN, PINK, GOLD][i], { mat: "glow", gain: 1.2 }, [-PI / 2, 0, 0]);
       k.put(new THREE.RingGeometry(5.1, 5.2, 48), x, DECK + 0.04, z, 0xffffff, { mat: "glow", gain: 0.7 }, [-PI / 2, 0, 0]);
-      seedship(k, x, DECK, z, yaw, [0xeaf6ff, 0xffe3f1, 0xfff0cf][i], [0x2f9fe0, 0xff6fae, 0xffa63d][i]);
+      // Each on its own, so the one you take can leave.
+      const g = new THREE.Group();
+      g.name = `life-star-pod-${i}`;
+      const own = new Kit(g, mats, dockLamps, dockAmb);
+      const turn = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, DECK, z);
+      for (const q of seedshipParts(SEED_PAINT[i].hull, SEED_PAINT[i].trim)) own.add(q.g.applyMatrix4(turn), q.color, q.glow ? { mat: "glow", gain: q.glow } : {});
+      for (const m of own.finish(g.name)) m.geometry.translate(-x, -DECK, -z);
+      g.position.set(x, DECK, z);
+      rooms.dock.add(g);
+      pods.push(g);
     });
     // Crates, a loader arm, hoses.
     CRATES.forEach(([x, z, w, d, h], i) => {
@@ -228,6 +248,32 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     frame(k, r.x0, -103, false, 4, 6, 1.6, CYAN);
     k.sign(signText(atlas, 520, 110, "SECOND BREAKFAST", "canteen", "#ffc766"), 7.5, 1.6, r.x1 - 1.2, DECK + 8.2, -103, -PI / 2);
     k.sign(signText(atlas, 520, 110, "VENT 7", "lid on, thank you", "#8fe8ff"), 7.5, 1.6, r.x0 + 1.2, DECK + 8.2, -103, PI / 2);
+    // The two doors nobody is let through. What is behind them is a bright fog
+    // and none of your business; the leaves slide when a raid comes.
+    for (const q of SEALED) {
+      const face = q.x - q.side * -0.12;
+      const yaw = (q.side * PI) / 2;
+      k.box(0.1, 5.4, 5.4, face, DECK + 2.7, q.z, 0xc8ffd8, { mat: "glow", gain: 1.5 });
+      for (const s of [-1, 1]) {
+        k.box(1.3, 6.2, 0.7, face, DECK + 3.1, q.z + s * 3.0, HULL);
+        k.box(1.36, 5, 0.12, face, DECK + 2.6, q.z + s * 2.62, 0x7dff8a, { mat: "glow", gain: 1.2 });
+      }
+      k.box(1.3, 0.9, 6.7, face, DECK + 5.85, q.z, HULL);
+      k.sign(signText(atlas, 460, 90, "GREEN HATS ONLY", "no peeking", "#7dff8a"), 5.2, 1.05, q.x + q.side * 1.0, DECK + 7.1, q.z, yaw);
+      const leaves: THREE.Group[] = [];
+      for (const s of [-1, 1]) {
+        const g = new THREE.Group();
+        const own = new Kit(g, mats, dockLamps, dockAmb);
+        own.box(0.34, 5.4, 2.7, q.x + q.side * 0.42, DECK + 2.7, q.z + s * 1.35, 0x5f8a6c);
+        own.box(0.1, 0.5, 2.7, q.x + q.side * 0.6, DECK + 1.2, q.z + s * 1.35, 0x3c5c48);
+        own.box(0.1, 0.5, 2.7, q.x + q.side * 0.6, DECK + 4.4, q.z + s * 1.35, 0x3c5c48);
+        own.put(new THREE.TorusGeometry(0.75, 0.12, 6, 20, PI), q.x + q.side * 0.62, DECK + 2.8, q.z + s * 0.02, 0x7dff8a, { mat: "glow", gain: 1.1 }, [s * (PI / 2) + (q.side > 0 ? 0 : PI), q.side > 0 ? PI / 2 : -PI / 2, 0]);
+        own.finish("life-star-sealed");
+        rooms.dock.add(g);
+        leaves.push(g);
+      }
+      sealed.push(leaves);
+    }
     // The light tubes to the bridge.
     for (const l of LIFTS) {
       k.put(new THREE.CylinderGeometry(2.6, 2.9, 0.4, 32), l.x, DECK + 0.2, l.z, HULL);
@@ -913,6 +959,13 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
   const padC = PAD_COLORS.map((c) => new THREE.Color(c));
   return {
     rooms,
+    pods,
+    setSealed(k) {
+      for (const [a, b] of sealed) {
+        a.position.z = -2.55 * k;
+        b.position.z = 2.55 * k;
+      }
+    },
     atlas,
     setPad(i, k) {
       (pads[i].material as THREE.MeshBasicMaterial).color.copy(padC[i]).multiplyScalar(0.28 + k * 1.5);
@@ -949,52 +1002,6 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       trash.forEach((t) => t.dispose());
     },
   };
-}
-
-/** A seedship: a teardrop with two leaves for wings. Everybody's own, nobody's copy. */
-function seedship(k: Kit, x: number, y: number, z: number, yaw: number, body: number, trim: number) {
-  const m = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
-  const put = (g: THREE.BufferGeometry, c: number, o = {}) => k.add(g.applyMatrix4(m), c, o);
-  const hull = new THREE.LatheGeometry([[0, -4.4], [0.5, -4.1], [1.25, -3], [1.75, -1.4], [1.85, 0.2], [1.5, 2], [0.9, 3.4], [0.3, 4.3], [0, 4.6]].map(([a, b]) => new THREE.Vector2(a, b)), 28);
-  hull.rotateX(-PI / 2);
-  hull.scale(1, 0.82, 1);
-  hull.translate(0, 2.1, 0);
-  hull.computeVertexNormals();
-  put(hull, body);
-  const can = new THREE.SphereGeometry(1.15, 22, 14);
-  can.scale(1, 0.8, 1.7);
-  can.translate(0, 2.95, -1.1);
-  put(can, 0x1c3d5c);
-  const ring = new THREE.TorusGeometry(1.7, 0.16, 8, 32);
-  ring.scale(1, 0.82, 1);
-  ring.translate(0, 2.1, 1.2);
-  put(ring, trim);
-  for (const s of [-1, 1]) {
-    const w = new THREE.SphereGeometry(1, 18, 10);
-    w.scale(2.7, 0.12, 1.15);
-    w.rotateZ(s * 0.32);
-    w.rotateY(s * 0.4);
-    w.translate(s * 3.3, 2.9, 1.0);
-    put(w, trim);
-    const v = new THREE.BoxGeometry(4.4, 0.06, 0.09);
-    v.rotateZ(s * 0.32);
-    v.rotateY(s * 0.4);
-    v.translate(s * 3.3, 3.08, 1.0);
-    put(v, 0xffffff, { mat: "glow", gain: 1.1 });
-    const leg = new THREE.CylinderGeometry(0.1, 0.14, 1.5, 8);
-    leg.rotateZ(s * 0.35);
-    leg.translate(s * 1.5, 0.7, 0.8);
-    put(leg, 0x5a6f86);
-    const foot = new THREE.CylinderGeometry(0.4, 0.5, 0.14, 14);
-    foot.translate(s * 1.76, 0.08, 0.8);
-    put(foot, 0x5a6f86);
-  }
-  const nose = new THREE.CylinderGeometry(0.1, 0.14, 1.4, 8);
-  nose.translate(0, 0.7, -2.4);
-  put(nose, 0x5a6f86);
-  const jet = new THREE.TorusGeometry(0.62, 0.15, 8, 24);
-  jet.translate(0, 2.1, 3.7);
-  put(jet, 0x9ff3ff, { mat: "glow", gain: 1.9 });
 }
 
 /** What stands on each plinth in the Hall of Firsts. */

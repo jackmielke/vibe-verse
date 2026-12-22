@@ -4,7 +4,9 @@
  *
  * Walk in through the door on the east side (it faces the cinema's), and
  * AI-made art hangs on every wall and on both faces of a freestanding wall
- * down the middle: eighteen frames, each with a picture light and a plaque.
+ * down the middle. A staircase just inside the door climbs to a balcony that
+ * runs round three sides with a second floor of walls: `GALLERY_SLOTS`
+ * frames in all, each with a picture light and a plaque.
  * Stand in front of one and press E (or tap the pill) for a closer look, a
  * full-screen view with its title, maker and a line about it; arrows walk
  * the room from there.
@@ -33,7 +35,7 @@ const CX = GALLERY_AT[0];
 const CZ = GALLERY_AT[1];
 const HX = 13;
 const HZ = 13;
-const H = 8;
+const H = 11.6;
 const T = 0.4;
 const DOOR = 2.4; // half width
 const DOOR_H = 4.4;
@@ -46,10 +48,19 @@ const PX0 = CX - 7;
 const PX1 = CX + 7;
 const PT = 0.3;
 const PH = 5;
+/** The upstairs balcony: its floor, how deep it is, and the stair up. */
+const UP = 6;
+const UP_THICK = 0.25;
+const UP_DEPTH = 4.6;
+const STAIR_X0 = X1 - T - 2.3;
+const STAIR_Z0 = Z0 + T + 2.2;
+const STAIR_Z1 = CZ - DOOR - 0.3;
+const STEPS = 17;
 /** Frames fit inside this box, keeping the picture's shape. */
 const MAX_W = 4.6;
 const MAX_H = 2.8;
 const ART_Y = 3.2;
+const UP_ART_Y = UP + 2.75;
 /** How near before the art starts loading. */
 const WAKE_DIST = 90;
 /** How near a frame (and in front of it) for the closer-look pill. */
@@ -66,16 +77,20 @@ interface Slot {
 }
 
 /**
- * Sixteen frames for the rotating hang. The first ones are the north wall,
- * then the middle wall's north face. The middle wall's south face is the
- * Vibe Life Comics wall (`comicSlots`).
+ * The frames. Downstairs first: the north wall, the middle wall's north
+ * face, the west wall, the south wall and the one spot on the east wall the
+ * stair leaves free. Then the balcony: north, west, south. The middle wall's
+ * south face is the Vibe Life Comics wall (`comicSlots`).
  */
 const SLOTS: Slot[] = [
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z0 + T, yaw: 0 })),
   ...[CX - 3.5, CX + 3.5].map((x) => ({ x, z: CZ - PT / 2, yaw: Math.PI })),
   ...[CZ - 9, CZ - 3, CZ + 3, CZ + 9].map((z) => ({ x: X0 + T, z, yaw: Math.PI / 2 })),
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z1 - T, yaw: Math.PI })),
-  ...[CZ - 8.5, CZ + 8.5].map((z) => ({ x: X1 - T, z, yaw: -Math.PI / 2 })),
+  { x: X1 - T, z: CZ + 8.5, yaw: -Math.PI / 2 },
+  ...[126.5, 120, 113.5].map((x) => ({ x, z: Z0 + T, yaw: 0, y: UP_ART_Y })),
+  ...[CZ - 9, CZ - 3, CZ + 3, CZ + 9].map((z) => ({ x: X0 + T, z, yaw: Math.PI / 2, y: UP_ART_Y })),
+  ...[111, 117, 123, 129].map((x) => ({ x, z: Z1 - T, yaw: Math.PI, y: UP_ART_Y })),
 ];
 export const GALLERY_SLOTS = SLOTS.length;
 
@@ -424,6 +439,56 @@ export function buildGallery(opts: {
     f.rotation.x = -Math.PI / 2;
     f.receiveShadow = true;
   }
+  // ---- Upstairs: a balcony on three sides, and the stair up from the door ---
+  {
+    const inX0 = X0 + T;
+    const inX1 = X1 - T;
+    const inZ0 = Z0 + T;
+    const inZ1 = Z1 - T;
+    const holeX0 = inX0 + UP_DEPTH;
+    const holeZ0 = inZ0 + UP_DEPTH;
+    const holeZ1 = inZ1 - UP_DEPTH;
+    const decks: Array<[number, number, number, number]> = [
+      [inX0, STAIR_X0, inZ0, holeZ0],
+      [STAIR_X0, inX1, inZ0, STAIR_Z0],
+      [inX0, holeX0, holeZ0, holeZ1],
+      [inX0, inX1, holeZ1, inZ1],
+    ];
+    for (const [x0, x1, z0, z1] of decks) {
+      solid(ceilM, x0, x1, z0, z1, UP - UP_THICK, UP - 0.02);
+      boxes[boxes.length - 1].height = UP;
+      const f = plane(floorM, x1 - x0, z1 - z0, (x0 + x1) / 2, UP, (z0 + z1) / 2, 0);
+      f.rotation.x = -Math.PI / 2;
+    }
+    // The stair climbs north along the east wall, a slab per step.
+    const run = (STAIR_Z1 - STAIR_Z0) / STEPS;
+    const rise = UP / (STEPS + 1);
+    for (let i = 0; i < STEPS; i++) {
+      const z1 = STAIR_Z1 - i * run;
+      const top = rise * (i + 1);
+      solid(benchTop, STAIR_X0, inX1, z1 - run, z1, Math.max(0, top - 0.42), top);
+    }
+    // Glass balustrades with a black rail along every open edge.
+    const glass = mat(new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.1, transparent: true, opacity: 0.22, depthWrite: false }));
+    const rail = (x0: number, x1: number, z0: number, z1: number) => {
+      solid(glass, x0, x1, z0, z1, UP, UP + 1.0).castShadow = false;
+      solid(darkTrim, x0 - 0.02, x1 + 0.02, z0 - 0.02, z1 + 0.02, UP + 1.0, UP + 1.07, false);
+    };
+    rail(holeX0, STAIR_X0, holeZ0 - 0.06, holeZ0);
+    rail(STAIR_X0 - 0.06, STAIR_X0, STAIR_Z0, holeZ0);
+    rail(holeX0 - 0.06, holeX0, holeZ0, holeZ1);
+    rail(holeX0, inX1, holeZ1, holeZ1 + 0.06);
+    // The stair's own rail: slim posts and a sloping bar.
+    const len = Math.hypot(STAIR_Z1 - STAIR_Z0, UP);
+    const bar = solid(darkTrim, 0, 0.07, 0, len, 0, 0.07, false);
+    bar.position.set(STAIR_X0 + 0.04, UP / 2 + 1.05, (STAIR_Z0 + STAIR_Z1) / 2);
+    bar.rotation.x = Math.atan2(UP, STAIR_Z1 - STAIR_Z0);
+    for (let i = 0; i < STEPS; i += 4) {
+      const z = STAIR_Z1 - (i + 0.5) * run;
+      const top = rise * (i + 1);
+      solid(darkTrim, STAIR_X0 + 0.02, STAIR_X0 + 0.06, z - 0.02, z + 0.02, top, top + 1.0, false);
+    }
+  }
   // The wall down the middle, white with a dark skirting.
   solid(wall, PX0, PX1, CZ - PT / 2, CZ + PT / 2, 0, PH);
   solid(darkTrim, PX0 - 0.02, PX1 + 0.02, CZ - PT / 2 - 0.02, CZ + PT / 2 + 0.02, 0, 0.18, false);
@@ -441,8 +506,8 @@ export function buildGallery(opts: {
   // ---- Out front -----------------------------------------------------------
   {
     const sign = mat(new THREE.MeshBasicMaterial({ map: tex(neonTex("VIBE GALLERY", "#ff5ad8")), toneMapped: false }));
-    plane(sign, 8.5, 1.8, X1 + 0.06, H - 1.4, CZ, Math.PI / 2);
-    halo("#ff5ad8", 12, 4, X1 + 0.1, H - 1.4, CZ, Math.PI / 2, 0.22);
+    plane(sign, 8.5, 1.8, X1 + 0.06, 8.2, CZ, Math.PI / 2);
+    halo("#ff5ad8", 12, 4, X1 + 0.1, 8.2, CZ, Math.PI / 2, 0.22);
     const sub = mat(new THREE.MeshBasicMaterial({ map: tex(neonTex("ART MADE WITH AI", "#5ae0ff", 1024, 140)), toneMapped: false }));
     plane(sub, 5.4, 0.74, X1 + 0.06, DOOR_H + 0.9, CZ, Math.PI / 2);
   }
@@ -541,15 +606,18 @@ export function buildGallery(opts: {
   }
   // The first piece and the newest comic (or the sixth piece), big on the
   // street front either side of the door, so you can see what is on from
-  // the cinema's steps.
+  // the cinema's steps. Above them, two from upstairs.
   const right = comics.length ? pieces.length - 1 : Math.min(5, pieces.length - 1);
-  for (const [idx, z] of [[0, CZ - 7.6], [right, CZ + 7.6]] as const) {
+  const upFirst = pieces.findIndex((h) => h.slot.y === UP_ART_Y && h.slot.yaw !== 0);
+  const fronts: Array<[number, number, number]> = [[0, CZ - 7.6, 4.0], [right, CZ + 7.6, 4.0]];
+  if (upFirst >= 0) fronts.push([upFirst, CZ - 7.6, 8.5], [Math.min(upFirst + 3, pieces.length - 1 - cSlots.length), CZ + 7.6, 8.5]);
+  for (const [idx, z, y] of fronts) {
     const h = pieces[idx];
     if (!h) continue;
-    const pic = plane(h.picMat, 1, 1, X1 + 0.1, 4.0, z, Math.PI / 2);
+    const pic = plane(h.picMat, 1, 1, X1 + 0.1, y, z, Math.PI / 2);
     pic.userData.alwaysDraw = true;
     const frame = new THREE.Mesh(frameGeo, frameM);
-    frame.position.set(X1 + 0.03, 4.0, z);
+    frame.position.set(X1 + 0.03, y, z);
     frame.rotation.y = Math.PI / 2;
     group.add(frame);
     h.outside.push({ pic, frame, scale: 1.15 });
@@ -588,6 +656,9 @@ export function buildGallery(opts: {
       const dx = p.x - h.slot.x;
       const dz = p.z - h.slot.z;
       const n = along(h.slot, 1);
+      // Upstairs and downstairs hang on the same walls: only this floor's.
+      const above = (h.slot.y ?? ART_Y) - p.y;
+      if (above < 0 || above > 4.5) continue;
       const front = dx * n.x + dz * n.z;
       if (front < 0.3) continue;
       const side = Math.abs(dx * n.z - dz * n.x);

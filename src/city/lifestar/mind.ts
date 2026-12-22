@@ -1,10 +1,12 @@
 /**
  * The mind in the Cradle.
  *
- * A net of points and threads round a glowing core. It wakes in steps, one
- * for every spark you bring (`sparks`, 0 to 1), and once it is born it has a
- * face: two eyes and a smile that turn to whoever is nearest. Three draw
- * calls asleep, six awake, all of it arithmetic in the shaders.
+ * A net of points and threads round a ball of dark glass, held in a thin ring
+ * of light like an eclipse. It wakes in steps, one for every spark you bring
+ * (`sparks`, 0 to 1). Awake, the ring is a voice (it ripples when it speaks)
+ * and the light inside the glass gathers on the side nearest you. No face:
+ * Jack asked for it to be a mind and not a mascot. Four draw calls, all of
+ * it arithmetic in the shaders.
  */
 import * as THREE from "three";
 import { rng } from "./kit";
@@ -118,89 +120,70 @@ export function buildMind(low: boolean): Mind {
     group.add(p);
   }
 
-  // The core: a soft ball of light with a skin that moves.
-  const uBorn = { value: 0 };
+  // The core: dark glass, currents of light a little way down in it.
+  const uBorn = { value: 0 }, uTalk = { value: 0 }, uLook = { value: new THREE.Vector3(0, 0, 1) };
   const core = new THREE.Mesh(
     keep(new THREE.IcosahedronGeometry(1, low ? 12 : 24)),
     keep(new THREE.ShaderMaterial({
-      uniforms: { ...shared, uBorn },
-      vertexShader: `uniform float uTime, uBorn; varying vec3 vN, vV, vO; void main() { vO = position;
-          float w = sin(position.x * 5.0 + uTime * 1.3) * sin(position.y * 6.0 - uTime) * sin(position.z * 5.0 + uTime * 0.7);
-          vec3 p = position * (1.0 + w * mix(0.09, 0.02, uBorn)); vec4 wp = modelMatrix * vec4(p, 1.0);
+      uniforms: { ...shared, uBorn, uLook, uTalk },
+      vertexShader: `varying vec3 vN, vV, vO; void main() { vO = position; vec4 wp = modelMatrix * vec4(position, 1.0);
           vN = normalize(mat3(modelMatrix) * normal); vV = cameraPosition - wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-      fragmentShader: `uniform float uTime, uWake, uSurge, uBorn; uniform vec3 uColor; varying vec3 vN, vV, vO;
-        void main() { float f = abs(dot(normalize(vN), normalize(vV)));
-          float sw = sin(vO.y * 7.0 + sin(vO.x * 4.0 + uTime * 0.6) * 2.0 + uTime * 0.5) * sin(vO.z * 5.0 - uTime * 0.4);
-          vec3 deep = uColor * uColor * 0.55;
-          vec3 c = mix(deep, uColor * 1.05, 0.45 + 0.4 * sw * (1.0 - uBorn * 0.75) + 0.25 * vO.y);
-          c = mix(c, vec3(1.0), 0.42 * pow(f, 3.0) * uBorn);
-          c += uColor * pow(1.0 - f, 2.5) * 1.5;
-          c *= 0.35 + 0.65 * uWake + 0.25 * uBorn; c += vec3(1.0, 0.97, 0.9) * uSurge * 2.0;
+      fragmentShader: `uniform float uTime, uWake, uSurge, uBorn, uTalk; uniform vec3 uColor, uLook; varying vec3 vN, vV, vO;
+        // Fine lines where a warped field crosses zero: currents, not blobs.
+        float line(vec3 p, float w) {
+          p += 0.55 * sin(p.yzx * 2.3 + uTime * 0.23); p += 0.28 * sin(p.zxy * 4.7 - uTime * 0.31);
+          float f = sin(p.x * 3.1) + sin(p.y * 3.7 + 1.3) + sin(p.z * 3.3 + 2.1);
+          return w / (abs(f) + w);
+        }
+        void main() { vec3 n = normalize(vN), v = normalize(vV); float f = max(0.0, dot(n, v));
+          vec3 r = refract(-v, n, 0.72);
+          float a = line(vO + r * 0.35, 0.035), b = line((vO + r * 0.95) * 1.5 + 4.0, 0.045);
+          float near = pow(max(0.0, dot(normalize(vO), uLook)), 16.0) * uBorn;
+          float on = 0.12 + 0.5 * uWake + 0.38 * uBorn;
+          vec3 c = vec3(0.006, 0.012, 0.03) + uColor * 0.03 * f;
+          c += uColor * (a * 0.85 + b * 0.4) * on * (0.35 + 0.65 * f);
+          c += mix(uColor, vec3(1.0), 0.4) * near * (0.05 + a * 1.4 + 0.12 * uTalk);
+          c += uColor * pow(1.0 - f, 4.0) * (0.35 + 0.9 * on);
+          // One clean highlight: it is glass.
+          c += vec3(0.8, 0.9, 1.0) * pow(max(0.0, dot(reflect(-v, n), normalize(vec3(0.3, 0.9, -0.3)))), 60.0) * 0.55;
+          c += mix(uColor, vec3(1.0), 0.5) * uSurge * (0.1 + 1.8 * a + 1.4 * pow(1.0 - f, 2.0));
           gl_FragColor = vec4(c, 1.0); ${TAIL} }`,
     })),
   );
   core.name = "mind-core";
   group.add(core);
 
-  // The halo, always facing you.
+  // The corona: a hairline ring and what spills from it, always square on to you.
+  const uR = { value: 1 };
   const halo = new THREE.Mesh(
     keep(new THREE.PlaneGeometry(1, 1)),
     keep(new THREE.ShaderMaterial({
-      uniforms: { ...shared, uBorn }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `varying vec2 vQ; void main() { vQ = uv * 2.0 - 1.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += position.xy * 46.0; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float uTime, uWake, uSurge, uBorn; uniform vec3 uColor; varying vec2 vQ;
-        void main() { float r = length(vQ); if (r > 1.0) discard; float a = atan(vQ.y, vQ.x);
-          float ray = 0.75 + 0.25 * sin(a * 9.0 + uTime * 0.3) * sin(a * 5.0 - uTime * 0.2);
-          float k = pow(1.0 - r, 2.6) * (0.1 + 0.3 * uWake + 0.12 * uBorn) * ray + uSurge * pow(1.0 - r, 1.2) * 1.4;
-          gl_FragColor = vec4(mix(uColor, vec3(1.0), uSurge * 0.6) * k, 1.0); ${TAIL} }`,
+      uniforms: { ...shared, uBorn, uTalk, uR }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec2 vQ; void main() { vQ = position.xy * 46.0; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += vQ; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uTime, uWake, uSurge, uBorn, uTalk, uR; uniform vec3 uColor; varying vec2 vQ;
+        void main() { float r = length(vQ); if (r > 23.0) discard; float a = atan(vQ.y, vQ.x);
+          float wave = sin(a * 11.0 + uTime * 6.0) * sin(a * 4.0 - uTime * 3.7) * 0.36 * uTalk + sin(a * 3.0 + uTime * 0.5) * 0.05;
+          float R = uR * (1.17 + 0.05 * (1.0 - uBorn)) + wave;
+          float d = abs(r - R);
+          float ring = exp(-d * d * 90.0) * 1.7 + exp(-d * 3.2) * 0.3;
+          // Brighter on one side, and the bright side travels.
+          float lean = 0.55 + 0.45 * cos(a - uTime * 0.21);
+          float out1 = smoothstep(uR * 0.98, uR * 1.17, r);
+          float ray = 0.6 + 0.4 * sin(a * 31.0 + sin(uTime * 0.2 + a * 3.0) * 2.0);
+          float spill = exp(-(r - R) * 0.42) * step(R, r) * 0.2 * ray;
+          float fade = 1.0 - smoothstep(14.0, 23.0, r);
+          float on = 0.05 + 0.35 * uWake + 0.6 * uBorn;
+          vec3 c = mix(uColor, vec3(1.0), 0.45 * ring) * (ring * lean + spill * (0.4 + 0.6 * lean)) * on * out1 * fade;
+          c += mix(uColor, vec3(1.0), 0.6) * uSurge * pow(1.0 - r / 23.0, 1.4) * 1.4;
+          gl_FragColor = vec4(c, 1.0); ${TAIL} }`,
     })),
   );
   halo.name = "mind-halo";
-  halo.renderOrder = 3;
+  halo.renderOrder = 5;
   halo.frustumCulled = false;
   group.add(halo);
 
-  // The face. It faces +z in its own frame and turns to look at people.
-  const face = new THREE.Group();
-  face.name = "mind-face";
-  const ink = keep(new THREE.MeshBasicMaterial({ color: 0x0b1c33, fog: false }));
-  const white = keep(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
-  const pink = keep(new THREE.MeshBasicMaterial({ color: 0xff9ac4, fog: false, transparent: true, opacity: 0.55, depthWrite: false }));
-  const eyeG = keep(new THREE.SphereGeometry(0.17, 24, 18));
-  const dot = keep(new THREE.SphereGeometry(0.052, 12, 8));
-  const eyes: THREE.Group[] = [];
-  const onSkin = (o: THREE.Object3D, yaw: number, pitch: number, r = 1.0) => {
-    o.position.set(Math.sin(yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
-    o.lookAt(o.position.clone().multiplyScalar(2));
-  };
-  for (const s of [-1, 1]) {
-    const e = new THREE.Group();
-    const b = new THREE.Mesh(eyeG, ink);
-    b.scale.set(0.85, 1.35, 0.32);
-    const h1 = new THREE.Mesh(dot, white);
-    h1.position.set(0.05, 0.1, 0.05);
-    const h2 = new THREE.Mesh(dot, white);
-    h2.scale.setScalar(0.5);
-    h2.position.set(-0.05, -0.08, 0.05);
-    e.add(b, h1, h2);
-    onSkin(e, s * 0.36, 0.1);
-    eyes.push(e);
-    const cheek = new THREE.Mesh(keep(new THREE.CircleGeometry(0.12, 20)), pink);
-    onSkin(cheek, s * 0.62, -0.18, 1.035);
-    face.add(e, cheek);
-  }
-  const mouth = new THREE.Mesh(keep(new THREE.TorusGeometry(0.13, 0.026, 8, 24, Math.PI)), ink);
-  onSkin(mouth, 0, -0.14, 1.015);
-  mouth.rotateZ(Math.PI);
-  face.add(mouth);
-  face.visible = false;
-  group.add(face);
-
-  const want = new THREE.Quaternion();
-  const m4 = new THREE.Matrix4();
   const v = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
-  let blink = 3;
   let wake = 0;
   return {
     group,
@@ -210,25 +193,13 @@ export function buildMind(low: boolean): Mind {
       uWake.value = wake;
       uSurge.value = o.surge;
       uBorn.value = o.born;
+      uTalk.value += ((o.talking ? 0.55 + 0.45 * Math.sin(t * 5.3) * Math.sin(t * 3.1) : 0) - uTalk.value) * Math.min(1, dt * 7);
       uColor.value.lerp(o.color, Math.min(1, dt * 1.5));
-      const beat = 1 + 0.035 * Math.sin(t * (1.2 + o.born * 0.5));
-      const r = (2.1 + wake * 1.0 + o.born * 1.7 + o.surge * 0.8) * beat;
+      const r = (2.3 + wake * 0.9 + o.born * 1.3 + o.surge * 0.7) * (1 + 0.012 * Math.sin(t * 0.8));
       core.scale.setScalar(r);
-      face.scale.setScalar(r);
-      face.visible = o.born > 0.25;
-      if (face.visible) {
-        v.copy(o.look).sub(group.position);
-        if (v.lengthSq() > 1) {
-          m4.lookAt(v, new THREE.Vector3(), up);
-          want.setFromRotationMatrix(m4);
-          face.quaternion.slerp(want, Math.min(1, dt * 2.2));
-        }
-        blink -= dt;
-        if (blink < -0.16) blink = 2 + Math.random() * 4;
-        const open = Math.min(1, Math.max(0, (o.born - 0.25) / 0.5)) * (blink < 0 ? 0.08 : 1);
-        for (const e of eyes) e.scale.y = Math.max(0.06, open);
-        mouth.scale.y = o.talking ? 0.4 + 0.7 * Math.abs(Math.sin(t * 9)) : 0.62;
-      }
+      uR.value = r;
+      v.copy(o.look).sub(group.position);
+      if (v.lengthSq() > 1) uLook.value.lerp(v.normalize(), Math.min(1, dt * 1.8)).normalize();
     },
     dispose() {
       trash.forEach((x) => x.dispose());

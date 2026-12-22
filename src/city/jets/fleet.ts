@@ -10,10 +10,11 @@
  */
 import { ANGEL_SPEC, type JetSpec } from "./flight";
 import type { Palette } from "./model";
+import { SEED_PAINT } from "./seedship";
 
 export type JetKind =
   | "angel" | "skylark" | "lancer" | "spearhead" | "starwing" | "trident" | "nomad" | "golden"
-  | "honeybug" | "manta" | "dart" | "skydisc" | "origami" | "comet";
+  | "honeybug" | "manta" | "dart" | "skydisc" | "origami" | "comet" | "seedship";
 
 /**
  * How a type's blasters shoot. twin: steady pairs. rapid: a stream of small
@@ -299,6 +300,22 @@ export const JET_TYPES: Record<JetKind, JetType> = {
     tail: 4.8,
     flame: 0xffb04a,
     sound: "jet",
+  },
+  // Never on the carrier (weight 0): these three live in the Life Star's dock.
+  seedship: {
+    kind: "seedship",
+    guns: [[1.1, 0.2, 3.4], [-1.1, 0.2, 3.4]],
+    bolt: 0x7dff8a,
+    name: "Seedship",
+    rarity: "Rare",
+    blurb: "a leaf-winged teardrop from the Life Star that shoots seeds",
+    weight: 0,
+    spec: { cruise: 50, burner: 112, stall: 5, rotate: 9, pitch: 2.4, roll: 3.8, top: 140, accel: 26 },
+    nozzles: [[0, 0.2, -3.9]],
+    tail: 4.8,
+    flame: 0x9ff3ff,
+    sound: "ion",
+    liveries: SEED_PAINT.map((p) => L(p.name, p.hull, p.trim, 0x1c3d5c, 0x9ff3ff)),
   },
 };
 
