@@ -37,6 +37,7 @@ export const CHARACTER_REACH: ReachEntry[] = [
 
   { key: "sf", reach: "character" },
   { key: "frisco", reach: "character" },
+  { key: "glowtide", reach: "character" },
   { key: "empyrean", reach: "character" },
   { key: "dipsea", reach: "character" },
   { key: "dunes", reach: "character" },

@@ -41,6 +41,7 @@ const ORDER: string[] = [
   "hoops",               // three-on-three in the Vibe Dome, solo, couch or online
   "magician",            // the valley you talk to, which rebuilds itself as you speak
   "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
+  "glowtide",            // new: ride an orca through a neon night sea, breaches and slow-mo (Jack picked the Neon Abyss look, Dec 22)
   "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
   "kart",                // …and the racer it runs on, one tap from the front page
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
@@ -800,6 +801,23 @@ const WORLDS_RAW: WorldEntry[] = [
     source: "src/cannonrun + src/pages/CannonRun.tsx",
     nav: true,
     /* No passport stamp: the cockpit panel is full (see fogcity). */
+    chromeless: true,
+  },
+  {
+    key: "glowtide",
+    route: "/glowtide",
+    aliases: ["/orca", "/orca-ride"],
+    name: "Glowtide",
+    emoji: "🐋",
+    kind: "game",
+    blurb:
+      "Ride an orca (or a dolphin) as your own character through a night sea that lights up wherever you swim. Dive deep and let go to breach under the aurora, spin and flip in the air, land it clean and keep the tide alive through rings of light, with cameras that cut like a film.",
+    status: "New: Tide Run and Free Swim",
+    accent: "#2ff3ff",
+    backdrop: "#060b22",
+    source: "src/glowtide + src/pages/Glowtide.tsx",
+    nav: true,
+    passport: true,
     chromeless: true,
   },
   {

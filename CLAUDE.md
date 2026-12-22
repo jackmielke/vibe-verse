@@ -1708,3 +1708,29 @@ with your character, and invite friends by link.
   page) and runs an owner and a guest in two tabs on `?net=local`; `?asguest`
   opens your own loft as a visitor sees it. Do not edit `src/` while it runs:
   Vite hot-reloads the page and the shots come out in the wrong mode.
+
+## Glowtide (`/glowtide`, the orca ride)
+
+Ride an orca or a dolphin as your own character through a neon night sea
+(Jack picked the "Neon Abyss" look from five concepts, Dec 22 2026):
+`src/glowtide/` (`course.ts` pure: the swell `waveH`, which the ocean shader
+copies as `WAVE_GLSL`, and the endless seeded ring course; `physics.ts` pure:
+cruise, dive, breach, hop, spins and flips, the autopilot; `game.ts` pure: the
+clock, rings, sparks, streaks, score; `creature.ts` the procedural orca and
+dolphin; `world.ts` the sea, sky, jellyfish, mantas, sea stacks; `engine.ts`
+the loop, bloom and the director) plus `src/pages/Glowtide.tsx`.
+
+- **The wake is the ocean shader**: `world.trail` is 48 points (x, z, age,
+  strength) the water glows around. Underwater things draw before the water
+  (`renderOrder` 0, the water is 1, things in the air 3), so keep new
+  underwater glow at 0 or the water's depth hides it.
+- **The director** (V or the 🎬 button toggles it off) cuts between chase, a
+  locked-off low side shot with slow motion at the top of a big breach, a look
+  back through the ring every fourth ring of a streak, and a skim along the
+  water. Slow motion scales the sim's dt, never the wall clock.
+- Rings give back less time as a run goes on (`ringTime`), so every run ends;
+  the autopilot lasts about 160 s. `src/test/glowtide.test.ts` holds it to
+  75% of every ring kind.
+- `?go`, `?mount=dolphin`, `?mode=free`, `?auto=1`; `window.__glowtide.{state,
+  settle(s, auto), shot(kind), inspect(dx, dy, dz), auto, pause, snapshot}`;
+  `node scripts/glowtide-shot.mjs <dir> [views|phone|card]`.

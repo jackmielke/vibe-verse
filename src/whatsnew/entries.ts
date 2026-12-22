@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-glowtide",
+    date: "2026-12-22",
+    emoji: "🐋",
+    title: "Glowtide: ride an orca through a neon sea",
+    body: "A new game where you ride an orca (or a dolphin) as your own character, across a night sea that glows wherever you swim, under an aurora and a giant moon. Hold dive and let go to breach sky high, spin and flip, land it clean, and swim through rings of light to keep the tide alive. The cameras cut like a film, with slow motion on every big breach.",
+    tag: "new",
+    route: "/glowtide",
+    world: "Glowtide",
+  },
+  {
     id: "2026-12-22-vibey-knows-where",
     date: "2026-12-22",
     emoji: "📍",
