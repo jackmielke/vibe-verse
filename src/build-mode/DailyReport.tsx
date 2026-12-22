@@ -52,6 +52,7 @@ const OUTCOME: Record<Build["status"], [string, string]> = {
   queued: ["Queued", "text-white/60"],
   failed: ["Failed", "text-rose-200"],
   nochange: ["No change", "text-white/45"],
+  question: ["Asked a question", "text-sky-200"],
   discarded: ["Thrown away", "text-white/35"],
 };
 

@@ -41,12 +41,14 @@ const ORDER: string[] = [
   "hoops",               // three-on-three in the Vibe Dome, solo, couch or online
   "magician",            // the valley you talk to, which rebuilds itself as you speak
   "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
+  "gravity",             // new: Gravity Isles, walk on walls, flip the sky, float with the cows (Jack, Dec 22)
   "glowtide",            // new: ride an orca through a neon night sea, breaches and slow-mo (Jack picked the Neon Abyss look, Dec 22)
   "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
   "kart",                // …and the racer it runs on, one tap from the front page
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
   "summit",              // new: the 5,000 ft mountain, four ways down, and the rainbow road above it
   "island",              // the front door — magical, gentle, works on a phone
+  "boomtown",            // new: paintball in a 1957 desert test town, online, bots fill to six (Jack, Dec 22)
   "oni",                 // the room game: everybody's phone, one square, zombie tag
   "pool",                // new: 8-ball with real spin, vs the computer or a friend by link
   "apartment",           // new: your own loft in Vibe Lofts; decorate it and invite friends by link
@@ -182,6 +184,23 @@ const WORLDS_RAW: WorldEntry[] = [
     featured: true,
     source: "src/bots + src/pages/Bots.tsx + supabase/functions/bot-forge",
     nav: true,
+  },
+  {
+    key: "boomtown",
+    route: "/boomtown",
+    aliases: ["/atomic-town", "/test-town", "/paintball"],
+    name: "Boomtown",
+    emoji: "🎨",
+    kind: "game",
+    blurb:
+      "Paintball in a little 1957 desert test town: ranch houses, a rocket diner, a filling station and a fallout shelter to fight round. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Online with whoever is here, bots fill in to six.",
+    status: "Playable — online free for all, laptop or phone; ?practice for bots only",
+    accent: "#ff6f61",
+    backdrop: "#efd9b4",
+    source: "src/boomtown + src/pages/Boomtown.tsx",
+    nav: true,
+    passport: true,
+    chromeless: true,
   },
   {
     key: "oni",
@@ -837,6 +856,23 @@ const WORLDS_RAW: WorldEntry[] = [
     backdrop: "#0b0f1c",
     featured: true,
     source: "src/cannonrun + src/pages/CannonRun.tsx",
+    nav: true,
+    /* No passport stamp: the cockpit panel is full (see fogcity). */
+    chromeless: true,
+  },
+  {
+    key: "gravity",
+    route: "/gravity",
+    aliases: ["/gravity-isles", "/zero-g", "/upside-down"],
+    name: "Gravity Isles",
+    emoji: "🧲",
+    kind: "game",
+    blurb:
+      "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and round the edge onto the underside of the world. On Flipside you flip the sky and fall up. On Floatside there is none at all, just you and the drifting cows. Find all 18 gravity gems.",
+    status: "New: walk on walls, flip the sky, zero-g",
+    accent: "#ff5fae",
+    backdrop: "#1b1446",
+    source: "src/gravity + src/pages/Gravity.tsx",
     nav: true,
     /* No passport stamp: the cockpit panel is full (see fogcity). */
     chromeless: true,

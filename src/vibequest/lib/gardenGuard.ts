@@ -48,7 +48,13 @@ const BOLT_DMG = 5;
 /** Jack, Dec 22 2026: a health bar like Metal Mechanics (100 HP), not hearts. */
 const PLAYER_MAX_HP = 100;
 /** What each thing takes off you. */
-const DMG = { slam: 30, tongue: 15, triangle: 10, fly: 15, hammer: 10 } as const;
+const DMG = { slam: 30, tongue: 15, triangle: 10, fly: 15, hammer: 10, spike: 10, bee: 10 } as const;
+/**
+ * The weed (Jack, Dec 22): in phase 2 a little weed waits in the bottom-left
+ * corner, pops up now and then and shoots three spikes along the ground,
+ * evenly spaced, slow enough to hop one at a time.
+ */
+const WEED_X = 34, WEED_H = 74, SPIKE_SPEED = 300, SPIKE_GAP = 0.55, SPIKE_Y = GROUND_Y - 20;
 /** Clearing a phase gives some back. */
 const PHASE_HEAL = 25;
 const INVULN = 1.4;
@@ -61,10 +67,19 @@ interface Particle { x: number; y: number; vx: number; vy: number; life: number;
 interface Bolt { x: number; y: number; vx: number; vy: number; life: number }
 /** Jack, Dec 22 2026: flowers the fertilizer grows in the Super Fly's garden, to stand on. */
 const FLOWERS = [
-  { x: 150, h: 95, petal: '#ff7eb6', grow: 0.0 },
-  { x: 360, h: 165, petal: '#b48cff', grow: 0.35 },
-  { x: 800, h: 120, petal: '#ffb347', grow: 0.7 },
+  { x: 150, h: 95, petal: '#ff7eb6', grow: 0.0, bob: 0 },
+  { x: 360, h: 165, petal: '#b48cff', grow: 0.35, bob: 0 },
+  // Jack: a fourth flower that keeps rising and sinking, a moving platform
+  { x: 500, h: 130, petal: '#6fd3ff', grow: 0.5, bob: 60 },
+  { x: 800, h: 120, petal: '#ffb347', grow: 0.7, bob: 0 },
 ] as const;
+/** The bobbing flower's rhythm (radians a second). */
+const FLOWER_BOB = 1.15;
+/** Jack: now and then (4 in 16) the Super Fly flutters off and a bee mini boss flies in. */
+const BEE_CHANCE = 4 / 16;
+const BEE_HP = 20;
+const BEE_SHOTS = 3;
+const BEE_SHOT_SPEED = 330;
 const FLOWER_W = 96;
 /** Jack, Dec 22 2026: the shovel at half its old size (drawn scaled about its blade tip). */
 const SH = 0.5;
@@ -80,7 +95,7 @@ const SCREW_UP = 1100;        // launch speed, px/s, straight up
 const SCREW_G = 1400;         // gravity on the way down, px/s^2
 const SCREW_HANG = 0.55;      // seconds off the top of the screen before it falls
 const FLOWER_GROW = 1.4;
-interface Tri { x: number; y: number; vx: number; vy: number; rot: number; spin: number; age: number }
+interface Tri { x: number; y: number; vx: number; vy: number; rot: number; spin: number; age: number; bee?: boolean }
 interface Fly { x: number; y: number; vx: number; vy: number; seed: number; eaten: boolean; stuck: boolean; off: number }
 
 /** A closed path sampled finely, with its cumulative length, for the lizard's shapes. */
@@ -166,6 +181,10 @@ export class GardenGuardEngine {
   // phase 2: the lizard
   private lz = { state: 'rest' as 'rest' | 'gather' | 'trace' | 'reach' | 'tongue' | 'retract' | 'gulp', t: 1.4, path: null as Path | null, tip: { x: 0, y: 0 }, u: 0, mouth: 0, chew: 0, x: W + 260, combo: 0, look: { x: 400, y: 200 } };
   private flies: Fly[] = [];
+  private wd = { state: 'down' as 'down' | 'rise' | 'shoot' | 'sink', t: 5, shots: 0, recoil: 0 };
+  private spikes: { x: number; life: number }[] = [];
+  /** The bee mini boss (phase 3): flies in while the Super Fly is away, shoots single aimed triangles. */
+  private bee = { state: 'none' as 'none' | 'in' | 'hover' | 'out' | 'dead', x: 0, y: 0, t: 0, wind: 0, shots: 0, hp: BEE_HP, flash: 0, side: 1, vy: 0, rot: 0, next: 8, fromX: 0, hx: 0, hy: 0, recoil: 0 };
   // phase 3: the super fly
   /** Walk cycles (Kai, Dec 21: give them all walking animations): a phase per creature that runs with how fast it moves. */
   private gait = { t: -1, shX: 0, lzX: 0, sfX: 0, sh: 0, lz: 0, sf: 0, shV: 0, lzV: 0, sfV: 0 };
@@ -190,7 +209,7 @@ export class GardenGuardEngine {
         shovel: { state: this.sh.state, side: this.sh.side, x: Math.round(this.sh.x), y: Math.round(this.sh.y) },
         lizard: { state: this.lz.state, shape: this.lz.path?.kind ?? null, flies: this.flies.filter(f => !f.eaten).length },
         fly: { scale: +this.sf.scale.toFixed(2), x: Math.round(this.sf.x), y: Math.round(this.sf.y) }, triangles: this.tris.length,
-        hammer: this.hm.alive ? Math.round(this.hm.x) : null, hammerHp: this.hm.hp, hammerDead: this.hm.dead > 0, screw: { state: this.sd.state, x: Math.round(this.sd.x), y: Math.round(this.sd.y) },
+        hammer: this.hm.alive ? Math.round(this.hm.x) : null, weed: this.wd.state, bee: { state: this.bee.state, hp: this.bee.hp, shots: this.bee.shots, x: Math.round(this.bee.x), y: Math.round(this.bee.y) }, flowerTops: FLOWERS.map((_, i) => { const t = this.flowerTop(i); return t === null ? null : Math.round(t); }), spikes: this.spikes.map(s => Math.round(s.x)), hammerHp: this.hm.hp, hammerDead: this.hm.dead > 0, screw: { state: this.sd.state, x: Math.round(this.sd.x), y: Math.round(this.sd.y) },
       }),
       phase: (n: number) => { this.startPhase(clamp(n, 1, 3) - 1, true); },
       hurt: (n: number) => { this.damage(n); },
@@ -198,6 +217,8 @@ export class GardenGuardEngine {
       place: (x: number) => { this.p.x = x; this.p.y = GROUND_Y - PH; this.p.vx = 0; this.p.vy = 0; },
       hammer: (x?: number) => { if (x != null && this.hm.alive) this.hm.x = x; else this.hm.next = 0; },
       god: (on = true) => { this.god = on; },
+      weed: () => { this.wd.state = 'down'; this.wd.t = 0; },
+      bee: () => { if (this.phase === 2 && this.bee.state === 'none') this.startBee(); },
       snapshot: () => this.canvas.toDataURL('image/jpeg', 0.8),
     };
   }
@@ -286,6 +307,9 @@ export class GardenGuardEngine {
     Object.assign(this.lz, { state: 'rest', t: 1.2, path: null, u: 0, mouth: 0, chew: 0, x: W + 260, combo: 0 });
     Object.assign(this.sf, { x: -60, y: 200, scale: 0.12, t: 1.6, wind: 0, recoil: 0, glow: 0, path: 0, intro: 0, dir: 1, volley: 0 });
     this.flies = [];
+    this.spikes = [];
+    Object.assign(this.wd, { state: 'down', t: 5 + Math.random() * 2, shots: 0, recoil: 0 });
+    Object.assign(this.bee, { state: 'none', next: 8 + Math.random() * 3, hp: BEE_HP, shots: 0, flash: 0 });
     if (i === 1) this.spawnFlies();
     this.mode = skipIntro ? 'fight' : 'banner';
     this.modeT = 0;
@@ -366,10 +390,12 @@ export class GardenGuardEngine {
     if (this.phase === 0 && (this.mode === 'fight' || this.mode === 'dying')) { this.updateHammer(dt); this.updateScrew(dt); }
     if (this.mode === 'fight') {
       if (this.phase === 0) this.updateShovel(dt);
-      else if (this.phase === 1) this.updateLizard(dt);
+      else if (this.phase === 1) { this.updateLizard(dt); this.updateWeed(dt); }
       else this.updateSuperFly(dt);
     }
+    if (this.phase === 2 && (this.mode === 'fight' || this.mode === 'dying')) this.updateBee(dt);
     if (this.phase === 1) this.updateFlies(dt);
+    this.updateSpikes(dt);
     if (this.mode === 'dying') this.updateDeath(dt);
     this.updateBolts(dt);
     this.updateTris(dt);
@@ -513,6 +539,7 @@ export class GardenGuardEngine {
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > GROUND_Y + 10) { b.life = 0; continue; }
       if (this.hammerHit(b)) continue;
+      if (this.beeHit(b)) continue;
       if (!tg) continue;
       if (this.boltHits(b)) {
         b.life = 0;
@@ -893,6 +920,112 @@ export class GardenGuardEngine {
   }
 
   // ------------------------------------------------------------ phase 2
+  private updateWeed(dt: number) {
+    const wd = this.wd;
+    wd.t -= dt;
+    wd.recoil = Math.max(0, wd.recoil - dt * 5);
+    if (wd.state === 'down') {
+      if (wd.t <= 0) { wd.state = 'rise'; wd.t = 0.55; this.sfx?.stretch(0.5, this.at(WEED_X)); for (let i = 0; i < 8; i++) this.emit({ x: WEED_X + (Math.random() - 0.5) * 30, y: GROUND_Y, vx: (Math.random() - 0.5) * 160, vy: -100 - Math.random() * 140, life: 0.5, size: 2 + Math.random() * 3, color: '#8a6239', g: 900 }); }
+    } else if (wd.state === 'rise') {
+      if (wd.t <= 0) { wd.state = 'shoot'; wd.t = 0.35; wd.shots = 0; }
+    } else if (wd.state === 'shoot') {
+      if (wd.t <= 0) {
+        this.spikes.push({ x: WEED_X + 30, life: 6 });
+        wd.shots++; wd.recoil = 1;
+        this.sfx?.pop(this.at(WEED_X), 1.3);
+        wd.t = SPIKE_GAP;
+        if (wd.shots >= 3) { wd.state = 'sink'; wd.t = 0.9; }
+      }
+    } else if (wd.state === 'sink') {
+      if (wd.t <= 0) { wd.state = 'down'; wd.t = 6 + Math.random() * 4; }
+    }
+  }
+
+  /** How far out of the ground the weed is, 0 to 1. */
+  private weedUp() {
+    const wd = this.wd;
+    if (wd.state === 'rise') return easeOut(1 - wd.t / 0.55);
+    if (wd.state === 'shoot') return 1;
+    if (wd.state === 'sink') return wd.t > 0.45 ? 1 : easeIn(wd.t / 0.45);
+    return 0;
+  }
+
+  private updateSpikes(dt: number) {
+    const p = this.p;
+    const wall = this.phase === 1 ? 640 + this.lz.x : W + 40;
+    for (const s of this.spikes) {
+      s.x += SPIKE_SPEED * dt; s.life -= dt;
+      if (s.x > wall - 6) {
+        s.life = 0; this.sfx?.tink(this.at(s.x));
+        for (let i = 0; i < 5; i++) this.emit({ x: s.x, y: SPIKE_Y, vx: -60 - Math.random() * 120, vy: -60 - Math.random() * 140, life: 0.35, size: 2 + Math.random() * 2, color: '#7c8a3a', g: 800 });
+        continue;
+      }
+      if (this.mode === 'fight' && s.x + 14 > p.x + 8 && s.x - 14 < p.x + PW - 8 && SPIKE_Y + 6 > p.y && SPIKE_Y - 6 < p.y + PH) {
+        s.life = 0;
+        this.hurtPlayer(s.x, DMG.spike);
+      }
+    }
+    this.spikes = this.spikes.filter(s => s.life > 0);
+  }
+
+  private drawWeed() {
+    const c = this.ctx, up = this.weedUp(), wd = this.wd;
+    const x = WEED_X, g = GROUND_Y;
+    c.save();
+    // the tuft that always shows, so you know it is there
+    c.fillStyle = '#3f8a30';
+    for (const [dx, h, a] of [[-12, 16, -0.5], [0, 20, 0], [12, 15, 0.5]] as const) {
+      c.save(); c.translate(x + dx, g + 2); c.rotate(a + Math.sin(this.clock * 3 + dx) * 0.08);
+      c.beginPath(); c.moveTo(-4, 0); c.quadraticCurveTo(-5, -h * 0.6, 0, -h); c.quadraticCurveTo(5, -h * 0.6, 4, 0); c.fill(); c.restore();
+    }
+    if (up > 0.01) {
+      const h = WEED_H * up;
+      const sway = Math.sin(this.clock * 4) * 3 * up - wd.recoil * 6;
+      // a jagged stem with leaves
+      c.strokeStyle = '#4b8f2c'; c.lineWidth = 6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, g); c.quadraticCurveTo(x - 6, g - h * 0.5, x + sway, g - h); c.stroke();
+      c.fillStyle = '#5aa53a';
+      for (const [k, side] of [[0.35, -1], [0.55, 1], [0.75, -1]] as const) {
+        if (up < k) continue;
+        const lx = x + sway * k - 3 * side, ly = g - h * k;
+        c.save(); c.translate(lx, ly); c.rotate(side * 0.9 + Math.sin(this.clock * 5 + k * 9) * 0.1);
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(side * 8, -6); c.lineTo(side * 14, -2); c.lineTo(side * 20, -9); c.lineTo(side * 22, 0); c.lineTo(side * 12, 5); c.closePath(); c.fill(); c.restore();
+      }
+      // the head: a spiky pod with an angry face, aiming right
+      const hx = x + sway, hy = g - h;
+      c.save(); c.translate(hx, hy); c.scale(up, up); c.rotate(-0.15 - wd.recoil * 0.25);
+      c.fillStyle = '#5e1d5c';
+      for (let i = 0; i < 9; i++) { const a = -Math.PI * 0.95 + (i / 8) * Math.PI * 1.3; c.beginPath(); c.moveTo(Math.cos(a - 0.18) * 13, Math.sin(a - 0.18) * 13); c.lineTo(Math.cos(a) * 23, Math.sin(a) * 23); c.lineTo(Math.cos(a + 0.18) * 13, Math.sin(a + 0.18) * 13); c.fill(); }
+      const pg = c.createRadialGradient(-4, -5, 2, 0, 0, 17);
+      pg.addColorStop(0, '#e08ad8'); pg.addColorStop(1, '#8a2e86');  // a thistle head, so it reads against the leaves
+      c.fillStyle = pg; c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(3, -4, 4, 4.5, 0, 0, Math.PI * 2); c.ellipse(11, -4, 3.5, 4.5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#111'; c.beginPath(); c.arc(4.5, -3.5, 2, 0, Math.PI * 2); c.arc(12, -3.5, 2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#111'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, -10); c.lineTo(7, -7); c.moveTo(15, -10); c.lineTo(9, -7); c.stroke();
+      // the mouth it spits from, wider as it fires
+      c.fillStyle = '#3a1a12'; c.beginPath(); c.ellipse(13, 6, 3 + wd.recoil * 3, 2 + wd.recoil * 3, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  private drawSpikes() {
+    const c = this.ctx;
+    for (const s of this.spikes) {
+      c.save(); c.translate(s.x, SPIKE_Y); c.scale(1.35, 1.35);
+      c.fillStyle = 'rgba(0,0,0,0.15)'; c.beginPath(); c.ellipse(0, GROUND_Y - SPIKE_Y + 2, 12, 3, 0, 0, Math.PI * 2); c.fill();
+      // a thorn: thick at the back, needle point forward
+      const g = c.createLinearGradient(-16, 0, 16, 0);
+      g.addColorStop(0, '#5e1d5c'); g.addColorStop(1, '#e8c86a');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(-16, -6); c.quadraticCurveTo(0, -5, 17, 0); c.quadraticCurveTo(0, 5, -16, 6); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(-12, -3); c.lineTo(10, -0.5); c.stroke();
+      c.restore();
+    }
+  }
+
   private mouth() { return { x: 664 + this.lz.x, y: 338 }; }
 
   private updateFlies(dt: number) {
@@ -978,8 +1111,8 @@ export class GardenGuardEngine {
       }
     } else if (lz.state === 'gulp') {
       if (lz.t <= 0) {
-        // under 40% health he goes again at once
-        if (k > 0.6 && lz.combo === 0) { lz.combo = 1; lz.state = 'rest'; lz.t = 0.15; this.spawnFlies(); this.flies.forEach(f => { f.x = 300 + Math.random() * 200; f.y = 100 + Math.random() * 80; }); }
+        // at 100 HP or less he goes again at once (Jack, Dec 22)
+        if (this.hp <= 100 && lz.combo === 0) { lz.combo = 1; lz.state = 'rest'; lz.t = 0.15; this.spawnFlies(); this.flies.forEach(f => { f.x = 300 + Math.random() * 200; f.y = 100 + Math.random() * 80; }); }
         else { lz.combo = 0; lz.state = 'rest'; lz.t = lerp(1.2, 0.7, k); lz.path = null; }
       }
     }
@@ -1011,11 +1144,21 @@ export class GardenGuardEngine {
   private updateSuperFly(dt: number) {
     const f = this.sf;
     const k = 1 - this.hp / this.hpMax;
-    f.path += dt * lerp(0.55, 0.85, k);
+    const away = this.bee.state !== 'none';
+    if (!away) f.path += dt * lerp(0.55, 0.85, k);
     // a lazy figure eight over the garden, dipping lower now and then
-    const tx = 450 + Math.sin(f.path) * 300;
+    let tx = 450 + Math.sin(f.path) * 300;
     // low enough that a jump (or a double jump) lines a straight bolt up with it
-    const ty = 245 + Math.sin(f.path * 2) * 60 + Math.max(0, Math.sin(f.path * 0.5)) * 80;
+    let ty = 245 + Math.sin(f.path * 2) * 60 + Math.max(0, Math.sin(f.path * 0.5)) * 80;
+    // Jack: now and then the fly flutters off the top of the screen and a bee takes over
+    if (away) { tx = this.bee.side > 0 ? -160 : W + 160; ty = -140 + Math.sin(this.clock * 9) * 20; }
+    else {
+      this.bee.next -= dt;
+      if (this.bee.next <= 0) {
+        this.bee.next = 7 + Math.random() * 4;
+        if (Math.random() < BEE_CHANCE && f.wind <= 0) this.startBee();
+      }
+    }
     const prevX = f.x;
     f.x = lerp(f.x, tx, Math.min(1, dt * 3));
     f.y = lerp(f.y, ty, Math.min(1, dt * 3));
@@ -1024,6 +1167,7 @@ export class GardenGuardEngine {
     void prevX;
     f.recoil = Math.max(0, f.recoil - dt * 4);
     f.glow = 0.6 + Math.sin(this.clock * 5) * 0.2;
+    if (away) { f.wind = 0; f.t = Math.max(f.t, 1.4); return; }
     f.t -= dt;
     if (f.wind > 0) {
       f.wind -= dt;
@@ -1050,7 +1194,13 @@ export class GardenGuardEngine {
   private flowerTop(i: number): number | null {
     const g = this.flowerGrow(i);
     if (g < 0.5) return null;
-    return GROUND_Y - FLOWERS[i].h * g - 6;
+    return GROUND_Y - this.flowerH(i) * g - 6;
+  }
+
+  /** A flower's full height; the bobbing one rises and sinks on its own clock. */
+  private flowerH(i: number): number {
+    const fl = FLOWERS[i];
+    return fl.h + (fl.bob ? Math.sin(this.flowerT * FLOWER_BOB) * fl.bob : 0);
   }
 
   private drawFlowers() {
@@ -1059,7 +1209,7 @@ export class GardenGuardEngine {
       const fl = FLOWERS[i];
       const g = this.flowerGrow(i);
       if (g <= 0) continue;
-      const top = GROUND_Y - fl.h * g;
+      const top = GROUND_Y - this.flowerH(i) * g;
       const sway = Math.sin(this.clock * 1.6 + i * 2) * 3 * g;
       c.save();
       // a mound of fresh soil
@@ -1070,7 +1220,7 @@ export class GardenGuardEngine {
       c.strokeStyle = '#4fb33f'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(fl.x + 2, GROUND_Y); c.quadraticCurveTo(fl.x - 11, (GROUND_Y + top) / 2, fl.x + sway + 2, top + 6); c.stroke();
       // two leaves that unfold as it grows
-      const ly = GROUND_Y - fl.h * g * 0.4;
+      const ly = GROUND_Y - this.flowerH(i) * g * 0.4;
       for (const side of [-1, 1]) {
         c.save(); c.translate(fl.x - 6, ly + side * 10); c.rotate(side * (0.5 + (1 - g) * 0.8)); c.scale(side * g, g);
         c.fillStyle = '#3d9e34'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(22, -16, 44, 0); c.quadraticCurveTo(22, 12, 0, 0); c.fill();
@@ -1114,7 +1264,7 @@ export class GardenGuardEngine {
     for (const t of this.tris) {
       t.age += dt;
       t.x += t.vx * dt; t.y += t.vy * dt; t.rot += t.spin * dt;
-      if (Math.random() < 0.5) this.emit({ x: t.x, y: t.y, vx: -t.vx * 0.1, vy: -t.vy * 0.1, life: 0.3, size: 3, color: 'rgba(170,255,90,0.8)', g: 0, glow: true });
+      if (Math.random() < 0.5) this.emit({ x: t.x, y: t.y, vx: -t.vx * 0.1, vy: -t.vy * 0.1, life: 0.3, size: 3, color: t.bee ? 'rgba(255,200,60,0.8)' : 'rgba(170,255,90,0.8)', g: 0, glow: true });
       const cx = clamp(t.x, p.x + 6, p.x + PW - 6), cy = clamp(t.y, p.y + 4, p.y + PH);
       if (Math.hypot(t.x - cx, t.y - cy) < 13) { this.hurtPlayer(t.x, DMG.triangle); t.age = 99; }
     }
@@ -1210,9 +1360,10 @@ export class GardenGuardEngine {
     // particles under the cast
     this.drawParticles(false);
     if (this.phase === 0) { this.drawShovel(); this.drawHammer(); this.drawScrew(); }
-    if (this.phase === 1) { this.drawLizard(); this.drawTongue(); this.drawFlies(); }
+    if (this.phase === 1) { this.drawLizard(); this.drawWeed(); this.drawTongue(); this.drawFlies(); }
+    this.drawSpikes();
     this.drawPlayer();
-    if (this.phase === 2) this.drawSuperFly();
+    if (this.phase === 2) { this.drawSuperFly(); this.drawBee(); }
     this.drawTris();
     this.drawBolts();
     this.drawParticles(true);
@@ -1748,6 +1899,147 @@ export class GardenGuardEngine {
     if (Math.random() < 0.05 && this.mode === 'fight') this.emit({ x: f.x, y: f.y + 30, vx: 0, vy: 40, life: 1, size: 3, color: '#9dff6a', g: 500, glow: true });
   }
 
+  // ------------------------------------------------------------ the bee (phase 3 mini boss)
+  private startBee() {
+    const b = this.bee;
+    // the fly leaves by the nearer side, the bee buzzes in from the other one
+    b.side = this.sf.x < W / 2 ? 1 : -1;
+    b.fromX = b.side > 0 ? W + 70 : -70;
+    b.x = b.fromX; b.y = 120;
+    b.hx = b.side > 0 ? 640 : 260; b.hy = 190;
+    Object.assign(b, { state: 'in', t: 0, wind: 0, shots: 0, hp: BEE_HP, flash: 0, vy: 0, rot: 0, recoil: 0 });
+    this.sfx?.whoosh(this.at(this.sf.x), 0.4);
+  }
+
+  private updateBee(dt: number) {
+    const b = this.bee;
+    if (b.state === 'none') return;
+    b.t += dt;
+    b.flash = Math.max(0, b.flash - dt);
+    b.recoil = Math.max(0, b.recoil - dt * 4);
+    if (this.mode === 'dying' && (b.state === 'in' || b.state === 'hover')) { b.state = 'out'; b.t = 0; }
+    const p = this.p;
+    if (b.state === 'in') {
+      // waits until the fly is off the screen, then buzzes in on a wavy line
+      const k = clamp((b.t - 0.7) / 1.1, 0, 1);
+      if (k === 1 && b.t - dt < 1.8) this.sfx?.whoosh(this.at(b.hx), 0.25);
+      const e = easeOut(k);
+      b.x = lerp(b.fromX, b.hx, e);
+      b.y = lerp(120, b.hy, e) + Math.sin(b.t * 10) * 14 * (1 - e);
+      if (k >= 1) { b.state = 'hover'; b.t = 0; b.wind = 0; }
+    } else if (b.state === 'hover') {
+      // drifts a little and keeps an eye on you
+      b.x = b.hx + Math.sin(b.t * 1.7) * 60;
+      b.y = b.hy + Math.sin(b.t * 3.1) * 18;
+      if (b.wind > 0) {
+        b.wind -= dt;
+        if (b.wind <= 0) this.beeShoot();
+      } else if (b.t > 0.9 + b.shots * 1.35) {
+        if (b.shots >= BEE_SHOTS) { b.state = 'out'; b.t = 0; this.sfx?.whoosh(this.at(b.x), 0.3); }
+        else { b.wind = 0.5; this.sfx?.windup(0.5, this.at(b.x)); }
+      }
+    } else if (b.state === 'out') {
+      b.x += b.side * 420 * dt;
+      b.y -= 260 * dt;
+      if (b.y < -80 || b.x < -100 || b.x > W + 100) { b.state = 'none'; b.next = 9 + Math.random() * 4; }
+    } else if (b.state === 'dead') {
+      b.vy += 1300 * dt; b.y += b.vy * dt; b.rot += dt * 9;
+      if (b.y > GROUND_Y - 10) {
+        for (let i = 0; i < 10; i++) this.emit({ x: b.x, y: GROUND_Y - 6, vx: (Math.random() - 0.5) * 240, vy: -120 - Math.random() * 160, life: 0.5, size: 3, color: '#ffc21a', g: 700 });
+        this.sfx?.pop(this.at(b.x), 0.7);
+        b.state = 'none'; b.next = 10 + Math.random() * 4;
+      }
+    }
+    // touching the bee stings
+    if ((b.state === 'hover' || b.state === 'in') && Math.hypot(p.x + PW / 2 - b.x, p.y + PH / 2 - b.y) < 40) this.hurtPlayer(b.x, DMG.bee);
+  }
+
+  /** One triangle, aimed at where you are right now, dead straight (like the Mechanic's smoke). */
+  private beeShoot() {
+    const b = this.bee, p = this.p;
+    const mx = b.x, my = b.y + 22;
+    const a = Math.atan2(p.y + PH / 2 - my, p.x + PW / 2 - mx);
+    this.tris.push({ x: mx, y: my, vx: Math.cos(a) * BEE_SHOT_SPEED, vy: Math.sin(a) * BEE_SHOT_SPEED, rot: a, spin: 6, age: 0, bee: true });
+    b.shots++; b.recoil = 1;
+    this.sfx?.splat(0.5, this.at(mx));
+    for (let i = 0; i < 8; i++) this.emit({ x: mx, y: my, vx: (Math.random() - 0.5) * 180, vy: (Math.random() - 0.5) * 180, life: 0.3, size: 2.5, color: '#ffd24a', g: 0, glow: true });
+  }
+
+  private beeHit(bolt: Bolt): boolean {
+    const b = this.bee;
+    if (b.state !== 'in' && b.state !== 'hover') return false;
+    if (Math.hypot(bolt.x - b.x, bolt.y - b.y) > 30) return false;
+    bolt.life = 0;
+    b.hp -= BOLT_DMG; b.flash = 0.12;
+    this.sfx?.bonk(this.at(b.x), 0.4);
+    for (let i = 0; i < 5; i++) this.emit({ x: bolt.x, y: bolt.y, vx: (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, life: 0.25, size: 2, color: '#ffe27a', g: 300, glow: true });
+    if (b.hp <= 0) {
+      b.state = 'dead'; b.vy = -260; b.t = 0;
+      this.score += 75; this.config.onScoreUpdate(this.score);
+      this.sfx?.pop(this.at(b.x), 1.3); this.shake = Math.max(this.shake, 0.25);
+      for (let i = 0; i < 14; i++) this.emit({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 320, vy: (Math.random() - 0.5) * 320, life: 0.5, size: 3, color: i % 2 ? '#ffc21a' : '#2a1a08', g: 200 });
+    }
+    return true;
+  }
+
+  private drawBee() {
+    const b = this.bee, c = this.ctx;
+    if (b.state === 'none') return;
+    const face = b.state === 'dead' ? 1 : (this.p.x + PW / 2 < b.x ? 1 : -1);
+    c.save();
+    c.translate(b.x, b.y);
+    if (b.state === 'dead') c.rotate(b.rot);
+    c.scale(-face, 1); // drawn facing right, flipped toward you
+    if (b.flash > 0) c.filter = 'brightness(1.8)';
+    // wings: fast blur of two ovals
+    const flap = Math.sin(this.clock * 60) * 0.35;
+    c.fillStyle = 'rgba(220,240,255,0.65)'; c.strokeStyle = 'rgba(90,120,150,0.6)'; c.lineWidth = 1.5;
+    for (const [ox, rot] of [[-4, -0.6 + flap], [6, -0.3 - flap]] as const) {
+      c.save(); c.translate(ox, -14); c.rotate(rot);
+      c.beginPath(); c.ellipse(0, -12, 9, 16, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.restore();
+    }
+    // body: striped oval with a stinger
+    c.fillStyle = '#2a1a08';
+    c.beginPath(); c.moveTo(-26, 4); c.lineTo(-40, 8); c.lineTo(-26, 12); c.fill();
+    const bg = c.createLinearGradient(0, -18, 0, 20);
+    bg.addColorStop(0, '#ffe066'); bg.addColorStop(1, '#e8a100');
+    c.fillStyle = bg;
+    c.beginPath(); c.ellipse(-4, 6, 26, 17, 0, 0, Math.PI * 2); c.fill();
+    c.save(); c.beginPath(); c.ellipse(-4, 6, 26, 17, 0, 0, Math.PI * 2); c.clip();
+    c.fillStyle = '#2a1a08';
+    for (const sx of [-20, -8, 4]) c.fillRect(sx, -14, 6, 40);
+    c.restore();
+    c.strokeStyle = '#2a1a08'; c.lineWidth = 2; c.beginPath(); c.ellipse(-4, 6, 26, 17, 0, 0, Math.PI * 2); c.stroke();
+    // head with an angry brow
+    c.fillStyle = '#2a1a08'; c.beginPath(); c.arc(24, 0, 13, 0, Math.PI * 2); c.fill();
+    if (b.state === 'dead') {
+      c.strokeStyle = '#fff'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(24, -6); c.lineTo(32, 2); c.moveTo(32, -6); c.lineTo(24, 2); c.stroke();
+    } else {
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(29, -2, 4.5, 5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c0161f'; c.beginPath(); c.arc(30.5, -1, 2.2, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#ffd24a'; c.lineWidth = 2; c.beginPath(); c.moveTo(23, -9); c.lineTo(34, -5); c.stroke();
+    }
+    // antennae
+    c.strokeStyle = '#2a1a08'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(22, -11); c.quadraticCurveTo(24, -24, 18, -28); c.moveTo(27, -11); c.quadraticCurveTo(32, -24, 30, -29); c.stroke();
+    // charging glow at the stinger end of the mouth
+    if (b.wind > 0) {
+      c.globalCompositeOperation = 'lighter';
+      const r = 10 + (0.5 - b.wind) * 30;
+      const g = c.createRadialGradient(30, 14, 1, 30, 14, r);
+      g.addColorStop(0, 'rgba(255,210,70,0.9)'); g.addColorStop(1, 'rgba(255,210,70,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(30, 14, r, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+    // a small health bar over it, it's a mini boss
+    if (b.state === 'in' || b.state === 'hover') {
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(b.x - 24, b.y - 46, 48, 6);
+      c.fillStyle = '#ffc21a'; c.fillRect(b.x - 23, b.y - 45, 46 * Math.max(0, b.hp) / BEE_HP, 4);
+    }
+  }
+
   private drawTris() {
     const c = this.ctx;
     for (const t of this.tris) {
@@ -1755,14 +2047,15 @@ export class GardenGuardEngine {
       c.translate(t.x, t.y); c.rotate(t.rot);
       c.globalCompositeOperation = 'lighter';
       const g = c.createRadialGradient(0, 0, 2, 0, 0, 26);
-      g.addColorStop(0, 'rgba(190,255,90,0.7)'); g.addColorStop(1, 'rgba(190,255,90,0)');
+      const glow = t.bee ? '255,200,60' : '190,255,90';
+      g.addColorStop(0, `rgba(${glow},0.7)`); g.addColorStop(1, `rgba(${glow},0)`);
       c.fillStyle = g; c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2); c.fill();
       c.globalCompositeOperation = 'source-over';
       c.beginPath();
       for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * Math.PI * 2) / 3; c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); }
       c.closePath();
-      c.fillStyle = '#7dff3a'; c.fill();
-      c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.stroke();
+      c.fillStyle = t.bee ? '#ffc21a' : '#7dff3a'; c.fill();
+      c.lineWidth = 3; c.strokeStyle = t.bee ? '#2a1a08' : '#ffffff'; c.stroke();
       c.restore();
     }
   }
