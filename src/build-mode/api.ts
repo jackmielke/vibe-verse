@@ -110,6 +110,8 @@ export interface Credits {
 
 type StatusReply = {
   admin: boolean;
+  /** May bill builds to the Claude plan (only the plan's owner). */
+  plan?: boolean;
   builder?: boolean;
   configured: boolean;
   repo: string;
@@ -222,8 +224,8 @@ export const discardBuild = (id: string) => call<{ build: Build }>("discard", { 
 
 export const cancelBuild = (id: string) => call<{ build: Build }>("cancel", { id });
 
-export const retryBuild = (id: string, billing: BuildBilling) =>
-  call<{ build: Build }>("retry", { id, billing });
+export const retryBuild = (id: string, billing: BuildBilling, unlimited = false) =>
+  call<{ build: Build }>("retry", { id, billing, ...(unlimited ? { unlimited } : {}) });
 
 export const undoBuild = (id: string) => call<{ build: Build }>("undo", { id });
 
@@ -244,14 +246,14 @@ export interface AskTurn {
   text: string;
 }
 
-export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0, screen: string | null = null) => {
+export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0, screen: string | null = null, unlimited = false) => {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("wizard") === "local") {
     return Promise.resolve(localAsk(text, photos));
   }
   // The router only hears how many photos there are; the build sees them.
   // It does see the screenshot of where they are, small.
   return call<AskReply>("ask", {
-    text, history: history.slice(-8), route, ...(photos ? { photos } : {}), ...(screen ? { screen } : {}),
+    text, history: history.slice(-8), route, ...(photos ? { photos } : {}), ...(screen ? { screen } : {}), ...(unlimited ? { unlimited } : {}),
   });
 };
 

@@ -31,6 +31,12 @@ const ORDERS: Array<{ order: GuardOrder; label: string }> = [
   { order: "cheer", label: "🎉 Cheer" },
 ];
 
+/** Fire on window to open or close the squad from a menu. */
+export const SQUAD_OPEN_EVENT = "vibe:squad-toggle";
+export function toggleSquadPanel() {
+  window.dispatchEvent(new Event(SQUAD_OPEN_EVENT));
+}
+
 const NAME_PREFIX = /^\s*(kenji|hana|goro)\s*:\s*/i;
 
 export function SquadPanel({ squad, hidden }: { squad: Bodyguards | null; hidden?: boolean }) {
@@ -69,6 +75,13 @@ export function SquadPanel({ squad, hidden }: { squad: Bodyguards | null; hidden
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // The 🥷 Squad button under More (and on the phone menu) opens it.
+  useEffect(() => {
+    const onOpen = () => setOpen((v) => !v);
+    window.addEventListener(SQUAD_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(SQUAD_OPEN_EVENT, onOpen);
   }, []);
 
   useEffect(() => () => { voiceRef.current?.disconnect(); voiceRef.current = null; }, []);
@@ -137,6 +150,9 @@ export function SquadPanel({ squad, hidden }: { squad: Bodyguards | null; hidden
   const fighting = hired.some((g) => g.fighting);
   const live = status === "live";
   const connecting = status === "connecting";
+  // No permanent button: the pill only stands on screen once you have
+  // a squad out or the panel open (B, or 🥷 Squad under More).
+  if (!open && hired.length === 0) return null;
 
   return (
     <div className="fixed left-3 top-[13rem] md:top-[18.5rem] z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-1.5rem)]" data-testid="squad">

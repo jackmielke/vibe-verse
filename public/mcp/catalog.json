@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T05:25:56.791Z",
+ "generated": "2026-12-22T07:57:24.748Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -229,8 +229,8 @@
    "name": "Flag War",
    "emoji": "🚩",
    "kind": "game",
-   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
-   "status": "Playable on phone and desktop, vs five computer nations",
+   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Play the computer, or start a room and send friends the link: up to six people, one flag each. Inspired by the Six-Flag War films.",
+   "status": "Playable on phone and desktop, alone or online with up to six friends",
    "source": "src/flagwar",
    "url": "https://myvibeverse.com/flag-war"
   },
@@ -264,6 +264,21 @@
    "status": "Playable on phone (swipe) and desktop, three mazes",
    "source": "src/mortmaze",
    "url": "https://myvibeverse.com/mort-maze"
+  },
+  {
+   "key": "pinball",
+   "route": "/pinball",
+   "aliases": [
+    "/vibey-pinball",
+    "/flippers"
+   ],
+   "name": "Vibey Pinball",
+   "emoji": "🤖",
+   "kind": "game",
+   "blurb": "A real pinball table with Vibey the robot in the middle of it. Pull the plunger, keep the ball alive with the flippers and roll through the V I B E lanes for 25,000 and overdrive bumpers. Light targets 1 and 2 for double bonus, hit Vibey for triple, and hit him three times for VIBEY BOOST, a two-ball multiball with jackpots. Five balls, one to four players, ratings from Spare Parts to VIBEY.",
+   "status": "Playable on phone (tap the left and right halves) and desktop (Z and M, Space to shoot)",
+   "source": "src/pinball + src/pages/Pinball.tsx",
+   "url": "https://myvibeverse.com/pinball"
   },
   {
    "key": "volley",
@@ -760,7 +775,7 @@
    "route": "/edm-town",
    "aliases": [],
    "name": "EDM Town",
-   "emoji": "🪩",
+   "emoji": "🤖",
    "kind": "hangout",
    "blurb": "Low-poly neon festival town — lasers, a dancing crowd, photo mode, and a guestbook.",
    "status": "Playable",
@@ -4430,6 +4445,94 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🥪",
+   "title": "Fog, a Snack Storm, and weather everybody shares",
+   "body": "God mode in Vibe City has two new weathers: a thick fog that swallows the skyline, and a Snack Storm where sandwiches, pizza, donuts, burgers, hot dogs and watermelon fall out of the sky and land around you. Whatever weather or sky you pick now stays put for everybody in the city, and for anyone who arrives later. The sky still turns to night on its own when the sun sets in San Francisco.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🦵",
+   "title": "Garden Guard bosses get legs",
+   "body": "Big Dig the Shovel now runs on little legs and tucks them up before he slams, Lenny the Lizard scuttles on and off his rock, and Super Fly's legs run on air the faster he flies. Kai Mielke's idea.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "💦",
+   "title": "Dunk Vibey in Vibey Pinball",
+   "body": "Vibey now sits on a seat over a dunk tank. Hit the DUNK bullseye up on the left and he drops into the water for 5,000, or 15,000 in multiball. Dunk him three times on one ball for DUNK MASTER: 25,000 and both kickbacks lit. Kai Mielke's idea.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🥷",
+   "title": "Samurai bodyguards for everybody",
+   "body": "Kenji, Hana and Goro, the samurai bodyguards Kai Mielke dreamed up, are now in Vibe City for everyone. Open More and tap 🥷 Squad, or press B, call them in, and tell them to follow, stay, attack or stand down. Type an order or talk to them out loud.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🚩",
+   "title": "Flag War with friends",
+   "body": "Start a room in Flag War and send the link. Up to six people each hold a flag and the computer plays the rest. Everybody draws arrows and presses Ready, then every flag moves at once. Trade, alliances and peace between people wait for the other person to say yes, allies see each other's plans, and betrayal still works.",
+   "route": "/flag-war",
+   "world": "Flag War"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🤖",
+   "title": "Vibey Pinball",
+   "body": "A real pinball table with Vibey the robot in the middle. Roll through the V I B E lanes for 25,000, light targets 1 and 2 for double bonus, then hit Vibey for triple. Hit him three times and he spits out a second ball for VIBEY BOOST multiball. Five balls, up to four players. Tap the left and right halves of your phone to flip.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🟢",
+   "title": "See who's online",
+   "body": "When somebody else is in the Vibe Verse, the front page shows a green dot with their name. Tap it to see everybody online, their character and which world they are in. You can also change your name straight from Settings now.",
+   "route": "/",
+   "world": null
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🐬",
+   "title": "Flipper: ride sea animals round Vibe City",
+   "body": "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. Everybody nearby sees your animal too. E climbs off.",
+   "route": "/city?spawn=flipper",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🏄",
+   "title": "Glowtide Big Air",
+   "body": "A new Glowtide mode with giant rolling waves. Boost up the face, fly off the crest and catch fifteen metres of air, then land clean for the points. Ninety seconds, best air counts.",
+   "route": "/glowtide",
+   "world": "Glowtide"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌻",
+   "title": "Garden Guard replaces the Root Pack",
+   "body": "Vibe Quest's Boss Rush is now Garden Guard, one fight in three phases. Big Dig the Shovel slams down on one side of the garden, so run to the other side and shoot it till it snaps. Lenny the Lizard watches the flies trace a triangle, a circle or a square, then his tongue follows the same path, so stay off the line. Last, a fly that drank super fertilizer grows huge and spits three glowing triangles at a time, each flying straight in its own random direction. Jack's design.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🎺",
+   "title": "Vibe Quest got a whole new sound",
+   "body": "Every game in Vibe Quest now sounds the part, and a little silly. The Metal Mechanic fight has a tuba march, frying pan bonks on every hit, knights that crash down like pots and pans, a roaring wave of fire, and a furnace that chugs, coughs smoke, ticks like a cartoon bomb and blows apart with a kazoo fanfare. Lose and you get the sad trombone.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🐋",
    "title": "Glowtide: ride an orca through a neon sea",
    "body": "A new game where you ride an orca (or a dolphin) as your own character, across a night sea that glows wherever you swim, under an aurora and a giant moon. Hold dive and let go to breach sky high, spin and flip, land it clean, and swim through rings of light to keep the tide alive. The cameras cut like a film, with slow motion on every big breach.",
@@ -4818,94 +4921,6 @@
    "title": "Atlantis feels ancient now",
    "body": "The drowned city has moss, grime and fallen columns, every house has a lit doorway and glowing windows on all sides, and a giant green bronze Poseidon raises his trident on the inner ring. Take the Vibe Nautilus down to see him. The sub no longer freezes when it drives through the Bubble Dome.",
    "route": "/city?spawn=sub",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🗺️",
-   "title": "A live map of Vibe City, with your friends on it",
-   "body": "A GPS minimap now sits in the corner of Vibe City and turns with you, with a coloured dot for everyone who is here right now. Tap it or press M for the full map: every landmark, every player by name with how far away they are, and a Go button that drops you right beside a friend.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "😇",
-   "title": "Dude Heaven opens in Vibe City",
-   "body": "A giant black neon hangout across from Vibe Heights. The Grand Lobby has Fade Street Barbers and a VR lab with haptic suits; the elevator goes up to the bar and stage with a live band, the Iron Temple gym, a game room with pool and ping pong, and basketball courts on the roof. Rumour has it the cops are very chill out front.",
-   "route": "/city?spawn=dudeheaven",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🍁",
-   "title": "The CN Tower rises over Vibe City",
-   "body": "Toronto's tower now stands on the north side of the city, the tallest thing on the skyline. Ride the glass elevator to the pod, stand on the Glass Floor with the street 100 m below, then gear up for the EdgeWalk and walk the open ledge clipped to the rail. The SkyPod lift goes higher still, and at night the shaft glows through the colours.",
-   "route": "/city?spawn=cntower",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🚗",
-   "title": "The Volt Roadster: a sports car that flies",
-   "body": "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
-   "route": "/city?spawn=roadster",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "✈️",
-   "title": "Vibe Air flies cleaner routes",
-   "body": "Airliners no longer land on the aircraft carrier, which belongs to the jets. The shuttle now flies its laps out over open sea north of the airport, and every Vibe Air flight goes round the islands instead of through them. To reach the jets, take the tender boat to the carrier.",
-   "route": "/city?spawn=airport",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🤫",
-   "title": "Vibe City pipes down",
-   "body": "Fewer pop-ups. The Snow War now comes round once an hour, and you only see it near the parade street or in its two-minute call to arms. No more notices for things happening across town, and the snowball hint only shows when you are standing on snow.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏮",
-   "title": "The Night Market opens after dark",
-   "body": "West of Chinatown, the Vibe Farmers Market sells fruit, bread and Big Foam Hands while San Francisco's sun is up. When it sets, the same stalls turn into a Night Market: paper lanterns, dumplings, boba, a Fortune Cat, sky lanterns you can float over the city, and Glow Gloves that leave light trails wherever your hands go. Find it as Night Market in the travel menu.",
-   "route": "/city?spawn=market",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏮",
-   "title": "Chinatown opens in Vibe City",
-   "body": "Walk under the dragon gate just north-west of the plaza and up a street strung with red lanterns, past tea, herb, kite and jade shops and two pagoda towers. Sit down for dim sum at Jade Lantern, get a fresh fortune cookie from Mr. Chan in the alley, and bang the big drum in the square to wake the dragon. The dragon dance comes up the street every ten minutes, and at night every lantern glows.",
-   "route": "/city?spawn=chinatown",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "✦",
-   "title": "One jar of Vibey Coins",
-   "body": "Coins you earn in Vibe City from quests, the Safari, races, golf and the circus now land in the same wallet as the shop, so they buy hats, characters and Vibe Heights homes. Whatever you had saved in the city comes across automatically. Sign in to keep your coins on every device.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🔑",
-   "title": "Buying a home in Vibe Heights is a big moment now",
-   "body": "Every home in Vibe Heights has a real listing: photos, beds and baths, the floor plan and the features, listed by Tux the concierge. Buy one and the sign goes SOLD, you get your keys and the confetti flies. Inside, the windows now look out on the real Vibe City from your floor, and mirrors actually reflect, in Vibe Lofts too.",
-   "route": "/city?spawn=heights",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏗️",
-   "title": "Vibe City's buildings stand their ground",
-   "body": "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

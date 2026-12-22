@@ -5,6 +5,7 @@ import { TouchGamepad, TouchState } from '@/vibequest/components/TouchGamepad';
 import {
   drawMetalMan, drawMechArm, drawPauldron, drawFireOrb, drawFireWave, drawFootKnight, drawHorseKnight, drawArrow, legDrop,
 } from '@/vibequest/components/metalDraw';
+import { holdGoofy, releaseGoofy } from '@/vibequest/lib/goofyAudio';
 
 interface StarWarsShooterProps {
   selectedCharacter: Character;
@@ -192,7 +193,7 @@ const makePlatforms = (): Platform[] =>
 /** The middle of each gap between platforms: where the coal comes down. */
 const COAL_GAPS = [0, 1, 2].map(i => 30 + PLATFORM_W + i * (PLATFORM_W + PLATFORM_GAP) + PLATFORM_GAP / 2);
 interface Smoke { x: number; y: number; vx: number; vy: number; age: number; alive: boolean; seed: number }
-interface Coal { x: number; y: number; vy: number; fuse: number; landed: boolean; alive: boolean; on: Platform | null; pad: Platform; spin: number }
+interface Coal { x: number; y: number; vy: number; fuse: number; landed: boolean; alive: boolean; on: Platform | null; pad: Platform; spin: number; stopFuse?: () => void }
 interface Shard { x: number; y: number; vx: number; vy: number; a: number; alive: boolean }
 /** How long the furnace takes to blow apart before the victory screen (Jack, Dec 22). */
 /**
@@ -374,6 +375,11 @@ export const StarWarsShooter = ({
     const s = stateRef.current;
     s.running = true;
     s.lastT = performance.now();
+    // Sound (Jack, Dec 22 2026): every hit, knight, wave and furnace has its own goofy voice.
+    const sfx = holdGoofy();
+    const at = (x: number) => ({ x, width: CANVAS_W });
+    sfx?.room('arena');
+    sfx?.march(1);
 
     const vaderBaseX = CANVAS_W - VADER_W * 0.5; // half sticks out
     const vaderScreenY = GROUND_Y - VADER_H + 40; // small ground overlap
@@ -384,7 +390,11 @@ export const StarWarsShooter = ({
       if (pl.invuln > 0 || s.gameOver) return false;
       pl.hp = Math.max(0, pl.hp - n);
       pl.invuln = invuln;
-      if (pl.hp <= 0 && !s.gameOver) { s.gameOver = true; s.running = false; setIsGameOver(true); }
+      sfx?.ouch(at(pl.x + PLAYER_W / 2), n >= 30);
+      if (pl.hp <= 0 && !s.gameOver) {
+        s.gameOver = true; s.running = false; setIsGameOver(true);
+        sfx?.stopLoop('march', 0.3); sfx?.stopLoop('furnace', 1.5); sfx?.sadTrombone();
+      }
       return true;
     };
 
@@ -432,11 +442,15 @@ export const StarWarsShooter = ({
       s.shake = 0.6;
       s.score += 100; setScore(s.score);
       setVaderHp(BOILER_MAX_HP);
+      sfx?.stopLoop('march', 0.3);
+      sfx?.yoink();
+      window.setTimeout(() => { if (!s.running || s.phase !== 2) return; sfx?.room('furnace'); sfx?.furnaceAmbience(); sfx?.march(2); }, 1900);
     };
     const hitBoiler = () => {
       const bo = s.boiler;
       bo.hp -= FURNACE_BOLT_DMG;
       bo.hitFlash = 0.25;
+      sfx?.gong(at(DOOR.x));
       s.score += 10; setScore(s.score);
       setVaderHp(Math.max(0, bo.hp));
       if (bo.hp <= 0 && !s.victory) {
@@ -446,17 +460,23 @@ export const StarWarsShooter = ({
           emit({ x: DOOR.x, y: DOOR.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0.6 + Math.random() * 0.8,
             size: 2 + Math.random() * 4, g: 700, drag: 0.6, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
         }
+        for (const c of s.coals) c.stopFuse?.();
         s.smokes = []; s.coals = []; s.shards = [];
         bo.dying = 0.001;
+        sfx?.stopLoop('march', 0.5);
+        sfx?.steamScream(DEATH_BIG, at(780));
+        sfx?.explosion(1, at(DOOR.x));
         s.shake = 0.5;
         s.score += 250; setScore(s.score);
         s.victory = true;
         s.player.invuln = DEATH_T + 1;
+        window.setTimeout(() => { sfx?.stopLoop('furnace', 2); sfx?.fanfare(); }, DEATH_T * 1000 + 300);
         window.setTimeout(() => { s.running = false; setIsVictory(true); }, DEATH_T * 1000 + 600);
       }
     };
     /** Explosion helper for the furnace's death: a fireball, sparks and iron bits. */
     const blast = (x: number, y: number, size: number) => {
+      sfx?.explosion(size, at(x));
       for (let i = 0; i < 14 * size; i++) {
         const a = Math.random() * Math.PI * 2, sp = (80 + Math.random() * 320) * size;
         emit({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0.4 + Math.random() * 0.6,
@@ -498,6 +518,7 @@ export const StarWarsShooter = ({
           const by = [170, 250, 420][Math.floor(Math.random() * 3)] + 4;
           emit({ x: BOILER_LEFT + Math.random() * (CANVAS_W - BOILER_LEFT), y: by, vx: -200 - Math.random() * 400, vy: -100 - Math.random() * 300,
             life: 1.2, size: 2.5, g: 900, drag: 0.2, color: '#c9c6d2', glow: false });
+          sfx?.rivet(at(BOILER_LEFT + Math.random() * (CANVAS_W - BOILER_LEFT)));
         }
       }
       // the firebox door blows off
@@ -508,7 +529,7 @@ export const StarWarsShooter = ({
           life: 0.35 + Math.random() * 0.3, size: 4 + Math.random() * 6, g: -120, drag: 1.2, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
       }
       // the stacks blow off the top, each with a fireball
-      if (crossed(1.5)) { blast(748, 90, 1.3); blast(838, 90, 1.3); s.shake = Math.max(s.shake, 0.55); }
+      if (crossed(1.5)) { sfx?.cork(at(748)); blast(748, 90, 1.3); blast(838, 90, 1.3); s.shake = Math.max(s.shake, 0.55); window.setTimeout(() => sfx?.cork(at(838)), 140); }
       // THE big one: shock rings, and the boiler breaks into plates
       if (crossed(DEATH_BIG)) {
         const cx = (BOILER_LEFT + CANVAS_W) / 2, cy = (120 + GROUND_Y) / 2;
@@ -535,6 +556,7 @@ export const StarWarsShooter = ({
           if (Math.random() < 0.5) emit({ x: pl.x, y: pl.y, vx: -pl.vx * 0.05, vy: -30, life: 0.5, size: 5, g: -40, drag: 1, color: 'rgba(60,54,54,0.4)', glow: false, grow: true });
           if (pl.y > GROUND_Y + 10) {
             pl.sunk = true;
+            sfx?.plateSplash(at(pl.x));
             for (let i = 0; i < 16; i++) emit({ x: pl.x, y: GROUND_Y, vx: (Math.random() - 0.5) * 300, vy: -150 - Math.random() * 300, life: 0.6 + Math.random() * 0.4,
               size: 2 + Math.random() * 3, g: 700, drag: 0.5, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
             s.shake = Math.max(s.shake, 0.2);
@@ -564,6 +586,7 @@ export const StarWarsShooter = ({
         } else if (b.x > BOILER_LEFT + 10) {
           // anywhere else on the boiler just clangs off the iron
           b.alive = false;
+          sfx?.tink(at(b.x));
           sparks(b.x, b.y, b.vx, '#c9c9d4', 6);
         }
       }
@@ -583,6 +606,7 @@ export const StarWarsShooter = ({
         bo.door = 1;
         bo.puff = 1;
         s.smokes.push({ x: DOOR.x - DOOR.r, y: DOOR.y, vx: -SMOKE_SPEED, vy: 0, age: 0, alive: true, seed: Math.random() * 10 });
+        sfx?.puff(at(DOOR.x));
       }
       for (const sm of s.smokes) {
         sm.age += dt;
@@ -590,7 +614,7 @@ export const StarWarsShooter = ({
         if (sm.x < -60 || sm.y < -60 || sm.y > CANVAS_H + 60) sm.alive = false;
         const r = SMOKE_R * Math.min(1, 0.5 + sm.age * 2);
         if (sm.alive && p.invuln <= 0 && sm.x + r > p.x && sm.x - r < p.x + PLAYER_W && sm.y + r > p.y && sm.y - r < p.y + PLAYER_H) {
-          if (hurt(SMOKE_DMG, 0.8)) { sm.alive = false; dust(sm.x, sm.y, 10, 30, 40); }
+          if (hurt(SMOKE_DMG, 0.8)) { sm.alive = false; dust(sm.x, sm.y, 10, 30, 40); sfx?.cough(at(sm.x)); }
         }
         if (Math.random() < 0.3) emit({ x: sm.x + (Math.random() - 0.5) * 20, y: sm.y + (Math.random() - 0.5) * 20, vx: -sm.vx * 0.1, vy: -20,
           life: 0.5, size: 5, g: -30, drag: 1, color: 'rgba(70,64,64,0.35)', glow: false, grow: true });
@@ -604,6 +628,7 @@ export const StarWarsShooter = ({
         const x = COAL_GAPS[Math.floor(Math.random() * COAL_GAPS.length)];
         s.coals.push({ x, y: CEILING_Y - 20, vy: 60, fuse: COAL_FUSE, landed: false, alive: true, on: null,
           pad: { x: x - COAL_R, w: COAL_R * 2, y: 0 }, spin: Math.random() * 6 });
+        sfx?.coalDrop(at(x));
       }
       for (const c of s.coals) {
         if (!c.landed) {
@@ -615,7 +640,11 @@ export const StarWarsShooter = ({
           }
           // in the fire it sits half sunk, a stepping stone that will not last
           if (!c.landed && c.y >= GROUND_Y - COAL_R * 0.7) { c.y = GROUND_Y - COAL_R * 0.7; c.landed = true; }
-          if (c.landed) { s.shake = Math.max(s.shake, 0.08); dust(c.x, c.y + COAL_R, 6, 24, 40); }
+          if (c.landed) {
+            s.shake = Math.max(s.shake, 0.08); dust(c.x, c.y + COAL_R, 6, 24, 40);
+            sfx?.coalLand(!c.on, at(c.x));
+            c.stopFuse = sfx?.fuse(COAL_FUSE, at(c.x));
+          }
           if (!c.landed && p.invuln <= 0 && Math.abs(c.x - (p.x + PLAYER_W / 2)) < PLAYER_W / 2 + COAL_R * 0.8 && c.y + COAL_R > p.y && c.y - COAL_R < p.y + PLAYER_H * 0.6) {
             if (hurt(COAL_DMG, 0.8)) c.alive = false;
           }
@@ -623,6 +652,7 @@ export const StarWarsShooter = ({
           c.fuse -= dt;
           if (c.fuse <= 0) {
             c.alive = false;
+            sfx?.coalBurst(at(c.x));
             if (s.standing === c.pad) { s.standing = null; p.onGround = false; }
             for (let i = 0; i < 8; i++) {
               const a = (i / 8) * Math.PI * 2;
@@ -985,6 +1015,7 @@ export const StarWarsShooter = ({
         s.standing = null;
         p.vy = JUMP_V; p.onGround = false;
         dust(p.x + PLAYER_W / 2, GROUND_Y, 6, 26, 60);
+        sfx?.jump(at(p.x + PLAYER_W / 2));
       }
 
       // Shooting
@@ -1000,6 +1031,7 @@ export const StarWarsShooter = ({
         const mx = p.dir > 0 ? p.x + PLAYER_W + 4 : p.x - 4;
         const my = p.y + PLAYER_H * 0.42;
         s.bolts.push({ x: mx, y: my, vx: BOLT_SPEED * p.dir, alive: true });
+        sfx?.pew(at(mx));
         // a few hot flecks leave the muzzle with the bolt
         for (let i = 0; i < 4; i++) {
           emit({ x: mx, y: my, vx: p.dir * (150 + Math.random() * 200), vy: (Math.random() - 0.5) * 140,
@@ -1033,6 +1065,7 @@ export const StarWarsShooter = ({
             if (!p.onGround) {
               p.land = Math.min(1, p.vy / 900);
               dust(cx, pf.y, 4, 30, 40);
+              sfx?.land(p.land, at(cx));
             }
             s.standing = pf; p.y = pf.y - PLAYER_H; p.vy = 0; p.onGround = true;
             break;
@@ -1043,6 +1076,7 @@ export const StarWarsShooter = ({
         // the fire floor: it burns and throws you back up
         p.y = GROUND_Y - 4 - PLAYER_H;
         p.vy = JUMP_V * 0.9; p.onGround = false;
+        sfx?.hotFoot(at(p.x + PLAYER_W / 2));
         if (p.invuln <= 0) hurt(FIRE_DMG, 0.7);
         for (let i = 0; i < 10; i++) emit({ x: p.x + Math.random() * PLAYER_W, y: GROUND_Y - 6, vx: (Math.random() - 0.5) * 120, vy: -120 - Math.random() * 200,
           life: 0.4 + Math.random() * 0.3, size: 2 + Math.random() * 2, g: -60, drag: 1, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1a', glow: true });
@@ -1052,6 +1086,7 @@ export const StarWarsShooter = ({
           // landing: squash scales with how hard you came down
           p.land = Math.min(1, p.vy / 900);
           dust(p.x + PLAYER_W / 2, GROUND_Y, 5 + Math.round(p.land * 6), 34, 50);
+          sfx?.land(p.land, at(p.x + PLAYER_W / 2));
         }
         p.y = GROUND_Y - PLAYER_H;
         p.vy = 0;
@@ -1076,6 +1111,7 @@ export const StarWarsShooter = ({
       const knightDown = (tr: Trooper) => {
         const sp = TROOPER_SPEC[tr.kind];
         s.score += sp.score; setScore(s.score);
+        sfx?.knightDown(tr.kind, at(tr.x + sp.w / 2));
         for (let i = 0; i < 14; i++) {
           emit({ x: tr.x + sp.w / 2, y: tr.y - sp.h * Math.random(), vx: (Math.random() - 0.5) * 260, vy: -100 - Math.random() * 200,
             life: 0.5 + Math.random() * 0.4, size: 2 + Math.random() * 2, g: 1000, drag: 0.8,
@@ -1096,8 +1132,10 @@ export const StarWarsShooter = ({
             if (tr.shield > 0 && Math.sign(b.vx) === -tr.dir) {
               tr.shield -= PLAYER_BOLT_DMG; tr.shieldFlash = 0.15;
               sparks(b.x, b.y, b.vx, '#9fd8ff', 8);
+              if (tr.shield > 0) sfx?.ricochet(at(b.x));
               if (tr.shield <= 0) {
                 tr.shield = 0;
+                sfx?.shatter(at(b.x)); sfx?.heal(at(p.x));
                 // shield shattered: Ferdi gets some health back, the knight gets angry
                 p.hp = Math.min(PLAYER_MAX_HP, p.hp + SHIELD_BREAK_HEAL);
                 p.healFlash = 0.6;
@@ -1112,6 +1150,7 @@ export const StarWarsShooter = ({
             } else {
               tr.hp -= PLAYER_BOLT_DMG; tr.hitFlash = 0.2;
               sparks(b.x, b.y, b.vx, '#d4ff7a', 10);
+              if (tr.hp > 0) sfx?.tink(at(b.x));
               if (tr.hp <= 0) knightDown(tr);
             }
           }
@@ -1121,6 +1160,7 @@ export const StarWarsShooter = ({
           b.alive = false;
           s.vader.hp -= PLAYER_BOLT_DMG;
           s.vader.hitFlash = 0.3;
+          sfx?.bonk(at(b.x));
           sparks(b.x, b.y, b.vx, '#ffd27a', 14);
           s.shake = Math.max(s.shake, 0.12);
           s.score += 10;
@@ -1166,6 +1206,8 @@ export const StarWarsShooter = ({
         // the foot comes down two thirds of the way through
         if (before > STOMP_TIME * 0.35 && v.stomp <= STOMP_TIME * 0.35) {
           s.shake = Math.max(s.shake, 0.5);
+          sfx?.stomp(at(vaderScreenX + VADER_W * 0.1));
+          window.setTimeout(() => sfx?.creak(at(HATCHES[1])), 120);
           dust(vaderScreenX + VADER_W * 0.1, GROUND_Y, 18, 120, 140);
           for (let i = 0; i < 18; i++) {
             const a = -Math.PI * (0.1 + Math.random() * 0.8);
@@ -1183,6 +1225,7 @@ export const StarWarsShooter = ({
             const k = free[n % free.length];
             const sp = TROOPER_SPEC[kind];
             s.hatchHold[k] = 1.6;
+            window.setTimeout(() => sfx?.fallWhistle(0.55 + n * 0.08, at(HATCHES[k])), 150 + n * 90);
             s.troopers.push({
               kind, x: HATCHES[k] - sp.w / 2, y: CEILING_Y - 10 - n * 30, vy: 0,
               hp: sp.hp, maxHp: sp.hp, shield: sp.shield, state: 'drop', landT: 0,
@@ -1221,6 +1264,7 @@ export const StarWarsShooter = ({
           tr.y += tr.vy * dt;
           if (tr.y >= GROUND_Y) {
             tr.y = GROUND_Y; tr.vy = 0; tr.state = 'land'; tr.landT = 0.6;
+            sfx?.clank(tr.kind === 'horse', at(tr.x + sp.w / 2));
             if (s.vader.windup <= 0) s.vader.attackTimer = Math.max(s.vader.attackTimer, LANDING_GRACE);
             dust(tr.x + sp.w / 2, GROUND_Y, 10, 50, 80);
             s.shake = Math.max(s.shake, 0.08);
@@ -1241,7 +1285,10 @@ export const StarWarsShooter = ({
         const reach = sp.range + (melee ? PLAYER_W / 2 : 0);
         if (Math.abs(dist) > reach && tr.strike <= 0) {
           tr.x += tr.dir * speed * dt;
+          const stepBefore = Math.floor(tr.phase / Math.PI);
           tr.phase += dt * (tr.kind === 'horse' ? 12 : speed > 120 ? 16 : speed < 60 ? 5 : 9);
+          // clip clop: a hoof every half stride
+          if (tr.kind === 'horse' && Math.floor(tr.phase / Math.PI) !== stepBefore) sfx?.hoof(at(tr.x + sp.w / 2));
         } else tr.phase *= 0.9;
         tr.x = Math.max(0, Math.min(CANVAS_W - VADER_W * 0.4 - sp.w, tr.x));
         tr.shootTimer -= dt;
@@ -1255,6 +1302,7 @@ export const StarWarsShooter = ({
               const inFront = tr.kind !== 'dagger' || dist * tr.dir > 0;
               if (inFront && Math.abs(dist) < reach + 14 && p.y + PLAYER_H > GROUND_Y - sp.h) {
                 if (hurt(sp.damage, 0.9)) {
+                  if (tr.kind === 'sword') sfx?.dizzy(at(p.x + PLAYER_W / 2));
                   // the bash breaks your guard: knocked back, gun down for a moment
                   p.vx = tr.dir * (tr.kind === 'dagger' ? 300 : 520); p.vy = tr.kind === 'dagger' ? -160 : -260; p.onGround = false; p.stun = tr.kind === 'sword' ? 0.7 : tr.kind === 'dagger' ? 0.2 : 0.35;
                   sparks(p.x + PLAYER_W / 2, p.y + PLAYER_H * 0.5, -tr.dir, '#9fd8ff', 12);
@@ -1266,6 +1314,7 @@ export const StarWarsShooter = ({
           } else if (Math.abs(dist) <= reach + 6 && tr.shootTimer <= 0) {
             tr.shootTimer = shielded ? sp.fireEvery : sp.fireEvery * 0.7;
             tr.strike = 0.001;
+            window.setTimeout(() => sfx?.swing(tr.kind, at(tr.x + sp.w / 2)), 280);
           }
         } else if (Math.abs(dist) <= reach + 4 && tr.shootTimer <= 0) {
           tr.shootTimer = sp.fireEvery * (0.85 + Math.random() * 0.3);
@@ -1314,6 +1363,7 @@ export const StarWarsShooter = ({
           v.attackTimer = ATTACK_INTERVAL;
           v.recoil = 1;
           s.shake = 0.35;
+          sfx?.fireWave((vaderScreenX + 40) / SHOCKWAVE_SPEED, vaderScreenX, 0, CANVAS_W);
           // the slam: a ring of grit thrown off the ground where the wave is born
           for (let i = 0; i < 26; i++) {
             const a = -Math.PI * (0.05 + Math.random() * 0.9);
@@ -1327,7 +1377,7 @@ export const StarWarsShooter = ({
       } else {
         v.handRaise = Math.max(0, v.handRaise - dt * 3);
         if (v.stomp <= 0) v.attackTimer -= dt;
-        if (v.attackTimer <= 0 && v.stomp <= 0) v.windup = WINDUP_TIME;
+        if (v.attackTimer <= 0 && v.stomp <= 0) { v.windup = WINDUP_TIME; sfx?.windup(WINDUP_TIME, at(vaderScreenX + 40)); }
       }
 
       // ---- Shockwaves ----
@@ -1363,6 +1413,7 @@ export const StarWarsShooter = ({
           if (tr.x < sw.x + sw.w && tr.x + tw > sw.x) {
             sw.burned.push(tr);
             tr.burn = BURN_TIME;
+            sfx?.burn(at(tr.x + TROOPER_SPEC[tr.kind].w / 2));
             // and the shield is scorched
             if (tr.shield > 0) {
               tr.shield = Math.max(0, tr.shield - WAVE_SHIELD_DMG); tr.shieldFlash = 0.15;
@@ -1818,6 +1869,7 @@ export const StarWarsShooter = ({
       s.running = false;
       cancelAnimationFrame(s.rafId);
       delete (window as unknown as { __metalDuel?: unknown }).__metalDuel;
+      releaseGoofy();
     };
   }, [isStarted]);
 

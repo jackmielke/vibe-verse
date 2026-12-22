@@ -56,6 +56,10 @@ on:
         description: "build-photos/<id> branch holding photos the builder attached for context"
         required: false
         default: ""
+      unlimited:
+        description: "No-limits mode (admins): bigger diff and spend caps. The fences stay."
+        required: false
+        default: "false"
 
 # One build at a time. Each one lands on main before the next starts, so
 # the next one is built on top of it instead of racing it.
@@ -81,9 +85,11 @@ jobs:
       BUILD_BILLING: ${{ inputs.billing }}
       REVERT_SHA: ${{ inputs.revert_sha }}
       BUILD_PHOTOS: ${{ inputs.photos }}
+      BUILD_UNLIMITED: ${{ inputs.unlimited }}
       # One build may be at most about the size of the Vibe Circus (4,426 lines in 13 files).
-      MAX_LINES: "5000"
-      MAX_FILES: "25"
+      # No-limits mode (an admin's switch) raises both a long way; the fence still holds.
+      MAX_LINES: ${{ inputs.unlimited == 'true' && '40000' || '5000' }}
+      MAX_FILES: ${{ inputs.unlimited == 'true' && '200' || '25' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -188,6 +194,12 @@ jobs:
           else
             MODEL=claude-sonnet-5-5; TURNS=45; BUDGET=3
           fi
+          # No-limits mode (admins, Jack Dec 22 2026): a much higher ceiling,
+          # still a ceiling, so a runaway agent cannot spend without end.
+          if [ "${BUILD_UNLIMITED:-false}" = "true" ]; then
+            if [ "$BUILD_MODE" = "smart" ]; then TURNS=400; BUDGET=60; else TURNS=150; BUDGET=15; fi
+            echo "No-limits mode: up to USD $BUDGET, $MAX_LINES lines, $MAX_FILES files" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
           RULES="$RUNNER_TEMP/rules.txt"
           {
@@ -202,10 +214,15 @@ jobs:
             echo "- Never print, read or write secrets or .env files."
             echo "- Never touch the database: no migrations, no SQL, no Supabase calls that write. Data is out of bounds."
             echo "- Never delete an existing file, world or feature. Add and change; do not remove what others built."
+            if [ "${BUILD_UNLIMITED:-false}" = "true" ]; then
+            echo "- No-limits mode: an admin asked for this, so build all of it, however big. The hard cap is $MAX_LINES"
+            echo "  changed lines or $MAX_FILES files; past that the build fails."
+            else
             echo "- Size limit: the biggest build allowed is about the size of the Vibe Circus (src/city/circus: one new"
             echo "  place with a few things to do, roughly 4,000 lines). A diff over $MAX_LINES changed lines or $MAX_FILES"
             echo "  files fails the whole build. If the request is bigger, build the best Circus-sized piece of it and say"
             echo "  in the commit message what you left for another build."
+            fi
             echo "- \"Here\", \"this\" and \"the world\" mean the page they were on (below). Its code is listed with it; start there."
             echo "- Last of all, write the commit message to the file $RUNNER_TEMP/commit-message.txt (outside the repo):"
             echo "  a first line under 70 characters saying what changed, a blank line, then two or three plain"

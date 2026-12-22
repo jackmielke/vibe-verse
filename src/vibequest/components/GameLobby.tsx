@@ -35,7 +35,7 @@ interface GameLobbyProps {
 
 // Lobby environment objects
 const LOBBY_OBJECTS = [
-  { id: 'arcade1', type: 'arcade', x: 150, y: 280, label: 'Boss Rush' },
+  { id: 'arcade1', type: 'arcade', x: 150, y: 280, label: 'Garden Guard' },
   { id: 'arcade2', type: 'arcade', x: 400, y: 280, label: 'Classic' },
   { id: 'arcade3', type: 'arcade', x: 650, y: 280, label: 'Zombie' },
   { id: 'couch', type: 'couch', x: 850, y: 320 },

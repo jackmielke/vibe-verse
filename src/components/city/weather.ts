@@ -15,14 +15,17 @@
  * it layers on top of whatever that has already set.
  */
 import * as THREE from "three";
+import { createSnacks } from "./snacks";
 
-export type WeatherKind = "clear" | "rain" | "snow" | "storm";
+export type WeatherKind = "clear" | "rain" | "snow" | "storm" | "fog" | "snacks";
 
 export const WEATHERS: { kind: WeatherKind; label: string; emoji: string }[] = [
   { kind: "clear", label: "Clear", emoji: "☀️" },
   { kind: "rain", label: "Rain", emoji: "🌧️" },
   { kind: "snow", label: "Snow", emoji: "❄️" },
   { kind: "storm", label: "Storm", emoji: "⛈️" },
+  { kind: "fog", label: "Fog", emoji: "🌫️" },
+  { kind: "snacks", label: "Snack Storm", emoji: "🥪" },
 ];
 
 /** The scene handles the day/night switch already owns. */
@@ -52,6 +55,12 @@ export interface WeatherSystem {
   applyAtmosphere(day: boolean): void;
   /** Fires when lightning strikes, for thunder. */
   onFlash(cb: () => void): void;
+  /**
+   * Where falling things land: the height of whatever is under (x, z) below
+   * `y`. Handed over once the city's collision exists; until then (and for a
+   * piece that finds nothing) a snack lands level with the player's feet.
+   */
+  setGround(fn: (x: number, z: number, y: number) => number): void;
   dispose(): void;
 }
 
@@ -135,8 +144,11 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
   /** How much of the ambient right now is lightning, so it can be taken back out. */
   let flashBoost = 0;
 
+  // ---- Snack Storm: food falling out of the sky --------------------------
+  const snacks = createSnacks();
+  group.add(snacks.group);
+
   let t = 0;
-  const tmp = new THREE.Vector3();
 
   const applyAtmosphere = (day: boolean) => {
     // The day/night pass has just reset the ambient, so no flash is in it.
@@ -144,6 +156,38 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
     lastDay = day;
     const { fog, ambient, hemi, sun, skyUniforms, scene } = targets;
     if (kind === "clear") return; // day/night already set the truth
+
+    if (kind === "fog") {
+      // A marine layer rolling over the city: the light stays soft and
+      // bright, but sight lines close to a block or two and the towers
+      // vanish into it from the top down.
+      const fogCol = new THREE.Color(day ? "#c4ccd4" : "#1b232d");
+      ambient.intensity *= day ? 1.05 : 1.1;
+      hemi.intensity *= 0.85;
+      sun.intensity *= 0.35;
+      (scene.background as THREE.Color).lerp(fogCol, 0.95);
+      fog.color.copy(fogCol);
+      fog.near = 2;
+      fog.far = day ? 80 : 65;
+      skyUniforms.uZenith.value.lerp(fogCol, 0.9);
+      skyUniforms.uHorizon.value.copy(fogCol);
+      skyUniforms.uSunPower.value *= 0.08;
+      return;
+    }
+    if (kind === "snacks") {
+      // A cloudy, slightly golden sky, as if somewhere above it a kitchen
+      // is on fire. Light enough that the food stays the show.
+      const col = new THREE.Color(day ? "#c9b9a2" : "#1a1510");
+      ambient.intensity *= 0.95;
+      sun.intensity *= 0.7;
+      (scene.background as THREE.Color).lerp(col, 0.6);
+      fog.color.lerp(col, 0.6);
+      fog.far *= 0.85;
+      skyUniforms.uZenith.value.lerp(col, 0.55);
+      skyUniforms.uHorizon.value.lerp(col, 0.5);
+      skyUniforms.uSunPower.value *= 0.6;
+      return;
+    }
 
     // Grey the light down and pull the fog in. Storm goes furthest; snow
     // stays brighter than rain because snow throws light back at you.
@@ -177,6 +221,7 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
       kind = next;
       rain.visible = next === "rain" || next === "storm";
       snow.visible = next === "snow";
+      snacks.setActive(next === "snacks");
       rainMat.opacity = next === "storm" ? 0.7 : 0.55;
       rainMat.color.set(next === "storm" ? 0xa8c4dd : 0xbcd8ee);
       if (next !== "storm") {
@@ -191,6 +236,8 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
       // The volume rides with the player, so particles are only ever
       // simulated where somebody can see them.
       group.position.set(center.x, center.y - BOX_Y * 0.25, center.z);
+
+      if (kind === "snacks") snacks.update(dt, center, group.position);
 
       if (rain.visible) {
         const fall = (kind === "storm" ? 62 : 42) * dt;
@@ -259,9 +306,11 @@ export function createWeather(targets: WeatherTargets): WeatherSystem {
     },
     applyAtmosphere,
     onFlash(cb) { flashCb = cb; },
+    setGround(fn) { snacks.setGround(fn); },
     dispose() {
       rainGeo.dispose(); rainMat.dispose();
       snowGeo.dispose(); snowMat.dispose(); flake.dispose();
+      snacks.dispose();
       group.clear();
     },
   };

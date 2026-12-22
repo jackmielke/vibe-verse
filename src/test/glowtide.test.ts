@@ -83,3 +83,32 @@ describe("Glowtide", () => {
     expect(finalScore(g)).toBeGreaterThan(2000);
   });
 });
+
+describe("Big Air", () => {
+  it("the giant swell launches a boosting rider into massive air, and the session ends", async () => {
+    const { newGame, stepGame, AIR_TIME } = await import("@/glowtide/game");
+    const { MOUNTS } = await import("@/glowtide/physics");
+    const { setBigSwell, waveH } = await import("@/glowtide/course");
+    const g = newGame(MOUNTS.orca, "air");
+    let best = 0;
+    let launches = 0;
+    let wasAir = false;
+    let apex = -Infinity;
+    for (let i = 0; i < (AIR_TIME + 5) * 60 && !g.over; i++) {
+      const r = g.rider;
+      stepGame(g, { steer: 0, pitch: 0, boost: !r.air, dive: false, jump: false }, 1 / 60);
+      if (r.air) apex = Math.max(apex, r.y);
+      if (r.air && !wasAir) launches++;
+      if (!r.air && wasAir) { best = Math.max(best, apex - r.y); apex = -Infinity; }
+      wasAir = r.air;
+    }
+    expect(g.over).toBe(true);
+    expect(launches).toBeGreaterThan(5);
+    expect(best).toBeGreaterThan(12);
+    expect(g.score).toBeGreaterThan(1000);
+    // Leaving Big Air flattens the sea again.
+    newGame(MOUNTS.orca, "run");
+    setBigSwell(0);
+    expect(Math.abs(waveH(10, 10, 3))).toBeLessThan(1);
+  });
+});

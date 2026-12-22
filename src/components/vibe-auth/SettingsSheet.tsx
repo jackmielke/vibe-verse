@@ -1,6 +1,6 @@
 /**
  * Settings, opened from the profile menu. Only settings that do something:
- * who you are, music on/off and volume, the interface sounds, the Ask Vibey shortcut for builders,
+ * who you are (the name is editable right here), music on/off and volume, the interface sounds, the Ask Vibey shortcut for builders,
  * and the legal pages.
  *
  * Deleting your account lives here, at the very bottom, as a small link
@@ -9,6 +9,7 @@
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -49,13 +50,55 @@ export default function SettingsSheet({
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const name = id.profile?.name || id.profile?.username || "You";
+  const name = id.profile?.name || id.profile?.username || (id.displayName !== "Guest" ? id.displayName : "") || "You";
   const guest = guestNumber();
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const startName = () => {
+    setNameDraft(name === "You" ? "" : name);
+    setEditingName(true);
+  };
+
+  // The same three places every other name editor writes (My Vibe, Vibe
+  // City's name prompt): the identity's guest name, the city's copy, and the
+  // account row when signed in.
+  const saveName = async () => {
+    const next = nameDraft.replace(/\s+/g, " ").trim().slice(0, 32);
+    if (!next || savingName) return;
+    if (next === name) {
+      setEditingName(false);
+      return;
+    }
+    setSavingName(true);
+    try {
+      id.setGuestName(next);
+      try {
+        localStorage.setItem("city.displayName", next);
+        localStorage.setItem("city.playerName", next);
+      } catch {
+        /* private mode */
+      }
+      if (id.user) {
+        const { error } = await supabase.from("users").update({ name: next }).eq("auth_user_id", id.user.id);
+        if (error) throw error;
+        await id.refresh();
+      }
+      toast.success("Name saved");
+      setEditingName(false);
+    } catch {
+      toast.error("Couldn't save your name. Try again in a moment.");
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const close = (o: boolean) => {
     if (!o) {
       setConfirming(false);
       setTyped("");
+      setEditingName(false);
     }
     onOpenChange(o);
   };
@@ -81,7 +124,42 @@ export default function SettingsSheet({
 
         <div className={label}>Account</div>
         <div className={`${group} mb-3`}>
-          <div className={row}>Name<span className="truncate text-xs text-white/50">{name}</span></div>
+          {editingName ? (
+            <div className={row}>
+              <input
+                autoFocus
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void saveName();
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setEditingName(false);
+                  }
+                }}
+                maxLength={32}
+                placeholder="Your name"
+                aria-label="Your name"
+                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-[13px] text-white outline-none focus:border-white/40"
+              />
+              <button
+                type="button"
+                disabled={!nameDraft.trim() || savingName}
+                onClick={() => void saveName()}
+                className="rounded-lg bg-violet-500/80 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-35"
+              >
+                {savingName ? "Saving…" : "Save"}
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={startName} className={`${row} w-full text-left hover:bg-white/[0.04]`} data-testid="edit-name">
+              Name
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-white/50">
+                <span className="truncate">{name}</span>
+                <Pencil className="h-3 w-3 shrink-0 text-white/40" aria-hidden />
+              </span>
+            </button>
+          )}
           <div className={row}>Signed in with<span className="text-xs text-white/50">{signedInWith(id.user)}</span></div>
           {guest && <div className={row}>Guest number<span className="text-xs text-white/50">#{guest}</span></div>}
           <Link to="/profile" onClick={() => close(false)} className={`${row} hover:bg-white/[0.04]`}>

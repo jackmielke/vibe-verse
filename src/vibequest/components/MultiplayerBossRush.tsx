@@ -3,6 +3,7 @@ import { MultiplayerBossRushEngine, Difficulty } from '@/vibequest/lib/multiplay
 import { VIBEQUEST_SUPABASE_URL, VIBEQUEST_SUPABASE_KEY } from '@/vibequest/supabase';
 import { Character } from '@/vibequest/useCharacters';
 import { TwoPlayerTouchPad, TouchControlsGuide, RotateHint, useIsTouch, usePortrait } from '@/vibequest/components/TwoPlayerTouchPad';
+import { goofy } from '@/vibequest/lib/goofyAudio';
 import { toast } from 'sonner';
 import landingBackground from '@/assets/vibequest/landing-background.webp';
 import projectileSprite from '@/assets/vibequest/projectile.webp';
@@ -69,72 +70,21 @@ export const MultiplayerBossRush = ({ player1Character, player2Character, onBack
   const [musicError, setMusicError] = useState(false);
   const [sfxLoaded, setSfxLoaded] = useState(false);
 
-  // Generate a single SFX
-  const generateSfx = useCallback(async (prompt: string, duration: number): Promise<string | null> => {
-    try {
-      const response = await fetch(
-        `${VIBEQUEST_SUPABASE_URL}/functions/v1/elevenlabs-sfx`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: VIBEQUEST_SUPABASE_KEY,
-            Authorization: `Bearer ${VIBEQUEST_SUPABASE_KEY}`,
-          },
-          body: JSON.stringify({ prompt, duration }),
-        }
-      );
 
-      if (!response.ok) return null;
-      
-      const audioBlob = await response.blob();
-      return URL.createObjectURL(audioBlob);
-    } catch (error) {
-      console.error("Failed to generate SFX:", error);
-      return null;
-    }
-  }, []);
-
-  // Load all sound effects - SEQUENTIAL to avoid rate limits
+  // Sound effects come from Sky Explorer's synthesised kit (Jack, Dec 22 2026), so nothing
+  // is generated or downloaded: they are ready at once and cost no credits.
   const loadSoundEffects = useCallback(async () => {
-    if (sfxLoaded) return;
-    
-    console.log("Loading sound effects (sequential to avoid rate limits)...");
-    
-    const sfxPrompts = [
-      { key: 'punchWindup', prompt: "cartoon slime curling up into a ball, squelchy stretch windup, rubbery anticipation", duration: 1 },
-      { key: 'punchHit', prompt: "cartoon slime ball rolling off fast, wet squelchy whoosh, slapstick", duration: 0.5 },
-      { key: 'squashLand', prompt: "cartoon blob squash landing thud, jelly bounce splat sound, rubbery impact", duration: 0.8 },
-      { key: 'playerHit', prompt: "cartoon character hurt yelp sound, vintage animation pain sound effect", duration: 0.5 },
-    ];
-
-    // Load sequentially to avoid 429 rate limit errors
-    for (const { key, prompt, duration } of sfxPrompts) {
-      try {
-        const url = await generateSfx(prompt, duration);
-        if (url) {
-          const audio = new Audio(url);
-          audio.volume = 0.5;
-          sfxRef.current[key] = audio;
-        }
-        // Small delay between requests to be safe
-        await new Promise(resolve => setTimeout(resolve, 200));
-      } catch (error) {
-        console.warn(`Failed to load SFX ${key}, continuing without it`);
-      }
-    }
-
     setSfxLoaded(true);
-    console.log("Sound effects loaded (or skipped if failed)");
-  }, [sfxLoaded, generateSfx]);
+  }, []);
 
   // Play a sound effect
   const playSfx = useCallback((sfxName: string) => {
-    const sfx = sfxRef.current[sfxName];
-    if (sfx) {
-      sfx.currentTime = 0;
-      sfx.play().catch(console.error);
-    }
+    const k = goofy();
+    if (!k) return;
+    if (sfxName === 'punchWindup') k.stretch(0.6);
+    else if (sfxName === 'punchHit') { k.whoosh({}, 0.3); k.splat(1.2); }
+    else if (sfxName === 'squashLand') k.splat(1.5);
+    else if (sfxName === 'playerHit') k.ouch();
   }, []);
 
   // Get or generate cached music (only generated once, then cached in storage)

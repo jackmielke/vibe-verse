@@ -19,6 +19,7 @@ import InviteResume from "./lib/inviteResume.tsx";
 import HomeButton from "./components/HomeButton.tsx";
 import VibeRadio from "./components/VibeRadio.tsx";
 import SoundtrackHost from "./soundtrack/SoundtrackHost";
+import OnlineHost from "./online/OnlineHost";
 import { VibeIdentityProvider } from "./hooks/use-vibe-identity.tsx";
 import { CHROMELESS_ROUTES, worldByRoute } from "./worlds/registry.ts";
 
@@ -150,6 +151,8 @@ const Solitaire = lazy(() => import("./pages/Solitaire.tsx"));
 const Pool = lazy(() => import("./pages/Pool.tsx"));
 const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
+const Pinball = lazy(() => import("./pages/Pinball.tsx"));
+const Phosphor = lazy(() => import("./pages/Phosphor.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
 const DefendLondon = lazy(() => import("./pages/DefendLondon.tsx"));
@@ -279,6 +282,8 @@ const App = () => (
               its own cue from where you stand, and it all steps aside for any
               other music. See src/soundtrack. */}
           <SoundtrackHost />
+          {/* Who is online, for the front page's indicator. See src/lib/whoOnline.ts. */}
+          <OnlineHost />
           {/* Anonymous playtime and frame rate for whichever world is on
               screen, and the lore / fun / smooth card once you are back out.
               See src/lib/worldStats.ts. */}
@@ -636,6 +641,14 @@ const App = () => (
           {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
           {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
             <Route key={path} path={path} element={<VoltVolley />} />
+          ))}
+          {/* VIBEY PINBALL: a robot pinball table with Vibey as the centre target. */}
+          {["/pinball", "/vibey-pinball", "/flippers"].map((path) => (
+            <Route key={path} path={path} element={<Pinball />} />
+          ))}
+          {/* PHOSPHOR 77: a woodgrain console of twelve original late-70s style games, a tribute to the era. */}
+          {["/phosphor", "/phosphor-77", "/retro", "/woodgrain", "/cartridges"].map((path) => (
+            <Route key={path} path={path} element={<Phosphor />} />
           ))}
           {/* VIBE LOFTS: your own apartment over Vibe City. Decorate it, invite friends by link. */}
           {["/apartment", "/apartments", "/loft", "/lofts", "/my-place", "/apt"].map((path) => (

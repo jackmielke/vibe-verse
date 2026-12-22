@@ -54,6 +54,8 @@ const ORDER: string[] = [
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "defend-london",       // new: Kai's idea, penguin zeppelins raid London; AA guns, searchlights, a biplane
   "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
+  "phosphor",            // new: Phosphor 77, a woodgrain console of twelve original games, a tribute to the late 70s (Jack, Dec 22)
+  "pinball",             // new: Vibey Pinball, a robot table after a 1970s classic (Jack and Kai, Dec 22)
   "volley",              // new: neon paddle duel, two people on one phone
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
   "films",               // new: the Film Library, every film from the Vibe Cinema to watch anywhere
@@ -562,6 +564,42 @@ const WORLDS_RAW: WorldEntry[] = [
     backdrop: "#bfe9ff",
   },
   {
+    key: "phosphor",
+    route: "/phosphor",
+    aliases: ["/phosphor-77", "/retro", "/woodgrain", "/cartridges"],
+    name: "Phosphor 77",
+    emoji: "🕹️",
+    kind: "game",
+    blurb:
+      "A woodgrain console and a shelf of twelve cartridges, our tribute to the late 1970s machines that started all of this. Every game is an original in the spirit of the era: Blip, Chisel, Drift, Jelly Armada, Starfall, Glowworm, Duck Crossing, Treads, Vine Dash, Midnight Mile, Moon Hopper and Bucket Brigade. Chunky pixels, sixteen colours, scanlines and square wave beeps. Two of them take two players on one keyboard.",
+    status: "Playable on desktop (arrows or WASD and Space) and phone (touch pad and the screen)",
+    accent: "#e8c848",
+    featured: true,
+    source: "src/phosphor + src/pages/Phosphor.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#120b07",
+  },
+  {
+    key: "pinball",
+    route: "/pinball",
+    aliases: ["/vibey-pinball", "/flippers"],
+    name: "Vibey Pinball",
+    emoji: "🤖",
+    kind: "game",
+    blurb:
+      "A real pinball table with Vibey the robot in the middle of it. Pull the plunger, keep the ball alive with the flippers and roll through the V I B E lanes for 25,000 and overdrive bumpers. Light targets 1 and 2 for double bonus, hit Vibey for triple, and hit him three times for VIBEY BOOST, a two-ball multiball with jackpots. Five balls, one to four players, ratings from Spare Parts to VIBEY.",
+    status: "Playable on phone (tap the left and right halves) and desktop (Z and M, Space to shoot)",
+    accent: "#ffd23f",
+    featured: true,
+    source: "src/pinball + src/pages/Pinball.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#070420",
+  },
+  {
     key: "volley",
     route: "/volt-volley",
     aliases: ["/volley", "/paddle", "/paddles", "/paddle-duel"],
@@ -655,8 +693,8 @@ const WORLDS_RAW: WorldEntry[] = [
     emoji: "🚩",
     kind: "game",
     blurb:
-      "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
-    status: "Playable on phone and desktop, vs five computer nations",
+      "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Play the computer, or start a room and send friends the link: up to six people, one flag each. Inspired by the Six-Flag War films.",
+    status: "Playable on phone and desktop, alone or online with up to six friends",
     accent: "#ffd23f",
     featured: true,
     source: "src/flagwar",
@@ -1294,7 +1332,7 @@ const WORLDS_RAW: WorldEntry[] = [
     key: "edm-town",
     route: "/edm-town",
     name: "EDM Town",
-    emoji: "🪩",
+    emoji: "🤖",
     kind: "hangout",
     blurb:
       "Low-poly neon festival town — lasers, a dancing crowd, photo mode, and a guestbook.",

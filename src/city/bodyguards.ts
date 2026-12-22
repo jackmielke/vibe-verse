@@ -179,9 +179,11 @@ export function squadEnabled(search = typeof location === "undefined" ? "" : loc
       localStorage.setItem(ON_KEY, on ? "1" : "0");
       return on;
     }
-    return localStorage.getItem(ON_KEY) === "1";
+    // On for everybody since Dec 22 2026 (Kai could not find them):
+    // only a device that chose `?squad=off` keeps them away.
+    return localStorage.getItem(ON_KEY) !== "0";
   } catch {
-    return q !== null && !/^(off|0|false|no)$/i.test(q);
+    return q === null || !/^(off|0|false|no)$/i.test(q);
   }
 }
 

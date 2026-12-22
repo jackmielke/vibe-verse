@@ -1,5 +1,6 @@
 import { pickUpVibeyCoin } from '@/lib/vibeyPickup';
 import { WORLDS, type WorldData } from './levels';
+import { goofy } from '@/vibequest/lib/goofyAudio';
 
 interface GameConfig {
   onScoreUpdate: (score: number) => void;
@@ -402,230 +403,35 @@ export class GameEngine {
   }
 
   private playCoinSound() {
-    if (!this.audioContext) return;
-    
-    const oscillator = this.audioContext.createOscillator();
-    const gainNode = this.audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(this.audioContext.destination);
-    
-    // Mario-like coin sound frequencies
-    oscillator.frequency.setValueAtTime(988, this.audioContext.currentTime);
-    oscillator.frequency.setValueAtTime(1319, this.audioContext.currentTime + 0.1);
-    
-    oscillator.type = 'square';
-    
-    // Quick fade out
-    gainNode.gain.setValueAtTime(0.3, this.audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
-    
-    oscillator.start(this.audioContext.currentTime);
-    oscillator.stop(this.audioContext.currentTime + 0.2);
+    goofy()?.coin();
   }
 
   private playJumpSound() {
-    if (!this.audioContext) return;
-    
-    const oscillator = this.audioContext.createOscillator();
-    const gainNode = this.audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(this.audioContext.destination);
-    
-    // Quick upward sweep for jump
-    oscillator.frequency.setValueAtTime(200, this.audioContext.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(600, this.audioContext.currentTime + 0.1);
-    
-    oscillator.type = 'square';
-    
-    gainNode.gain.setValueAtTime(0.2, this.audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
-    
-    oscillator.start(this.audioContext.currentTime);
-    oscillator.stop(this.audioContext.currentTime + 0.1);
+    goofy()?.jump();
   }
 
   private playDeathSound() {
-    if (!this.audioContext) return;
-    
-    // Funny "bonk" sound - soft and comedic
-    const oscillator = this.audioContext.createOscillator();
-    const gainNode = this.audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(this.audioContext.destination);
-    
-    // Gentle downward sweep with wobble for comedy
-    oscillator.frequency.setValueAtTime(200, this.audioContext.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(60, this.audioContext.currentTime + 0.2);
-    
-    oscillator.type = 'sine'; // Soft, friendly sound
-    
-    // Very gentle volume - fade in slightly then fade out for smooth "boop" effect
-    gainNode.gain.setValueAtTime(0, this.audioContext.currentTime);
-    gainNode.gain.linearRampToValueAtTime(0.08, this.audioContext.currentTime + 0.02); // Much quieter!
-    gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
-    
-    oscillator.start(this.audioContext.currentTime);
-    oscillator.stop(this.audioContext.currentTime + 0.2);
+    goofy()?.pratfall();
   }
 
   private playLevelClearSound() {
-    if (!this.audioContext) return;
-    
-    // Short, pleasant victory jingle (much shorter and quieter)
-    const notes = [523, 659, 784]; // C, E, G
-    const noteDuration = 0.12;
-    
-    notes.forEach((frequency, index) => {
-      const oscillator = this.audioContext!.createOscillator();
-      const gainNode = this.audioContext!.createGain();
-      
-      oscillator.connect(gainNode);
-      gainNode.connect(this.audioContext!.destination);
-      
-      oscillator.frequency.setValueAtTime(frequency, this.audioContext!.currentTime);
-      oscillator.type = 'sine'; // Softer sine wave instead of square
-      
-      const startTime = this.audioContext!.currentTime + index * noteDuration;
-      gainNode.gain.setValueAtTime(0.15, startTime); // Much quieter
-      gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + noteDuration);
-      
-      oscillator.start(startTime);
-      oscillator.stop(startTime + noteDuration);
-    });
+    goofy()?.fanfare();
   }
 
   private playStompSound() {
-    if (!this.audioContext) return;
-    
-    // Fun cartoonish "squash" sound with multiple layers
-    
-    // Layer 1: Quick descending "bonk"
-    const bonkOsc = this.audioContext.createOscillator();
-    const bonkGain = this.audioContext.createGain();
-    bonkOsc.connect(bonkGain);
-    bonkGain.connect(this.audioContext.destination);
-    
-    bonkOsc.frequency.setValueAtTime(800, this.audioContext.currentTime);
-    bonkOsc.frequency.exponentialRampToValueAtTime(150, this.audioContext.currentTime + 0.08);
-    bonkOsc.type = 'square';
-    
-    bonkGain.gain.setValueAtTime(0.3, this.audioContext.currentTime);
-    bonkGain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
-    
-    bonkOsc.start(this.audioContext.currentTime);
-    bonkOsc.stop(this.audioContext.currentTime + 0.1);
-    
-    // Layer 2: Bass "thump" for impact
-    const thumpOsc = this.audioContext.createOscillator();
-    const thumpGain = this.audioContext.createGain();
-    thumpOsc.connect(thumpGain);
-    thumpGain.connect(this.audioContext.destination);
-    
-    thumpOsc.frequency.setValueAtTime(120, this.audioContext.currentTime);
-    thumpOsc.frequency.exponentialRampToValueAtTime(30, this.audioContext.currentTime + 0.12);
-    thumpOsc.type = 'sine';
-    
-    thumpGain.gain.setValueAtTime(0.4, this.audioContext.currentTime);
-    thumpGain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.15);
-    
-    thumpOsc.start(this.audioContext.currentTime);
-    thumpOsc.stop(this.audioContext.currentTime + 0.15);
-    
-    // Layer 3: Quick "pop" at the end for comedy
-    const popOsc = this.audioContext.createOscillator();
-    const popGain = this.audioContext.createGain();
-    popOsc.connect(popGain);
-    popGain.connect(this.audioContext.destination);
-    
-    popOsc.frequency.setValueAtTime(400, this.audioContext.currentTime + 0.05);
-    popOsc.frequency.exponentialRampToValueAtTime(200, this.audioContext.currentTime + 0.1);
-    popOsc.type = 'triangle';
-    
-    popGain.gain.setValueAtTime(0.2, this.audioContext.currentTime + 0.05);
-    popGain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.12);
-    
-    popOsc.start(this.audioContext.currentTime + 0.05);
-    popOsc.stop(this.audioContext.currentTime + 0.12);
+    goofy()?.squash();
   }
 
   private playLavaSound() {
-    if (!this.audioContext) return;
-    
-    // Gentle "sizzle" sound for lava death - comedic not scary
-    const sizzleOsc = this.audioContext.createOscillator();
-    const sizzleGain = this.audioContext.createGain();
-    sizzleOsc.connect(sizzleGain);
-    sizzleGain.connect(this.audioContext.destination);
-    
-    sizzleOsc.frequency.setValueAtTime(300, this.audioContext.currentTime);
-    sizzleOsc.frequency.exponentialRampToValueAtTime(80, this.audioContext.currentTime + 0.25);
-    sizzleOsc.type = 'triangle'; // Much softer than sawtooth
-    
-    // Gentle fade in and out - no abrupt start
-    sizzleGain.gain.setValueAtTime(0, this.audioContext.currentTime);
-    sizzleGain.gain.linearRampToValueAtTime(0.1, this.audioContext.currentTime + 0.03); // Much quieter
-    sizzleGain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.25);
-    
-    sizzleOsc.start(this.audioContext.currentTime);
-    sizzleOsc.stop(this.audioContext.currentTime + 0.25);
+    goofy()?.hotFoot();
   }
 
   private playShieldSound() {
-    if (!this.audioContext) return;
-    
-    // Magical "whoosh" power-up sound
-    const shield1 = this.audioContext.createOscillator();
-    const shield2 = this.audioContext.createOscillator();
-    const shieldGain = this.audioContext.createGain();
-    
-    shield1.connect(shieldGain);
-    shield2.connect(shieldGain);
-    shieldGain.connect(this.audioContext.destination);
-    
-    shield1.frequency.setValueAtTime(400, this.audioContext.currentTime);
-    shield1.frequency.exponentialRampToValueAtTime(800, this.audioContext.currentTime + 0.2);
-    shield2.frequency.setValueAtTime(600, this.audioContext.currentTime);
-    shield2.frequency.exponentialRampToValueAtTime(1200, this.audioContext.currentTime + 0.2);
-    
-    shield1.type = 'sine';
-    shield2.type = 'sine';
-    
-    shieldGain.gain.setValueAtTime(0.25, this.audioContext.currentTime);
-    shieldGain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.25);
-    
-    shield1.start(this.audioContext.currentTime);
-    shield2.start(this.audioContext.currentTime);
-    shield1.stop(this.audioContext.currentTime + 0.25);
-    shield2.stop(this.audioContext.currentTime + 0.25);
+    goofy()?.powerUp();
   }
 
   private playSecretSound() {
-    if (!this.audioContext) return;
-    
-    // Magical treasure sound - ascending arpeggio
-    const notes = [523, 659, 784, 1047]; // C, E, G, C (octave higher)
-    const noteDuration = 0.08;
-    
-    notes.forEach((frequency, index) => {
-      const oscillator = this.audioContext!.createOscillator();
-      const gainNode = this.audioContext!.createGain();
-      
-      oscillator.connect(gainNode);
-      gainNode.connect(this.audioContext!.destination);
-      
-      oscillator.frequency.setValueAtTime(frequency, this.audioContext!.currentTime);
-      oscillator.type = 'sine';
-      
-      const startTime = this.audioContext!.currentTime + index * noteDuration;
-      gainNode.gain.setValueAtTime(0.3, startTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + noteDuration * 2);
-      
-      oscillator.start(startTime);
-      oscillator.stop(startTime + noteDuration * 2);
-    });
+    goofy()?.sparkle();
   }
 
   private createParticles(x: number, y: number, count: number, colors: string[]) {

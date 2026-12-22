@@ -1,3 +1,4 @@
+import { goofy } from '@/vibequest/lib/goofyAudio';
 export interface FighterPlayer {
   id: 1 | 2;
   x: number;
@@ -91,6 +92,7 @@ export class MultiplayerFighterEngine {
   private keys: { [key: string]: boolean } = {};
   private prevKeys: { [key: string]: boolean } = {};
   private images: { [key: string]: HTMLImageElement } = {};
+  /** Sound is goofyAudio's shared kit now; this engine no longer opens a context of its own. */
   private audioContext: AudioContext | null = null;
   /** Aborted on dispose(): removes every window listener this engine added. */
   private teardown = new AbortController();
@@ -144,7 +146,6 @@ export class MultiplayerFighterEngine {
     this.player2 = this.createPlayer(2, 800, 400);
     
     this.setupEventListeners();
-    this.initAudio();
   }
 
   private createPlayer(id: 1 | 2, x: number, y: number): FighterPlayer {
@@ -177,14 +178,6 @@ export class MultiplayerFighterEngine {
       energy: this.MAX_ENERGY,
       maxEnergy: this.MAX_ENERGY,
     };
-  }
-
-  private initAudio() {
-    try {
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (e) {
-      console.warn('Web Audio API not supported');
-    }
   }
 
   private setupEventListeners() {
@@ -984,110 +977,32 @@ export class MultiplayerFighterEngine {
 
   // Sound effects
   private playJumpSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(300, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(600, this.audioContext.currentTime + 0.1);
-    osc.type = 'square';
-    gain.gain.setValueAtTime(0.1, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.1);
+    goofy()?.jump();
   }
 
   private playShootSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(800, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(200, this.audioContext.currentTime + 0.08);
-    osc.type = 'sawtooth';
-    gain.gain.setValueAtTime(0.15, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.08);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.08);
+    goofy()?.pew();
   }
 
   private playChargedShotSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(400, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1200, this.audioContext.currentTime + 0.05);
-    osc.frequency.exponentialRampToValueAtTime(100, this.audioContext.currentTime + 0.2);
-    osc.type = 'sawtooth';
-    gain.gain.setValueAtTime(0.25, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.2);
+    goofy()?.bigZap();
   }
 
   private playDashSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(200, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(800, this.audioContext.currentTime + 0.05);
-    osc.frequency.exponentialRampToValueAtTime(400, this.audioContext.currentTime + 0.1);
-    osc.type = 'triangle';
-    gain.gain.setValueAtTime(0.2, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.1);
+    goofy()?.whoosh({}, 0.18);
   }
 
   private playShieldSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(600, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(1200, this.audioContext.currentTime + 0.1);
-    osc.type = 'sine';
-    gain.gain.setValueAtTime(0.15, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.15);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.15);
+    goofy()?.bubble();
   }
 
   private playDeflectSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(1000, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(2000, this.audioContext.currentTime + 0.05);
-    osc.type = 'square';
-    gain.gain.setValueAtTime(0.1, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.08);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.08);
+    goofy()?.ricochet();
   }
 
   private playHitSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(150, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(50, this.audioContext.currentTime + 0.15);
-    osc.type = 'sine';
-    gain.gain.setValueAtTime(0.2, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.15);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.15);
+    goofy()?.thwack();
+    goofy()?.ouch();
   }
 
   restart() {

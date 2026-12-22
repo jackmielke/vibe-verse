@@ -32,7 +32,7 @@ await page.route("**/functions/v1/**", (r) => r.fulfill({ status: 200, contentTy
 await page.addInitScript(() => { try { localStorage.removeItem("city.squad"); } catch { /* */ } });
 
 console.log("· loading Vibe City");
-await page.goto(`${BASE}/city?spawn=hub&squad`, { waitUntil: "domcontentloaded", timeout: 300000 });
+await page.goto(`${BASE}/city?spawn=hub`, { waitUntil: "domcontentloaded", timeout: 300000 });
 await page.waitForFunction(() => !!window.__cityCrash && !!window.__citySquad && !!window.__cityWarp, null, { timeout: 300000 });
 await page.waitForTimeout(8000);
 await page.evaluate(() => window.__cityDay(true));
@@ -54,7 +54,9 @@ const warp = async (x, y, z, cam) => {
 
 await warp(0, 0, -4, [9, 0.25, Math.PI]);
 console.log("· open the squad and type 'protect me'");
-await page.getByTestId("squad-toggle").click();
+await page.getByTestId("hud-more").click(); // the squad lives under More
+await page.waitForTimeout(1000);
+await page.getByTestId("hud-squad").click();
 await page.getByTestId("squad-input").fill("protect me");
 await page.getByTestId("squad-input").press("Enter");
 await page.waitForFunction(() => window.__citySquad.roster().every((g) => g.loaded), null, { timeout: 240000 });

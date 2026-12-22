@@ -125,6 +125,15 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/test/buildLimits.test.ts`) refuses rewrites, and the workflow caps the
   diff (`MAX_LINES` 5000, `MAX_FILES` 25) and the agent's spend
   (`--max-budget-usd`, Fast 3, Smart 12).
+- **Kai's credits, the plan and No limits** (Jack, Dec 22 2026).
+  `CREDITS_FOR` in the function gives a person their own daily number (Kai
+  1,000). Only `PLAN_OWNERS` (Jack) may bill the Claude plan: Anthropic does
+  not allow a Pro/Max plan to run other people's requests, so every other
+  builder, admins included, bills the console key. Admins get a **No limits**
+  switch in the panel: no daily credits, no `tooBig()`, prompts to 8,000
+  characters, and the workflow's caps go to 40,000 lines, 200 files and
+  USD 15 Fast / 60 Smart. The fences (no database, nothing existing deleted)
+  stay on in every mode.
 - **Event invites** (Jack, Dec 9: a party where every guest ships a build).
   Admins make a QR in the panel's **Invite** tab (profile menu, Event
   invite). Scanning opens `/party?i=<invite>` (`src/pages/EventJoin.tsx`;
@@ -193,6 +202,19 @@ Every coin is a row in `vibe_balances`, moved only by edge functions
   `users.vibecoin_balance` again; it is dead. A city payout that is already
   minted on the server (`game_reward`) must call `refreshVibecoin()`, not add
   to the mirror, or it pays twice.
+
+## Shared city settings (sky, weather, holiday)
+
+`world_settings` rows (`time_mode`, `weather`, `holiday`) are how a God mode
+pick reaches everybody in /city. Write them only through `putWorldSetting`
+(`src/city/worldSettings.ts`). **A supabase-js query builder sends nothing
+until it is awaited or then'd**, and `void supabase.from(..).upsert(..)` is a
+silent no-op: that is how every pick stayed on the picker's screen from Dec 2
+to Dec 22 2026 while the row sat unchanged since June.
+`src/test/cityWorldSettings.test.ts` holds it. Weather holds an hour
+(`WEATHER_HOLD_MS`), a sky pick until SF's next real change or 30 min. Modes
+are `WEATHERS` in `src/components/city/weather.ts`; the Snack Storm's food is
+`snacks.ts`. `__cityDebug.weather(kind)` switches it locally for a check.
 
 ## Glitch Guard (Vibe City's frame budget)
 
@@ -629,6 +651,42 @@ company's names or marks.
   runs both stunts, the slow-car case and the map pin.
 
 
+
+## Flipper (ride sea animals in Vibe City)
+
+Glowtide's riding, carried into /city's own seas (Jack, Dec 22 2026: "call
+this Flipper"): `src/city/flipper/` (`layout.ts` pure: the five animals and
+their stats, the portal spot, `swimmable`, `deeperHeading`, trick names;
+`index.ts` the portal, the transform and the ride) plus
+`src/components/city/FlipperHud.tsx`. Glowtide stays its own game.
+
+- **The portal** stands in the surf on the south beach at x = -100, beside
+  the Opera House deck (`portalSpot` walks south from z 150 to the first
+  wet sand). Stepping into the ring opens the picker (also E near it):
+  dolphin, orca, great white, swordfish, sea otter, with portraits rendered
+  once on a throwaway renderer (`animalPortraits`). Picking plays the
+  transform: you rise and spin in the ring, a flash, the animal grows under
+  you, and it leaps out to deep water (`landZ`, about 48 m out).
+- **The ride is Glowtide's `step`** with the city's `seaSurfaceAt` as the
+  surface and a dive capped by the real depth. `swimmable` (depth over
+  `MIN_DEPTH`, not a collision box, inside `SEA_LIMIT`) is the shore guard:
+  a step onto land is undone and the animal turns toward deeper water.
+  W/S speed, A/D steer, Shift boosts, Space hops, C dives, flips in the air
+  with the keys. E or F climbs off onto the nearest beach.
+- Orca and dolphin are Glowtide's `buildCreature`; shark, swordfish and
+  otter are sea life `BodySpec`s (`swordfish`, `seaOtter` in
+  `sealife/bodies.ts`), lifted by each animal's `float`. No real lights.
+- **Friends see your animal** (Jack, Dec 22). While riding, the position
+  broadcast carries `sea: {k, q}` (`flipper.localSea()`); the ghost is
+  already on the seat, posed `rest-ride`, and `flipper.syncRemote` draws
+  the animal under it from `mp.seaPeers()`, the seat offset turned by `q`.
+  No extra messages. `node scripts/city-flipper-two.mjs <dir> [animal]`
+  checks it with two players on `?net=local`.
+- `?spawn=flipper|portal`; `window.__cityFlipper.{ui, go, open, choose(k),
+  leave, sim(input, s), snapCam, state, remotes}`; `sim` steps the ride at 30 Hz
+  without drawing. `node scripts/city-flipper.mjs <dir> [views|picker|ride|all5]`
+  fails if the transform, a breach or the climb off does not happen, or the
+  animal runs aground. Tested in `src/test/cityFlipper.test.ts`.
 
 ## Vibe Hill (cable cars and the Crooked Street)
 
@@ -1709,6 +1767,27 @@ with your character, and invite friends by link.
   opens your own loft as a visitor sees it. Do not edit `src/` while it runs:
   Vite hot-reloads the page and the shots come out in the wrong mode.
 
+## Vibe Quest's sound (Sky Explorer)
+
+Every mode in `/vibequest` plays through one synthesised kit,
+`src/vibequest/lib/goofyAudio.ts` (Jack, Dec 22 2026: "state of the art,
+erring on the side of a little goofy"). Nothing is fetched or generated:
+each sound is a recipe of oscillators, filtered noise, struck-metal partials
+and vowel formants, drawn a little differently every time, through a
+compressor and a room reverb that changes with the scene (`room('furnace')`).
+
+- One shared AudioContext (`goofy()`); a screen that plays holds it
+  (`holdGoofy`/`releaseGoofy`, which fades that screen's scene), and leaving
+  the page closes it (`closeGoofy`). Engines just call `goofy()?.coin()`.
+- The Metal Mechanic has a tuba oompah `march(1)`, and inside the furnace
+  `march(2)` plus `furnaceAmbience()`. Loops stop with `stopLoop` or the scene.
+- A new sound is a method on the kit. `node scripts/goofy-render.mjs <dir>
+  [name]` renders every recipe to WAV through an OfflineAudioContext and
+  prints peak and RMS; it fails on a silent or clipping sound. Keep one-shots
+  near -15 to -25 dB peak and beds near -29 dB RMS.
+- Sloopy used to ask ElevenLabs to generate four effects on every visit; it
+  uses the kit now (its boss music fetch is unchanged).
+
 ## Glowtide (`/glowtide`, the orca ride)
 
 Ride an orca or a dolphin as your own character through a neon night sea
@@ -1731,6 +1810,32 @@ the loop, bloom and the director) plus `src/pages/Glowtide.tsx`.
 - Rings give back less time as a run goes on (`ringTime`), so every run ends;
   the autopilot lasts about 160 s. `src/test/glowtide.test.ts` holds it to
   75% of every ring kind.
-- `?go`, `?mount=dolphin`, `?mode=free`, `?auto=1`; `window.__glowtide.{state,
+- **Big Air** (Jack, Dec 22: "huge waves where we can catch massive air"):
+  mode `air`, 90 s, no rings. `setBigSwell(1)` adds a long rolling swell
+  (`big` in `course.ts`, up to `BIG_A` 13 m) to `waveH`, and the ocean
+  shader gets the same term through `uBig`. In big mode `step` is called with
+  `glue`, so the animal rides the face and leaves the water at the crest
+  when the swell falls away faster than gravity; height off the water at
+  landing pays 30 a metre. `newGame` resets the swell for every other mode.
+  `?mode=air`; the test holds it to over 12 m of air.
+- `?go`, `?mount=dolphin`, `?mode=free|air`, `?auto=1`; `window.__glowtide.{state,
   settle(s, auto), shot(kind), inspect(dx, dy, dz), auto, pause, snapshot}`;
   `node scripts/glowtide-shot.mjs <dir> [views|phone|card]`.
+
+## Flag War online (`/flag-war?room=ABCD`)
+
+Up to six people, one flag each, the computer plays the rest:
+`src/flagwar/room.ts` (pure, tested in `src/test/flagwarRoom.test.ts`) plus
+`net.ts` (one Realtime broadcast channel per room, no presence).
+
+- **The host decides.** The room's creator runs `game.ts` and broadcasts a
+  snapshot (islands stripped, rebuilt from the seed) after anything changes.
+  Everybody else sends `act` (recruit, propose, answer) and `plan` (arrows,
+  Ready). Only the host's module-level dice ever roll.
+- Proposals to a person become `offers` with a `to`; they last until the turn.
+- A quiet host is replaced by the lowest seated id still here, from the state
+  it already has; a person gone 45 s (or who closed the tab) is steered by the
+  computer until they return; latecomers can take over a computer flag. Once
+  half the flags are Ready, the rest have 60 s.
+- Check it: `?net=local` runs the same room between tabs of one browser
+  context; `window.__flagwar.room()` is the Room.
