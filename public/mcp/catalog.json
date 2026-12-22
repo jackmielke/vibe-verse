@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T10:10:42.482Z",
+ "generated": "2026-12-22T16:26:39.683Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4494,6 +4494,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🪜",
+   "title": "Planet Blueprint: a cracked blue planet full of stairs",
+   "body": "There is a new planet over the sea west of Vibe City. The Bureau ordered one smooth blue ball to file away everything it ever stopped, then a seed got in and split it into three canyons of stairs, gardens and stacked houses. Climb the Long Vine from the end of Vibe Pier, or fly in through the round door. Carry six stopped builds back to the people who made them, ride a lily pad down the Pour, and find out what is in the last drawer.",
+   "route": "/city?spawn=blueprint",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "💀",
    "title": "Skeletons raid the Life Star",
    "body": "There is a big red button in the Life Star's command center, and pressing it is a bad idea. Watch the skeleton ships come round the planet and land in the dock, then help the Green Hats hold it. Skeletons have the worst aim in the universe, your seeds turn them into flower beds, and there are six different endings to find. Kai dreamed up the ships, the Green Hats and the secret doors.",
@@ -4962,14 +4970,6 @@
    "title": "The Volt Loop: drive the flying car up a giant curved ramp",
    "body": "The flying car is easy to find now: a soft beam of light over the Volt Skyport and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
    "route": "/city?spawn=roadster",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "📖",
-   "title": "Story mode now plays Vibe Life, starting with First Light",
-   "body": "Open 📖 Story in Vibe City and play the first episode of Season 1 yourself. Vibey wakes up alone on the beach, meets you, and sends you off to find driftwood, a shell and some sea glass so it can build the very first lamp. Every line is voiced by the Season 1 cast, with Vibey in its British robot voice. More episodes are on the way.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

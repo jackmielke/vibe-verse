@@ -1792,6 +1792,48 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [names]` (`play` finishes the
   whole game and fails if a step does not land).
 
+## Planet Blueprint
+
+A 180 m cobalt ball low over the sea west of /city, centre (-520, 130, 120),
+cracked open into three canyons of stairs, terraces and stacked houses (Jack,
+Dec 22 2026: "the fourth photo, where there are the stairs and stuff"):
+`src/city/blueprint/` (`layout.ts` pure and every number, `draw.ts` the one
+shader and the geometry builder, `signs.ts` the sign atlas, `exterior.ts`,
+`interior.ts`, `things.ts` whatever moves, `folk.ts`, `audio.ts`, `index.ts`
+what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
+
+- **The story.** The Bureau ordered one perfect ball ("Form 1: One (1) ball.
+  Blue. Smooth.") to file every stopped build in. A seed came in on a scrap of
+  its yellow tape from the flattened cardboard city, sprouted, and split it in
+  three. The people whose builds were in the drawers climbed up to ask for
+  them back, and stayed. Six drawers in the Filing Room are open: carry each
+  build (E) to its owner in a canyon yard and the planet changes for good on
+  that device. Then the last drawer opens on the first form ever filed, the
+  Grand Inspector's own, from when they were a chick.
+- **Floors above floors.** Nothing here is a box. `airAt(x, z)` in layout.ts
+  lists the open spans of a column and everything (`supportAt`, `blockedAt`,
+  `ceilingAt`, `sightLine`) reads it, through `CollisionWorld`'s `hollow`
+  option. That is on purpose not a kind in `solids.ts`: those have one top per
+  column. Change a number in layout.ts and the walls you see and the walls you
+  hit both move; `src/test/cityBlueprint.test.ts` walks every canyon, the
+  corridors and the gates.
+- **Ways up**: jetpack, the Long Vine (Vibe Pier's end bollard, or the raft
+  under the planet), or a jet or the Volt Roadster (`catches`, then `dock`).
+  Vine, slide and swing are clock functions and go to friends as ride tags
+  (`bp:...`). Going down the Pour on a lily pad ends in the sea by the raft.
+- **Only what you can see is drawn**: the hall from its door or a landing, the
+  garden from above or inside, leaves by distance. No real lights: lamps,
+  windows and halos are emissive, eased by night. City clouds thin out as they
+  reach it (`updateClouds`), or one fills the garden.
+- `grid()` surfaces must be continuous in v: a step function gives zero
+  normals, which draws black.
+- Progress is localStorage `city.blueprint`; coins once per device (`PAY`).
+- `?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine`;
+  `window.__cityBlueprint.{go, put, at, act, near, spots, spot, seek, home,
+  reset, state}`; `node scripts/city-blueprint.mjs <dir>
+  [views|inside|play|home|rides|walk|dock|phone] [names]` (`play` carries all
+  six home and fails if a step does not land).
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

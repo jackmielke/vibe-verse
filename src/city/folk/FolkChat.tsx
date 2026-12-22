@@ -101,7 +101,7 @@ export default function FolkChat({ near, open, look, onOpen, onClose, onSay }: F
     return (
       <>
       {pill}
-      <div className="pointer-events-none fixed inset-x-0 bottom-36 z-40 flex justify-center md:bottom-24">
+      <div className="pointer-events-none fixed inset-x-0 bottom-36 z-40 flex justify-center md:bottom-24" data-folk-pill>
         <button
           className="pointer-events-auto rounded-full bg-violet-600/90 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-violet-500"
           onClick={(e) => {

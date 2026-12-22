@@ -193,6 +193,9 @@ import { BurjHud } from "@/city/burj/BurjHud";
 import { buildLifeStar, type LifeStar, type StarSpawn } from "@/city/lifestar";
 import { SHORE_PAD as LIFE_PAD } from "@/city/lifestar/layout";
 import { LifeStarHud } from "@/city/lifestar/LifeStarHud";
+import { buildBlueprint, type Blueprint, type BlueprintSpawn } from "@/city/blueprint";
+import { CENTER as BLUEPRINT_AT, R as BLUEPRINT_R } from "@/city/blueprint/layout";
+import { BlueprintHud } from "@/city/blueprint/BlueprintHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
@@ -652,6 +655,14 @@ const DIRECT_SPAWNS = new Set([
   "lifelift",
   "commandcenter",
   "cradle",
+  "blueprint",
+  "bluecanyons",
+  "longsteps",
+  "lanterncut",
+  "thepour",
+  "filingroom",
+  "firstgarden",
+  "longvine",
   "fair",
   "worldsfair",
   "vibe64",
@@ -1554,6 +1565,12 @@ export default function City() {
   const lifeStarSpawnRef = useRef<((where: StarSpawn) => void) | null>(null);
   const lifeStarUiRef = useRef<(() => ReturnType<LifeStar["ui"]>) | null>(null);
   const readLifeStar = useCallback(() => lifeStarUiRef.current?.() ?? null, []);
+  // Planet Blueprint, off the west shore (src/city/blueprint).
+  const blueprintRef = useRef<Blueprint | null>(null);
+  const blueprintActRef = useRef<(() => boolean) | null>(null);
+  const blueprintSpawnRef = useRef<((where: BlueprintSpawn) => void) | null>(null);
+  const blueprintUiRef = useRef<(() => ReturnType<Blueprint["ui"]>) | null>(null);
+  const readBlueprint = useCallback(() => blueprintUiRef.current?.() ?? null, []);
   const parkSpawnRef = useRef<((k?: ParkRide) => void) | null>(null);
   const parkActRef = useRef<(() => void) | null>(null);
   const parkHopRef = useRef<(() => void) | null>(null);
@@ -3391,6 +3408,23 @@ export default function City() {
     lifeStarRef.current = lifeStar;
     lifeStarUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? lifeStar.ui(player.position) : null);
     lifeStarActRef.current = () => lifeStar.act(player.position);
+    // Planet Blueprint: the Bureau's perfect ball, cracked open and lived in
+    // (src/city/blueprint). Its floors and walls are computed, not boxed.
+    const blueprint = buildBlueprint({
+      lowDetail: smallScreen,
+      pay: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+    });
+    scene.add(blueprint.group);
+    district.boxes.push(...blueprint.boxes);
+    cityBenches.push(...blueprint.benches);
+    renderer.initTexture(blueprint.texture);
+    blueprintRef.current = blueprint;
+    blueprintUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? blueprint.ui(player.position) : null);
+    blueprintActRef.current = () => blueprint.act(player.position);
     spaceportRef.current = spaceport;
     spaceportActRef.current = () => {
       ensureAudioRef.current?.();
@@ -4616,6 +4650,8 @@ export default function City() {
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
+      reg("planet-blueprint", "Planet Blueprint (canyons, stairs, the round door)", "Space", blueprint.entrance.clone(), ["planet blueprint", "blueprint", "blue canyons", "blue canyon", "canyon planet", "stairs planet", "the round door", "filing room", "first garden", "long steps", "lantern cut", "the pour", "edge swing", "lily pad slide"]);
+      reg("long-vine", "The Long Vine (up to Planet Blueprint)", "Vibe City", blueprint.knot.clone(), ["long vine", "the vine", "vine", "beanstalk"]);
       reg("burj-vibe", "Burj Vibe (the tallest tower, Sky Deck and Sky Jump)", "Vibe City", burj.spawn("burj").pos, ["burj vibe", "burj", "burj khalifa", "khalifa", "dubai", "tallest building", "tallest tower", "tallest", "skyscraper", "the tower", "sky elevator", "glass elevator", "burj sky deck", "observation deck", "sky jump", "skydive", "skydiving", "parachute", "base jump", "paraglide", "paragliding"]);
       reg("burj-fountains", "Burj Lake (the fountain show)", "Vibe City", burj.spawn("lake").pos, ["fountain", "fountains", "fountain show", "dancing fountains", "dubai fountain", "water show", "burj lake", "lake"]);
       reg("vibe-park", "Vibe Park (Hypernova coaster, Sky Drop, Star Swing)", "Vibe City", park.spawn.clone(), ["vibe park", "theme park", "amusement park", "fun park", "funfair", "fairground", "thrill rides", "hypernova", "coaster", "roller coaster", "rollercoaster", "the coaster", "vibe coaster", "loop", "the loop", "drop tower", "sky drop", "free fall", "star swing", "swings", "swing ride", "theme park ride"]);
@@ -5031,7 +5067,7 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r) ?? lifeStar.rideAt(r),
+      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r) ?? lifeStar.rideAt(r) ?? blueprint.rideAt(r),
       onPlay: (ev, from) => {
         if (ev.k === "bus") {
           // Somebody on the Party Bus is calling the crew.
@@ -5364,8 +5400,14 @@ export default function City() {
           const z = Math.sin(t) * d.rad;
           const y = d.y0 + Math.sin(now * 0.00012 + d.bobPhase) * 3;
           d.g.position.set(x, y, z);
+          // Planet Blueprint floats in this band: a cloud thins away as it
+          // reaches it, or it drifts in one side and fills the garden.
+          const gap = Math.hypot(x - BLUEPRINT_AT[0], y - BLUEPRINT_AT[1], z - BLUEPRINT_AT[2]) - BLUEPRINT_R - d.size * 1.5;
+          const thin = Math.max(0, Math.min(1, gap / 70));
+          d.g.visible = thin > 0.02;
+          d.g.scale.setScalar(Math.max(0.01, thin * thin * (3 - 2 * thin)));
           if (d.box) {
-            const half = d.size * 1.0;
+            const half = thin < 0.9 ? -1 : d.size * 1.0;
             d.box.minX = x - half; d.box.maxX = x + half;
             d.box.minZ = z - half; d.box.maxZ = z + half;
             d.box.base = y - d.size * 1.2;
@@ -5760,6 +5802,7 @@ export default function City() {
     let zooRiding = false;
     let zooYaw = 0;
     let zooSpaceHeld = false;
+    let blueprintSat = false;
     let circusRiding = false;
     let parkRiding = false;
     let circusYaw = 0;
@@ -7275,6 +7318,7 @@ export default function City() {
           setBureauReader(true);
         } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && !jetsRef.current?.flying() && !roadsterRef.current?.driving() && lifeStarActRef.current?.()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && !jetsRef.current?.flying() && !roadsterRef.current?.driving() && blueprintActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && heightsActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && chinatownActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && dudeActRef.current?.()) e.preventDefault();
@@ -7541,6 +7585,7 @@ export default function City() {
     const collision = new CollisionWorld(boxes, {
       radius: PLAYER_RADIUS,
       solids,
+      hollow: blueprint.solids,
       // Powder Peak's snow is computed, not boxed.
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
@@ -9116,9 +9161,9 @@ export default function City() {
       setHud({
         alt: Math.max(0, player.position.y),
         spd: vel.length(),
-        jet: (keys.has("Space") || touchJetRef.current) && enteredRef.current && !lifeStar.inside(),
+        jet: (keys.has("Space") || touchJetRef.current) && enteredRef.current && !lifeStar.inside() && !blueprint.busy(),
         // Floating about indoors is not flying: no altimeter in the Playroom.
-        air: airSince > 0 && tNow - airSince > 900 && !lifeStar.inside(),
+        air: airSince > 0 && tNow - airSince > 900 && !lifeStar.inside() && !blueprint.busy(),
         stars: collectedCount,
         totalStars: collectibles.length,
         gems: Math.max(0, Math.round(vibeBalanceRef.current)),
@@ -9837,6 +9882,35 @@ export default function City() {
       trigger: (on: boolean) => (starFireRef.current = on ? "button" : null),
       zoom: (d: number) => (camDist = d),
       eye: () => lifeStar.dev.local(camera.position),
+      calls: () => renderer.info.render.calls,
+    };
+    // /city?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine.
+    blueprintSpawnRef.current = (where) => {
+      const at = blueprint.spawn(where);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__cityBlueprint = {
+      ...blueprint.dev,
+      go: (where: BlueprintSpawn = "door") => blueprintSpawnRef.current?.(where),
+      /** Planet coordinates (its centre is the origin). */
+      put: (x: number, y: number, z: number, yaw?: number) => {
+        player.position.set(x, y, z).add(blueprint.group.position);
+        vel.set(0, 0, 0);
+        peakY = player.position.y;
+        if (yaw !== undefined) camYaw = yaw;
+        camSnap = true;
+      },
+      at: () => blueprint.dev.local(player.position),
+      act: () => blueprint.act(player.position),
+      near: () => blueprint.near(player.position),
+      turn: (yaw: number) => void (camYaw = yaw),
+      ui: () => blueprint.ui(player.position),
+      dock: () => blueprint.dock(player.position),
       calls: () => renderer.info.render.calls,
     };
     // /city?spawn=burj|skydeck|fountain.
@@ -12430,6 +12504,48 @@ export default function City() {
             if (h !== null) modelYaw = h;
           }
         }
+        {
+          // Planet Blueprint: its vines, slide, swing and root carry you, and
+          // the round door takes in a jet or the flying car.
+          const flying = angelJets.flying();
+          const carUp = roadster.driving();
+          if ((flying || carUp) && blueprint.catches(player.position)) {
+            if (flying) angelJets.stow();
+            else roadster.stow();
+            jetChute = false;
+            blueprint.dock(player.position);
+            camSnap = true;
+          }
+          const tm = touchMoveRef.current;
+          const right = keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0, left = keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0;
+          const wasShot = blueprint.riding();
+          const bp = blueprint.update(dt, player.position, camera.position, {
+            sky: { sun: skyUniforms.uSun.value, haze: skyUniforms.uHorizon.value, night: !isDayLook(citySky.get()) },
+            muted: mutedRef.current || cinemaSeatedRef.current,
+            steer: right - left + tm.x,
+            moving: ["KeyW", "KeyA", "KeyS", "KeyD", "Escape"].some((k) => keys.has(k)) || Math.hypot(tm.x, tm.y) > 0.3,
+            grounded: onGround,
+          });
+          if (bp) {
+            player.position.copy(bp);
+            onGround = true;
+            peakY = bp.y;
+          }
+          if (blueprint.busy()) {
+            vel.set(0, 0, 0);
+            const h = blueprint.heading();
+            if (h !== null) modelYaw = h;
+          }
+          if (wasShot && wasShot !== "vine" && !blueprint.riding()) camSnap = true;
+          const sit = blueprint.pose();
+          if (sit && danceId !== sit) {
+            setDance(sit, true);
+            blueprintSat = true;
+          } else if (!sit && blueprintSat) {
+            blueprintSat = false;
+            if (danceId === "rest-bench") setDance(null, true);
+          }
+        }
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
         if (circusRiding && !circus.riding()) {
           circusRiding = false;
@@ -13177,7 +13293,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position) || lifeStar.inside();
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position) || lifeStar.inside() || blueprint.roofed();
           /* Under the sea the snow and the rain stay up top too. They ride a
              box round the player, so a diver in Christmas mode swam through a
              blizzard of white points thirty metres down (Jack, Dec 2). One
@@ -14074,7 +14190,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
-        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag() ?? lifeStar.rideTag(),
+        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag() ?? lifeStar.rideTag() ?? blueprint.rideTag(),
         mount: activeMountRef.current,
         jet: angelJets.localPose(),
         sea: flipper.localSea(),
@@ -14367,7 +14483,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const starDist = lifeStar.camDist();
+        const starDist = lifeStar.camDist() ?? blueprint.camDist();
         const camDistNow = starDist !== null ? Math.min(camDist, starDist) : club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos) || heights.contains(pos) || chinatown.indoors(pos) || dude.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
@@ -14490,7 +14606,7 @@ export default function City() {
         }
         // Binoculars (and dev shots): the landmarks take the camera.
         {
-          const lifeShot = lifeStar.cameraShot(camera.aspect);
+          const lifeShot = lifeStar.cameraShot(camera.aspect) ?? blueprint.cameraShot(camera.aspect);
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot() ?? spaceport.cameraShot();
           const airShot = airport.cameraShot();
@@ -14601,6 +14717,11 @@ export default function City() {
           const eyeOut = lifeStar.scoping();
           fogNow.near = Math.max(fogNow.near, 300);
           fogNow.far = Math.max(fogNow.far, eyeOut ? 2600 : 1350);
+        }
+        // Planet Blueprint is 180 m across: from its stairs you see the whole city.
+        if (blueprint.vista(camera.position)) {
+          fogNow.near = Math.max(fogNow.near, 260);
+          fogNow.far = Math.max(fogNow.far, 1350);
         }
         const wantFar = lifeStar.sealed() && !devShot ? 260 : 3500;
         if (camera.far !== wantFar) {
@@ -15051,6 +15172,12 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       park.dispose();
       burj.dispose();
+      blueprint.dispose();
+      blueprintRef.current = null;
+      blueprintActRef.current = null;
+      blueprintSpawnRef.current = null;
+      blueprintUiRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBlueprint;
       lifeStar.dispose();
       lifeStarRef.current = null;
       lifeStarActRef.current = null;
@@ -15416,6 +15543,13 @@ export default function City() {
       else if (spawn === "lifelift") lifeStarSpawnRef.current?.("shore");
       else if (spawn === "commandcenter") lifeStarSpawnRef.current?.("bridge");
       else if (spawn === "cradle") lifeStarSpawnRef.current?.("cradle");
+      else if (spawn === "blueprint" || spawn === "bluecanyons") blueprintSpawnRef.current?.("door");
+      else if (spawn === "longsteps") blueprintSpawnRef.current?.("steps");
+      else if (spawn === "lanterncut") blueprintSpawnRef.current?.("cut");
+      else if (spawn === "thepour") blueprintSpawnRef.current?.("pour");
+      else if (spawn === "filingroom") blueprintSpawnRef.current?.("hall");
+      else if (spawn === "firstgarden") blueprintSpawnRef.current?.("garden");
+      else if (spawn === "longvine") blueprintSpawnRef.current?.("pier");
       else if (spawn === "burj" || spawn === "burjvibe") burjSpawnRef.current?.("burj");
       else if (spawn === "skydeck" || spawn === "skyjump") burjSpawnRef.current?.("skydeck");
       else if (spawn === "fountain" || spawn === "fountains") burjSpawnRef.current?.("lake");
@@ -18524,6 +18658,7 @@ export default function City() {
           <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
           <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} onFire={(on) => (starFireRef.current = on ? "button" : null)} />
+          <BlueprintHud planet={blueprintRef} read={readBlueprint} isTouch={isTouch} onAct={() => blueprintActRef.current?.()} />
           <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />

@@ -30,6 +30,20 @@ export interface Surface {
   bouncy: number;
 }
 
+/**
+ * A solid with rooms in it: neither a box, nor a round body, nor one height
+ * per column. Planet Blueprint's canyons, tunnel and rooms sit one above
+ * another inside a ball. Every answer is null (or false, or 1) away from it.
+ */
+export interface HollowSolid {
+  /** The highest floor at or below refY. */
+  supportAt(x: number, z: number, refY: number): number | null;
+  isBlocked(x: number, z: number, y: number): boolean;
+  ceilingAt(x: number, z: number, prevY: number, y: number): number | null;
+  /** How far along a -> b can be seen, 0 to 1. */
+  sight(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number;
+}
+
 export interface CollisionOptions {
   /**
    * Terrain that is computed rather than boxed — Powder Peak's snow.
@@ -47,6 +61,8 @@ export interface CollisionOptions {
    * live by reference like `boxes`. See ./solids.ts.
    */
   solids?: Solid[];
+  /** A computed solid with floors above floors (see `HollowSolid`). */
+  hollow?: HollowSolid;
 }
 
 /**
@@ -65,6 +81,7 @@ export class CollisionWorld {
   private readonly radius: number;
   private readonly standHeight: number;
   private readonly solids: Solid[];
+  private readonly hollow: HollowSolid | null;
   /** Reused so the per-frame queries don't allocate. */
   private readonly scratch: Surface = { height: 0, bouncy: 0 };
 
@@ -76,6 +93,7 @@ export class CollisionWorld {
     this.radius = opts.radius;
     this.standHeight = opts.standHeight ?? 1.7;
     this.solids = opts.solids ?? [];
+    this.hollow = opts.hollow ?? null;
   }
 
   private overlapsXZ(b: WorldBox, x: number, z: number) {
@@ -115,6 +133,12 @@ export class CollisionWorld {
       }
     }
 
+    const floor = this.hollow?.supportAt(x, z, refY) ?? null;
+    if (floor !== null && floor > h) {
+      h = floor;
+      out.bouncy = 0;
+    }
+
     const analytic = this.analyticHeightAt?.(x, z) ?? null;
     if (analytic !== null && analytic <= refY + 0.6 && analytic > h) {
       h = analytic;
@@ -152,7 +176,7 @@ export class CollisionWorld {
     for (const s of this.solids) {
       if (solidOverlaps(s, x, y, z, this.radius, this.standHeight, 0.4)) return true;
     }
-    return false;
+    return this.hollow?.isBlocked(x, z, y) ?? false;
   }
 
   /**
@@ -225,6 +249,7 @@ export class CollisionWorld {
       const t = solidRayEnter(s, ax, ay, az, bx, by, bz, pad);
       if (t >= 0 && t < best) best = t;
     }
+    if (this.hollow) best = Math.min(best, this.hollow.sight(ax, ay, az, bx, by, bz));
     return best;
   }
 
@@ -239,7 +264,7 @@ export class CollisionWorld {
         return b.base - head;
       }
     }
-    return null;
+    return this.hollow?.ceilingAt(x, z, prevY, y) ?? null;
   }
 }
 
