@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T06:56:46.155Z",
+ "generated": "2026-12-22T07:20:25.352Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -229,8 +229,8 @@
    "name": "Flag War",
    "emoji": "🚩",
    "kind": "game",
-   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
-   "status": "Playable on phone and desktop, vs five computer nations",
+   "blurb": "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Play the computer, or start a room and send friends the link: up to six people, one flag each. Inspired by the Six-Flag War films.",
+   "status": "Playable on phone and desktop, alone or online with up to six friends",
    "source": "src/flagwar",
    "url": "https://myvibeverse.com/flag-war"
   },
@@ -4445,6 +4445,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🚩",
+   "title": "Flag War with friends",
+   "body": "Start a room in Flag War and send the link. Up to six people each hold a flag and the computer plays the rest. Everybody draws arrows and presses Ready, then every flag moves at once. Trade, alliances and peace between people wait for the other person to say yes, allies see each other's plans, and betrayal still works.",
+   "route": "/flag-war",
+   "world": "Flag War"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🤖",
    "title": "Vibey Pinball",
    "body": "A real pinball table with Vibey the robot in the middle. Roll through the V I B E lanes for 25,000, light targets 1 and 2 for double bonus, then hit Vibey for triple. Hit him three times and he spits out a second ball for VIBEY BOOST multiball. Five balls, up to four players. Tap the left and right halves of your phone to flip.",
@@ -4458,6 +4466,22 @@
    "body": "When somebody else is in the Vibe Verse, the front page shows a green dot with their name. Tap it to see everybody online, their character and which world they are in. You can also change your name straight from Settings now.",
    "route": "/",
    "world": null
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🐬",
+   "title": "Flipper: ride sea animals round Vibe City",
+   "body": "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. E climbs off.",
+   "route": "/city?spawn=flipper",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🏄",
+   "title": "Glowtide Big Air",
+   "body": "A new Glowtide mode with giant rolling waves. Boost up the face, fly off the crest and catch fifteen metres of air, then land clean for the points. Ninety seconds, best air counts.",
+   "route": "/glowtide",
+   "world": "Glowtide"
   },
   {
    "date": "2026-12-22",
@@ -4897,30 +4921,6 @@
    "title": "The Volt Roadster: a sports car that flies",
    "body": "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
    "route": "/city?spawn=roadster",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "✈️",
-   "title": "Vibe Air flies cleaner routes",
-   "body": "Airliners no longer land on the aircraft carrier, which belongs to the jets. The shuttle now flies its laps out over open sea north of the airport, and every Vibe Air flight goes round the islands instead of through them. To reach the jets, take the tender boat to the carrier.",
-   "route": "/city?spawn=airport",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🤫",
-   "title": "Vibe City pipes down",
-   "body": "Fewer pop-ups. The Snow War now comes round once an hour, and you only see it near the parade street or in its two-minute call to arms. No more notices for things happening across town, and the snowball hint only shows when you are standing on snow.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏮",
-   "title": "The Night Market opens after dark",
-   "body": "West of Chinatown, the Vibe Farmers Market sells fruit, bread and Big Foam Hands while San Francisco's sun is up. When it sets, the same stalls turn into a Night Market: paper lanterns, dumplings, boba, a Fortune Cat, sky lanterns you can float over the city, and Glow Gloves that leave light trails wherever your hands go. Find it as Night Market in the travel menu.",
-   "route": "/city?spawn=market",
    "world": "Vibe City"
   }
  ]

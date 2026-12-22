@@ -639,6 +639,36 @@ company's names or marks.
 
 
 
+## Flipper (ride sea animals in Vibe City)
+
+Glowtide's riding, carried into /city's own seas (Jack, Dec 22 2026: "call
+this Flipper"): `src/city/flipper/` (`layout.ts` pure: the five animals and
+their stats, the portal spot, `swimmable`, `deeperHeading`, trick names;
+`index.ts` the portal, the transform and the ride) plus
+`src/components/city/FlipperHud.tsx`. Glowtide stays its own game.
+
+- **The portal** stands in the surf on the south beach at x = -100, beside
+  the Opera House deck (`portalSpot` walks south from z 150 to the first
+  wet sand). Stepping into the ring opens the picker (also E near it):
+  dolphin, orca, great white, swordfish, sea otter, with portraits rendered
+  once on a throwaway renderer (`animalPortraits`). Picking plays the
+  transform: you rise and spin in the ring, a flash, the animal grows under
+  you, and it leaps out to deep water (`landZ`, about 48 m out).
+- **The ride is Glowtide's `step`** with the city's `seaSurfaceAt` as the
+  surface and a dive capped by the real depth. `swimmable` (depth over
+  `MIN_DEPTH`, not a collision box, inside `SEA_LIMIT`) is the shore guard:
+  a step onto land is undone and the animal turns toward deeper water.
+  W/S speed, A/D steer, Shift boosts, Space hops, C dives, flips in the air
+  with the keys. E or F climbs off onto the nearest beach.
+- Orca and dolphin are Glowtide's `buildCreature`; shark, swordfish and
+  otter are sea life `BodySpec`s (`swordfish`, `seaOtter` in
+  `sealife/bodies.ts`), lifted by each animal's `float`. No real lights.
+- `?spawn=flipper|portal`; `window.__cityFlipper.{ui, go, open, choose(k),
+  leave, sim(input, s), snapCam, state}`; `sim` steps the ride at 30 Hz
+  without drawing. `node scripts/city-flipper.mjs <dir> [views|picker|ride|all5]`
+  fails if the transform, a breach or the climb off does not happen, or the
+  animal runs aground. Tested in `src/test/cityFlipper.test.ts`.
+
 ## Vibe Hill (cable cars and the Crooked Street)
 
 A steep San Francisco hill off the west shore, south of the marina, at the
@@ -1761,6 +1791,32 @@ the loop, bloom and the director) plus `src/pages/Glowtide.tsx`.
 - Rings give back less time as a run goes on (`ringTime`), so every run ends;
   the autopilot lasts about 160 s. `src/test/glowtide.test.ts` holds it to
   75% of every ring kind.
-- `?go`, `?mount=dolphin`, `?mode=free`, `?auto=1`; `window.__glowtide.{state,
+- **Big Air** (Jack, Dec 22: "huge waves where we can catch massive air"):
+  mode `air`, 90 s, no rings. `setBigSwell(1)` adds a long rolling swell
+  (`big` in `course.ts`, up to `BIG_A` 13 m) to `waveH`, and the ocean
+  shader gets the same term through `uBig`. In big mode `step` is called with
+  `glue`, so the animal rides the face and leaves the water at the crest
+  when the swell falls away faster than gravity; height off the water at
+  landing pays 30 a metre. `newGame` resets the swell for every other mode.
+  `?mode=air`; the test holds it to over 12 m of air.
+- `?go`, `?mount=dolphin`, `?mode=free|air`, `?auto=1`; `window.__glowtide.{state,
   settle(s, auto), shot(kind), inspect(dx, dy, dz), auto, pause, snapshot}`;
   `node scripts/glowtide-shot.mjs <dir> [views|phone|card]`.
+
+## Flag War online (`/flag-war?room=ABCD`)
+
+Up to six people, one flag each, the computer plays the rest:
+`src/flagwar/room.ts` (pure, tested in `src/test/flagwarRoom.test.ts`) plus
+`net.ts` (one Realtime broadcast channel per room, no presence).
+
+- **The host decides.** The room's creator runs `game.ts` and broadcasts a
+  snapshot (islands stripped, rebuilt from the seed) after anything changes.
+  Everybody else sends `act` (recruit, propose, answer) and `plan` (arrows,
+  Ready). Only the host's module-level dice ever roll.
+- Proposals to a person become `offers` with a `to`; they last until the turn.
+- A quiet host is replaced by the lowest seated id still here, from the state
+  it already has; a person gone 45 s (or who closed the tab) is steered by the
+  computer until they return; latecomers can take over a computer flag. Once
+  half the flags are Ready, the rest have 60 s.
+- Check it: `?net=local` runs the same room between tabs of one browser
+  context; `window.__flagwar.room()` is the Room.

@@ -3,10 +3,14 @@
  * streaks, trick points and the result. The engine feeds it the rider every
  * step and draws whatever it says; the test plays it on the autopilot.
  */
-import { START_TIME, ringTime, makeCourse, ringGauge, ringPoints, type Course, type Ring, type Spark } from "./course";
+import { setBigSwell, START_TIME, ringTime, makeCourse, ringGauge, ringPoints, type Course, type Ring, type Spark } from "./course";
 import { step, type Input, type Mount, type RideEvent, type Rider, makeRider } from "./physics";
 
-export type GameMode = "run" | "free";
+export type GameMode = "run" | "free" | "air";
+
+/** Big Air: one timed session on the giant swell, scored on height and tricks. */
+export const AIR_TIME = 90;
+export const AIR_PER_METRE = 30;
 
 export type GameEvent =
   | RideEvent
@@ -31,6 +35,9 @@ export interface Game {
   score: number;
   trickScore: number;
   over: boolean;
+  /** Big Air: the top of the jump in progress, and the highest yet. */
+  apex: number;
+  bestAir: number;
   /** Sparks for the next few gaps, keyed `${ring}:${k}`; taken ones are removed. */
   sparks: Map<string, Spark>;
   sparkUpTo: number;
@@ -39,9 +46,11 @@ export interface Game {
 export const LOOKAHEAD = 6;
 
 export function newGame(mount: Mount, mode: GameMode, seed = 7): Game {
+  setBigSwell(mode === "air" ? 1 : 0);
   const g: Game = {
     mode, mount, course: makeCourse(seed), rider: makeRider(mount), t: 0,
-    timeLeft: mode === "run" ? START_TIME : Infinity,
+    timeLeft: mode === "run" ? START_TIME : mode === "air" ? AIR_TIME : Infinity,
+    apex: 0, bestAir: 0,
     next: 0, streak: 0, bestStreak: 0, rings: 0, missed: 0, score: 0, trickScore: 0, over: false,
     sparks: new Map(), sparkUpTo: 0,
   };
@@ -65,9 +74,22 @@ export function stepGame(g: Game, inp: Input, dt: number): GameEvent[] {
   if (g.over) return [];
   const r = g.rider;
   g.t += dt;
-  const out: GameEvent[] = step(r, inp, dt, g.t, g.mount);
+  const big = g.mode === "air";
+  const out: GameEvent[] = step(r, inp, dt, g.t, g.mount, undefined, undefined, big);
+  if (r.air) g.apex = Math.max(g.apex, r.y);
 
   for (const e of out.slice()) {
+    if (big && e.k === "land") {
+      // Height over the water you came down on.
+      const h = Math.max(0, g.apex - r.y);
+      g.apex = -Infinity;
+      if (e.clean && h > 3) {
+        g.bestAir = Math.max(g.bestAir, h);
+        const pts = Math.round(h * AIR_PER_METRE);
+        g.score += pts;
+        out.push({ k: "trick", text: `${h.toFixed(1)} m of air`, points: pts });
+      }
+    }
     if (e.k !== "land" || !e.clean) continue;
     const n = e.spins + e.flips;
     if (!n && e.airT < 1.2) continue;
@@ -79,6 +101,16 @@ export function stepGame(g: Game, inp: Input, dt: number): GameEvent[] {
     g.score += points;
     if (g.mode === "run" && n) g.timeLeft += 1;
     out.push({ k: "trick", text: parts.length ? parts.join(" + ") : "Big air", points });
+  }
+
+  if (big) {
+    g.timeLeft -= dt;
+    if (g.timeLeft <= 0) {
+      g.timeLeft = 0;
+      g.over = true;
+      out.push({ k: "over" });
+    }
+    return out;
   }
 
   // The ring ahead.

@@ -26,6 +26,9 @@ export interface Mount {
   length: number;
 }
 
+/** What the ride reads off a mount. Flipper's animals (src/city/flipper) fit it too. */
+export type MountStats = Pick<Mount, "cruise" | "boost" | "turn" | "hop">;
+
 export const MOUNTS: Record<MountKey, Mount> = {
   orca: { key: "orca", name: "Orca", emoji: "🐋", line: "Heavy, smooth, unstoppable. Huge breaches.", cruise: 27, boost: 42, turn: 1.55, hop: 13, length: 8 },
   dolphin: { key: "dolphin", name: "Dolphin", emoji: "🐬", line: "Quicker on the turn and faster flat out.", cruise: 29, boost: 45, turn: 1.95, hop: 13.6, length: 5.6 },
@@ -77,7 +80,7 @@ export type RideEvent =
   | { k: "dive" }
   | { k: "land"; clean: boolean; spins: number; flips: number; airT: number };
 
-export function makeRider(m: Mount, x = 0, z = 0, h = 0): Rider {
+export function makeRider(m: MountStats, x = 0, z = 0, h = 0): Rider {
   return { x, y: SWIM_Y, z, vy: 0, h, speed: m.cruise, air: false, rising: false, diving: false, boosting: false, meter: 0.5, spin: 0, flip: 0, roll: 0, airT: 0, dist: 0, stun: 0 };
 }
 
@@ -89,9 +92,14 @@ export function turns(a: number): { n: number; off: number } {
   return { n, off: Math.abs(a - n * TAU) };
 }
 
-export function step(r: Rider, inp: Input, dt: number, t: number, m: Mount): RideEvent[] {
+/**
+ * `surfAt` is the sea under the rider: Glowtide's own swell by default, Vibe
+ * City's `seaSurfaceAt` for Flipper. `deep` is how far under it a held dive
+ * goes (Glowtide's is a fixed depth).
+ */
+export function step(r: Rider, inp: Input, dt: number, t: number, m: MountStats, surfAt: (x: number, z: number, t: number) => number = waveH, deep?: number, glue = false): RideEvent[] {
   const ev: RideEvent[] = [];
-  const surf = waveH(r.x, r.z, t);
+  const surf = surfAt(r.x, r.z, t);
   const steer = clamp(inp.steer, -1, 1);
 
   // Speed.
@@ -126,8 +134,30 @@ export function step(r: Rider, inp: Input, dt: number, t: number, m: Mount): Rid
         r.airT = 0;
         ev.push({ k: "breach", power: r.vy });
       }
+    } else if (glue && !r.diving && r.y > surf - 1.2) {
+      // Big Air: the body rides the face of the swell exactly, and when the
+      // sea falls away under it faster than gravity can follow (the crest),
+      // it keeps going up. That is the launch.
+      const sp = r.speed * dt;
+      const s1 = surfAt(r.x + Math.sin(r.h) * sp, r.z + Math.cos(r.h) * sp, t + dt);
+      const vs = (s1 - surf) / dt;
+      if (r.vy > 4 && r.vy - vs > G * dt * 1.15) {
+        r.air = true;
+        r.airT = 0;
+        ev.push({ k: "breach", power: r.vy });
+        r.y += r.vy * dt;
+      } else {
+        r.vy = vs;
+        r.y = surf + SWIM_Y;
+        if (inp.jump) {
+          r.air = true;
+          r.airT = 0;
+          r.vy = Math.max(vs, 0) + m.hop + r.speed * 0.05;
+          ev.push({ k: "hop" });
+        }
+      }
     } else {
-      const goal = r.diving ? DEEP_Y : surf + SWIM_Y;
+      const goal = r.diving ? (deep === undefined ? DEEP_Y : surf - deep) : surf + SWIM_Y;
       r.vy += ((goal - r.y) * 9 - r.vy * 4.6) * dt;
       r.y += r.vy * dt;
       if (inp.jump && r.y > surf - 1.3) {

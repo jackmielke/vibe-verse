@@ -59,6 +59,14 @@ type Mode = 'ready' | 'banner' | 'intro' | 'fight' | 'dying' | 'won' | 'lost';
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; g: number; glow?: boolean; grow?: boolean; spin?: number; rot?: number; kind?: 'dot' | 'chip' | 'leaf' }
 interface Bolt { x: number; y: number; vx: number; vy: number; life: number }
+/** Jack, Dec 22 2026: flowers the fertilizer grows in the Super Fly's garden, to stand on. */
+const FLOWERS = [
+  { x: 150, h: 95, petal: '#ff7eb6', grow: 0.0 },
+  { x: 360, h: 165, petal: '#b48cff', grow: 0.35 },
+  { x: 800, h: 120, petal: '#ffb347', grow: 0.7 },
+] as const;
+const FLOWER_W = 96;
+const FLOWER_GROW = 1.4;
 interface Tri { x: number; y: number; vx: number; vy: number; rot: number; spin: number; age: number }
 interface Fly { x: number; y: number; vx: number; vy: number; seed: number; eaten: boolean; stuck: boolean; off: number }
 
@@ -144,6 +152,8 @@ export class GardenGuardEngine {
   // phase 3: the super fly
   private sf = { x: 620, y: 300, scale: 0.12, t: 1.6, wind: 0, recoil: 0, glow: 0, path: 0, intro: 0, dir: -1, volley: 0 };
   private tris: Tri[] = [];
+  /** seconds the flowers have been growing */
+  private flowerT = 0;
 
   constructor(private canvas: HTMLCanvasElement, private config: GardenConfig) {
     this.ctx = canvas.getContext('2d')!;
@@ -247,7 +257,7 @@ export class GardenGuardEngine {
     this.hpMax = GARDEN_BOSSES[i].hp;
     this.hp = this.hpMax;
     this.hitFlash = 0;
-    this.tris = []; this.bolts = [];
+    this.tris = []; this.bolts = []; this.flowerT = 0;
     this.config.onBossHealthUpdate(this.hp, this.hpMax);
     this.config.onPhase?.(i + 1, GARDEN_BOSSES[i].name);
     Object.assign(this.sh, { x: W / 2, y: -120, state: 'hover', t: 1.0, tilt: 0, dirt: 0, combo: 0 });
@@ -322,6 +332,8 @@ export class GardenGuardEngine {
   private update(dt: number) {
     this.clock += dt;
     this.modeT += dt;
+    // the spilled fertilizer grows the flowers once the Super Fly has drunk
+    if (this.phase === 2 && !(this.mode === 'intro' && this.modeT < 2.3) && this.mode !== 'banner') this.flowerT += dt;
     this.shake = Math.max(0, this.shake - dt * 1.6);
     if (this.hitFlash > 0) this.hitFlash -= dt;
 
@@ -421,7 +433,26 @@ export class GardenGuardEngine {
     if (!jump && p.vy < -260 && p.jumps === 1) p.vy = lerp(p.vy, -260, Math.min(1, dt * 12));
     p.jumpHeld = !!jump;
     p.vy += GRAVITY * dt;
+    const prevFeet = p.y + PH;
     p.x += p.vx * dt; p.y += p.vy * dt;
+    // the flower tops are one-way floors: land on them from above, walk off the edge
+    let onFlower = false;
+    if (this.phase === 2) {
+      for (let i = 0; i < FLOWERS.length; i++) {
+        const top = this.flowerTop(i);
+        if (top === null) continue;
+        const fl = FLOWERS[i];
+        if (p.x + PW - 10 < fl.x - FLOWER_W / 2 || p.x + 10 > fl.x + FLOWER_W / 2) continue;
+        const feet = p.y + PH;
+        const standing = p.onGround && Math.abs(prevFeet - top) < 14;
+        if ((p.vy >= 0 && prevFeet <= top + 10 && feet >= top) || standing) {
+          if (!p.onGround && p.vy > 200) p.squash = 0.22;
+          p.y = top - PH; p.vy = 0; p.onGround = true; p.jumps = 0; onFlower = true;
+          break;
+        }
+      }
+    }
+    if (!onFlower && p.onGround && p.y + PH < GROUND_Y - 1) { p.onGround = false; p.jumps = 1; }
     if (p.y + PH >= GROUND_Y) {
       if (!p.onGround && p.vy > 200) { p.squash = 0.28; for (let i = 0; i < 6; i++) this.emit({ x: p.x + PW / 2 + (Math.random() - 0.5) * 30, y: GROUND_Y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 60, life: 0.4, size: 3 + Math.random() * 2, color: 'rgba(120,86,52,0.8)', g: 300 }); }
       p.y = GROUND_Y - PH; p.vy = 0; p.onGround = true; p.jumps = 0;
@@ -697,17 +728,68 @@ export class GardenGuardEngine {
   }
 
   /** Three triangles, each in its own random direction, dead straight. */
+  /** How far a flower has grown, 0 to 1 (eased with a little overshoot). */
+  private flowerGrow(i: number): number {
+    const t = clamp((this.flowerT - FLOWERS[i].grow) / FLOWER_GROW, 0, 1);
+    return t < 1 ? 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.08 : 1;
+  }
+
+  /** The flower's standing height, or null until it is tall enough to stand on. */
+  private flowerTop(i: number): number | null {
+    const g = this.flowerGrow(i);
+    if (g < 0.5) return null;
+    return GROUND_Y - FLOWERS[i].h * g - 6;
+  }
+
+  private drawFlowers() {
+    const c = this.ctx;
+    for (let i = 0; i < FLOWERS.length; i++) {
+      const fl = FLOWERS[i];
+      const g = this.flowerGrow(i);
+      if (g <= 0) continue;
+      const top = GROUND_Y - fl.h * g;
+      const sway = Math.sin(this.clock * 1.6 + i * 2) * 3 * g;
+      c.save();
+      // a mound of fresh soil
+      c.fillStyle = '#6b4a2b'; c.beginPath(); c.ellipse(fl.x, GROUND_Y, 22, 7, 0, Math.PI, 0); c.fill();
+      // the stem
+      c.strokeStyle = '#2f8a2a'; c.lineWidth = 9; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(fl.x, GROUND_Y); c.quadraticCurveTo(fl.x - 14, (GROUND_Y + top) / 2, fl.x + sway, top + 6); c.stroke();
+      c.strokeStyle = '#4fb33f'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(fl.x + 2, GROUND_Y); c.quadraticCurveTo(fl.x - 11, (GROUND_Y + top) / 2, fl.x + sway + 2, top + 6); c.stroke();
+      // two leaves that unfold as it grows
+      const ly = GROUND_Y - fl.h * g * 0.4;
+      for (const side of [-1, 1]) {
+        c.save(); c.translate(fl.x - 6, ly + side * 10); c.rotate(side * (0.5 + (1 - g) * 0.8)); c.scale(side * g, g);
+        c.fillStyle = '#3d9e34'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(22, -16, 44, 0); c.quadraticCurveTo(22, 12, 0, 0); c.fill();
+        c.strokeStyle = '#2a7524'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(2, 0); c.lineTo(40, 0); c.stroke();
+        c.restore();
+      }
+      // the bloom: a wide flat head you can stand on
+      c.translate(fl.x + sway, top);
+      const s = Math.min(1, g * 1.1);
+      c.scale(s, s);
+      c.fillStyle = 'rgba(0,0,0,0.15)'; c.beginPath(); c.ellipse(0, 10, FLOWER_W / 2, 7, 0, 0, Math.PI * 2); c.fill();
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        c.save(); c.translate(Math.cos(a) * 30, Math.sin(a) * 7); c.rotate(a);
+        c.fillStyle = fl.petal; c.beginPath(); c.ellipse(0, 0, 20, 9, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 1; c.stroke();
+        c.restore();
+      }
+      c.fillStyle = '#ffd23a'; c.beginPath(); c.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e0a420'; for (let k = 0; k < 7; k++) { c.beginPath(); c.arc(-14 + k * 4.6, (k % 2) * 3 - 1, 1.6, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+    }
+  }
+
   private spit() {
     const f = this.sf;
-    const angles: number[] = [];
-    let guard = 0;
-    while (angles.length < 3 && guard++ < 60) {
-      const a = (15 + Math.random() * 150) * Math.PI / 180; // somewhere downward
-      if (angles.every(b => Math.abs(b - a) > 0.38)) angles.push(a);
-    }
+    // Jack: always all three, one straight up, one down right, one down left
+    const angles = [-Math.PI / 2, Math.PI / 4, Math.PI * 3 / 4];
     const mx = f.x + f.dir * 30 * f.scale, my = f.y + 10 * f.scale;
     for (const a of angles) {
-      const sp = 250 + Math.random() * 40;
+      const sp = 270;
       this.tris.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: Math.random() * 6, spin: (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 3), age: 0 });
     }
     f.recoil = 1;
@@ -778,7 +860,7 @@ export class GardenGuardEngine {
     this.drawScenery();
     if (this.phase === 0) this.drawShovelZone();
     if (this.phase === 1) this.drawLizardShape();
-    if (this.phase === 2) this.drawFertilizer();
+    if (this.phase === 2) { this.drawFertilizer(); this.drawFlowers(); }
     // particles under the cast
     this.drawParticles(false);
     if (this.phase === 0) this.drawShovel();
@@ -1349,22 +1431,22 @@ export class GardenGuardEngine {
   }
 
   /** Drawn exactly like Metal Mechanics' green bolts: a glowing tail, a bright core, a white heart. */
+  /** Metal Mechanics' bolt shape, in a solid green that reads against the bright garden sky. */
   private drawBolts() {
     const c = this.ctx;
     c.save();
-    c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round';
     for (const b of this.bolts) {
       const dir = Math.sign(b.vx) || 1;
       const tail = b.x - dir * 46;
       const grad = c.createLinearGradient(tail, 0, b.x, 0);
-      grad.addColorStop(0, 'rgba(120,255,60,0)');
-      grad.addColorStop(1, 'rgba(140,255,80,0.55)');
+      grad.addColorStop(0, 'rgba(40,190,30,0)');
+      grad.addColorStop(1, 'rgba(50,210,40,0.85)');
       c.strokeStyle = grad; c.lineWidth = 9;
       c.beginPath(); c.moveTo(tail, b.y); c.lineTo(b.x, b.y); c.stroke();
-      c.strokeStyle = 'rgba(210,255,140,0.9)'; c.lineWidth = 4;
+      c.strokeStyle = '#3fdc2a'; c.lineWidth = 5;
       c.beginPath(); c.moveTo(b.x - dir * 26, b.y); c.lineTo(b.x, b.y); c.stroke();
-      c.strokeStyle = '#ffffff'; c.lineWidth = 1.6;
+      c.strokeStyle = '#c8ff8a'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(b.x - dir * 20, b.y); c.lineTo(b.x, b.y); c.stroke();
     }
     c.restore();
