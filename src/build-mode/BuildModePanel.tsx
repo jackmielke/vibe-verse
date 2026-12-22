@@ -77,6 +77,7 @@ const MODE_KEY = "vibe.buildMode.mode";
 const SHIP_KEY = "vibe.buildMode.ship";
 const SHOT_KEY = "vibe.buildMode.screenshot";
 const BILLING_KEY = "vibe.buildMode.billing";
+const UNLIMITED_KEY = "vibe.buildMode.unlimited";
 const LAYOUT_KEY = "vibe.buildMode.layout";
 const TAB_KEY = "vibe.buildMode.tab";
 /** What's New entries already shown inside build mode, by id. */
@@ -279,6 +280,10 @@ export default function BuildModePanel({
   const [builds, setBuilds] = useState<Build[]>(() => cachedBuilds()?.builds ?? []);
   const [configured, setConfigured] = useState<boolean | null>(() => cachedStatus()?.configured ?? null);
   const [admin, setAdmin] = useState(() => cachedStatus()?.admin ?? false);
+  const [planOwner, setPlanOwner] = useState(() => cachedStatus()?.plan ?? false);
+  /** No-limits mode (admins): no daily credits, no size caps. Fences stay. */
+  const [unlimitedPref, setUnlimited] = useState(() => readPref(UNLIMITED_KEY, "false") === "true");
+  const unlimited = admin && unlimitedPref;
   const here = whereAmI(location.pathname, location.search);
   /**
    * Where you are inside the world, in its own words (src/lib/vibeSpot.ts),
@@ -366,6 +371,7 @@ export default function BuildModePanel({
       .then((s) => {
         setConfigured(s.configured);
         setAdmin(s.admin);
+        setPlanOwner(!!s.plan);
         if (s.credits) setCredits(s.credits);
       })
       .catch((e) => setError((e as Error).message));
@@ -389,7 +395,8 @@ export default function BuildModePanel({
         prompt: text,
         mode,
         ship,
-        billing: admin ? billing : "api",
+        billing: planOwner ? billing : "api",
+        ...(unlimited ? { unlimited: true } : {}),
         scope,
         route: routeWithSpot(here.route, lookAround()),
         ...(withPhotos.length ? { photos: withPhotos.map((p) => p.dataUrl) } : {}),
@@ -400,7 +407,7 @@ export default function BuildModePanel({
         setPhotos((ps) => ps.filter((p) => !sent.has(p.id)));
       }
       setBuilds((bs) => [build, ...bs]);
-      setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
+      if (!unlimited) setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
       setTab("history");
     } catch (e) {
       // The server's no (out of credits, too big) reads best as Vibey talking.
@@ -422,7 +429,7 @@ export default function BuildModePanel({
     setTurns((t) => [...t, { who: "you", text: label }]);
     setPrompt("");
     try {
-      const r = await askVibey(text, history, routeWithSpot(here.route, lookAround()), withPhotos.length, shotOn ? shot : null);
+      const r = await askVibey(text, history, routeWithSpot(here.route, lookAround()), withPhotos.length, shotOn ? shot : null, unlimited);
       if (r.credits) setCredits(r.credits);
       if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
       if (usedVoice.current && r.say) say(r.say);
@@ -480,7 +487,7 @@ export default function BuildModePanel({
     setError(null);
     try {
       if (what === "retry" || what === "undo") {
-        const { build } = what === "retry" ? await retryBuild(b.id, billing) : await undoBuild(b.id);
+        const { build } = what === "retry" ? await retryBuild(b.id, planOwner ? billing : "api", unlimited) : await undoBuild(b.id);
         setBuilds((bs) => [build, ...bs]);
         return;
       }
@@ -792,7 +799,9 @@ export default function BuildModePanel({
     </>
   );
 
-  const creditLine = credits && (
+  const creditLine = unlimited ? (
+    <span className="text-[11px] text-white/45">⚡ No limits</span>
+  ) : credits && (
     <span className="text-[11px] text-white/45" title={`A Fast build costs ${credits.cost.fast}, a Smart build ${credits.cost.smart}. Sketching a thing and chatting are free.`}>
       {credits.left} of {credits.perDay} build credits left today
     </span>
@@ -948,6 +957,24 @@ export default function BuildModePanel({
             {speed}
           </div>
           {admin && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-white/50" title="No daily credits and no size limit on a build. It still never touches the database or deletes what is here.">No limits</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={unlimited}
+              onClick={() => {
+                setUnlimited(!unlimited);
+                writePref(UNLIMITED_KEY, String(!unlimited));
+              }}
+              title="Admins only. Big builds can cost a lot more."
+              className={`rounded-md border px-3 py-1 ${unlimited ? "border-white bg-white text-black" : "border-white/15 text-white/70 hover:text-white"}`}
+            >
+              {unlimited ? "⚡ On" : "Off"}
+            </button>
+          </div>
+          )}
+          {planOwner && (
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-white/50">Pays with</span>
             <div className="flex rounded-md border border-white/15 p-0.5" role="radiogroup" aria-label="Pays with">

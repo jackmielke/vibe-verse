@@ -125,6 +125,15 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/test/buildLimits.test.ts`) refuses rewrites, and the workflow caps the
   diff (`MAX_LINES` 5000, `MAX_FILES` 25) and the agent's spend
   (`--max-budget-usd`, Fast 3, Smart 12).
+- **Kai's credits, the plan and No limits** (Jack, Dec 22 2026).
+  `CREDITS_FOR` in the function gives a person their own daily number (Kai
+  1,000). Only `PLAN_OWNERS` (Jack) may bill the Claude plan: Anthropic does
+  not allow a Pro/Max plan to run other people's requests, so every other
+  builder, admins included, bills the console key. Admins get a **No limits**
+  switch in the panel: no daily credits, no `tooBig()`, prompts to 8,000
+  characters, and the workflow's caps go to 40,000 lines, 200 files and
+  USD 15 Fast / 60 Smart. The fences (no database, nothing existing deleted)
+  stay on in every mode.
 - **Event invites** (Jack, Dec 9: a party where every guest ships a build).
   Admins make a QR in the panel's **Invite** tab (profile menu, Event
   invite). Scanning opens `/party?i=<invite>` (`src/pages/EventJoin.tsx`;

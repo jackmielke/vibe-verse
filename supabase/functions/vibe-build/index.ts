@@ -81,13 +81,31 @@ const ASKS_PER_DAY = 150;
 const MAX_PROMPT = 1500;
 /** The page plus where on it you are and the words on screen (see WHERE YOU ARE). */
 const MAX_ROUTE = 1000;
+/** Longest prompt in no-limits mode (admins only). */
+const MAX_PROMPT_UNLIMITED = 8000;
+/**
+ * People with their own daily allowance, by auth user id (Jack, Dec 22 2026:
+ * "give Kai 1,000 build credits"). Wins over the role's number.
+ */
+const CREDITS_FOR: Record<string, number> = {
+  "685c53e2-2360-4c64-aa1b-e26756283d05": 1000, // Kai Mielke
+};
+/**
+ * Who may bill a build to the Claude plan (CLAUDE_CODE_OAUTH_TOKEN). Only the
+ * plan's own owner: Anthropic does not allow a Pro/Max plan to run other
+ * people's requests, so every other builder, admins included, bills the
+ * console key.
+ */
+const PLAN_OWNERS = new Set(["18f08f2d-f922-4c83-83ea-8ce2afdfc520"]); // Jack
 
 /**
  * How many build credits somebody gets a day. V1 is a flat number per role;
  * the plan is that Vibey Coins buy more, which is a change here and nowhere
  * else.
  */
-function allowance(who: { admin: boolean; event?: { credits: number } | null }): number {
+function allowance(who: { id?: string; admin: boolean; event?: { credits: number } | null }): number {
+  const own = who.id ? CREDITS_FOR[who.id] : undefined;
+  if (own !== undefined && !who.event) return own;
   if (who.admin) return ADMIN_CREDITS;
   // An event guest gets what their invite says, never more than a builder.
   if (who.event) return Math.min(BUILDER_CREDITS, who.event.credits);
@@ -500,6 +518,10 @@ async function create(
   reusePhotos = "",
 ) {
   const prompt = String(body.prompt ?? "").trim();
+  // No-limits mode (Jack, Dec 22 2026): an admin may lift the daily credits
+  // and the size caps for a build. The fences (no database, functions, CI or
+  // dependencies, nothing existing deleted) stay on whatever.
+  const unlimited = who.admin && body.unlimited === true && !revertSha;
   const photos = revertSha || reusePhotos ? [] : checkPhotos(body.photos);
   // The screenshot is context we took for them; a bad one is dropped, never an error.
   let screen: PhotoIn | null = null;
@@ -511,19 +533,20 @@ async function create(
     }
   }
   if (prompt.length < 3) throw new Error("Say what to change.");
-  if (!revertSha && prompt.length > MAX_PROMPT) {
-    throw new Error(`Keep it under ${MAX_PROMPT.toLocaleString("en-US")} characters. One idea at a time builds best.`);
+  const maxPrompt = unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT;
+  if (!revertSha && prompt.length > maxPrompt) {
+    throw new Error(`Keep it under ${maxPrompt.toLocaleString("en-US")} characters. One idea at a time builds best.`);
   }
-  if (!revertSha && tooBig(prompt)) throw new Error(TOO_BIG_SAY);
+  if (!revertSha && !unlimited && tooBig(prompt)) throw new Error(TOO_BIG_SAY);
   const scope = String(body.scope ?? "island");
   if (!SCOPES.has(scope)) throw new Error(`Build mode does not cover "${scope}" yet.`);
   const mode = body.mode === "smart" ? "smart" : "fast";
   const ship = body.ship !== false;
-  // Only an admin chooses who pays; everybody else bills the console key.
-  const billing = who.admin && body.billing === "plan" ? "plan" : "api";
+  // Only the plan's owner may bill the plan; everybody else bills the console key.
+  const billing = PLAN_OWNERS.has(who.id) && body.billing === "plan" ? "plan" : "api";
   const route = typeof body.route === "string" ? body.route.slice(0, MAX_ROUTE) : null;
 
-  if (!revertSha) {
+  if (!revertSha && !unlimited) {
     const cap = allowance(who);
     const used = await creditsUsed(supabase, who.id);
     const cost = COST[mode];
@@ -572,6 +595,8 @@ async function create(
         revert_sha: revertSha,
         // Only sent when there are photos, so a workflow without the input still takes every other build.
         ...(photosRef ? { photos: photosRef } : {}),
+        // Same: only sent when on, so an older workflow still takes the rest.
+        ...(unlimited ? { unlimited: "true" } : {}),
       },
     }),
   });
@@ -655,7 +680,7 @@ async function retry(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const kept = await ghJson<{ ref: string }>(`/repos/${REPO}/git/ref/heads/${oldPhotos}`).catch(() => null);
   return await create(supabase, who, {
     prompt, mode: body.mode ?? old.mode, ship: body.ship ?? old.ship,
-    billing: body.billing, scope: old.scope, route: old.route,
+    billing: body.billing, scope: old.scope, route: old.route, unlimited: body.unlimited,
   }, "", kept ? oldPhotos : "");
 }
 
@@ -689,7 +714,8 @@ where: they_are_on is the page they are on, then "| at:" the world's own words f
 photos: if the message says they attached photos, those go to a code build only (a sketched thing cannot see them), so a request that leans on the photos ("make this", "like the picture") is code. Keep "the photo" or "the attached photos" in the prompt so the builder knows to look.`;
 
 async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
-  const text = String(body.text ?? "").trim().slice(0, MAX_PROMPT);
+  const unlimited = who.admin && body.unlimited === true;
+  const text = String(body.text ?? "").trim().slice(0, unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT);
   if (text.length < 2) throw new Error("Say something to Vibey.");
   const hash = await sha(`ask:${who.id}`);
   if (!who.admin) {
@@ -716,7 +742,7 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const photos = Math.max(0, Math.min(MAX_PHOTOS, Math.floor(Number(body.photos) || 0)));
 
   // The cheap guard runs first and needs no model.
-  let out: { route: string; say: string; prompt: string } | null = tooBig(text)
+  let out: { route: string; say: string; prompt: string } | null = !unlimited && tooBig(text)
     ? { route: "too_big", say: TOO_BIG_SAY, prompt: "" }
     : null;
   let model = out ? "rule" : "";
@@ -775,7 +801,7 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
           out = {
             route,
             say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 600),
-            prompt: String(parsed.prompt ?? "").slice(0, MAX_PROMPT) || text,
+            prompt: String(parsed.prompt ?? "").slice(0, unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT) || text,
           };
           model = t.model;
           break;
@@ -791,7 +817,9 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   // Only a code build can see photos, so a photo never goes to the sketcher.
   if (photos && out.route === "thing") out = { ...out, route: "code" };
   // A rewritten prompt is checked again: the model can be talked into anything.
-  if (out.route === "code" && tooBig(out.prompt)) out = { route: "too_big", say: TOO_BIG_SAY, prompt: "" };
+  if (!unlimited && out.route === "code" && tooBig(out.prompt)) out = { route: "too_big", say: TOO_BIG_SAY, prompt: "" };
+  // In no-limits mode nothing is too big: the router's refusal becomes a build.
+  if (unlimited && out.route === "too_big") out = { route: "code", say: "Big one. Building it.", prompt: text };
 
   await supabase.from("wizard_requests").insert({
     world_id: "ask", device_hash: hash, author: who.name.slice(0, 32), prompt: text, tier: "fast",
@@ -824,7 +852,7 @@ Deno.serve(async (req) => {
         : null;
       return reply({
         ok: true,
-        data: { admin: who.admin, builder: who.builder, configured: !!ghToken(), repo: REPO, credits, eventUntil: who.event?.until ?? null },
+        data: { admin: who.admin, plan: PLAN_OWNERS.has(who.id), builder: who.builder, configured: !!ghToken(), repo: REPO, credits, eventUntil: who.event?.until ?? null },
       });
     }
     // Joining is how a guest becomes a builder, so it comes before the check.
