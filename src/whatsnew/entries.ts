@@ -52,7 +52,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-22",
     emoji: "🔥",
     title: "The furnace fights back harder",
-    body: "Jack's notes on the Metal Mechanic: Level 1 is the arena fight, Level 2 is his furnace. In Level 1 the archers are gone: daggermen walk right up to you and stab for 10 (only from the front, so get behind them), and go down in three shots. The Metal Mechanic now has 230 health. In the furnace the floor is real fire, so stay on four evenly spaced platforms bolted to the wall. One big lump of coal drops into the gaps between them and bursts into eight flaming pieces. One smoke cloud at a time, a short breather between his attacks, and your blaster does 5 a hit in both levels. Beat the furnace and it blows itself apart.",
+    body: "Jack's notes on the Metal Mechanic: Level 1 is the arena fight, Level 2 is his furnace. In Level 1 the archers are gone: daggermen walk right up to you and stab for 10 (only from the front, so get behind them), and go down in three shots. The Metal Mechanic now has 230 health. In the furnace the floor is real fire, so stay on four evenly spaced platforms bolted to the wall. One big lump of coal drops into the gaps between them and bursts into eight flaming pieces. One smoke cloud at a time that rolls straight across the room (jump it), a short breather between his attacks, and your blaster does 5 a hit in both levels. Beat the furnace and it blows itself apart.",
     tag: "update",
     route: "/vibequest",
     world: "Vibe Quest",

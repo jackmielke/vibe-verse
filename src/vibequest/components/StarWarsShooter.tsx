@@ -150,8 +150,8 @@ const WAVE_EVERY = 13;
  * the Metal Mechanic throws you into his furnace. Inside, he is a two-stack
  * steam boiler. This is Level 2 (Level 1 is the arena fight). The
  * floor is the fire itself and burns you, so you live on metal platforms
- * bolted to the wall. The firebox door puffs one smoke cloud at a time, aimed
- * once at where you were. One big lump of coal at a time drops into a gap
+ * bolted to the wall. The firebox door puffs one smoke cloud at a time, flat
+ * and dead straight across the room (jump it). One big lump of coal at a time drops into a gap
  * between the platforms (not on you), glows, and bursts into eight blocky
  * flaming shards that fly dead straight.
  * Every furnace attack waits at least ATTACK_GAP after the last one. Blaster
@@ -516,14 +516,14 @@ export const StarWarsShooter = ({
       bo.smokeTimer -= dt;
       bo.coalTimer -= dt;
       if (bo.smokeTimer <= 0 && bo.lock <= 0) {
-        // One smoke cloud, aimed once at where Ferdi is, then straight on.
+        // One smoke cloud, flat out of the door and dead straight across the
+        // room until it leaves the screen. It never aims at you or follows a
+        // jump, so jump it (Jack, Dec 22).
         bo.smokeTimer = SMOKE_EVERY;
         bo.lock = ATTACK_GAP;
         bo.door = 1;
         bo.puff = 1;
-        const tx = p.x + PLAYER_W / 2, ty = p.y + PLAYER_H * 0.45;
-        const a = Math.atan2(ty - DOOR.y, tx - (DOOR.x - DOOR.r));
-        s.smokes.push({ x: DOOR.x - DOOR.r, y: DOOR.y, vx: Math.cos(a) * SMOKE_SPEED, vy: Math.sin(a) * SMOKE_SPEED, age: 0, alive: true, seed: Math.random() * 10 });
+        s.smokes.push({ x: DOOR.x - DOOR.r, y: DOOR.y, vx: -SMOKE_SPEED, vy: 0, age: 0, alive: true, seed: Math.random() * 10 });
       }
       for (const sm of s.smokes) {
         sm.age += dt;
@@ -1740,7 +1740,7 @@ export const StarWarsShooter = ({
                   <p>🗡️ Daggerman: 15 HP (three shots), walks right up to you and stabs for 10, but only from the front</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
-                  <p>🔥 Level 2, the Furnace: the floor is fire, so stay on the bolted platforms. Coal drops into the gaps and bursts into eight flaming pieces. Dodge his smoke and shoot the firebox door (Down drops through a platform)</p>
+                  <p>🔥 Level 2, the Furnace: the floor is fire, so stay on the bolted platforms. Coal drops into the gaps and bursts into eight flaming pieces. Jump his smoke, which rolls straight across the room, and shoot the firebox door (Down drops through a platform)</p>
                 </div>
                 {isTouch ? (
                   <div className="text-left text-white/70 text-sm space-y-1">
