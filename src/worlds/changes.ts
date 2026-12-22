@@ -119,12 +119,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "27188bee", iso: "2026-12-22T08:55:18+00:00", subject: "Cinema: add The Six-Flag War, Part 36 (The Smallest Friend)" },
     { sha: "ba36a362", iso: "2026-12-22T08:53:00+00:00", subject: "Cinema: add The Six-Flag War, Part 35 (The Golden Cannonballs)" },
     { sha: "b87730e4", iso: "2026-12-22T08:52:57+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "be6ab8f7", iso: "2026-12-22T08:52:57+00:00", subject: "Vibe City: the Life Star, a blue planet station you can fly into" },
     { sha: "96716a8b", iso: "2026-12-22T08:49:51+00:00", subject: "City: police sirens fade with real 3D distance from the camera" },
     { sha: "a1ae9c7a", iso: "2026-12-22T08:46:48+00:00", subject: "Vibe Marina: solid boats, a drivable Yacht Club fleet, a tidier Mielke Way" },
-    { sha: "2cbf2e4a", iso: "2026-12-22T08:25:10+00:00", subject: "Vibe Gallery: Vibe Life Comics wall with Issue #1" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -199,12 +199,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "aa74eae3", iso: "2026-06-12T00:17:23+00:00", subject: "Evolve world (genesis-bloom-evolve) + voice conversations with Vibey" },
   ],
   "films": [
+    { sha: "27188bee", iso: "2026-12-22T08:55:18+00:00", subject: "Cinema: add The Six-Flag War, Part 36 (The Smallest Friend)" },
     { sha: "ba36a362", iso: "2026-12-22T08:53:00+00:00", subject: "Cinema: add The Six-Flag War, Part 35 (The Golden Cannonballs)" },
     { sha: "bf0639a0", iso: "2026-12-22T05:24:57+00:00", subject: "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)" },
     { sha: "aecc2a03", iso: "2026-12-22T05:19:01+00:00", subject: "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)" },
     { sha: "c4379379", iso: "2026-12-22T05:13:36+00:00", subject: "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)" },
     { sha: "d47e4d8c", iso: "2026-12-22T05:08:26+00:00", subject: "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)" },
-    { sha: "0089e44e", iso: "2026-12-22T04:50:50+00:00", subject: "Cinema: add The Six-Flag War, Part 30 (Nine Flags)" },
   ],
   "first-light": [
     { sha: "a86765f9", iso: "2026-08-18T22:28:16+00:00", subject: "First Light — a lake at dawn, and one quality ladder for everybody" },
