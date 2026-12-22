@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-bureau-strikes",
+    date: "2026-12-22",
+    emoji: "📋",
+    title: "The Bureau Strikes, every hour at half past",
+    body: "Undersecretary Stamford's penguin inspectors march out of the Building Department to stamp five buildings ON HOLD, and every raid has a new Directive that changes the rules. Knock them over with snowballs or paint, then hold E at the tape to rip it off. Whatever is still taped when the clock runs out stays taped for everybody until somebody frees it, and the Bureau Report comic on the forecourt and in the Vibe Gallery tells what really happened, names and all.",
+    tag: "event",
+    route: "/city?spawn=bureau",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-vibe-life-comics",
     date: "2026-12-22",
     emoji: "📖",

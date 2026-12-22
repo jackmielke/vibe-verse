@@ -122,6 +122,9 @@ import { calmSounds, onWorldSound, worldSound } from "@/lib/worldSound";
 import { SoundControl } from "@/components/city/SoundControl";
 import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
 import { SnowWarHud } from "@/components/city/SnowWarHud";
+import { createBureau, type Bureau, type BureauHud as BureauHudState } from "@/city/bureau";
+import { HQ as BUREAU_HQ, LEDGER_KEY as BUREAU_LEDGER } from "@/city/bureau/layout";
+import { BureauHud, BureauReader } from "@/components/city/BureauHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
 import { CHUTE_FALL } from "@/city/royale/rules";
 import { RoyaleHud } from "@/components/city/RoyaleHud";
@@ -586,6 +589,7 @@ const DIRECT_SPAWNS = new Set([
   "dude",
   "gallery",
   "heist",
+  "bureau",
   "moon",
   "mars",
   "tjs",
@@ -1815,6 +1819,13 @@ export default function City() {
   const snowPlayRef = useRef<SnowPlay | null>(null);
   // The Snow War live event (src/city/snowwar): its HUD, and the buttons that drive it.
   const snowWarRef = useRef<SnowWar | null>(null);
+  // The Bureau Strikes: src/city/bureau.
+  const bureauRef = useRef<Bureau | null>(null);
+  const [bureauHud, setBureauHud] = useState<BureauHudState | null>(null);
+  const [bureauNotNow, setBureauNotNow] = useState(0);
+  const [bureauReader, setBureauReader] = useState(false);
+  const bureauRipRef = useRef(false);
+  const bureauGoRef = useRef<(() => void) | null>(null);
   const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
   const snowWarGoRef = useRef<(() => void) | null>(null);
   const snowWarRideRef = useRef<(() => void) | null>(null);
@@ -3139,7 +3150,64 @@ export default function City() {
     let punchCool = 0;
     let punchToldYou = false;
     // The Vibe Gallery, across the street from the cinema's doors (7,8).
-    const gallery = buildGallery({ lowDetail: smallScreen });
+    // ---- The Bureau Strikes: half past every hour, inspectors raid the city ----
+    // See src/city/bureau. Built before the gallery, which hangs its comic.
+    const bureauForce = (() => {
+      const q = new URLSearchParams(window.location.search);
+      return q.has("bureau") ? q.get("bureau") ?? "" : null;
+    })();
+    let bureauSaveTimer = 0;
+    let bureauBraking = false;
+    const bureau = createBureau({
+      lowDetail: smallScreen,
+      force: bureauForce,
+      groundAt: (x, z, y) => Math.max(0, supportHeightAt(x, z, y + 0.3)),
+      earn: (n, why) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+        toast.success(`+${n} ✦`, { description: why });
+      },
+      toast: (title, description) => toast(title, { description }),
+      sound: (k) => {
+        const s = soundsRef.current;
+        if (!s) return;
+        // Calm sounds: the sirens and cheers are for people in the raid.
+        if (calmSounds() && !bureau.hud().inField && !bureau.hud().near) return;
+        if (k === "siren") s.chime(0);
+        else if (k === "stamp") s.thud(0.6);
+        else if (k === "rip") s.thud(0.2);
+        else if (k === "cheer") s.fanfare();
+        else if (k === "ko") s.chime(3);
+        else if (k === "boo") s.boom(0.4, 0.4);
+      },
+      send: (ev) => mpRef.current?.sendPlay(ev as { k: string }),
+      // One shared row, read, merged and written back, a few seconds after a change.
+      save: () => {
+        window.clearTimeout(bureauSaveTimer);
+        bureauSaveTimer = window.setTimeout(() => {
+          void supabase
+            .from("world_settings")
+            .select("value")
+            .eq("key", BUREAU_LEDGER)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data?.value) bureau.absorb(data.value);
+              void putWorldSetting(BUREAU_LEDGER, bureau.ledger());
+            });
+        }, 1500 + Math.random() * 2500);
+      },
+    });
+    scene.add(bureau.group);
+    bureauRef.current = bureau;
+    renderer.initTexture(bureau.pageTexture);
+    void supabase
+      .from("world_settings")
+      .select("value")
+      .eq("key", BUREAU_LEDGER)
+      .maybeSingle()
+      .then(({ data }) => { if (data?.value) bureau.absorb(data.value); });
+    const gallery = buildGallery({ lowDetail: smallScreen, live: bureau.pageTexture });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
     // Every plain bench in the city, for sitting on (src/city/seats.ts).
@@ -3424,6 +3492,7 @@ export default function City() {
       world: {
         aim(out) {
           snowWar.aim(out);
+          bureau.aim(out);
           war.aim(out);
           for (const f of folk.where()) out.push({ x: f.x, y: f.y + 1.2, z: f.z });
           for (const c of district.traffic.debugNear(player.position.x, player.position.z, 32)) {
@@ -3435,6 +3504,8 @@ export default function City() {
         hit(b, mine) {
           // The Snow War: Frostwing, the Admiral, the Ice Fortress, the forts.
           if (snowWar.hit(b, mine)) return true;
+          // The Bureau's inspectors: two of these and they flop over.
+          if (bureau.hit(b, mine)) return true;
           // A war penguin: three of these and it is out cold.
           if (war.hit(b)) return true;
           // A car: a thump, and the driver brakes for a moment.
@@ -4871,7 +4942,8 @@ export default function City() {
           }
           return;
         }
-        if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
+        if (ev.k === "bureau") bureauRef.current?.onPlay(ev);
+        else if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
         else snowPlay.onPlay(ev, from);
       },
     });
@@ -7074,6 +7146,12 @@ export default function City() {
         } else if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
           e.preventDefault();
           snowWarRideRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && bureau.canRip(player.position)) {
+          // Held down, E rips the Bureau's tape off (the frame loop reads questEHeld).
+          e.preventDefault();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && bureau.hud().atBoard) {
+          e.preventDefault();
+          setBureauReader(true);
         } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && heightsActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && chinatownActRef.current?.()) e.preventDefault();
@@ -7382,7 +7460,8 @@ export default function City() {
         const st = storyRef.current?.targets() ?? [];
         const rk = questsRef.current?.targets() ?? [];
         const sw = snowWarRef.current?.shotTargets() ?? [];
-        return rk.length || sw.length ? [...st, ...rk, ...sw] : st;
+        const bu = bureauRef.current?.shotTargets() ?? [];
+        return rk.length || sw.length || bu.length ? [...st, ...rk, ...sw, ...bu] : st;
       },
       onContact: (dx, dz, speed, byCop) => {
         const i = drivingKartRef.current;
@@ -8727,6 +8806,7 @@ export default function City() {
     let nearGiftNow = false;
     let lastSnowKey = "";
     let lastSnowWarKey = "";
+    let lastBureauKey = "";
     let lastFerryKey = "";
     let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
@@ -8779,6 +8859,20 @@ export default function City() {
         if (wk !== lastSnowWarKey) {
           lastSnowWarKey = wk;
           setSnowWarHud(wr);
+        }
+      }
+      {
+        // The Bureau: the raid's chip near the action (or the call to arms in
+        // the streets), and the tape and the board wherever you stand at them.
+        const b = bureau.hud();
+        const pp = player.position;
+        const inStreets = pp.y < 30 && Math.hypot(pp.x - BUREAU_HQ.x, pp.z - BUREAU_HQ.z) < 260;
+        const show = b.near || b.atBoard || (b.phase !== "quiet" && (b.inField || (b.phase === "warning" && inStreets) || (b.phase === "raid" && inStreets)));
+        const br = show ? { ...b, left: Math.ceil(b.left), untilNext: Math.ceil(b.untilNext), rip: Math.round(b.rip * 20) / 20, targets: b.targets.map((t) => ({ ...t, stamp: Math.round(t.stamp * 20) / 20 })) } : null;
+        const bk = br ? JSON.stringify(br) : "";
+        if (bk !== lastBureauKey) {
+          lastBureauKey = bk;
+          setBureauHud(br);
         }
       }
       const f = bay.ferry.info(player.position);
@@ -9717,6 +9811,25 @@ export default function City() {
       camYaw = gallery.spawnYaw;
     };
     // /city?spawn=heist: the Building Department's forecourt, Vibey waiting with a moustache.
+    bureauGoRef.current = () => {
+      if (!enteredRef.current || drivingKartRef.current >= 0 || activeMountRef.current) return;
+      player.position.set(BUREAU_HQ.x - 2, 0.2, BUREAU_HQ.street - 1);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = 0;
+      modelYaw = Math.PI;
+    };
+    (window as unknown as Record<string, unknown>).__cityBureau = {
+      seek: (what: string | null) => bureau.seek(what),
+      debug: () => bureau.debug(),
+      hud: () => bureau.hud(),
+      ledger: () => bureau.ledger(),
+      go: () => bureauGoRef.current?.(),
+      read: (on = true) => setBureauReader(on),
+      rip: (on: boolean) => { bureauRipRef.current = on; },
+      absorb: (v: unknown) => bureau.absorb(v),
+      warp: (x: number, z: number) => { player.position.set(x, 0.3, z); vel.set(0, 0, 0); onGround = false; },
+    };
     heistSpawnRef.current = () => {
       player.position.copy(HEIST_SPAWN);
       vel.set(0, 0, 0);
@@ -12729,6 +12842,17 @@ export default function City() {
             });
             snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
           }
+          bureau.update(dt, {
+            me: player.position,
+            nowMs: Date.now(),
+            ripping: (questEHeld || bureauRipRef.current) && drivingKartRef.current < 0,
+            name: localStorage.getItem("city.playerName") ?? "Somebody",
+          });
+          {
+            const ob = bureau.obstacles();
+            if (ob.length || bureauBraking) district.traffic.brakeFor(ob, "bureau");
+            bureauBraking = ob.length > 0;
+          }
           if (touchSnowRef.current) snowThrowRef.current?.();
           hotDogsRef.current?.update(dt, now * 0.001, player.position);
           shopsRef.current?.update(dt, player.position, modelYaw);
@@ -14638,6 +14762,11 @@ export default function City() {
       snowPlayRef.current = null;
       snowWar.dispose();
       snowWarRef.current = null;
+      window.clearTimeout(bureauSaveTimer);
+      bureau.dispose();
+      bureauRef.current = null;
+      bureauGoRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBureau;
       delete (window as unknown as Record<string, unknown>).__citySnowWar;
       war.dispose();
       warRef.current = null;
@@ -14872,6 +15001,7 @@ export default function City() {
       else if (spawn === "dudeheaven" || spawn === "dude") dudeSpawnRef.current?.();
       else if (spawn === "gallery") gallerySpawnRef.current?.();
       else if (spawn === "heist") heistSpawnRef.current?.();
+      else if (spawn === "bureau") bureauGoRef.current?.();
       else if (spawn === "mars") marsSpawnRef.current?.();
       else if (spawn === "tjs") tjsSpawnRef.current?.();
       else if (spawn === "ski") skiTravelRef.current?.("peak");
@@ -17211,6 +17341,24 @@ export default function City() {
           onJoin={(f) => snowPlayRef.current?.join(f)}
           onLeave={() => snowPlayRef.current?.leave()}
           onCommand={(t) => snowPlayRef.current?.command(t)}
+        />
+      )}
+      {entered && bureauHud && (
+        <BureauHud
+          hud={bureauHud}
+          touch={isTouch}
+          muted={!bureauHud.inField && !bureauHud.near && !bureauHud.atBoard && (hush.events || bureauNotNow === bureauHud.id)}
+          onGo={() => bureauGoRef.current?.()}
+          onDismiss={() => setBureauNotNow(bureauHud.id)}
+          onRead={() => setBureauReader(true)}
+          onRip={(down) => { bureauRipRef.current = down; }}
+        />
+      )}
+      {bureauReader && bureauRef.current && (
+        <BureauReader
+          raids={bureauRef.current.ledger().raids}
+          draw={(cv, id) => bureauRef.current?.drawInto(cv, id)}
+          onClose={() => setBureauReader(false)}
         />
       )}
       {entered && snowWarHud && (
