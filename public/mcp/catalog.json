@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T08:04:48.018Z",
+ "generated": "2026-12-22T08:15:10.288Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4462,6 +4462,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🌌",
+   "title": "The real night sky over Vibe City",
+   "body": "At night Vibe City now shows the actual sky over San Francisco: the real stars and constellations, the Milky Way, and the Moon at its real phase with Jupiter, Saturn, Mars and Venus where they really are. Look up and the sky names itself, including all 57 stars sailors navigate by and Polaris. Watch for the space station going over every 15 minutes, Comet Vibey low over the sea in the west, and shooting stars, with extra during real meteor showers.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🥪",
    "title": "Fog, a Snack Storm, and weather everybody shares",
    "body": "God mode in Vibe City has two new weathers: a thick fog that swallows the skyline, and a Snack Storm where sandwiches, pizza, donuts, burgers, hot dogs and watermelon fall out of the sky and land around you. Whatever weather or sky you pick now stays put for everybody in the city, and for anyone who arrives later. The sky still turns to night on its own when the sun sets in San Francisco.",
@@ -4931,14 +4939,6 @@
    "body": "Kai Mielke's idea. The Frostwing penguins raid London by night with zeppelins, bombers and fighters, and their snow bombs freeze whatever they hit. Man the anti-aircraft guns, hire gun crews, add searchlights and barrage balloons between waves, or scramble a 1917 biplane and dogfight. Hold the city for five waves, then keep going.",
    "route": "/defend-london",
    "world": null
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🎪",
-   "title": "A pile of Kai's ideas, all in Vibe City",
-   "body": "Kai Mielke dreamed these up. Be the human cannonball at the Vibe Circus and land in the net, or hold jump on Peanut the elephant to fly him, maybe into the sea. Hot dog carts roll round the sidewalks, the rare green Push People Car joins traffic with its own spare tyre, and after a pump at the Iron Temple your punches shove cars. Dude Heaven's bar now does smoothies, and The Rock has a breakout every 30 seconds.",
-   "route": "/city?spawn=circus",
-   "world": "Vibe City"
   }
  ]
 }
