@@ -119,12 +119,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "f8349c40", iso: "2026-12-22T09:15:59+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "01309f36", iso: "2026-12-22T09:24:41+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "efc787cf", iso: "2026-12-22T09:17:43+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "6b95e4d6", iso: "2026-12-22T09:14:04+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "9c02787b", iso: "2026-12-22T09:10:30+00:00", subject: "Vibe '64: a World's Fair of Tomorrow on The Wilds" },
     { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
-    { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
-    { sha: "27188bee", iso: "2026-12-22T08:55:18+00:00", subject: "Cinema: add The Six-Flag War, Part 36 (The Smallest Friend)" },
-    { sha: "ba36a362", iso: "2026-12-22T08:53:00+00:00", subject: "Cinema: add The Six-Flag War, Part 35 (The Golden Cannonballs)" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -270,7 +270,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9aa36c8d", iso: "2026-07-30T19:43:20+00:00", subject: "Vibe Golf: art direction, grading, audio, and portrait framing" },
   ],
   "gravity": [
-    { sha: "f8349c40", iso: "2026-12-22T09:15:59+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "01309f36", iso: "2026-12-22T09:24:41+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
   ],
   "home-alone": [
     { sha: "429cdc32", iso: "2026-11-27T00:11:18+00:00", subject: "House Rules: BB gun, honey trap, traps on the stairs, and the holes closed" },
