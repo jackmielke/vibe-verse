@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T18:13:37.190Z",
+ "generated": "2026-12-22T18:43:06.104Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4510,6 +4510,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🐢",
+   "title": "Vibey Pinball slows down",
+   "body": "Pick a table speed before you play. Chill is the new default and gives you time to react, Classic is a real table's pace, and Turbo is the old full speed. Your pick is remembered.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌈",
    "title": "That's a Thing: good vibes versus bad vibes",
    "body": "A new cabinet in the Vibe Arcade. Send Sunny, Fluff and Boombox out of the Vibe Tower to fight off Grumps, Gloom Golems and Buzzkills, level up your Vibe Jar, fire the Good Vibes Blast and knock over the Gloom Fort. Three stages to clear, three stars on each.",
@@ -4979,14 +4987,6 @@
    "body": "Opening the Vibe Verse no longer plays a film over the page. When there is a new Daily, New glows. Open it and the film is at the top, and every day so far is still there to scroll.",
    "route": null,
    "world": null
-  },
-  {
-   "date": "2026-12-10",
-   "emoji": "🛠️",
-   "title": "Boats: real handling, bouncy crashes and explosions",
-   "body": "Boats now slide in hard turns, heel over, bob on a springy waterline and can be launched off a swell with a splash on landing. Bumping piers, buoys and other boats bounces you off and damages the hull. Wreck one and it smokes, burns, then blows up in a fireball with flying hull chunks, a shock ring and a water column that can set off nearby boats. You are thrown clear, and a fresh boat is back at",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
