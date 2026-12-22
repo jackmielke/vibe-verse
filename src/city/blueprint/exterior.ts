@@ -291,8 +291,9 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
     // The stair: real treads, a gutter of moss, and paving on the level parts.
     const P = (s: number, d: number, y: number): V3 => pol(thetaAt(i, s), rhoIn(s) + d, y);
     const pave: Paint = { kind: K.paving, color: 0x8b857a, seed: 0.3, ...base };
-    let from = 0.004;
-    for (const [a, b, rise] of [...FLIGHTS, [0.985, 1, 0] as const]) {
+    // Floors run right to both points of the canyon, or the inside of the ball shows past the end.
+    let from = 0;
+    for (const [a, b, rise] of [...FLIGHTS, [1, 1, 0] as const]) {
       g.grid(low ? 12 : 24, 6, (u, v) => {
         const s = from + (a - from) * u;
         return P(s, 0.5 + 10.6 * v, yLine(s) + 0.01);
@@ -374,20 +375,26 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
       }
     });
     // The level parts: a meadow at the prow, yards, landings, the top.
-    let last = 0.004;
-    for (const [a, b] of [...FLIGHTS, [0.996, 1]] as Array<readonly [number, number]>) {
+    let last = 0;
+    for (const [a, b] of [...FLIGHTS, [1, 1]] as Array<readonly [number, number]>) {
       const s0 = last, s1 = a;
       g.grid(low ? 10 : 20, 4, (u, v) => {
         const s = s0 + (s1 - s0) * u;
-        return P(s, d0 + (d1 - d0) * v, yLine(s));
+        // The lip thins to nothing at both points, so the ground reaches out to meet it.
+        const out = Math.max(d1, Math.min(DEPTH, DEPTH - LIP_D * taper(s) + 0.05));
+        return P(s, d0 + (out - d0) * v, yLine(s));
       }, earth, (u, v) => [u * 20, v * 12]);
       const yard = YARDS.some((y) => y > s0 && y < s1);
       sow(() => Math.max(s0, 0.012), () => Math.min(s1, 0.985), yLine((s0 + s1) / 2), d0 + 0.1, d1, yard ? 0.34 : 0.5);
       last = b;
     }
 
-    // The Pour: a stone channel and the water in it.
+    // The Pour: a stone channel and the water in it, and ground past both ends of it.
     if (i === POUR) {
+      for (const [s0, s1] of [[0, 0.02], [0.945, 1]]) g.grid(8, 2, (u, v) => {
+        const s = s0 + (s1 - s0) * u;
+        return P(s, CHANNEL[0] + (CHANNEL[1] - CHANNEL[0]) * v, yLine(s));
+      }, earth, (u, v) => [u * 6, v * 3.6]);
       g.grid(NS * 2, 3, (u, v) => {
         const s = 0.02 + 0.925 * u;
         return P(s, CHANNEL[0] + (CHANNEL[1] - CHANNEL[0]) * v, yLine(s) - 0.08);

@@ -1835,6 +1835,9 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   garden from above or inside, leaves by distance. No real lights: lamps,
   windows and halos are emissive, eased by night. City clouds thin out as they
   reach it (`updateClouds`), or one fills the garden.
+- A room not drawn behind its doorway shows the ball's empty inside, so
+  `zoneAt` must name every spot indoors and `doorwayInView` covers an eye out
+  front; `node scripts/city-blueprint-seams.mjs <dir>` checks each doorway.
 - `grid()` surfaces must be continuous in v: a step function gives zero
   normals, which draws black.
 - Progress is localStorage `city.blueprint`; coins once per device (`PAY`).

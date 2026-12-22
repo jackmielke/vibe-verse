@@ -126,7 +126,7 @@ export const terraceCount = (f: number) => TERRACES[f];
 export function canyonFloor(i: number, s: number, d: number): number {
   const y = yLine(s);
   if (d > DEPTH - LIP_D) return i === POUR && s < 0.05 && s > 0.015 ? y - 0.35 : y + PARAPET;
-  if (i === POUR && d > CHANNEL[0] && d < CHANNEL[1] && s < 0.945) return y - 0.35;
+  if (i === POUR && d > CHANNEL[0] && d < CHANNEL[1] && s > 0.02 && s < 0.945) return y - 0.35;
   if (d > inner(i)) return terraceAt(i, s, d)?.y ?? y;
   return y;
 }
@@ -257,10 +257,30 @@ export function zoneAt(x: number, y: number, z: number): Zone | null {
     const s = sAt(i, th);
     if (s !== null && rho > rhoIn(s) - 1 && y > yLine(s) - 2 && y < yLine(s) + openH(s)) return `canyon${i}` as Zone;
   }
+  // The short gateways between a canyon and the garden, and the shaft from the hall up to it.
+  if (y > Y1 - 2 && y < Y1 + GATE.h) for (let i = 0; i < CANYONS; i++) {
+    const gt = thetaAt(i, GATE_S);
+    if (along(x, z, gt) > 0 && Math.abs(across(x, z, gt)) < GATE.half + 0.5 && rho < rhoIn(GATE_S) + 1.5) return "crown";
+  }
+  if (rho < SHAFT.ring && y > YT && y < Y1) return "hall";
   const a = along(x, z, DOOR_THETA), b = across(x, z, DOOR_THETA);
-  if (a > HALL.r - 1 && Math.hypot(b, y + 1 - TUNNEL.y) < TUNNEL.r) return "tunnel";
+  if (a > HALL.r - 4.5 && Math.hypot(b, y + 1 - TUNNEL.y) < TUNNEL.r) return "tunnel";
   if (y > YT - 1 && y < YT + CORRIDOR.h) return "hall";
   return null;
+}
+
+/**
+ * Could an eye here be looking in through a doorway? `garden` is the gates at
+ * the top of the canyons, `hall` the corridors half way up. A room that is not
+ * drawn behind its doorway shows the empty inside of the ball.
+ */
+export function doorwayInView(room: "garden" | "hall", x: number, y: number, z: number): boolean {
+  const s = room === "garden" ? GATE_S : 0.5, floor = room === "garden" ? Y1 : YT;
+  for (let i = 0; i < CANYONS; i++) {
+    const t = thetaAt(i, s), out = along(x, z, t) - rhoIn(s);
+    if (out > -2 && out < 140 && Math.abs(across(x, z, t)) < 10 + out * 2 && Math.abs(y - floor) < 16 + out) return true;
+  }
+  return false;
 }
 
 export const ZONES: Record<Zone, { name: string; blurb: string }> = {

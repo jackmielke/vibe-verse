@@ -127,6 +127,23 @@ describe("Planet Blueprint", () => {
     expect(Math.hypot(L.CENTER[0] + 420, L.CENTER[2] - 330)).toBeGreaterThan(L.R + 72 + 30);
   });
 
+  it("knows where you are everywhere indoors, so no room is hidden while you stand in it", () => {
+    const lost: string[] = [];
+    for (let x = -60; x <= 60; x += 1.7) for (let z = -60; z <= 60; z += 1.7) for (const [a, b] of L.airAt(x, z)) {
+      if (a < -1e8) continue;
+      for (let y = a + 0.1; y < Math.min(b, 56) - 1.8; y += 1.5) if (Math.hypot(x, y, z) < L.R - 1 && L.zoneAt(x, y, z) === null) lost.push([x, y, z].map((v) => v.toFixed(1)).join(" "));
+    }
+    expect(lost).toEqual([]);
+  });
+
+  it("draws the garden and the hall for an eye in front of their doorways", () => {
+    for (let i = 0; i < 3; i++) for (const [room, s] of [["garden", L.GATE_S], ["hall", 0.5]] as const) for (const d of [0, 7, 30, 90]) {
+      const t = L.thetaAt(i, s);
+      expect(L.doorwayInView(room, ...L.polar(t, L.rhoIn(s) + d, L.yLine(s) + 2))).toBe(true);
+    }
+    expect(L.doorwayInView("garden", 0, 300, 0)).toBe(false);
+  });
+
   it("survives a bad save", () => {
     expect(L.parseSave(null)).toEqual({ home: [], last: false, best: 0, paid: [] });
     expect(L.parseSave('{"home":["birds","birds","nope"],"last":true,"best":99}')).toEqual({ home: ["birds"], last: false, best: 0, paid: [] });

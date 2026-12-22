@@ -71,6 +71,7 @@ import {
   vineAt,
   yLine,
   zoneAt,
+  doorwayInView,
   FLIGHTS,
   WALK,
   type BuildId,
@@ -459,11 +460,11 @@ export function buildBlueprint(deps: BlueprintDeps) {
       look.u.uCozy.value = shown.lanterns;
 
       // Only what could be seen is drawn: the rooms are behind a wall from most places.
-      const inPlanet = dist < R + 1 && zoneAt(camL.x, camL.y, camL.z) !== null;
+      const eye = dist < R + 1 ? zoneAt(camL.x, camL.y, camL.z) : null, inPlanet = eye !== null;
       const front = camL.x * D[0] + camL.z * D[2] > TUNNEL.r && dist < 620;
       const landing = zone !== null && zone.startsWith("canyon") && Math.abs(me.y - YT) < 12;
-      int.hall.visible = front || landing || zone === "hall" || zone === "tunnel" || zone === "crown" || travel?.kind === "root" || travel?.kind === "dock";
-      int.crown.visible = camL.y > 58 || zone === "crown" || zone === "hall" || travel?.kind === "root" || (zone !== null && zone.startsWith("canyon") && me.y > Y1 - 14);
+      int.hall.visible = front || landing || eye === "hall" || eye === "tunnel" || eye === "crown" || doorwayInView("hall", camL.x, camL.y, camL.z) || zone === "hall" || zone === "tunnel" || zone === "crown" || travel?.kind === "root" || travel?.kind === "dock";
+      int.crown.visible = camL.y > 58 || eye === "crown" || eye === "hall" || doorwayInView("garden", camL.x, camL.y, camL.z) || zone === "crown" || zone === "hall" || travel?.kind === "root" || (zone !== null && zone.startsWith("canyon") && me.y > Y1 - 14);
       int.canopy.visible = dist < 1500 || int.crown.visible;
       ext.update(camL, dist);
       things.update(dt, clock, {
