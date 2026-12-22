@@ -619,6 +619,24 @@ const WORLDS_RAW: WorldEntry[] = [
     backdrop: "#070420",
   },
   {
+    key: "thing",
+    route: "/thats-a-thing",
+    aliases: ["/thing", "/good-vibes", "/vibe-battle"],
+    name: "That's a Thing",
+    emoji: "🌈",
+    kind: "game",
+    blurb:
+      "Good vibes versus bad vibes, down one lane. Spend your Vibes to send friendies out of the Vibe Tower: Sunny is quick and cheap, Fluff the cloud soaks up hits, and Boombox blasts the whole crowd from far back. Grumps, Gloom Golems and Buzzkills march the other way from the Gloom Fort. Pop them to fill your Vibe Jar, level it up, fire the Good Vibes Blast, and knock the fort down. Three stages, three stars each.",
+    status: "Playable on phone and desktop (1 2 3 to send, Q for the jar, Space to blast)",
+    accent: "#ffe14d",
+    featured: true,
+    source: "src/thing + src/pages/ThatsAThing.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#1a1030",
+  },
+  {
     key: "volley",
     route: "/volt-volley",
     aliases: ["/volley", "/paddle", "/paddles", "/paddle-duel"],

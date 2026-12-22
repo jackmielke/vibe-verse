@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T18:05:08.723Z",
+ "generated": "2026-12-22T18:13:37.190Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -1017,6 +1017,22 @@
    "status": "Playable — the pre-water build",
    "source": "src/royale",
    "url": "https://myvibeverse.com/drop-zero?mode=classic"
+  },
+  {
+   "key": "thing",
+   "route": "/thats-a-thing",
+   "aliases": [
+    "/thing",
+    "/good-vibes",
+    "/vibe-battle"
+   ],
+   "name": "That's a Thing",
+   "emoji": "🌈",
+   "kind": "game",
+   "blurb": "Good vibes versus bad vibes, down one lane. Spend your Vibes to send friendies out of the Vibe Tower: Sunny is quick and cheap, Fluff the cloud soaks up hits, and Boombox blasts the whole crowd from far back. Grumps, Gloom Golems and Buzzkills march the other way from the Gloom Fort. Pop them to fill your Vibe Jar, level it up, fire the Good Vibes Blast, and knock the fort down. Three stages, three stars each.",
+   "status": "Playable on phone and desktop (1 2 3 to send, Q for the jar, Space to blast)",
+   "source": "src/thing + src/pages/ThatsAThing.tsx",
+   "url": "https://myvibeverse.com/thats-a-thing"
   },
   {
    "key": "2048",
@@ -4494,6 +4510,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🌈",
+   "title": "That's a Thing: good vibes versus bad vibes",
+   "body": "A new cabinet in the Vibe Arcade. Send Sunny, Fluff and Boombox out of the Vibe Tower to fight off Grumps, Gloom Golems and Buzzkills, level up your Vibe Jar, fire the Good Vibes Blast and knock over the Gloom Fort. Three stages to clear, three stars on each.",
+   "route": "/thats-a-thing",
+   "world": "Vibe Arcade"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🛳️",
    "title": "The World: a residence ship anchored off Vibe City",
    "body": "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter tour round the city.",
@@ -4962,14 +4986,6 @@
    "title": "Boats: real handling, bouncy crashes and explosions",
    "body": "Boats now slide in hard turns, heel over, bob on a springy waterline and can be launched off a swell with a splash on landing. Bumping piers, buoys and other boats bounces you off and damages the hull. Wreck one and it smokes, burns, then blows up in a fireball with flying hull chunks, a shock ring and a water column that can set off nearby boats. You are thrown clear, and a fresh boat is back at",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🎟️",
-   "title": "Scan to build with friends",
-   "body": "Hosting a build night? The host shows a QR code, you scan it, sign in, and you can ask Vibey to add something of your own to Vibe City until the party ends. You land right next to the host.",
-   "route": null,
    "world": "Vibe City"
   }
  ]

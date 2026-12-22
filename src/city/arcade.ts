@@ -48,7 +48,7 @@ import { createAvatar, type Avatar } from "@/oni/world/avatars";
 import { WORLDS, type WorldEntry } from "@/worlds/registry";
 
 /** Routes the arcade's own stations already play, so the Game Wall does not repeat them. */
-const STATION_ROUTES = ["/pool", "/hoops", "/vibe-cup", "/solitaire", "/mort-maze", "/boxing", "/2048", "/coil", "/volt-volley", "/phosphor"];
+const STATION_ROUTES = ["/pool", "/hoops", "/vibe-cup", "/solitaire", "/mort-maze", "/boxing", "/2048", "/coil", "/volt-volley", "/phosphor", "/thats-a-thing"];
 
 /**
  * Every game in the Vibe Verse that the Game Wall offers: everything the
@@ -124,7 +124,7 @@ const DOOR_H = 4.6;
 const ART_KEY: Record<string, string> = {
   pool: "pool", hoops: "hoops", vibecup: "vibe-cup", solitaire: "solitaire",
   mortmaze: "mort-maze", boxing: "boxing", "2048": "2048", coil: "coil",
-  volley: "volley", phosphor: "phosphor",
+  volley: "volley", phosphor: "phosphor", thing: "thing",
 };
 
 function canvasTex(w: number, h: number, draw: (x: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
@@ -1023,11 +1023,12 @@ export function buildArcade(opts: { lowDetail?: boolean } = {}): Arcade {
     station({ key, title, emoji, route, accent: color, at: [bx - 0.6, z], reach: 1.5 });
   };
   cabinet("phosphor", "Phosphor 77", "🕹️", "/phosphor", "#e8c848", cz - 4.5);
-  cabinet("mortmaze", "Mort Maze", "👻", "/mort-maze", "#a66bff", cz - 2.7);
-  cabinet("boxing", "Haymaker Boxing", "🥊", "/boxing", "#ff3fd1", cz - 0.9);
-  cabinet("2048", "2048", "🔢", "/2048", "#ffe14d", cz + 0.9);
-  cabinet("coil", "COIL", "🐍", "/coil", "#7cff6b", cz + 2.7);
-  cabinet("volley", "Volt Volley", "🏓", "/volt-volley", "#38e8ff", cz + 4.5);
+  cabinet("mortmaze", "Mort Maze", "👻", "/mort-maze", "#a66bff", cz - 3);
+  cabinet("boxing", "Haymaker Boxing", "🥊", "/boxing", "#ff3fd1", cz - 1.5);
+  cabinet("2048", "2048", "🔢", "/2048", "#ffe14d", cz);
+  cabinet("coil", "COIL", "🐍", "/coil", "#7cff6b", cz + 1.5);
+  cabinet("volley", "Volt Volley", "🏓", "/volt-volley", "#38e8ff", cz + 3);
+  cabinet("thing", "That's a Thing", "🌈", "/thats-a-thing", "#ff8fd1", cz + 4.5);
 
   // ---- The Game Wall: every other game in the Vibe Verse -------------------
   // A wall of tiles on the south side, between the foosball table and the DJ.

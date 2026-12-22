@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "c96939ce", iso: "2026-12-22T10:07:02+00:00", subject: "Life Star: the mind stays dark glass through its flash" },
-    { sha: "34f64131", iso: "2026-12-22T09:58:39+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "5bf54d57", iso: "2026-12-22T09:55:10+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "00f87b4c", iso: "2026-12-22T09:54:53+00:00", subject: "Life Star: the skeleton raid, ships you can fly, Dawn, hanging grass, and an upstairs for the Vibe Gallery" },
-    { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
-    { sha: "3b6ac4b4", iso: "2026-12-22T09:33:30+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "27955a06", iso: "2026-12-22T18:07:40+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
+    { sha: "efb88f3b", iso: "2026-12-22T17:57:52+00:00", subject: "Add The World, a residence ship anchored off Vibe City" },
+    { sha: "bc1140a8", iso: "2026-12-22T17:39:44+00:00", subject: "Merge branch 'main' of https://github.com/jackmielke/vibe-verse" },
+    { sha: "bd8dc60b", iso: "2026-12-22T17:32:38+00:00", subject: "Vibe City: the Glass Jungle, a rainforest in a floating glass ball" },
+    { sha: "d22b722a", iso: "2026-12-22T17:25:56+00:00", subject: "Planet Blueprint: the Pour is a real water slide" },
+    { sha: "71afdebe", iso: "2026-12-22T17:02:43+00:00", subject: "Planet Blueprint: nobody falls through the stairs any more" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -516,6 +516,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "1286e73b", iso: "2026-11-25T18:20:32+00:00", subject: "Add Pegasus flying over Vibe Island; fix typecheck errors" },
     { sha: "f6742350", iso: "2026-10-10T19:58:27+00:00", subject: "Thalassa: a Greek harbour town you can walk, swim and visit in VR" },
   ],
+  "thing": [
+    { sha: "27955a06", iso: "2026-12-22T18:07:40+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
+  ],
   "times": [
     { sha: "67f2af31", iso: "2026-08-18T22:20:23+00:00", subject: "🖨 The paper survives Ctrl-P" },
     { sha: "99e4d5bf", iso: "2026-08-18T22:03:15+00:00", subject: "🗂 Small ads, bylines, and a spike by the door" },
@@ -548,12 +551,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "c02067c8", iso: "2026-12-22T17:10:37+00:00", subject: "Garden Guard bee: 0.9 s between triangles (was 1.35)" },
     { sha: "60ba6e50", iso: "2026-12-22T09:27:06+00:00", subject: "Garden Guard phase 3: a fourth flower that bobs up and down, and a bee mini boss" },
     { sha: "43b6e389", iso: "2026-12-22T09:10:05+00:00", subject: "Garden Guard: Lenny doubles up at 100 HP, and a spike-shooting weed" },
     { sha: "b28f7671", iso: "2026-12-22T08:47:48+00:00", subject: "Garden Guard: no legs on the shovel" },
     { sha: "994a4f1c", iso: "2026-12-22T08:38:07+00:00", subject: "Garden Guard: the rogue hammer throws a screwdriver straight up" },
     { sha: "8a602676", iso: "2026-12-22T07:59:56+00:00", subject: "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down" },
-    { sha: "37642203", iso: "2026-12-22T07:40:13+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
   ],
   "vibestar": [
     { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
