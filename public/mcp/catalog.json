@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T19:48:25.052Z",
+ "generated": "2026-12-22T19:54:04.867Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -1029,7 +1029,7 @@
    "name": "That's a Thing",
    "emoji": "🌈",
    "kind": "game",
-   "blurb": "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems. Six stages end at King Gloom's Castle, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+   "blurb": "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems, then the graveyard's Rattles and Boo-Hoo. Eight stages end in the Gloom Crypt, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
    "status": "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
    "source": "src/thing + src/pages/ThatsAThing.tsx",
    "url": "https://myvibeverse.com/thats-a-thing"
@@ -4511,8 +4511,8 @@
   {
    "date": "2026-12-22",
    "emoji": "🦖",
-   "title": "That's a Thing: legends, a squad and three new stages",
-   "body": "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it all the way to King Gloom's Castle. Play it in the Vibe Arcade or on its own.",
+   "title": "That's a Thing: legends, a squad and five new stages",
+   "body": "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it past King Gloom's Castle into the graveyard, where Rattles the skeleton puts itself back together and Boo-Hoo the ghost lets single hits pass halfway through. Play it in the Vibe Arcade or on its own.",
    "route": "/thats-a-thing",
    "world": "That's a Thing"
   },
