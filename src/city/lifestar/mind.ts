@@ -146,7 +146,7 @@ export function buildMind(low: boolean): Mind {
           c += uColor * pow(1.0 - f, 4.0) * (0.35 + 0.9 * on);
           // One clean highlight: it is glass.
           c += vec3(0.8, 0.9, 1.0) * pow(max(0.0, dot(reflect(-v, n), normalize(vec3(0.3, 0.9, -0.3)))), 60.0) * 0.55;
-          c += vec3(1.0, 0.97, 0.9) * uSurge * 2.0;
+          c += mix(uColor, vec3(1.0), 0.5) * uSurge * (0.1 + 1.8 * a + 1.4 * pow(1.0 - f, 2.0));
           gl_FragColor = vec4(c, 1.0); ${TAIL} }`,
     })),
   );
