@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T08:59:01.105Z",
+ "generated": "2026-12-22T09:05:08.986Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4462,6 +4462,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "⚔️",
+   "title": "Dogfights now have levels",
+   "body": "Press G in a fighter jet and the Rascals come at you one level at a time: Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm and Legend, then Endless. Each win unlocks a harder round and pays more coins. Watch out for the Boss Rascal, who takes several hits and fires three at once, and the Jinkers, who break hard when you get on their tail. On a keyboard, [ and ] replay any level you have reached.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "💬",
    "title": "Talk back to Ask Vibey while it builds",
    "body": "Builders can now watch Vibey work: its plan, every file it reads and edits, and what it says along the way, live under each build. Press Reply on a finished build to keep going in the same conversation, and when a request could go two ways Vibey asks with a few choices and marks the one it would pick.",
@@ -4930,14 +4938,6 @@
    "title": "Own a business on Vibe Biz Row",
    "body": "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
    "route": "/city?spawn=biz",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🎡",
-   "title": "Vibe Pier opens on the west beach",
-   "body": "Walk to the end of the street by the bridge and out onto Vibe Pier. Ride the Sunset Wheel for one full turn and watch the sun go down over the sea, hop on the Seaside Carousel, and win prizes and coins at Ring Toss, Bottle Smash and Lucky Ducks.",
-   "route": "/city?spawn=pier",
    "world": "Vibe City"
   }
  ]
