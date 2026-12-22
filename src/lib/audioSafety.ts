@@ -34,8 +34,15 @@
  *   could hear it, Dec 2026). Trusted contexts, i.e. the soundtrack, are not
  *   chained and so keep playing. Release fades back in.
  *
+ * · **World sound.** A `master` gain between the duck and the limiter follows
+ *   the player's own volume and mute (`worldSound.ts`), so one slider reaches
+ *   every world's sound whether or not the world knows about it. Plain
+ *   <audio>/<video> elements that start playing while sound is off are muted,
+ *   and only those are given their sound back.
+ *
  * `window.__audioSafety` reports what it is doing, for a console or a script.
  */
+import { onWorldSound, worldGain, worldSound } from "./worldSound";
 
 const LOWPASS_HZ = 12000;
 const BAND_LO = 1200;
@@ -58,6 +65,7 @@ interface Chain {
   input: GainNode;
   notch: BiquadFilterNode;
   duck: GainNode;
+  master: GainNode;
   limiter: DynamicsCompressorNode;
   tap?: MediaStreamAudioDestinationNode;
   analyser: AnalyserNode;
@@ -142,6 +150,9 @@ function buildChain(ac: AudioContext, real: AudioNode): Chain {
   const duck = ac.createGain();
   duck.gain.value = 1;
 
+  const master = ac.createGain();
+  master.gain.value = worldGain();
+
   const limiter = ac.createDynamicsCompressor();
   limiter.threshold.value = -4;
   limiter.knee.value = 2;
@@ -156,7 +167,8 @@ function buildChain(ac: AudioContext, real: AudioNode): Chain {
   input.connect(lp);
   lp.connect(notch);
   notch.connect(duck);
-  duck.connect(limiter);
+  duck.connect(master);
+  master.connect(limiter);
   limiter.connect(real);
   lp.connect(analyser);
 
@@ -165,6 +177,7 @@ function buildChain(ac: AudioContext, real: AudioNode): Chain {
     input,
     notch,
     duck,
+    master,
     limiter,
     analyser,
     bins: new Float32Array(analyser.frequencyBinCount),
@@ -276,14 +289,21 @@ function onVisibility(): void {
 }
 
 /**
- * Contexts that play finished, mastered recordings (the soundtrack) and so
- * skip the chain: a held orchestral note is exactly what the stuck tone
- * detector is built to catch, and a limiter on a mastered mix only squashes
- * it. Mark a context before anything reads its `destination`.
+ * Contexts that skip the safety chain. A held orchestral note is exactly what
+ * the stuck tone detector is built to catch, and a limiter on a mastered mix
+ * only squashes it; the roadster's whine is a held tone on purpose. Mark a
+ * context before anything reads its `destination`.
+ *
+ * A trusted context still follows the player's game sound volume and mute
+ * through a single gain, unless it has a volume of its own (`ownVolume`: the
+ * soundtrack, which has its own slider and fades under on "all sound off").
  */
 const trusted = new WeakSet<object>();
-export function trustAudioContext(ctx: BaseAudioContext): void {
+const ownVolume = new WeakSet<object>();
+const volumeOnly: Array<{ ac: AudioContext; master: GainNode }> = [];
+export function trustAudioContext(ctx: BaseAudioContext, opts: { ownVolume?: boolean } = {}): void {
   trusted.add(ctx);
+  if (opts.ownVolume) ownVolume.add(ctx);
 }
 
 /**
@@ -317,6 +337,53 @@ export function untapAudio(): void {
   }
 }
 
+/** Glide a running context's master to `g`; a suspended one jumps, since its
+ *  clock is stopped and a glide would wait for it. */
+function setMaster(ac: BaseAudioContext, p: AudioParam, g: number): void {
+  try {
+    const t = ac.currentTime;
+    p.cancelScheduledValues(t);
+    if (ac.state === "running") p.setTargetAtTime(g, t, 0.06);
+    else p.value = g;
+  } catch {
+    p.value = g;
+  }
+}
+
+function applyWorldGain(): void {
+  const g = worldGain();
+  for (let i = volumeOnly.length - 1; i >= 0; i--) {
+    const v = volumeOnly[i];
+    if (v.ac.state === "closed") {
+      volumeOnly.splice(i, 1);
+      continue;
+    }
+    setMaster(v.ac, v.master.gain, g);
+  }
+  for (const c of chains) setMaster(c.ac, c.master.gain, g);
+}
+
+/** Media elements this file muted, so unmuting gives back only what it took. */
+const mutedByUs = new Set<HTMLMediaElement>();
+
+function muteMedia(el: HTMLMediaElement): void {
+  if (el.muted) return;
+  el.muted = true;
+  mutedByUs.add(el);
+}
+
+function applyWorldMuteToMedia(muted: boolean): void {
+  if (muted) {
+    document.querySelectorAll("audio, video").forEach((el) => {
+      const m = el as HTMLMediaElement;
+      if (!m.paused) muteMedia(m);
+    });
+    return;
+  }
+  for (const el of mutedByUs) el.muted = false;
+  mutedByUs.clear();
+}
+
 export function installAudioSafety(): void {
   if (typeof window === "undefined") return;
   const w = window as Win;
@@ -342,7 +409,22 @@ export function installAudioSafety(): void {
       enumerable: desc?.enumerable ?? true,
       get(this: AudioContext) {
         const real = realGet.call(this) as AudioNode;
-        if (!(this instanceof AC) || trusted.has(this)) return real;
+        if (!(this instanceof AC) || ownVolume.has(this)) return real;
+        if (trusted.has(this)) {
+          let v = volumeOnly.find((x) => x.ac === this);
+          if (!v) {
+            try {
+              const master = this.createGain();
+              master.gain.value = worldGain();
+              master.connect(real);
+              v = { ac: this, master };
+              volumeOnly.push(v);
+            } catch {
+              return real;
+            }
+          }
+          return v.master;
+        }
         let c = byCtx.get(this);
         if (c === undefined) {
           try {
@@ -362,6 +444,30 @@ export function installAudioSafety(): void {
   }
 
   document.addEventListener("visibilitychange", onVisibility);
+
+  // World sound: every chain's master follows the slider and the mute.
+  let wasMuted = worldSound().muted;
+  onWorldSound((ws) => {
+    applyWorldGain();
+    if (ws.muted !== wasMuted) applyWorldMuteToMedia(ws.muted);
+    wasMuted = ws.muted;
+  });
+  // A video or a radio that starts while everything is off starts silent.
+  // `play` does not bubble, so listen in the capture phase.
+  document.addEventListener(
+    "play",
+    (e) => {
+      const el = e.target;
+      if (worldSound().muted && el instanceof HTMLMediaElement) muteMedia(el);
+    },
+    true,
+  );
+  const realPlay = HTMLMediaElement.prototype.play;
+  // Detached elements (`new Audio(src).play()`) never reach the document.
+  HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+    if (worldSound().muted) muteMedia(this);
+    return realPlay.call(this);
+  };
 
   w.__audioSafety = {
     installed: true,

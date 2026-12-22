@@ -18,6 +18,8 @@ import { guestNumber } from "@/lib/activity";
 import { isMuted, setMuted } from "@/lib/vibey-sounds";
 import { soundtrack } from "@/soundtrack/director";
 import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
+import { setWorldSound, setWorldVolume } from "@/lib/worldSound";
+import { useWorldSound } from "@/components/city/SoundControl";
 
 function signedInWith(user: { email?: string | null; app_metadata?: Record<string, unknown> } | null): string {
   const p = String(user?.app_metadata?.provider ?? "");
@@ -43,6 +45,7 @@ export default function SettingsSheet({
   const id = useVibeIdentity();
   const [sounds, setSounds] = useState(() => !isMuted());
   const music = useSoundtrackState();
+  const world = useWorldSound();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -88,6 +91,39 @@ export default function SettingsSheet({
 
         <div className={label}>Play</div>
         <div className={`${group} mb-3`}>
+          <div className={row}>
+            Sound
+            <Switch
+              checked={!world.muted}
+              onCheckedChange={(on) => setWorldSound({ muted: !on })}
+              aria-label="Sound"
+            />
+          </div>
+          {!world.muted && (
+            <div className={row}>
+              Game sounds
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(world.volume * 100)}
+                onChange={(e) => setWorldVolume(Number(e.target.value) / 100)}
+                className="w-36 accent-violet-400"
+                aria-label="Game sounds volume"
+              />
+            </div>
+          )}
+          <div className={row}>
+            <span>
+              Calm sounds
+              <span className="block text-[11px] text-white/45">Skip far-off and random sounds</span>
+            </span>
+            <Switch
+              checked={world.calm}
+              onCheckedChange={(on) => setWorldSound({ calm: on })}
+              aria-label="Calm sounds"
+            />
+          </div>
           <div className={row}>
             Music
             <Switch

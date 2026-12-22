@@ -29,6 +29,7 @@ export function MusicControl({ compact = false, className = "" }: { compact?: bo
   let status: string;
   if (silent) status = "Music is off";
   else if (!s.unlocked) status = "Tap anywhere to start the music";
+  else if (s.claims.includes("sound-off")) status = "All sound is off";
   else if (s.claims.includes("vibefm")) status = "Paused while VIBE FM plays";
   else if (s.claims.length) status = "Paused for other sound";
   else if (s.playing && title) status = `Now playing: ${title}`;

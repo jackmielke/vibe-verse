@@ -35,6 +35,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
+import { calmSounds } from "@/lib/worldSound";
 
 // ---- Timeline (seconds from pressing Launch) --------------------------------
 const T_IGNITE = 10;
@@ -1002,6 +1003,9 @@ export function buildLaunchSite(opts: {
           const src = e.booster ? boosterPos : shipPos;
           const d = riding ? 20 : vA.copy(src).add(site.position).distanceTo(ctx.player);
           target = (e.booster ? 0.9 : 0.5) * Math.min(1, 60 / Math.max(20, d));
+          // Calm sounds: the roar dies out by 250 m instead of carrying
+          // across the whole city at a tenth.
+          if (calmSounds()) target *= Math.max(0, 1 - d / 250);
         }
         rumbleGain.gain.setTargetAtTime(target, ac.currentTime, 0.25);
       }

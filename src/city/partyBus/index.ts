@@ -36,6 +36,7 @@ import type { Traffic } from "@/city/traffic";
 import { BUS, PARTY_COLORS, buildBusModel } from "./model";
 import { createBusMusic } from "./music";
 import { busAt, STOPS, CYCLE, arrivalAfter, type BusState } from "./route";
+import { calmSounds } from "@/lib/worldSound";
 
 export { STOPS, CYCLE, busAt, LOOP_LENGTH } from "./route";
 export { BUS } from "./model";
@@ -232,7 +233,8 @@ export function buildPartyBus(opts: { traffic?: Traffic | null; lowDetail?: bool
           if (aboard || dist(player) < 40) burst();
         } else {
           events.push({ type: "depart", riding: aboard });
-          if (dist(player) < 60) music.horn();
+          // A horn from a bus you are not on is a sound nobody asked for.
+          if (aboard || (!calmSounds() && dist(player) < 60)) music.horn();
         }
         lastAt = st.at;
       }

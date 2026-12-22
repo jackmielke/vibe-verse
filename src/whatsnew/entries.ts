@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-sound-panel",
+    date: "2026-12-22",
+    emoji: "🔊",
+    title: "A real Sound button, and a calmer city",
+    body: "Tap 🔊 Sound in Vibe City to mute everything at once, or turn game sounds and music up and down on their own. It remembers your choice. Calm sounds is on by default, so droids no longer beep to themselves, the Snow War stays on its street and somebody else's storm thunders less.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-21-colosseum-games",
     date: "2026-12-21",
     emoji: "🏛️",
