@@ -11,10 +11,10 @@
  */
 import {
   ARC, BALL_R, BUMPERS, CX, FLIP_L, FLIP_R, H, KICKBACKS, LADDER, LANES, LANE_POSTS, LANE_X, LANE_Y, POSTS,
-  SHOOTER, SIDE_ROLLS, SLINGS, TARGETS, VIBEY, W, WALLS,
+  SHOOTER, SIDE_ROLLS, SLINGS, TARGETS, VIBEY, W, WALLS, DUNK, TANK,
 } from "./table";
 import {
-  BALLS_PER_GAME, RATINGS, ballInLane, flipperDir, type Game, type GameEvent,
+  BALLS_PER_GAME, DUNK_TIME, RATINGS, ballInLane, flipperDir, type Game, type GameEvent,
 } from "./game";
 
 export const COLORS = {
@@ -113,6 +113,18 @@ export function eventFx(fx: Fx, e: GameEvent) {
       burst(fx, e.x, e.y, e.jackpot ? COLORS.gold : COLORS.mint, e.jackpot ? 40 : 14, e.jackpot ? 420 : 260);
       float(fx, VIBEY.c.x, VIBEY.c.y - 50, e.jackpot ? "JACKPOT 10,000" : "1,000", e.jackpot ? COLORS.gold : COLORS.mint);
       fx.shake = Math.max(fx.shake, e.jackpot ? 6 : 2);
+      break;
+    case "dunk":
+      // The bullseye flashes and the tank throws water everywhere.
+      burst(fx, DUNK.c.x, DUNK.c.y, COLORS.gold, 16, 300);
+      burst(fx, VIBEY.c.x, TANK.water, "#7fd4ff", e.master ? 60 : 36, e.master ? 520 : 400, 3);
+      float(fx, VIBEY.c.x, VIBEY.c.y - 56, e.master ? "DUNK MASTER 25,000" : e.big ? "DUNKED 15,000" : "DUNKED 5,000", e.master ? COLORS.gold : "#7fd4ff");
+      fx.shake = Math.max(fx.shake, e.master ? 8 : 5);
+      if (e.master) fx.flash = 1;
+      break;
+    case "splash":
+      burst(fx, DUNK.c.x, DUNK.c.y, "#7fd4ff", 8, 200);
+      float(fx, DUNK.c.x, DUNK.c.y - 22, "500", "#7fd4ff");
       break;
     case "lane":
       burst(fx, e.x, e.y, COLORS.cyan, 10, 180);
@@ -534,8 +546,132 @@ function lamp(c: CanvasRenderingContext2D, x: number, y: number, r: number, on: 
 
 const blinkOn = (t: number, hz = 3) => Math.sin(t * Math.PI * 2 * hz) > 0;
 
+/** How far Vibey's head has dropped into the tank (0 on the seat). */
+function dunkSink(g: Game): number {
+  const a = g.t - g.dunkAt;
+  if (a < 0 || a >= DUNK_TIME) return 0;
+  const DEEP = 44;
+  if (a < 0.22) { const k = a / 0.22; return DEEP * k * k; } // falls
+  if (a < 0.5) return DEEP + Math.sin((a - 0.22) * 22) * 4 * (0.5 - a); // bobs
+  if (a > DUNK_TIME - 0.7) { const k = (DUNK_TIME - a) / 0.7; return DEEP * k * k * (3 - 2 * k); } // climbs out
+  return DEEP + Math.sin(a * 3) * 1.5;
+}
+
+/** Water level, with a slosh after a dunk. */
+function waterAt(g: Game, x: number): number {
+  const a = g.t - g.dunkAt;
+  const slosh = a >= 0 && a < 2.5 ? Math.sin(a * 9 + (x - VIBEY.c.x) * 0.12) * 5 * (1 - a / 2.5) : 0;
+  return TANK.water + Math.sin(g.t * 2 + x * 0.08) * 1.2 + slosh;
+}
+
+/** The tank behind Vibey: the back wall and the water he will land in. */
+function drawTankBack(c: CanvasRenderingContext2D, g: Game) {
+  const { x0, x1, top, floor } = TANK;
+  c.save();
+  roundRect(c, x0, top, x1 - x0, floor - top, 8);
+  c.fillStyle = "rgba(20,40,90,0.55)";
+  c.fill();
+  c.beginPath();
+  c.moveTo(x0 + 3, floor - 3);
+  for (let x = x0 + 3; x <= x1 - 3; x += 4) c.lineTo(x, waterAt(g, x));
+  c.lineTo(x1 - 3, floor - 3);
+  c.closePath();
+  const wg = c.createLinearGradient(0, TANK.water, 0, floor);
+  wg.addColorStop(0, "rgba(90,190,255,0.75)");
+  wg.addColorStop(1, "rgba(30,80,200,0.9)");
+  c.fillStyle = wg;
+  c.fill();
+  c.restore();
+}
+
+/** In front of Vibey: the water over whatever of him is under it, glass, the seat, bubbles. */
+function drawTankFront(c: CanvasRenderingContext2D, g: Game) {
+  const { x0, x1, top, floor } = TANK;
+  const a = g.t - g.dunkAt;
+  const down = a >= 0 && a < DUNK_TIME;
+  c.save();
+  // Front water, see-through so a dunked Vibey shows under it.
+  c.beginPath();
+  c.moveTo(x0 + 3, floor - 3);
+  for (let x = x0 + 3; x <= x1 - 3; x += 4) c.lineTo(x, waterAt(g, x));
+  c.lineTo(x1 - 3, floor - 3);
+  c.closePath();
+  c.fillStyle = "rgba(70,170,255,0.42)";
+  c.fill();
+  c.strokeStyle = "rgba(220,245,255,0.9)";
+  c.lineWidth = 1.6;
+  c.beginPath();
+  for (let x = x0 + 3; x <= x1 - 3; x += 4) (x === x0 + 3 ? c.moveTo : c.lineTo).call(c, x, waterAt(g, x));
+  c.stroke();
+  // Bubbles while he is under.
+  if (down) {
+    for (let i = 0; i < 6; i++) {
+      const ph = (a * 0.9 + i * 0.37) % 1;
+      const bx = VIBEY.c.x + Math.sin(i * 2.3 + a * 2) * 26;
+      const by = floor - 6 - ph * (floor - TANK.water - 6);
+      c.beginPath();
+      c.arc(bx, by, 1.5 + (i % 3), 0, Math.PI * 2);
+      c.strokeStyle = "rgba(230,250,255,0.8)";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+  }
+  // The seat: a plank under him that swings down when the bullseye is hit.
+  const hinge = { x: VIBEY.c.x - 34, y: VIBEY.c.y + VIBEY.r + 4 };
+  const ang = down ? Math.min(1, a / 0.15) * 1.15 * (a > DUNK_TIME - 0.7 ? (DUNK_TIME - a) / 0.7 : 1) : 0;
+  c.save();
+  c.translate(hinge.x, hinge.y);
+  c.rotate(ang);
+  c.fillStyle = "#ffd23f";
+  c.fillRect(0, -3, 68, 6);
+  c.fillStyle = "#b8860b";
+  c.fillRect(0, 1, 68, 2);
+  c.restore();
+  // Glass: frame and a highlight.
+  roundRect(c, x0, top, x1 - x0, floor - top, 8);
+  c.strokeStyle = "rgba(200,225,255,0.85)";
+  c.lineWidth = 3;
+  c.stroke();
+  c.fillStyle = "rgba(255,255,255,0.18)";
+  c.fillRect(x0 + 6, top + 6, 5, floor - top - 14);
+  c.fillStyle = "rgba(255,255,255,0.75)";
+  c.font = "900 8px ui-rounded, system-ui, sans-serif";
+  c.textAlign = "center";
+  c.fillText("DUNK TANK", VIBEY.c.x, floor - 5);
+  c.restore();
+}
+
+/** The bullseye that drops him in: lit while he is up on the seat. */
+function drawDunkTarget(c: CanvasRenderingContext2D, g: Game) {
+  const { x, y } = DUNK.c;
+  const ready = !(g.t - g.dunkAt < DUNK_TIME);
+  const since = g.t - (g.hit.dunk ?? -10);
+  const pulse = ready ? 0.6 + 0.4 * Math.sin(g.t * 6) : 0.25;
+  c.save();
+  c.shadowColor = COLORS.gold;
+  c.shadowBlur = since < 0.25 ? 22 : ready ? 10 * pulse : 0;
+  const rings = ["#ff3f5a", "#ffffff", "#ff3f5a", "#ffd23f"];
+  rings.forEach((col, i) => {
+    c.beginPath();
+    c.arc(x, y, DUNK.r * (1 - i * 0.24), 0, Math.PI * 2);
+    c.fillStyle = col;
+    c.globalAlpha = ready ? 1 : 0.55;
+    c.fill();
+  });
+  c.globalAlpha = 1;
+  c.shadowBlur = 0;
+  c.fillStyle = ready ? COLORS.gold : "rgba(255,255,255,0.5)";
+  c.font = "900 9px ui-rounded, system-ui, sans-serif";
+  c.textAlign = "center";
+  c.fillText("DUNK", x, y + DUNK.r + 12);
+  // Dunk-master lamps: one per dunk toward the third.
+  for (let i = 0; i < 3; i++) lamp(c, x - 12 + i * 12, y - DUNK.r - 10, 3.5, g.dunks % 3 > i, "#7fd4ff");
+  c.restore();
+}
+
 function drawVibeyHead(c: CanvasRenderingContext2D, g: Game) {
-  const { x, y } = VIBEY.c;
+  const { x, y: y0 } = VIBEY.c;
+  const y = y0 + dunkSink(g);
   const r = VIBEY.r;
   const since = g.t - (g.hit.vibey ?? -10);
   const wob = since < 0.4 ? Math.sin(since * 40) * (0.4 - since) * 10 : 0;
@@ -579,7 +715,7 @@ function drawVibeyHead(c: CanvasRenderingContext2D, g: Game) {
   c.fillRect(-6, -6, 12, 6);
   const mood = g.mood.kind;
   const moodAge = g.t - g.mood.t;
-  const shown = moodAge < 1.4 ? mood : "idle";
+  const shown = moodAge < (mood === "wet" ? DUNK_TIME - 0.5 : 1.4) ? mood : "idle";
   // Pupils look at the nearest ball.
   let lx = 0, ly = 0;
   let best = Infinity;
@@ -613,7 +749,14 @@ function drawVibeyHead(c: CanvasRenderingContext2D, g: Game) {
     c.fillStyle = COLORS.cyan;
     c.lineWidth = 2.5;
     c.lineCap = "round";
-    if (shown === "dizzy") {
+    if (shown === "wet") {
+      // Eyes squeezed shut against the water.
+      c.beginPath();
+      c.moveTo(ex + 4 * sx, ey - 4);
+      c.lineTo(ex - 3 * sx, ey);
+      c.lineTo(ex + 4 * sx, ey + 4);
+      c.stroke();
+    } else if (shown === "dizzy") {
       c.beginPath();
       for (let k = 0; k < 24; k++) {
         const a = k * 0.6 + g.t * 12 * sx;
@@ -670,7 +813,11 @@ function drawVibeyHead(c: CanvasRenderingContext2D, g: Game) {
   c.strokeStyle = "#2a2f45";
   c.lineWidth = 2.2;
   c.beginPath();
-  if (shown === "wow" || shown === "dizzy") c.arc(0, 17, 4, 0, Math.PI * 2);
+  if (shown === "wet") {
+    // Blub: a wobbly mouth.
+    c.moveTo(-7, 16);
+    for (let k = 1; k <= 7; k++) c.lineTo(-7 + k * 2, 16 + (k % 2 ? -2 : 2));
+  } else if (shown === "wow" || shown === "dizzy") c.arc(0, 17, 4, 0, Math.PI * 2);
   else if (shown === "sad") c.arc(0, 22, 6, Math.PI * 1.15, Math.PI * 1.85);
   else c.arc(0, 13, 7, Math.PI * 0.15, Math.PI * 0.85);
   c.stroke();
@@ -843,7 +990,10 @@ function drawTable(c: CanvasRenderingContext2D, g: Game, fx: Fx, field: HTMLCanv
   }
 
   for (let i = 0; i < BUMPERS.length; i++) drawBumper(c, g, i);
+  drawDunkTarget(c, g);
+  drawTankBack(c, g);
   drawVibeyHead(c, g);
+  drawTankFront(c, g);
 
   // Plunger.
   const pullPx = g.pull * 26;
@@ -1091,6 +1241,8 @@ function drawCard(c: CanvasRenderingContext2D, vw: View) {
     "then Vibey makes it TRIPLE.",
     "Hit Vibey 3 times for VIBEY BOOST",
     "multiball, then 10,000 jackpots.",
+    "Hit the DUNK bullseye to drop Vibey",
+    "in the tank. 3 dunks: DUNK MASTER.",
     "Extra ball at 100K, 200K and 300K.",
   ];
   let ly = y + fs * 3.6;

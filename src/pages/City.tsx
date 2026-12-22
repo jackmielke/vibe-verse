@@ -212,7 +212,7 @@ import { buildFlipper, type Flipper, type FlipperUi, type AnimalKey } from "@/ci
 import { FlipperHud, sameFlipperUi } from "@/components/city/FlipperHud";
 import { RoadsterHud } from "@/components/city/RoadsterHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
-import { SquadPanel } from "@/components/city/SquadPanel";
+import { SquadPanel, toggleSquadPanel } from "@/components/city/SquadPanel";
 import {
   VEHICLES, MAX_HEALTH, impactDamage, distress, cometSpot,
   buildMonsterTruck, buildComet, buildMower, buildBeacon, scorch,
@@ -7559,8 +7559,8 @@ export default function City() {
     // ---- Samurai bodyguards: see `src/city/bodyguards.ts` -----------------
     // Ordered about by the squad HUD, typed words and, when somebody presses
     // Talk, the Magician's voice session with the squad's own tool list.
-    // Behind a switch while Jack tries it: `?squad` turns it on for this
-    // device (and remembers), `?squad=off` turns it back off.
+    // On for everybody (🥷 Squad under More, or B); `?squad=off` turns it
+    // off for a device. Bodies load only when somebody is first called.
     const squadApi: Bodyguards | null = squadEnabled() ? createBodyguards({
       scene,
       mayhem,
@@ -15974,6 +15974,21 @@ export default function City() {
             >
               🎬 {replayOn ? "Replay: on" : "Replay"}
             </button>
+            {squad && (
+              <button
+                onClick={(e) => {
+                  toggleSquadPanel();
+                  setHudMenuOpen(false);
+                  if (document.pointerLockElement) document.exitPointerLock();
+                  e.currentTarget.blur();
+                }}
+                className={`glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors ${deskMoreCls}`}
+                title="Samurai bodyguards: call Kenji, Hana and Goro, and give them orders (B)"
+                data-testid="hud-squad"
+              >
+                🥷 Squad
+              </button>
+            )}
             <button
               onClick={(e) => {
                 setStampsOpen(true);

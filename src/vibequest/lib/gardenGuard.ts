@@ -71,6 +71,8 @@ const SH = 0.5;
 const SH_HOVER = 320, SH_LIFT = 292;
 /** The rogue hammer that runs across the shovel's garden, as tall as you. */
 const HAMMER_SPEED = 290;
+/** Jack: you can shoot the hammer until its head gets knocked off (4 bolts). */
+const HAMMER_HP = 20;
 const FLOWER_GROW = 1.4;
 interface Tri { x: number; y: number; vx: number; vy: number; rot: number; spin: number; age: number }
 interface Fly { x: number; y: number; vx: number; vy: number; seed: number; eaten: boolean; stuck: boolean; off: number }
@@ -152,11 +154,13 @@ export class GardenGuardEngine {
   // phase 1: the shovel
   private sh = { x: W / 2, y: 170, state: 'hover' as 'hover' | 'aim' | 'slam' | 'stuck' | 'pull', t: 1.2, side: 0, tilt: 0, follow: false, dirt: 0, combo: 0, tx: W / 2, stick: true, depth: 20 };
   /** the rogue hammer: x < -100 means off stage */
-  private hm = { x: -200, run: 0, next: 5, alive: false, stepped: 0 };
+  private hm = { x: -200, run: 0, next: 5, alive: false, stepped: 0, hp: HAMMER_HP, flash: 0, dead: 0, head: { x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0 } };
   // phase 2: the lizard
   private lz = { state: 'rest' as 'rest' | 'gather' | 'trace' | 'reach' | 'tongue' | 'retract' | 'gulp', t: 1.4, path: null as Path | null, tip: { x: 0, y: 0 }, u: 0, mouth: 0, chew: 0, x: W + 260, combo: 0, look: { x: 400, y: 200 } };
   private flies: Fly[] = [];
   // phase 3: the super fly
+  /** Walk cycles (Kai, Dec 21: give them all walking animations): a phase per creature that runs with how fast it moves. */
+  private gait = { t: -1, shX: 0, lzX: 0, sfX: 0, sh: 0, lz: 0, sf: 0, shV: 0, lzV: 0, sfV: 0 };
   private sf = { x: 620, y: 300, scale: 0.12, t: 1.6, wind: 0, recoil: 0, glow: 0, path: 0, intro: 0, dir: -1, volley: 0 };
   private tris: Tri[] = [];
   /** seconds the flowers have been growing */
@@ -178,7 +182,7 @@ export class GardenGuardEngine {
         shovel: { state: this.sh.state, side: this.sh.side, x: Math.round(this.sh.x), y: Math.round(this.sh.y) },
         lizard: { state: this.lz.state, shape: this.lz.path?.kind ?? null, flies: this.flies.filter(f => !f.eaten).length },
         fly: { scale: +this.sf.scale.toFixed(2), x: Math.round(this.sf.x), y: Math.round(this.sf.y) }, triangles: this.tris.length,
-        hammer: this.hm.alive ? Math.round(this.hm.x) : null,
+        hammer: this.hm.alive ? Math.round(this.hm.x) : null, hammerHp: this.hm.hp, hammerDead: this.hm.dead > 0,
       }),
       phase: (n: number) => { this.startPhase(clamp(n, 1, 3) - 1, true); },
       hurt: (n: number) => { this.damage(n); },
@@ -500,6 +504,7 @@ export class GardenGuardEngine {
       b.life -= dt;
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > GROUND_Y + 10) { b.life = 0; continue; }
+      if (this.hammerHit(b)) continue;
       if (!tg) continue;
       if (this.boltHits(b)) {
         b.life = 0;
@@ -542,7 +547,10 @@ export class GardenGuardEngine {
         s.side = s.combo > 0 ? 1 - s.side : Math.random() < 0.75 ? mine : 1 - mine;
         // a small shovel aims at you (or near you), not at a whole half of the garden
         const px = this.p.x + PW / 2;
-        s.tx = s.combo > 0 ? clamp(px + (px < W / 2 ? 1 : -1) * 260, 110, W - 110)
+        // Jack: it does not always come for you; sometimes it just slams anywhere
+        const wild = s.combo === 0 && Math.random() < 0.35;
+        s.tx = wild ? 100 + Math.random() * (W - 200)
+          : s.combo > 0 ? clamp(px + (px < W / 2 ? 1 : -1) * 260, 110, W - 110)
           : s.side === mine ? clamp(px + (Math.random() - 0.5) * 60, 100, W - 100)
           : clamp(W - px, 100, W - 100);
         s.state = 'aim'; s.t = aimTime;
@@ -605,9 +613,22 @@ export class GardenGuardEngine {
       h.next -= dt;
       // never while the shovel is coming down, so there is always a way out
       if (h.next <= 0 && this.sh.state === 'hover') {
-        h.alive = true; h.x = -150; h.run = 0; h.stepped = 0;
+        h.alive = true; h.x = -150; h.run = 0; h.stepped = 0; h.hp = HAMMER_HP; h.dead = 0; h.flash = 0;
         this.sfx?.whoosh(this.at(0), 0.3);
       }
+      return;
+    }
+    h.flash = Math.max(0, h.flash - dt);
+    if (h.dead > 0) {
+      // knocked out: the head flies off, the body stumbles on a few steps and topples
+      h.dead += dt;
+      const hd = h.head;
+      hd.vy += 1500 * dt; hd.x += hd.vx * dt; hd.y += hd.vy * dt; hd.rot += hd.spin * dt;
+      if (hd.y > GROUND_Y - 8) { hd.y = GROUND_Y - 8; hd.vy *= -0.4; hd.vx *= 0.6; hd.spin *= 0.5; if (Math.abs(hd.vy) > 60) this.sfx?.clank(false, this.at(hd.x)); }
+      const slow = Math.max(0, 1 - h.dead / 0.6);
+      h.x += HAMMER_SPEED * 0.6 * slow * dt;
+      h.run += dt * 14 * slow;
+      if (h.dead > 2.4) { h.alive = false; h.next = 5 + Math.random() * 5; }
       return;
     }
     h.x += HAMMER_SPEED * dt;
@@ -620,7 +641,28 @@ export class GardenGuardEngine {
     }
     const p = this.p;
     if (p.x + PW - 10 > h.x - 18 && p.x + 10 < h.x + 18 && p.y + PH > GROUND_Y - 58) this.hurtPlayer(h.x, DMG.hammer);
+    if (h.flash > 0 && Math.random() < 0.3) h.x -= 2; // a hit jolts it
     if (h.x > W + 120) { h.alive = false; h.next = 5 + Math.random() * 5; }
+  }
+
+  /** A bolt that meets the running hammer stops there and chips at it. */
+  private hammerHit(b: Bolt): boolean {
+    const h = this.hm;
+    if (!h.alive || h.dead > 0 || h.x < 0 || this.phase !== 0) return false;
+    if (b.x < h.x - 22 || b.x > h.x + 30 || b.y < GROUND_Y - 62 || b.y > GROUND_Y) return false;
+    b.life = 0;
+    h.hp -= BOLT_DMG; h.flash = 0.12;
+    this.sfx?.tink(this.at(b.x));
+    for (let i = 0; i < 6; i++) this.emit({ x: b.x, y: b.y, vx: -b.vx * 0.15 + (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, life: 0.25, size: 2 + Math.random() * 2, color: '#e8eef6', g: 300, glow: true });
+    if (h.hp <= 0) {
+      h.dead = 0.001;
+      h.head = { x: h.x + 6, y: GROUND_Y - 56, vx: (Math.sign(b.vx) || 1) * 160 + 40, vy: -520, rot: -0.12, spin: (Math.sign(b.vx) || 1) * 11 };
+      this.score += 50; this.config.onScoreUpdate(this.score);
+      this.shake = Math.max(this.shake, 0.25);
+      this.sfx?.clank(true, this.at(h.x)); this.sfx?.pop(this.at(h.x), 0.8);
+      for (let i = 0; i < 16; i++) this.emit({ x: h.x + 4, y: GROUND_Y - 54, vx: (Math.random() - 0.5) * 320, vy: -100 - Math.random() * 260, life: 0.6, size: 2 + Math.random() * 3, color: i % 2 ? '#ffe27a' : '#ffffff', g: 600, glow: true });
+    }
+    return true;
   }
 
   private drawHammer() {
@@ -636,9 +678,17 @@ export class GardenGuardEngine {
       return;
     }
     const ph = h.run;
-    const bob = -Math.abs(Math.sin(ph)) * 4;
+    const dead = h.dead > 0;
+    const bob = dead ? 0 : -Math.abs(Math.sin(ph)) * 4;
     const hipY = GROUND_Y - 24 + bob;
     c.save();
+    if (dead) {
+      // the headless body tips over forward and fades
+      const fall = clamp((h.dead - 0.45) / 0.45, 0, 1);
+      c.globalAlpha = 1 - clamp((h.dead - 1.8) / 0.6, 0, 1);
+      c.translate(h.x + 12, GROUND_Y); c.rotate(easeIn(fall) * 1.45); c.translate(-(h.x + 12), -GROUND_Y);
+    }
+    if (h.flash > 0) c.filter = 'brightness(1.8)';
     // shadow
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.beginPath(); c.ellipse(h.x, GROUND_Y + 1, 18, 4, 0, 0, Math.PI * 2); c.fill();
     // two legs, thigh and shin, the far one darker
@@ -673,9 +723,36 @@ export class GardenGuardEngine {
       c.beginPath(); c.moveTo(0, -16); c.lineTo(Math.sin(sw) * 9, -16 + Math.cos(sw) * 9); c.stroke();
       c.fillStyle = '#f2f2f2'; c.beginPath(); c.arc(Math.sin(sw) * 9, -16 + Math.cos(sw) * 9, 2.6, 0, Math.PI * 2); c.fill();
     }
+    if (dead) {
+      // a splintered stump where the head was
+      c.fillStyle = '#c89154'; c.beginPath(); c.moveTo(-4.5, -26); c.lineTo(-2, -31); c.lineTo(0, -27); c.lineTo(2.5, -32); c.lineTo(4.5, -26); c.closePath(); c.fill();
+      c.restore();
+      leg(1);
+      c.restore();
+      this.drawHammerHead(h.head.x, h.head.y, h.head.rot, true, 1 - clamp((h.dead - 1.8) / 0.6, 0, 1));
+      return;
+    }
     // the head: a steel hammer head, striking face forward, claw behind
     c.translate(0, -30 + Math.sin(ph * 2) * 1.2);
     c.rotate(-0.12);
+    this.hammerHeadShape(false);
+    c.restore();
+    leg(1);
+    c.restore();
+  }
+
+  /** The loose head after it is knocked off, tumbling with X eyes. */
+  private drawHammerHead(x: number, y: number, rot: number, ko: boolean, alpha: number) {
+    const c = this.ctx;
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(x, y); c.rotate(rot);
+    this.hammerHeadShape(ko);
+    c.restore();
+  }
+
+  private hammerHeadShape(ko: boolean) {
+    const c = this.ctx;
     const sg = c.createLinearGradient(0, -12, 0, 12);
     sg.addColorStop(0, '#dfe5ec'); sg.addColorStop(0.5, '#9aa4b0'); sg.addColorStop(1, '#5f6874');
     c.fillStyle = sg;
@@ -686,14 +763,18 @@ export class GardenGuardEngine {
     c.beginPath(); c.moveTo(-10, -9); c.quadraticCurveTo(-26, -12, -30, 2); c.lineTo(-24, 0); c.quadraticCurveTo(-20, -4, -10, -2); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(-10, 3); c.quadraticCurveTo(-24, 4, -28, 14); c.lineTo(-22, 12); c.quadraticCurveTo(-18, 8, -10, 9); c.closePath(); c.fill();
     // a mad little face
+    c.strokeStyle = '#111'; c.lineWidth = 2;
+    if (ko) {
+      c.beginPath();
+      for (const ex of [7, 15]) { c.moveTo(ex - 3, -5); c.lineTo(ex + 3, 1); c.moveTo(ex + 3, -5); c.lineTo(ex - 3, 1); }
+      c.stroke();
+      c.beginPath(); c.ellipse(11, 6, 3, 2, 0, 0, Math.PI * 2); c.stroke();
+      return;
+    }
     c.fillStyle = '#fff'; c.beginPath(); c.ellipse(6, -2, 4.5, 5, 0, 0, Math.PI * 2); c.ellipse(14, -2, 4, 5, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#111'; c.beginPath(); c.arc(7.5, -1, 2, 0, Math.PI * 2); c.arc(15.2, -1, 2, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#111'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(2, -9); c.lineTo(9, -6); c.moveTo(18, -9); c.lineTo(12, -6); c.stroke();
     c.beginPath(); c.moveTo(6, 6); c.quadraticCurveTo(11, 4, 16, 6); c.stroke();
-    c.restore();
-    leg(1);
-    c.restore();
   }
 
   private shovelHurts() {
@@ -975,8 +1056,42 @@ export class GardenGuardEngine {
   }
 
   // ---------------------------------------------------------------- render
+  /** Advance each creature's stride from how far it moved since the last frame. */
+  private stepGait() {
+    const g = this.gait;
+    const dt = g.t < 0 ? 0 : clamp(this.clock - g.t, 0, 0.1);
+    g.t = this.clock;
+    const track = (x: number, prev: number, v: number) => {
+      const nv = dt > 0 ? (x - prev) / dt : 0;
+      return lerp(v, nv, Math.min(1, dt * 10));
+    };
+    g.shV = track(this.sh.x, g.shX, g.shV); g.shX = this.sh.x;
+    g.lzV = track(this.lz.x, g.lzX, g.lzV); g.lzX = this.lz.x;
+    g.sfV = track(this.sf.x, g.sfX, g.sfV); g.sfX = this.sf.x;
+    // a slow stroll in place even when still, faster with speed
+    g.sh += dt * (4 + Math.min(14, Math.abs(g.shV) / 25));
+    g.lz += dt * (Math.abs(g.lzV) > 15 ? 6 + Math.min(12, Math.abs(g.lzV) / 30) : 0);
+    g.sf += dt * (6 + Math.min(18, Math.abs(g.sfV) / 20));
+  }
+
+  /** A cartoon leg: thigh and shin from the hip, and a boot. `dir` is which way the toe points. */
+  private drawLeg(hx: number, hy: number, len: number, phase: number, tuck: number, dir: number, color: string, boot: string, width: number) {
+    const c = this.ctx;
+    const a = Math.sin(phase) * 0.6 * (1 - tuck) + dir * tuck * 1.2;
+    const bend = (Math.max(0, Math.cos(phase)) * 0.9 * (1 - tuck) + tuck * 2.2) * dir;
+    const kx = hx + Math.sin(a) * len * 0.5, ky = hy + Math.cos(a) * len * 0.5;
+    const b = a - bend;
+    const fx = kx + Math.sin(b) * len * 0.5, fy = ky + Math.cos(b) * len * 0.5;
+    c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+    c.fillStyle = boot;
+    c.beginPath(); c.ellipse(fx + dir * width * 0.6, fy + width * 0.2, width * 1.25, width * 0.7, 0, 0, Math.PI * 2); c.fill();
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+  }
+
   private render() {
     const c = this.ctx;
+    this.stepGait();
     c.save();
     if (this.shake > 0) c.translate((Math.random() - 0.5) * this.shake * 18, (Math.random() - 0.5) * this.shake * 18);
     this.drawScenery();
@@ -1143,6 +1258,20 @@ export class GardenGuardEngine {
       this.drawHandle(0, 90, 0.55);
       c.restore();
     }
+    // little legs under the blade, running on air as he moves (tucked up for a slam)
+    // (none during a slam: the tip is in the dirt, so are they)
+    if (dying <= 0.7 && s.state !== 'slam' && s.state !== 'stuck') {
+      const st = s.state;
+      const tuckTo = st === 'pull' ? 0.8 : st === 'aim' ? 0.3 : 0;
+      const dir = this.gait.shV > 20 ? 1 : this.gait.shV < -20 ? -1 : (this.p.x + PW / 2 > s.x ? 1 : -1);
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.tilt);
+      for (const side of [-1, 1]) {
+        this.drawLeg(side * 62, -34, 92, this.gait.sh + (side > 0 ? Math.PI : 0), tuckTo, dir, '#5a3b22', '#2b2f35', 13);
+      }
+      c.restore();
+    }
     // the blade (it splits in two once broken)
     const drop = dying > 0.7 ? Math.min(1, (dying - 0.7) / 0.8) : 0;
     const by = dying > 0 ? lerp(s.y, s.y + Math.max(0, GROUND_Y + 30 - s.y) / SH, easeIn(drop)) : s.y;
@@ -1286,12 +1415,18 @@ export class GardenGuardEngine {
     c.lineWidth = 14; c.beginPath(); c.moveTo(900, 302 + sw); c.quadraticCurveTo(880, 275 + sw, 864, 292 + sw); c.stroke();
     c.lineWidth = 8; c.beginPath(); c.arc(872, 296 + sw, 8, -1, 3); c.stroke();
     c.lineCap = 'butt';
-    // legs gripping the rock
+    // legs gripping the rock, or scuttling when he walks on and off
+    const walking = Math.abs(this.gait.lzV) > 15;
+    const back = this.gait.lzV > 0 ? 1 : -1;
     c.fillStyle = '#3f8a30';
-    for (const [lx, ly] of [[730, 372], [840, 372]] as const) {
-      c.beginPath(); c.ellipse(lx, ly - 10, 14, 20, 0.3, 0, Math.PI * 2); c.fill();
-      for (let t = -1; t <= 1; t++) { c.beginPath(); c.ellipse(lx - 6 + t * 9, ly + 6, 5, 3, 0, 0, Math.PI * 2); c.fill(); }
+    for (const [lx, ly, off] of [[730, 372, 0], [840, 372, Math.PI]] as const) {
+      const ph = this.gait.lz + off;
+      const lift = walking ? Math.max(0, Math.sin(ph)) * 12 : 0;
+      const sw = walking ? Math.cos(ph) * 12 * back : 0;
+      c.beginPath(); c.ellipse(lx + sw * 0.4, ly - 10 - lift * 0.5, 14, 20, 0.3 + sw * 0.02, 0, Math.PI * 2); c.fill();
+      for (let t = -1; t <= 1; t++) { c.beginPath(); c.ellipse(lx - 6 + t * 9 + sw, ly + 6 - lift, 5, 3, 0, 0, Math.PI * 2); c.fill(); }
     }
+    if (walking) c.translate(0, -Math.abs(Math.sin(this.gait.lz)) * 4);
     // body
     c.save();
     c.translate(790, 345); c.scale(1 + breathe, 1 - breathe);
@@ -1471,7 +1606,13 @@ export class GardenGuardEngine {
     for (const sx of [30, 48, 66]) { c.beginPath(); c.ellipse(sx, 8, 4, 26 - Math.abs(sx - 48) * 0.4, 0.15, -1.3, 1.3); c.stroke(); }
     // legs hanging, and two buff front arms flexing
     c.strokeStyle = '#1a2614'; c.lineWidth = 5; c.lineCap = 'round';
-    for (const lx of [10, 26, 40]) { const k = Math.sin(this.clock * 6 + lx) * 4; c.beginPath(); c.moveTo(lx, 26); c.lineTo(lx - 6, 46 + k); c.lineTo(lx - 2, 62 + k); c.stroke(); }
+    // legs run on air, faster the faster he flies
+    const run = 4 + Math.min(10, Math.abs(this.gait.sfV) / 30);
+    for (const [i, lx] of [10, 26, 40].entries()) {
+      const ph = this.gait.sf + i * 2.1;
+      const kx = Math.cos(ph) * run * 0.8, k = Math.sin(ph) * run;
+      c.beginPath(); c.moveTo(lx, 26); c.lineTo(lx - 6 + kx, 46 + k); c.lineTo(lx - 2 + kx * 1.6, 62 + k - Math.max(0, Math.cos(ph)) * run); c.stroke();
+    }
     const flex = Math.sin(this.clock * 4) * 0.2 + f.recoil * 0.5;
     for (const sy of [-1, 1]) {
       c.save(); c.translate(-12, 14 + sy * 6); c.rotate(0.6 + flex * sy * 0.3);

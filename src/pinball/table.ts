@@ -42,8 +42,8 @@ export interface Post {
   c: Vec;
   r: number;
   e: number;
-  /** Bumpers kick, Vibey reacts, posts just bounce. */
-  kind: "bumper" | "vibey" | "post";
+  /** Bumpers kick, Vibey reacts, the dunk bullseye drops him in the tank, posts just bounce. */
+  kind: "bumper" | "vibey" | "dunk" | "post";
   id: string;
 }
 
@@ -116,9 +116,18 @@ export const BUMPERS: Post[] = [
   { c: v(CX, 348), r: 29, e: 0.5, kind: "bumper", id: "b3" },
 ];
 export const VIBEY: Post = { c: v(CX, 540), r: 30, e: 0.55, kind: "vibey", id: "vibey" };
+/**
+ * The dunk tank (Kai's idea, Dec 21 2026: "a Vibe Pinball machine that's
+ * actually a dunk machine"). Vibey sits on a seat over a tank of water; hit
+ * the bullseye up on the left and the seat drops him in.
+ */
+export const DUNK: Post = { c: v(112, 372), r: 15, e: 0.45, kind: "dunk", id: "dunk" };
+/** The tank under Vibey's head: glass walls, water line, floor. */
+export const TANK = { x0: CX - 56, x1: CX + 56, top: 562, water: 586, floor: 609 };
 export const POSTS: Post[] = [
   ...BUMPERS,
   VIBEY,
+  DUNK,
   // Rubber posts that keep the lower playfield lively.
   { c: v(64, 420), r: 8, e: 0.6, kind: "post", id: "p1" },
   { c: v(460, 420), r: 8, e: 0.6, kind: "post", id: "p2" },

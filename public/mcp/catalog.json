@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T07:50:02.242Z",
+ "generated": "2026-12-22T07:57:24.748Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4453,6 +4453,30 @@
   },
   {
    "date": "2026-12-22",
+   "emoji": "🦵",
+   "title": "Garden Guard bosses get legs",
+   "body": "Big Dig the Shovel now runs on little legs and tucks them up before he slams, Lenny the Lizard scuttles on and off his rock, and Super Fly's legs run on air the faster he flies. Kai Mielke's idea.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "💦",
+   "title": "Dunk Vibey in Vibey Pinball",
+   "body": "Vibey now sits on a seat over a dunk tank. Hit the DUNK bullseye up on the left and he drops into the water for 5,000, or 15,000 in multiball. Dunk him three times on one ball for DUNK MASTER: 25,000 and both kickbacks lit. Kai Mielke's idea.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🥷",
+   "title": "Samurai bodyguards for everybody",
+   "body": "Kenji, Hana and Goro, the samurai bodyguards Kai Mielke dreamed up, are now in Vibe City for everyone. Open More and tap 🥷 Squad, or press B, call them in, and tell them to follow, stay, attack or stand down. Type an order or talk to them out loud.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🚩",
    "title": "Flag War with friends",
    "body": "Start a room in Flag War and send the link. Up to six people each hold a flag and the computer plays the rest. Everybody draws arrows and presses Ready, then every flag moves at once. Trade, alliances and peace between people wait for the other person to say yes, allies see each other's plans, and betrayal still works.",
@@ -4897,30 +4921,6 @@
    "title": "Atlantis feels ancient now",
    "body": "The drowned city has moss, grime and fallen columns, every house has a lit doorway and glowing windows on all sides, and a giant green bronze Poseidon raises his trident on the inner ring. Take the Vibe Nautilus down to see him. The sub no longer freezes when it drives through the Bubble Dome.",
    "route": "/city?spawn=sub",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🗺️",
-   "title": "A live map of Vibe City, with your friends on it",
-   "body": "A GPS minimap now sits in the corner of Vibe City and turns with you, with a coloured dot for everyone who is here right now. Tap it or press M for the full map: every landmark, every player by name with how far away they are, and a Go button that drops you right beside a friend.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "😇",
-   "title": "Dude Heaven opens in Vibe City",
-   "body": "A giant black neon hangout across from Vibe Heights. The Grand Lobby has Fade Street Barbers and a VR lab with haptic suits; the elevator goes up to the bar and stage with a live band, the Iron Temple gym, a game room with pool and ping pong, and basketball courts on the roof. Rumour has it the cops are very chill out front.",
-   "route": "/city?spawn=dudeheaven",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🍁",
-   "title": "The CN Tower rises over Vibe City",
-   "body": "Toronto's tower now stands on the north side of the city, the tallest thing on the skyline. Ride the glass elevator to the pod, stand on the Glass Floor with the street 100 m below, then gear up for the EdgeWalk and walk the open ledge clipped to the rail. The SkyPod lift goes higher still, and at night the shaft glows through the colours.",
-   "route": "/city?spawn=cntower",
    "world": "Vibe City"
   }
  ]
