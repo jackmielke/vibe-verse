@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T06:11:06.866Z",
+ "generated": "2026-12-22T06:21:52.415Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4430,6 +4430,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🟢",
+   "title": "See who's online",
+   "body": "When somebody else is in the Vibe Verse, the front page shows a green dot with their name. Tap it to see everybody online, their character and which world they are in. You can also change your name straight from Settings now.",
+   "route": "/",
+   "world": null
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌻",
    "title": "Garden Guard replaces the Root Pack",
    "body": "Vibe Quest's Boss Rush is now Garden Guard, one fight in three phases. Big Dig the Shovel slams down on one side of the garden, so run to the other side and shoot it till it snaps. Lenny the Lizard watches the flies trace a triangle, a circle or a square, then his tongue follows the same path, so stay off the line. Last, a fly that drank super fertilizer grows huge and spits three glowing triangles at a time, each flying straight in its own random direction. Jack's design.",
@@ -4898,14 +4906,6 @@
    "title": "Chinatown opens in Vibe City",
    "body": "Walk under the dragon gate just north-west of the plaza and up a street strung with red lanterns, past tea, herb, kite and jade shops and two pagoda towers. Sit down for dim sum at Jade Lantern, get a fresh fortune cookie from Mr. Chan in the alley, and bang the big drum in the square to wake the dragon. The dragon dance comes up the street every ten minutes, and at night every lantern glows.",
    "route": "/city?spawn=chinatown",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "✦",
-   "title": "One jar of Vibey Coins",
-   "body": "Coins you earn in Vibe City from quests, the Safari, races, golf and the circus now land in the same wallet as the shop, so they buy hats, characters and Vibe Heights homes. Whatever you had saved in the city comes across automatically. Sign in to keep your coins on every device.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
