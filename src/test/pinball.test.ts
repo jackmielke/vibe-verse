@@ -7,9 +7,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  BALLS_PER_GAME, BOOST_HITS, EXTRA_AT, newGame, pullPlunger, ratingFor, setFlipper, step, summary, type Game,
+  BALLS_PER_GAME, BOOST_HITS, DUNK_MASTER, DUNK_TIME, EXTRA_AT, newGame, pullPlunger, ratingFor, setFlipper, step, summary, type Game,
 } from "@/pinball/game";
-import { BALL_R, H, LANES, TARGETS, VIBEY, W } from "@/pinball/table";
+import { BALL_R, DUNK, H, LANES, TARGETS, VIBEY, W } from "@/pinball/table";
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -186,5 +186,46 @@ describe("Vibey Pinball", () => {
     expect(ratingFor(0)).toBe("Spare Parts");
     expect(ratingFor(45_000)).toBe("Tinkerer");
     expect(ratingFor(10_000_000)).toBe("VIBEY");
+  });
+
+  it("the DUNK bullseye drops Vibey in the tank, and three dunks make a DUNK MASTER", () => {
+    const g = newGame({ seed: 9 });
+    const shoot = () => {
+      g.balls = [{ id: 99, x: DUNK.c.x + 60, y: DUNK.c.y + 60, vx: -500, vy: -500, inside: new Set() }];
+      run(g, 0.25);
+    };
+    shoot();
+    let s = summary(g);
+    expect(s.dunked).toBe(true);
+    expect(s.dunks).toBe(1);
+    expect(s.scores[0]).toBeGreaterThanOrEqual(5000);
+    // While he is in the tank the bullseye only splashes.
+    shoot();
+    expect(summary(g).dunks).toBe(1);
+    // He climbs back out, and two more dunks are a master.
+    for (let i = 0; i < 2; i++) {
+      run(g, DUNK_TIME + 0.1, (gg) => { gg.balls = [{ id: 98, x: 300, y: 700, vx: 0, vy: 0, inside: new Set() }]; });
+      expect(summary(g).dunked).toBe(false);
+      shoot();
+    }
+    s = summary(g);
+    expect(s.dunks).toBe(DUNK_MASTER);
+    expect(s.kick).toEqual({ kL: true, kR: true });
+  });
+
+  it("the autopilot can reach the dunk bullseye", () => {
+    let dunks = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const g = newGame({ seed });
+      g.auto = true;
+      let t = 0;
+      while (g.phase !== "over" && t < 600) {
+        step(g, 1 / 60);
+        for (const e of g.events) if (e.k === "dunk") dunks++;
+        g.events.length = 0;
+        t += 1 / 60;
+      }
+    }
+    expect(dunks).toBeGreaterThan(0);
   });
 });

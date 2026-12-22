@@ -100,6 +100,8 @@ export type GameEvent =
   | { k: "mult"; mult: number }
   | { k: "vibey"; x: number; y: number; jackpot: boolean }
   | { k: "boost" }
+  | { k: "dunk"; big: boolean; master: boolean }
+  | { k: "splash" }
   | { k: "roll"; id: string; x: number; y: number }
   | { k: "kick"; id: string; x: number; y: number }
   | { k: "launch"; power: number }
@@ -136,7 +138,10 @@ export interface Game {
   hit: Record<string, number>;
   callout: { text: string; sub?: string; t: number } | null;
   /** Vibey's face: what he is doing and since when. */
-  mood: { kind: "idle" | "happy" | "dizzy" | "wow" | "sad"; t: number };
+  mood: { kind: "idle" | "happy" | "dizzy" | "wow" | "sad" | "wet"; t: number };
+  /** When Vibey last dropped into the tank, and how many dunks this ball. */
+  dunkAt: number;
+  dunks: number;
   lastNudge: number;
   auto: boolean;
   autoHold: [number, number];
@@ -190,6 +195,8 @@ export function newGame(opts: { players?: number; seed?: number; attract?: boole
     hit: {},
     callout: null,
     mood: { kind: "idle", t: 0 },
+    dunkAt: -10,
+    dunks: 0,
     lastNudge: -10,
     auto: !!opts.attract,
     autoHold: [0, 0],
@@ -232,6 +239,8 @@ function serveBall(g: Game) {
   g.charge = 0;
   g.boost = 0;
   g.multiball = false;
+  g.dunkAt = -10;
+  g.dunks = 0;
   g.overdriveUntil = 0;
   g.pull = 0;
   g.pulling = false;
@@ -377,6 +386,8 @@ function collidePosts(g: Game, b: Ball) {
       b.vx += nx * 160;
       b.vy += ny * 160;
       hitVibey(g, b);
+    } else if (p.kind === "dunk" && cool(g, p.id, 0.3) && -vn > 50) {
+      hitDunk(g);
     }
   }
 }
@@ -484,6 +495,35 @@ function hitVibey(g: Game, b: Ball) {
     say(g, "VIBEY BOOST!", "Multiball! Hit Vibey for jackpots");
   } else if (g.mult < 3 || !(g.targets.t1 && g.targets.t2)) {
     say(g, `BOOST ${g.boost}/${BOOST_HITS}`, "Hit Vibey to charge multiball");
+  }
+}
+
+/** Seconds Vibey spends in the tank before he climbs back onto the seat. */
+export const DUNK_TIME = 3.5;
+/** Every third dunk on a ball is a DUNK MASTER: a big award and both kickbacks. */
+export const DUNK_MASTER = 3;
+export const dunked = (g: Game) => g.t - g.dunkAt < DUNK_TIME;
+
+function hitDunk(g: Game) {
+  if (dunked(g)) {
+    addScore(g, 500);
+    g.events.push({ k: "splash" });
+    say(g, "SPLASH!", "He's already in the tank");
+    return;
+  }
+  g.dunkAt = g.t;
+  g.dunks++;
+  const master = g.dunks % DUNK_MASTER === 0;
+  const pts = (g.multiball ? 15_000 : 5_000) + (master ? 25_000 : 0);
+  addScore(g, pts);
+  charge(g, 2);
+  g.mood = { kind: "wet", t: g.t };
+  g.events.push({ k: "dunk", big: g.multiball, master });
+  if (master) {
+    g.kick = { kL: true, kR: true };
+    say(g, "DUNK MASTER!", "25,000 and both kickbacks lit");
+  } else {
+    say(g, "DUNKED!", `${pts.toLocaleString("en-US")} · ${DUNK_MASTER - (g.dunks % DUNK_MASTER)} more for DUNK MASTER`);
   }
 }
 
@@ -699,6 +739,8 @@ export function summary(g: Game) {
     kick: { ...g.kick },
     multiball: g.multiball,
     boost: g.boost,
+    dunks: g.dunks,
+    dunked: dunked(g),
     overdrive: g.t < g.overdriveUntil,
     inLane: !!ballInLane(g),
   };

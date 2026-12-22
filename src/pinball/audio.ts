@@ -157,6 +157,18 @@ export class PinballAudio {
           this.beeps([base, base * 1.5, base * 1.25], 0.07, 0.07);
         }
         break;
+      case "dunk":
+        // A bell from the bullseye, then the seat drops and the water goes everywhere.
+        this.chime(1318, 0.12);
+        this.tone("triangle", 520, 140, 0.25, 0.08, 0.05);
+        this.noise(0.6, 0.22, 900, 0.6, 0.2, "lowpass");
+        this.noise(0.35, 0.1, 3200, 1.2, 0.24);
+        this.beeps([392, 330, 262], 0.09, 0.05);
+        if (e.master) [523, 659, 784, 1046].forEach((f, i) => this.chime(f, 0.1, 0.5 + i * 0.08));
+        break;
+      case "splash":
+        this.noise(0.25, 0.12, 1400, 0.8, 0, "lowpass");
+        break;
       case "boost":
         // The robot powers up: a rising sweep, then a fanfare.
         this.tone("sawtooth", 110, 1760, 0.8, 0.07);

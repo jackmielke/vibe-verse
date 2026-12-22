@@ -40,6 +40,26 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-pinball-dunk-tank",
+    date: "2026-12-22",
+    emoji: "💦",
+    title: "Dunk Vibey in Vibey Pinball",
+    body: "Vibey now sits on a seat over a dunk tank. Hit the DUNK bullseye up on the left and he drops into the water for 5,000, or 15,000 in multiball. Dunk him three times on one ball for DUNK MASTER: 25,000 and both kickbacks lit. Kai Mielke's idea.",
+    tag: "update",
+    route: "/pinball",
+    world: "Vibey Pinball",
+  },
+  {
+    id: "2026-12-22-samurai-squad-for-all",
+    date: "2026-12-22",
+    emoji: "🥷",
+    title: "Samurai bodyguards for everybody",
+    body: "Kenji, Hana and Goro, the samurai bodyguards Kai Mielke dreamed up, are now in Vibe City for everyone. Open More and tap 🥷 Squad, or press B, call them in, and tell them to follow, stay, attack or stand down. Type an order or talk to them out loud.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-vibey-pinball",
     date: "2026-12-22",
     emoji: "🤖",
