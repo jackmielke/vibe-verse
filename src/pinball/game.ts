@@ -59,6 +59,22 @@ export const RATINGS: { min: number; name: string }[] = [
   { min: 40_000, name: "Tinkerer" },
   { min: 0, name: "Spare Parts" },
 ];
+/**
+ * Table speed. The whole simulation runs on a scaled clock, so a slower table
+ * is the same table in slow motion: gravity, the ball, the bumpers' kicks and
+ * the flippers all slow together and every shot still lands where it did.
+ * Turbo is the original speed (Jack, Dec 22 2026: too fast for most people,
+ * so the default is Chill). The plunger's pull stays on the real clock.
+ */
+export type SpeedKey = "chill" | "classic" | "turbo";
+export const SPEEDS: { key: SpeedKey; name: string; scale: number; blurb: string }[] = [
+  { key: "chill", name: "Chill", scale: 0.62, blurb: "Plenty of time to react" },
+  { key: "classic", name: "Classic", scale: 0.8, blurb: "A real table's pace" },
+  { key: "turbo", name: "Turbo", scale: 1, blurb: "Full speed, for pros" },
+];
+export const DEFAULT_SPEED: SpeedKey = "chill";
+export const speedScale = (k: string | undefined) => SPEEDS.find((s) => s.key === k)?.scale ?? 1;
+
 export const ratingFor = (score: number) => RATINGS.find((r) => score >= r.min)!.name;
 
 // ---- State ------------------------------------------------------------------
@@ -115,6 +131,8 @@ export type GameEvent =
 
 export interface Game {
   t: number;
+  /** Simulation clock multiplier (see SPEEDS); 1 is full speed. */
+  speed: number;
   phase: Phase;
   players: Player[];
   cur: number;
@@ -170,10 +188,11 @@ export const flipperTip = (f: FlipperDef, angle: number): Vec => {
 
 const newFlipper = (def: FlipperDef): Flipper => ({ def, angle: def.rest, prev: def.rest, held: false });
 
-export function newGame(opts: { players?: number; seed?: number; attract?: boolean } = {}): Game {
+export function newGame(opts: { players?: number; seed?: number; attract?: boolean; speed?: number } = {}): Game {
   const n = Math.max(1, Math.min(4, opts.players ?? 1));
   const g: Game = {
     t: 0,
+    speed: Math.max(0.3, Math.min(1, opts.speed ?? 1)),
     phase: opts.attract ? "attract" : "play",
     players: Array.from({ length: n }, () => ({ score: 0, ball: 1, extraBalls: 0, extrasEarned: 0 })),
     cur: 0,
@@ -701,9 +720,10 @@ function spinDisc(g: Game, b: Ball, h: number) {
 // ---- The step --------------------------------------------------------------------------------
 export function step(g: Game, dt: number) {
   dt = Math.min(dt, 0.05);
+  if (g.pulling) g.pull = Math.min(1, g.pull + dt / 1.1);
+  dt *= g.speed;
   g.t += dt;
   if (g.auto && (g.phase === "play" || g.phase === "attract")) autopilot(g, dt);
-  if (g.pulling) g.pull = Math.min(1, g.pull + dt / 1.1);
 
   if (g.phase === "bonus" && g.count) {
     if (g.t >= g.count.next) {

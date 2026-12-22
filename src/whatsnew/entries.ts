@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-pinball-speed",
+    date: "2026-12-22",
+    emoji: "🐢",
+    title: "Vibey Pinball slows down",
+    body: "Pick a table speed before you play. Chill is the new default and gives you time to react, Classic is a real table's pace, and Turbo is the old full speed. Your pick is remembered.",
+    tag: "update",
+    route: "/pinball",
+    world: "Vibey Pinball",
+  },
+  {
     id: "2026-12-22-thats-a-thing",
     date: "2026-12-22",
     emoji: "🌈",
