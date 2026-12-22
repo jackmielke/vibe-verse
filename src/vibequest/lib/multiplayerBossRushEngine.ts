@@ -1,5 +1,6 @@
 // Multiplayer Boss Rush Engine - Co-op boss fight with Sloopy the slimeball (drawn in sloopyDraw.ts)
 import { drawSloopy, drawSlimeBomb, drawPuddle, drawGooOnFeet, drawSlimeWheel, drawSquishSplat } from './sloopyDraw';
+import { goofy } from '@/vibequest/lib/goofyAudio';
 
 /** The little slimeball he leaves behind in phase 3. It only hops and rolls. */
 interface LittleSlime {
@@ -210,6 +211,7 @@ export class MultiplayerBossRushEngine {
   private animationId: number | null = null;
   private keys: { [key: string]: boolean } = {};
   private images: { [key: string]: HTMLImageElement } = {};
+  /** Sound is goofyAudio's shared kit now; this engine no longer opens a context of its own. */
   private audioContext: AudioContext | null = null;
   /** Aborted on dispose(): removes every window listener this engine added. */
   private teardown = new AbortController();
@@ -279,7 +281,6 @@ export class MultiplayerBossRushEngine {
     this.player2 = this.createPlayer(2, 200);
     this.boss = this.createBoss();
     this.setupEventListeners();
-    this.initAudio();
   }
 
   setDifficulty(difficulty: Difficulty) {
@@ -359,31 +360,8 @@ export class MultiplayerBossRushEngine {
     };
   }
 
-  private initAudio() {
-    try {
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (e) {
-      console.warn('Web Audio API not supported');
-    }
-  }
-
-  private playSound(freq: number, duration: number, type: OscillatorType = 'square') {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(freq, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(freq / 2, this.audioContext.currentTime + duration);
-    osc.type = type;
-    gain.gain.setValueAtTime(0.1, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + duration);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + duration);
-  }
-
   private playBounceSound() {
-    this.playSound(150, 0.2, 'sine');
+    goofy()?.splat(1.4, { x: this.boss.x + this.boss.width / 2, width: this.canvas.width });
   }
 
   private setupEventListeners() {
@@ -608,7 +586,7 @@ export class MultiplayerBossRushEngine {
   }
 
   private shoot(player: Player) {
-    this.playSound(800, 0.1);
+    goofy()?.pew({ x: player.x, width: this.canvas.width });
 
     const projectile: Projectile = {
       x: player.direction === 'right' ? player.x + player.width : player.x - 15,
@@ -826,7 +804,7 @@ export class MultiplayerBossRushEngine {
             // pushed out from under him so he is not sitting on you
             pl.x = pl.x + pl.width / 2 < this.boss.x + this.boss.width / 2 ? this.boss.x - pl.width * 0.6 : this.boss.x + this.boss.width - pl.width * 0.4;
             pl.x = Math.max(0, Math.min(this.canvas.width - pl.width, pl.x));
-            this.playSound(70, 0.35, 'square');
+            goofy()?.squash();
           }
         }
 
@@ -859,7 +837,7 @@ export class MultiplayerBossRushEngine {
     this.boss.away.state = 'none';
     
     // Play dramatic sound
-    this.playSound(100, 0.5, 'sawtooth');
+    goofy()?.stretch(0.5);
     
     // Explosion of particles
     for (let i = 0; i < 30; i++) {
@@ -911,7 +889,7 @@ export class MultiplayerBossRushEngine {
     
     // Play rumble sounds
     if (Math.random() < 0.1) {
-      this.playSound(80 + Math.random() * 40, 0.2, 'sawtooth');
+      goofy()?.rumble(0.3);
     }
     
     // Finish transformation
@@ -946,14 +924,14 @@ export class MultiplayerBossRushEngine {
       }
       
       // Big sound
-      this.playSound(60, 0.6, 'square');
+      goofy()?.stomp();
     }
   }
 
   private startAway() {
     this.boss.away = { state: 'spit', t: 0.8, won: false, targetX: 0 };
     this.boss.velocityX = 0;
-    this.playSound(180, 0.4, 'sawtooth');
+    goofy()?.stretch(0.4);
   }
 
   /** Runs the phase 3 cycle. True while it owns the boss (skip the normal AI). */
@@ -1040,7 +1018,7 @@ export class MultiplayerBossRushEngine {
           l.mode = 'roll'; l.vx = dir * 340; l.t = 1.4;
         } else {
           l.mode = 'hop'; l.vy = -560; l.vx = dir * (150 + Math.random() * 90); l.t = 0.35;
-          this.playSound(420, 0.08, 'sine');
+          goofy()?.pop({ x: l.x, width: this.canvas.width }, 0.9);
         }
       }
       // touching it hurts
@@ -1059,7 +1037,7 @@ export class MultiplayerBossRushEngine {
           l.hp -= this.difficultySettings.playerDamage; l.flash = 0.1;
           this.score += Math.floor(5 * this.difficultySettings.scoreMultiplier);
           this.config.onScoreUpdate(this.score);
-          this.playSound(500, 0.08, 'triangle');
+          goofy()?.splat(0.5, { x: l.x, width: this.canvas.width });
           if (l.hp <= 0) {
             this.playSquish(1);
             for (let i = 0; i < 16; i++) this.particles.push({ x: l.x + l.width / 2, y: l.y + l.height / 2, velocityX: (Math.random() - 0.5) * 320, velocityY: -Math.random() * 280, life: 0.6, maxLife: 0.6, color: Math.random() > 0.5 ? '#8fe04a' : '#d8ff9a', size: 4 + Math.random() * 5 });
@@ -1082,7 +1060,7 @@ export class MultiplayerBossRushEngine {
     // too close to the wall that way: roll the other way
     if ((dir < 0 && mid < 140) || (dir > 0 && mid > this.canvas.width - 140)) dir = -dir;
     this.boss.roll = { state: 'curl', t: this.CURL_TIME, dir, x: mid, spin: 0 };
-    this.playSound(220, 0.3, 'sawtooth');
+    goofy()?.stretch(this.CURL_TIME);
     this.config.onSfx?.('punchWindup');
   }
 
@@ -1154,7 +1132,7 @@ export class MultiplayerBossRushEngine {
     // Faster windup when enraged
     punch.windupTimer = this.boss.enraged ? 0.3 : 0.5;
     punch.direction = targetPlayer.x < this.boss.x + this.boss.width / 2 ? 'left' : 'right';
-    this.playSound(200, 0.2, 'sawtooth'); // Warning sound
+    goofy()?.stretch(0.3); // Warning sound
     this.config.onSfx?.('punchWindup');
   }
 
@@ -1177,7 +1155,7 @@ export class MultiplayerBossRushEngine {
           punch.x = this.boss.x + this.boss.width;
         }
         
-        this.playSound(150, 0.3, 'square'); // Punch sound
+        goofy()?.whoosh({}, 0.25); // Punch sound
         // Faster punch cooldown when enraged
         const enragedCooldownMultiplier = this.boss.enraged ? 0.4 : 1;
         this.boss.punchCooldown = (this.difficultySettings.bossPunchCooldownBase - this.boss.phase * 0.4) * enragedCooldownMultiplier;
@@ -1254,28 +1232,12 @@ export class MultiplayerBossRushEngine {
     }
 
     this.boss.punchCooldown = this.difficultySettings.bossPunchCooldownBase * 0.7;
-    this.playSound(250, 0.2, 'sine');
+    goofy()?.pop({}, 0.6);
   }
 
   /** A wet squelch: a noise burst through a falling filter over a sagging low note. */
   private playSquish(loud = 1) {
-    const ac = this.audioContext;
-    if (!ac) return;
-    const t = ac.currentTime;
-    const len = Math.floor(ac.sampleRate * 0.35);
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-    const noise = ac.createBufferSource(); noise.buffer = buf;
-    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
-    bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(180, t + 0.3);
-    const ng = ac.createGain(); ng.gain.setValueAtTime(0.35 * loud, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-    noise.connect(bp); bp.connect(ng); ng.connect(ac.destination);
-    const osc = ac.createOscillator(); osc.type = 'sine';
-    osc.frequency.setValueAtTime(260, t); osc.frequency.exponentialRampToValueAtTime(70, t + 0.25);
-    const og = ac.createGain(); og.gain.setValueAtTime(0.18 * loud, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    osc.connect(og); og.connect(ac.destination);
-    noise.start(t); noise.stop(t + 0.36); osc.start(t); osc.stop(t + 0.3);
+    goofy()?.splat(0.7 + loud * 0.5);
   }
 
   private updateMiniGoopies(deltaTime: number) {
@@ -1373,7 +1335,7 @@ export class MultiplayerBossRushEngine {
         this.score += Math.floor(10 * this.difficultySettings.scoreMultiplier);
         this.config.onScoreUpdate(this.score);
         this.config.onBossHealthUpdate(this.boss.health, this.boss.maxHealth);
-        this.playSound(300, 0.15, 'triangle');
+        goofy()?.splat(0.6, { x: this.boss.x + this.boss.width / 2, width: this.canvas.width });
 
         // Hit particles
         for (let i = 0; i < 5; i++) {
@@ -1447,7 +1409,6 @@ export class MultiplayerBossRushEngine {
     player.invulnerabilityTimer = 2;
     this.config.onPlayerHit(player.id, player.lives);
     this.config.onSfx?.('playerHit');
-    this.playSound(200, 0.3, 'sawtooth');
 
     // Knockback, unless the goo holds you to the floor
     if (player.stuck <= 0 && player.squashed <= 0) {
@@ -1484,8 +1445,7 @@ export class MultiplayerBossRushEngine {
     this.boss.deathScale = 1;
     
     // Play death sound
-    this.playSound(400, 0.3, 'sine');
-    this.playSound(300, 0.4, 'sine');
+    goofy()?.pratfall();
   }
 
   private spawnStarParticles(x: number, y: number, count: number) {
@@ -1586,8 +1546,7 @@ export class MultiplayerBossRushEngine {
         );
         
         // Play explosion sound
-        this.playSound(150, 0.5, 'sawtooth');
-        this.playSound(100, 0.6, 'sine');
+        goofy()?.explosion(0.8);
       }
       
     } else {
@@ -1639,8 +1598,7 @@ export class MultiplayerBossRushEngine {
           this.knockout.timer = 0;
           
           // Play slam sound
-          this.playSound(80, 0.3, 'sine');
-          this.playSound(60, 0.4, 'triangle');
+          goofy()?.stomp();
         }
         break;
         

@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-sky-explorer-sound",
+    date: "2026-12-22",
+    emoji: "🎺",
+    title: "Vibe Quest got a whole new sound",
+    body: "Every game in Vibe Quest now sounds the part, and a little silly. The Metal Mechanic fight has a tuba march, frying pan bonks on every hit, knights that crash down like pots and pans, a roaring wave of fire, and a furnace that chugs, coughs smoke, ticks like a cartoon bomb and blows apart with a kazoo fanfare. Lose and you get the sad trombone.",
+    tag: "update",
+    route: "/vibequest",
+    world: "Vibe Quest",
+  },
+  {
     id: "2026-12-22-glowtide",
     date: "2026-12-22",
     emoji: "🐋",

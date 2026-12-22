@@ -1709,6 +1709,27 @@ with your character, and invite friends by link.
   opens your own loft as a visitor sees it. Do not edit `src/` while it runs:
   Vite hot-reloads the page and the shots come out in the wrong mode.
 
+## Vibe Quest's sound (Sky Explorer)
+
+Every mode in `/vibequest` plays through one synthesised kit,
+`src/vibequest/lib/goofyAudio.ts` (Jack, Dec 22 2026: "state of the art,
+erring on the side of a little goofy"). Nothing is fetched or generated:
+each sound is a recipe of oscillators, filtered noise, struck-metal partials
+and vowel formants, drawn a little differently every time, through a
+compressor and a room reverb that changes with the scene (`room('furnace')`).
+
+- One shared AudioContext (`goofy()`); a screen that plays holds it
+  (`holdGoofy`/`releaseGoofy`, which fades that screen's scene), and leaving
+  the page closes it (`closeGoofy`). Engines just call `goofy()?.coin()`.
+- The Metal Mechanic has a tuba oompah `march(1)`, and inside the furnace
+  `march(2)` plus `furnaceAmbience()`. Loops stop with `stopLoop` or the scene.
+- A new sound is a method on the kit. `node scripts/goofy-render.mjs <dir>
+  [name]` renders every recipe to WAV through an OfflineAudioContext and
+  prints peak and RMS; it fails on a silent or clipping sound. Keep one-shots
+  near -15 to -25 dB peak and beds near -29 dB RMS.
+- Sloopy used to ask ElevenLabs to generate four effects on every visit; it
+  uses the kit now (its boss music fetch is unchanged).
+
 ## Glowtide (`/glowtide`, the orca ride)
 
 Ride an orca or a dolphin as your own character through a neon night sea

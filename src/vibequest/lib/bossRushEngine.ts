@@ -1,3 +1,4 @@
+import { goofy } from '@/vibequest/lib/goofyAudio';
 // Boss Rush Game Engine - Run and gun style boss fights
 
 export interface BossPhase {
@@ -145,6 +146,7 @@ export class BossRushEngine {
   private keys: { [key: string]: boolean } = {};
   private images: { [key: string]: HTMLImageElement } = {};
   private touchControls = { left: false, right: false, jump: false, shoot: false };
+  /** Sound is goofyAudio's shared kit now; this engine no longer opens a context of its own. */
   private audioContext: AudioContext | null = null;
   /** Aborted on dispose(): removes every window listener this engine added. */
   private teardown = new AbortController();
@@ -186,7 +188,6 @@ export class BossRushEngine {
 
     this.player = this.createPlayer();
     this.setupEventListeners();
-    this.initAudio();
   }
 
   private createPlayer(): Player {
@@ -206,57 +207,16 @@ export class BossRushEngine {
     };
   }
 
-  private initAudio() {
-    try {
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (e) {
-      console.warn('Web Audio API not supported');
-    }
-  }
-
   private playShootSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(800, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(400, this.audioContext.currentTime + 0.1);
-    osc.type = 'square';
-    gain.gain.setValueAtTime(0.1, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.1);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.1);
+    goofy()?.pew({ x: this.player.x, width: this.canvas.width });
   }
 
   private playHitSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(200, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(50, this.audioContext.currentTime + 0.2);
-    osc.type = 'sawtooth';
-    gain.gain.setValueAtTime(0.2, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.2);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.2);
+    goofy()?.ouch({ x: this.player.x, width: this.canvas.width });
   }
 
   private playBossHitSound() {
-    if (!this.audioContext) return;
-    const osc = this.audioContext.createOscillator();
-    const gain = this.audioContext.createGain();
-    osc.connect(gain);
-    gain.connect(this.audioContext.destination);
-    osc.frequency.setValueAtTime(300, this.audioContext.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(100, this.audioContext.currentTime + 0.15);
-    osc.type = 'triangle';
-    gain.gain.setValueAtTime(0.15, this.audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + 0.15);
-    osc.start();
-    osc.stop(this.audioContext.currentTime + 0.15);
+    goofy()?.thwack({ x: this.canvas.width * 0.8, width: this.canvas.width });
   }
 
   private setupEventListeners() {

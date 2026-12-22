@@ -16,6 +16,7 @@ import { FloatingNav } from '@/vibequest/components/FloatingNav';
 import { Character } from '@/vibequest/useCharacters';
 import { useWorldStamp } from '@/hooks/use-world-stamp';
 import { useSpot } from '@/lib/vibeSpot';
+import { closeGoofy } from '@/vibequest/lib/goofyAudio';
 import '@/vibequest/vibequest.css';
 
 /*
@@ -58,6 +59,9 @@ function VibeQuestScreens() {
     const params = new URLSearchParams(window.location.search);
     return params.get('room');
   });
+
+  // Leaving Vibe Quest closes the sound kit's AudioContext.
+  useEffect(() => () => closeGoofy(), []);
 
   // Check for ?room= param on load
   useEffect(() => {
