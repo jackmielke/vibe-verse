@@ -25,8 +25,8 @@ const BOLT_SPEED = 780;
 const BOLT_COOLDOWN = 0.22;
 const VADER_W = 340;
 const VADER_H = 460;
-/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG (5 since Dec 22), so 60 hits. */
-const VADER_MAX_HP = 300;
+/** Jack, Dec 22 2026: 230 health (was 300); every bolt does PLAYER_BOLT_DMG (5), so 46 hits. */
+const VADER_MAX_HP = 230;
 const SHOCKWAVE_H = 50;
 const SHOCKWAVE_SPEED = 300;
 const ATTACK_INTERVAL = 2.4;
@@ -45,7 +45,7 @@ const TROOPER_SPEC: Record<TrooperKind, {
   fireEvery: number; damage: number; w: number; h: number; score: number;
 }> = {
   // Daggerman (Jack, Dec 22: replaces the archers): walks up to you at a normal pace and stabs
-  dagger: { hp: 50, shield: 0, speed: 90, fastSpeed: 90, range: 26, fireEvery: 1.2, damage: 10, w: 40, h: 74, score: 25 },
+  dagger: { hp: 15, shield: 0, speed: 90, fastSpeed: 90, range: 26, fireEvery: 1.2, damage: 2, w: 40, h: 74, score: 25 },
   // Sword and shield: creeps in behind the shield and slashes up close; charges once the shield is gone
   sword: { hp: 75, shield: 50, speed: 42, fastSpeed: 185, range: 52, fireEvery: 1.3, damage: 30, w: 46, h: 76, score: 50 },
   // Horse knight: rides you down and runs you through with a lance
@@ -1726,7 +1726,7 @@ export const StarWarsShooter = ({
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
                 <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic (5 damage a shot). Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too. Beat him and he throws you into his furnace for round two.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
-                  <p>🗡️ Daggerman: 50 HP, walks right up to you and stabs</p>
+                  <p>🗡️ Daggerman: 15 HP (three shots), walks right up to you and stabs for 2</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
                   <p>🔥 Level 2, the Furnace: the floor is fire, so stay on the bolted platforms. Coal drops into the gaps and bursts into eight flaming pieces. Dodge his smoke and shoot the firebox door (Down drops through a platform)</p>
