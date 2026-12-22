@@ -550,6 +550,15 @@ export const FILMS: Film[] = [
     runtime: 81.1,
   },
   {
+    key: "six-flag-war-part33",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 33",
+    blurb: "Part Thirty-Three: The Price of Losing.",
+    src: "/films/six-flag-war-part33.mp4",
+    poster: "/films/six-flag-war-part33.jpg",
+    runtime: 80.3,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
