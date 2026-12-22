@@ -58,6 +58,10 @@ export function absorb(fx: Fx, events: GameEvent[], groundY = 0) {
           life: 0, max: 0.4 + Math.random() * 0.2, color: e.side === "good" ? GOOD_POP[i % GOOD_POP.length] : "#8a7aa8", r: 2 + Math.random() * 2.5, kind: "dot",
         });
       }
+      if (e.kind === "bubbles" || e.kind === "chill") {
+        const n2 = e.kind === "chill" ? 8 : 4;
+        for (let i = 0; i < n2; i++) fx.parts.push({ x: e.x + 40, y: 30 + Math.random() * 40, vx: -120 - Math.random() * 120, vy: 20 + Math.random() * 30, life: 0, max: 0.9, color: e.kind === "chill" ? "#9ae6ff" : "#e6d4ff", r: 5 + Math.random() * 4, kind: "dot" });
+      }
       if (e.kind === "boombox") {
         for (let i = 0; i < 3; i++) fx.parts.push({ x: e.x + 60, y: 40 + i * 10, vx: -160 - i * 30, vy: 30, life: 0, max: 0.8, color: ["#ff3fd1", "#38e8ff", "#ffe14d"][i], r: 9, kind: "note" });
       }
@@ -79,6 +83,9 @@ export function absorb(fx: Fx, events: GameEvent[], groundY = 0) {
       fx.wave = TOWER_X;
       fx.flash = 1;
       fx.shake = 10;
+    } else if (e.k === "spawn" && (UNITS[e.kind].legend || e.kind === "king")) {
+      fx.banner = { text: e.kind === "king" ? "KING GLOOM IS HERE!" : `${UNITS[e.kind].name.toUpperCase()}!`, t: 0 };
+      fx.shake = Math.max(fx.shake, 6);
     } else if (e.k === "rush") {
       fx.banner = { text: "THE GLOOM FORT IS FURIOUS!", t: 0 };
     } else if (e.k === "jar") {
@@ -114,8 +121,13 @@ const SKIES: Array<[string, string, string]> = [
   ["#7fd3ff", "#bfe9ff", "#ffe9b8"],
   ["#ff9e7a", "#ffc79a", "#ffe2b0"],
   ["#3a2a66", "#6b4a8f", "#c07aa8"],
+  ["#4a6a6a", "#7a9a8a", "#c0d0a0"],
+  ["#2a4a3a", "#4a7a5a", "#9ac08a"],
+  ["#1a1030", "#3a1e4a", "#7a3a6a"],
 ];
-const GRASS = ["#7ad35a", "#c2a24a", "#5a4a7a"];
+const GRASS = ["#7ad35a", "#c2a24a", "#5a4a7a", "#5a7a4a", "#3a6a3a", "#3a2a4a"];
+const HILLS: Array<[string, string]> = [["#9fdcf0", "#8ccf7a"], ["#e0a070", "#cf8a58"], ["#4a3a70", "#3a2c5a"], ["#5a7a7a", "#4a6a5a"], ["#2a5a3a", "#1e4a2e"], ["#2a1a3a", "#1e1230"]];
+const DARK = (stage: number) => stage === 2 || stage === 5;
 
 function hills(x: CanvasRenderingContext2D, v: View, par: number, base: number, amp: number, color: string, seed: number) {
   x.fillStyle = color;
@@ -141,12 +153,12 @@ function background(x: CanvasRenderingContext2D, v: View, stage: number, time: n
   x.fillStyle = g;
   x.fillRect(0, 0, v.w, v.h);
   // Sun or moon.
-  x.fillStyle = stage === 2 ? "rgba(255,240,255,0.85)" : "rgba(255,250,220,0.95)";
+  x.fillStyle = DARK(stage) ? "rgba(255,240,255,0.85)" : "rgba(255,250,220,0.95)";
   x.beginPath();
   x.arc(v.w * 0.8 - v.left * v.scale * 0.05, v.ground * 0.25, Math.max(18, v.h * 0.05), 0, Math.PI * 2);
   x.fill();
   // Drifting clouds.
-  x.fillStyle = stage === 2 ? "rgba(200,170,230,0.35)" : "rgba(255,255,255,0.7)";
+  x.fillStyle = DARK(stage) ? "rgba(200,170,230,0.35)" : "rgba(255,255,255,0.7)";
   for (let i = 0; i < 6; i++) {
     const cx = ((i * 260 + time * (8 + i * 2) - v.left * v.scale * 0.2) % (v.w + 300)) - 150;
     const cy = v.ground * (0.12 + (i % 3) * 0.1);
@@ -156,8 +168,8 @@ function background(x: CanvasRenderingContext2D, v: View, stage: number, time: n
       x.fill();
     }
   }
-  hills(x, v, 0.3, v.ground - 30, 60, stage === 2 ? "#4a3a70" : stage === 1 ? "#e0a070" : "#9fdcf0", 1.3);
-  hills(x, v, 0.6, v.ground - 6, 36, stage === 2 ? "#3a2c5a" : stage === 1 ? "#cf8a58" : "#8ccf7a", 4.1);
+  hills(x, v, 0.3, v.ground - 30, 60, (HILLS[stage] ?? HILLS[0])[0], 1.3);
+  hills(x, v, 0.6, v.ground - 6, 36, (HILLS[stage] ?? HILLS[0])[1], 4.1);
   // The road.
   x.fillStyle = GRASS[stage] ?? GRASS[0];
   x.fillRect(0, v.ground, v.w, v.h - v.ground);
@@ -532,6 +544,370 @@ export function drawUnit(x: CanvasRenderingContext2D, kind: Kind, r: number, fac
       mouth(x, r * 0.6, r * 0.22, false, 0);
       break;
     }
+    case "zip": {
+      // A hummingbird: hovers low, wings a blur, beak first.
+      const hover = Math.sin(p.age * 9) * r * 0.12;
+      x.translate(0, -r * 1.6 + hover);
+      x.fillStyle = "rgba(200,255,240,0.55)";
+      const flap = Math.sin(p.age * 50) * 0.6;
+      x.beginPath();
+      x.ellipse(-r * 0.1, -r * 0.6, r * 0.3, r * 0.75, -0.5 + flap, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#2fd6a0";
+      x.beginPath();
+      x.ellipse(0, 0, r * 0.95, r * 0.7, -0.15, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#ff5fa2";
+      x.beginPath();
+      x.ellipse(r * 0.25, r * 0.25, r * 0.45, r * 0.3, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#1d1730";
+      x.beginPath();
+      x.moveTo(r * 0.85, -r * 0.15);
+      x.lineTo(r * (1.9 + strike * 0.4), -r * 0.05);
+      x.lineTo(r * 0.85, r * 0.05);
+      x.fill();
+      x.fillStyle = "#2fd6a0";
+      x.beginPath();
+      x.moveTo(-r * 0.8, 0);
+      x.lineTo(-r * 1.5, -r * 0.3);
+      x.lineTo(-r * 1.4, r * 0.3);
+      x.fill();
+      x.translate(r * 0.35, -r * 0.2);
+      eyes(x, r * 0.6, r * 0.2, 0, "happy", look);
+      break;
+    }
+    case "hugs": {
+      legs(x, r, walk * 0.8, "#8a5a32");
+      x.translate(0, -r * 1.1);
+      x.fillStyle = "#a8703f";
+      for (const ex of [-0.55, 0.55]) {
+        x.beginPath();
+        x.arc(ex * r, -r * 0.75, r * 0.28, 0, Math.PI * 2);
+        x.fill();
+      }
+      x.beginPath();
+      x.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#e8c39a";
+      x.beginPath();
+      x.ellipse(0, r * 0.3, r * 0.5, r * 0.4, 0, 0, Math.PI * 2);
+      x.fill();
+      // Arms swing round in the hug.
+      const arm = wind * -0.9 + strike * 1.4;
+      x.fillStyle = "#8a5a32";
+      x.save();
+      x.translate(r * 0.7, -r * 0.1);
+      x.rotate(-0.6 + arm);
+      x.beginPath();
+      x.roundRect(-r * 0.18, 0, r * 0.36, r * 0.85, r * 0.18);
+      x.fill();
+      x.restore();
+      x.fillStyle = "#ff8aa8";
+      x.beginPath();
+      x.moveTo(0, r * 0.05);
+      x.bezierCurveTo(-r * 0.25, -r * 0.2, -r * 0.35, r * 0.15, 0, r * 0.35);
+      x.bezierCurveTo(r * 0.35, r * 0.15, r * 0.25, -r * 0.2, 0, r * 0.05);
+      x.fill();
+      eyes(x, r, r * 0.3, -r * 0.35, "happy", look);
+      break;
+    }
+    case "bubbles": {
+      // A little jellyfish on tentacle legs with a bubble wand.
+      x.strokeStyle = "#c79bff";
+      x.lineWidth = Math.max(1.5, r * 0.1);
+      for (let i = -2; i <= 2; i++) {
+        x.beginPath();
+        x.moveTo(i * r * 0.22, -r * 0.7);
+        x.quadraticCurveTo(i * r * 0.3 + Math.sin(p.age * 6 + i) * r * 0.2, -r * 0.35, i * r * 0.22, 0);
+        x.stroke();
+      }
+      x.translate(0, -r * 1.05);
+      x.fillStyle = "rgba(190,150,255,0.9)";
+      x.beginPath();
+      x.arc(0, 0, r * 0.85, Math.PI, 0);
+      x.lineTo(r * 0.85, r * 0.25);
+      x.lineTo(-r * 0.85, r * 0.25);
+      x.fill();
+      x.fillStyle = "rgba(255,255,255,0.5)";
+      x.beginPath();
+      x.arc(-r * 0.35, -r * 0.4, r * 0.15, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = "#ffe14d";
+      x.lineWidth = Math.max(1.5, r * 0.09);
+      x.beginPath();
+      x.moveTo(r * 0.6, r * 0.1);
+      x.lineTo(r * 1.15, -r * 0.35 - wind * r * 0.2);
+      x.stroke();
+      x.beginPath();
+      x.arc(r * 1.3, -r * 0.5 - wind * r * 0.2, r * (0.2 + strike * 0.15), 0, Math.PI * 2);
+      x.stroke();
+      eyes(x, r * 0.8, r * 0.25, -r * 0.05, "happy", look);
+      mouth(x, r * 0.7, r * 0.2, true, strike);
+      break;
+    }
+    case "rex": {
+      // Rainbow Rex: a round dinosaur striped in rainbow, tail behind.
+      legs(x, r, walk * 0.7, "#4a2a6a");
+      x.translate(0, -r * 1.05);
+      const bands = ["#ff4a6b", "#ff9a3c", "#ffe14d", "#7cff6b", "#38e8ff", "#8a6bff"];
+      x.save();
+      x.beginPath();
+      x.ellipse(-r * 0.05, 0, r * 1.05, r * 0.85, 0, 0, Math.PI * 2);
+      x.moveTo(-r * 0.8, -r * 0.2);
+      x.lineTo(-r * 1.9, r * 0.15);
+      x.lineTo(-r * 0.8, r * 0.45);
+      x.clip();
+      for (let i = 0; i < bands.length; i++) {
+        x.fillStyle = bands[(i + Math.floor(p.age * 4)) % bands.length];
+        x.fillRect(-r * 2, -r + (i * r * 2) / bands.length, r * 3.2, (r * 2) / bands.length + 1);
+      }
+      x.restore();
+      // Head, a little forward and up, jaw opening on the stomp.
+      x.save();
+      x.translate(r * 0.75, -r * 0.55);
+      x.fillStyle = "#7cff6b";
+      x.beginPath();
+      x.roundRect(-r * 0.2, -r * 0.45, r * 1.05, r * 0.6, r * 0.25);
+      x.fill();
+      x.fillStyle = "#5ad84a";
+      x.save();
+      x.rotate(0.15 + strike * 0.4);
+      x.beginPath();
+      x.roundRect(-r * 0.1, r * 0.05, r * 0.9, r * 0.25, r * 0.12);
+      x.fill();
+      x.restore();
+      x.fillStyle = "#fff";
+      for (let i = 0; i < 3; i++) {
+        x.beginPath();
+        x.moveTo(r * (0.3 + i * 0.18), r * 0.15);
+        x.lineTo(r * (0.39 + i * 0.18), r * 0.3);
+        x.lineTo(r * (0.48 + i * 0.18), r * 0.15);
+        x.fill();
+      }
+      eyes(x, r * 0.6, r * 0.3, -r * 0.22, "happy", look);
+      x.restore();
+      // A crown of sparkles: it is legendary.
+      x.fillStyle = "#ffe14d";
+      for (let i = 0; i < 3; i++) {
+        const a = p.age * 2 + i * 2.1;
+        x.beginPath();
+        x.arc(Math.cos(a) * r * 0.9, -r * 1.15 + Math.sin(a) * r * 0.15, r * 0.08, 0, Math.PI * 2);
+        x.fill();
+      }
+      break;
+    }
+    case "chill": {
+      // Captain Chill: a penguin in sunglasses and a captain's hat.
+      legs(x, r, walk, "#ff9a3c");
+      x.translate(0, -r * 1.15);
+      x.fillStyle = "#1d2440";
+      x.beginPath();
+      x.ellipse(0, 0, r * 0.8, r * 1.05, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#f4f8ff";
+      x.beginPath();
+      x.ellipse(r * 0.12, r * 0.15, r * 0.55, r * 0.8, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#ff9a3c";
+      x.beginPath();
+      x.moveTo(r * 0.5, -r * 0.35);
+      x.lineTo(r * 0.95, -r * 0.25);
+      x.lineTo(r * 0.5, -r * 0.15);
+      x.fill();
+      // Shades.
+      x.fillStyle = "#101018";
+      x.beginPath();
+      x.roundRect(-r * 0.05, -r * 0.62, r * 0.7, r * 0.24, r * 0.08);
+      x.fill();
+      x.fillStyle = "rgba(120,220,255,0.7)";
+      x.fillRect(r * 0.05, -r * 0.58, r * 0.18, r * 0.06);
+      // Hat.
+      x.fillStyle = "#f4f8ff";
+      x.beginPath();
+      x.roundRect(-r * 0.6, -r * 1.25, r * 1.1, r * 0.4, r * 0.12);
+      x.fill();
+      x.fillStyle = "#1d2440";
+      x.fillRect(-r * 0.65, -r * 0.9, r * 1.3, r * 0.12);
+      x.fillStyle = "#ffe14d";
+      x.beginPath();
+      x.arc(r * 0.1, -r * 1.05, r * 0.1, 0, Math.PI * 2);
+      x.fill();
+      // Flipper up for the wave.
+      x.fillStyle = "#1d2440";
+      x.save();
+      x.translate(r * 0.55, -r * 0.1);
+      x.rotate(-0.3 - wind * 1.1 + strike * 1.5);
+      x.beginPath();
+      x.ellipse(0, r * 0.35, r * 0.16, r * 0.45, 0, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+      if (strike > 0) {
+        x.strokeStyle = `rgba(120,220,255,${strike})`;
+        x.lineWidth = r * 0.15;
+        for (let i = 1; i <= 3; i++) {
+          x.beginPath();
+          x.arc(r * 0.8, -r * 0.1, r * (0.5 + i * 0.5 * (1.2 - strike)), -0.7, 0.7);
+          x.stroke();
+        }
+      }
+      break;
+    }
+    case "whiner": {
+      // A mosquito with a tiny frown.
+      const hover = Math.sin(p.age * 10) * r * 0.2;
+      x.translate(0, -r * 2.2 + hover);
+      x.fillStyle = "rgba(220,230,255,0.6)";
+      const flap = Math.sin(p.age * 60) * 0.5;
+      x.beginPath();
+      x.ellipse(-r * 0.1, -r * 0.7, r * 0.3, r * 0.7, -0.4 + flap, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = "#3a3450";
+      x.lineWidth = Math.max(1, r * 0.08);
+      for (const lx of [-0.4, 0, 0.4]) {
+        x.beginPath();
+        x.moveTo(lx * r, r * 0.3);
+        x.lineTo(lx * r - r * 0.2, r * 1.1);
+        x.stroke();
+      }
+      x.fillStyle = "#6a5a80";
+      x.beginPath();
+      x.ellipse(-r * 0.3, 0, r * 0.8, r * 0.45, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "#4a3e5e";
+      x.beginPath();
+      x.arc(r * 0.6, -r * 0.1, r * 0.5, 0, Math.PI * 2);
+      x.fill();
+      x.strokeStyle = "#1d1730";
+      x.lineWidth = Math.max(1, r * 0.1);
+      x.beginPath();
+      x.moveTo(r * 1.0, 0);
+      x.lineTo(r * (1.7 + strike * 0.3), r * 0.25);
+      x.stroke();
+      x.translate(r * 0.6, -r * 0.1);
+      eyes(x, r * 0.55, r * 0.18, -r * 0.05, "mad", look);
+      break;
+    }
+    case "sulk": {
+      // A boulder with its arms folded.
+      legs(x, r, walk * 0.5, "#4a4458");
+      x.translate(0, -r * 0.95);
+      x.fillStyle = "#77708a";
+      x.beginPath();
+      x.moveTo(-r * 1.0, r * 0.4);
+      x.lineTo(-r * 0.85, -r * 0.5);
+      x.lineTo(-r * 0.2, -r * 0.95);
+      x.lineTo(r * 0.6, -r * 0.8);
+      x.lineTo(r * 1.0, -r * 0.1);
+      x.lineTo(r * 0.85, r * 0.45);
+      x.closePath();
+      x.fill();
+      x.fillStyle = "rgba(0,0,0,0.18)";
+      x.beginPath();
+      x.moveTo(-r * 0.6, -r * 0.7);
+      x.lineTo(-r * 0.2, -r * 0.4);
+      x.lineTo(r * 0.1, -r * 0.75);
+      x.fill();
+      x.fillStyle = "#5e5872";
+      x.save();
+      x.rotate(strike * -0.3);
+      x.beginPath();
+      x.roundRect(-r * 0.55, r * 0.0, r * 1.15, r * 0.28, r * 0.14);
+      x.fill();
+      x.restore();
+      eyes(x, r, r * 0.25, -r * 0.35, "sleepy", look);
+      x.strokeStyle = "#1d1730";
+      x.lineWidth = Math.max(2, r * 0.1);
+      x.beginPath();
+      x.moveTo(-r * 0.4, -r * 0.62);
+      x.lineTo(r * 0.0, -r * 0.55);
+      x.moveTo(r * 0.15, -r * 0.55);
+      x.lineTo(r * 0.55, -r * 0.62);
+      x.stroke();
+      break;
+    }
+    case "static": {
+      // A fuzzy grey cloud that crackles.
+      const hover = Math.sin(p.age * 4) * r * 0.1;
+      x.translate(0, -r * 1.8 + hover);
+      const n = 14;
+      x.fillStyle = "#8f8aa0";
+      x.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const rr = r * (0.8 + 0.18 * Math.sin(a * 5 + p.age * 20));
+        const px = Math.cos(a) * rr * 1.15;
+        const py = Math.sin(a) * rr * 0.8;
+        if (i === 0) x.moveTo(px, py);
+        else x.lineTo(px, py);
+      }
+      x.fill();
+      x.fillStyle = "rgba(255,255,255,0.25)";
+      for (let i = 0; i < 8; i++) {
+        const t = Math.floor(p.age * 15) + i * 7;
+        x.fillRect(((t * 13) % 17) / 17 * r * 1.6 - r * 0.8, ((t * 7) % 11) / 11 * r * 1.0 - r * 0.5, r * 0.18, r * 0.06);
+      }
+      eyes(x, r, r * 0.3, -r * 0.05, "mad", look);
+      if (wind > 0.5 || strike > 0) {
+        x.strokeStyle = "#c8f0ff";
+        x.lineWidth = Math.max(1.5, r * 0.09);
+        x.beginPath();
+        x.moveTo(r * 0.6, r * 0.4);
+        x.lineTo(r * 1.0, r * 0.8);
+        x.lineTo(r * 0.8, r * 0.9);
+        x.lineTo(r * 1.3, r * 1.5);
+        x.stroke();
+      }
+      break;
+    }
+    case "king": {
+      // King Gloom: a towering storm with a crown and a cape.
+      legs(x, r, walk * 0.4, "#2a1a3a");
+      x.translate(0, -r * 1.25);
+      x.fillStyle = "#3a1e4a";
+      x.beginPath();
+      x.moveTo(-r * 0.9, -r * 0.6);
+      x.lineTo(-r * 1.3, r * 0.9);
+      x.lineTo(r * 0.2, r * 0.9);
+      x.fill();
+      x.fillStyle = "#4a3a62";
+      const blobs: Array<[number, number, number]> = [[-0.55, 0.15, 0.6], [0.5, 0.15, 0.6], [0, -0.3, 0.8], [0.1, 0.35, 0.6]];
+      for (const [bx, by, br] of blobs) {
+        x.beginPath();
+        x.arc(bx * r, by * r, br * r, 0, Math.PI * 2);
+        x.fill();
+      }
+      x.fillStyle = "#ff4a6b";
+      x.shadowColor = "#ff4a6b";
+      x.shadowBlur = r * 0.4;
+      x.beginPath();
+      x.ellipse(-r * 0.25, -r * 0.2, r * 0.16, r * 0.1, 0.3, 0, Math.PI * 2);
+      x.ellipse(r * 0.35, -r * 0.2, r * 0.16, r * 0.1, -0.3, 0, Math.PI * 2);
+      x.fill();
+      x.shadowBlur = 0;
+      mouth(x, r, r * 0.15, false, 0);
+      x.fillStyle = "#ffd23f";
+      x.beginPath();
+      x.moveTo(-r * 0.6, -r * 0.95);
+      x.lineTo(-r * 0.45, -r * 1.45);
+      x.lineTo(-r * 0.15, -r * 1.1);
+      x.lineTo(r * 0.05, -r * 1.55);
+      x.lineTo(r * 0.3, -r * 1.1);
+      x.lineTo(r * 0.55, -r * 1.45);
+      x.lineTo(r * 0.65, -r * 0.95);
+      x.fill();
+      if (strike > 0) {
+        x.strokeStyle = "#ffe14d";
+        x.lineWidth = r * 0.12;
+        x.beginPath();
+        x.moveTo(r * 0.9, r * 0.2);
+        x.lineTo(r * 1.4, r * 0.6);
+        x.lineTo(r * 1.15, r * 0.7);
+        x.lineTo(r * 1.7, r * 1.3);
+        x.stroke();
+      }
+      break;
+    }
   }
   x.restore();
 }
@@ -574,7 +950,7 @@ export function drawFrame(x: CanvasRenderingContext2D, v: View, g: Game, fx: Fx,
     // Health bar once hurt.
     if (u.state !== "dead" && u.hp < u.maxHp) {
       const bw = r * 1.8;
-      const by = -r * (u.kind === "buzzkill" ? 3.3 : 2.7);
+      const by = -r * (u.kind === "buzzkill" || u.kind === "whiner" ? 3.5 : u.kind === "king" ? 3.1 : 2.7);
       x.fillStyle = "rgba(0,0,0,0.35)";
       x.fillRect(-bw / 2, by, bw, 4);
       x.fillStyle = u.side === "good" ? "#7cff6b" : "#ff4a6b";
@@ -650,8 +1026,10 @@ export function portrait(c: HTMLCanvasElement, kind: Kind, age = 0) {
   const h = c.height;
   x.clearRect(0, 0, w, h);
   x.save();
-  const r = Math.min(w, h) * (kind === "buzzkill" ? 0.2 : kind === "golem" || kind === "fluff" ? 0.27 : 0.3);
-  x.translate(w / 2, h * (kind === "buzzkill" ? 0.86 : 0.92));
+  const fly = kind === "buzzkill" || kind === "whiner" || kind === "zip" || kind === "static";
+  const big = kind === "golem" || kind === "fluff" || kind === "king" || kind === "rex" || kind === "hugs";
+  const r = Math.min(w, h) * (fly ? 0.2 : big ? 0.25 : kind === "chill" ? 0.24 : 0.3);
+  x.translate(w / 2 - (kind === "rex" ? -r * 0.3 : 0), h * (fly ? 0.86 : kind === "king" ? 0.97 : 0.92));
   drawUnit(x, kind, r, UNITS[kind].side === "good" ? -1 : 1, { age, walking: false, attack: 0, knock: false, pop: 0 });
   x.restore();
 }

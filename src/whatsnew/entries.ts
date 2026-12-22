@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-thing-legends",
+    date: "2026-12-22",
+    emoji: "🦖",
+    title: "That's a Thing: legends, a squad and three new stages",
+    body: "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it all the way to King Gloom's Castle. Play it in the Vibe Arcade or on its own.",
+    tag: "update",
+    route: "/thats-a-thing",
+    world: "That's a Thing",
+  },
+  {
     id: "2026-12-22-first-third-switch",
     date: "2026-12-22",
     emoji: "👀",

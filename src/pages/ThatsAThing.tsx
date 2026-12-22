@@ -9,7 +9,7 @@
  * in `src/test/thatsAThing.test.ts`), the drawing is `draw.ts`, the noises
  * `audio.ts`. This file owns the menus, the buttons and the loop.
  *
- * Keys: 1 2 3 send, Q levels the Vibe Jar, Space fires the Good Vibes Blast,
+ * Keys: 1 to 5 send your squad, Q levels the Vibe Jar, Space fires the Good Vibes Blast,
  * arrows or a drag pan the lane, Esc pauses.
  *
  * `window.__thing` is the test hook: `state()`, `start(stage)`,
@@ -21,8 +21,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import {
-  autopilot, BADDIES, blast, BLAST, canBlast, canLevelJar, canSend, drain, FRIENDIES, JAR, levelJar, newGame, send,
-  STAGES, stars, step, TOWER_HP, UNITS, type Game, type Kind,
+  autopilot, BADDIES, blast, BLAST, canBlast, canLevelJar, canSend, DEFAULT_SQUAD, drain, FRIENDIES, JAR, levelJar, newGame, send,
+  SQUAD_SIZE, STAGES, stars, step, TOWER_HP, UNITS, unlocked, type Game, type Kind,
 } from "@/thing/game";
 import { absorb, clampLeft, drawFrame, fitView, newFx, portrait, span, stepFx, type Fx, type View } from "@/thing/draw";
 import { ThingAudio } from "@/thing/audio";
@@ -32,6 +32,7 @@ type Screen = "title" | "playing" | "paused" | "over";
 
 const MUTE_KEY = "thing.muted";
 const BEST_KEY = "thing.best";
+const SQUAD_KEY = "thing.squad";
 const HUD_BOTTOM = 104;
 
 const params = () => (typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search));
@@ -39,6 +40,16 @@ const params = () => (typeof window === "undefined" ? new URLSearchParams() : ne
 type Best = Record<number, { stars: number; time: number }>;
 const readBest = (): Best => {
   try { return JSON.parse(localStorage.getItem(BEST_KEY) || "{}") as Best; } catch { return {}; }
+};
+const totalStars = (b: Best) => Object.values(b).reduce((n, v) => n + (v?.stars ?? 0), 0);
+/** The saved squad, minus anything not unlocked, topped up from the default. */
+const readSquad = (stars: number, all: boolean): Kind[] => {
+  let saved: Kind[] = [];
+  try { saved = JSON.parse(localStorage.getItem(SQUAD_KEY) || "[]") as Kind[]; } catch { /* fine */ }
+  const ok = (k: Kind) => FRIENDIES.includes(k) && (all || unlocked(k, stars));
+  const out = Array.isArray(saved) ? saved.filter(ok) : [];
+  for (const k of DEFAULT_SQUAD) if (out.length < SQUAD_SIZE && !out.includes(k)) out.push(k);
+  return out.slice(0, SQUAD_SIZE);
 };
 const readMuted = (): boolean => {
   try { return localStorage.getItem(MUTE_KEY) === "1"; } catch { return false; }
@@ -57,7 +68,6 @@ declare global {
   }
 }
 
-const KEYS: Record<string, Kind> = { "1": "sunny", "2": "fluff", "3": "boombox" };
 
 function Portrait({ kind, size = 56 }: { kind: Kind; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -97,6 +107,18 @@ export default function ThatsAThing() {
   const [screen, setScreenState] = useState<Screen>("title");
   const [muted, setMuted] = useState(readMuted);
   const [best, setBest] = useState<Best>(readBest);
+  // `?all` opens every friendie, legendaries included, for a look.
+  const allOpen = p0.has("all");
+  const [squad, setSquad] = useState<Kind[]>(() => readSquad(totalStars(readBest()), allOpen));
+  const squadRef = useRef(squad);
+  squadRef.current = squad;
+  const toggleSquad = useCallback((k: Kind) => {
+    setSquad((sq) => {
+      const next = sq.includes(k) ? sq.filter((x) => x !== k) : sq.length < SQUAD_SIZE ? [...sq, k] : [...sq.slice(0, SQUAD_SIZE - 1), k];
+      try { localStorage.setItem(SQUAD_KEY, JSON.stringify(next)); } catch { /* fine */ }
+      return next;
+    });
+  }, []);
   const [stage, setStage] = useState(stage0);
   const [hud, setHud] = useState(() => snapshotHud(gameRef.current));
   const [result, setResult] = useState<null | { won: boolean; time: number; stars: number; pops: number; stage: number }>(null);
@@ -181,7 +203,7 @@ export default function ThatsAThing() {
       const g = gameRef.current;
       const s = screenRef.current;
       if (s === "playing" || s === "title") {
-        if (autoRef.current) autopilot(g);
+        if (autoRef.current) autopilot(g, squadRef.current);
         step(g, dt);
         const ev = drain(g);
         absorb(fxRef.current, ev);
@@ -239,7 +261,8 @@ export default function ThatsAThing() {
         return;
       }
       if (s !== "playing") return;
-      const k = KEYS[e.key];
+      const slot = "12345".indexOf(e.key);
+      const k = slot >= 0 && e.key.length === 1 ? squadRef.current[slot] : undefined;
       if (k) act(k);
       else if (e.key === "q" || e.key === "Q") act("jar");
       else if (e.key === " ") {
@@ -298,7 +321,7 @@ export default function ThatsAThing() {
       settle: (seconds, auto = false) => {
         const g = gameRef.current;
         for (let t = 0; t < seconds && !g.over; t += 1 / 30) {
-          if (auto) autopilot(g);
+          if (auto) autopilot(g, squadRef.current);
           step(g, 1 / 30);
           absorb(fxRef.current, drain(g));
           stepFx(fxRef.current, 1 / 30);
@@ -351,20 +374,20 @@ export default function ThatsAThing() {
         </div>
       )}
 
-      {/* Bottom: Vibe Jar, three friendies, the Blast. */}
+      {/* Bottom: Vibe Jar, your squad of five, the Blast. */}
       {playing && !shot && (
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-center gap-1.5 px-2 pb-[max(10px,env(safe-area-inset-bottom))] sm:gap-3">
+        <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[760px] items-end justify-center gap-1 px-1.5 pb-[max(10px,env(safe-area-inset-bottom))] sm:gap-2.5">
           <button
             onClick={() => act("jar")}
             disabled={!hud.canJar}
-            className="flex h-[88px] w-[72px] flex-col items-center justify-center rounded-2xl border-2 border-[#ffe14d]/70 bg-[#2a1a50]/85 px-1 text-center backdrop-blur disabled:opacity-60 sm:w-[90px]"
+            className="flex h-[84px] min-w-0 max-w-[92px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[#ffe14d]/70 bg-[#2a1a50]/85 px-0.5 text-center backdrop-blur disabled:opacity-60 sm:h-[88px]"
           >
-            <div className="text-[10px] font-bold uppercase tracking-wide text-[#ffe14d]">Vibe Jar</div>
+            <div className="text-[9px] font-bold uppercase text-[#ffe14d] sm:text-[10px] sm:tracking-wide">Vibe Jar</div>
             <div className="text-lg font-black leading-tight">{Math.floor(hud.vibes)}</div>
             <div className="text-[10px] text-white/70">of {hud.cap}</div>
             <div className="mt-0.5 text-[10px] font-bold text-[#ffe14d]">{hud.jar >= JAR.maxLevel ? "MAX" : `Lv ${hud.jar} → ${hud.jarCost}`}</div>
           </button>
-          {FRIENDIES.map((k, i) => {
+          {squad.map((k, i) => {
             const sp = UNITS[k];
             const ready = hud.ready[k];
             const can = hud.can[k];
@@ -372,12 +395,12 @@ export default function ThatsAThing() {
               <button
                 key={k}
                 onClick={() => act(k)}
-                className="relative flex h-[88px] w-[72px] flex-col items-center justify-end overflow-hidden rounded-2xl border-2 bg-[#2a1a50]/85 pb-1 backdrop-blur sm:w-[90px]"
-                style={{ borderColor: can ? "#7cff6b" : "rgba(255,255,255,0.25)" }}
+                className="relative flex h-[84px] min-w-0 max-w-[92px] flex-1 flex-col items-center justify-end overflow-hidden rounded-2xl border-2 bg-[#2a1a50]/85 pb-1 backdrop-blur sm:h-[88px]"
+                style={{ borderColor: can ? (sp.legend ? "#ffd23f" : "#7cff6b") : "rgba(255,255,255,0.25)", boxShadow: can && sp.legend ? "0 0 14px #ffd23f" : undefined }}
                 aria-label={`Send ${sp.name}, ${sp.cost} vibes`}
               >
-                <div className={can ? "" : "opacity-50"}><Portrait kind={k} size={54} /></div>
-                <div className="text-[11px] font-black leading-none">{sp.name}</div>
+                <div className={can ? "" : "opacity-50"}><Portrait kind={k} size={46} /></div>
+                <div className="w-full truncate px-0.5 text-center text-[10px] font-black leading-none sm:text-[11px]">{sp.name}</div>
                 <div className={`text-[11px] font-bold ${hud.vibes >= sp.cost ? "text-[#ffe14d]" : "text-[#ff8a8a]"}`}>{sp.cost}</div>
                 {ready > 0 && (
                   <div className="absolute inset-x-0 bottom-0 bg-black/55" style={{ height: `${(ready / sp.cooldown) * 100}%` }} />
@@ -388,12 +411,12 @@ export default function ThatsAThing() {
           })}
           <button
             onClick={() => act("blast")}
-            className="relative flex h-[88px] w-[72px] flex-col items-center justify-center overflow-hidden rounded-2xl border-2 bg-[#2a1a50]/85 px-1 text-center backdrop-blur sm:w-[90px]"
+            className="relative flex h-[84px] min-w-0 max-w-[92px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 bg-[#2a1a50]/85 px-0.5 text-center backdrop-blur sm:h-[88px]"
             style={{ borderColor: hud.canBlast ? "#38e8ff" : "rgba(255,255,255,0.25)", boxShadow: hud.canBlast ? "0 0 18px #38e8ff" : undefined }}
           >
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#ff5fa2]/60 via-[#ffe14d]/40 to-[#38e8ff]/40" style={{ height: `${(hud.blast / BLAST.charge) * 100}%` }} />
             <div className="relative text-2xl">🌈</div>
-            <div className="relative text-[10px] font-black uppercase leading-tight">Good Vibes Blast</div>
+            <div className="relative text-[9px] font-black uppercase leading-tight sm:text-[10px]">Good Vibes Blast</div>
             <div className="relative hidden text-[10px] text-white/60 sm:block">Space</div>
           </button>
         </div>
@@ -416,18 +439,18 @@ export default function ThatsAThing() {
             <p className="mx-auto mt-3 max-w-md text-base font-semibold text-white/85">
               Good vibes versus bad vibes. Send friendies out of the Vibe Tower, stop the bad vibes, and knock over the Gloom Fort.
             </p>
-            <div className="mt-6 grid grid-cols-2 gap-3 text-left">
-              <Team title="Friendies" color="#7cff6b" kinds={FRIENDIES} />
+            <div className="mt-6 grid gap-3 text-left sm:grid-cols-[1.4fr_1fr]">
+              <SquadPicker squad={squad} stars={totalStars(best)} all={allOpen} onToggle={toggleSquad} />
               <Team title="Bad vibes" color="#ff4a6b" kinds={BADDIES} />
             </div>
             <div className="mt-6 grid gap-2 sm:grid-cols-3">
               {STAGES.map((s, i) => {
                 const b = best[i];
-                const locked = i > 0 && !best[i - 1];
+                const locked = i > 0 && !best[i - 1] && !allOpen;
                 return (
                   <button
                     key={s.name}
-                    disabled={locked}
+                    disabled={locked || squad.length === 0}
                     onClick={() => start(i)}
                     className="rounded-2xl border-2 border-white/20 bg-[#2a1a50]/90 px-3 py-3 text-left transition hover:border-[#ffe14d] disabled:opacity-40"
                   >
@@ -440,7 +463,7 @@ export default function ThatsAThing() {
               })}
             </div>
             <p className="mt-5 text-xs text-white/55">
-              Tap a friendie to send it. Popping bad vibes fills your Vibe Jar; level the jar for more. Keys: 1 2 3 send, Q jar, Space blast, drag or arrows to look around.
+              Tap a friendie to send it. Popping bad vibes fills your Vibe Jar; level the jar for more. Rainbow Rex and Captain Chill are legendary: earn stars to unlock them. Keys: 1 to 5 send, Q jar, Space blast, drag or arrows to look around.
             </p>
             <Link to="/" className="mt-4 inline-block text-sm font-bold text-white/60 underline">Back to the Vibe Verse</Link>
           </div>
@@ -513,13 +536,52 @@ function Bar({ label, value, max, color, right }: { label: string; value: number
   );
 }
 
+function SquadPicker({ squad, stars, all, onToggle }: { squad: Kind[]; stars: number; all: boolean; onToggle: (k: Kind) => void }) {
+  return (
+    <div className="rounded-2xl border-2 border-[#7cff6b] bg-[#2a1a50]/85 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-sm font-black uppercase text-[#7cff6b]">Your squad</div>
+        <div className="text-[11px] text-white/60">Pick {SQUAD_SIZE} · {squad.length}/{SQUAD_SIZE}</div>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        {FRIENDIES.map((k) => {
+          const sp = UNITS[k];
+          const open = all || unlocked(k, stars);
+          const on = squad.includes(k);
+          return (
+            <button
+              key={k}
+              disabled={!open}
+              onClick={() => onToggle(k)}
+              className="flex items-center gap-2 rounded-xl border-2 px-1.5 py-1 text-left transition disabled:opacity-45"
+              style={{ borderColor: on ? (sp.legend ? "#ffd23f" : "#7cff6b") : "rgba(255,255,255,0.12)", background: on ? "rgba(124,255,107,0.08)" : "transparent" }}
+              aria-pressed={on}
+            >
+              <div className={open ? "" : "grayscale"}><Portrait kind={k} size={40} /></div>
+              <div className="min-w-0">
+                <div className="text-[13px] font-black leading-tight">
+                  {sp.name} {sp.legend ? <span className="text-[#ffd23f]">★</span> : null}
+                </div>
+                <div className="text-[10px] leading-tight text-white/65">
+                  {open ? `${sp.cost} vibes · ${sp.blurb.replace(/^Legendary\. /, "")}` : `Legendary. Earn ${sp.legend} stars to unlock (you have ${stars})`}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Team({ title, color, kinds }: { title: string; color: string; kinds: Kind[] }) {
+
   return (
     <div className="rounded-2xl border-2 bg-[#2a1a50]/85 p-3" style={{ borderColor: color }}>
       <div className="text-sm font-black uppercase" style={{ color }}>{title}</div>
       {kinds.map((k) => (
         <div key={k} className="mt-1 flex items-center gap-2">
-          <Portrait kind={k} size={44} />
+          <Portrait kind={k} size={36} />
           <div className="min-w-0">
             <div className="text-sm font-black leading-tight">{UNITS[k].name}</div>
             <div className="text-[11px] leading-tight text-white/70">{UNITS[k].blurb}</div>

@@ -626,8 +626,8 @@ const WORLDS_RAW: WorldEntry[] = [
     emoji: "🌈",
     kind: "game",
     blurb:
-      "Good vibes versus bad vibes, down one lane. Spend your Vibes to send friendies out of the Vibe Tower: Sunny is quick and cheap, Fluff the cloud soaks up hits, and Boombox blasts the whole crowd from far back. Grumps, Gloom Golems and Buzzkills march the other way from the Gloom Fort. Pop them to fill your Vibe Jar, level it up, fire the Good Vibes Blast, and knock the fort down. Three stages, three stars each.",
-    status: "Playable on phone and desktop (1 2 3 to send, Q for the jar, Space to blast)",
+      "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems. Six stages end at King Gloom's Castle, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+    status: "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
     accent: "#ffe14d",
     featured: true,
     source: "src/thing + src/pages/ThatsAThing.tsx",

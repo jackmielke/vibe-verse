@@ -98,12 +98,12 @@ export class ThingAudio {
           }
           break;
         case "hit":
-          if (e.kind === "boombox") {
+          if (e.kind === "boombox" || e.kind === "chill" || e.kind === "bubbles") {
             if (this.ok("boom", 0.2)) {
               this.tone("sine", 120, 50, 0.3, 0.3);
               this.tone("square", 880, 660, 0.12, 0.05, 0.02);
             }
-          } else if (e.kind === "golem") {
+          } else if (e.kind === "golem" || e.kind === "rex" || e.kind === "king" || e.kind === "hugs") {
             if (this.ok("stomp", 0.2)) {
               this.tone("sine", 90, 40, 0.35, 0.35);
               this.noise(0.25, 0.15, 500);

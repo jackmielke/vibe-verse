@@ -18,7 +18,9 @@
  */
 
 export type Side = "good" | "bad";
-export type Kind = "sunny" | "fluff" | "boombox" | "grump" | "golem" | "buzzkill";
+export type Kind =
+  | "sunny" | "fluff" | "boombox" | "zip" | "hugs" | "bubbles" | "rex" | "chill"
+  | "grump" | "golem" | "buzzkill" | "whiner" | "sulk" | "static" | "king";
 
 export interface UnitSpec {
   kind: Kind;
@@ -47,6 +49,10 @@ export interface UnitSpec {
   cooldown: number;
   /** Bad vibes: Vibes you get for popping one. */
   reward: number;
+  /** A legendary friendie: total stars it takes to unlock. */
+  legend?: number;
+  /** Its hit throws everything it touches back. */
+  shove?: boolean;
 }
 
 export const LANE = 1000;
@@ -84,10 +90,65 @@ export const UNITS: Record<Kind, UnitSpec> = {
     hp: 120, dmg: 26, range: 120, speed: 58, windup: 0.5, rest: 1.8, kb: 2, area: false, size: 15,
     cost: 0, cooldown: 0, reward: 60,
   },
+  zip: {
+    kind: "zip", side: "good", name: "Zippy", blurb: "A hummingbird that gets there first",
+    hp: 70, dmg: 14, range: 26, speed: 150, windup: 0.15, rest: 0.35, kb: 2, area: false, size: 12,
+    cost: 50, cooldown: 1.2, reward: 0,
+  },
+  hugs: {
+    kind: "hugs", side: "good", name: "Big Hugs", blurb: "A bear who hugs bad moods away, hard",
+    hp: 520, dmg: 48, range: 30, speed: 50, windup: 0.45, rest: 1, kb: 3, area: false, size: 24,
+    cost: 225, cooldown: 6, reward: 0,
+  },
+  bubbles: {
+    kind: "bubbles", side: "good", name: "Bubbles", blurb: "Blows bubbles over the front line",
+    hp: 170, dmg: 20, range: 120, speed: 46, windup: 0.5, rest: 1.1, kb: 2, area: true, size: 17,
+    cost: 200, cooldown: 6, reward: 0,
+  },
+  rex: {
+    kind: "rex", side: "good", name: "Rainbow Rex", blurb: "Legendary. A rainbow dinosaur who stomps the whole crowd",
+    hp: 2600, dmg: 110, range: 42, speed: 40, windup: 0.6, rest: 1, kb: 4, area: true, size: 34,
+    cost: 900, cooldown: 40, reward: 0, legend: 6,
+  },
+  chill: {
+    kind: "chill", side: "good", name: "Captain Chill", blurb: "Legendary. A cool wave from far back that blows everything away",
+    hp: 700, dmg: 150, range: 320, speed: 34, windup: 0.9, rest: 3.2, kb: 2, area: true, size: 22,
+    cost: 750, cooldown: 35, reward: 0, legend: 12, shove: true,
+  },
+  whiner: {
+    kind: "whiner", side: "bad", name: "Whiner", blurb: "Tiny, fast and never stops complaining",
+    hp: 55, dmg: 9, range: 22, speed: 115, windup: 0.2, rest: 0.5, kb: 1, area: false, size: 11,
+    cost: 0, cooldown: 0, reward: 15,
+  },
+  sulk: {
+    kind: "sulk", side: "bad", name: "Sulk", blurb: "A rock that will not move on",
+    hp: 420, dmg: 14, range: 26, speed: 30, windup: 0.5, rest: 1.1, kb: 2, area: false, size: 22,
+    cost: 0, cooldown: 0, reward: 55,
+  },
+  static: {
+    kind: "static", side: "bad", name: "Static", blurb: "Crackly fuzz that zaps a whole crowd",
+    hp: 150, dmg: 18, range: 95, speed: 48, windup: 0.6, rest: 1.6, kb: 2, area: true, size: 16,
+    cost: 0, cooldown: 0, reward: 60,
+  },
+  king: {
+    kind: "king", side: "bad", name: "King Gloom", blurb: "Boss. The gloomiest thing there is",
+    hp: 1500, dmg: 60, range: 60, speed: 16, windup: 0.9, rest: 1.4, kb: 4, area: true, size: 40,
+    cost: 0, cooldown: 0, reward: 500,
+  },
 };
 
-export const FRIENDIES: Kind[] = ["sunny", "fluff", "boombox"];
-export const BADDIES: Kind[] = ["grump", "golem", "buzzkill"];
+export const ALL_KINDS = Object.keys(UNITS) as Kind[];
+/** Every friendie, commons first, legendaries last. */
+export const FRIENDIES: Kind[] = ["sunny", "zip", "fluff", "hugs", "bubbles", "boombox", "rex", "chill"];
+export const LEGENDS: Kind[] = FRIENDIES.filter((k) => UNITS[k].legend);
+export const BADDIES: Kind[] = ["grump", "whiner", "sulk", "buzzkill", "static", "golem", "king"];
+/** How many friendies you take into a stage. */
+export const SQUAD_SIZE = 5;
+export const DEFAULT_SQUAD: Kind[] = ["sunny", "zip", "fluff", "hugs", "boombox"];
+
+/** Is this friendie yours yet, with this many stars? */
+export const unlocked = (k: Kind, totalStars: number) => (UNITS[k].legend ?? 0) <= totalStars;
+
 
 export interface StageSpec {
   name: string;
@@ -100,17 +161,25 @@ export interface StageSpec {
   gapEnd: number;
   /** Seconds the ramp takes. */
   ramp: number;
-  /** Chance a spawn is a golem / a buzzkill (the rest are grumps). */
-  golem: number;
-  buzz: number;
+  /** Chance a spawn is each kind; whatever is left over is a grump. */
+  mix: Partial<Record<Kind, number>>;
   /** When the fort falls below half, it sends this many at once, once. */
   rush: number;
+  /** Who leads the rush: a crowned golem, or King Gloom himself. */
+  boss: "golem" | "king";
+  /** Seconds for three stars. */
+  par: number;
+  /** Vibes in the jar at the start. */
+  start: number;
 }
 
 export const STAGES: StageSpec[] = [
-  { name: "Sunny Street", blurb: "A few grumps. Learn the ropes.", fortHp: 1600, power: 1, gapStart: 5.5, gapEnd: 3.4, ramp: 120, golem: 0.06, buzz: 0.08, rush: 4 },
-  { name: "Grumble Hills", blurb: "Golems and buzzkills show up.", fortHp: 2800, power: 1.25, gapStart: 4.5, gapEnd: 2.4, ramp: 120, golem: 0.13, buzz: 0.22, rush: 6 },
-  { name: "Gloom Fort", blurb: "The bad vibes' home turf.", fortHp: 4500, power: 1.8, gapStart: 3.8, gapEnd: 1.8, ramp: 150, golem: 0.18, buzz: 0.27, rush: 8 },
+  { name: "Sunny Street", blurb: "A few grumps. Learn the ropes.", fortHp: 1600, power: 1, gapStart: 5.5, gapEnd: 3.4, ramp: 120, mix: { golem: 0.06, buzzkill: 0.08, whiner: 0.1 }, rush: 4, boss: "golem", par: 150, start: 150 },
+  { name: "Grumble Hills", blurb: "Golems, buzzkills and the first sulks.", fortHp: 2800, power: 1.25, gapStart: 4.5, gapEnd: 2.4, ramp: 120, mix: { golem: 0.12, buzzkill: 0.2, whiner: 0.12, sulk: 0.06 }, rush: 6, boss: "golem", par: 210, start: 150 },
+  { name: "Gloom Fort", blurb: "The bad vibes' home turf.", fortHp: 4500, power: 1.8, gapStart: 3.8, gapEnd: 1.8, ramp: 150, mix: { golem: 0.16, buzzkill: 0.22, sulk: 0.08, static: 0.06 }, rush: 8, boss: "golem", par: 270, start: 180 },
+  { name: "Static Swamp", blurb: "Everything crackles. Keep your crowd spread.", fortHp: 5500, power: 2.0, gapStart: 3.4, gapEnd: 1.7, ramp: 150, mix: { golem: 0.12, buzzkill: 0.14, static: 0.2, whiner: 0.15, sulk: 0.08 }, rush: 9, boss: "golem", par: 300, start: 260 },
+  { name: "Whiner Woods", blurb: "Swarms of whiners behind walls of sulks.", fortHp: 6500, power: 2.2, gapStart: 3, gapEnd: 1.4, ramp: 160, mix: { whiner: 0.3, sulk: 0.14, golem: 0.12, static: 0.12, buzzkill: 0.1 }, rush: 12, boss: "golem", par: 330, start: 320 },
+  { name: "King Gloom's Castle", blurb: "The last fort. The King comes out himself.", fortHp: 8000, power: 2.5, gapStart: 3, gapEnd: 1.4, ramp: 180, mix: { golem: 0.16, buzzkill: 0.14, static: 0.16, sulk: 0.12, whiner: 0.12 }, rush: 12, boss: "king", par: 360, start: 380 },
 ];
 
 export const TOWER_HP = 2000;
@@ -191,9 +260,9 @@ export function newGame(stage = 0, seed = 1): Game {
   return {
     stage: STAGES.indexOf(s),
     time: 0,
-    vibes: 150,
+    vibes: s.start,
     jar: 1,
-    ready: { sunny: 0, fluff: 0, boombox: 0, grump: 0, golem: 0, buzzkill: 0 },
+    ready: Object.fromEntries(ALL_KINDS.map((k) => [k, 0])) as Record<Kind, number>,
     blast: 0,
     towerHp: TOWER_HP,
     fortHp: s.fortHp,
@@ -340,8 +409,15 @@ function fortSpawn(g: Game) {
   const s = STAGES[g.stage];
   // Nothing tough for the first half minute, so a new player can find the buttons.
   const early = g.time < 30;
-  const r = rng(g);
-  const kind: Kind = !early && r < s.golem ? "golem" : !early && r < s.golem + s.buzz ? "buzzkill" : "grump";
+  let r = rng(g);
+  let kind: Kind = "grump";
+  for (const [k, p] of Object.entries(s.mix) as Array<[Kind, number]>) {
+    if (r < p) {
+      if (!early || k === "whiner") kind = k;
+      break;
+    }
+    r -= p;
+  }
   make(g, kind);
 }
 
@@ -363,9 +439,11 @@ export function step(g: Game, dt: number): void {
     g.rushed = true;
     g.events.push({ k: "rush" });
     const s = STAGES[g.stage];
-    make(g, "golem", true);
+    if (s.boss === "king") make(g, "king");
+    else make(g, "golem", true);
+    const pack = (Object.keys(s.mix) as Kind[]).filter((k) => k !== "golem");
     for (let i = 0; i < s.rush; i++) {
-      const u = make(g, i % 3 === 2 ? "buzzkill" : "grump");
+      const u = make(g, i % 3 === 2 ? pack[Math.floor(i / 3) % pack.length] ?? "buzzkill" : "grump");
       u.x -= 12 + i * 14; // a little column behind the boss, still inside the fort
       u.x = Math.max(FORT_X - 20, u.x);
     }
@@ -405,6 +483,10 @@ export function step(g: Game, dt: number): void {
           let any = false;
           for (const o of t.units) {
             hurt(g, o, u.dmg);
+            if (sp.shove && o.state !== "dead") {
+              o.state = "knock";
+              o.t = 0;
+            }
             any = true;
           }
           if (t.base) {
@@ -447,29 +529,38 @@ export function drain(g: Game): GameEvent[] {
 
 /**
  * A simple player for the test and the attract screen: levels the jar early,
- * keeps a wall of Fluff, fills in with Sunny, and adds a Boombox when it can.
+ * keeps a wall of tanks, fills in with cheap hitters, adds long range when
+ * something out-ranges the front, and sends a legendary whenever it can.
+ * It only uses the friendies in `squad`.
  */
-export function autopilot(g: Game): void {
+export function autopilot(g: Game, squad: Kind[] = DEFAULT_SQUAD): void {
   if (g.over) return;
+  const has = (k: Kind) => squad.includes(k);
   const bads = g.units.filter((u) => u.side === "bad" && u.state !== "dead");
   if (canBlast(g) && bads.some((u) => TOWER_X - u.x < 380)) blast(g);
   const goods = g.units.filter((u) => u.side === "good" && u.state !== "dead");
   const count = (k: Kind) => goods.filter((u) => u.kind === k).length;
+  const go = (k: Kind) => has(k) && send(g, k);
   if (g.jar < 4 && canLevelJar(g) && goods.length >= 2) {
     levelJar(g);
     return;
   }
-  const ranged = bads.some((u) => u.kind === "buzzkill" || u.kind === "golem");
-  if ((ranged || count("boombox") < 2) && g.vibes >= UNITS.boombox.cost && send(g, "boombox")) return;
-  if (count("fluff") < 3 && send(g, "fluff")) return;
-  // Save for a boombox when something it is good against is out there.
-  if (ranged && g.ready.boombox < 3 && g.vibes < UNITS.boombox.cost + UNITS.sunny.cost) return;
-  if (count("sunny") < 6) send(g, "sunny");
+  for (const k of LEGENDS) if (bads.length >= 3 && go(k)) return;
+  const ranged = bads.some((u) => u.kind === "buzzkill" || u.kind === "golem" || u.kind === "static" || u.kind === "king");
+  const far: Kind | null = has("boombox") ? "boombox" : has("bubbles") ? "bubbles" : null;
+  if (far && (ranged || count(far) < 2) && g.vibes >= UNITS[far].cost && go(far)) return;
+  if (count("fluff") < 3 && go("fluff")) return;
+  if (count("hugs") < 2 && go("hugs")) return;
+  if (far !== "bubbles" && count("bubbles") < 2 && go("bubbles")) return;
+  // Save for long range when something it is good against is out there.
+  if (far && ranged && g.ready[far] < 3 && g.vibes < UNITS[far].cost + UNITS.sunny.cost) return;
+  if (count("sunny") < 6 && go("sunny")) return;
+  if (count("zip") < 3 && g.vibes > 200 && go("zip")) return;
   if (g.jar < JAR.maxLevel && g.vibes >= JAR.cap(g.jar) - 20) levelJar(g);
 }
 
 /** Stars for a win: faster is better. */
 export function stars(stage: number, seconds: number): number {
-  const par = [150, 210, 270][stage] ?? 240;
+  const par = STAGES[stage]?.par ?? 240;
   return seconds <= par ? 3 : seconds <= par * 1.5 ? 2 : 1;
 }
