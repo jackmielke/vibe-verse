@@ -1367,20 +1367,7 @@ export class GardenGuardEngine {
       this.drawHandle(0, 90, 0.55);
       c.restore();
     }
-    // little legs under the blade, running on air as he moves (tucked up for a slam)
-    // (none during a slam: the tip is in the dirt, so are they)
-    if (dying <= 0.7 && s.state !== 'slam' && s.state !== 'stuck') {
-      const st = s.state;
-      const tuckTo = st === 'pull' ? 0.8 : st === 'aim' ? 0.3 : 0;
-      const dir = this.gait.shV > 20 ? 1 : this.gait.shV < -20 ? -1 : (this.p.x + PW / 2 > s.x ? 1 : -1);
-      c.save();
-      c.translate(s.x, s.y);
-      c.rotate(s.tilt);
-      for (const side of [-1, 1]) {
-        this.drawLeg(side * 62, -34, 92, this.gait.sh + (side > 0 ? Math.PI : 0), tuckTo, dir, '#5a3b22', '#2b2f35', 13);
-      }
-      c.restore();
-    }
+    // no legs on the shovel (Jack, Dec 22); the lizard and the fly keep theirs
     // the blade (it splits in two once broken)
     const drop = dying > 0.7 ? Math.min(1, (dying - 0.7) / 0.8) : 0;
     const by = dying > 0 ? lerp(s.y, s.y + Math.max(0, GROUND_Y + 30 - s.y) / SH, easeIn(drop)) : s.y;
