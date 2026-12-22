@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-vibey-pinball",
+    date: "2026-12-22",
+    emoji: "🤖",
+    title: "Vibey Pinball",
+    body: "A real pinball table with Vibey the robot in the middle. Roll through the V I B E lanes for 25,000, light targets 1 and 2 for double bonus, then hit Vibey for triple. Hit him three times and he spits out a second ball for VIBEY BOOST multiball. Five balls, up to four players. Tap the left and right halves of your phone to flip.",
+    tag: "new",
+    route: "/pinball",
+    world: "Vibey Pinball",
+  },
+  {
     id: "2026-12-22-whos-online",
     date: "2026-12-22",
     emoji: "🟢",

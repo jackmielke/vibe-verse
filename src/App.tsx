@@ -151,6 +151,7 @@ const Solitaire = lazy(() => import("./pages/Solitaire.tsx"));
 const Pool = lazy(() => import("./pages/Pool.tsx"));
 const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
+const Pinball = lazy(() => import("./pages/Pinball.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
 const DefendLondon = lazy(() => import("./pages/DefendLondon.tsx"));
@@ -639,6 +640,10 @@ const App = () => (
           {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
           {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
             <Route key={path} path={path} element={<VoltVolley />} />
+          ))}
+          {/* VIBEY PINBALL: a robot pinball table with Vibey as the centre target. */}
+          {["/pinball", "/vibey-pinball", "/flippers"].map((path) => (
+            <Route key={path} path={path} element={<Pinball />} />
           ))}
           {/* VIBE LOFTS: your own apartment over Vibe City. Decorate it, invite friends by link. */}
           {["/apartment", "/apartments", "/loft", "/lofts", "/my-place", "/apt"].map((path) => (

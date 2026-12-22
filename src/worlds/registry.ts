@@ -54,6 +54,7 @@ const ORDER: string[] = [
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "defend-london",       // new: Kai's idea, penguin zeppelins raid London; AA guns, searchlights, a biplane
   "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
+  "pinball",             // new: Vibey Pinball, a robot table after a 1970s classic (Jack and Kai, Dec 22)
   "volley",              // new: neon paddle duel, two people on one phone
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
   "films",               // new: the Film Library, every film from the Vibe Cinema to watch anywhere
@@ -560,6 +561,24 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: true,
     chromeless: true,
     backdrop: "#bfe9ff",
+  },
+  {
+    key: "pinball",
+    route: "/pinball",
+    aliases: ["/vibey-pinball", "/flippers"],
+    name: "Vibey Pinball",
+    emoji: "🤖",
+    kind: "game",
+    blurb:
+      "A real pinball table with Vibey the robot in the middle of it. Pull the plunger, keep the ball alive with the flippers and roll through the V I B E lanes for 25,000 and overdrive bumpers. Light targets 1 and 2 for double bonus, hit Vibey for triple, and hit him three times for VIBEY BOOST, a two-ball multiball with jackpots. Five balls, one to four players, ratings from Spare Parts to VIBEY.",
+    status: "Playable on phone (tap the left and right halves) and desktop (Z and M, Space to shoot)",
+    accent: "#ffd23f",
+    featured: true,
+    source: "src/pinball + src/pages/Pinball.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#070420",
   },
   {
     key: "volley",
@@ -1294,7 +1313,7 @@ const WORLDS_RAW: WorldEntry[] = [
     key: "edm-town",
     route: "/edm-town",
     name: "EDM Town",
-    emoji: "🪩",
+    emoji: "🤖",
     kind: "hangout",
     blurb:
       "Low-poly neon festival town — lasers, a dancing crowd, photo mode, and a guestbook.",
