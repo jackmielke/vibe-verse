@@ -54,6 +54,7 @@ const ORDER: string[] = [
   "flag-war",            // new: island strategy with plan arrows, inspired by the Six-Flag War films
   "defend-london",       // new: Kai's idea, penguin zeppelins raid London; AA guns, searchlights, a biplane
   "mort-maze",           // new: the maze chase, Vibey against Mad Mort's crew
+  "phosphor",            // new: Phosphor 77, a woodgrain console of twelve original games, a tribute to the late 70s (Jack, Dec 22)
   "pinball",             // new: Vibey Pinball, a robot table after a 1970s classic (Jack and Kai, Dec 22)
   "volley",              // new: neon paddle duel, two people on one phone
   "solitaire",           // new: Klondike and FreeCell, five looks, made for a phone
@@ -561,6 +562,24 @@ const WORLDS_RAW: WorldEntry[] = [
     passport: true,
     chromeless: true,
     backdrop: "#bfe9ff",
+  },
+  {
+    key: "phosphor",
+    route: "/phosphor",
+    aliases: ["/phosphor-77", "/retro", "/woodgrain", "/cartridges"],
+    name: "Phosphor 77",
+    emoji: "🕹️",
+    kind: "game",
+    blurb:
+      "A woodgrain console and a shelf of twelve cartridges, our tribute to the late 1970s machines that started all of this. Every game is an original in the spirit of the era: Blip, Chisel, Drift, Jelly Armada, Starfall, Glowworm, Duck Crossing, Treads, Vine Dash, Midnight Mile, Moon Hopper and Bucket Brigade. Chunky pixels, sixteen colours, scanlines and square wave beeps. Two of them take two players on one keyboard.",
+    status: "Playable on desktop (arrows or WASD and Space) and phone (touch pad and the screen)",
+    accent: "#e8c848",
+    featured: true,
+    source: "src/phosphor + src/pages/Phosphor.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#120b07",
   },
   {
     key: "pinball",

@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Flag War",
   },
   {
+    id: "2026-12-22-phosphor-77",
+    date: "2026-12-22",
+    emoji: "🕹️",
+    title: "Phosphor 77: twelve retro cartridges",
+    body: "A woodgrain console under a little CRT, our tribute to the late 1970s machines that started all of this. Pick from twelve original cartridges: paddle duels, a creeping brick wall, splitting space rocks, a jellyfish armada, falling stars, a garden maze, a duck crossing, tank duels, a jungle of vines, a night drive, a moon lander and a rain catch. Find it on the front page or at the new cabinet in the Vibe Arcade.",
+    tag: "new",
+    route: "/phosphor",
+    world: "Phosphor 77",
+  },
+  {
     id: "2026-12-22-vibey-pinball",
     date: "2026-12-22",
     emoji: "🤖",

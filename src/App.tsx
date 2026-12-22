@@ -152,6 +152,7 @@ const Pool = lazy(() => import("./pages/Pool.tsx"));
 const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const Pinball = lazy(() => import("./pages/Pinball.tsx"));
+const Phosphor = lazy(() => import("./pages/Phosphor.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
 const DefendLondon = lazy(() => import("./pages/DefendLondon.tsx"));
@@ -644,6 +645,10 @@ const App = () => (
           {/* VIBEY PINBALL: a robot pinball table with Vibey as the centre target. */}
           {["/pinball", "/vibey-pinball", "/flippers"].map((path) => (
             <Route key={path} path={path} element={<Pinball />} />
+          ))}
+          {/* PHOSPHOR 77: a woodgrain console of twelve original late-70s style games, a tribute to the era. */}
+          {["/phosphor", "/phosphor-77", "/retro", "/woodgrain", "/cartridges"].map((path) => (
+            <Route key={path} path={path} element={<Phosphor />} />
           ))}
           {/* VIBE LOFTS: your own apartment over Vibe City. Decorate it, invite friends by link. */}
           {["/apartment", "/apartments", "/loft", "/lofts", "/my-place", "/apt"].map((path) => (

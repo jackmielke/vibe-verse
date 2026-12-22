@@ -210,6 +210,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "a86765f9", iso: "2026-08-18T22:28:16+00:00", subject: "First Light — a lake at dawn, and one quality ladder for everybody" },
   ],
   "flag-war": [
+    { sha: "3861b028", iso: "2026-12-22T07:11:59+00:00", subject: "Flag War: play online with friends (rooms by link, up to six people)" },
     { sha: "0e79503c", iso: "2026-11-29T18:36:04+00:00", subject: "Add Flag War: island strategy game with plan arrows" },
   ],
   "fnaf": [
@@ -535,12 +536,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "800900dc", iso: "2026-12-22T07:14:47+00:00", subject: "Garden Guard: green bolts, fixed triangle spread, flowers to stand on" },
+    { sha: "d3cecb82", iso: "2026-12-22T06:27:03+00:00", subject: "Garden Guard: Metal Mechanics' blaster and a health bar" },
     { sha: "3648d68e", iso: "2026-12-22T06:04:42+00:00", subject: "Garden Guard replaces the Root Pack boss rush" },
     { sha: "bdab6e3e", iso: "2026-12-22T05:55:18+00:00", subject: "Vibe Quest: synthesised goofy sound kit for every mode" },
     { sha: "50fb0bad", iso: "2026-12-22T05:13:11+00:00", subject: "Metal Mechanics: a much bigger furnace blow-up" },
     { sha: "0ad3285e", iso: "2026-12-22T05:04:22+00:00", subject: "Metal Mechanics: furnace smoke rolls dead straight across the room" },
-    { sha: "14e376d1", iso: "2026-12-22T04:57:29+00:00", subject: "Metal Mechanics: daggermen stab for 10, only from the front" },
-    { sha: "b5310347", iso: "2026-12-22T04:55:52+00:00", subject: "Ask Vibey knows where you are: spot, words on screen and a screenshot" },
   ],
   "vibestar": [
     { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
