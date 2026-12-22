@@ -90,6 +90,10 @@ export interface Flipper {
   choose(k: AnimalKey, player: THREE.Vector3): void;
   /** Transforming or riding: Flipper owns the player. */
   riding(): boolean;
+  /** What to tell other players while riding: the animal and its orientation. */
+  localSea(): { k: AnimalKey; q: [number, number, number, number] } | null;
+  /** Draw other players' animals under their ghosts (`mp.seaPeers()`). */
+  syncRemote(dt: number, list: Array<{ id: string; x: number; y: number; z: number; k: string; q: [number, number, number, number] }>): void;
   leave(): void;
   update(dt: number, o: { player: THREE.Vector3; t: number; input: FlipperInput; muted: boolean }): { pos: THREE.Vector3; quat: THREE.Quaternion; yaw: number } | null;
   /** Set once, the frame you climb off: where to stand (in the water). */
@@ -377,6 +381,21 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
     evs.push({ type: "leave" });
   };
 
+  // ---- Other players' animals --------------------------------------------
+  // A rider sends which animal and its orientation; their ghost is drawn on
+  // the seat (posed rest-ride) at the position they already broadcast, so the
+  // animal goes under it: seat offset turned by the animal's quaternion.
+  const remotes = new Map<string, { k: string; body: Body; root: THREE.Group; seat: THREE.Vector3; last: THREE.Vector3; speed: number; seen: boolean }>();
+  const rq = new THREE.Quaternion();
+  const rv = new THREE.Vector3();
+  const dropRemote = (id: string) => {
+    const e = remotes.get(id);
+    if (!e) return;
+    group.remove(e.root);
+    e.body.dispose();
+    remotes.delete(id);
+  };
+
   const api: Flipper = {
     group,
     entrance,
@@ -422,6 +441,48 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
       evs.push({ type: "transform", animal: k });
     },
     riding: () => phase !== "idle",
+    localSea() {
+      if (phase !== "ride" || !rider) return null;
+      tilt.getWorldQuaternion(outQuat);
+      const r3 = (n: number) => Math.round(n * 1000) / 1000;
+      return { k: animal.key, q: [r3(outQuat.x), r3(outQuat.y), r3(outQuat.z), r3(outQuat.w)] };
+    },
+    syncRemote(dt, list) {
+      for (const e of remotes.values()) e.seen = false;
+      const t = performance.now() * 0.001;
+      for (const p of list) {
+        if (!ANIMALS.some((a) => a.key === p.k)) continue;
+        let e = remotes.get(p.id);
+        if (e && e.k !== p.k) { dropRemote(p.id); e = undefined; }
+        if (!e) {
+          const a = animalOf(p.k);
+          const b = makeBodyFor(a, o.night);
+          const root = new THREE.Group();
+          root.add(b.group);
+          const st = new THREE.Object3D();
+          b.saddle.add(st);
+          st.position.set(0, -0.3, 0);
+          root.updateMatrixWorld(true);
+          const seatOff = st.getWorldPosition(new THREE.Vector3());
+          b.saddle.remove(st);
+          group.add(root);
+          e = { k: p.k, body: b, root, seat: seatOff, last: new THREE.Vector3(p.x, p.y, p.z), speed: 0, seen: true };
+          remotes.set(p.id, e);
+        }
+        e.seen = true;
+        rq.set(p.q[0], p.q[1], p.q[2], p.q[3]);
+        if (rq.lengthSq() < 0.5) rq.identity();
+        rq.normalize();
+        e.root.quaternion.slerp(rq, Math.min(1, dt * 12));
+        rv.copy(e.seat).applyQuaternion(e.root.quaternion);
+        e.root.position.set(p.x - rv.x, p.y - rv.y, p.z - rv.z);
+        const moved = Math.hypot(p.x - e.last.x, p.z - e.last.z) / Math.max(dt, 1e-3);
+        e.speed += (Math.min(60, moved) - e.speed) * Math.min(1, dt * 3);
+        e.last.set(p.x, p.y, p.z);
+        e.body.update(t, e.speed, 0);
+      }
+      for (const [id, e] of remotes) if (!e.seen) dropRemote(id);
+    },
     leave() {
       if (phase === "ride" && rider && !rider.air) finishLeave();
       else if (phase === "ride") finishLeave();
@@ -674,9 +735,11 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
       spot,
       depth: (x: number, z: number) => world.depth(x, z),
       snapCam: () => { camInit = false; },
+      remotes: () => [...remotes.entries()].map(([id, e]) => ({ id, k: e.k, p: e.root.position.toArray() })),
       state: () => ({ phase, picking, animal: animal.key, rider: rider ? { ...rider } : null, tt, bestAir, lastAir }),
     },
     dispose() {
+      for (const id of [...remotes.keys()]) dropRemote(id);
       body?.dispose();
       audio?.dispose();
       group.traverse((ob) => {

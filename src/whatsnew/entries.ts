@@ -93,7 +93,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-22",
     emoji: "🐬",
     title: "Flipper: ride sea animals round Vibe City",
-    body: "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. E climbs off.",
+    body: "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. Everybody nearby sees your animal too. E climbs off.",
     tag: "new",
     route: "/city?spawn=flipper",
     world: "Vibe City",
