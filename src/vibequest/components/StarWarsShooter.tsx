@@ -147,49 +147,55 @@ const WAVE_EVERY = 13;
 /**
  * Phase 2, Kai's design (Dec 20 2026), retuned with Jack (Dec 22): beaten,
  * the Metal Mechanic throws you into his furnace. Inside, he is a two-stack
- * steam boiler with two levels of his own (level 2 from half health). The
+ * steam boiler. This is Level 2 (Level 1 is the arena fight). The
  * floor is the fire itself and burns you, so you live on metal platforms
  * bolted to the wall. The firebox door puffs one smoke cloud at a time, aimed
- * once at where you were. Coal drops down the chute in big lumps you can
- * stand on, glows, and bursts into eight shards that fly dead straight.
+ * once at where you were. One big lump of coal at a time drops into a gap
+ * between the platforms (not on you), glows, and bursts into eight blocky
+ * flaming shards that fly dead straight.
  * Every furnace attack waits at least ATTACK_GAP after the last one. Blaster
  * bolts do FURNACE_BOLT_DMG to the firebox door.
  */
 const BOILER_MAX_HP = 200;
 const FURNACE_BOLT_DMG = PLAYER_BOLT_DMG;
 const FURNACE_INTRO = 2.4;
-const LEVEL2_BANNER = 1.8;
 const BOILER_LEFT = 660;
 /** Where the firebox door is, the only place a bolt hurts him. */
 const DOOR = { x: 706, y: 345, r: 50 };
 const SMOKE_SPEED = 250;
 const SMOKE_R = 24;
 const SMOKE_DMG = 15;
-/** Seconds between smoke clouds and coal drops, per furnace level. */
-const SMOKE_EVERY = [2.6, 1.7];
-const COAL_EVERY = [3.8, 2.6];
+/** Seconds between smoke clouds and between coal drops. */
+const SMOKE_EVERY = 2.3;
+const COAL_EVERY = 3.4;
 /** No furnace attack fires sooner than this after the previous one. */
 const ATTACK_GAP = 0.6;
 const COAL_R = 24;
 const COAL_FUSE = 2.2;
 const COAL_DMG = 15;
 const SHARD_DMG = 10;
-const SHARD_SPEED = 300;
+/** Jack, Dec 22: the shards lose 0.2 of their speed (was 300). */
+const SHARD_SPEED = 240;
 const FIRE_DMG = 10;
 interface Platform { x: number; w: number; y: number }
-/** Bolted to the wall, they do not move. Tops between 330 and 400 line a shot up with the door. */
-const makePlatforms = (): Platform[] => [
-  { x: 30, w: 135, y: 400 },
-  { x: 215, w: 115, y: 335 },
-  { x: 385, w: 110, y: 395 },
-  { x: 525, w: 120, y: 360 },
-  { x: 105, w: 100, y: 245 },
-  { x: 330, w: 105, y: 225 },
-];
+/**
+ * Bolted to the wall, they do not move. Four the same size, evenly spaced at
+ * one height that lines a shot up with the door, with three gaps of fire
+ * between them where the coal falls.
+ */
+const PLATFORM_Y = 370;
+const PLATFORM_W = 110;
+const PLATFORM_GAP = 57;
+const makePlatforms = (): Platform[] =>
+  [0, 1, 2, 3].map(i => ({ x: 30 + i * (PLATFORM_W + PLATFORM_GAP), w: PLATFORM_W, y: PLATFORM_Y }));
+/** The middle of each gap between platforms: where the coal comes down. */
+const COAL_GAPS = [0, 1, 2].map(i => 30 + PLATFORM_W + i * (PLATFORM_W + PLATFORM_GAP) + PLATFORM_GAP / 2);
 interface Smoke { x: number; y: number; vx: number; vy: number; age: number; alive: boolean; seed: number }
 interface Coal { x: number; y: number; vy: number; fuse: number; landed: boolean; alive: boolean; on: Platform | null; pad: Platform; spin: number }
 interface Shard { x: number; y: number; vx: number; vy: number; a: number; alive: boolean }
-const makeBoiler = () => ({ hp: BOILER_MAX_HP, level: 1 as 1 | 2, banner: 0, smokeTimer: 2.2, coalTimer: 3.2, lock: 0, hitFlash: 0, puff: 0, door: 0 });
+/** How long the furnace takes to blow apart before the victory screen (Jack, Dec 22). */
+const DEATH_T = 3.6;
+const makeBoiler = () => ({ dying: 0, blastTimer: 0, hp: BOILER_MAX_HP, smokeTimer: 2.2, coalTimer: 3.2, lock: 0, hitFlash: 0, puff: 0, door: 0 });
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
@@ -420,32 +426,65 @@ export const StarWarsShooter = ({
       const bo = s.boiler;
       bo.hp -= FURNACE_BOLT_DMG;
       bo.hitFlash = 0.25;
-      if (bo.level === 1 && bo.hp <= BOILER_MAX_HP / 2 && bo.hp > 0) {
-        // Furnace level 2: the stacks roar, the eyes go red, everything comes faster.
-        bo.level = 2; bo.banner = LEVEL2_BANNER;
-        bo.smokeTimer = 1.2; bo.coalTimer = 1.6; bo.lock = 1.2;
-        s.smokes = [];
-        s.shake = Math.max(s.shake, 0.45);
-        for (let i = 0; i < 40; i++) {
-          const a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8, sp = 200 + Math.random() * 300;
-          emit({ x: [748, 838][i % 2], y: 66, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.7 + Math.random() * 0.5,
-            size: 3 + Math.random() * 3, g: 300, drag: 0.8, color: Math.random() < 0.5 ? '#ffb347' : '#ff4a1a', glow: true });
-        }
-      }
       s.score += 10; setScore(s.score);
       setVaderHp(Math.max(0, bo.hp));
       if (bo.hp <= 0 && !s.victory) {
-        // the boiler blows: a burst of fire and iron
-        for (let i = 0; i < 80; i++) {
-          const a = Math.random() * Math.PI * 2, sp = 150 + Math.random() * 520;
+        // the boiler starts to blow apart: see furnaceDeath and the boiler's drawing
+        for (let i = 0; i < 40; i++) {
+          const a = Math.random() * Math.PI * 2, sp = 150 + Math.random() * 400;
           emit({ x: DOOR.x, y: DOOR.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0.6 + Math.random() * 0.8,
             size: 2 + Math.random() * 4, g: 700, drag: 0.6, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
         }
-        s.shake = 0.8;
+        s.smokes = []; s.coals = []; s.shards = [];
+        bo.dying = 0.001;
+        s.shake = 0.5;
         s.score += 250; setScore(s.score);
         s.victory = true;
-        // let the explosion play for a moment before the menu
-        window.setTimeout(() => { s.running = false; setIsVictory(true); }, 900);
+        s.player.invuln = DEATH_T + 1;
+        window.setTimeout(() => { s.running = false; setIsVictory(true); }, DEATH_T * 1000 + 600);
+      }
+    };
+    /** Explosion helper for the furnace's death: a fireball, sparks and iron bits. */
+    const blast = (x: number, y: number, size: number) => {
+      for (let i = 0; i < 14 * size; i++) {
+        const a = Math.random() * Math.PI * 2, sp = (80 + Math.random() * 320) * size;
+        emit({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: 0.4 + Math.random() * 0.6,
+          size: 2 + Math.random() * 4 * size, g: 500, drag: 0.8, color: ['#fff1b0', '#ffb347', '#ff5a1f', '#ff3a1a'][i % 4], glow: true });
+      }
+      for (let i = 0; i < 4 * size; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 120 + Math.random() * 260;
+        emit({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 200, life: 1 + Math.random() * 0.6,
+          size: 3 + Math.random() * 3, g: 900, drag: 0.3, color: '#4a4650', glow: false });
+      }
+      for (let i = 0; i < 3 * size; i++) emit({ x: x + (Math.random() - 0.5) * 30, y: y + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 60,
+        life: 1.2, size: 10 * size, g: -30, drag: 0.6, color: 'rgba(60,54,54,0.45)', glow: false, grow: true });
+    };
+    /** The furnace blowing apart, second by second (bo.dying counts up to DEATH_T). */
+    const furnaceDeath = (dt: number) => {
+      const bo = s.boiler;
+      const before = bo.dying;
+      bo.dying += dt;
+      const k = bo.dying;
+      // chain explosions across the body, faster and bigger as it goes
+      bo.blastTimer -= dt;
+      if (k < DEATH_T - 0.8 && bo.blastTimer <= 0) {
+        bo.blastTimer = Math.max(0.08, 0.32 - k * 0.08);
+        blast(BOILER_LEFT + 30 + Math.random() * (CANVAS_W - BOILER_LEFT - 50), 130 + Math.random() * (GROUND_Y - 150), 0.6 + Math.min(1, k / 2) * 0.6);
+        s.shake = Math.max(s.shake, 0.18 + k * 0.05);
+      }
+      // the firebox door blows off
+      if (before < 0.8 && k >= 0.8) { blast(DOOR.x, DOOR.y, 1.6); s.shake = Math.max(s.shake, 0.5); }
+      if (k > 0.8 && k < DEATH_T - 0.6) {
+        // a jet of fire out of the open firebox
+        for (let i = 0; i < 3; i++) emit({ x: DOOR.x - DOOR.r + 10, y: DOOR.y + (Math.random() - 0.5) * 40, vx: -260 - Math.random() * 260, vy: (Math.random() - 0.5) * 120,
+          life: 0.35 + Math.random() * 0.3, size: 4 + Math.random() * 5, g: -120, drag: 1.2, color: Math.random() < 0.5 ? '#ffb347' : '#ff5a1f', glow: true });
+      }
+      // the stacks blow off the top
+      if (before < 1.5 && k >= 1.5) { blast(748, 90, 1.2); blast(838, 90, 1.2); s.shake = Math.max(s.shake, 0.5); }
+      // the last big one
+      if (before < DEATH_T - 0.8 && k >= DEATH_T - 0.8) {
+        for (let i = 0; i < 5; i++) blast(BOILER_LEFT + 40 + Math.random() * 180, 150 + Math.random() * 280, 2);
+        s.shake = 1;
       }
     };
     const furnaceUpdate = (dt: number, t: number) => {
@@ -469,16 +508,15 @@ export const StarWarsShooter = ({
         }
       }
       s.bolts = s.bolts.filter(b => b.alive);
+      if (s.boiler.dying > 0) furnaceDeath(dt);
       if (s.intro > 0 || s.victory) return;
-      const lv = bo.level - 1;
-      if (bo.banner > 0) bo.banner -= dt;
       // One attack at a time: nothing fires within ATTACK_GAP of the last shot.
       bo.lock = Math.max(0, bo.lock - dt);
       bo.smokeTimer -= dt;
       bo.coalTimer -= dt;
       if (bo.smokeTimer <= 0 && bo.lock <= 0) {
         // One smoke cloud, aimed once at where Ferdi is, then straight on.
-        bo.smokeTimer = SMOKE_EVERY[lv];
+        bo.smokeTimer = SMOKE_EVERY;
         bo.lock = ATTACK_GAP;
         bo.door = 1;
         bo.puff = 1;
@@ -500,10 +538,10 @@ export const StarWarsShooter = ({
       s.smokes = s.smokes.filter(sm => sm.alive);
       // Coal down the chute: big lumps that land, glow, and burst into eight.
       if (bo.coalTimer <= 0 && bo.lock <= 0) {
-        bo.coalTimer = COAL_EVERY[lv];
+        bo.coalTimer = COAL_EVERY;
         bo.lock = ATTACK_GAP;
-        // most coal falls near Ferdi, so standing still is not safe
-        const x = Math.max(40, Math.min(BOILER_LEFT - 40, p.x + PLAYER_W / 2 + (Math.random() - 0.5) * 300));
+        // one big lump, down into one of the gaps between the platforms, never aimed at Ferdi
+        const x = COAL_GAPS[Math.floor(Math.random() * COAL_GAPS.length)];
         s.coals.push({ x, y: CEILING_Y - 20, vy: 60, fuse: COAL_FUSE, landed: false, alive: true, on: null,
           pad: { x: x - COAL_R, w: COAL_R * 2, y: 0 }, spin: Math.random() * 6 });
       }
@@ -606,8 +644,14 @@ export const StarWarsShooter = ({
       }
       // The boiler: the Mechanic's furnace body, two stacks, the firebox door.
       const bo = s.boiler;
+      const dk = bo.dying;
       ctx.save();
-      if (bo.hitFlash > 0) ctx.globalAlpha = 0.6 + Math.sin(t * 40) * 0.4;
+      if (dk > 0) {
+        // shuddering harder as it tears itself apart, then sinking into the fire
+        const amp = Math.min(1, dk / 1.5) * 7;
+        ctx.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp + Math.max(0, dk - (DEATH_T - 0.8)) * 140);
+      }
+      if (bo.hitFlash > 0 && dk <= 0) ctx.globalAlpha = 0.6 + Math.sin(t * 40) * 0.4;
       const body = ctx.createLinearGradient(BOILER_LEFT, 0, CANVAS_W, 0);
       body.addColorStop(0, '#3a3840'); body.addColorStop(0.4, '#6a6772'); body.addColorStop(1, '#2a282e');
       ctx.fillStyle = body;
@@ -622,25 +666,59 @@ export const StarWarsShooter = ({
         ctx.fillStyle = '#9a97a2';
         for (let x = BOILER_LEFT + 10; x < CANVAS_W; x += 22) { ctx.beginPath(); ctx.arc(x, by + 4, 2.2, 0, Math.PI * 2); ctx.fill(); }
       }
-      // the two stacks
-      for (const sx of [748, 838]) {
+      // the two stacks (blown off and tumbling once it is dying)
+      for (const [i, sx] of [748, 838].entries()) {
+        const f = dk > 1.5 ? dk - 1.5 : 0;
+        ctx.save();
+        if (f > 0) {
+          const dir = i === 0 ? -1 : 1;
+          ctx.translate(sx + dir * 160 * f, 98 - 380 * f + 520 * f * f);
+          ctx.rotate(dir * f * 5);
+          ctx.translate(-sx, -98);
+        }
         ctx.fillStyle = '#2f2d33'; ctx.fillRect(sx - 18, 70, 36, 56);
         ctx.fillStyle = '#4a4752'; ctx.fillRect(sx - 24, 62, 48, 12);
+        ctx.restore();
+      }
+      if (dk > 0) {
+        // glowing cracks spreading over the iron, and the iron going red-hot
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255,70,10,${Math.min(0.45, dk * 0.18)})`;
+        ctx.fillRect(BOILER_LEFT, 120, CANVAS_W - BOILER_LEFT, GROUND_Y - 120);
+        ctx.strokeStyle = `rgba(255,${180 + Math.round(Math.sin(t * 30) * 40)},80,0.95)`;
+        ctx.lineWidth = 3;
+        const n = Math.min(9, Math.floor(dk * 4));
+        for (let c = 0; c < n; c++) {
+          let x = BOILER_LEFT + 20 + ((c * 73) % (CANVAS_W - BOILER_LEFT - 40)), y = 140 + ((c * 131) % 260);
+          ctx.beginPath(); ctx.moveTo(x, y);
+          for (let j = 0; j < 4; j++) { x += ((c + j) % 2 ? 14 : -10); y += 18; ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.restore();
       }
       // eyes on the boiler, glaring like the Mechanic's
-      const glare = bo.hitFlash > 0 ? '#ffffff' : bo.level === 2 ? '#ff3a1a' : '#ffb347';
+      const glare = dk > DEATH_T - 0.8 ? '#1a1416' : dk > 0 ? (Math.sin(t * 25) > 0 ? '#ffffff' : '#ff3a1a') : bo.hitFlash > 0 ? '#ffffff' : bo.hp < BOILER_MAX_HP * 0.4 ? '#ff3a1a' : '#ffb347';
       ctx.fillStyle = glare;
       ctx.beginPath(); ctx.ellipse(730, 205, 18, 9, -0.2, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(800, 205, 18, 9, 0.2, 0, Math.PI * 2); ctx.fill();
       // the firebox door, opening as it puffs; the fire inside is the target
-      const open = easeOut(bo.door);
+      const open = dk > 0.8 ? 1 : easeOut(bo.door);
       const fireG = ctx.createRadialGradient(DOOR.x, DOOR.y, 4, DOOR.x, DOOR.y, DOOR.r);
       fireG.addColorStop(0, '#fff1b0'); fireG.addColorStop(0.5, '#ff8a1a'); fireG.addColorStop(1, '#8a1a04');
       ctx.fillStyle = fireG;
       ctx.beginPath(); ctx.arc(DOOR.x, DOOR.y, DOOR.r, 0, Math.PI * 2); ctx.fill();
       ctx.save();
-      ctx.translate(DOOR.x + DOOR.r, DOOR.y);
-      ctx.scale(1 - open * 0.75, 1);
+      if (dk > 0.8) {
+        // blown off its hinges, spinning away across the furnace
+        const f = dk - 0.8;
+        ctx.translate(DOOR.x - 340 * f, DOOR.y - 300 * f + 600 * f * f);
+        ctx.rotate(-f * 9);
+        ctx.translate(DOOR.r, 0);
+      } else {
+        ctx.translate(DOOR.x + DOOR.r, DOOR.y);
+        ctx.scale(1 - open * 0.75, 1);
+      }
       ctx.fillStyle = '#4a4650';
       ctx.beginPath(); ctx.arc(-DOOR.r, 0, DOOR.r - 4, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#1a181c'; ctx.lineWidth = 3; ctx.stroke();
@@ -705,6 +783,23 @@ export const StarWarsShooter = ({
         ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
+      // the furnace's last moment: a white flash, then the words
+      const dk = s.boiler.dying;
+      if (dk > DEATH_T - 0.8) {
+        const f = dk - (DEATH_T - 0.8);
+        ctx.save();
+        ctx.fillStyle = `rgba(255,240,210,${Math.max(0, 0.9 - f * 1.2)})`;
+        ctx.fillRect(-20, -20, CANVAS_W + 40, CANVAS_H + 40);
+        ctx.globalAlpha = Math.min(1, f * 2);
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 48px sans-serif';
+        ctx.lineWidth = 6; ctx.strokeStyle = '#2a0a00';
+        ctx.strokeText('FURNACE DESTROYED!', CANVAS_W / 2, CANVAS_H / 2 - 20);
+        ctx.fillStyle = '#ffd27a';
+        ctx.fillText('FURNACE DESTROYED!', CANVAS_W / 2, CANVAS_H / 2 - 20);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
       // the floor's flames lick up in front of everything: it really burns
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -718,20 +813,6 @@ export const StarWarsShooter = ({
         ctx.beginPath(); ctx.moveTo(x - 5, GROUND_Y + 4); ctx.quadraticCurveTo(x, GROUND_Y - h * 0.55, x + 5, GROUND_Y + 4); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
-      // Furnace level 2
-      const bo = s.boiler;
-      if (bo.banner > 0) {
-        const k = bo.banner / LEVEL2_BANNER;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, k * 3, (1 - k) * 8);
-        ctx.fillStyle = 'rgba(40,6,0,0.55)'; ctx.fillRect(0, CANVAS_H / 2 - 50, CANVAS_W, 80);
-        ctx.fillStyle = '#ffd27a'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('FURNACE LEVEL 2', CANVAS_W / 2, CANVAS_H / 2);
-        ctx.font = 'bold 16px sans-serif'; ctx.fillStyle = '#ffffff';
-        ctx.fillText('He burns hotter: faster smoke, faster coal', CANVAS_W / 2, CANVAS_H / 2 + 22);
-        ctx.textAlign = 'left';
-        ctx.restore();
-      }
     };
 
     const step = (now: number) => {
@@ -1461,7 +1542,7 @@ export const StarWarsShooter = ({
         ctx.textAlign = 'center';
         ctx.fillText('INTO THE FURNACE!', CANVAS_W / 2, CANVAS_H / 2 - 10);
         ctx.font = 'bold 18px sans-serif';
-        ctx.fillText('Phase 2: shoot the firebox door', CANVAS_W / 2, CANVAS_H / 2 + 24);
+        ctx.fillText('Level 2: shoot the firebox door', CANVAS_W / 2, CANVAS_H / 2 + 24);
         ctx.textAlign = 'left';
         ctx.restore();
       }
@@ -1559,7 +1640,7 @@ export const StarWarsShooter = ({
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(s.phase === 2 ? `THE MECHANIC'S FURNACE  ${Math.max(0, Math.ceil(s.boiler.hp))} HP` : `THE METAL MECHANIC  ${Math.max(0, Math.ceil(s.vader.hp))} HP`, hbX + hbW, hbY - 6);
+      ctx.fillText(s.phase === 2 ? `LEVEL 2  THE MECHANIC'S FURNACE  ${Math.max(0, Math.ceil(s.boiler.hp))} HP` : `LEVEL 1  THE METAL MECHANIC  ${Math.max(0, Math.ceil(s.vader.hp))} HP`, hbX + hbW, hbY - 6);
       ctx.textAlign = 'left';
 
       s.rafId = requestAnimationFrame(step);
@@ -1576,7 +1657,7 @@ export const StarWarsShooter = ({
       }),
       wave: (n: number) => { s.wave = n; s.troopers = []; s.trooperTimer = 0; },
       phase2: () => intoFurnace(),
-      furnace: () => ({ phase: s.phase, intro: s.intro, boilerHp: s.boiler.hp, level: s.boiler.level, standing: s.standing ? s.platforms.indexOf(s.standing) : -1, onCoal: s.coals.some(c => c.pad === s.standing),
+      furnace: () => ({ phase: s.phase, intro: s.intro, boilerHp: s.boiler.hp, standing: s.standing ? s.platforms.indexOf(s.standing) : -1, onCoal: s.coals.some(c => c.pad === s.standing),
         smokes: s.smokes.length, coals: s.coals.map(c => ({ x: Math.round(c.x), y: Math.round(c.y), landed: c.landed })), shards: s.shards.length,
         player: { x: Math.round(s.player.x), y: Math.round(s.player.y), hp: s.player.hp } }),
       shootDoor: (n = 1) => { for (let i = 0; i < n; i++) hitBoiler(); },
@@ -1648,7 +1729,7 @@ export const StarWarsShooter = ({
                   <p>🗡️ Daggerman: 50 HP, walks right up to you and stabs</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
-                  <p>🔥 Phase 2, the Furnace: the floor is fire, so stay on the bolted platforms (or a lump of coal, until it bursts into eight). Dodge his smoke and shoot the firebox door, 5 damage a shot. Halfway down he goes to Level 2 (Down drops through a platform)</p>
+                  <p>🔥 Level 2, the Furnace: the floor is fire, so stay on the bolted platforms. Coal drops into the gaps and bursts into eight flaming pieces. Dodge his smoke and shoot the firebox door (Down drops through a platform)</p>
                 </div>
                 {isTouch ? (
                   <div className="text-left text-white/70 text-sm space-y-1">
