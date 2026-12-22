@@ -168,6 +168,13 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   commit, then publishes myvibeverse.com through the Lovable API. It needs the
   Actions secret `LOVABLE_API_KEY` (workspace key, `projects:write`); without
   it the job just notes that. Hand pushes from a session still publish by hand.
+  **That key cannot exist on Jack's Lovable Pro plan** (the API is Business
+  only), so since Dec 22 2026 two other things do it: an hourly Claude
+  scheduled task publishes the Lovable project whenever something synced in
+  the last hour (any push, build or hand), and Vercel project `vibe-verse`
+  (team jack-mielkes-projects) deploys every push to main by itself at
+  https://vibe-verse-jack-mielkes-projects.vercel.app (`vercel.json` holds
+  its SPA fallback). myvibeverse.com still points at Lovable.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
