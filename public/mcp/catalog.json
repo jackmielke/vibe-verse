@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T01:46:37.754Z",
+ "generated": "2026-12-22T02:07:30.343Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "⚾",
+   "title": "Vibe Ballpark: swing with E, real ball flight, and team games",
+   "body": "At the plate, hold E to load and let go to swing, and Space no longer launches you out of the box. Hitting is easier, Robo-Ace really winds up and throws, and the ball now carries, bounces off the wall and rolls like a real one. Every 20 minutes the Column Killers play the Vibe Signs, and you can grab a seat in the stands to watch.",
+   "route": "/city?spawn=ballpark",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🔊",
    "title": "A real Sound button, and a calmer city",
    "body": "Tap 🔊 Sound in Vibe City to mute everything at once, or turn game sounds and music up and down on their own. It remembers your choice. Calm sounds is on by default, so droids no longer beep to themselves, the Snow War stays on its street and somebody else's storm thunders less.",
@@ -4882,14 +4890,6 @@
    "emoji": "💭",
    "title": "The Rock is thinking",
    "body": "Every guard and inmate on The Rock now has a thought bubble, and they react to you: walk up, run, jump on the roof or splat a guard and see what they make of it. Six of the bay's most notorious crooks are in the yard, Mad Mort included. Stir them up (E) and the yard boils over into a Pudding Riot that keeps the guards busy while you go after Lucky Lou's keys.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🌱",
-   "title": "Grass that stays put",
-   "body": "Lawns no longer vanish in a heavy snowfall and come back in a light one; the blades frost over instead. Grass also grows in smoothly as you arrive somewhere instead of popping in, and speech cards are easy to read on snow again.",
    "route": "/city",
    "world": "Vibe City"
   }
