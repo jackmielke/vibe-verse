@@ -119,12 +119,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "bf0639a0", iso: "2026-12-22T05:24:57+00:00", subject: "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)" },
     { sha: "aecc2a03", iso: "2026-12-22T05:19:01+00:00", subject: "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)" },
     { sha: "c4379379", iso: "2026-12-22T05:13:36+00:00", subject: "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)" },
     { sha: "d47e4d8c", iso: "2026-12-22T05:08:26+00:00", subject: "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)" },
     { sha: "b5310347", iso: "2026-12-22T04:55:52+00:00", subject: "Ask Vibey knows where you are: spot, words on screen and a screenshot" },
     { sha: "0089e44e", iso: "2026-12-22T04:50:50+00:00", subject: "Cinema: add The Six-Flag War, Part 30 (Nine Flags)" },
-    { sha: "7b98e9c4", iso: "2026-12-22T04:45:52+00:00", subject: "Cinema: add The Six-Flag War, Part 29 (Back to the Wall)" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -199,12 +199,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "aa74eae3", iso: "2026-06-12T00:17:23+00:00", subject: "Evolve world (genesis-bloom-evolve) + voice conversations with Vibey" },
   ],
   "films": [
+    { sha: "bf0639a0", iso: "2026-12-22T05:24:57+00:00", subject: "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)" },
     { sha: "aecc2a03", iso: "2026-12-22T05:19:01+00:00", subject: "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)" },
     { sha: "c4379379", iso: "2026-12-22T05:13:36+00:00", subject: "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)" },
     { sha: "d47e4d8c", iso: "2026-12-22T05:08:26+00:00", subject: "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)" },
     { sha: "0089e44e", iso: "2026-12-22T04:50:50+00:00", subject: "Cinema: add The Six-Flag War, Part 30 (Nine Flags)" },
     { sha: "7b98e9c4", iso: "2026-12-22T04:45:52+00:00", subject: "Cinema: add The Six-Flag War, Part 29 (Back to the Wall)" },
-    { sha: "4df8d97f", iso: "2026-12-22T04:40:40+00:00", subject: "Cinema: add The Six-Flag War, Part 28 (Eight Against the Grey)" },
   ],
   "first-light": [
     { sha: "a86765f9", iso: "2026-08-18T22:28:16+00:00", subject: "First Light — a lake at dawn, and one quality ladder for everybody" },
@@ -247,7 +247,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "550ec4e7", iso: "2026-07-27T04:50:37+00:00", subject: "🌍 Globetrotter — the world, inside the world" },
   ],
   "glowtide": [
-    { sha: "cd20cf5c", iso: "2026-12-22T05:21:10+00:00", subject: "Glowtide: ride an orca through a neon night sea" },
+    { sha: "1e6c819a", iso: "2026-12-22T05:21:25+00:00", subject: "Glowtide: ride an orca through a neon night sea" },
   ],
   "go": [
     { sha: "5dc61470", iso: "2026-12-05T05:17:05+00:00", subject: "Vibey Coins: one wallet, tied to the login" },
@@ -395,6 +395,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
   "phangan": [
     { sha: "7596d371", iso: "2026-09-04T09:24:59+00:00", subject: "Add Flow Phangan: scooter world at /phangan" },
   ],
+  "pinball": [
+    { sha: "9d18880c", iso: "2026-12-22T06:50:00+00:00", subject: "Add Vibey Pinball: a robot pinball table with Vibey as the centre target" },
+  ],
   "pool": [
     { sha: "0b144138", iso: "2026-11-27T05:09:07+00:00", subject: "Add 8-Ball Club: eight-ball pool with real spin physics" },
   ],
@@ -532,12 +535,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "3648d68e", iso: "2026-12-22T06:04:42+00:00", subject: "Garden Guard replaces the Root Pack boss rush" },
+    { sha: "bdab6e3e", iso: "2026-12-22T05:55:18+00:00", subject: "Vibe Quest: synthesised goofy sound kit for every mode" },
     { sha: "50fb0bad", iso: "2026-12-22T05:13:11+00:00", subject: "Metal Mechanics: a much bigger furnace blow-up" },
     { sha: "0ad3285e", iso: "2026-12-22T05:04:22+00:00", subject: "Metal Mechanics: furnace smoke rolls dead straight across the room" },
     { sha: "14e376d1", iso: "2026-12-22T04:57:29+00:00", subject: "Metal Mechanics: daggermen stab for 10, only from the front" },
     { sha: "b5310347", iso: "2026-12-22T04:55:52+00:00", subject: "Ask Vibey knows where you are: spot, words on screen and a screenshot" },
-    { sha: "b8d3ab82", iso: "2026-12-22T04:45:00+00:00", subject: "Metal Mechanics: Mechanic 230 HP, daggermen 15 HP and 2 damage" },
-    { sha: "471dbadc", iso: "2026-12-22T04:34:55+00:00", subject: "Metal Mechanics: Level 1 arena, Level 2 furnace, even platforms, furnace blows apart" },
   ],
   "vibestar": [
     { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
