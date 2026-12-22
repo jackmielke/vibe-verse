@@ -24,6 +24,7 @@
  */
 import * as THREE from "three";
 import { blockedBy, CITY_TOWERS, inside, NO_FLY, type NoFly } from "./airspace";
+import { frustum, type Solid } from "@/city/player/solids";
 
 /** Height of the island's top: the apron, the runway, the terminal floor. */
 export const GY = 42;
@@ -34,6 +35,30 @@ export const DECK = 2.2;
 export const ISLE = { x0: -206, x1: -66, z0: -566, z1: -366 } as const;
 /** How far the rock under the island hangs (it stops well above the sea). */
 export const UNDER = 26;
+
+/**
+ * The island's slab and the rock hanging under it, as collision solids. The
+ * rock is a rounded square 140 by 200 m tapering to a point UNDER metres
+ * down (index.ts); round solids cannot be square, so it is three cones in a
+ * row down its long axis, each a little inside the drawn rock. The slab band
+ * (hull and earth, 5 m) is three short frusta over the same centres, kept
+ * under the deck so the deck's own boxes are still the ground.
+ */
+export function airportSolids(): Solid[] {
+  const cx = (ISLE.x0 + ISLE.x1) / 2;
+  const cz = (ISLE.z0 + ISLE.z1) / 2;
+  const hw = (ISLE.x1 - ISLE.x0) / 2;
+  const hd = (ISLE.z1 - ISLE.z0) / 2;
+  const r = hw * 0.85;
+  const top = GY - 5;
+  const out: Solid[] = [];
+  for (const k of [-1, 0, 1]) {
+    const z = cz + k * (hd - r);
+    out.push(frustum(cx, z, GY - 0.6, top, r, r, `airport-slab-${k + 1}`, "both"));
+    out.push(frustum(cx, z, top, top - UNDER * 0.9, r, 0, `airport-rock-${k + 1}`, "above"));
+  }
+  return out;
+}
 
 /** Runway 36/18: centre line, ends, half width. */
 export const RUNWAY = { x: -188, z0: -556, z1: -376, half: 12 } as const;

@@ -2,7 +2,7 @@
 /**
  * Photograph the Life Star, and play it through.
  *
- *   node scripts/city-lifestar.mjs <dir> [views|rooms|scope|beam|play|fly|birth|phone] [name,name]
+ *   node scripts/city-lifestar.mjs <dir> [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [name,name]
  *
  * views: the planet from the city and close up, by day and by night.
  * rooms: every room, from one or two good spots.
@@ -10,7 +10,12 @@
  * beam:  the Life Beam and Pip at a few moments.
  * play:  the lift, the tubes, all six sparks; exits 1 if a step does not land.
  * fly:   a jet and the Volt Roadster dock.
- * birth: the awakening, then Wink awake.
+ * birth: the awakening, then the mind awake.
+ * raid:  the raid's film and the fight, photographed.
+ * raidplay: press the button and fight it with the trigger held; then fly a
+ *        seedship out. Exits 1 if the raid does not start, finish or pay out
+ *        an ending, or the ship does not leave.
+ * raidhud: the raid with its HUD, desktop or PHONE=1.
  * phone: a few rooms with the HUD on an emulated phone.
  *
  * Dev server on 5184 (BASE to change it). Names after the mode pick shots.
@@ -25,9 +30,10 @@ const only = process.argv[4]?.split(",");
 const base = process.env.BASE ?? "http://127.0.0.1:5184";
 mkdirSync(dir, { recursive: true });
 const phone = mode === "phone";
+const small = phone || !!process.env.PHONE;
 
 const browser = await chromium.launch({ ...(existsSync("/opt/pw-browsers/chromium") ? { executablePath: "/opt/pw-browsers/chromium" } : {}), args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: Number(process.env.W ?? 1120), height: Number(process.env.H ?? 630) } });
+const page = await browser.newPage(small ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: Number(process.env.W ?? 1120), height: Number(process.env.H ?? 630) } });
 page.setDefaultTimeout(300000);
 const errors = [];
 page.on("console", (m) => m.type() === "error" && /shader|WebGL|THREE|TypeError/i.test(m.text()) && errors.push(m.text().slice(0, 600)));
@@ -75,6 +81,7 @@ if (mode === "views") {
   await shot("mouth", { eye: [-90, 428, 215], look: [-70, 421, 330], fov: 60 });
   await shot("side", { eye: [-420, 520, 330], look: [-90, 420, 430], fov: 55 });
   await shot("top", { eye: [-20, 620, 330], look: [-70, 500, 450], fov: 60 });
+  await shot("grass", { eye: [-150, 610, 300], look: [-90, 545, 385], fov: 55 });
   await shot("shore", { eye: [-14, 4, 176], look: [-20, 60, 230], fov: 70 });
   await shot("pip", { eye: [-120, 465, 100], look: [-162, 454, 150], fov: 55 });
 }
@@ -216,29 +223,128 @@ if (mode === "birth") {
   }
   await page.evaluate(() => window.__cityLifeStar.choose("explorer"));
   await frames(6);
-  await inside("wink", [0, -16, -8], [3, -4, -26], [0, 7, 0], 60);
+  await inside("mind", [0, -16, -8], [3, -4, -26], [0, 7, 0], 60);
+}
+/** The page as a player sees it, HUD and all. */
+const pageSnap = async (name) => {
+  // The page, with the WebGL frame laid under it (screenshots come out blank otherwise).
+  await page.evaluate(() => {
+    const u = window.__cityDebug.snapshot();
+    const c = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    let i = document.getElementById("__under");
+    if (!i) {
+      i = document.createElement("img");
+      i.id = "__under";
+      i.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none";
+      c.parentElement.insertBefore(i, c.nextSibling);
+    }
+    i.src = u;
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/${name}.png` });
+  console.log(name);
+};
+if (mode === "raidhud") {
+  // The raid with its bar, hint, Seeds button and end card (PHONE=1 for a phone).
+  await page.evaluate(() => window.__cityLandmarks.shot(null));
+  await page.evaluate(() => { const L = window.__cityLifeStar; L.raid.start(12, true); L.raid.at(14); L.put(0, -16, -98, Math.PI); L.raid.jump(0); L.raid.wind(5); });
+  await page.waitForSelector("[data-star-raid]", { timeout: 60000 });
+  await frames(2);
+  await pageSnap("hud-fight");
+  await page.evaluate((h) => { const L = window.__cityLifeStar; L.raid.end(h); L.raid.wind(4); }, process.env.END ?? "soup");
+  await page.waitForSelector("[data-star-ending]", { timeout: 60000 });
+  await frames(2);
+  await pageSnap("hud-over");
+}
+if (mode === "raid") {
+  const L = (fn, ...a) => page.evaluate(([f, x]) => new Function("L", "a", `return (${f})(L, ...a)`)(window.__cityLifeStar, x), [String(fn), a]);
+  const seed = Number(process.env.SEED ?? 12);
+  // The film, as whoever pressed the button sees it.
+  for (const t of [1, 2.4, 4.2, 6.2, 9.6, 11.2, 12.9]) {
+    if (!want(`film-${t}`)) continue;
+    await page.evaluate(() => window.__cityLandmarks.shot(null));
+    await L((l, s) => l.raid.start(s, true), seed);
+    await L((l, k) => l.raid.at(k - 0.5), t);
+    await frames(2);
+    await L((l, k) => l.raid.at(k), t);
+    await frames(2);
+    await snap(`film-${t}`);
+  }
+  await L((l, s) => l.raid.start(s), seed);
+  await L((l) => (l.raid.at(14), l.put(0, -16, -98, 0)));
+  await frames(2);
+  await L((l, w) => l.raid.jump(w), Number(process.env.WAVE ?? 1));
+  await L((l) => l.raid.wind(9));
+  await inside("fight", [0, -16, -98], [9, -11.5, -90], [-3, -13.5, -122], 60);
+  const near = async (name, back, up, fov) => {
+    if (!want(name)) return;
+    await L((l) => (l.raid.start(12), l.raid.at(14)));
+    await frames(1);
+    await L((l) => (l.raid.jump(1), l.raid.wind(4)));
+    await frames(1);
+    await L((l) => l.raid.hold(true));
+    const s = await L((l) => l.raid.state());
+    const p = s?.at.at(-1);
+    if (p) await inside(name, [0, -16, -98], [p[0] + back * 0.6, p[1] + up, p[2] + back], [p[0], p[1] - 0.1, p[2]], fov);
+    await L((l) => l.raid.hold(false));
+  };
+  await near("skeleton", 4.2, 0.6, 50);
+  await inside("hats", [0, -16, -92], [5, -14, -109], [-3, -14.8, -101], 55);
+  await inside("berth", [0, -16, -98], [2, -11, -119], [-11, -13, -134], 60);
+  await L((l) => l.raid.wind(10));
+  await inside("fight-2", [0, -16, -98], [-14, -10, -94], [4, -14, -120], 62);
+  await L((l) => (l.raid.jump(2), l.raid.wind(11)));
+  await inside("captain", [0, -16, -98], [4, -12, -100], [0, -13, -130], 60);
+  if (want("over")) await L((l, h) => l.raid.end(h), process.env.END ?? "soup");
+  await L((l) => l.raid.wind(7));
+  await inside("over", [0, -16, -98], [6, -11, -92], [2, -14, -112], 66);
+}
+if (mode === "raidplay") {
+  const L = (fn, ...a) => page.evaluate(([f, x]) => new Function("L", "a", `return (${f})(L, ...a)`)(window.__cityLifeStar, x), [String(fn), a]);
+  const until = (fn, ms = 60000) => page.waitForFunction((f) => new Function("L", `return (${f})(L)`)(window.__cityLifeStar), String(fn), { polling: 200, timeout: ms }).then(() => true, () => false);
+  await L((l) => l.put(-18, 34, -115.5));
+  check(await until((l) => /Press it anyway/.test(l.near() ?? "")), "the red button is in reach");
+  await L((l) => l.act());
+  check(await until((l) => l.raid.state()?.film), "pressing it starts the film");
+  await L((l) => l.raid.at(13.7));
+  check(await until((l) => l.raid.state()?.phase === "fight" && !l.raid.state().film && l.state().room === "dock"), "it leaves you in the dock, in the fight");
+  await L((l) => l.trigger(true));
+  let i = 0;
+  while ((await L((l) => l.raid.state()?.phase)) === "fight" && i++ < 60) {
+    // A little of the clock at a time, so the trigger is held through all of it.
+    await L((l) => l.raid.wind(0.6));
+    await frames(1);
+  }
+  const end = await L((l) => l.raid.state());
+  console.log(JSON.stringify({ ...end, at: undefined }));
+  check(end?.phase === "over" && end.how, `it ends: ${end?.how}`);
+  check((end?.mine ?? 0) > 0, `you grew ${end?.mine} flower beds`);
+  await L((l) => (l.trigger(false), l.raid.wind(3)));
+  check(await until((l) => l.ui()?.raid?.end?.found >= 1), "the ending is on the card, and counted");
+  await L((l) => l.raid.wind(40));
+  check(await until((l) => !l.raid.state()), "the dock goes back to normal");
+  await L((l) => l.put(-25, -16, -118.4));
+  check(await until((l) => /Fly the/.test(l.near() ?? "")), "a parked seedship can be taken");
+  await L((l) => l.act());
+  check(await until((l) => l.podOut() === 0, 90000), "it flies you out of the mouth");
+  await frames(8);
+  await page.evaluate(() => window.__cityLandmarks.shot(null));
+  await snap("flying");
+  // The eye, zoomed all the way out in the Cradle, stays above the deck.
+  await page.evaluate(() => window.__cityJets.eject?.());
+  await L((l) => l.put(0, -16, -31, 0));
+  await L((l) => l.zoom(60));
+  await frames(6);
+  const eye = await L((l) => l.eye());
+  check(eye[1] > -15.7, `zoomed right out, the camera is at ${eye.map((v) => v.toFixed(1))}`);
+  await snap("zoomed");
 }
 if (phone) {
   for (const [name, p, yaw] of [["phone-dock", [0, -16, -122], Math.PI], ["phone-hall", [-6.4, -16, -72], Math.PI / 2], ["phone-cradle", [0, -16, -33], Math.PI], ["phone-bridge", [0, 34, -113], 0], ["phone-zero", [0, -10, 62], Math.PI]]) {
     if (!want(name)) continue;
     await page.evaluate(([q, y]) => window.__cityLifeStar.put(...q, y), [p, yaw]);
     await frames(8);
-    // The page, with the WebGL frame laid under it (screenshots come out blank otherwise).
-    await page.evaluate(() => {
-      const u = window.__cityDebug.snapshot();
-      const c = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      let i = document.getElementById("__under");
-      if (!i) {
-        i = document.createElement("img");
-        i.id = "__under";
-        i.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none";
-        c.parentElement.insertBefore(i, c.nextSibling);
-      }
-      i.src = u;
-    });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${dir}/${name}.png` });
-    console.log(name);
+    await pageSnap(name);
   }
 }
 if (errors.length) {

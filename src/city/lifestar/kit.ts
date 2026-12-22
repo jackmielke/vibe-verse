@@ -24,7 +24,7 @@ export interface Lamp {
 
 export type MatKind = "panel" | "plain" | "glow" | "screen" | "sign" | "glass";
 
-const VERT = /* glsl */ `
+export const VERT = /* glsl */ `
   attribute vec3 color;
   varying vec3 vCol; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec2 vUv2;
   void main() {
@@ -42,11 +42,15 @@ const VERT = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const HEAD = /* glsl */ `
-  uniform float uTime; uniform vec3 uSheen; uniform float uParty;
+  uniform float uTime; uniform vec3 uSheen; uniform float uParty, uAlert, uDim;
   varying vec3 vCol; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying vec2 vUv2;
   float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }`;
-const TAIL = /* glsl */ `
+/** A raid: the room goes red and breathes, or the lights go out. */
+const MOOD = /* glsl */ `
+    if (uAlert > 0.0) c = mix(c, vec3(dot(c, vec3(0.4, 0.4, 0.2))) * vec3(1.75, 0.26, 0.4), uAlert * (0.55 + 0.25 * sin(uTime * 4.2 + vP.z * 0.05)));
+    c *= uDim;`;
+export const TAIL = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
 
@@ -88,6 +92,7 @@ const PANEL = /* glsl */ `
     float fr = pow(1.0 - abs(dot(n, v)), 3.0);
     c += uSheen * fr * (a.y > 0.7 ? 0.5 : 0.22) * (0.75 + 0.25 * r);
     if (uParty > 0.0) c *= mix(vec3(1.0), 0.5 + 1.6 * hue(fract(r + uTime * 0.5 + dot(q, vec2(0.02)))), uParty);
+    ${MOOD}
     gl_FragColor = vec4(c, 1.0);
     ${TAIL}
   }`;
@@ -98,6 +103,7 @@ const PLAIN = /* glsl */ `
     float fr = pow(1.0 - abs(dot(n, v)), 3.0);
     vec3 c = vCol + uSheen * fr * 0.3;
     if (uParty > 0.0) c *= mix(vec3(1.0), 0.6 + 1.2 * hue(fract(uTime * 0.6 + vP.x * 0.05)), uParty);
+    ${MOOD}
     gl_FragColor = vec4(c, 1.0);
     ${TAIL}
   }`;
@@ -107,6 +113,7 @@ const GLOW = /* glsl */ `
     float b = 0.88 + 0.12 * sin(uTime * 1.6 + vP.x * 0.11 + vP.z * 0.17 + vP.y * 0.13);
     vec3 c = vCol * b;
     if (uParty > 0.0) c = mix(c, 1.6 * hue(fract(uTime + vP.z * 0.02 + vP.y * 0.05)), uParty);
+    ${MOOD}
     gl_FragColor = vec4(c, 1.0);
     ${TAIL}
   }`;
@@ -143,6 +150,7 @@ const SCREEN = /* glsl */ `
     vec2 e = min(u, 1.0 - u); float edge = smoothstep(0.0, 0.03, min(e.x, e.y));
     vec3 c = (vec3(0.012, 0.03, 0.06) + tint * 0.05 + tint * v * 1.15) * edge * (0.6 + 0.4 * vCol.b * 2.0);
     if (uParty > 0.0) c = mix(c, hue(fract(uTime * 2.0 + seed)) * (0.3 + v), uParty);
+    ${MOOD}
     gl_FragColor = vec4(c, 1.0);
     ${TAIL}
   }`;
@@ -162,15 +170,21 @@ export interface Mats {
   glass: THREE.ShaderMaterial;
   uTime: { value: number };
   uParty: { value: number };
+  /** 0..1: red alert. */
+  uAlert: { value: number };
+  /** 1 is lit, 0 is dark. */
+  uDim: { value: number };
   dispose(): void;
 }
 
 export function buildMats(): Mats {
   const uTime = { value: 0 };
   const uParty = { value: 0 };
+  const uAlert = { value: 0 };
+  const uDim = { value: 1 };
   const uSheen = { value: new THREE.Color(0.16, 0.34, 0.5) };
   const make = (fragmentShader: string, extra: THREE.ShaderMaterialParameters = {}) =>
-    new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: { uTime, uParty, uSheen }, ...extra });
+    new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: { uTime, uParty, uSheen, uAlert, uDim }, ...extra });
   const m = {
     panel: make(PANEL),
     plain: make(PLAIN),
@@ -178,7 +192,7 @@ export function buildMats(): Mats {
     screen: make(SCREEN, { side: THREE.DoubleSide }),
     glass: make(GLASS, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
   };
-  return { ...m, uTime, uParty, dispose: () => Object.values(m).forEach((x) => x.dispose()) };
+  return { ...m, uTime, uParty, uAlert, uDim, dispose: () => Object.values(m).forEach((x) => x.dispose()) };
 }
 
 const tmpC = new THREE.Color();

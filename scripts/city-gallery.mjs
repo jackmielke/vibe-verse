@@ -38,6 +38,10 @@ const steps = [
   ["west-wall", { eye: [126, 2.4, 153], look: [107, 3, 158], fov: 70 }],
   ["south-half", { eye: [131, 2.4, 170.5], look: [112, 3, 164], fov: 70 }],
   ["comic-wall", { eye: [120, 2.4, 169], look: [120, 2.6, 160], fov: 70 }],
+  ["balcony-west", { eye: [130, 7.8, 164], look: [108, 7.6, 158], fov: 75 }],
+  ["balcony-north", { eye: [128, 7.6, 170.5], look: [118, 6.5, 148], fov: 75 }],
+  ["atrium", { eye: [110, 7.8, 170.6], look: [128, 3.5, 152], fov: 80 }],
+  ["stairs", { eye: [124, 2.2, 160], look: [132, 3.2, 151], fov: 75 }],
   ["front", { eye: [150, 4, 176], look: [133, 4, 160], fov: 60 }],
   ["street", { eye: [146, 3, 147], look: [125, 4, 162], fov: 70 }],
 ];

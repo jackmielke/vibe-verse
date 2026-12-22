@@ -3,8 +3,8 @@
  *
  * It is a seed, not a weapon. Four thousand hull cells (the dual of an
  * icosphere, so they are hexagons) over a glowing skin that shows through the
- * seams, patches of real garden where land would be, roots trailing from the
- * bottom, a crown of spires on top, and at the front the Bloom: two rings of
+ * seams, patches of real garden where land would be with grass hanging off
+ * them, a crown of spires on top, and at the front the Bloom: two rings of
  * petals round the mouth of the dock. The Life Beam and Pip, the little dusty
  * moon it wakes up, are here too.
  *
@@ -257,7 +257,7 @@ export function buildExterior(opts: { lowDetail: boolean; groundY: number }): Ex
       collarParts.push(asHull(b, i % 3 ? 0x3f86c4 : 0xffd27a, i % 3 ? 0 : 3, i / 48));
     }
   }
-  // The crown, and the roots.
+  // The crown.
   {
     const spire = (x: number, z: number, h: number, w: number, tip: number) => {
       const y0 = Math.sqrt(Math.max(0, R * R - x * x - z * z)) - 2;
@@ -275,37 +275,6 @@ export function buildExterior(opts: { lowDetail: boolean; groundY: number }): Ex
     spire(0, 0, 44, 5, 0xffd27a);
     for (let i = 0; i < 6; i++) spire(Math.cos(i * 1.047) * 13, Math.sin(i * 1.047) * 13, 22 + (i % 2) * 7, 2.6, 0x9ff3ff);
     for (let i = 0; i < 10; i++) spire(Math.cos(i * 0.628 + 0.2) * 27, Math.sin(i * 0.628 + 0.2) * 27, 11 + (i % 3) * 3, 1.8, 0xff9ee0);
-    const roots = low ? 9 : 16;
-    for (let i = 0; i < roots; i++) {
-      const a = (i / roots) * Math.PI * 2 + rand() * 0.3;
-      const ring = i % 3 === 0 ? 12 : i % 3 === 1 ? 32 : 52;
-      const len = 34 + rand() * 34 - ring * 0.25;
-      const y0 = -Math.sqrt(R * R - ring * ring) + 3;
-      const pts = [0, 0.25, 0.5, 0.75, 1].map((k) => new THREE.Vector3(
-        Math.cos(a + k * 0.7) * (ring + Math.sin(k * 4 + i) * 5 - k * 6),
-        y0 - k * len,
-        Math.sin(a + k * 0.7) * (ring + Math.cos(k * 5 + i) * 5 - k * 6),
-      ));
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const seg = 18, rad = 8;
-      const g = new THREE.TubeGeometry(curve, seg, 1, rad);
-      const p = g.getAttribute("position");
-      const at = new THREE.Vector3(), v = new THREE.Vector3();
-      for (let s = 0; s <= seg; s++) {
-        curve.getPointAt(s / seg, at);
-        const w = 3.1 * Math.pow(1 - s / seg, 0.8) + 0.22;
-        for (let k = 0; k <= rad; k++) {
-          const j = s * (rad + 1) + k;
-          v.fromBufferAttribute(p, j).sub(at).multiplyScalar(w).add(at);
-          p.setXYZ(j, v.x, v.y, v.z);
-        }
-      }
-      g.computeVertexNormals();
-      hullParts.push(asHull(g, i % 2 ? 0x2f76b8 : 0x58a9c9, 0, rand(), 1));
-      const s = new THREE.SphereGeometry(1.1, 10, 8);
-      s.translate(pts[4].x, pts[4].y, pts[4].z);
-      hullParts.push(asHull(s, [0x7dffc8, 0xffd27a, 0xff9ee0][i % 3], 3, rand()));
-    }
   }
   const hullMerged = mergeGeometries(hullParts, false)!;
   hullParts.forEach((g) => g.dispose());
@@ -338,6 +307,82 @@ export function buildExterior(opts: { lowDetail: boolean; groundY: number }): Ex
     im.computeBoundingSphere();
     group.add(im);
     inTheWay.push(im);
+  }
+
+  // Grass that has run over the edge of its garden and hangs down the hull.
+  {
+    const BLADES = 5;
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let b = 0; b < BLADES; b++) {
+      const x0 = (b / (BLADES - 1) - 0.5) * 1.25, len = 0.6 + 0.4 * Math.abs(Math.sin(b * 2.4 + 1)), n = 7;
+      for (let k = 0; k <= n; k++) {
+        const y = k / n, w = 0.27 * (1 - y * y * 0.9);
+        for (const q of [-1, 1]) {
+          pos.push(x0 * (1 + y * 0.25) + q * w + Math.sin(y * 3 + b) * 0.1, y * len, 0.05 * b);
+          uv.push(q, y);
+        }
+        if (k < n) {
+          const j = pos.length / 3 - 2;
+          idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2);
+        }
+      }
+    }
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    // `at` is where the root is, `size` how wide and how long it falls.
+    const at: number[] = [], size: number[] = [];
+    const spots = land.filter((d) => d.y > -122 && !(d.z < -118 && Math.hypot(d.x, d.y - MOUTH.y) < 44));
+    // Most of it at the gardens' edges (the low cells), where it has somewhere to fall.
+    const brink = spots.filter((d) => d.length() < R + 1.5);
+    const n = low ? 600 : 2100;
+    for (let i = 0; i < n; i++) {
+      const edge = rand() < 0.62 && brink.length > 0;
+      const from = edge ? brink : spots;
+      const d = from[Math.floor(rand() * from.length)];
+      const p = new THREE.Vector3(d.x + (rand() - 0.5) * 9, d.y + (rand() - 0.5) * 9, d.z + (rand() - 0.5) * 9).setLength(d.length() + 0.35);
+      at.push(p.x, p.y, p.z);
+      // Short on top, where it only stands up; long down the sides.
+      const side = Math.sqrt(Math.max(0, 1 - (p.y / R) ** 2));
+      size.push(2 + rand() * 2.2, ((edge ? 9 : 4) + rand() * rand() * (edge ? 30 : 14)) * (0.3 + 0.7 * side), rand());
+    }
+    g.setAttribute("at", new THREE.InstancedBufferAttribute(new Float32Array(at), 3));
+    g.setAttribute("size", new THREE.InstancedBufferAttribute(new Float32Array(size), 3));
+    const m = keep(new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: u,
+      vertexShader: `attribute vec3 at, size; uniform float uTime; varying float vY, vS; varying vec3 vN, vV;
+        void main() {
+          vec3 n0 = normalize(at); vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), n0));
+          // Follow the curve down until it is steep, then hang.
+          float ang = position.y * size.y / ${R.toFixed(1)}; float a0 = asin(n0.y);
+          vec3 down = normalize(cross(n0, e)); down *= down.y > 0.0 ? -1.0 : 1.0;
+          float on = min(ang, max(0.0, a0));
+          vec3 p = (n0 * cos(on) + down * sin(on)) * length(at) - vec3(0.0, (ang - on) * ${R.toFixed(1)}, 0.0);
+          float y = position.y; float sway = sin(uTime * 1.1 + size.z * 40.0 + y * 2.0) * y * y * 0.5;
+          p += n0 * (sin(y * 2.6) * 1.1 + 0.25) + e * (position.x * size.x + sway);
+          vN = normalize(n0 + e * position.x * 0.5); vY = y; vS = size.z;
+          vec4 w = modelMatrix * vec4(p, 1.0); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: `uniform float uNight; uniform vec3 uSun, uHaze; varying float vY, vS; varying vec3 vN, vV;
+        void main() {
+          float dist = length(vV); float day = 1.0 - uNight; vec3 n = normalize(vN);
+          vec3 c = mix(vec3(0.04, 0.22, 0.07), vec3(0.22, 0.55, 0.16), vY); c = mix(c, vec3(0.45, 0.68, 0.2), step(0.75, vS) * vY * 0.7);
+          vec3 light = mix(vec3(0.16, 0.22, 0.32), vec3(0.5, 0.56, 0.6), day) + max(0.0, dot(n, uSun)) * mix(vec3(0.12, 0.16, 0.24), vec3(1.0, 0.92, 0.75), day);
+          c *= light;
+          // A bead of light at the tip of some, at night.
+          c += vec3(0.5, 1.0, 0.7) * smoothstep(0.9, 1.0, vY) * step(0.6, vS) * uNight * 1.2;
+          c = mix(c, uHaze, clamp((dist - 180.0) / 1500.0, 0.0, 0.42));
+          gl_FragColor = vec4(c, 1.0); ${TAIL} }`,
+    }));
+    const grass = new THREE.InstancedMesh(g, m, n);
+    // Every blade places itself from `at`; the matrices stay where they are.
+    for (let i = 0; i < n; i++) grass.setMatrixAt(i, new THREE.Matrix4());
+    grass.name = "life-star-grass";
+    grass.frustumCulled = false;
+    group.add(grass);
+    inTheWay.push(grass);
   }
 
   // The skin under the cells: light in the seams, a slow pulse from the Bloom.

@@ -29,6 +29,7 @@
  * Built in world space, +Y up.
  */
 import * as THREE from "three";
+import { frustum, type Solid } from "@/city/player/solids";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 
 type P = [number, number];
@@ -178,7 +179,7 @@ export function golfCoins(total: number, par: number): number {
   return Math.max(3, Math.min(40, 20 + (par - total) * 4));
 }
 
-export function buildMiniGolf(opts: { cx: number; cz: number; top: number; lowDetail?: boolean }): MiniGolf {
+export function buildMiniGolf(opts: { cx: number; cz: number; top: number; lowDetail?: boolean; solids?: Solid[] }): MiniGolf {
   const { cx, cz, top } = opts;
   const group = new THREE.Group();
   group.name = "vibe-links";
@@ -220,6 +221,9 @@ export function buildMiniGolf(opts: { cx: number; cz: number; top: number; lowDe
     const under = mesh(new THREE.ConeGeometry(30, 26, 9, 1), rock, cx, top - 14.2, cz);
     under.rotation.x = Math.PI;
     under.scale.set(1, 1, HZ / HX);
+    // The rock as a solid, under the islet's box (which ends 9 m down): the
+    // cone's narrow axis, a little inside, from there to its point.
+    opts.solids?.push(frustum(cx, cz, top - 9, top - 27.2, 30 * (18.2 / 26) * (HZ / HX) * 0.95, 0, "vibe-links-rock", "above"));
     // A few trees round the edge.
     const trunkG = new THREE.CylinderGeometry(0.18, 0.25, 2, 6);
     const leafG = new THREE.ConeGeometry(1.3, 3, 7);

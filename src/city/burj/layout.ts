@@ -10,8 +10,10 @@
  * a spire. Wing 0 points south at the street, wing 1 east-north-east toward
  * the lake, wing 2 west-north-west.
  */
+import { frustum, type Solid } from "@/city/player/solids";
 
 /** The tower's centre: block (4, 2). */
+
 export const BURJ = { x: 0, z: -80 } as const;
 /** The lake: block (5, 2), a stone basin with a landing target in the middle. */
 export const LAKE = { x: 40, z: -80, hx: 12.6, hz: 12.6, r: 4, water: 0.22, rim: 0.55 } as const;
@@ -35,6 +37,24 @@ export const TIER_COUNT = 27;
 export const BODY_TOP = 196;
 /** The spire tops out here. */
 export const SPIRE_TOP = 242;
+
+/**
+ * The crown and spire above the body, as collision solids: the stack of
+ * shafts `index.ts` draws from BODY_TOP up to SPIRE_TOP. The body's boxes
+ * stop at BODY_TOP, so a jetpack used to fly through the top 46 m.
+ */
+export function burjSolids(): Solid[] {
+  const stack: Array<[number, number, number, number]> = [
+    [BODY_TOP, BODY_TOP + 8, 2.7, 2.4],
+    [BODY_TOP + 8, BODY_TOP + 15, 2.0, 1.75],
+    [BODY_TOP + 15, BODY_TOP + 21, 1.4, 1.2],
+    [BODY_TOP + 21, BODY_TOP + 27, 0.95, 0.8],
+    [BODY_TOP + 27, SPIRE_TOP, 0.6, 0.06],
+  ];
+  // Stacked: each shaft sits on the one below, so none pushes you into
+  // its neighbour; only the very tip lets you out of the top.
+  return stack.map(([y0, y1, r0, r1], i) => frustum(BURJ.x, BURJ.z, y1, y0, r1, r0, "burj-spire", i === stack.length - 1 ? "below" : "both"));
+}
 /** One floor, for the window grid and the elevator's floor counter. */
 export const FLOOR_H = 3.6;
 /** One glass panel's width, for the window grid. */

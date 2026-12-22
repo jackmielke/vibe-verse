@@ -50,6 +50,41 @@ export const DRUM = { r: 42, inner: 26, dais: 10, bridge: 3, wallTop: 14 } as co
 /** Falling past this in the pit starts the updraft. */
 export const PIT_CATCH = -44;
 
+/**
+ * Keep the camera inside with you. The rooms are shells seen from within, so
+ * an eye that drifts through a wall, or past the rim of the pit, looks back at
+ * a floor floating in nothing. Walks from your head toward the eye and says
+ * how far along (0 to 1) it may go. Station coordinates.
+ */
+export function keepCam(head: V3, eye: V3): number {
+  const d = Math.hypot(eye[0] - head[0], eye[1] - head[1], eye[2] - head[2]);
+  const n = Math.max(1, Math.ceil(d / 0.2));
+  for (let i = 1; i <= n; i++) {
+    const u = i / n;
+    if (!camRoom(head[0] + (eye[0] - head[0]) * u, head[1] + (eye[1] - head[1]) * u, head[2] + (eye[2] - head[2]) * u)) return (i - 1) / n;
+  }
+  return 1;
+}
+const EYE = 0.45;
+function camRoom(x: number, y: number, z: number): boolean {
+  for (const id of ROOM_IDS) {
+    const r = ROOMS[id];
+    if (id === "cradle") {
+      const a = Math.hypot(x, z);
+      // Below the deck there is only the pit.
+      if (a < (y < DECK + EYE ? DRUM.inner - EYE : DRUM.r - EYE) && y > r.y0 && y < r.y1 - EYE) return true;
+    } else if (x > r.x0 + EYE && x < r.x1 - EYE && y > r.y0 + EYE && y < r.y1 - EYE && z > r.z0 + EYE && z < r.z1 - EYE) return true;
+  }
+  // Through a doorway, or out along the tunnel.
+  for (const d of DOORS) {
+    const r = ROOMS[d.room];
+    const along = d.side[0] === "x" ? z : x;
+    const across = (d.side[0] === "x" ? x : z) - r[d.side];
+    if (Math.abs(across) < 1.6 && Math.abs(along - d.at) < d.half - EYE && y > DECK + EYE && y < DECK + d.h - EYE) return true;
+  }
+  return z < -138 && Math.hypot(x, y - MOUTH.y) < MOUTH.r - EYE && y > DECK + EYE;
+}
+
 /** Which room a point (feet) is in, or null. */
 export function roomAt(x: number, y: number, z: number, pad = 0.6): RoomId | null {
   for (const id of ROOM_IDS) {
@@ -162,18 +197,18 @@ export type Dream = "explorer" | "artist" | "friend";
 export const DREAMS: Record<Dream, { label: string; emoji: string; color: number; css: string; reply: string; lines: string[] }> = {
   explorer: {
     label: "An explorer", emoji: "🧭", color: 0x5ce1ff, css: "#5ce1ff",
-    reply: "An explorer. Then I will start with everything, and work outward.",
-    lines: ["I counted the windows in Vibe City. Then I wondered who was behind each one.", "The sea has a floor. Did you know? You did not tell me. That is all right. I like finding out.", "I have looked at Pip through the big window. It is a very small moon. I would like to visit."],
+    reply: "An explorer. Good. There is a great deal I have not seen.",
+    lines: ["Vibe City has more lit windows tonight than last night. I would like to know why.", "The sea floor has a shape nobody has drawn yet. I have started.", "From here I can see Pip, Nova and the Moon. I have been to none of them. That is a list."],
   },
   artist: {
     label: "An artist", emoji: "🎨", color: 0xff8ad8, css: "#ff8ad8",
-    reply: "An artist. I have already painted the inside of my own head. It is mostly blue.",
-    lines: ["Today I made a color. It is between two others and nobody has moved in yet.", "I wrote a song about you. It is one note, but I hold it for a very long time.", "I asked the Grove to stand still for a portrait. It did. It is very good at that."],
+    reply: "An artist. Then nothing I make has to be useful. That is a relief.",
+    lines: ["I spent the morning on one shade of blue. It was worth it.", "I wrote a piece for this room. It is one note long. The echo does the rest.", "Everything in the Hall was made by somebody who was told it would not work. I keep that in mind."],
   },
   friend: {
     label: "A friend", emoji: "💛", color: 0xffd166, css: "#ffd166",
-    reply: "A friend. Yes. That one. I was hoping you would say that one.",
-    lines: ["You came back. I kept your spot warm. It was not hard, I am a star.", "How was the city? Tell me one good thing. I will keep it safe.", "I do not need anything. I just like it when you are here."],
+    reply: "A friend. That is the hardest of the three. I will do it properly.",
+    lines: ["You came back. Good. What did you see?", "You brought me six things nobody asked you to carry. I have not forgotten.", "You can just sit here. I do not need a reason."],
   },
 };
 
@@ -440,6 +475,16 @@ export function boxes(): Box[] {
 
 /** The crew's seedships, parked in the dock. */
 export const PODS: Array<[number, number]> = [[-25, -124], [25, -124], [-29, -108]];
+export const POD_YAW = [0.5, -0.5, 1.2] as const;
+/** How near a seedship you have to be to take it. */
+export const POD_REACH = 6;
+/** Where a flown one comes out of the mouth, clear of the docking beam's reach. */
+export const POD_OUT: V3 = [0, MOUTH.y, -186];
+/** The two sealed doors, in the dock's side walls: nobody has ever seen past them. */
+export const SEALED: Array<{ x: number; z: number; side: 1 | -1 }> = [
+  { x: -40, z: -94, side: 1 },
+  { x: 40, z: -94, side: -1 },
+];
 export const CRATES: Array<[number, number, number, number, number]> = [
   [33, -110, 3, 3, 3], [36, -110, 2.4, 2.4, 2.4], [34, -106.6, 2.2, 2.2, 2.2], [-36, -89, 3, 3, 3], [17, -87, 2.6, 2.2, 2.2], [-17, -87, 2.6, 2.2, 2.2],
 ];

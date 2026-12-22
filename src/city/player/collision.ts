@@ -17,6 +17,7 @@
  * a magic range of altitudes.
  */
 import type { WorldBox } from "@/components/city/cardboardIsland";
+import { pushOutOfSolid, solidOverlaps, solidRayEnter, solidTop, type Push, type Solid } from "./solids";
 
 /** What the player is standing on. */
 export interface Surface {
@@ -41,6 +42,11 @@ export interface CollisionOptions {
   radius: number;
   /** Standing height, for head-bonk and blocked tests. */
   standHeight?: number;
+  /**
+   * Round bodies (the moons, Mars, the rock under floating islands), held
+   * live by reference like `boxes`. See ./solids.ts.
+   */
+  solids?: Solid[];
 }
 
 /**
@@ -58,6 +64,7 @@ export class CollisionWorld {
   private readonly analyticHeightAt: ((x: number, z: number) => number | null) | null;
   private readonly radius: number;
   private readonly standHeight: number;
+  private readonly solids: Solid[];
   /** Reused so the per-frame queries don't allocate. */
   private readonly scratch: Surface = { height: 0, bouncy: 0 };
 
@@ -68,6 +75,7 @@ export class CollisionWorld {
     this.analyticHeightAt = opts.analyticHeightAt ?? null;
     this.radius = opts.radius;
     this.standHeight = opts.standHeight ?? 1.7;
+    this.solids = opts.solids ?? [];
   }
 
   private overlapsXZ(b: WorldBox, x: number, z: number) {
@@ -96,6 +104,14 @@ export class CollisionWorld {
       if (b.height <= refY && b.height > h && this.overlapsXZ(b, x, z)) {
         h = b.height;
         out.bouncy = b.bouncy ?? 0;
+      }
+    }
+
+    for (const s of this.solids) {
+      const top = solidTop(s, x, z, this.radius);
+      if (top <= refY && top > h) {
+        h = top;
+        out.bouncy = 0;
       }
     }
 
@@ -133,7 +149,34 @@ export class CollisionWorld {
         return true;
       }
     }
+    for (const s of this.solids) {
+      if (solidOverlaps(s, x, y, z, this.radius, this.standHeight, 0.4)) return true;
+    }
     return false;
+  }
+
+  /**
+   * Put a body that ended up inside a round solid back on its nearest face,
+   * and take away the velocity it carried into it. Boxes never need this
+   * (isBlocked, supportAt and ceilingAt keep you out of them axis by axis),
+   * but a sphere's side is neither a wall nor a floor. Feet at `pos`;
+   * both arguments are changed in place. Returns the last push, or null.
+   */
+  pushOut(
+    pos: { x: number; y: number; z: number },
+    vel: { x: number; y: number; z: number } | null,
+  ): Push | null {
+    let last: Push | null = null;
+    for (const s of this.solids) {
+      const p = pushOutOfSolid(s, pos, vel, this.radius, this.standHeight);
+      if (p) last = p;
+    }
+    return last;
+  }
+
+  /** The live list of round solids, for debug hooks. */
+  solidList(): readonly Solid[] {
+    return this.solids;
   }
 
   /**
@@ -176,6 +219,10 @@ export class CollisionWorld {
         p = 0;
       }
       const t = slabEnter(ax, dx, b.minX - p, b.maxX + p, ay, dy, b.base - p, b.height + p, az, dz, b.minZ - p, b.maxZ + p);
+      if (t >= 0 && t < best) best = t;
+    }
+    for (const s of this.solids) {
+      const t = solidRayEnter(s, ax, ay, az, bx, by, bz, pad);
       if (t >= 0 && t < best) best = t;
     }
     return best;
