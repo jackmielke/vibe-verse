@@ -1834,6 +1834,37 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   [views|inside|play|home|rides|walk|dock|phone] [names]` (`play` carries all
   six home and fails if a step does not land).
 
+## The Glass Jungle
+
+A rainforest in a geodesic glass ball on a floating rock over the north-west
+sea, beside Vibe Airport (Jack, Dec 22 2026: "a see-through floating world
+jungle ... with some cool animals"): `src/city/jungle/` (`layout.ts` pure:
+every number, every floor, wall and rail, the glass guard, the animals'
+clocks and the Jungle Log; `build.ts` the drawing; `animals.ts`; `audio.ts`;
+`JungleHud.tsx`). Centre of the floor (-360, 76, -460), glass radius 64.
+
+- **The floors are computed, not boxed**, and reach City as a second
+  `hollow` beside Planet Blueprint's (`joinHollow` in collision.ts). The
+  ground and the Sky Bridge accept a floor up to 2.5 m above your feet, so a
+  slow frame up the slope cannot drop you into the sea; the raised decks only
+  1 m, so you can walk under them. The rock is a round solid.
+- **The glass is a wall at walking speed** (`blockedLocal`) and, for a
+  jetpack, `jungle.guard(pos, vel)` after the frame's move puts a body that
+  crossed a pane back on its own side. Open at the door ring (+x) and the Rain
+  Well at the top. The island's edge is a kerb you cannot walk off.
+- **Ways in**: the Sky Bridge from the runway's west edge, the jetpack
+  through the door or the Rain Well. No lift. It is in Vibe Air's `NO_FLY`.
+- **The Jungle Log**: eight species (`SPECIES`), each counted by walking
+  near one; coins once per device (`PAY`, localStorage `city.jungle`).
+  Animals move on the wall clock, so everybody sees Mango in the same place.
+- No real lights; the glass is a fresnel tint on a transparent material,
+  drawn after the jungle. Inside detail hides past 330 m, animals past 230 m.
+- `?spawn=glassjungle|junglebridge|canopywalk`; `window.__cityJungle.{go,
+  put, at, turn, state, spots, reach, support, blocked, reset, push}`;
+  `node scripts/city-jungle.mjs <dir> [views|inside|walk|fly|log|phone]`
+  (walk, fly and log exit 1 if you fall, get through the glass, or cannot
+  log an animal). Tested in `src/test/cityJungle.test.ts`.
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

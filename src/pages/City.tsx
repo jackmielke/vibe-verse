@@ -73,7 +73,7 @@ import {
   MAX_FALL,
   PLAYER_RADIUS,
 } from "@/lib/worldPhysics";
-import { CollisionWorld } from "@/city/player/collision";
+import { CollisionWorld, joinHollow } from "@/city/player/collision";
 import { solidOverlaps, type Solid } from "@/city/player/solids";
 import { ballparkSolids } from "@/city/ballpark/layout";
 import { airportSolids } from "@/city/airport/layout";
@@ -196,6 +196,9 @@ import { LifeStarHud } from "@/city/lifestar/LifeStarHud";
 import { buildBlueprint, type Blueprint, type BlueprintSpawn } from "@/city/blueprint";
 import { CENTER as BLUEPRINT_AT, R as BLUEPRINT_R } from "@/city/blueprint/layout";
 import { BlueprintHud } from "@/city/blueprint/BlueprintHud";
+import { buildJungle, type Jungle } from "@/city/jungle";
+import { CENTER as JUNGLE_AT, R as JUNGLE_R, type JungleSpawn } from "@/city/jungle/layout";
+import { JungleHud } from "@/city/jungle/JungleHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
@@ -663,6 +666,10 @@ const DIRECT_SPAWNS = new Set([
   "filingroom",
   "firstgarden",
   "longvine",
+  "glassjungle",
+  "jungle",
+  "junglebridge",
+  "canopywalk",
   "fair",
   "worldsfair",
   "vibe64",
@@ -1571,6 +1578,11 @@ export default function City() {
   const blueprintSpawnRef = useRef<((where: BlueprintSpawn) => void) | null>(null);
   const blueprintUiRef = useRef<(() => ReturnType<Blueprint["ui"]>) | null>(null);
   const readBlueprint = useCallback(() => blueprintUiRef.current?.() ?? null, []);
+  // The Glass Jungle, in the sky beside Vibe Airport (src/city/jungle).
+  const jungleRef = useRef<Jungle | null>(null);
+  const jungleSpawnRef = useRef<((where: JungleSpawn) => void) | null>(null);
+  const jungleUiRef = useRef<(() => ReturnType<Jungle["ui"]>) | null>(null);
+  const readJungle = useCallback(() => jungleUiRef.current?.() ?? null, []);
   const parkSpawnRef = useRef<((k?: ParkRide) => void) | null>(null);
   const parkActRef = useRef<(() => void) | null>(null);
   const parkHopRef = useRef<(() => void) | null>(null);
@@ -3425,6 +3437,21 @@ export default function City() {
     blueprintRef.current = blueprint;
     blueprintUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? blueprint.ui(player.position) : null);
     blueprintActRef.current = () => blueprint.act(player.position);
+    // The Glass Jungle: a rainforest in a glass ball, floating beside Vibe
+    // Airport, with a Sky Bridge down to it (src/city/jungle). Its floors and
+    // glass are computed, joined to Planet Blueprint's in the collision world.
+    const jungle = buildJungle({
+      lowDetail: smallScreen,
+      pay: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+    });
+    scene.add(jungle.group);
+    for (const t of jungle.textures) renderer.initTexture(t);
+    jungleRef.current = jungle;
+    jungleUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? jungle.ui() : null);
     spaceportRef.current = spaceport;
     spaceportActRef.current = () => {
       ensureAudioRef.current?.();
@@ -4651,6 +4678,8 @@ export default function City() {
       reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
       reg("planet-blueprint", "Planet Blueprint (canyons, stairs, the round door)", "Space", blueprint.entrance.clone(), ["planet blueprint", "blueprint", "blue canyons", "blue canyon", "canyon planet", "stairs planet", "the round door", "filing room", "first garden", "long steps", "lantern cut", "the pour", "edge swing", "lily pad slide"]);
+      reg("glass-jungle", "The Glass Jungle (floating rainforest dome)", "Vibe City", jungle.entrance.clone(), ["glass jungle", "the glass jungle", "jungle", "rainforest", "rain forest", "jungle dome", "glass dome", "glass ball", "biodome", "geodesic dome", "terrarium", "floating jungle", "floating dome", "waterfall", "canopy walk", "jaguar", "macaw", "parrot", "toucan", "monkey", "monkeys", "sloth", "butterflies", "butterfly", "frogs", "capybara", "capybaras", "jungle log"]);
+      reg("jungle-bridge", "The Sky Bridge (Vibe Airport to the Glass Jungle)", "Vibe City", jungle.bridgeFoot.clone(), ["sky bridge", "rope bridge", "suspension bridge", "jungle bridge"]);
       reg("long-vine", "The Long Vine (up to Planet Blueprint)", "Vibe City", blueprint.knot.clone(), ["long vine", "the vine", "vine", "beanstalk"]);
       reg("burj-vibe", "Burj Vibe (the tallest tower, Sky Deck and Sky Jump)", "Vibe City", burj.spawn("burj").pos, ["burj vibe", "burj", "burj khalifa", "khalifa", "dubai", "tallest building", "tallest tower", "tallest", "skyscraper", "the tower", "sky elevator", "glass elevator", "burj sky deck", "observation deck", "sky jump", "skydive", "skydiving", "parachute", "base jump", "paraglide", "paragliding"]);
       reg("burj-fountains", "Burj Lake (the fountain show)", "Vibe City", burj.spawn("lake").pos, ["fountain", "fountains", "fountain show", "dancing fountains", "dubai fountain", "water show", "burj lake", "lake"]);
@@ -5402,7 +5431,11 @@ export default function City() {
           d.g.position.set(x, y, z);
           // Planet Blueprint floats in this band: a cloud thins away as it
           // reaches it, or it drifts in one side and fills the garden.
-          const gap = Math.hypot(x - BLUEPRINT_AT[0], y - BLUEPRINT_AT[1], z - BLUEPRINT_AT[2]) - BLUEPRINT_R - d.size * 1.5;
+          // So does the Glass Jungle.
+          const gap = Math.min(
+            Math.hypot(x - BLUEPRINT_AT[0], y - BLUEPRINT_AT[1], z - BLUEPRINT_AT[2]) - BLUEPRINT_R,
+            Math.hypot(x - JUNGLE_AT[0], y - JUNGLE_AT[1] - 20, z - JUNGLE_AT[2]) - JUNGLE_R - 10,
+          ) - d.size * 1.5;
           const thin = Math.max(0, Math.min(1, gap / 70));
           d.g.visible = thin > 0.02;
           d.g.scale.setScalar(Math.max(0.01, thin * thin * (3 - 2 * thin)));
@@ -7581,11 +7614,12 @@ export default function City() {
       ...airportSolids(),
       ...statueSolids(),
       ...burjSolids(),
+      ...jungle.solids,
     );
     const collision = new CollisionWorld(boxes, {
       radius: PLAYER_RADIUS,
       solids,
-      hollow: blueprint.solids,
+      hollow: joinHollow(blueprint.solids, jungle.hollow),
       // Powder Peak's snow is computed, not boxed.
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
@@ -9913,6 +9947,35 @@ export default function City() {
       dock: () => blueprint.dock(player.position),
       calls: () => renderer.info.render.calls,
     };
+    // /city?spawn=glassjungle|junglebridge|canopywalk.
+    jungleSpawnRef.current = (where) => {
+      const at = jungle.spawn(where);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__cityJungle = {
+      ...jungle.dev,
+      go: (where: JungleSpawn = "door") => jungleSpawnRef.current?.(where),
+      /** Jungle coordinates (the middle of the floor is the origin). */
+      put: (x: number, y: number, z: number, yaw?: number) => {
+        jungle.spawn("door");
+        player.position.set(x + JUNGLE_AT[0], y + JUNGLE_AT[1], z + JUNGLE_AT[2]);
+        vel.set(0, 0, 0);
+        peakY = player.position.y;
+        if (yaw !== undefined) camYaw = yaw;
+        camSnap = true;
+      },
+      at: () => jungle.dev.local(player.position),
+      turn: (yaw: number) => void (camYaw = yaw),
+      ui: () => jungle.ui(),
+      vel: () => [vel.x, vel.y, vel.z],
+      push: (x: number, y: number, z: number) => vel.set(x, y, z),
+      calls: () => renderer.info.render.calls,
+    };
     // /city?spawn=burj|skydeck|fountain.
     burjSpawnRef.current = (which) => {
       const at = burj.spawn(which);
@@ -11935,6 +11998,8 @@ export default function City() {
       // face, and loses the speed it carried in. Down a steep side that is a
       // slide; under one it is a ceiling.
       collision.pushOut(pos, vel);
+      // The Glass Jungle's glass: no flying through a pane, however fast.
+      jungle.guard(pos, vel);
 
       // The Life Star's hull is round and solid: slide along it, or stand on top.
       if (lifeStar.solid(pos, vel)) {
@@ -12537,6 +12602,7 @@ export default function City() {
             if (h !== null) modelYaw = h;
           }
           if (wasShot && wasShot !== "vine" && !blueprint.riding()) camSnap = true;
+          jungle.update(dt, player.position, camera.position, { muted: mutedRef.current || cinemaSeatedRef.current });
           const sit = blueprint.pose();
           if (sit && danceId !== sit) {
             setDance(sit, true);
@@ -15173,6 +15239,11 @@ export default function City() {
       park.dispose();
       burj.dispose();
       blueprint.dispose();
+      jungle.dispose();
+      jungleRef.current = null;
+      jungleSpawnRef.current = null;
+      jungleUiRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityJungle;
       blueprintRef.current = null;
       blueprintActRef.current = null;
       blueprintSpawnRef.current = null;
@@ -15550,6 +15621,9 @@ export default function City() {
       else if (spawn === "filingroom") blueprintSpawnRef.current?.("hall");
       else if (spawn === "firstgarden") blueprintSpawnRef.current?.("garden");
       else if (spawn === "longvine") blueprintSpawnRef.current?.("pier");
+      else if (spawn === "glassjungle" || spawn === "jungle") jungleSpawnRef.current?.("door");
+      else if (spawn === "junglebridge") jungleSpawnRef.current?.("bridge");
+      else if (spawn === "canopywalk") jungleSpawnRef.current?.("canopy");
       else if (spawn === "burj" || spawn === "burjvibe") burjSpawnRef.current?.("burj");
       else if (spawn === "skydeck" || spawn === "skyjump") burjSpawnRef.current?.("skydeck");
       else if (spawn === "fountain" || spawn === "fountains") burjSpawnRef.current?.("lake");
@@ -18659,6 +18733,7 @@ export default function City() {
           <BizHud biz={bizRef} isTouch={isTouch} />
           <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} onFire={(on) => (starFireRef.current = on ? "button" : null)} />
           <BlueprintHud planet={blueprintRef} read={readBlueprint} isTouch={isTouch} onAct={() => blueprintActRef.current?.()} />
+          <JungleHud read={readJungle} />
           <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />

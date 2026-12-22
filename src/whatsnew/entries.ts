@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-glass-jungle",
+    date: "2026-12-22",
+    emoji: "🌴",
+    title: "The Glass Jungle: a rainforest floating in a glass ball",
+    body: "Walk the Sky Bridge off the west side of Vibe Airport into a see-through glass ball full of jungle, floating over the sea. A waterfall pours in through the hole at the top, and the Canopy Walk spirals up through the trees to a platform right beside it. Eight kinds of animal live inside, from Mango the jaguar to a capybara wearing an orange. Find them all for the Jungle Log.",
+    tag: "new",
+    route: "/city?spawn=glassjungle",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-planet-blueprint",
     date: "2026-12-22",
     emoji: "🪜",

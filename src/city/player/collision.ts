@@ -44,6 +44,34 @@ export interface HollowSolid {
   sight(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number;
 }
 
+/** Several hollow solids as one: the highest floor, any wall, the nearest ceiling and the shortest sight. */
+export function joinHollow(...list: HollowSolid[]): HollowSolid {
+  return {
+    supportAt(x, z, refY) {
+      let best: number | null = null;
+      for (const h of list) {
+        const f = h.supportAt(x, z, refY);
+        if (f !== null && (best === null || f > best)) best = f;
+      }
+      return best;
+    },
+    isBlocked: (x, z, y) => list.some((h) => h.isBlocked(x, z, y)),
+    ceilingAt(x, z, prevY, y) {
+      let best: number | null = null;
+      for (const h of list) {
+        const c = h.ceilingAt(x, z, prevY, y);
+        if (c !== null && (best === null || c < best)) best = c;
+      }
+      return best;
+    },
+    sight(ax, ay, az, bx, by, bz) {
+      let t = 1;
+      for (const h of list) t = Math.min(t, h.sight(ax, ay, az, bx, by, bz));
+      return t;
+    },
+  };
+}
+
 export interface CollisionOptions {
   /**
    * Terrain that is computed rather than boxed — Powder Peak's snow.
