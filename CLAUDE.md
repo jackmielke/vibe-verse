@@ -832,6 +832,34 @@ frozen fort; five snowmobiles wait at x = -12 (E to ride).
   hurtFortress, ride, debug}`; `node scripts/city-snowwar.mjs <dir>`
   photographs it. Balance: undefended, the forts fall at about 2, 4 and 5 min.
 
+## The Bureau Strikes (and the Bureau Report)
+
+/city's second live event, half past every hour on the UTC clock (the Snow
+War has the top of the hour): `src/city/bureau/` (`layout.ts` pure: clock,
+the eleven buildings, routes on street centrelines, the five Directives,
+stamping, the ledger; `index.ts` the inspectors, Stamford, barricades, the
+forecourt board; `comic.ts` the comic page) plus
+`src/components/city/BureauHud.tsx`. 1 min warning, 5 min raid, 1 min wrap.
+
+- **No host**, like the Snow War: plan, routes and stamping come from the
+  clock and the seed, knockdowns from the snowballs already broadcast. A
+  building going ON HOLD or freed is one `play` message
+  (`{ k: "bureau", t: "mark" }`), latest mark per building wins.
+- **The tape outlives the raid.** The ledger (marks plus the last 12 raids)
+  is one `world_settings` row, key `bureau`, read on arrival and
+  read-merge-written after a change (`mergeLedger`, sanitised both ways).
+  No new table. Three of five held at the end is a Bureau win.
+- **The comic is drawn, not painted**: `drawPage` renders a 1024x1280 page
+  from a `RaidRecord` (Directive, targets, first stamp, who freed what, the
+  ending). It hangs on the forecourt board, in the Vibe Gallery's teaser
+  slot while only one Vibe Life issue hangs (`buildGallery({ live })`), and
+  in the reader (E at the board, or Read it after a raid).
+- `?bureau=warning|raid|late|end|wrap` pulls a raid close; `?spawn=bureau`;
+  `window.__cityBureau.{seek, debug, hud, ledger, go, read, rip, absorb,
+  warp}`; `node scripts/city-bureau.mjs <dir>` plays one (squads leave, a
+  building goes ON HOLD, guards are knocked over, E rips the tape, the
+  report draws). Tested in `src/test/cityBureau.test.ts`.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for
