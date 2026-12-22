@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T05:25:56.791Z",
+ "generated": "2026-12-22T05:58:03.701Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4430,6 +4430,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🎺",
+   "title": "Vibe Quest got a whole new sound",
+   "body": "Every game in Vibe Quest now sounds the part, and a little silly. The Metal Mechanic fight has a tuba march, frying pan bonks on every hit, knights that crash down like pots and pans, a roaring wave of fire, and a furnace that chugs, coughs smoke, ticks like a cartoon bomb and blows apart with a kazoo fanfare. Lose and you get the sad trombone.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🐋",
    "title": "Glowtide: ride an orca through a neon sea",
    "body": "A new game where you ride an orca (or a dolphin) as your own character, across a night sea that glows wherever you swim, under an aurora and a giant moon. Hold dive and let go to breach sky high, spin and flip, land it clean, and swim through rings of light to keep the tide alive. The cameras cut like a film, with slow motion on every big breach.",
@@ -4898,14 +4906,6 @@
    "title": "Buying a home in Vibe Heights is a big moment now",
    "body": "Every home in Vibe Heights has a real listing: photos, beds and baths, the floor plan and the features, listed by Tux the concierge. Buy one and the sign goes SOLD, you get your keys and the confetti flies. Inside, the windows now look out on the real Vibe City from your floor, and mirrors actually reflect, in Vibe Lofts too.",
    "route": "/city?spawn=heights",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🏗️",
-   "title": "Vibe City's buildings stand their ground",
-   "body": "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
