@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-ask-vibey-follow-ups",
+    date: "2026-12-22",
+    emoji: "💬",
+    title: "Talk back to Ask Vibey while it builds",
+    body: "Builders can now watch Vibey work: its plan, every file it reads and edits, and what it says along the way, live under each build. Press Reply on a finished build to keep going in the same conversation, and when a request could go two ways Vibey asks with a few choices and marks the one it would pick.",
+    tag: "new",
+  },
+  {
     id: "2026-12-22-vibe-life-comics",
     date: "2026-12-22",
     emoji: "📖",

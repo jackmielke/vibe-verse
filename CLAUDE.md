@@ -172,6 +172,23 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
   conflict over it, and an undo takes the entry out with the change.
+- **Follow-ups, live activity and questions** (Jack, Dec 22 2026: "replicate
+  all the features Claude Code has in terms of the interface"). Each run
+  pipes `--output-format stream-json` through `scripts/build-mode/activity.mjs`
+  (pure half `activity-core.mjs`, tested in `src/test/buildFollowUps.test.ts`),
+  which force-pushes a readable log (steps, what it said, the TodoWrite plan,
+  cost) to an orphan branch `build-chat/<id8>` every 10 s with git plumbing,
+  and at the end the session transcript `chat.jsonl` and any `question.json`.
+  `vibe-build activity` reads it; `BuildFeed.tsx` draws it in the panel and
+  /chats. **Reply** is `create { parent }`: the row keeps `parent_id`, the
+  workflow copies the parent's transcript into `~/.claude/projects/<cwd with
+  non-alphanumerics as ->/` and runs `--resume` (fresh session plus the
+  parent's commit message if that fails), on the parent's branch if it never
+  shipped. A builder that is unsure writes one multiple-choice question and
+  stops; status `question`, the answer is a follow-up. The router can answer
+  `clarify` with options before any build (`clarify.ts`). The repo is public,
+  so transcripts are too (secrets are scrubbed, like the build-photos
+  branches). Neither kind of branch is ever cleaned up.
 - **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores

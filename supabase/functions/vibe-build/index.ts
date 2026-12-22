@@ -24,7 +24,20 @@
 //   cancel   { id }                               -> stop a queued or running build
 //   retry    { id, prompt? }                      -> the same ask again (optionally edited)
 //   undo     { id }                               -> a checked revert of a shipped build
-//   ask      { text, history?, route?, photos?, screen? } -> { route: thing|code|chat|too_big, say, prompt }
+//   ask      { text, history?, route?, photos?, screen? } -> { route: thing|code|chat|too_big|clarify, say, prompt, options? }
+//   activity { id }                               -> { activity }  (the live log on build-chat/<id8>, or null)
+//
+// FOLLOW-UPS, LIVE ACTIVITY, QUESTIONS (Jack, Dec 22 2026: "replicate all
+// the features Claude Code has in terms of the interface")
+// `create { parent }` replies to an earlier build: the row keeps `parent_id`,
+// and the workflow resumes that build's Claude Code conversation from the
+// transcript it pushed to `build-chat/<parent id8>` (and builds on its branch
+// if it never shipped). While a build runs, the workflow pushes a readable
+// log of what the agent is doing to `build-chat/<id8>`; `activity` reads it.
+// If the agent stops to ask a multiple-choice question instead of building,
+// it lands there as question.json and the build's status becomes "question";
+// the answer is a follow-up. The router can also answer `clarify` with
+// options before any build starts. Still no runner write-back, no new table.
 //
 // WHERE YOU ARE (Jack, Dec 22 2026)
 // `route` carries the world, then "| at: <spot>" (the world's own words for
@@ -65,6 +78,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { TOO_BIG_SAY, tooBig } from "./limits.ts";
 import { checkPhotos, MAX_PHOTOS, type PhotoIn, photosBranch } from "./photos.ts";
+import { type Clarify, CLARIFY_RULES, cleanClarify } from "./clarify.ts";
 import { eventGrant, inviteClaims, mintInvite, verifyInvite } from "./invite.ts";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
@@ -152,6 +166,8 @@ interface Build {
   head_sha: string | null;
   requested_by?: string | null;
   requester_name: string | null;
+  /** The build this one replies to (a follow-up), if any. */
+  parent_id?: string | null;
   created_at: string;
   updated_at: string;
   /** Not stored: what a live run is doing right now. */
@@ -179,6 +195,7 @@ async function gh(path: string, init: RequestInit = {}): Promise<Response> {
       "x-github-api-version": "2022-11-28",
       "user-agent": "vibe-build",
       ...(init.body ? { "content-type": "application/json" } : {}),
+      ...((init.headers ?? {}) as Record<string, string>),
     },
   });
 }
@@ -234,7 +251,11 @@ async function refresh(supabase: Supa, build: Build): Promise<Build> {
           .split("\nPrompt:")[0].trim().slice(0, 2000);
       }
       if (run.conclusion === "success") {
-        if (!branch) {
+        const question = branch ? null : await readQuestion(build.id).catch(() => null);
+        if (question) {
+          patch.status = "question";
+          patch.summary = question.question;
+        } else if (!branch) {
           patch.status = "nochange";
           patch.summary = "The agent looked and decided nothing needed changing.";
         } else if (build.ship && (await onMain(branch.commit.sha))) {
@@ -287,6 +308,45 @@ const STEP_WORDS: Record<string, string> = {
   "Commit to the build branch": "Committing",
   "Ship to main": "Shipping to main",
 };
+
+/** The branch a build's live log, transcript and question are pushed to. */
+const chatBranch = (buildId: string) => `build-chat/${buildId.slice(0, 8)}`;
+
+/** One file off a branch, as text, or null when either is not there. */
+async function ghFile(branch: string, path: string): Promise<string | null> {
+  const r = await gh(`/repos/${REPO}/contents/${path}?ref=${encodeURIComponent(branch)}`, {
+    headers: { accept: "application/vnd.github.raw+json" },
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`GitHub ${r.status} reading ${path}`);
+  return await r.text();
+}
+
+interface Question {
+  question: string;
+  options: { label: string; detail: string }[];
+  recommended: number;
+}
+
+async function readQuestion(buildId: string): Promise<Question | null> {
+  const raw = await ghFile(chatBranch(buildId), "question.json");
+  if (!raw) return null;
+  const q = JSON.parse(raw) as Question;
+  return q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length >= 2 ? q : null;
+}
+
+/** The live log a build's runner pushed (scripts/build-mode/activity-core.mjs). */
+async function activity(body: Record<string, unknown>) {
+  const id = String(body.id ?? "");
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error("No such build.");
+  const raw = await ghFile(chatBranch(id), "activity.json");
+  if (!raw) return { activity: null };
+  try {
+    return { activity: JSON.parse(raw) };
+  } catch {
+    return { activity: null };
+  }
+}
 
 async function onMain(sha: string): Promise<boolean> {
   const cmp = await ghJson<{ status: string }>(`/repos/${REPO}/compare/${sha}...main`);
@@ -533,6 +593,15 @@ async function create(
     }
   }
   if (prompt.length < 3) throw new Error("Say what to change.");
+  // A follow-up replies to one of your own builds that has finished; it keeps
+  // that build's fence and, unless told otherwise, its place.
+  let parent: Build | null = null;
+  if (typeof body.parent === "string" && body.parent && !revertSha) {
+    parent = await load(supabase, body.parent);
+    mine(who, parent);
+    if (LIVE.has(parent.status)) throw new Error("That build is still going. Reply once it has finished.");
+    body = { ...body, scope: parent.scope, route: typeof body.route === "string" && body.route ? body.route : parent.route };
+  }
   const maxPrompt = unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT;
   if (!revertSha && prompt.length > maxPrompt) {
     throw new Error(`Keep it under ${maxPrompt.toLocaleString("en-US")} characters. One idea at a time builds best.`);
@@ -565,6 +634,7 @@ async function create(
   const { data: build, error } = await supabase.from("vibe_builds").insert({
     id, scope, prompt, route, ship, mode, branch,
     requested_by: who.id, requester_name: who.name,
+    ...(parent ? { parent_id: parent.id } : {}),
   }).select("*").single();
   if (error) throw new Error(error.message);
 
@@ -597,6 +667,7 @@ async function create(
         ...(photosRef ? { photos: photosRef } : {}),
         // Same: only sent when on, so an older workflow still takes the rest.
         ...(unlimited ? { unlimited: "true" } : {}),
+        ...(parent ? { parent: parent.id } : {}),
       },
     }),
   });
@@ -681,6 +752,7 @@ async function retry(supabase: Supa, who: Who, body: Record<string, unknown>) {
   return await create(supabase, who, {
     prompt, mode: body.mode ?? old.mode, ship: body.ship ?? old.ship,
     billing: body.billing, scope: old.scope, route: old.route, unlimited: body.unlimited,
+    ...(old.parent_id ? { parent: old.parent_id } : {}),
   }, "", kept ? oldPhotos : "");
 }
 
@@ -700,15 +772,17 @@ async function undo(supabase: Supa, who: Who, body: Record<string, unknown>) {
 
 const ROUTER = `You are Vibey, the friendly robot who lives in the Vibe Verse, a hub of playable 3D worlds in the browser (Vibe City and its islands, kart racing, a circus, a magician's valley and more).
 A player typed into the Ask Vibey box. Decide what to do with it and answer with JSON only:
-{"route": "thing" | "code" | "chat" | "too_big", "say": "...", "prompt": "..."}
+{"route": "thing" | "code" | "chat" | "too_big" | "clarify", "say": "...", "prompt": "...", "options": [...], "recommended": 0}
 
 route:
 - "thing": they want ONE object, prop, statue, building or decoration to exist in the world ("a lighthouse", "put a dragon statue here", "make a treehouse"). Vibey sketches it in seconds and they place it. Cheapest; prefer it whenever a single static thing would satisfy them.
 - "code": they want behaviour or gameplay changed or added: something that moves, reacts, can be ridden, played, scored, a new mini game, a change to how an existing feature works, a fix, a UI change, a new small area with things to do. This starts a real code build that takes minutes.
 - "chat": a question, a greeting, an idea to talk through, asking what something does, asking for suggestions, or anything that is not a request to make or change something.
+${CLARIFY_RULES}
 - "too_big": a rewrite of the whole Vibe Verse or several worlds at once, cloning another game, or anything far bigger than the Vibe Circus (one new island with a big top, two rideable animals and one mini game). Offer one smaller piece they could ask for instead.
 
 say: what Vibey says back, one to three short warm sentences, plain words, no markdown, never an em dash. For chat, actually answer. For thing or code, say briefly what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece.
+options and recommended: only for clarify; leave them out otherwise.
 prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".
 where: they_are_on is the page they are on, then "| at:" the world's own words for which part of it they are in (a mode, a boss phase, the nearest place in Vibe City), then "| on screen:" words visible on the page (a victory card, a menu, a HUD). A screenshot of what they were looking at may be attached. "Here", "this", "that boss" and "this level" mean exactly that place, so name it in your answer and, for thing or code, write it into the prompt ("in VibeQuest's Metal Mechanics fight, phase 2, the furnace: ..."), so the builder starts in the right spot. Never ask them where they are when this tells you.
 photos: if the message says they attached photos, those go to a code build only (a sketched thing cannot see them), so a request that leans on the photos ("make this", "like the picture") is code. Keep "the photo" or "the attached photos" in the prompt so the builder knows to look.`;
@@ -742,7 +816,7 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const photos = Math.max(0, Math.min(MAX_PHOTOS, Math.floor(Number(body.photos) || 0)));
 
   // The cheap guard runs first and needs no model.
-  let out: { route: string; say: string; prompt: string } | null = !unlimited && tooBig(text)
+  let out: { route: string; say: string; prompt: string; clarify?: Clarify } | null = !unlimited && tooBig(text)
     ? { route: "too_big", say: TOO_BIG_SAY, prompt: "" }
     : null;
   let model = out ? "rule" : "";
@@ -797,11 +871,15 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
           const j = await r.json();
           const raw = String(j?.choices?.[0]?.message?.content ?? "{}");
           const parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1) || "{}");
-          const route = ["thing", "code", "chat", "too_big"].includes(parsed.route) ? parsed.route : "chat";
+          let route = ["thing", "code", "chat", "too_big", "clarify"].includes(parsed.route) ? parsed.route : "chat";
+          // A question without at least two options to tap is just a chat.
+          const clarify = route === "clarify" ? cleanClarify(parsed.options, parsed.recommended) : null;
+          if (route === "clarify" && !clarify) route = "chat";
           out = {
             route,
             say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 600),
             prompt: String(parsed.prompt ?? "").slice(0, unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT) || text,
+            ...(clarify ? { clarify } : {}),
           };
           model = t.model;
           break;
@@ -876,6 +954,7 @@ Deno.serve(async (req) => {
     else if (action === "retry") data = await retry(supabase, who, body);
     else if (action === "undo") data = await undo(supabase, who, body);
     else if (action === "ask") data = await ask(supabase, who, body);
+    else if (action === "activity") data = await activity(body);
     else throw new Error(`Unknown action ${action}`);
     return reply({ ok: true, data });
   } catch (e) {

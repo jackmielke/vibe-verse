@@ -3,10 +3,12 @@
  *
  * The left side lists the chats, newest first, each with where it happened
  * and how its latest build is doing. Open one and the whole back and forth is
- * there: what you asked, what Vibey did, and the buttons to ship, stop, undo
- * or retry. Typing underneath sends a follow-up that carries the chat so far,
- * so Vibey builds on what it did instead of starting from nothing. The
- * threading itself is `src/vibechats/threads.ts`.
+ * there: what you asked, what Vibey did step by step (BuildFeed, live while
+ * it works), and the buttons to ship, stop, undo or retry. Typing underneath
+ * replies to the newest build: its Claude Code conversation is resumed, so
+ * Vibey builds on what it did instead of starting from nothing. If it stopped
+ * to ask a question, tapping a choice is the reply. The threading itself is
+ * `src/vibechats/threads.ts`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -28,7 +30,8 @@ import {
 } from "@/build-mode/api";
 import { useVibeIdentity } from "@/hooks/use-vibe-identity";
 import { WORLDS } from "@/worlds/registry";
-import { STATUS_WORDS, foldThreads, followUpPrompt, parsePrompt, pathOf, type Thread } from "@/vibechats/threads";
+import BuildFeed from "@/build-mode/BuildFeed";
+import { STATUS_WORDS, foldThreads, parsePrompt, pathOf, type Thread } from "@/vibechats/threads";
 
 const TONE: Record<Build["status"], string> = {
   queued: "bg-white/10 text-white/70",
@@ -38,6 +41,7 @@ const TONE: Record<Build["status"], string> = {
   failed: "bg-rose-400/20 text-rose-200",
   nochange: "bg-white/10 text-white/60",
   discarded: "bg-white/5 text-white/40",
+  question: "bg-sky-300/20 text-sky-100",
 };
 
 /** The same preferences the Ask Vibey panel keeps, so both agree. */
@@ -167,17 +171,19 @@ export default function VibeChats() {
 
   const worlds = useMemo(() => [...WORLDS].sort((a, b) => a.name.localeCompare(b.name)), []);
 
-  const send = async () => {
-    const words = text.trim();
+  const send = async (override?: string) => {
+    const words = (override ?? text).trim();
     if (words.length < 3 || sending) return;
     setSending(true);
     setError(null);
     try {
-      const prompt = thread ? followUpPrompt(words, thread) : words;
       const route = thread?.route ?? whereAmI(where).route;
-      const { build } = await createBuild({ prompt, mode, ship, billing, scope: "verse", route });
+      // A reply goes to the newest build in the chat that has finished.
+      const parent = thread ? [...thread.builds].reverse().find((b) => !live(b)) : undefined;
+      if (thread && !parent) throw new Error("Vibey is still on it. Reply once this build has finished.");
+      const { build } = await createBuild({ prompt: words, mode, ship, billing, scope: "verse", route, ...(parent ? { parent: parent.id } : {}) });
       setBuilds((bs) => [build, ...bs]);
-      setText("");
+      if (override === undefined) setText("");
       if (!thread) {
         setComposing(false);
         setOpen(build.id.replace(/-/g, "").slice(0, 8).toLowerCase());
@@ -329,7 +335,7 @@ export default function VibeChats() {
               <div className="text-[13px] text-amber-200/90">
                 {b.step ?? (b.status === "queued" ? "Waiting its turn" : "Starting")}…
               </div>
-            ) : (
+            ) : b.status === "question" ? null : (
               <div className="whitespace-pre-line text-[13px] leading-snug text-white/75">
                 {b.summary ??
                   (b.status === "shipped"
@@ -341,6 +347,7 @@ export default function VibeChats() {
                         : "")}
               </div>
             )}
+            <BuildFeed build={b} busy={sending} onAnswer={(answer) => void send(answer)} />
             <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
               {go && (
                 <Link to={go} className="text-white/50 underline hover:text-white">
@@ -448,7 +455,7 @@ export default function VibeChats() {
               <div className="py-10 text-center text-sm text-white/50">
                 <div className="text-3xl">✨</div>
                 <p className="mt-2">Pick a world and say what you would like changed.</p>
-                <p className="mt-1 text-xs text-white/35">Every message after the first carries the whole chat, so Vibey builds on what it already did.</p>
+                <p className="mt-1 text-xs text-white/35">Every reply carries on the same conversation, so Vibey builds on what it already did, and you can watch each step as it works.</p>
               </div>
             )}
             <div ref={endRef} />

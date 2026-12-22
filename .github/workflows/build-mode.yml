@@ -60,6 +60,10 @@ on:
         description: "No-limits mode (admins): bigger diff and spend caps. The fences stay."
         required: false
         default: "false"
+      parent:
+        description: "A follow-up: the build this one replies to (its conversation is resumed)"
+        required: false
+        default: ""
 
 # One build at a time. Each one lands on main before the next starts, so
 # the next one is built on top of it instead of racing it.
@@ -86,6 +90,7 @@ jobs:
       REVERT_SHA: ${{ inputs.revert_sha }}
       BUILD_PHOTOS: ${{ inputs.photos }}
       BUILD_UNLIMITED: ${{ inputs.unlimited }}
+      BUILD_PARENT: ${{ inputs.parent }}
       # One build may be at most about the size of the Vibe Circus (4,426 lines in 13 files).
       # No-limits mode (an admin's switch) raises both a long way; the fence still holds.
       MAX_LINES: ${{ inputs.unlimited == 'true' && '40000' || '5000' }}
@@ -127,7 +132,20 @@ jobs:
           esac
           SHORT="${BUILD_ID:0:8}"
           echo "branch=build/$SHORT" >> "$GITHUB_OUTPUT"
-          git checkout -b "build/$SHORT"
+          # A follow-up (Jack, Dec 22 2026) carries on from the build it
+          # replies to. If that one is still waiting on its branch ("Just me",
+          # or it could not land), build on top of it, so shipping this one
+          # ships both; if it already shipped, main has it.
+          BASE=main
+          if printf '%s' "${BUILD_PARENT:-}" | grep -qE '^[0-9a-f-]{36}$'; then
+            PARENT_BRANCH="build/${BUILD_PARENT:0:8}"
+            if git fetch -q origin "+refs/heads/$PARENT_BRANCH:refs/remotes/origin/$PARENT_BRANCH" 2>/dev/null \
+              && ! git merge-base --is-ancestor "origin/$PARENT_BRANCH" origin/main; then
+              BASE="origin/$PARENT_BRANCH"
+            fi
+            echo "Follow-up to build ${BUILD_PARENT:0:8}, built on $BASE" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          git checkout -b "build/$SHORT" "$BASE"
 
       # Undo is a revert, not a prompt: no agent, no cost, but the same fence,
       # typecheck and build as anything else before it lands.
@@ -224,6 +242,14 @@ jobs:
             echo "  in the commit message what you left for another build."
             fi
             echo "- \"Here\", \"this\" and \"the world\" mean the page they were on (below). Its code is listed with it; start there."
+            echo "- Use the TodoWrite tool to keep a short plan of your steps; the person watches it live."
+            echo "- If the request is unclear in a way that changes what you would build (two very different readings,"
+            echo "  or a choice only they can make, like which of three places), do not guess. Look around first, then"
+            echo "  write ONE multiple-choice question to $RUNNER_TEMP/question.json, as JSON:"
+            echo "  {\"question\": \"...\", \"options\": [{\"label\": \"under 40 characters\", \"detail\": \"one sentence\"}],"
+            echo "  \"recommended\": 0} with two to four options and the index of the one you would pick. Make no edits and"
+            echo "  stop; their answer comes back as a follow-up in this same conversation. Ask only when it matters:"
+            echo "  for small details pick the sensible choice yourself and mention it in the commit message."
             echo "- Last of all, write the commit message to the file $RUNNER_TEMP/commit-message.txt (outside the repo):"
             echo "  a first line under 70 characters saying what changed, a blank line, then two or three plain"
             echo "  sentences a player would understand. No markdown, no em dashes."
@@ -249,8 +275,39 @@ jobs:
             fi
           fi
 
+          # Follow-ups resume the conversation they reply to. Claude Code keeps
+          # a session as a .jsonl under ~/.claude/projects/<checkout path with
+          # / turned into ->; the last build pushed its copy to build-chat/<id8>.
+          SESSION_DIR="$HOME/.claude/projects/$(pwd | sed 's#[^A-Za-z0-9]#-#g')"
+          mkdir -p "$SESSION_DIR"
+          RESUME=""
+          PARENT_NOTE=""
+          if printf '%s' "${BUILD_PARENT:-}" | grep -qE '^[0-9a-f-]{36}$'; then
+            if git fetch -q origin "+refs/heads/build-chat/${BUILD_PARENT:0:8}:refs/build-chat-parent" 2>/dev/null \
+              && git show refs/build-chat-parent:chat.jsonl > "$RUNNER_TEMP/parent-chat.jsonl" 2>/dev/null \
+              && [ -s "$RUNNER_TEMP/parent-chat.jsonl" ]; then
+              SID="$(jq -r 'select(.sessionId != null) | .sessionId' "$RUNNER_TEMP/parent-chat.jsonl" 2>/dev/null | head -n1 || true)"
+              if printf '%s' "$SID" | grep -qE '^[0-9a-f-]{36}$'; then
+                cp "$RUNNER_TEMP/parent-chat.jsonl" "$SESSION_DIR/$SID.jsonl"
+                RESUME="$SID"
+                echo "Resuming the conversation ${SID:0:8}" | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+            # Without a transcript the agent still gets what came before, from git.
+            PARENT_NOTE="$(git log --all -1 --grep "Build-Mode: $BUILD_PARENT" --format=%B 2>/dev/null | sed '/^Build-Mode:/,$d' | head -c 2000 || true)"
+          fi
+
           ASK="$RUNNER_TEMP/ask.txt"
           {
+            if [ -n "${BUILD_PARENT:-}" ]; then
+              echo "This is a follow-up: the same person replied to the build you just made (or the question you asked)."
+              if [ -z "$RESUME" ] && [ -n "$PARENT_NOTE" ]; then
+                echo "That earlier build's commit message, for context:"
+                printf '%s\n' "$PARENT_NOTE" | sed 's/^/  /'
+              fi
+              echo "Their reply is the request. Build on what is already there; do not start over."
+              echo ""
+            fi
             echo "Request: $BUILD_PROMPT"
             if [ -n "$BUILD_ROUTE" ]; then
               echo ""
@@ -279,18 +336,52 @@ jobs:
             fi
           } > "$ASK"
 
-          claude -p "$(cat "$ASK")" \
-            --model "$MODEL" \
-            --max-turns "$TURNS" \
-            --max-budget-usd "$BUDGET" \
-            --append-system-prompt "$(cat "$RULES")" \
-            --add-dir "$PHOTO_DIR" \
-            --dangerously-skip-permissions \
-            --output-format json > "$RUNNER_TEMP/claude.json" || {
-              echo "::error::The agent stopped with an error."
-              cat "$RUNNER_TEMP/claude.json" | head -c 4000 || true
-              exit 1
-            }
+          # Live activity (Jack, Dec 22 2026): the stream goes through
+          # activity.mjs, which pushes a readable log (and at the end the
+          # transcript and any question) to build-chat/<id8> for the panel.
+          run_agent() {
+            local session_args=(--session-id "$BUILD_ID")
+            [ -n "$1" ] && session_args=(--resume "$1")
+            rm -f "$RUNNER_TEMP/question.json"
+            {
+              claude -p "$(cat "$ASK")" \
+                "${session_args[@]}" \
+                --model "$MODEL" \
+                --max-turns "$TURNS" \
+                --max-budget-usd "$BUDGET" \
+                --append-system-prompt "$(cat "$RULES")" \
+                --add-dir "$PHOTO_DIR" \
+                --dangerously-skip-permissions \
+                --output-format stream-json --verbose
+              echo $? > "$RUNNER_TEMP/claude.exit"
+            } | RESULT_FILE="$RUNNER_TEMP/claude.json" ACTIVITY_FILE="$RUNNER_TEMP/activity.json" \
+                SESSION_DIR="$SESSION_DIR" QUESTION_FILE="$RUNNER_TEMP/question.json" \
+                SCRUB_1="${ANTHROPIC_API_KEY:-}" SCRUB_2="${CLAUDE_CODE_OAUTH_TOKEN:-}" \
+                node scripts/build-mode/activity.mjs
+          }
+          set +e
+          run_agent "$RESUME"
+          # A transcript that will not resume (a newer Claude Code, a moved
+          # checkout) must not sink the follow-up: start fresh, with the
+          # earlier commit message as context, if nothing happened yet.
+          if [ -n "$RESUME" ] && [ "$(cat "$RUNNER_TEMP/claude.exit" 2>/dev/null || echo 1)" != "0" ] \
+            && [ "$(jq -r '.turns // 0' "$RUNNER_TEMP/activity.json" 2>/dev/null || echo 0)" = "0" ]; then
+            echo "::warning::Could not resume the earlier conversation; starting a fresh one."
+            if [ -n "$PARENT_NOTE" ]; then
+              { echo "The earlier build's commit message, for context:"; printf '%s\n' "$PARENT_NOTE"; echo ""; cat "$ASK"; } > "$ASK.new" && mv "$ASK.new" "$ASK"
+            fi
+            run_agent ""
+          fi
+          set -e
+          if [ "$(cat "$RUNNER_TEMP/claude.exit" 2>/dev/null || echo 1)" != "0" ]; then
+            echo "::error::The agent stopped with an error."
+            head -c 4000 "$RUNNER_TEMP/claude.json" || true
+            exit 1
+          fi
+          if [ -s "$RUNNER_TEMP/question.json" ]; then
+            echo "The agent asked a question instead of building:" | tee -a "$GITHUB_STEP_SUMMARY"
+            head -c 2000 "$RUNNER_TEMP/question.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -s "$RUNNER_TEMP/commit-message.txt" ]; then
             cp "$RUNNER_TEMP/commit-message.txt" "$RUNNER_TEMP/message.txt"
           else
