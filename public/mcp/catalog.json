@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T09:30:02.962Z",
+ "generated": "2026-12-22T09:36:44.369Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -64,6 +64,22 @@
    "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
    "source": "src/vibequest",
    "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "gravity",
+   "route": "/gravity",
+   "aliases": [
+    "/gravity-isles",
+    "/zero-g",
+    "/upside-down"
+   ],
+   "name": "Gravity Isles",
+   "emoji": "🧲",
+   "kind": "game",
+   "blurb": "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and round the edge onto the underside of the world. On Flipside you flip the sky and fall up. On Floatside there is none at all, just you and the drifting cows. Find all 18 gravity gems.",
+   "status": "New: walk on walls, flip the sky, zero-g",
+   "source": "src/gravity + src/pages/Gravity.tsx",
+   "url": "https://myvibeverse.com/gravity"
   },
   {
    "key": "glowtide",
@@ -4478,6 +4494,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🧲",
+   "title": "Gravity Isles: walk on walls, flip the sky, float",
+   "body": "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and stroll round the edge onto the underside of the island. On Flipside you press F and fall up to the island hanging overhead. On Floatside there is no gravity at all, just you, the rocks and some very confused cows. Find all 18 gems. Get there from the Gravity Gate inside the Vibe Science Center, or from the front page.",
+   "route": "/gravity",
+   "world": "Gravity Isles"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🎨",
    "title": "Boomtown: paintball in a 1957 test town",
    "body": "A new arena game. Fight round pastel ranch houses, a rocket diner, a filling station and a fallout shelter with a paint marker and water balloons. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Everybody on the page plays together and bots fill in to six.",
@@ -4946,14 +4970,6 @@
    "title": "Cable cars on Vibe Hill",
    "body": "Walk to the west end of the street past the Vibe Commons and you reach Vibe Hill: a steep street of painted Victorian houses with two classic cable cars clanging up and down it. Hop on (E), hang off the running board, ring the bell (B). At the summit, the Crooked Street Dash races you down eight hairpins between the flower beds, with coins for a good time.",
    "route": "/city?spawn=hill",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "⚾",
-   "title": "The Vibe Ballpark and its Home Run Derby",
-   "body": "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and beat Big Sal's record to win the Golden Bat. Homers pay Vibey Coins.",
-   "route": "/city?spawn=ballpark",
    "world": "Vibe City"
   }
  ]
