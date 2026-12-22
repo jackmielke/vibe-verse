@@ -460,6 +460,15 @@ export const FILMS: Film[] = [
     runtime: 79.3,
   },
   {
+    key: "six-flag-war-part23",
+    shelf: "feature",
+    title: "The Six-Flag War, Part 23",
+    blurb: "Part Twenty-Three: The Wall.",
+    src: "/films/six-flag-war-part23.mp4",
+    poster: "/films/six-flag-war-part23.jpg",
+    runtime: 83.5,
+  },
+  {
     key: "cannon-chase-short-film",
     shelf: "feature",
     title: "Cannon Chase: The Short Film",
