@@ -126,6 +126,20 @@ export default function WhatsNewList({
                         </Link>
                       )}
                     </div>
+                    {e.image && (
+                      <img
+                        src={e.image}
+                        alt={e.title}
+                        loading="lazy"
+                        decoding="async"
+                        width={960}
+                        height={540}
+                        className="mt-2.5 aspect-video w-full rounded-xl border border-white/10 bg-white/5 object-cover"
+                        onError={(ev) => {
+                          ev.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
                     {e.body && (
                       <p className={`mt-2 ${compact ? "text-[13px]" : "text-[14px]"} leading-relaxed text-white/75`}>{e.body}</p>
                     )}

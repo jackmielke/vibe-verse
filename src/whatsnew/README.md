@@ -10,6 +10,11 @@ Vibe Island's world controls.
   with the change, so undoing the build removes its entry too. One file per
   build means concurrent builds never conflict.
 
+**Screenshots:** a big feature gets one. Put a 960x540 JPEG (about 60 to 120
+KB) at `public/whatsnew/<entry id>.jpg` and set `image: "/whatsnew/<entry id>.jpg"`
+on the entry. It shows under the title and loads only when scrolled to. Use a
+real frame from the world, never a mockup.
+
 An `auto/*.json` file looks like:
 
 ```json

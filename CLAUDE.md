@@ -955,6 +955,9 @@ device has not opened yet. **When you ship something a player would notice,
 add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
 checks the shape.
+A big feature also gets a screenshot: a 960x540 JPEG of a real frame at
+`public/whatsnew/<entry id>.jpg` and `image: "/whatsnew/<entry id>.jpg"` on
+the entry (Jack, Dec 22 2026: "screenshots for each big feature").
 
 ## The soundtrack
 
