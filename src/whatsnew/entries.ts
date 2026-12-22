@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibey Pinball",
   },
   {
+    id: "2026-12-22-vibe-life-comics",
+    date: "2026-12-22",
+    emoji: "📖",
+    title: "Vibe Life Comics, Issue #1",
+    body: "The Vibe Gallery across from the cinema has a comics wall now. Issue #1, Build Paused: the penguin inspectors halt the builders with 47 extra forms, and Vibey is not giving up. Walk up and press E (or tap) to read it big. Issue #2 is on the wall as coming soon.",
+    tag: "new",
+    route: "/city?spawn=gallery",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-real-night-sky",
     date: "2026-12-22",
     emoji: "🌌",

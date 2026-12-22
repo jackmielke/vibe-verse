@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T08:15:10.288Z",
+ "generated": "2026-12-22T08:26:39.339Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4462,6 +4462,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "📖",
+   "title": "Vibe Life Comics, Issue #1",
+   "body": "The Vibe Gallery across from the cinema has a comics wall now. Issue #1, Build Paused: the penguin inspectors halt the builders with 47 extra forms, and Vibey is not giving up. Walk up and press E (or tap) to read it big. Issue #2 is on the wall as coming soon.",
+   "route": "/city?spawn=gallery",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌌",
    "title": "The real night sky over Vibe City",
    "body": "At night Vibe City now shows the actual sky over San Francisco: the real stars and constellations, the Milky Way, and the Moon at its real phase with Jupiter, Saturn, Mars and Venus where they really are. Look up and the sky names itself, including all 57 stars sailors navigate by and Polaris. Watch for the space station going over every 15 minutes, Comet Vibey low over the sea in the west, and shooting stars, with extra during real meteor showers.",
@@ -4930,14 +4938,6 @@
    "title": "Every character has a real profile photo",
    "body": "Pick anyone, Vibey included, and your picture in the top corner is now their actual face instead of an emoji. All 142 characters have one, and the live map's player list shows everybody's face next to their name. My Vibe in the profile menu now opens right where you are: tap a face to switch characters, even mid-game in Vibe City.",
    "route": "/profile?tab=characters",
-   "world": null
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🛩️",
-   "title": "New game: Defend London",
-   "body": "Kai Mielke's idea. The Frostwing penguins raid London by night with zeppelins, bombers and fighters, and their snow bombs freeze whatever they hit. Man the anti-aircraft guns, hire gun crews, add searchlights and barrage balloons between waves, or scramble a 1917 biplane and dogfight. Hold the city for five waves, then keep going.",
-   "route": "/defend-london",
    "world": null
   }
  ]

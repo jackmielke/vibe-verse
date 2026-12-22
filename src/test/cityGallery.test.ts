@@ -21,3 +21,16 @@ describe("Vibe Gallery hang", () => {
     expect(a[0]!.key).not.toBe(b[0]!.key);
   });
 });
+
+describe("Vibe Life Comics wall", () => {
+  it("every issue has a unique key, a number and a source", async () => {
+    const { COMICS } = await import("@/city/gallery/art");
+    expect(COMICS.length).toBeGreaterThan(0);
+    const keys = new Set([...ART, ...COMICS].map((a) => a.key));
+    expect(keys.size).toBe(ART.length + COMICS.length);
+    for (const c of COMICS) {
+      expect(c.src).toMatch(/^(\/|https:\/\/)/);
+      expect(Number.isInteger(c.issue) && c.issue > 0).toBe(true);
+    }
+  });
+});
