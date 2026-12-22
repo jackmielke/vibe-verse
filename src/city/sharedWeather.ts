@@ -11,10 +11,14 @@
  */
 import type { WeatherKind } from "@/components/city/weather";
 
-/** How long summoned weather lasts for the whole world. */
-export const WEATHER_HOLD_MS = 20 * 60 * 1000;
+/**
+ * How long summoned weather lasts for the whole world. An hour (it was 20
+ * minutes): long enough that it still feels like your pick when friends
+ * arrive, short enough that a storm does not rain on tomorrow's visitors.
+ */
+export const WEATHER_HOLD_MS = 60 * 60 * 1000;
 
-const KINDS: WeatherKind[] = ["clear", "rain", "snow", "storm"];
+const KINDS: WeatherKind[] = ["clear", "rain", "snow", "storm", "fog", "snacks"];
 
 export type SharedWeather = { kind: WeatherKind; until: number };
 

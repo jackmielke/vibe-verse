@@ -203,6 +203,19 @@ Every coin is a row in `vibe_balances`, moved only by edge functions
   minted on the server (`game_reward`) must call `refreshVibecoin()`, not add
   to the mirror, or it pays twice.
 
+## Shared city settings (sky, weather, holiday)
+
+`world_settings` rows (`time_mode`, `weather`, `holiday`) are how a God mode
+pick reaches everybody in /city. Write them only through `putWorldSetting`
+(`src/city/worldSettings.ts`). **A supabase-js query builder sends nothing
+until it is awaited or then'd**, and `void supabase.from(..).upsert(..)` is a
+silent no-op: that is how every pick stayed on the picker's screen from Dec 2
+to Dec 22 2026 while the row sat unchanged since June.
+`src/test/cityWorldSettings.test.ts` holds it. Weather holds an hour
+(`WEATHER_HOLD_MS`), a sky pick until SF's next real change or 30 min. Modes
+are `WEATHERS` in `src/components/city/weather.ts`; the Snack Storm's food is
+`snacks.ts`. `__cityDebug.weather(kind)` switches it locally for a check.
+
 ## Glitch Guard (Vibe City's frame budget)
 
 `src/city/glitchGuard.ts` keeps /city smooth when you look at a lot. It was
