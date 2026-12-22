@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T07:13:20.809Z",
+ "generated": "2026-12-22T07:20:25.352Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4469,6 +4469,22 @@
   },
   {
    "date": "2026-12-22",
+   "emoji": "🐬",
+   "title": "Flipper: ride sea animals round Vibe City",
+   "body": "A glowing portal stands in the surf on the south beach by the Opera House. Step into it, pick a dolphin, an orca, a great white, a swordfish or a sea otter, and it swirls up under you and leaps into the sea. Boost, dive, launch off the swell and spin flips in the air anywhere in the city's waters. E climbs off.",
+   "route": "/city?spawn=flipper",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🏄",
+   "title": "Glowtide Big Air",
+   "body": "A new Glowtide mode with giant rolling waves. Boost up the face, fly off the crest and catch fifteen metres of air, then land clean for the points. Ninety seconds, best air counts.",
+   "route": "/glowtide",
+   "world": "Glowtide"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌻",
    "title": "Garden Guard replaces the Root Pack",
    "body": "Vibe Quest's Boss Rush is now Garden Guard, one fight in three phases. Big Dig the Shovel slams down on one side of the garden, so run to the other side and shoot it till it snaps. Lenny the Lizard watches the flies trace a triangle, a circle or a square, then his tongue follows the same path, so stay off the line. Last, a fly that drank super fertilizer grows huge and spits three glowing triangles at a time, each flying straight in its own random direction. Jack's design.",
@@ -4905,22 +4921,6 @@
    "title": "The Volt Roadster: a sports car that flies",
    "body": "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
    "route": "/city?spawn=roadster",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "✈️",
-   "title": "Vibe Air flies cleaner routes",
-   "body": "Airliners no longer land on the aircraft carrier, which belongs to the jets. The shuttle now flies its laps out over open sea north of the airport, and every Vibe Air flight goes round the islands instead of through them. To reach the jets, take the tender boat to the carrier.",
-   "route": "/city?spawn=airport",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🤫",
-   "title": "Vibe City pipes down",
-   "body": "Fewer pop-ups. The Snow War now comes round once an hour, and you only see it near the parade street or in its two-minute call to arms. No more notices for things happening across town, and the snowball hint only shows when you are standing on snow.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
