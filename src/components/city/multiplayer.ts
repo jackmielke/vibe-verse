@@ -75,6 +75,8 @@ export interface PlayerState {
   ride?: string | null;
   /** Set while flying an Angel jet: kind, livery, orientation quaternion, burner 0..1. */
   jet?: { k: string; p: number; q: [number, number, number, number]; b: number } | null;
+  /** Set while riding a Flipper sea animal: which animal and its orientation quaternion. */
+  sea?: { k: string; q: [number, number, number, number] } | null;
 }
 
 export interface ChatMessage {
@@ -154,6 +156,8 @@ export interface Multiplayer {
    */
   /** Peers currently flying a jet, at their smoothed position. */
   jetPeers(): Array<{ id: string; x: number; y: number; z: number; k: string; p: number; q: [number, number, number, number]; b: number }>;
+  /** Peers riding a Flipper sea animal, at their smoothed position (the seat). */
+  seaPeers(): Array<{ id: string; x: number; y: number; z: number; k: string; q: [number, number, number, number] }>;
   mapPeers(): Array<{ id: string; name: string; userId: string | null; x: number; y: number; z: number; mount: MountKind | null; char: string }>;
   /** What every peer is riding (their `ride` tags), for rides that draw friends' vehicles. */
   peerRides(): string[];
@@ -235,6 +239,7 @@ interface Ghost {
   mountKind: MountKind | null;
   flap: boolean;
   jet: PlayerState["jet"];
+  sea: PlayerState["sea"];
   skyTag: boolean;
   heardAt: number;
   group: THREE.Group;
@@ -563,7 +568,7 @@ export function createMultiplayer(opts: {
     if (ghosts.has(key) || disposed) return;
     const placeholder: Ghost = {
       nameSprite: null, air: false,
-      mount: null, mountKind: null, jet: null, flap: false, skyTag: false, heardAt: performance.now(),
+      mount: null, mountKind: null, jet: null, sea: null, flap: false, skyTag: false, heardAt: performance.now(),
       group: new THREE.Group(),
       inst: null,
       baseFit: 1,
@@ -742,6 +747,12 @@ export function createMultiplayer(opts: {
             const j = p.jet;
             g.jet = j && typeof j.k === "string" && Array.isArray(j.q) && j.q.length === 4 && j.q.every((n) => typeof n === "number" && Number.isFinite(n))
               ? { k: j.k, p: typeof j.p === "number" ? j.p : 0, q: j.q, b: typeof j.b === "number" ? j.b : 0 }
+              : null;
+          }
+          {
+            const sq = p.sea;
+            g.sea = sq && typeof sq.k === "string" && sq.k.length < 16 && Array.isArray(sq.q) && sq.q.length === 4 && sq.q.every((n) => typeof n === "number" && Number.isFinite(n))
+              ? { k: sq.k, q: sq.q }
               : null;
           }
           g.ride = typeof p.ride === "string" && p.ride.length < 40 ? p.ride : null;
@@ -1044,7 +1055,7 @@ export function createMultiplayer(opts: {
           Math.abs(lastSent.z - me.z) > 0.03 ||
           Math.abs(lastSent.yaw - me.yaw) > 0.02 ||
           lastSent.char !== me.char ||
-          lastSent.mount !== me.mount || lastSent.flap !== me.flap || lastSent.skyTag !== me.skyTag || lastSent.air !== me.air || !!lastSent.jet !== !!me.jet || (!!me.jet && JSON.stringify(lastSent.jet) !== JSON.stringify(me.jet)) ||
+          lastSent.mount !== me.mount || lastSent.flap !== me.flap || lastSent.skyTag !== me.skyTag || lastSent.air !== me.air || !!lastSent.jet !== !!me.jet || (lastSent.sea?.k ?? null) !== (me.sea?.k ?? null) || (!!me.jet && JSON.stringify(lastSent.jet) !== JSON.stringify(me.jet)) ||
           // A dance is a state, not an event, so it rides the position
           // broadcast — but starting one usually means standing perfectly
           // still, which is exactly the case this check would otherwise skip.
@@ -1376,6 +1387,15 @@ export function createMultiplayer(opts: {
         if (!g.jet || g.lod >= 2) continue;
         const p = g.group.position;
         out.push({ id, x: p.x, y: p.y, z: p.z, ...g.jet });
+      }
+      return out;
+    },
+    seaPeers() {
+      const out: Array<{ id: string; x: number; y: number; z: number; k: string; q: [number, number, number, number] }> = [];
+      for (const [id, g] of ghosts) {
+        if (!g.sea || g.lod >= 3 || !g.group.visible || keyBlocked(id)) continue;
+        const p = g.group.position;
+        out.push({ id, x: p.x, y: p.y, z: p.z, k: g.sea.k, q: g.sea.q });
       }
       return out;
     },

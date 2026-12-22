@@ -676,8 +676,14 @@ their stats, the portal spot, `swimmable`, `deeperHeading`, trick names;
 - Orca and dolphin are Glowtide's `buildCreature`; shark, swordfish and
   otter are sea life `BodySpec`s (`swordfish`, `seaOtter` in
   `sealife/bodies.ts`), lifted by each animal's `float`. No real lights.
+- **Friends see your animal** (Jack, Dec 22). While riding, the position
+  broadcast carries `sea: {k, q}` (`flipper.localSea()`); the ghost is
+  already on the seat, posed `rest-ride`, and `flipper.syncRemote` draws
+  the animal under it from `mp.seaPeers()`, the seat offset turned by `q`.
+  No extra messages. `node scripts/city-flipper-two.mjs <dir> [animal]`
+  checks it with two players on `?net=local`.
 - `?spawn=flipper|portal`; `window.__cityFlipper.{ui, go, open, choose(k),
-  leave, sim(input, s), snapCam, state}`; `sim` steps the ride at 30 Hz
+  leave, sim(input, s), snapCam, state, remotes}`; `sim` steps the ride at 30 Hz
   without drawing. `node scripts/city-flipper.mjs <dir> [views|picker|ride|all5]`
   fails if the transform, a breach or the climb off does not happen, or the
   animal runs aground. Tested in `src/test/cityFlipper.test.ts`.

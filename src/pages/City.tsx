@@ -13569,6 +13569,7 @@ export default function City() {
       stairPad.position.y = 0.06 + Math.sin(now * 0.004) * 0.03;
 
       angelJets.syncRemote(dt, mp.jetPeers());
+      flipper.syncRemote(dt, mp.seaPeers());
       {
         // Friends' rides: a seat next to them on Hypernova, their Starliner in the sky.
         const peerRides = mp.peerRides();
@@ -13587,6 +13588,7 @@ export default function City() {
         ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag(),
         mount: activeMountRef.current,
         jet: angelJets.localPose(),
+        sea: flipper.localSea(),
         flap: keys.has("Space") || touchJetRef.current,
         skyTag: skyTagRef.current && !!activeMountRef.current,
         stickers: stickersRef.current,
