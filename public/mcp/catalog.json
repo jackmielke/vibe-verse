@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T17:41:06.694Z",
+ "generated": "2026-12-22T18:05:08.723Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4494,6 +4494,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🛳️",
+   "title": "The World: a residence ship anchored off Vibe City",
+   "body": "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter tour round the city.",
+   "route": "/city?spawn=worldlanding",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🌴",
    "title": "The Glass Jungle: a rainforest floating in a glass ball",
    "body": "Walk the Sky Bridge off the west side of Vibe Airport into a see-through glass ball full of jungle, floating over the sea. A waterfall pours in through the hole at the top, and the Canopy Walk spirals up through the trees to a platform right beside it. Eight kinds of animal live inside, from Mango the jaguar to a capybara wearing an orange. Find them all for the Jungle Log.",
@@ -4962,14 +4970,6 @@
    "title": "Scan to build with friends",
    "body": "Hosting a build night? The host shows a QR code, you scan it, sign in, and you can ask Vibey to add something of your own to Vibe City until the party ends. You land right next to the host.",
    "route": null,
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🪲",
-   "title": "Pyramid secrets: scarabs, the Dash and a mummy",
-   "body": "The inside of the Great Pyramid got a full makeover: painted murals, flickering torches, a giant seated king in the Sun Chamber, a beam of light from the roof, and a King's Chamber full of treasure. Open the sarcophagus and Wrappy the mummy steps out of his case to chat. Nine golden scarabs are hidden around The Wilds (the tablet at the trailhead has clues), the Pyramid Dash times your run from the Sphinx to the capstone, and a palm oasis with a camel sits on the desert trail. Jetpacking up the pyramid no longer drops you inside it, and the Sun Chamber floor stopped flickering.",
-   "route": "/city?spawn=tomb",
    "world": "Vibe City"
   }
  ]
