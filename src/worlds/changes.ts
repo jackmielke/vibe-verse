@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "d7bc4f05", iso: "2026-12-22T18:05:51+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
+    { sha: "27955a06", iso: "2026-12-22T18:07:40+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
+    { sha: "efb88f3b", iso: "2026-12-22T17:57:52+00:00", subject: "Add The World, a residence ship anchored off Vibe City" },
     { sha: "bc1140a8", iso: "2026-12-22T17:39:44+00:00", subject: "Merge branch 'main' of https://github.com/jackmielke/vibe-verse" },
     { sha: "bd8dc60b", iso: "2026-12-22T17:32:38+00:00", subject: "Vibe City: the Glass Jungle, a rainforest in a floating glass ball" },
     { sha: "d22b722a", iso: "2026-12-22T17:25:56+00:00", subject: "Planet Blueprint: the Pour is a real water slide" },
     { sha: "71afdebe", iso: "2026-12-22T17:02:43+00:00", subject: "Planet Blueprint: nobody falls through the stairs any more" },
-    { sha: "dbfdabc6", iso: "2026-12-22T16:29:14+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -517,7 +517,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f6742350", iso: "2026-10-10T19:58:27+00:00", subject: "Thalassa: a Greek harbour town you can walk, swim and visit in VR" },
   ],
   "thing": [
-    { sha: "d7bc4f05", iso: "2026-12-22T18:05:51+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
+    { sha: "27955a06", iso: "2026-12-22T18:07:40+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
   ],
   "times": [
     { sha: "67f2af31", iso: "2026-08-18T22:20:23+00:00", subject: "🖨 The paper survives Ctrl-P" },
