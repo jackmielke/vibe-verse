@@ -92,6 +92,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7512e1f9", iso: "2026-08-02T18:29:32+00:00", subject: "Start on the Space Needle, and blow up when you hit it" },
     { sha: "349d5c1c", iso: "2026-08-02T14:27:36+00:00", subject: "On a desktop, the cursor is the stick" },
   ],
+  "boomtown": [
+    { sha: "d0e1a3cb", iso: "2026-12-22T09:22:30+00:00", subject: "Boomtown: paintball in a 1957 desert test town (/boomtown)" },
+  ],
   "bots": [
     { sha: "9666825b", iso: "2026-10-03T15:21:23-07:00", subject: "Bot Battle (/bots): X handle -> AI bot -> coached RPS match -> share card -> challenge link" },
   ],
@@ -119,7 +122,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "01309f36", iso: "2026-12-22T09:24:41+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
     { sha: "efc787cf", iso: "2026-12-22T09:17:43+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6b95e4d6", iso: "2026-12-22T09:14:04+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
@@ -270,7 +273,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9aa36c8d", iso: "2026-07-30T19:43:20+00:00", subject: "Vibe Golf: art direction, grading, audio, and portrait framing" },
   ],
   "gravity": [
-    { sha: "01309f36", iso: "2026-12-22T09:24:41+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
   ],
   "home-alone": [
     { sha: "429cdc32", iso: "2026-11-27T00:11:18+00:00", subject: "House Rules: BB gun, honey trap, traps on the stairs, and the holes closed" },
@@ -545,12 +548,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "60ba6e50", iso: "2026-12-22T09:27:06+00:00", subject: "Garden Guard phase 3: a fourth flower that bobs up and down, and a bee mini boss" },
     { sha: "43b6e389", iso: "2026-12-22T09:10:05+00:00", subject: "Garden Guard: Lenny doubles up at 100 HP, and a spike-shooting weed" },
     { sha: "b28f7671", iso: "2026-12-22T08:47:48+00:00", subject: "Garden Guard: no legs on the shovel" },
     { sha: "994a4f1c", iso: "2026-12-22T08:38:07+00:00", subject: "Garden Guard: the rogue hammer throws a screwdriver straight up" },
     { sha: "8a602676", iso: "2026-12-22T07:59:56+00:00", subject: "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down" },
     { sha: "37642203", iso: "2026-12-22T07:40:13+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e84feae7", iso: "2026-12-22T07:40:13+00:00", subject: "Garden Guard: walking legs for Big Dig, Lenny and Super Fly" },
   ],
   "vibestar": [
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
