@@ -20,10 +20,10 @@
  */
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
-import { ART, hangFor, utcDay, type Artwork } from "./art";
+import { ART, COMICS, NEXT_ISSUE, hangFor, utcDay, type Artwork, type ComicIssue } from "./art";
 
 import { findBench, type Bench } from "../seats";
-export { ART, type Artwork } from "./art";
+export { ART, COMICS, type Artwork, type ComicIssue } from "./art";
 
 /** Cell (7,8) of the 9×9 district: world (120, 160). */
 export const GALLERY_AT: [number, number] = [120, 160];
@@ -59,18 +59,52 @@ interface Slot {
   x: number;
   z: number;
   yaw: number;
+  /** The frame box and the picture's centre height, when not the usual. */
+  maxW?: number;
+  maxH?: number;
+  y?: number;
 }
 
-/** Eighteen frames. The first ones are the north wall, then the middle wall's north face. */
+/**
+ * Sixteen frames for the rotating hang. The first ones are the north wall,
+ * then the middle wall's north face. The middle wall's south face is the
+ * Vibe Life Comics wall (`comicSlots`).
+ */
 const SLOTS: Slot[] = [
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z0 + T, yaw: 0 })),
   ...[CX - 3.5, CX + 3.5].map((x) => ({ x, z: CZ - PT / 2, yaw: Math.PI })),
   ...[CZ - 9, CZ - 3, CZ + 3, CZ + 9].map((z) => ({ x: X0 + T, z, yaw: Math.PI / 2 })),
-  ...[CX - 3.5, CX + 3.5].map((x) => ({ x, z: CZ + PT / 2, yaw: 0 })),
   ...[111, 117, 123, 129].map((x) => ({ x, z: Z1 - T, yaw: Math.PI })),
   ...[CZ - 8.5, CZ + 8.5].map((z) => ({ x: X1 - T, z, yaw: -Math.PI / 2 })),
 ];
 export const GALLERY_SLOTS = SLOTS.length;
+
+/** The comic wall: the middle wall's south face, 14 m wide and 5 m tall. */
+const COMIC_Y = 2.6;
+const COMIC_H = 3.0;
+const COMIC_FACE = CZ + PT / 2;
+/** Where the teaser card for the next issue stands, when one issue is up. */
+const TEASER_X = CX + 4.6;
+
+/**
+ * Frames for the newest `n` issues (at most three). One issue hangs big
+ * left of centre with the teaser card to its right; more share the wall.
+ */
+export function comicSlots(n: number): Slot[] {
+  const k = Math.min(3, Math.max(0, n));
+  if (k === 0) return [];
+  if (k === 1) return [{ x: CX - 1.5, z: COMIC_FACE, yaw: 0, maxW: 6.2, maxH: COMIC_H, y: COMIC_Y }];
+  const span = PX1 - PX0 - 0.6;
+  const each = span / k;
+  return Array.from({ length: k }, (_, i) => ({
+    x: PX0 + 0.3 + each * (i + 0.5),
+    z: COMIC_FACE,
+    yaw: 0,
+    maxW: each - 0.6,
+    maxH: COMIC_H,
+    y: COMIC_Y,
+  }));
+}
 
 export interface Gallery {
   group: THREE.Group;
@@ -162,13 +196,107 @@ function plaqueTex(a: Artwork): THREE.CanvasTexture {
 }
 
 /** Fit a picture of aspect `a` (w / h) inside the frame box. */
-function fit(a: number): [number, number] {
-  return MAX_W / a <= MAX_H ? [MAX_W, MAX_W / a] : [MAX_H * a, MAX_H];
+function fit(a: number, mw = MAX_W, mh = MAX_H): [number, number] {
+  return mw / a <= mh ? [mw, mw / a] : [mh * a, mh];
 }
 
-export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?: number } = {}): Gallery {
+/** The comic wall's header: yellow block letters on a pink burst. */
+function comicHeaderTex(): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 160;
+  return canvasTex(w, h, (x) => {
+    x.fillStyle = "#ff4fa3";
+    x.fillRect(0, 0, w, h);
+    // Halftone dots, the comic-print look.
+    x.fillStyle = "rgba(255,255,255,0.18)";
+    for (let yy = 6; yy < h; yy += 12) for (let xx = (yy / 12) % 2 ? 6 : 0; xx < w; xx += 12) {
+      x.beginPath();
+      x.arc(xx, yy, 2.4, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.strokeStyle = "#111";
+    x.lineWidth = 10;
+    x.strokeRect(5, 5, w - 10, h - 10);
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.font = "italic 900 96px Impact, 'Arial Black', system-ui, sans-serif";
+    x.lineJoin = "round";
+    x.lineWidth = 16;
+    x.strokeStyle = "#111";
+    x.strokeText("VIBE LIFE COMICS", w / 2, h / 2 + 4);
+    x.fillStyle = "#ffe14a";
+    x.fillText("VIBE LIFE COMICS", w / 2, h / 2 + 4);
+  });
+}
+
+/** The card beside the newest issue: what comes next. */
+function teaserTex(next: { issue: number; title: string; line: string }): THREE.CanvasTexture {
+  const w = 512;
+  const h = 640;
+  return canvasTex(w, h, (x) => {
+    x.fillStyle = "#5ad0ff";
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = "rgba(255,255,255,0.22)";
+    for (let yy = 8; yy < h; yy += 16) for (let xx = (yy / 16) % 2 ? 8 : 0; xx < w; xx += 16) {
+      x.beginPath();
+      x.arc(xx, yy, 3.5, 0, Math.PI * 2);
+      x.fill();
+    }
+    // A starburst behind the number.
+    x.save();
+    x.translate(w / 2, 250);
+    x.beginPath();
+    for (let i = 0; i < 28; i++) {
+      const r = i % 2 ? 120 : 190;
+      const a = (i / 28) * Math.PI * 2;
+      x.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    x.closePath();
+    x.fillStyle = "#ffe14a";
+    x.fill();
+    x.lineWidth = 8;
+    x.strokeStyle = "#111";
+    x.stroke();
+    x.restore();
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.lineJoin = "round";
+    const big = (t: string, y: number, size: number, fill: string) => {
+      x.font = `italic 900 ${size}px Impact, 'Arial Black', system-ui, sans-serif`;
+      while (size > 20 && x.measureText(t).width > w - 60) {
+        size -= 4;
+        x.font = `italic 900 ${size}px Impact, 'Arial Black', system-ui, sans-serif`;
+      }
+      x.lineWidth = size * 0.16;
+      x.strokeStyle = "#111";
+      x.strokeText(t, w / 2, y);
+      x.fillStyle = fill;
+      x.fillText(t, w / 2, y);
+    };
+    big("VIBE LIFE", 70, 70, "#ffffff");
+    big(`#${next.issue}`, 250, 150, "#ff4fa3");
+    big(next.title.toUpperCase(), 470, 64, "#ffffff");
+    // A caption box, like the comic's own.
+    x.fillStyle = "#ffe14a";
+    x.fillRect(36, 520, w - 72, 84);
+    x.lineWidth = 6;
+    x.strokeStyle = "#111";
+    x.strokeRect(36, 520, w - 72, 84);
+    x.fillStyle = "#111";
+    fitText(x, "COMING SOON", "900", 34, w - 110);
+    x.fillText("COMING SOON", w / 2, 548);
+    fitText(x, next.line, "700", 24, w - 110);
+    x.fillText(next.line, w / 2, 582);
+    x.lineWidth = 10;
+    x.strokeRect(5, 5, w - 10, h - 10);
+  });
+}
+
+export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; comics?: ComicIssue[]; day?: number } = {}): Gallery {
   const low = !!opts.lowDetail;
   const hung = hangFor(opts.art ?? ART, SLOTS.length, opts.day ?? utcDay());
+  const comics = [...(opts.comics ?? COMICS)].sort((a, b) => a.issue - b.issue).slice(-3);
+  const cSlots = comicSlots(comics.length);
   const group = new THREE.Group();
   group.name = "vibe-gallery";
   const boxes: WorldBox[] = [];
@@ -327,15 +455,16 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
     light: THREE.Mesh;
     outside: Array<{ pic: THREE.Mesh; frame: THREE.Mesh; scale: number }>;
     loaded: boolean;
+    comic: boolean;
   }
   const pieces: Hung[] = [];
   const along = (s: Slot, d: number) => new THREE.Vector3(Math.sin(s.yaw) * d, 0, Math.cos(s.yaw) * d);
 
   const sizeTo = (h: Hung, aspect: number) => {
-    const [w, hh] = fit(aspect);
+    const [w, hh] = fit(aspect, h.slot.maxW, h.slot.maxH);
     h.pic.scale.set(w, hh, 1);
     h.frame.scale.set(w + 0.24, hh + 0.24, 0.06);
-    h.plaque.position.y = ART_Y - hh / 2 - 0.42;
+    h.plaque.position.y = (h.slot.y ?? ART_Y) - hh / 2 - 0.42;
     h.light.scale.set(w + 1.2, hh + 1.8, 1);
     for (const o of h.outside) {
       o.pic.scale.set(w * o.scale, hh * o.scale, 1);
@@ -345,30 +474,56 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
 
   const frameGeo = new THREE.BoxGeometry(1, 1, 1);
   geos.push(frameGeo);
-  SLOTS.forEach((s, i) => {
-    const art = hung[i];
-    if (!art) return;
+  const hangOne = (s: Slot, art: Artwork, comic: boolean) => {
     const n = along(s, 1);
+    const y = s.y ?? ART_Y;
     const picMat = mat(new THREE.MeshBasicMaterial({ map: blank, toneMapped: false }));
-    const pic = plane(picMat, 1, 1, s.x + n.x * 0.09, ART_Y, s.z + n.z * 0.09, s.yaw);
+    const pic = plane(picMat, 1, 1, s.x + n.x * 0.09, y, s.z + n.z * 0.09, s.yaw);
     pic.userData.alwaysDraw = true;
     const frame = new THREE.Mesh(frameGeo, frameM);
-    frame.position.set(s.x + n.x * 0.03, ART_Y, s.z + n.z * 0.03);
+    frame.position.set(s.x + n.x * 0.03, y, s.z + n.z * 0.03);
     frame.rotation.y = s.yaw;
     group.add(frame);
     const plaqueMat = mat(new THREE.MeshBasicMaterial({ map: tex(plaqueTex(art)), toneMapped: false }));
-    const plaque = plane(plaqueMat, 1.2, 0.35, s.x + n.x * 0.06, ART_Y - 1.8, s.z + n.z * 0.06, s.yaw);
+    const plaque = plane(plaqueMat, 1.2, 0.35, s.x + n.x * 0.06, y - 1.8, s.z + n.z * 0.06, s.yaw);
     // The picture light: a slim black bar over the frame and its warm wash.
-    const bar = solid(darkTrim, 0, 0.6, 0, 0.12, 0, 0.1, false);
-    bar.scale.set(4, 1, 1);
-    bar.position.set(s.x + n.x * 0.35, ART_Y + MAX_H / 2 + 0.45, s.z + n.z * 0.35);
-    bar.rotation.y = s.yaw;
-    const light = halo("#fff0d0", 1, 1, s.x + n.x * 0.11, ART_Y + 0.25, s.z + n.z * 0.11, s.yaw, 0.16);
-    pieces.push({ art, slot: s, pic, picMat, frame, plaque, light, outside: [], loaded: false });
+    // The comic wall is lit by its header instead.
+    if (!comic) {
+      const bar = solid(darkTrim, 0, 0.6, 0, 0.12, 0, 0.1, false);
+      bar.scale.set(4, 1, 1);
+      bar.position.set(s.x + n.x * 0.35, y + (s.maxH ?? MAX_H) / 2 + 0.45, s.z + n.z * 0.35);
+      bar.rotation.y = s.yaw;
+    }
+    const light = halo("#fff0d0", 1, 1, s.x + n.x * 0.11, y + 0.25, s.z + n.z * 0.11, s.yaw, comic ? 0.1 : 0.16);
+    pieces.push({ art, slot: s, pic, picMat, frame, plaque, light, outside: [], loaded: false, comic });
+  };
+  SLOTS.forEach((s, i) => {
+    const art = hung[i];
+    if (art) hangOne(s, art, false);
   });
-  // The first piece and the first of the rest, big on the street front either
-  // side of the door, so you can see what is on from the cinema's steps.
-  for (const [idx, z] of [[0, CZ - 7.6], [Math.min(5, pieces.length - 1), CZ + 7.6]] as const) {
+  cSlots.forEach((s, i) => hangOne(s, comics[i], true));
+
+  // ---- The Vibe Life Comics wall -------------------------------------------
+  if (comics.length) {
+    const head = mat(new THREE.MeshBasicMaterial({ map: tex(comicHeaderTex()), toneMapped: false }));
+    plane(head, 6.4, 1.0, CX, PH - 0.62, COMIC_FACE + 0.05, 0);
+    halo("#ff4fa3", 9, 2.6, CX, PH - 0.62, COMIC_FACE + 0.07, 0, 0.14);
+    if (NEXT_ISSUE && comics.length === 1) {
+      const card = mat(new THREE.MeshBasicMaterial({ map: tex(teaserTex(NEXT_ISSUE)), toneMapped: false }));
+      const ch = COMIC_H * 0.92;
+      const cw = ch * 0.8;
+      const f = new THREE.Mesh(frameGeo, frameM);
+      f.scale.set(cw + 0.2, ch + 0.2, 0.06);
+      f.position.set(TEASER_X, COMIC_Y, COMIC_FACE + 0.03);
+      group.add(f);
+      plane(card, cw, ch, TEASER_X, COMIC_Y, COMIC_FACE + 0.09, 0);
+    }
+  }
+  // The first piece and the newest comic (or the sixth piece), big on the
+  // street front either side of the door, so you can see what is on from
+  // the cinema's steps.
+  const right = comics.length ? pieces.length - 1 : Math.min(5, pieces.length - 1);
+  for (const [idx, z] of [[0, CZ - 7.6], [right, CZ + 7.6]] as const) {
     const h = pieces[idx];
     if (!h) continue;
     const pic = plane(h.picMat, 1, 1, X1 + 0.1, 4.0, z, Math.PI / 2);
@@ -416,7 +571,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
       const front = dx * n.x + dz * n.z;
       if (front < 0.3) continue;
       const side = Math.abs(dx * n.z - dz * n.x);
-      if (side > MAX_W / 2 + 0.8) continue;
+      if (side > (h.slot.maxW ?? MAX_W) / 2 + 0.8) continue;
       const d = Math.hypot(dx, dz);
       if (d < bestD) { bestD = d; best = h; }
     }
@@ -481,7 +636,10 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
     capT.textContent = a.title;
     capB.textContent = a.by;
     capN.textContent = a.note ?? "";
-    count.textContent = `🖼 Vibe Gallery · ${openIdx + 1} of ${pieces.length}`;
+    const p = pieces[openIdx];
+    count.textContent = p.comic
+      ? `📖 Vibe Life Comics · Issue #${(p.art as ComicIssue).issue}`
+      : `🖼 Vibe Gallery · ${openIdx + 1} of ${pieces.length}`;
     box.style.display = "flex";
     pill.style.display = "none";
     if (document.pointerLockElement) document.exitPointerLock();
@@ -534,9 +692,8 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
     snowMaterials,
     contains: containsP,
     near: () => nearPiece?.art ?? null,
-    hang: () => SLOTS.map((s, i) => {
+    hang: () => [...SLOTS, ...cSlots].map((s) => {
       const h = pieces.find((p) => p.slot === s);
-      void i;
       return h ? { key: h.art.key, at: [h.pic.position.x, h.pic.position.y, h.pic.position.z] as [number, number, number], loaded: h.loaded } : null;
     }),
     look(key) {
@@ -552,7 +709,7 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; day?:
       if (k !== pillKey) {
         pillKey = k;
         if (nearPiece && k) {
-          pill.textContent = `🖼 ${nearPiece.art.title}${touch ? " · tap to look closer" : " · E to look closer"}`;
+          pill.textContent = `${nearPiece.comic ? "📖" : "🖼"} ${nearPiece.art.title}${touch ? " · tap to look closer" : " · E to look closer"}`;
           pill.style.display = "block";
         } else {
           pill.style.display = "none";

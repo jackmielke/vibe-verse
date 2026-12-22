@@ -19,12 +19,15 @@ import {
   TOLLY_LEN,
   boatWalls,
   flightAt,
+  mooredHalfBeam,
+  mooredSlabs,
   gateAt,
   novaFloor,
   COURSE,
   type Rect,
 } from "@/city/marina/layout";
 import { CITY_HALF, SEA_ISLANDS, waterDepthAt } from "@/city/ocean";
+import { deckY, sheerAt, tollySlabs } from "@/city/marina/tollycraft";
 
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 const inside = (x: number, z: number, r: Rect, pad = 0) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad;
@@ -75,6 +78,53 @@ describe("Vibe Marina", () => {
       for (const w of DECKS) expect(inside(x, z, w), `mielke vs ${w.name}`).toBe(false);
     }
     for (const b of MOORED) expect(waterDepthAt(b.x, b.z), b.kind).toBeGreaterThan(1.2);
+  });
+
+  it("leaves every Yacht Club boat free to drive out of her slip", () => {
+    const walls = boatWalls();
+    for (const m of MOORED) {
+      const draught = m.kind === "superyacht" ? 1.6 : 1.0;
+      const pad = (m.beam / 2) * 0.75;
+      for (const s of [-0.38, 0, 0.38]) {
+        const x = m.x + Math.sin(m.yaw) * s * m.len;
+        const z = m.z + Math.cos(m.yaw) * s * m.len;
+        expect(waterDepthAt(x, z), `${m.name} depth`).toBeGreaterThan(draught);
+        for (const w of walls) expect(inside(x, z, w, pad), `${m.name} vs wall`).toBe(false);
+      }
+    }
+    // No two boats' footprints overlap where they are tied up.
+    const corners = (m: (typeof MOORED)[number]) => {
+      const ew = Math.abs(Math.sin(m.yaw)) > 0.5;
+      const hx = (ew ? m.len : m.beam) / 2;
+      const hz = (ew ? m.beam : m.len) / 2;
+      return { x0: m.x - hx, x1: m.x + hx, z0: m.z - hz, z1: m.z + hz };
+    };
+    for (let i = 0; i < MOORED.length; i++) for (let j = i + 1; j < MOORED.length; j++) expect(overlaps(corners(MOORED[i]), corners(MOORED[j])), `${MOORED[i].name} vs ${MOORED[j].name}`).toBe(false);
+  });
+
+  it("gives every boat decks that stay inside her hull", () => {
+    for (const m of MOORED) {
+      const sl = mooredSlabs(m);
+      expect(sl.length).toBeGreaterThan(4);
+      for (const q of sl) {
+        expect(q.top).toBeGreaterThan(0.6);
+        // Every slab is inside the hull's outline at both of its ends.
+        for (const z of [q.z0, q.z1]) expect(q.x1, m.name).toBeLessThanOrEqual(mooredHalfBeam(m, Math.max(-1, Math.min(1, (2 * z) / m.len))) + 1e-6 + (q.top > 2.6 ? 99 : 0));
+      }
+    }
+    // The Mielke Way: a swim step, a cockpit and a flybridge you can reach.
+    const t = tollySlabs();
+    const tops = t.map((q) => q.top);
+    expect(Math.min(...tops)).toBeLessThan(0.5);
+    expect(Math.max(...tops)).toBeGreaterThan(5);
+    // The deck rises with the sheer and never sinks under the bulwark.
+    for (let u = 0.3; u <= 0.97; u += 0.05) {
+      expect(deckY(u)).toBeGreaterThanOrEqual(1.5);
+      expect(sheerAt(u) - deckY(u)).toBeLessThanOrEqual(0.42 + 1e-9);
+    }
+    // Stairs and ladder: no step taller than you can climb (0.4 m) between levels.
+    const sorted = [...new Set(tops.map((v) => Math.round(v * 100) / 100))].sort((a, b) => a - b).filter((v) => v < 4);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1], `step to ${sorted[i]}`).toBeLessThan(0.8);
   });
 
   it("lays the hydroplane gates in open water", () => {

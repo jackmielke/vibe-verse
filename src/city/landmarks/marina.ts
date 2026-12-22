@@ -18,9 +18,9 @@ import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { seaSurfaceAt, waterDepthAt } from "@/city/ocean";
 import { canvas, merge, rng, signTexture, solid, tex } from "./common";
-import { BREAK_HEAD, BREAKWATER, COURSE, DECK, DECKS, ENTRANCE, GRAND, HOMES, RAMP, TOLLY_DRAFT, TOLLY_LEN, boatWalls, gateAt as courseGate } from "@/city/marina/layout";
+import { BREAK_HEAD, BREAKWATER, COURSE, DECK, DECKS, ENTRANCE, GRAND, HOMES, RAMP, TOLLY_BEAM, TOLLY_DRAFT, TOLLY_LEN, boatWalls, gateAt as courseGate, mooredHelm, mooredSink, mooredSlabs, type Moored, type MooredKind, type Slab } from "@/city/marina/layout";
 import { buildHarbor } from "@/city/marina/harbor";
-import { buildTollycraft } from "@/city/marina/tollycraft";
+import { buildTollycraft, tollySlabs } from "@/city/marina/tollycraft";
 
 /** The harbour shack on the Grand Pier, facing the basin. */
 const SHACK = { x: 226, z: GRAND.z0 + 4.5 };
@@ -45,6 +45,16 @@ export interface CraftSpec {
   seat: [number, number, number];
   /** Length, for the swell sampling and where the wake starts. */
   length: number;
+  /** Beam, for keeping hulls off each other. Defaults to the radius. */
+  beam?: number;
+  /**
+   * What you can stand on aboard, in the boat's own space. A boat with slabs
+   * is solid: you can land on her, walk her decks and press E anywhere aboard
+   * to take the helm (Jack, Dec 22: "I shouldn't be able to jump through the boats").
+   */
+  slabs?: Slab[];
+  /** The Yacht Club's kinds, for the prompt's wording and emoji. */
+  kind?: MooredKind | "tolly";
 }
 
 export interface Boat {
@@ -88,7 +98,8 @@ export interface Marina {
   boats: Boat[];
   /** The nearest standing spot on a pier within `reach`, or null. */
   landing(x: number, z: number, reach: number): THREE.Vector3 | null;
-  update(dt: number, now: number, drive: { boat: Boat; throttle: number; steer: number } | null): MarinaEvent | null;
+  /** `player` is where the player stands: a boat with somebody aboard is never towed home. */
+  update(dt: number, now: number, drive: { boat: Boat; throttle: number; steer: number } | null, player?: { x: number; y: number; z: number }): MarinaEvent | null;
   /** Blow a boat up (ramming, a hard landing, or a dev poke). */
   blow(boat: Boat): void;
   race(): RaceState;
@@ -147,7 +158,38 @@ const MIELKE: CraftSpec = {
   rake: 0.035,
   seat: [0, 0, 0],
   length: TOLLY_LEN,
+  beam: TOLLY_BEAM,
+  kind: "tolly",
 };
+
+/**
+ * How each kind in the Yacht Club's fleet handles: a sailboat under her
+ * auxiliary putters, a sportfisher goes, a superyacht is a slow, wide turn.
+ */
+const FLEET: Record<MooredKind, Pick<CraftSpec, "maxFwd" | "maxRev" | "accel" | "turn" | "turnAtSpeed" | "lift" | "rake">> = {
+  sail: { maxFwd: 4.6, maxRev: 1.6, accel: 1.0, turn: 0.55, turnAtSpeed: 0.9, lift: 0.02, rake: 0.02 },
+  cruiser: { maxFwd: 11, maxRev: 2.8, accel: 2.4, turn: 0.6, turnAtSpeed: 0.8, lift: 0.1, rake: 0.05 },
+  sportfish: { maxFwd: 14, maxRev: 3, accel: 3, turn: 0.62, turnAtSpeed: 0.75, lift: 0.14, rake: 0.06 },
+  trawler: { maxFwd: 5.2, maxRev: 1.8, accel: 1.0, turn: 0.45, turnAtSpeed: 0.9, lift: 0.02, rake: 0.02 },
+  superyacht: { maxFwd: 9, maxRev: 2, accel: 0.55, turn: 0.17, turnAtSpeed: 0.9, lift: 0.02, rake: 0.015 },
+};
+
+/** A moored boat as a craft: slabs and helm lowered by how deep her hull sits. */
+function fleetSpec(m: Moored): CraftSpec {
+  const off = -(mooredSink(m) + 0.05);
+  const helm = mooredHelm(m);
+  return {
+    name: m.name,
+    ...FLEET[m.kind],
+    draught: m.kind === "superyacht" ? 1.6 : 1.0,
+    radius: m.beam / 2,
+    seat: [helm[0], helm[1] + off, helm[2]],
+    length: m.len,
+    beam: m.beam,
+    slabs: mooredSlabs(m).map((sl) => ({ ...sl, base: sl.base + off, top: sl.top + off })),
+    kind: m.kind,
+  };
+}
 
 const RACE_KEY = "city.hydroplane.best";
 
@@ -539,7 +581,65 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
   };
   addCraft("speedboat", SPEEDBOAT, speedboat, { ...HOMES.speedboat });
   // The Mielke Way, stern-to the Grand Pier: take her out from the flybridge.
-  addCraft("mielke", { ...MIELKE, seat: tolly.helm }, tolly.group, { ...HOMES.mielke });
+  // Her slabs sit on the water line, and the hull rides 0.05 above it.
+  addCraft("mielke", { ...MIELKE, seat: tolly.helm, slabs: tollySlabs().map((sl) => ({ ...sl, base: sl.base - 0.05, top: sl.top - 0.05 })) }, tolly.group, { ...HOMES.mielke });
+  // The Yacht Club's fleet: every boat in the slips can be taken out.
+  harbor.fleet.forEach(({ m, obj }, i) => {
+    const holder = new THREE.Group();
+    obj.position.set(0, -(mooredSink(m) + 0.05), 0);
+    holder.add(obj);
+    addCraft(`fleet-${i}`, fleetSpec(m), holder, { x: m.x, z: m.z, yaw: m.yaw });
+  });
+
+  // Solid boats: each slab is a collision box, moved with the hull every
+  // frame (`syncSolid`). Boxes are axis-aligned, so a slab's box is the
+  // bounds of its four corners turned by the boat's heading; a hull is cut
+  // into slices along its length so a boat at an angle stays close to true.
+  const PARK = 1e5;
+  const solids = new Map<Craft, WorldBox[]>();
+  for (const c of crafts) {
+    const sl = c.boat.spec.slabs;
+    if (!sl) continue;
+    const list = sl.map(() => ({ minX: PARK, maxX: PARK + 1, minZ: PARK, maxZ: PARK + 1, base: -10, height: -9 }) as WorldBox);
+    list.forEach((b) => boxes.push(b));
+    solids.set(c, list);
+  }
+  const syncSolid = (c: Craft, hide: boolean) => {
+    const list = solids.get(c);
+    if (!list) return;
+    const sl = c.boat.spec.slabs!;
+    const { boat } = c;
+    const s = Math.sin(boat.yaw);
+    const k = Math.cos(boat.yaw);
+    const y = c.obj.position.y;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (hide) {
+        b.minX = b.minZ = PARK;
+        b.maxX = b.maxZ = PARK + 1;
+        continue;
+      }
+      const q = sl[i];
+      // Local (x right, z forward) to world: x' = x cos + z sin, z' = -x sin + z cos.
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const lx of [q.x0, q.x1]) {
+        for (const lz of [q.z0, q.z1]) {
+          const wx = lx * k + lz * s;
+          const wz = -lx * s + lz * k;
+          if (wx < x0) x0 = wx;
+          if (wx > x1) x1 = wx;
+          if (wz < z0) z0 = wz;
+          if (wz > z1) z1 = wz;
+        }
+      }
+      b.minX = boat.x + x0;
+      b.maxX = boat.x + x1;
+      b.minZ = boat.z + z0;
+      b.maxZ = boat.z + z1;
+      b.base = y + q.base;
+      b.height = y + q.top;
+    }
+  };
   // The hydroplanes sit off the T-head's corners, bows to the course.
   addCraft("hydro-1", { ...HYDROPLANE, name: "Miss Vibe" }, buildHydroplane(0xd62828, 0xffc300, "1", "MISS VIBE"), { ...HOMES.hydro1 });
   addCraft("hydro-7", { ...HYDROPLANE, name: "Blue Blur" }, buildHydroplane(0x1d4ed8, 0xf1f5f9, "7", "BLUE BLUR"), { ...HOMES.hydro7 });
@@ -836,16 +936,41 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
   };
   /** Somewhere a hull of this draught can be, clear of the piers and the moored boats. */
   const clear = (sp: CraftSpec, x: number, z: number) => waterDepthAt(x, z) > sp.draught && !insideWall(x, z, sp.radius * 0.75) && x > -1400 && Math.abs(z) < 1400;
+  /** Is the point inside another hull's footprint (her length by her beam, turned)? */
+  const inHull = (o: Craft, x: number, z: number, pad: number) => {
+    const sp = o.boat.spec;
+    const dx = x - o.boat.x;
+    const dz = z - o.boat.z;
+    const s = Math.sin(o.boat.yaw);
+    const k = Math.cos(o.boat.yaw);
+    const along = dx * s + dz * k;
+    const across = dx * k - dz * s;
+    return Math.abs(along) < sp.length / 2 + pad && Math.abs(across) < (sp.beam ?? sp.radius * 1.6) / 2 + pad;
+  };
+  /** Hulls keep off the moored and parked boats, which are no longer walls. */
+  const offHulls = (c: Craft, pts: number[]) => {
+    for (const o of crafts) {
+      if (o === c || o.boat.blown > 0) continue;
+      if (Math.hypot(o.boat.x - c.boat.x, o.boat.z - c.boat.z) > (o.boat.spec.length + c.boat.spec.length) / 2 + 4) continue;
+      for (let i = 0; i < pts.length; i += 4) {
+        // Already overlapping where it is now: let it work its way out.
+        if (inHull(o, pts[i], pts[i + 1], 0.2) && !inHull(o, pts[i + 2], pts[i + 3], 0.2)) return false;
+      }
+    }
+    return true;
+  };
   const water = (c: Craft, x: number, z: number) => {
     const sp = c.boat.spec;
     if (!clear(sp, x, z)) return false;
+    const pts = [x, z, c.boat.x, c.boat.z];
     // A long hull is checked at its bow and stern too, not just amidships.
     if (sp.length > 9) {
       const fx = Math.sin(c.boat.yaw) * sp.length * 0.38;
       const fz = Math.cos(c.boat.yaw) * sp.length * 0.38;
       if (!clear(sp, x + fx, z + fz) || !clear(sp, x - fx, z - fz)) return false;
+      pts.push(x + fx, z + fz, c.boat.x + fx, c.boat.z + fz, x - fx, z - fz, c.boat.x - fx, c.boat.z - fz);
     }
-    return true;
+    return offHulls(c, pts);
   };
 
   const place = (c: Craft, t: number) => {
@@ -880,6 +1005,7 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
   for (const c of crafts) {
     c.y = seaSurfaceAt(c.boat.x, c.boat.z, 0) + 0.05;
     place(c, 0);
+    syncSolid(c, false);
   }
 
   const landingTmp = new THREE.Vector3();
@@ -909,7 +1035,7 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
       const c = crafts.find((o) => o.boat === boat);
       if (c) detonate(c, performance.now() * 0.001);
     },
-    update(dt, now, drive) {
+    update(dt, now, drive, player) {
       const t = now * 0.001;
       const step = Math.min(dt, 0.1);
       let event: MarinaEvent | null = null;
@@ -1124,6 +1250,8 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
         boat.speed = c.vx * Math.sin(boat.yaw) + c.vz * Math.cos(boat.yaw);
         c.seen = boat.speed;
         // Left adrift away from the marina for a while: a harbour hand tows it home.
+        // Somebody standing aboard keeps her where she is.
+        if (player && Math.hypot(player.x - boat.x, player.z - boat.z) < sp.length / 2 + 2 && Math.abs(player.y - c.obj.position.y) < 14) c.idle = 0;
         if (!driving && c.idle > 40 && Math.hypot(boat.x - boat.home.x, boat.z - boat.home.z) > 25) {
           boat.x = boat.home.x;
           boat.z = boat.home.z;
@@ -1323,6 +1451,10 @@ export function buildMarina(opts: { boxes: WorldBox[]; lowDetail: boolean }): Ma
         flash.scale.setScalar(10 + flashAge * 60);
         flashMat.opacity = Math.max(0, 1 - flashAge / 0.45);
       } else flash.visible = false;
+
+      // The decks follow the hulls; the boat at the helm is not solid (you are
+      // at her wheel), nor is a wreck.
+      for (const c of crafts) syncSolid(c, c.boat === drive?.boat || c.boat.blown > 0);
 
       // Moored boats and buoys ride the swell.
       harbor.update(t);

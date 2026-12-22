@@ -169,6 +169,8 @@ export interface AngelJets {
   localPose(): { k: JetKind; p: number; q: [number, number, number, number]; b: number } | null;
   /** Draw other players' jets (id, where, and what they sent). Ids not listed are removed. */
   syncRemote(dt: number, list: RemoteJet[]): void;
+  /** Hand the jet back to the ground crew from anywhere: no eject, no bang. */
+  stow(): void;
   dispose(): void;
 }
 
@@ -1158,6 +1160,14 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       shot.up.copy(camUp);
       shot.fov = camFov;
       return shot;
+    },
+
+    stow() {
+      if (!state || flyingSlot < 0) return;
+      labels[flyingSlot].visible = true;
+      placeParked(flyingSlot);
+      flyingSlot = -1;
+      state = null;
     },
 
     toggleDogfight() {
