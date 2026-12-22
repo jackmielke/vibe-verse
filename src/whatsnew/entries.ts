@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-first-third-switch",
+    date: "2026-12-22",
+    emoji: "👀",
+    title: "First person, one tap away",
+    body: "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
+    tag: "update",
+    route: "/city?spawn=thepour",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-thats-a-thing",
     date: "2026-12-22",
     emoji: "🌈",

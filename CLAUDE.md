@@ -292,6 +292,16 @@ a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
 
+## First or third person (one switch, always there)
+
+`ViewSwitch.tsx`, the 1st / 3rd pill under the minimap on every device, and V
+(Jack, Dec 22 2026: "there should always be a button"). It flips `camMode`
+between first and the last third person used. A ride with two views of its own
+answers it instead (`readView` / `flipView` in City.tsx: the lily pad, the
+coaster), and it hides while a ride or game with one fixed view has the camera.
+A new ride with a first person view goes in those two functions, never a new
+button.
+
 ## Round solids (you cannot fly through the Moon)
 
 Collision in /city is boxes, plus a live list of round solids
@@ -1831,6 +1841,7 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   `RIDE_SPLASHES` where it lands. `slideFrom` lets you hop on anywhere along
   the stream; the ride tag's start is shifted to match. Drops, mist and foam
   are two GPU pools (`spray.ts`). `node scripts/city-blueprint.mjs <dir> slide`.
+  It opens in first person (`slideFirst`), whatever the city's camera is on.
 - **Only what you can see is drawn**: the hall from its door or a landing, the
   garden from above or inside, leaves by distance. No real lights: lamps,
   windows and halos are emissive, eased by night. City clouds thin out as they

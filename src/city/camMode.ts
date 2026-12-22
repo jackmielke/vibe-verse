@@ -31,6 +31,11 @@ export function nextCamMode(m: CamMode): CamMode {
   return ORDER[(ORDER.indexOf(m) + 1) % ORDER.length];
 }
 
+/** The 1st / 3rd switch and V: into your own eyes, or back to the third person you use. */
+export function flipCamMode(m: CamMode, third: CamMode = "default"): CamMode {
+  return m === "first" ? (third === "first" ? "default" : third) : "first";
+}
+
 export function loadCamMode(search = typeof window !== "undefined" ? window.location.search : ""): CamMode {
   const q = new URLSearchParams(search).get("cam");
   if (q === "default" || q === "chase" || q === "first") return q;

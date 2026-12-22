@@ -18,6 +18,8 @@ import {
   HOUSE_D,
   LIP_D,
   PARAPET,
+  POUR_GAP,
+  streamD,
   PIER_KNOT,
   POUR,
   R,
@@ -79,6 +81,11 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
 
   /** Steps along a canyon, and a way to take them finely at its two points. */
   const NS = low ? 90 : 180;
+  /** The parapet's top over the floor. It drops away where the Pour goes off the edge. */
+  const rail = (i: number, s: number) => {
+    const open = i === POUR ? clamp(Math.min(s - POUR_GAP[0], POUR_GAP[1] - s) / 0.004) : 0;
+    return PARAPET - (PARAPET + 0.3) * open;
+  };
   const ends = (u: number) => Math.sin((u * Math.PI) / 2) ** 2;
 
   // ---- The ceramic -----------------------------------------------------------------------
@@ -103,7 +110,7 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
         const sm = sAt(c, mid);
         if (sm === null) continue;
         const sa = clamp(sm + (mid - a) / TURN), sb = clamp(sm - (b - mid) / TURN);
-        const e = (s: number): [number, number] => [yLine(s) + (openH(s) > 0.02 ? Math.min(PARAPET, openH(s)) - 0.5 : 0), yLine(s) + openH(s)];
+        const e = (s: number): [number, number] => [yLine(s) + (openH(s) > 0.02 ? Math.min(rail(c, s), openH(s)) - 0.5 : 0), yLine(s) + openH(s)];
         const ea = e(sa), eb = e(sb);
         slots.push({ y: yLine(sm), lo: [ea[0], eb[0]], hi: [ea[1], eb[1]] });
       }
@@ -278,7 +285,7 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
         (s) => [rhoOut(yT(s)) - 1.1, yT(s) - 0.12 * taper(s)],
       ], lip);
       // The lower lip is the parapet you lean on.
-      const yL = (s: number) => yLine(s) + (openH(s) > 0.02 ? Math.min(PARAPET, openH(s)) : 0);
+      const yL = (s: number) => yLine(s) + (openH(s) > 0.02 ? Math.min(rail(i, s), openH(s)) : 0);
       sweep([
         (s) => [rhoOut(yL(s) - 1.7 * taper(s)) - 0.05, yL(s) - 1.7 * taper(s)],
         (s) => [rhoOut(yL(s) - 1.6 * taper(s)) + 0.42 * taper(s), yL(s) - 1.6 * taper(s)],
@@ -317,7 +324,10 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
     const earth: Paint = { kind: K.grass, color: 0x5f8a26, ...base };
     const bushes = new Leaves();
     const grass = Array.from({ length: 6 }, () => new Leaves());
+    /** In the stream, or close enough to be in a rider's face. */
+    const wet = (s: number, d: number, room = 2) => i === POUR && Math.abs(d - streamD(s)) < room;
     const tuft = (s: number, d: number, y: number, tall: number) => {
+      if (wet(s, d)) return;
       const p = P(s, d, y);
       grass[Math.min(5, Math.floor(s * 6))].add(p, [0, 1, 0], { swing: 0.2 * tall, turn: rand() * TAU, size: tall, shade: ao([p[0], p[1] + 0.3, p[2]]), where });
     };
@@ -528,9 +538,10 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
     for (let k = 0; k < 58; k++) {
       const s = 0.02 + rand() * 0.95, d = rand() < 0.62 ? DEPTH - 2 - rand() * 1.6 : d0 + 0.8 + rand() * 8;
       const c = P(s, d, canyonFloor(i, s, Math.min(d, TERRACE[1] - 0.1)) + 0.2);
-      bush(c, 0.6 + rand() * 1.1, 55);
+      const big = 0.6 + rand() * 1.1;
+      if (!wet(s, d, 2 + big)) bush(c, big, 55);
     }
-    for (const [s, d] of [[0.045, 4], [0.05, 19.5], [0.5, 19], [0.955, 20], [0.302, 20.5], [0.707, 20.5]]) {
+    for (const [s, d] of [[0.045, 4], [i === POUR ? 0.085 : 0.05, 19.5], [0.5, 19], [0.955, 20], [0.302, 20.5], [0.707, 20.5]]) {
       // A tree or two wherever it is flat.
       const c = P(s, d, yLine(s)), top: V3 = [c[0] + (rand() - 0.5), c[1] + 3.4, c[2] + (rand() - 0.5)];
       g.rod(c, top, 0.24, 0.13, 7, { kind: K.bark, color: 0x5a4430, ...base });
@@ -587,7 +598,7 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
         const long = (upper ? 1.2 + 7.5 * c * rand() : 2 + 17 * c * Math.pow(rand(), 0.7)) * (s < 0.12 && !upper ? 1.35 : 1);
         const th = thetaAt(i, s) + (rand() - 0.5) * 0.004;
         let y = upper ? yLine(s) + openH(s) : yLine(s) + PARAPET + 0.1;
-        if (upper && openH(s) < 6) continue;
+        if (upper ? openH(s) < 6 : rail(i, s) < PARAPET) continue;
         let rho = rhoOut(y) + 0.5 + rand() * 0.35;
         const y0 = y, wobble = rand() * 9, step = low ? 0.62 : 0.31;
         // It starts on the lip and creeps back over it a little.

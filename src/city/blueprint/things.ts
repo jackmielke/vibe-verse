@@ -169,12 +169,13 @@ export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[], 
   lotusG.mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.Matrix4().setPosition(0, 0.2, 0), { kind: K.glow, color: 0xffe08a, gain: 2 });
   const lotus = inst(lotusG, LOTUS.length, "blueprint-lotus");
   const padG = new Geo();
-  padG.grid(26, 3, (u, v) => {
-    const a = 0.16 + u * (TAU - 0.32), r = v * 1.15 * (1 + 0.04 * Math.sin(a * 5));
+  // The notch is at the back: from the rider's own eyes the whole leaf is ahead.
+  padG.grid(36, 3, (u, v) => {
+    const a = Math.PI + 0.16 + u * (TAU - 0.32), r = v * 1.15 * (1 + 0.04 * Math.sin(a * 5));
     return [Math.sin(a) * r, 0.06 + (v > 0.7 ? (v - 0.7) * 0.75 : 0), Math.cos(a) * r];
   }, { kind: K.grass, color: 0x4f9a3a }, () => [0, 0], () => [0, 1, 0]);
   for (let k = 0; k < 9; k++) {
-    const a = 0.3 + (k / 8) * (TAU - 0.6);
+    const a = Math.PI + 0.3 + (k / 8) * (TAU - 0.6);
     padG.rod([0, 0.075, 0], [Math.sin(a) * 1.05, 0.12, Math.cos(a) * 1.05], 0.025, 0.012, 3, { kind: K.plain, color: 0xa8d468 });
   }
   const pads = inst(padG, 11, "blueprint-lily-pads");
