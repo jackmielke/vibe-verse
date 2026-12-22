@@ -22,8 +22,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import {
-  BALLS_PER_GAME, RATINGS, ballInLane, newGame, nudge, pullPlunger, ratingFor, setFlipper, step, summary,
-  type Game,
+  BALLS_PER_GAME, DEFAULT_SPEED, RATINGS, SPEEDS, ballInLane, speedScale, newGame, nudge, pullPlunger, ratingFor, setFlipper, step, summary,
+  type Game, type SpeedKey,
 } from "@/pinball/game";
 import { drawFrame, eventFx, eventQuip, fitView, newFx, paintPlayfield, stepFx, type Fx, type View } from "@/pinball/render";
 import { PinballAudio } from "@/pinball/audio";
@@ -32,8 +32,19 @@ type Screen = "title" | "playing" | "paused" | "over";
 
 const MUTE_KEY = "pinball.muted";
 const BEST_KEY = "pinball.best";
+const SPEED_KEY = "pinball.speed";
 
-interface Best { score: number; date: string; players: number }
+interface Best { score: number; date: string; players: number; speed?: SpeedKey }
+
+const readSpeed = (): SpeedKey => {
+  const q = params().get("speed");
+  if (q && SPEEDS.some((s) => s.key === q)) return q as SpeedKey;
+  try {
+    const v = localStorage.getItem(SPEED_KEY);
+    if (v && SPEEDS.some((s) => s.key === v)) return v as SpeedKey;
+  } catch { /* fine */ }
+  return DEFAULT_SPEED;
+};
 
 const readMuted = (): boolean => {
   try { return localStorage.getItem(MUTE_KEY) === "1"; } catch { return false; }
@@ -70,7 +81,8 @@ export default function Pinball() {
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gameRef = useRef<Game>(newGame({ attract: true, seed: Number(params().get("seed")) || (Date.now() & 0xffff) }));
+  const speedRef = useRef<SpeedKey>(readSpeed());
+  const gameRef = useRef<Game>(newGame({ attract: true, speed: speedScale(speedRef.current), seed: Number(params().get("seed")) || (Date.now() & 0xffff) }));
   const fxRef = useRef<Fx>(newFx());
   const viewRef = useRef<View>(fitView(390, 800, 1));
   const fieldRef = useRef<HTMLCanvasElement | null>(null);
@@ -84,6 +96,13 @@ export default function Pinball() {
   const [best, setBest] = useState<Best[]>(bestRef.current);
   const [result, setResult] = useState<{ scores: number[]; rating: string; record: boolean } | null>(null);
   const [players, setPlayers] = useState(1);
+  const [speed, setSpeedState] = useState<SpeedKey>(speedRef.current);
+  const setSpeed = useCallback((k: SpeedKey) => {
+    speedRef.current = k;
+    setSpeedState(k);
+    gameRef.current.speed = speedScale(k);
+    try { localStorage.setItem(SPEED_KEY, k); } catch { /* fine */ }
+  }, []);
   const [wide, setWide] = useState(false);
 
   const setScreen = useCallback((s: Screen) => {
@@ -93,7 +112,7 @@ export default function Pinball() {
 
   const start = useCallback((n: number = players) => {
     audioRef.current.unlock();
-    gameRef.current = newGame({ players: n, seed: (Date.now() & 0xffff) + 11 });
+    gameRef.current = newGame({ players: n, speed: speedScale(speedRef.current), seed: (Date.now() & 0xffff) + 11 });
     gameRef.current.callout = { text: n > 1 ? "PLAYER 1" : "BALL 1", sub: "Hold right to pull, let go to shoot", t: 0 };
     fxRef.current = newFx();
     fingersRef.current.clear();
@@ -102,7 +121,7 @@ export default function Pinball() {
   }, [players, setScreen]);
 
   const toMenu = useCallback(() => {
-    gameRef.current = newGame({ attract: true, seed: Date.now() & 0xffff });
+    gameRef.current = newGame({ attract: true, speed: speedScale(speedRef.current), seed: Date.now() & 0xffff });
     fxRef.current = newFx();
     setResult(null);
     setScreen("title");
@@ -151,7 +170,7 @@ export default function Pinball() {
   const recordGame = useCallback((g: Game) => {
     const top = Math.max(...g.players.map((p) => p.score));
     const prevBest = bestRef.current[0]?.score ?? 0;
-    const list = [...bestRef.current, { score: top, date: new Date().toISOString().slice(0, 10), players: g.players.length }]
+    const list = [...bestRef.current, { score: top, date: new Date().toISOString().slice(0, 10), players: g.players.length, speed: speedRef.current }]
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
     bestRef.current = list;
@@ -393,6 +412,20 @@ export default function Pinball() {
                     </button>
                   ))}
                 </div>
+                <div className="mt-4 text-xs font-bold uppercase tracking-widest text-white/50">Table speed</div>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {SPEEDS.map((o) => (
+                    <button
+                      key={o.key}
+                      onClick={() => setSpeed(o.key)}
+                      className="rounded-xl px-1 py-2 text-sm font-black"
+                      style={{ background: speed === o.key ? "#38e8ff" : "rgba(255,255,255,0.08)", color: speed === o.key ? "#0b0630" : "white" }}
+                    >
+                      {o.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-1 text-[11px] text-white/55">{SPEEDS.find((o) => o.key === speed)?.blurb}</div>
                 <button
                   onClick={() => start(players)}
                   className="mt-4 w-full rounded-2xl py-3 text-lg font-black text-[#0b0630]"
@@ -411,7 +444,7 @@ export default function Pinball() {
                     {best.slice(0, 3).map((b, i) => (
                       <div key={i} className="flex justify-between">
                         <span>{i + 1}. {fmt(b.score)}</span>
-                        <span className="text-white/50">{ratingFor(b.score)}</span>
+                        <span className="text-white/50">{ratingFor(b.score)}{b.speed ? ` · ${SPEEDS.find((o) => o.key === b.speed)?.name ?? ""}` : ""}</span>
                       </div>
                     ))}
                   </div>
