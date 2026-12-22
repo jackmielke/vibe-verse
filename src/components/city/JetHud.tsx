@@ -15,6 +15,7 @@ export function JetHud({
   onBrake,
   onFire,
   onDogfight,
+  onDogLevel,
 }: {
   ui: JetUi | null;
   touch: boolean;
@@ -25,6 +26,8 @@ export function JetHud({
   onBrake: (on: boolean) => void;
   onFire?: (on: boolean) => void;
   onDogfight?: () => void;
+  /** Step the next dogfight's level by -1 or +1. */
+  onDogLevel?: (delta: number) => void;
 }) {
   if (!ui) return null;
   // The crash cut: black that rises over the last moment of the wreck and
@@ -53,7 +56,8 @@ export function JetHud({
   const df = ui.dogfight;
   const dogPill = df ? (
     <div className="pointer-events-none fixed left-1/2 top-[7rem] z-[60] -translate-x-1/2 rounded-full border-2 border-orange-400/80 bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md" data-dogfight>
-      ⚔️ Rascals left: {df.left} · Hull {"❤️".repeat(df.hp)}{"🖤".repeat(Math.max(0, df.max - df.hp))}
+      ⚔️ L{df.level} {df.name} · Rascals left: {df.left}
+      {df.boss ? ` · Boss ${"▮".repeat(df.boss.hp)}${"▯".repeat(Math.max(0, df.boss.max - df.boss.hp))}` : ""} · Hull {"❤️".repeat(df.hp)}{"🖤".repeat(Math.max(0, df.max - df.hp))}
     </div>
   ) : null;
   const ejectPill =
@@ -97,7 +101,7 @@ export function JetHud({
             </button>
             {!ui.rolling && onDogfight && (
               <button className={`${btn} border-orange-400/80`} onClick={(e) => { onDogfight(); e.currentTarget.blur(); }}>
-                {df ? "🏳️ Stop fight" : "⚔️ Dogfight"}
+                {df ? "🏳️ Stop fight" : `⚔️ Dogfight L${ui.dogLevel.n}`}
               </button>
             )}
             {ui.rolling ? (
@@ -138,9 +142,16 @@ export function JetHud({
             <div className={ui.burner ? "text-orange-300" : "text-white/40"}>{ui.burner ? "● BURNER" : ui.rolling ? "○ ON THE DECK" : "○ CRUISE"}</div>
           </div>
         </div>
+        {!touch && !df && !ui.rolling && ui.dogLevel.unlocked > 1 && onDogLevel && (
+          <div className="pointer-events-auto order-first mb-1.5 flex items-center gap-1 rounded-full border border-orange-400/70 bg-black/55 px-2 py-0.5 text-[11px] text-white/90 backdrop-blur-md" data-dog-level>
+            <button className="rounded-full px-1.5 hover:bg-white/15 disabled:opacity-30" disabled={ui.dogLevel.n <= 1} onClick={(e) => { onDogLevel(-1); e.currentTarget.blur(); }}>◀</button>
+            <span>⚔️ Next dogfight: level {ui.dogLevel.n}, {ui.dogLevel.name}</span>
+            <button className="rounded-full px-1.5 hover:bg-white/15 disabled:opacity-30" disabled={ui.dogLevel.n >= ui.dogLevel.unlocked} onClick={(e) => { onDogLevel(1); e.currentTarget.blur(); }}>▶</button>
+          </div>
+        )}
         {!touch && (
           <div className="order-first mb-1.5 rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/90 backdrop-blur-md">
-            W climb · S dive · A/D bank · Shift burner · R or click fire · G {df ? "stop the dogfight" : "dogfight"} · Space smoke · Q brake · {ui.rolling ? "E climb out" : "hold P to eject"}
+            W climb · S dive · A/D bank · Shift burner · R or click fire · G {df ? "stop the dogfight" : `dogfight (level ${ui.dogLevel.n})`}{!df && ui.dogLevel.unlocked > 1 ? " · [ ] level" : ""} · Space smoke · Q brake · {ui.rolling ? "E climb out" : "hold P to eject"}
           </div>
         )}
       </div>

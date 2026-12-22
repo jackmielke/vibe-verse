@@ -6138,6 +6138,15 @@ export default function City() {
         mayhemCycleRef.current?.();
         return;
       }
+      // In the air, [ and ] pick the next dogfight's level (any one reached so far).
+      if ((e.code === "BracketLeft" || e.code === "BracketRight") && !e.repeat) {
+        const jj = jetsRef.current;
+        const ju = jj?.ui(new THREE.Vector3(0, -9999, 0));
+        if (jj && ju?.flying && !ju.dogfight) {
+          jj.stepDogfightLevel(e.code === "BracketLeft" ? -1 : 1);
+          return;
+        }
+      }
       if (/^Digit[1-5]$/.test(e.code) && !e.repeat) {
         const { owned, gun } = mayhemSlotsRef.current;
         const pick = GUN_SLOTS.filter((k) => owned.includes(k))[Number(e.code.slice(5)) - 1];
@@ -12583,18 +12592,18 @@ export default function City() {
             } else if (ev.type === "dogfight") {
               if (ev.phase === "start") {
                 soundsRef.current?.chime(2);
-                toast("⚔️ Rascals inbound!", { description: "Three bandits dead ahead, and they shoot back. Five hits and you go down. Get on their tails and fire." });
+                toast(`⚔️ Level ${ev.level}: ${ev.name}`, { description: `${ev.blurb} ${ev.hp} hits and you go down. Get on their tails and fire.` });
               } else if (ev.phase === "down") {
                 soundsRef.current?.chime(6);
                 toast(ev.left ? `💥 Rascal down! ${ev.left} to go` : "💥 Rascal down!");
               } else if (ev.phase === "won") {
                 soundsRef.current?.chime(8);
-                const pay = 30;
+                const pay = ev.pay;
                 vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + pay;
                 setVibeBalanceTick((k) => k + 1);
                 persistVibeBalanceRef.current?.();
-                toast(`🏆 Squadron cleared in ${ev.time.toFixed(0)} s!`, { description: `All three Rascals down. +${pay} ✦. Press G (or Dogfight) for another round.` });
-              } else if (ev.phase === "lost") toast("☠️ Shot down by the Rascals!", { description: "They got you. Grab another aircraft and get your revenge." });
+                toast(`🏆 Level ${ev.level} cleared in ${ev.time.toFixed(0)} s!`, { description: `+${pay} ✦. Press G (or Dogfight) for level ${ev.level + 1}: ${ev.next}.` });
+              } else if (ev.phase === "lost") toast(`☠️ Shot down on level ${ev.level}!`, { description: `The Rascals got you. Grab another aircraft and press G in the air to try ${ev.name} again.` });
               else if (ev.phase === "off") toast("The Rascals fly home", { description: "Dogfight over. Press G (or Dogfight) in the air to call them back." });
             } else if (ev.type === "liftoff") soundsRef.current?.chime(3);
             else if (ev.type === "touchdown") {
@@ -12935,7 +12944,7 @@ export default function City() {
               prev.tender === ju.tender && prev.showOn === ju.showOn &&
               prev.nearJet?.name === ju.nearJet?.name && prev.nearJet?.livery === ju.nearJet?.livery && prev.restockIn === ju.restockIn && prev.jetName === ju.jetName &&
               prev.wrecked === ju.wrecked && Math.abs(prev.eject - ju.eject) < 0.05 && prev.ejectHint === ju.ejectHint && Math.abs(prev.fade - ju.fade) < 0.04 && (prev.fade > 0) === (ju.fade > 0) &&
-              prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
+              prev.rings?.passed === ju.rings?.passed && prev.dogfight?.hp === ju.dogfight?.hp && prev.dogfight?.left === ju.dogfight?.left && prev.dogfight?.boss?.hp === ju.dogfight?.boss?.hp && prev.dogLevel.n === ju.dogLevel.n && prev.dogLevel.unlocked === ju.dogLevel.unlocked && Math.abs((prev.rings?.time ?? 0) - (ju.rings?.time ?? 0)) < 0.1
                 ? prev
                 : ju,
             );
@@ -16623,6 +16632,7 @@ export default function City() {
         onBrake={(on) => { jetBrakeRef.current = on; }}
         onFire={(on) => { jetFireRef.current = on; }}
         onDogfight={() => jetsRef.current?.toggleDogfight()}
+        onDogLevel={(d) => jetsRef.current?.stepDogfightLevel(d)}
       />
       <MiniGolfHud
         ui={golfUi && (golfUi.playing || golfCardOpen) ? golfUi : null}

@@ -25,7 +25,7 @@ import { solid, signTexture } from "../landmarks/common";
 import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
 import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
-import { createDogfight, PLAYER_HP, type DogfightEvent } from "./dogfight";
+import { createDogfight, type DogfightEvent } from "./dogfight";
 import { createRings, type RingEvent, type RingUi } from "./rings";
 import { createLasers } from "./lasers";
 import { createCartoonBoom, type BoomStyle } from "./cartoonBoom";
@@ -77,8 +77,10 @@ export interface JetUi {
   wrecked: boolean;
   /** A Sky Rings run in progress. */
   rings: RingUi | null;
-  /** A dogfight in progress: your hull and how many Rascals are left. */
-  dogfight: { hp: number; max: number; left: number } | null;
+  /** A dogfight in progress: your hull, how many Rascals are left, the level, the boss's hull. */
+  dogfight: { hp: number; max: number; left: number; level: number; name: string; boss: { hp: number; max: number } | null } | null;
+  /** The dogfight level G calls next, and the highest reached on this device. */
+  dogLevel: { n: number; name: string; unlocked: number };
   /** 0..1 while P (or the phone's Eject button) is being held in the air. */
   eject: number;
   /** E was pressed in the air: say "hold P to eject" for a moment. */
@@ -131,6 +133,8 @@ export interface AngelJets {
   events(): JetEvent[];
   /** Call the Rascals in (or send them home). Only while flying. Returns whether a fight is on. */
   toggleDogfight(): boolean;
+  /** Step the next dogfight's level up or down, within what is unlocked. Not during a fight. */
+  stepDogfightLevel(delta: number): number;
   /** Where to put someone who just got out, and how they are moving. */
   exitPoint(): { pos: THREE.Vector3; vel: THREE.Vector3 } | null;
   dev: {
@@ -161,7 +165,9 @@ export interface AngelJets {
     /** Live boom particles, and whether an ejected jet is still flying. */
     booms(): { puffs: number; bits: number; words: number; ghost: boolean };
     /** The dogfight: whether it is on, your hull, the Rascals. */
-    dogfight(): { on: boolean; hp: number; rascals: Array<{ alive: boolean; pos: number[] }> };
+    dogfight(): { on: boolean; hp: number; level: number; unlocked: number; rascals: Array<{ alive: boolean; pos: number[] }> };
+    /** Pick a dogfight level for a script (unlocking up to it). */
+    dogLevel(n: number): number;
     /** Sky Rings: the course and the run. */
     rings(): { course: Array<{ pos: number[]; dir: number[] }>; ui: RingUi | null; best: number | null };
   };
@@ -1139,7 +1145,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         fade: wreck ? Math.max(0, Math.min(1, (wreck.t - (WRECK_S - FADE_OUT)) / FADE_OUT)) : fadeIn / FADE_IN,
         wrecked: !!wreck,
         rings: skyRings.ui(),
-        dogfight: dogfight.active() ? { hp: dogfight.hp(), max: PLAYER_HP, left: dogfight.live().filter((r) => r.alive).length } : null,
+        dogfight: dogfight.active()
+          ? { hp: dogfight.hp(), max: dogfight.level().hp, left: dogfight.live().filter((r) => r.alive).length, level: dogfight.level().n, name: dogfight.level().name, boss: dogfight.bossHp() }
+          : null,
+        dogLevel: { n: dogfight.level().n, name: dogfight.level().name, unlocked: dogfight.unlocked() },
         flying: !!state,
         rolling: !!state?.rolling,
         eject: ejectProgress(),
@@ -1178,6 +1187,10 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       if (!state || state.rolling || wreck) return false;
       dogfight.start(state.pos, dogVel.set(0, 0, 1).applyQuaternion(state.q).setY(0).normalize());
       return true;
+    },
+
+    stepDogfightLevel(delta: number) {
+      return dogfight.setLevel(dogfight.level().n + delta);
     },
 
     events() {
@@ -1253,7 +1266,11 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       boom: (style, x, y, z) => booms.boom(style, x, y, z, 1),
       booms: () => ({ ...booms.live(), ghost: !!ghost }),
       rings: () => ({ course: skyRings.course(), ui: skyRings.ui(), best: skyRings.best() }),
-      dogfight: () => ({ on: dogfight.active(), hp: dogfight.hp(), rascals: dogfight.live() }),
+      dogfight: () => ({ on: dogfight.active(), hp: dogfight.hp(), level: dogfight.level().n, unlocked: dogfight.unlocked(), rascals: dogfight.live() }),
+      dogLevel: (n: number) => {
+        if (n > dogfight.unlocked()) dogfight.unlockTo(n);
+        return dogfight.setLevel(n);
+      },
     },
 
     dispose() {
