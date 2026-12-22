@@ -64,7 +64,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-22",
     emoji: "🖼️",
     title: "The Vibe Gallery has an upstairs",
-    body: "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once.",
+    body: "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once. Up there are four new pictures of the Life Star as it might have been: hanging gardens, a grove of supertrees, a jungle under glass, and blue canyons full of villages.",
     tag: "update",
     route: "/city?spawn=gallery",
     world: "Vibe City",
