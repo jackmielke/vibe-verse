@@ -59,6 +59,7 @@ const Films = lazy(() => import("./pages/Films.tsx"));
 const VibeChats = lazy(() => import("./pages/VibeChats.tsx"));
 const Magician = lazy(() => import("./pages/Magician.tsx"));
 const Oni = lazy(() => import("./pages/Oni.tsx"));
+const Boomtown = lazy(() => import("./pages/Boomtown.tsx"));
 const Unit7Playground = lazy(() => import("./pages/Unit7Playground.tsx"));
 const Lobby = lazy(() => import("./pages/Lobby.tsx"));
 const About = lazy(() => import("./pages/About.tsx"));
@@ -785,6 +786,11 @@ const App = () => (
               projector with the QR code. Rules, net and engine in src/oni. */}
           {["/zombies", "/zombie", "/oni", "/tag", "/oni-gokko"].map((path) => (
             <Route key={path} path={path} element={<Oni />} />
+          ))}
+          {/* BOOMTOWN: paintball in a 1957 desert test town, online with bots
+              filling in. Rules, bots, net and engine in src/boomtown. */}
+          {["/boomtown", "/atomic-town", "/test-town", "/paintball"].map((path) => (
+            <Route key={path} path={path} element={<Boomtown />} />
           ))}
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

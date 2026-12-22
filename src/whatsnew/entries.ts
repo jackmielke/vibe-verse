@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-boomtown",
+    date: "2026-12-22",
+    emoji: "🎨",
+    title: "Boomtown: paintball in a 1957 test town",
+    body: "A new arena game. Fight round pastel ranch houses, a rocket diner, a filling station and a fallout shelter with a paint marker and water balloons. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Everybody on the page plays together and bots fill in to six.",
+    tag: "new",
+    route: "/boomtown",
+    world: "Boomtown",
+  },
+  {
     id: "vibe-64-worlds-fair",
     date: "2026-12-22",
     emoji: "⚛️",

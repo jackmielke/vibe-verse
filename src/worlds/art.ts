@@ -96,6 +96,7 @@ import coastRoadArt from "@/assets/worlds/coast-road.jpg";
 import beckRoadArt from "@/assets/worlds/beck-road.jpg";
 import magicianArt from "@/assets/worlds/magician.jpg";
 import oniArt from "@/assets/worlds/oni.jpg";
+import boomtownArt from "@/assets/worlds/boomtown.jpg";
 
 export const WORLD_ART: Record<string, string> = {
   about: aboutArt,
@@ -112,6 +113,7 @@ export const WORLD_ART: Record<string, string> = {
   "beck-road": beckRoadArt,
   magician: magicianArt,
   oni: oniArt,
+  boomtown: boomtownArt,
   arcade: arcadeArt,
   orbit: orbitArt,
   shop: shopArt,
