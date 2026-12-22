@@ -50,6 +50,8 @@ export interface Headline {
 
 export interface Offer {
   from: number;
+  /** who it is for (a human nation) */
+  to: number;
   kind: "ally" | "trade" | "peace";
   text: string;
 }
@@ -80,7 +82,9 @@ export interface GameState {
   offers: Offer[];
   winner: number | null;
   lost: boolean;
+  /** whose eyes the page draws with. Online, every device sets its own. */
   player: number;
+  size?: MapSize;
   /** used for betrayals this turn: surprise bonus */
   rngState: number;
 }
@@ -94,11 +98,12 @@ function roll(s: GameState): number {
   return v;
 }
 
-export function newGame(opts: { seed: number; size: MapSize; player: number }): GameState {
+export function newGame(opts: { seed: number; size: MapSize; player: number; humans?: number[] }): GameState {
+  const humans = opts.humans ?? [opts.player];
   R = rng(opts.seed ^ 0x9e3779b9);
   const islands = makeMap(opts.seed, opts.size);
   const n = NATION_DEFS.length;
-  const nations: Nation[] = NATION_DEFS.map((d, id) => ({ ...d, id, gold: 8, alive: true, isPlayer: id === opts.player, betrayals: 0 }));
+  const nations: Nation[] = NATION_DEFS.map((d, id) => ({ ...d, id, gold: 8, alive: true, isPlayer: humans.includes(id), betrayals: 0 }));
   const hold: Holding[] = islands.map(() => ({ owner: -1, troops: 2 + Math.floor(R() * 5) }));
   // capitals: spread out by farthest-point sampling, starting from a random island
   const caps: number[] = [Math.floor(R() * islands.length)];
@@ -131,11 +136,12 @@ export function newGame(opts: { seed: number; size: MapSize; player: number }): 
     since: grid(0),
     aiOrders: [],
     playerOrders: [],
-    log: [{ turn: 1, kind: "info", nations: [opts.player], text: `${nations[opts.player].name} raises its flag. Six nations, ${islands.length} islands. Conquer, trade, ally, betray.` }],
+    log: [{ turn: 1, kind: "info", nations: [opts.player], text: `${humans.length > 1 ? humans.map((h) => nations[h].name).join(", ") + " raise their flags" : nations[opts.player].name + " raises its flag"}. Six nations, ${islands.length} islands. Conquer, trade, ally, betray.` }],
     offers: [],
     winner: null,
     lost: false,
     player: opts.player,
+    size: opts.size,
     rngState: 0,
   };
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b) s.trust[a][b] = Math.round((R() - 0.5) * 60);
@@ -211,6 +217,7 @@ export function propose(s: GameState, to: number, kind: Proposal, from = s.playe
   const trust = s.trust[to][from] - me.betrayals * 12;
   const st = s.status[from][to];
   const ratio = strengthOf(s, from) / Math.max(1, strengthOf(s, to));
+  if (them.isPlayer && (kind === "trade" || kind === "ally" || kind === "peace")) return askHuman(s, from, to, kind);
   let res: { ok: boolean; text: string };
   switch (kind) {
     case "gift": {
@@ -278,34 +285,54 @@ export function propose(s: GameState, to: number, kind: Proposal, from = s.playe
   return res;
 }
 
-export function answerOffer(s: GameState, idx: number, accept: boolean): string {
+/** A proposal to another person: it waits as an offer until they answer (or the turn ends). */
+function askHuman(s: GameState, from: number, to: number, kind: "trade" | "ally" | "peace"): { ok: boolean; text: string } {
+  const me = s.nations[from];
+  const them = s.nations[to];
+  const st = s.status[from][to];
+  if (kind === "trade" && st === "war") return { ok: false, text: `You are at war with ${them.name}. Make peace first.` };
+  if (kind === "trade" && s.trade[from][to]) return { ok: false, text: "You already trade." };
+  if (kind === "ally" && st === "war") return { ok: false, text: "Make peace first." };
+  if (kind === "ally" && st === "ally") return { ok: false, text: "Already allies." };
+  if (kind === "peace" && st !== "war") return { ok: false, text: "You aren't at war." };
+  if (s.offers.some((o) => o.from === from && o.to === to && o.kind === kind)) return { ok: false, text: `${them.name} hasn't answered yet.` };
+  const text = kind === "trade" ? `${me.name} offers a trade route. +3 gold a turn each.`
+    : kind === "ally" ? `${me.name} proposes an alliance.`
+    : `${me.name} sends a white flag. "Peace?"`;
+  s.offers.push({ from, to, kind, text });
+  return { ok: true, text: `Sent to ${them.name}. They have until GO to answer.` };
+}
+
+/** Answer offer `idx`, as nation `who` (the offer must be for them). */
+export function answerOffer(s: GameState, idx: number, accept: boolean, who = s.player): string {
   const o = s.offers[idx];
-  if (!o) return "";
+  if (!o || o.to !== who) return "";
   s.offers.splice(idx, 1);
   const them = s.nations[o.from];
-  const me = s.nations[s.player];
+  const me = s.nations[who];
+  if (!them.alive || !me.alive) return "That offer has expired.";
   if (!accept) {
-    bump(s, o.from, s.player, -4);
+    bump(s, o.from, who, -4);
     return `You turn ${them.name} away.`;
   }
-  if (o.kind === "trade" && s.status[o.from][s.player] !== "war") {
-    s.trade[o.from][s.player] = s.trade[s.player][o.from] = true;
-    say(s, { kind: "trade", nations: [s.player, o.from], text: `${me.name} and ${them.name} open a trade route.` });
-  } else if (o.kind === "ally" && s.status[o.from][s.player] === "peace") {
-    setStatus(s, o.from, s.player, "ally");
-    say(s, { kind: "ally", nations: [s.player, o.from], text: `${me.name} and ${them.name} sign ${pactName(R)}.` });
-  } else if (o.kind === "peace" && s.status[o.from][s.player] === "war") {
-    setStatus(s, o.from, s.player, "peace");
-    say(s, { kind: "peace", nations: [s.player, o.from], text: `${me.name} and ${them.name} make peace.` });
+  if (o.kind === "trade" && s.status[o.from][who] !== "war" && !s.trade[o.from][who]) {
+    s.trade[o.from][who] = s.trade[who][o.from] = true;
+    say(s, { kind: "trade", nations: [who, o.from], text: `${me.name} and ${them.name} open a trade route.` });
+  } else if (o.kind === "ally" && s.status[o.from][who] === "peace") {
+    setStatus(s, o.from, who, "ally");
+    say(s, { kind: "ally", nations: [who, o.from], text: `${me.name} and ${them.name} sign ${pactName(R)}.` });
+  } else if (o.kind === "peace" && s.status[o.from][who] === "war") {
+    setStatus(s, o.from, who, "peace");
+    say(s, { kind: "peace", nations: [who, o.from], text: `${me.name} and ${them.name} make peace.` });
   } else return "That offer has expired.";
-  bump(s, o.from, s.player, 8);
+  bump(s, o.from, who, 8);
   planAll(s);
   return `Deal with ${them.name}.`;
 }
 
-export function recruit(s: GameState, island: number): boolean {
-  const me = s.nations[s.player];
-  if (s.hold[island].owner !== s.player || me.gold < RECRUIT_COST) return false;
+export function recruit(s: GameState, island: number, who = s.player): boolean {
+  const me = s.nations[who];
+  if (s.hold[island].owner !== who || me.gold < RECRUIT_COST) return false;
   me.gold -= RECRUIT_COST;
   s.hold[island].troops += RECRUIT_TROOPS;
   return true;
@@ -443,17 +470,20 @@ function threat(s: GameState, me: number, i: number): number {
 export function planAll(s: GameState) {
   s.aiOrders = [];
   for (const n of s.nations) if (n.alive && !n.isPlayer) s.aiOrders.push(...planFor(s, n.id));
-  // player's arrows may now point at something they can't (status changed)
-  s.playerOrders = s.playerOrders.filter((o) => canTarget(s, s.player, o.from, o.to).ok);
-  for (const o of s.playerOrders) {
-    const c = canTarget(s, s.player, o.from, o.to);
-    o.betray = c.betray || undefined;
-  }
+  // people's arrows may now point at something they can't (status changed)
+  s.playerOrders = fixOrders(s, s.playerOrders);
 }
 
-/** Plans the player can see: their own and their allies', minus betrayals. */
-export function visibleAllyOrders(s: GameState): Order[] {
-  return s.aiOrders.filter((o) => s.status[s.player][o.nation] === "ally" && !(o.betray && s.hold[o.to].owner === s.player));
+/** Drop arrows that no longer make sense and refresh their betrayal flag. */
+export function fixOrders(s: GameState, orders: Order[]): Order[] {
+  const out = orders.filter((o) => canTarget(s, o.nation, o.from, o.to).ok);
+  for (const o of out) o.betray = canTarget(s, o.nation, o.from, o.to).betray || undefined;
+  return out;
+}
+
+/** Plans `who` can see of their allies' (computer and human), minus betrayals aimed at them. */
+export function visibleAllyOrders(s: GameState, who = s.player, humanPlans: Order[] = []): Order[] {
+  return [...s.aiOrders, ...humanPlans].filter((o) => o.nation !== who && s.status[who][o.nation] === "ally" && !(o.betray && s.hold[o.to].owner === who));
 }
 
 // ---------------------------------------------------------------------------
@@ -558,13 +588,13 @@ export function endTurn(s: GameState): TurnResult {
         h.owner = o.nation;
         h.troops = f.left;
         battles.push({ order: o, island: to, result: "captured", before: b, after: { ...h } });
-        if (o.nation === s.player || prev === s.player || prev >= 0) {
+        if (s.nations[o.nation].isPlayer || prev >= 0) {
           say(s, { kind: "capture", nations: [o.nation, prev], text: `${s.nations[o.nation].name} takes ${isl.name}${prev >= 0 ? ` from ${s.nations[prev].name}` : ""}.` });
         }
       } else {
         h.troops = f.left;
         battles.push({ order: o, island: to, result: "repelled", before: b, after: { ...h } });
-        if (o.nation === s.player || h.owner === s.player) say(s, { kind: "info", nations: [h.owner, o.nation], text: `${isl.name} holds! ${s.nations[o.nation].name} is thrown back.` });
+        if (s.nations[o.nation].isPlayer || (h.owner >= 0 && s.nations[h.owner].isPlayer)) say(s, { kind: "info", nations: [h.owner, o.nation], text: `${isl.name} holds! ${s.nations[o.nation].name} is thrown back.` });
       }
     }
   }
@@ -626,11 +656,11 @@ function aiDiplomacy(s: GameState) {
         // offers to the player
         if (roll(s) > 0.35) continue;
         if (st === "war" && s.turn - s.since[a.id][b.id] > 3 && strengthOf(s, a.id) < strengthOf(s, b.id) * 0.9 && roll(s) < 0.5)
-          s.offers.push({ from: a.id, kind: "peace", text: `${a.name} sends a white flag. "Peace?"` });
+          s.offers.push({ from: a.id, to: b.id, kind: "peace", text: `${a.name} sends a white flag. "Peace?"` });
         else if (st === "peace" && !s.trade[a.id][b.id] && trust + ta.trade * 40 > 25)
-          s.offers.push({ from: a.id, kind: "trade", text: `${a.name} offers a trade route. +3 gold a turn each.` });
+          s.offers.push({ from: a.id, to: b.id, kind: "trade", text: `${a.name} offers a trade route. +3 gold a turn each.` });
         else if (st === "peace" && (trust > 35 || (commonEnemy(s, a.id, b.id) !== null && trust > 0)))
-          s.offers.push({ from: a.id, kind: "ally", text: `${a.name} proposes an alliance${commonEnemy(s, a.id, b.id) !== null ? ` against ${s.nations[commonEnemy(s, a.id, b.id)!].name}` : ""}.` });
+          s.offers.push({ from: a.id, to: b.id, kind: "ally", text: `${a.name} proposes an alliance${commonEnemy(s, a.id, b.id) !== null ? ` against ${s.nations[commonEnemy(s, a.id, b.id)!].name}` : ""}.` });
         continue;
       }
       if (b.id < a.id) continue; // AI pairs decide once
@@ -657,7 +687,9 @@ export const WIN_SHARE = 0.6;
 
 function checkEnd(s: GameState) {
   const total = s.islands.length;
-  if (!s.nations[s.player].alive) {
+  // every person's flag has fallen (one person: theirs)
+  const people = s.nations.filter((n) => n.isPlayer);
+  if (people.length && people.every((n) => !n.alive)) {
     s.lost = true;
     return;
   }
@@ -666,7 +698,7 @@ function checkEnd(s: GameState) {
     const others = s.nations.filter((o) => o.alive && o.id !== n.id);
     if (islandsOf(s, n.id) >= Math.ceil(total * WIN_SHARE) || others.length === 0) {
       s.winner = n.id;
-      if (n.id !== s.player) s.lost = true;
+      if (!n.isPlayer) s.lost = true;
       say(s, { kind: "info", nations: [n.id], text: `${n.name} rules the archipelago.` });
       return;
     }

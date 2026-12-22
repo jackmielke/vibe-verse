@@ -674,8 +674,8 @@ const WORLDS_RAW: WorldEntry[] = [
     emoji: "🚩",
     kind: "game",
     blurb:
-      "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Inspired by the Six-Flag War films.",
-    status: "Playable on phone and desktop, vs five computer nations",
+      "Six nations, one archipelago of squiggly islands. Draw your plan arrows, press GO, and every flag moves at once. Conquer islands, open trade routes, sign alliances, send gifts, make peace, or betray your ally with a surprise attack. Play the computer, or start a room and send friends the link: up to six people, one flag each. Inspired by the Six-Flag War films.",
+    status: "Playable on phone and desktop, alone or online with up to six friends",
     accent: "#ffd23f",
     featured: true,
     source: "src/flagwar",

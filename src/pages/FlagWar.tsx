@@ -9,6 +9,9 @@
  * Rules: `src/flagwar/game.ts`. Map: `map.ts`. Drawing: `render.ts`.
  * `?shot` opens a game several turns in with arrows on the board (card art),
  * and `window.__flagwar` exposes the state for scripts.
+ *
+ * Online: `?room=ABCD` is a room by link (`src/flagwar/room.ts`); `?net=local`
+ * plays it between tabs of one browser, which is how it is checked here.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,6 +22,8 @@ import {
   type GameState, type Headline, type Order, type Proposal, type TurnResult,
 } from "@/flagwar/game";
 import { hitIsland, type MapSize } from "@/flagwar/map";
+import { deviceId, openTransport, roomCode, type NetMode, type Transport } from "@/flagwar/net";
+import { Room, type Act } from "@/flagwar/room";
 import {
   View, arrowCurve, drawArrow, drawBadges, drawIslands, drawOrders, drawSea, nationColor, pointAlong,
 } from "@/flagwar/render";
@@ -110,6 +115,15 @@ export default function FlagWar() {
   const [banners, setBanners] = useState<Headline[]>([]);
   const [help, setHelp] = useState(false);
   const [wide, setWide] = useState(() => window.innerWidth >= 900);
+  // online
+  const [room, setRoom] = useState<Room | null>(null);
+  const [netErr, setNetErr] = useState<string | null>(null);
+  const [myName, setMyName] = useState(() => { try { return localStorage.getItem("flagwar:name") || ""; } catch { return ""; } });
+  const [fallenSeen, setFallenSeen] = useState(false);
+  const roomRef = useRef<Room | null>(null);
+  roomRef.current = room;
+  const transportRef = useRef<Transport | null>(null);
+  const planTimer = useRef(0);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -136,6 +150,93 @@ export default function FlagWar() {
     setSelOrder(null);
     setBanners([]);
     save(s);
+  }, []);
+
+  // ------------------------------------------------------------------ online
+  const netMode: NetMode = params.get("net") === "local" ? "local" : "online";
+  const openRoom = useCallback(async (code: string, create: boolean) => {
+    setNetErr(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("room", code);
+    window.history.replaceState(null, "", url.toString());
+    const tr = await openTransport(netMode, code);
+    if (!tr) {
+      setNetErr("Couldn't reach the server. Check your connection and try again.");
+      return;
+    }
+    transportRef.current?.close();
+    transportRef.current = tr;
+    let name = myName.trim();
+    if (!name) {
+      name = `Captain ${Math.floor(10 + Math.random() * 89)}`;
+      setMyName(name);
+    }
+    const r = new Room({ id: deviceId(), name, send: (w) => tr.send(w), create, size });
+    tr.receive((w) => r.receive(w));
+    r.onChange = () => {
+      setGame(r.lobby?.started ? r.state : null);
+      rerender();
+    };
+    r.onNote = (t) => flash(t);
+    r.onResult = (result, st) => {
+      const departed = result.before.map(() => 0);
+      for (const o of result.orders) departed[o.from] += o.n;
+      animRef.current = { start: performance.now(), result, departed };
+      setSelOrder(null);
+      setSelected(null);
+      const me = st.player;
+      const important = result.headlines.filter((h) =>
+        h.kind === "betray" || h.kind === "fall" || h.kind === "war" || h.kind === "ally" ||
+        (h.nations.includes(me) && h.kind !== "info") || (h.kind === "info" && h.nations.includes(me)));
+      window.setTimeout(() => setBanners(important.slice(-4)), (PLANS_T + MARCH_T + BURST_T) * 1000);
+    };
+    setRoom(r);
+  }, [netMode, myName, size, flash, rerender]);
+
+  const leaveRoom = useCallback(() => {
+    roomRef.current?.leave();
+    transportRef.current?.close();
+    transportRef.current = null;
+    setRoom(null);
+    setGame(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+
+  // a room by link
+  useEffect(() => {
+    const code = params.get("room");
+    if (code) void openRoom(code.toUpperCase().slice(0, 12), false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!room) return;
+    const h = window.setInterval(() => room.tick(), 1000);
+    const bye = () => room.leave();
+    window.addEventListener("pagehide", bye);
+    return () => {
+      window.clearInterval(h);
+      window.removeEventListener("pagehide", bye);
+    };
+  }, [room]);
+
+  useEffect(() => () => { roomRef.current?.leave(); transportRef.current?.close(); }, []);
+
+  useEffect(() => {
+    try { if (myName.trim()) localStorage.setItem("flagwar:name", myName.trim()); } catch { /* fine */ }
+  }, [myName]);
+
+  /** Arrows changed: tell the room (and stop being ready). */
+  const syncPlan = useCallback(() => {
+    const r = roomRef.current;
+    if (!r) return;
+    window.clearTimeout(planTimer.current);
+    planTimer.current = window.setTimeout(() => {
+      const s = gameRef.current;
+      if (s && r.myNation() !== null) r.setPlan(s.playerOrders, false);
+    }, 250);
   }, []);
 
   // ?shot: a game several turns in, with plans drawn
@@ -254,7 +355,7 @@ export default function FlagWar() {
           }
         }
       } else if (!anim && s.winner === null && !s.lost) {
-        drawOrders(ctx, v, s, visibleAllyOrders(s), { ghost: true });
+        drawOrders(ctx, v, s, visibleAllyOrders(s, s.player, roomRef.current?.humanPlans() ?? []), { ghost: true });
         drawOrders(ctx, v, s, s.playerOrders, { selected: ui.selOrder, labels: labelsRef.current });
       }
       drawBadges(ctx, v, s, { hold, selected: ui.selected, dropTargets, hover: hoverRef.current, landView: ui.landView, time, bursts });
@@ -277,7 +378,11 @@ export default function FlagWar() {
   }, [game, rerender]);
 
   // ------------------------------------------------------------------ input
-  const busy = () => animRef.current !== null || !game || game.winner !== null || game.lost;
+  const busy = () => {
+    if (animRef.current !== null || !game || game.winner !== null || game.lost) return true;
+    const r = roomRef.current;
+    return !!r && (r.myNation() === null || !game.nations[game.player].alive);
+  };
 
   const pointerXY = (e: React.PointerEvent) => {
     const r = canvasRef.current!.getBoundingClientRect();
@@ -347,6 +452,7 @@ export default function FlagWar() {
     }
     const o: Order = { nation: s.player, from: d.from, to, n: avail, betray: c.betray || undefined };
     s.playerOrders = [...others, o];
+    syncPlan();
     if (c.betray) flash(`Betrayal planned! ${s.nations[s.hold[to].owner].name} won't see it coming (+50% surprise).`);
     setSelOrder(o);
     setSelected(null);
@@ -356,6 +462,15 @@ export default function FlagWar() {
   const go = useCallback(() => {
     const s = gameRef.current;
     if (!s || animRef.current || s.winner !== null || s.lost) return;
+    const r = roomRef.current;
+    if (r) {
+      // online: GO means "I'm ready"; the turn goes when everybody is
+      if (r.myNation() === null || !s.nations[s.player].alive) return;
+      window.clearTimeout(planTimer.current);
+      r.setPlan(s.playerOrders, !r.myReady);
+      rerender();
+      return;
+    }
     const result = endTurn(s);
     const departed = result.before.map(() => 0);
     for (const o of result.orders) departed[o.from] += o.n;
@@ -367,6 +482,7 @@ export default function FlagWar() {
     window.setTimeout(() => setBanners(important.slice(-4)), (PLANS_T + MARCH_T + BURST_T) * 1000);
     save(s);
     if (s.winner !== null || s.lost) clearSave();
+    // (online rooms return earlier; nothing of theirs is saved here)
     rerender();
   }, [rerender]);
 
@@ -388,11 +504,12 @@ export default function FlagWar() {
         const s = gameRef.current;
         s.playerOrders = s.playerOrders.filter((o) => o !== uiRef.current.selOrder);
         setSelOrder(null);
+        syncPlan();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+  }, [go, syncPlan]);
 
   useEffect(() => {
     (window as unknown as { __flagwar?: unknown }).__flagwar = {
@@ -405,10 +522,15 @@ export default function FlagWar() {
         rerender();
       },
       view: () => viewRef.current,
+      room: () => roomRef.current,
+      open: (code: string, create = false) => openRoom(code, create),
     };
-  }, [go, start, rerender]);
+  }, [go, start, rerender, openRoom]);
 
   // ------------------------------------------------------------------ setup screen
+  if (!game && room) {
+    return <OnlineLobby room={room} name={myName} setName={(n) => { setMyName(n); room.rename(n); }} onLeave={leaveRoom} />;
+  }
   if (!game) {
     return (
       <div style={{ minHeight: "100dvh", background: "#3d7fc6", color: "#fff", fontFamily: "system-ui, sans-serif", overflowY: "auto" }}>
@@ -448,6 +570,16 @@ export default function FlagWar() {
               Raise the flag of {NATION_DEFS[pick].name} ▶
             </button>
           </div>
+          <h2 style={h2}>Play with friends</h2>
+          <div style={{ background: "rgba(0,0,0,0.15)", borderRadius: 16, padding: 16 }}>
+            <div style={{ fontSize: 15, opacity: 0.92, marginBottom: 12 }}>Up to six people, one flag each, the computer plays the rest. Everybody draws arrows, presses Ready, and the turn goes at once. Allies see each other's plans. Betrayal still works.</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <input value={myName} onChange={(e) => setMyName(e.target.value.slice(0, 24))} placeholder="Your name" style={input} />
+              <button onClick={() => void openRoom(roomCode(), true)} style={btn("#fff", "#11296e")}>Start a room ▶</button>
+              <JoinBox onJoin={(code) => void openRoom(code, false)} />
+            </div>
+            {netErr && <div style={{ marginTop: 10, color: "#ffe0e0", fontWeight: 700 }}>{netErr}</div>}
+          </div>
           <HowTo />
         </div>
       </div>
@@ -462,29 +594,44 @@ export default function FlagWar() {
   const selIsl = selected !== null ? s.islands[selected] : null;
   const selHold = selected !== null ? s.hold[selected] : null;
 
+  const online = room !== null;
+  const mySeat = room?.mySeat();
+  const spectating = online && (mySeat === undefined || !me.alive);
+  const send = (a: Act) => room?.act(a);
   const act = (to: number, kind: Proposal) => {
+    if (online) return send({ k: "propose", to, kind });
     const r = propose(s, to, kind);
     flash(r.text);
+    rerender();
+  };
+  const myOffers = s.offers.map((o, i) => ({ o, i })).filter(({ o }) => o.to === s.player && !spectating);
+  const answer = (i: number, accept: boolean) => {
+    const o = s.offers[i];
+    if (online) return send({ k: "answer", from: o.from, kind: o.kind, accept });
+    flash(answerOffer(s, i, accept));
     rerender();
   };
 
   const nationsPanel = (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {s.offers.map((o, i) => (
+      {myOffers.map(({ o, i }) => (
         <div key={`${o.from}-${o.kind}`} style={{ background: "#fff8d6", color: "#3a2c00", borderRadius: 12, padding: 10, border: "2px solid #f2c230" }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 700, fontSize: 14 }}>
             <FlagIcon kind={s.nations[o.from].flag} color={s.nations[o.from].color} w={27} h={18} />
             {o.text}
           </div>
           <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            <button style={small("#2e7d32", "#fff")} onClick={() => { flash(answerOffer(s, i, true)); rerender(); }}>Accept</button>
-            <button style={small("#e0e0e0", "#222")} onClick={() => { flash(answerOffer(s, i, false)); rerender(); }}>Decline</button>
+            <button style={small("#2e7d32", "#fff")} onClick={() => answer(i, true)}>Accept</button>
+            <button style={small("#e0e0e0", "#222")} onClick={() => answer(i, false)}>Decline</button>
           </div>
         </div>
       ))}
-      {s.nations.filter((n) => n.id !== s.player).map((n) => {
+      {spectating && online && mySeat === undefined && <div style={{ fontSize: 13, color: "#333", fontWeight: 600 }}>You're watching. Take over any flag the computer is playing.</div>}
+      {s.nations.filter((n) => n.id !== s.player || (online && mySeat === undefined)).map((n) => {
         const st = s.status[s.player][n.id];
         const trust = Math.round(s.trust[n.id][s.player]);
+        const person = room?.seatOf(n.id);
+        const away = person && !room!.live(person.id);
         return (
           <div key={n.id} style={{ background: "#fff", color: "#111", borderRadius: 12, padding: 10, opacity: n.alive ? 1 : 0.45, borderLeft: `6px solid ${n.color}` }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -496,13 +643,17 @@ export default function FlagWar() {
                   {n.alive && s.trade[s.player][n.id] && <span title="Trade route" style={chip("#8a6a07")}>TRADE</span>}
                   {n.betrayals > 0 && <span title="Has betrayed an ally" style={chip("#111")}>🗡 {n.betrayals}</span>}
                 </div>
+                {person && <div style={{ fontSize: 12.5, fontWeight: 700, color: "#11296e" }}>👤 {person.name}{away ? " (away, computer steering)" : room!.isReady(n.id) ? " ✓ ready" : " · planning"}</div>}
                 <div style={{ fontSize: 12, color: "#555" }}>
                   {n.alive ? `${islandsOf(s, n.id)} islands · ${troopsOf(s, n.id)} troops · ${n.gold} gold` : "Fallen"}
                 </div>
               </div>
-              {n.alive && <div title={`Feels ${trust} about you`} style={{ fontSize: 22 }}>{mood(trust - me.betrayals * 12)}</div>}
+              {n.alive && !(person && n.isPlayer) && !spectating && <div title={`Feels ${trust} about you`} style={{ fontSize: 22 }}>{mood(trust - me.betrayals * 12)}</div>}
             </div>
-            {n.alive && (
+            {n.alive && online && mySeat === undefined && !person && (
+              <button style={{ ...small("#11296e", "#fff"), marginTop: 6 }} onClick={() => room!.sit(n.id)}>Take over this flag</button>
+            )}
+            {n.alive && !spectating && (
               <>
                 <div style={{ fontSize: 12, color: "#666", margin: "4px 0 6px" }}>{n.motto}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -513,6 +664,7 @@ export default function FlagWar() {
                   {st === "ally" && <button style={small("#eeeeee", "#b3261e")} onClick={() => act(n.id, "break")}>Break alliance</button>}
                   {s.trade[s.player][n.id] && <button style={small("#eeeeee", "#555")} onClick={() => act(n.id, "endtrade")}>End trade</button>}
                 </div>
+                {n.isPlayer && st !== "ally" && <div style={{ fontSize: 11.5, color: "#555", marginTop: 6 }}>A person: trade, alliance and peace wait for their answer.</div>}
                 {st === "ally" && <div style={{ fontSize: 11.5, color: "#2e7d32", marginTop: 6 }}>Ally: you see their plans as dashed arrows. Attack them and it's a betrayal (+50% surprise, everyone remembers).</div>}
               </>
             )}
@@ -535,14 +687,14 @@ export default function FlagWar() {
   const panelBody = (
     <>
       <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-        <button style={tab(panel === "nations")} onClick={() => setPanel("nations")}>Nations{s.offers.length ? ` (${s.offers.length} offer${s.offers.length > 1 ? "s" : ""})` : ""}</button>
+        <button style={tab(panel === "nations")} onClick={() => setPanel("nations")}>Nations{myOffers.length ? ` (${myOffers.length} offer${myOffers.length > 1 ? "s" : ""})` : ""}</button>
         <button style={tab(panel === "log")} onClick={() => setPanel("log")}>War log</button>
       </div>
       {panel === "nations" ? nationsPanel : logPanel}
     </>
   );
 
-  const won = s.winner === s.player;
+  const won = s.winner === s.player && !(online && !mySeat);
   const done = s.winner !== null || s.lost;
 
   return (
@@ -561,21 +713,28 @@ export default function FlagWar() {
           <div style={{ width: wide ? 118 : 108, flexShrink: 0 }} />
           {wide && <FlagIcon kind={me.flag} color={me.color} w={33} h={22} />}
           <div style={{ lineHeight: 1.1, minWidth: 0 }}>
-            <div style={{ fontWeight: 900, fontSize: 15, whiteSpace: "nowrap" }}>{wide ? `${me.name} · ` : ""}Turn {s.turn}</div>
+            <div style={{ fontWeight: 900, fontSize: 15, whiteSpace: "nowrap" }}>{online && mySeat === undefined ? "Watching · " : wide ? `${me.name} · ` : ""}Turn {s.turn}{online && wide ? ` · Room ${new URL(window.location.href).searchParams.get("room") ?? ""}` : ""}</div>
             <div style={{ fontSize: 12.5, opacity: 0.9, whiteSpace: "nowrap" }}>🪙 {me.gold} (+{incomeOf(s, s.player)}) · 🏝 {islandsOf(s, s.player)}/{need}</div>
           </div>
           <div style={{ flex: 1 }} />
           <button title="Landscape view (L)" onClick={() => setLandView((v) => !v)} style={small(landView ? "#fff" : "rgba(255,255,255,0.2)", landView ? "#111" : "#fff")}>{wide ? (landView ? "Flags" : "Land") : landView ? "🚩" : "🗺"}</button>
           <button title="How to play" onClick={() => setHelp(true)} style={small("rgba(255,255,255,0.2)", "#fff")}>?</button>
-          <button onClick={go} disabled={animating || done} style={{
-            ...btn("#ffd23f", "#111"), padding: wide ? "10px 18px" : "9px 12px", fontSize: 16, whiteSpace: "nowrap", opacity: animating || done ? 0.5 : 1, boxShadow: "0 3px 0 rgba(0,0,0,0.25)",
-          }}>GO ▶{s.playerOrders.length ? ` ${s.playerOrders.length}` : ""}</button>
+          {!spectating && (
+            <button onClick={go} disabled={animating || done} style={{
+              ...btn(online && room!.myReady ? "#2e7d32" : "#ffd23f", online && room!.myReady ? "#fff" : "#111"), padding: wide ? "10px 18px" : "9px 12px", fontSize: 16, whiteSpace: "nowrap", opacity: animating || done ? 0.5 : 1, boxShadow: "0 3px 0 rgba(0,0,0,0.25)",
+            }}>{online ? (room!.myReady ? "READY ✓" : "READY ▶") : "GO ▶"}{!online || !room!.myReady ? (s.playerOrders.length ? ` ${s.playerOrders.length}` : "") : ""}</button>
+          )}
         </div>
 
+        {/* online: who are we waiting for */}
+        {online && !done && (
+          <ReadyStrip room={room!} s={s} top={60} />
+        )}
+
         {/* hint */}
-        {s.turn <= 2 && !s.playerOrders.length && !animating && (
-          <div style={{ position: "absolute", top: 62, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.55)", padding: "8px 14px", borderRadius: 999, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", pointerEvents: "none", maxWidth: "94%", overflow: "hidden", textOverflow: "ellipsis" }}>
-            Drag from your island to a neighbour to draw a plan arrow, then GO
+        {s.turn <= 2 && !s.playerOrders.length && !animating && !spectating && (
+          <div style={{ position: "absolute", top: online ? 104 : 62, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.55)", padding: "8px 14px", borderRadius: 999, fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", pointerEvents: "none", maxWidth: "94%", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {online ? "Drag from your island to a neighbour, then READY" : "Drag from your island to a neighbour to draw a plan arrow, then GO"}
           </div>
         )}
 
@@ -616,8 +775,8 @@ export default function FlagWar() {
                 <div style={{ fontSize: 12.5, color: "#555" }}>
                   Pays {1 + LANDS[selIsl.land].gold} gold, grows {1 + LANDS[selIsl.land].grow} troops a turn. Defence ×{LANDS[selIsl.land].def}.
                 </div>
-                {selHold.owner === s.player && (
-                  <button disabled={me.gold < RECRUIT_COST} onClick={() => { if (recruit(s, selIsl.id)) { flash(`+${RECRUIT_TROOPS} troops on ${selIsl.name}`); save(s); rerender(); } }}
+                {selHold.owner === s.player && !spectating && (
+                  <button disabled={me.gold < RECRUIT_COST} onClick={() => { if (online) return send({ k: "recruit", island: selIsl.id }); if (recruit(s, selIsl.id)) { flash(`+${RECRUIT_TROOPS} troops on ${selIsl.name}`); save(s); rerender(); } }}
                     style={{ ...small("#2251d6", "#fff", me.gold < RECRUIT_COST), marginTop: 8 }}>
                     Recruit +{RECRUIT_TROOPS} troops ({RECRUIT_COST} gold)
                   </button>
@@ -639,12 +798,12 @@ export default function FlagWar() {
                   const max = Math.max(1, s.hold[selOrder.from].troops - 1 - committed(s.playerOrders.filter((o) => o !== selOrder), selOrder.from));
                   return (
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <input type="range" min={1} max={max} value={Math.min(selOrder.n, max)} onChange={(e) => { selOrder.n = Number(e.target.value); rerender(); }} style={{ flex: 1 }} />
+                      <input type="range" min={1} max={max} value={Math.min(selOrder.n, max)} onChange={(e) => { selOrder.n = Number(e.target.value); syncPlan(); rerender(); }} style={{ flex: 1 }} />
                       <b style={{ width: 28, textAlign: "right" }}>{selOrder.n}</b>
                     </div>
                   );
                 })()}
-                <button onClick={() => { s.playerOrders = s.playerOrders.filter((o) => o !== selOrder); setSelOrder(null); }} style={{ ...small("#b3261e", "#fff"), marginTop: 8 }}>Remove arrow</button>
+                <button onClick={() => { s.playerOrders = s.playerOrders.filter((o) => o !== selOrder); setSelOrder(null); syncPlan(); }} style={{ ...small("#b3261e", "#fff"), marginTop: 8 }}>Remove arrow</button>
               </>
             )}
           </div>
@@ -657,7 +816,7 @@ export default function FlagWar() {
         {/* phone: bottom bar */}
         {!wide && (
           <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 60, display: "flex", gap: 8, alignItems: "center", padding: "0 10px", background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.3))" }}>
-            <button onClick={() => { setPanel("nations"); setSheetOpen(true); }} style={{ ...btn("#fff", "#111"), flex: 1 }}>🤝 Nations{s.offers.length ? ` (${s.offers.length})` : ""}</button>
+            <button onClick={() => { setPanel("nations"); setSheetOpen(true); }} style={{ ...btn("#fff", "#111"), flex: 1 }}>🤝 Nations{myOffers.length ? ` (${myOffers.length})` : ""}</button>
             <button onClick={() => { setPanel("log"); setSheetOpen(true); }} style={{ ...btn("rgba(255,255,255,0.9)", "#111"), flex: 1 }}>📜 Log</button>
           </div>
         )}
@@ -674,11 +833,24 @@ export default function FlagWar() {
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
             <div style={{ background: "#fff", color: "#111", borderRadius: 18, padding: 22, maxWidth: 420, width: "100%", textAlign: "center" }}>
               {s.winner !== null && <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><FlagIcon kind={s.nations[s.winner].flag} color={s.nations[s.winner].color} w={90} h={60} /></div>}
-              <div style={{ fontSize: 30, fontWeight: 900 }}>{won ? "VICTORY" : "DEFEAT"}</div>
+              <div style={{ fontSize: 30, fontWeight: 900 }}>{spectating && !won ? "THE WAR IS OVER" : won ? "VICTORY" : "DEFEAT"}</div>
               <div style={{ margin: "8px 0 16px", color: "#444" }}>
-                {won ? `${me.name} rules the archipelago after ${s.turn - 1} turns.` : s.winner !== null ? `${s.nations[s.winner].name} rules the archipelago.` : `The flag of ${me.name} has fallen.`}
+                {won ? `${me.name} rules the archipelago after ${s.turn - 1} turns.` : s.winner !== null ? `${s.nations[s.winner].name}${online && room!.seatOf(s.winner) ? ` (${room!.seatOf(s.winner)!.name})` : ""} rules the archipelago.` : online ? "Every person's flag has fallen. The computer wins this one." : `The flag of ${me.name} has fallen.`}
               </div>
-              <button onClick={() => { clearSave(); setGame(null); }} style={btn("#ffd23f", "#111", true)}>New war</button>
+              {!online && <button onClick={() => { clearSave(); setGame(null); }} style={btn("#ffd23f", "#111", true)}>New war</button>}
+              {online && room!.isHost() && <button onClick={() => room!.start()} style={btn("#ffd23f", "#111", true)}>Another war, same room</button>}
+              {online && !room!.isHost() && <div style={{ color: "#666", fontSize: 14 }}>The host can start another war in this room.</div>}
+              {online && <div style={{ marginTop: 10 }}><button onClick={leaveRoom} style={small("#eee", "#333")}>Leave the room</button></div>}
+            </div>
+          </div>
+        )}
+
+        {online && !done && !animating && mySeat && !me.alive && !fallenSeen && (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+            <div style={{ background: "#fff", color: "#111", borderRadius: 18, padding: 22, maxWidth: 420, width: "100%", textAlign: "center" }}>
+              <div style={{ fontSize: 28, fontWeight: 900 }}>YOUR FLAG HAS FALLEN</div>
+              <div style={{ margin: "8px 0 16px", color: "#444" }}>The war goes on without {me.name}. Stay and watch who wins.</div>
+              <button onClick={() => setFallenSeen(true)} style={btn("#ffd23f", "#111", true)}>Watch the war</button>
             </div>
           </div>
         )}
@@ -689,7 +861,7 @@ export default function FlagWar() {
               <HowTo />
               <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
                 <button onClick={() => setHelp(false)} style={btn("#fff", "#111")}>Back to the war</button>
-                <button onClick={() => { clearSave(); setHelp(false); setGame(null); }} style={btn("rgba(255,255,255,0.2)", "#fff")}>Quit to menu</button>
+                <button onClick={() => { setHelp(false); if (online) leaveRoom(); else { clearSave(); setGame(null); } }} style={btn("rgba(255,255,255,0.2)", "#fff")}>{online ? "Leave the room" : "Quit to menu"}</button>
               </div>
             </div>
           </div>
@@ -728,6 +900,152 @@ function HowTo() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------- online
+
+function JoinBox({ onJoin }: { onJoin: (code: string) => void }) {
+  const [code, setCode] = useState("");
+  const ok = code.trim().length >= 4;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (ok) onJoin(code.trim().toUpperCase()); }} style={{ display: "flex", gap: 6 }}>
+      <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))} placeholder="Room code" style={{ ...input, width: 120, letterSpacing: "0.12em" }} />
+      <button type="submit" disabled={!ok} style={{ ...btn("rgba(255,255,255,0.2)", "#fff"), opacity: ok ? 1 : 0.5 }}>Join</button>
+    </form>
+  );
+}
+
+/** Who has pressed Ready, and the hurry clock once half the room has. */
+function ReadyStrip({ room, s, top }: { room: Room; s: GameState; top: number }) {
+  const [, setT] = useState(0);
+  useEffect(() => {
+    const h = window.setInterval(() => setT((t) => t + 1), 500);
+    return () => window.clearInterval(h);
+  }, []);
+  const need = room.waitingOn();
+  if (!need.length) return null;
+  const deadline = room.lobby?.deadline ?? null;
+  const left = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null;
+  const ready = need.filter((n) => room.isReady(n)).length;
+  return (
+    <div style={{ position: "absolute", top, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 6, alignItems: "center", background: "rgba(0,0,0,0.45)", padding: "5px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 700, whiteSpace: "nowrap", pointerEvents: "none", maxWidth: "96%", overflow: "hidden" }}>
+      {need.map((n) => {
+        const seat = room.seatOf(n);
+        const r = room.isReady(n);
+        return (
+          <span key={n} style={{ display: "flex", alignItems: "center", gap: 4, opacity: r ? 1 : 0.6 }}>
+            <FlagIcon kind={s.nations[n].flag} color={s.nations[n].color} w={18} h={12} />
+            {(seat?.name ?? s.nations[n].name).slice(0, 10)}{r ? " ✓" : ""}
+          </span>
+        );
+      })}
+      <span style={{ opacity: 0.85 }}>· {ready}/{need.length} ready{left !== null ? ` · goes in ${left}s` : ""}</span>
+    </div>
+  );
+}
+
+function OnlineLobby({ room, name, setName, onLeave }: { room: Room; name: string; setName: (n: string) => void; onLeave: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const L = room.lobby;
+  const code = new URL(window.location.href).searchParams.get("room") ?? "";
+  const link = (() => {
+    const u = new URL(window.location.href);
+    u.search = "";
+    u.searchParams.set("room", code);
+    const net = new URL(window.location.href).searchParams.get("net");
+    if (net) u.searchParams.set("net", net);
+    return u.toString();
+  })();
+  const share = async () => {
+    try {
+      if (navigator.share && window.innerWidth < 900) await navigator.share({ title: "Flag War", text: "Join my Flag War", url: link });
+      else {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* cancelled */
+    }
+  };
+  const host = room.isHost();
+  const mine = room.myNation();
+  const here = [...room.seen.entries()].filter(([id]) => room.live(id));
+  return (
+    <div style={{ minHeight: "100dvh", background: "#3d7fc6", color: "#fff", fontFamily: "system-ui, sans-serif", overflowY: "auto" }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "20px 16px 40px" }}>
+        <button onClick={onLeave} style={{ background: "none", border: "none", color: "#fff", opacity: 0.85, fontWeight: 600, fontSize: 16, cursor: "pointer", padding: 0 }}>← Leave the room</button>
+        <h1 style={{ fontSize: "clamp(34px, 8vw, 60px)", fontWeight: 900, letterSpacing: "-0.02em", margin: "14px 0 4px", textShadow: "0 4px 0 rgba(0,0,0,0.2)" }}>FLAG WAR · ONLINE</h1>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", margin: "8px 0 4px" }}>
+          <div style={{ background: "#fff", color: "#11296e", borderRadius: 12, padding: "8px 14px", fontWeight: 900, fontSize: 26, letterSpacing: "0.18em" }}>{code}</div>
+          <button onClick={() => void share()} style={btn("#ffd23f", "#111")}>{copied ? "Link copied ✓" : "Invite friends"}</button>
+        </div>
+        <div style={{ fontSize: 14, opacity: 0.85 }}>Send the link, or tell them the code. Anybody who opens it joins this room.</div>
+
+        {!L || L.started ? (
+          <div style={{ marginTop: 28, fontSize: 18, fontWeight: 700 }}>{L ? "The war has started. Joining…" : "Looking for the room…"}</div>
+        ) : (
+          <>
+            <h2 style={h2}>Your name</h2>
+            <input value={name} onChange={(e) => setName(e.target.value.slice(0, 24))} placeholder="Your name" style={input} />
+
+            <h2 style={h2}>Pick your flag {mine !== null ? "" : "(or just watch)"}</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
+              {NATION_DEFS.map((n, i) => {
+                const seat = L.seats.find((x) => x.nation === i);
+                const me = seat?.id === room.id;
+                const taken = seat && !me;
+                return (
+                  <button key={n.name} disabled={!!taken} onClick={() => room.sit(me ? null : i)} style={{
+                    display: "flex", gap: 12, alignItems: "center", padding: 12, borderRadius: 14, cursor: taken ? "default" : "pointer", textAlign: "left",
+                    background: me ? "#fff" : taken ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.14)", color: me ? "#111" : "#fff",
+                    border: me ? `3px solid ${n.color}` : "3px solid transparent",
+                  }}>
+                    <FlagIcon kind={n.flag} color={n.color} w={54} h={36} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, fontSize: 17 }}>{n.name}</div>
+                      <div style={{ fontSize: 13, opacity: 0.85 }}>{seat ? `👤 ${seat.name}${me ? " (you, tap to stand up)" : ""}` : "Computer"}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <h2 style={h2}>Map</h2>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {(["small", "medium", "large"] as const).map((z) => (
+                <button key={z} disabled={!host} onClick={() => room.setSize(z)} style={{ ...btn(L.size === z ? "#fff" : "rgba(255,255,255,0.14)", L.size === z ? "#111" : "#fff"), cursor: host ? "pointer" : "default" }}>
+                  {z === "small" ? "Small, 18 islands" : z === "medium" ? "Medium, 26 islands" : "Large, 34 islands"}
+                </button>
+              ))}
+            </div>
+
+            <h2 style={h2}>Here now</h2>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {here.map(([id, p]) => (
+                <span key={id} style={{ background: "rgba(255,255,255,0.18)", borderRadius: 999, padding: "6px 12px", fontWeight: 700, fontSize: 14 }}>
+                  {id === room.id ? `${name || p.name} (you)` : p.name}{id === L.host ? " · host" : ""}
+                </span>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 26 }}>
+              {host ? (
+                <button disabled={!L.seats.length} onClick={() => room.start()} style={{ ...btn("#ffd23f", "#111", true), opacity: L.seats.length ? 1 : 0.5 }}>
+                  {L.seats.length ? `Start the war, ${L.seats.length} ${L.seats.length === 1 ? "person" : "people"} + ${6 - L.seats.length} computer ▶` : "Pick a flag to start"}
+                </button>
+              ) : (
+                <div style={{ fontSize: 17, fontWeight: 700 }}>Waiting for {room.seen.get(L.host)?.name ?? "the host"} to start the war…</div>
+              )}
+            </div>
+            <HowTo />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const input: React.CSSProperties = { background: "#fff", color: "#111", border: "none", borderRadius: 12, padding: "11px 14px", fontWeight: 700, fontSize: 15, minWidth: 0 };
 
 const h2: React.CSSProperties = { fontSize: 15, fontWeight: 900, letterSpacing: "0.12em", textTransform: "uppercase", margin: "22px 0 10px", opacity: 0.9 };
 

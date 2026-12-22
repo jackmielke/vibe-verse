@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-flag-war-online",
+    date: "2026-12-22",
+    emoji: "🚩",
+    title: "Flag War with friends",
+    body: "Start a room in Flag War and send the link. Up to six people each hold a flag and the computer plays the rest. Everybody draws arrows and presses Ready, then every flag moves at once. Trade, alliances and peace between people wait for the other person to say yes, allies see each other's plans, and betrayal still works.",
+    tag: "new",
+    route: "/flag-war",
+    world: "Flag War",
+  },
+  {
     id: "2026-12-22-vibey-pinball",
     date: "2026-12-22",
     emoji: "🤖",

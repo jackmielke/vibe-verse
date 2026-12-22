@@ -1764,3 +1764,21 @@ the loop, bloom and the director) plus `src/pages/Glowtide.tsx`.
 - `?go`, `?mount=dolphin`, `?mode=free`, `?auto=1`; `window.__glowtide.{state,
   settle(s, auto), shot(kind), inspect(dx, dy, dz), auto, pause, snapshot}`;
   `node scripts/glowtide-shot.mjs <dir> [views|phone|card]`.
+
+## Flag War online (`/flag-war?room=ABCD`)
+
+Up to six people, one flag each, the computer plays the rest:
+`src/flagwar/room.ts` (pure, tested in `src/test/flagwarRoom.test.ts`) plus
+`net.ts` (one Realtime broadcast channel per room, no presence).
+
+- **The host decides.** The room's creator runs `game.ts` and broadcasts a
+  snapshot (islands stripped, rebuilt from the seed) after anything changes.
+  Everybody else sends `act` (recruit, propose, answer) and `plan` (arrows,
+  Ready). Only the host's module-level dice ever roll.
+- Proposals to a person become `offers` with a `to`; they last until the turn.
+- A quiet host is replaced by the lowest seated id still here, from the state
+  it already has; a person gone 45 s (or who closed the tab) is steered by the
+  computer until they return; latecomers can take over a computer flag. Once
+  half the flags are Ready, the rest have 60 s.
+- Check it: `?net=local` runs the same room between tabs of one browser
+  context; `window.__flagwar.room()` is the Room.
