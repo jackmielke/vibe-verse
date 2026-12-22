@@ -119,12 +119,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
     { sha: "492fe518", iso: "2026-12-21T07:28:25+00:00", subject: "Penguin Shop eggs look like eggs; What's New for Kai and Mike's ideas" },
     { sha: "e65019eb", iso: "2026-12-21T07:21:33+00:00", subject: "Vibe Spaceport: the Nova Beam, a way up to Planet Nova without the ship (Kai's idea)" },
     { sha: "24b243a1", iso: "2026-12-21T07:10:28+00:00", subject: "Colosseum: watch the games or join a gladiator bout (Kai's idea)" },
     { sha: "c55668b1", iso: "2026-12-21T06:53:39+00:00", subject: "Vibe City: Replay keeps the last half minute, save it as a clip (Kai's idea)" },
     { sha: "a381051c", iso: "2026-12-21T06:39:58+00:00", subject: "Vibe City: ideas from Kai's playtest (cinema loop, light fades, ride with friends)" },
-    { sha: "46f13eca", iso: "2026-12-20T20:23:05+00:00", subject: "Marina: her name is \"The Mielke Way\"" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -293,12 +293,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ee1f96cf", iso: "2026-08-02T21:05:51+00:00", subject: "Nothing is spawned. It is drawn." },
   ],
   "island": [
+    { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
     { sha: "e65019eb", iso: "2026-12-21T07:21:33+00:00", subject: "Vibe Spaceport: the Nova Beam, a way up to Planet Nova without the ship (Kai's idea)" },
     { sha: "c55668b1", iso: "2026-12-21T06:53:39+00:00", subject: "Vibe City: Replay keeps the last half minute, save it as a clip (Kai's idea)" },
     { sha: "a381051c", iso: "2026-12-21T06:39:58+00:00", subject: "Vibe City: ideas from Kai's playtest (cinema loop, light fades, ride with friends)" },
     { sha: "379a4fe6", iso: "2026-12-20T18:19:41+00:00", subject: "Vibe Marina rebuilt in the NE bay, the Mielke Way, and the Vibe Spaceport" },
     { sha: "4504735f", iso: "2026-12-20T03:31:45+00:00", subject: "Kart GP: no coin stakes in the iOS app" },
-    { sha: "e46508c2", iso: "2026-12-18T05:39:47+00:00", subject: "Vibe City on phones: no surprise restarts, calmer HUD" },
   ],
   "island-2": [
     { sha: "0779cb94", iso: "2026-07-29T16:57:01+00:00", subject: "Island II: hanging roots, rope bridges, and the White Peak" },
@@ -344,12 +344,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f4715e0e", iso: "2026-09-04T09:28:00+00:00", subject: "Mars College: ten weeks in the desert on one wheel, at /mars" },
   ],
   "moon": [
+    { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
     { sha: "e65019eb", iso: "2026-12-21T07:21:33+00:00", subject: "Vibe Spaceport: the Nova Beam, a way up to Planet Nova without the ship (Kai's idea)" },
     { sha: "c55668b1", iso: "2026-12-21T06:53:39+00:00", subject: "Vibe City: Replay keeps the last half minute, save it as a clip (Kai's idea)" },
     { sha: "a381051c", iso: "2026-12-21T06:39:58+00:00", subject: "Vibe City: ideas from Kai's playtest (cinema loop, light fades, ride with friends)" },
     { sha: "379a4fe6", iso: "2026-12-20T18:19:41+00:00", subject: "Vibe Marina rebuilt in the NE bay, the Mielke Way, and the Vibe Spaceport" },
     { sha: "4504735f", iso: "2026-12-20T03:31:45+00:00", subject: "Kart GP: no coin stakes in the iOS app" },
-    { sha: "e46508c2", iso: "2026-12-18T05:39:47+00:00", subject: "Vibe City on phones: no surprise restarts, calmer HUD" },
   ],
   "mort-maze": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
@@ -437,12 +437,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fe9bd3e8", iso: "2026-08-07T04:14:36+00:00", subject: "🛍️ Vibecoin buys something you keep: cosmetics move onto the ledger" },
   ],
   "ski": [
+    { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
     { sha: "e65019eb", iso: "2026-12-21T07:21:33+00:00", subject: "Vibe Spaceport: the Nova Beam, a way up to Planet Nova without the ship (Kai's idea)" },
     { sha: "c55668b1", iso: "2026-12-21T06:53:39+00:00", subject: "Vibe City: Replay keeps the last half minute, save it as a clip (Kai's idea)" },
     { sha: "a381051c", iso: "2026-12-21T06:39:58+00:00", subject: "Vibe City: ideas from Kai's playtest (cinema loop, light fades, ride with friends)" },
     { sha: "379a4fe6", iso: "2026-12-20T18:19:41+00:00", subject: "Vibe Marina rebuilt in the NE bay, the Mielke Way, and the Vibe Spaceport" },
     { sha: "4504735f", iso: "2026-12-20T03:31:45+00:00", subject: "Kart GP: no coin stakes in the iOS app" },
-    { sha: "e46508c2", iso: "2026-12-18T05:39:47+00:00", subject: "Vibe City on phones: no surprise restarts, calmer HUD" },
   ],
   "snowline": [
     { sha: "c0b45cb3", iso: "2026-12-14T02:58:55+00:00", subject: "Snowline: a ski mountain at /snowline" },
@@ -537,12 +537,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fb8e7eab", iso: "2026-11-29T00:39:12+00:00", subject: "Metal Mechanics: attack arm comes out of the shoulder plate, hand is a clenched fist" },
   ],
   "vibestar": [
+    { sha: "b8c3a5ec", iso: "2026-12-22T01:45:17+00:00", subject: "Vibe City Sound panel: one saved mute and volume for every game sound, Calm sounds" },
     { sha: "e65019eb", iso: "2026-12-21T07:21:33+00:00", subject: "Vibe Spaceport: the Nova Beam, a way up to Planet Nova without the ship (Kai's idea)" },
     { sha: "c55668b1", iso: "2026-12-21T06:53:39+00:00", subject: "Vibe City: Replay keeps the last half minute, save it as a clip (Kai's idea)" },
     { sha: "a381051c", iso: "2026-12-21T06:39:58+00:00", subject: "Vibe City: ideas from Kai's playtest (cinema loop, light fades, ride with friends)" },
     { sha: "379a4fe6", iso: "2026-12-20T18:19:41+00:00", subject: "Vibe Marina rebuilt in the NE bay, the Mielke Way, and the Vibe Spaceport" },
     { sha: "4504735f", iso: "2026-12-20T03:31:45+00:00", subject: "Kart GP: no coin stakes in the iOS app" },
-    { sha: "e46508c2", iso: "2026-12-18T05:39:47+00:00", subject: "Vibe City on phones: no surprise restarts, calmer HUD" },
   ],
   "vibeverse": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
