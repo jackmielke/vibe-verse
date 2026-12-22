@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "vibe-64-worlds-fair",
+    date: "2026-12-22",
+    emoji: "⚛️",
+    title: "Vibe '64, a World's Fair of Tomorrow",
+    body: "Cross the bridge to The Wilds and turn right: a whole World's Fair. Ride the Skyline Monorail, take the lift up the Saucer Spire, catch the Felt Frontier puppet show every three minutes, and walk Builders' Row, where every pavilion belongs to a builder.",
+    tag: "new",
+    route: "/city?spawn=fair",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-ask-vibey-follow-ups",
     date: "2026-12-22",
     emoji: "💬",

@@ -1746,6 +1746,37 @@ marina and the bridge is at z = -140; keep new builds off this box.
 - `?spawn=pier`; `window.__cityPier.{go, act, ui, debug, board, hop, settle,
   warpTo}`; `node scripts/city-pier.mjs <dir> [views|play|ride|phone]`.
 
+## Vibe '64 (the World's Fair)
+
+A World's Fair of Tomorrow on The Wilds' south-west corner, centre (590,
+252), plaza radius 72, right where the bridge comes ashore (Jack, Dec 22
+2026; part of the second land, not a new island). `src/city/fair/`
+(`layout.ts` pure, every number and both clocks; `index.ts` the build;
+`FairHud.tsx`; `pavilions/` the halls). The Wilds' `baseGround` levels the
+plaza through `fairApron` and its trees keep off it. Our own designs only: no
+real fair's buildings or sponsors, no Muppet lookalikes.
+
+- **The Orbitron** (a steel atom over a reflecting pool), the Hall of Space,
+  the Rocket Garden, the Home of Tomorrow, the Saucer Spire (E rides a lift
+  to the deck at 34 m). No real lights: electrons and lamps are emissive.
+- **The Skyline Monorail** is a pure function of the wall clock (`trainS`:
+  a dwell at the station, then one lap), so everybody sees the same train.
+  E at the kiosk boards (or waits for the next one); one lap, or E/Space
+  hops off onto the plaza below.
+- **The Felt Frontier** puppet show runs every 3 minutes on the wall clock
+  (`showAt`, `SCRIPT`): Buttons, Lunetta, Fuzz, and Inspector Stamp (the
+  Bureau, briefly). Lines are a HUD caption near the stage.
+- **Builders' Row**: six halls, name over the door. What stands inside a
+  hall is ONE file in `pavilions/` (`kai.ts`, `jack.ts`, `openHall(n)`),
+  built only through `PavilionKit` (boxes, balls, labels, a tick), so a
+  build fills one hall and touches nothing else. Claiming a hall: copy
+  `kai.ts`, swap it into `PAVILIONS` for an open slot. A hall that throws
+  while filling is skipped, never the fair.
+- `?spawn=fair|monorail|puppets|spire|pavilions|orbitron`;
+  `window.__cityFair.{go, act, ui, debug, board, hop, seek, freeze}`;
+  `node scripts/city-fair.mjs <dir> [views|show|ride|halls]`. Tested in
+  `src/test/cityFair.test.ts`.
+
 ## Dude Heaven
 
 A five-level black building on block (6, 5), across from Vibe Heights, lit

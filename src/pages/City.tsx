@@ -174,6 +174,8 @@ import { buildBiz, BIZ_RESERVE, type Biz } from "@/city/biz";
 import { BizHud } from "@/city/biz/BizHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
+import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
+import { FairHud } from "@/city/fair/FairHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
 import { ParkHud } from "@/city/park/ParkHud";
 import { buildBurj, BURJ_RESERVE, type Burj, type BurjSpawn } from "@/city/burj";
@@ -637,6 +639,14 @@ const DIRECT_SPAWNS = new Set([
   "lifelift",
   "commandcenter",
   "cradle",
+  "fair",
+  "worldsfair",
+  "vibe64",
+  "monorail",
+  "puppets",
+  "spire",
+  "pavilions",
+  "orbitron",
 ]);
 
 /** The spawn target in a query string, if it is one we land directly at. */
@@ -1513,6 +1523,11 @@ export default function City() {
   const pierSpawnRef = useRef<(() => void) | null>(null);
   const pierActRef = useRef<(() => void) | null>(null);
   const pierHopRef = useRef<(() => void) | null>(null);
+  // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
+  const fairRef = useRef<Fair | null>(null);
+  const fairSpawnRef = useRef<((k?: FairSpawn) => void) | null>(null);
+  const fairActRef = useRef<(() => void) | null>(null);
+  const fairHopRef = useRef<(() => void) | null>(null);
   // Vibe Park (src/city/park): the theme park island, Hypernova, Sky Drop, Star Swing.
   const parkRef = useRef<Park | null>(null);
   const burjRef = useRef<Burj | null>(null);
@@ -2979,6 +2994,22 @@ export default function City() {
     scene.add(wilds.group);
     district.boxes.push(...wilds.boxes);
     wildsRef.current = wilds;
+    // Vibe '64, a World's Fair of Tomorrow, on The Wilds just south of where
+    // the bridge comes ashore: the Orbitron, the monorail, the puppet show and
+    // Builders' Row.
+    const fair = buildFair({
+      say: (text, emoji) => toast(`${emoji} ${text}`),
+      sound: (k) => {
+        const snd = soundsRef.current;
+        if (!snd) return;
+        if (k === "ding") snd.chime(8);
+        else if (k === "whoosh") snd.chime(11);
+        else snd.chime(2);
+      },
+    }, { lowDetail: smallScreen, heightAt: (x, z) => wilds.heightAt(x, z) });
+    scene.add(fair.group);
+    district.boxes.push(...fair.boxes);
+    fairRef.current = fair;
     // The Vibe Circus, a big top on an island off the east shore at the end
     // of the street at z = 100: ride the lion or the elephant, run the show,
     // throw knives at balloons.
@@ -4494,6 +4525,7 @@ export default function City() {
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
       reg("vibe-hill", "Vibe Hill (cable cars and the Crooked Street)", "Vibe City", new THREE.Vector3(HILL_SPAWN.x, 0.4, HILL_SPAWN.z), ["vibe hill", "the hill", "hill", "cable car", "cable cars", "cablecar", "trolley", "tram", "trams", "streetcar", "san francisco", "sf", "crooked street", "lombard", "lombard street", "crooked street dash", "painted ladies", "victorian houses", "steep street", "ding ding"]);
       for (const w of wilds.places) reg(w.id, w.name, "Vibe City", w.at.clone(), w.words);
+      for (const w of fair.places) reg(w.id, w.name, "Vibe City", w.at.clone(), w.words);
       reg("vibe-safari", "Vibe Safari (the zoo)", "Vibe City", zoo.entrance.clone(), ["vibe safari", "safari", "zoo", "the zoo", "vibe zoo", "animals", "giraffe", "giraffes", "golden giraffe", "elephant", "elephants", "lion", "lions", "zebra", "zebras", "rhino", "hippo", "flamingo", "ostrich", "jeep", "jeep ride", "safari ride", "savanna", "africa"]);
       reg("placida", "Placida (the island village)", "Vibe City", placida.entrance.clone(), ["placida", "village", "the village", "island village", "italian village", "seaside village", "bell tower", "campanile", "piazza", "boat to placida", "mystery island", "prisoner", "the prisoner"]);
       reg("vibe-opera", "Vibe Opera House", "Vibe City", opera.entrance.clone(), ["vibe opera house", "opera house", "opera", "the opera", "sydney opera house", "concert hall", "orchestra", "symphony", "classical music", "ballet", "the sails"]);
@@ -7154,6 +7186,9 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && pierRef.current?.canAct(player.position)) {
           e.preventDefault();
           pierActRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && fairRef.current?.canAct(player.position)) {
+          e.preventDefault();
+          fairActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && wildsRef.current?.act(player.position)) {
           e.preventDefault();
           ensureAudioRef.current?.();
@@ -9464,6 +9499,39 @@ export default function City() {
       if (pier.riding()) pierHopRef.current?.();
       else pier.act(player.position);
     };
+    fairSpawnRef.current = (k) => {
+      const d = fair.hopOff();
+      void d;
+      const at = fair.spot(k ?? "fair");
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+    };
+    fairHopRef.current = () => {
+      const d = fair.hopOff();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      onGround = false;
+      if (danceId === "rest-bench") setDance(null, true);
+    };
+    fairActRef.current = () => {
+      ensureAudioRef.current?.();
+      if (fair.riding()) fairHopRef.current?.();
+      else fair.act(player.position);
+    };
+    (window as unknown as Record<string, unknown>).__cityFair = {
+      go: (k?: FairSpawn) => fairSpawnRef.current?.(k),
+      act: () => fairActRef.current?.(),
+      ui: () => fair.ui(),
+      debug: () => fair.debug(),
+      board: (k: "monorail" | "lift") => fair.board(k),
+      hop: () => fairHopRef.current?.(),
+      seek: (s: number) => fair.seek(s),
+      freeze: (t: number | null) => fair.freeze(t),
+    };
     parkSpawnRef.current = (k) => {
       park.hopOff(true);
       parkRiding = false;
@@ -10753,6 +10821,21 @@ export default function City() {
           } else if (danceId !== "rest-ride") setDance("rest-ride", true);
           if (jetInput && !circusSpaceHeld && !s.done) parkHopRef.current?.();
         }
+      } else if (fair.riding()) {
+        // On the Skyline Monorail or in the Saucer Spire's lift: the ride owns
+        // your position, the camera stays yours. E or Space hops off.
+        const s = fair.ride(dt);
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          vel.set(0, 0, 0);
+          onGround = s.done;
+          peakY = pos.y;
+          modelYaw = s.yaw;
+          if (s.done || !s.pose) {
+            if (danceId === "rest-bench") setDance(null, true);
+          } else if (danceId !== s.pose) setDance(s.pose, true);
+          if (jetInput && !circusSpaceHeld && !s.done) fairHopRef.current?.();
+        }
       } else if (pier.riding()) {
         // On the Sunset Wheel or a carousel horse: the ride owns your
         // position, the camera stays yours. Space or E hops off.
@@ -12022,6 +12105,7 @@ export default function City() {
         }
         biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        fair.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
         {
           // Burj Vibe: the Sky Elevator carries you, and the Sky Jump flies you down.
@@ -14672,6 +14756,12 @@ export default function City() {
       parkActRef.current = null;
       parkHopRef.current = null;
       delete (window as unknown as Record<string, unknown>).__cityPark;
+      fair.dispose();
+      fairRef.current = null;
+      fairSpawnRef.current = null;
+      fairActRef.current = null;
+      fairHopRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityFair;
       pier.dispose();
       pierRef.current = null;
       pierSpawnRef.current = null;
@@ -15001,6 +15091,8 @@ export default function City() {
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
+      else if (spawn === "fair" || spawn === "worldsfair" || spawn === "vibe64") fairSpawnRef.current?.("fair");
+      else if (spawn === "monorail" || spawn === "puppets" || spawn === "spire" || spawn === "pavilions" || spawn === "orbitron") fairSpawnRef.current?.(spawn);
       else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport" || spawn === "nova") spaceportSpawnRef.current?.(spawn);
       else if (spawn === "park" || spawn === "vibepark" || spawn === "themepark") parkSpawnRef.current?.();
       else if (spawn === "lifestar") lifeStarSpawnRef.current?.("dock");
@@ -18098,6 +18190,7 @@ export default function City() {
           <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
+          <FairHud fair={fairRef} isTouch={isTouch} onAct={() => fairActRef.current?.()} onHopOff={() => fairHopRef.current?.()} />
           <ZooHud
             zoo={zooRef}
             isTouch={isTouch}
