@@ -150,6 +150,8 @@ export class GardenGuardEngine {
   private lz = { state: 'rest' as 'rest' | 'gather' | 'trace' | 'reach' | 'tongue' | 'retract' | 'gulp', t: 1.4, path: null as Path | null, tip: { x: 0, y: 0 }, u: 0, mouth: 0, chew: 0, x: W + 260, combo: 0, look: { x: 400, y: 200 } };
   private flies: Fly[] = [];
   // phase 3: the super fly
+  /** Walk cycles (Kai, Dec 21: give them all walking animations): a phase per creature that runs with how fast it moves. */
+  private gait = { t: -1, shX: 0, lzX: 0, sfX: 0, sh: 0, lz: 0, sf: 0, shV: 0, lzV: 0, sfV: 0 };
   private sf = { x: 620, y: 300, scale: 0.12, t: 1.6, wind: 0, recoil: 0, glow: 0, path: 0, intro: 0, dir: -1, volley: 0 };
   private tris: Tri[] = [];
   /** seconds the flowers have been growing */
@@ -853,8 +855,42 @@ export class GardenGuardEngine {
   }
 
   // ---------------------------------------------------------------- render
+  /** Advance each creature's stride from how far it moved since the last frame. */
+  private stepGait() {
+    const g = this.gait;
+    const dt = g.t < 0 ? 0 : clamp(this.clock - g.t, 0, 0.1);
+    g.t = this.clock;
+    const track = (x: number, prev: number, v: number) => {
+      const nv = dt > 0 ? (x - prev) / dt : 0;
+      return lerp(v, nv, Math.min(1, dt * 10));
+    };
+    g.shV = track(this.sh.x, g.shX, g.shV); g.shX = this.sh.x;
+    g.lzV = track(this.lz.x, g.lzX, g.lzV); g.lzX = this.lz.x;
+    g.sfV = track(this.sf.x, g.sfX, g.sfV); g.sfX = this.sf.x;
+    // a slow stroll in place even when still, faster with speed
+    g.sh += dt * (4 + Math.min(14, Math.abs(g.shV) / 25));
+    g.lz += dt * (Math.abs(g.lzV) > 15 ? 6 + Math.min(12, Math.abs(g.lzV) / 30) : 0);
+    g.sf += dt * (6 + Math.min(18, Math.abs(g.sfV) / 20));
+  }
+
+  /** A cartoon leg: thigh and shin from the hip, and a boot. `dir` is which way the toe points. */
+  private drawLeg(hx: number, hy: number, len: number, phase: number, tuck: number, dir: number, color: string, boot: string, width: number) {
+    const c = this.ctx;
+    const a = Math.sin(phase) * 0.6 * (1 - tuck) + dir * tuck * 1.2;
+    const bend = (Math.max(0, Math.cos(phase)) * 0.9 * (1 - tuck) + tuck * 2.2) * dir;
+    const kx = hx + Math.sin(a) * len * 0.5, ky = hy + Math.cos(a) * len * 0.5;
+    const b = a - bend;
+    const fx = kx + Math.sin(b) * len * 0.5, fy = ky + Math.cos(b) * len * 0.5;
+    c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+    c.fillStyle = boot;
+    c.beginPath(); c.ellipse(fx + dir * width * 0.6, fy + width * 0.2, width * 1.25, width * 0.7, 0, 0, Math.PI * 2); c.fill();
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+  }
+
   private render() {
     const c = this.ctx;
+    this.stepGait();
     c.save();
     if (this.shake > 0) c.translate((Math.random() - 0.5) * this.shake * 18, (Math.random() - 0.5) * this.shake * 18);
     this.drawScenery();
@@ -1012,6 +1048,20 @@ export class GardenGuardEngine {
       this.drawHandle(0, 90, 0.55);
       c.restore();
     }
+    // little legs under the blade, running on air as he moves (tucked up for a slam)
+    // (none during a slam: the tip is in the dirt, so are they)
+    if (dying <= 0.7 && s.state !== 'slam' && s.state !== 'stuck') {
+      const st = s.state;
+      const tuckTo = st === 'pull' ? 0.8 : st === 'aim' ? 0.3 : 0;
+      const dir = this.gait.shV > 20 ? 1 : this.gait.shV < -20 ? -1 : (this.p.x + PW / 2 > s.x ? 1 : -1);
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.tilt);
+      for (const side of [-1, 1]) {
+        this.drawLeg(side * 62, -34, 92, this.gait.sh + (side > 0 ? Math.PI : 0), tuckTo, dir, '#5a3b22', '#2b2f35', 13);
+      }
+      c.restore();
+    }
     // the blade (it splits in two once broken)
     const drop = dying > 0.7 ? Math.min(1, (dying - 0.7) / 0.8) : 0;
     const by = dying > 0 ? lerp(s.y, GROUND_Y + 60, easeIn(drop)) : s.y;
@@ -1155,12 +1205,18 @@ export class GardenGuardEngine {
     c.lineWidth = 14; c.beginPath(); c.moveTo(900, 302 + sw); c.quadraticCurveTo(880, 275 + sw, 864, 292 + sw); c.stroke();
     c.lineWidth = 8; c.beginPath(); c.arc(872, 296 + sw, 8, -1, 3); c.stroke();
     c.lineCap = 'butt';
-    // legs gripping the rock
+    // legs gripping the rock, or scuttling when he walks on and off
+    const walking = Math.abs(this.gait.lzV) > 15;
+    const back = this.gait.lzV > 0 ? 1 : -1;
     c.fillStyle = '#3f8a30';
-    for (const [lx, ly] of [[730, 372], [840, 372]] as const) {
-      c.beginPath(); c.ellipse(lx, ly - 10, 14, 20, 0.3, 0, Math.PI * 2); c.fill();
-      for (let t = -1; t <= 1; t++) { c.beginPath(); c.ellipse(lx - 6 + t * 9, ly + 6, 5, 3, 0, 0, Math.PI * 2); c.fill(); }
+    for (const [lx, ly, off] of [[730, 372, 0], [840, 372, Math.PI]] as const) {
+      const ph = this.gait.lz + off;
+      const lift = walking ? Math.max(0, Math.sin(ph)) * 12 : 0;
+      const sw = walking ? Math.cos(ph) * 12 * back : 0;
+      c.beginPath(); c.ellipse(lx + sw * 0.4, ly - 10 - lift * 0.5, 14, 20, 0.3 + sw * 0.02, 0, Math.PI * 2); c.fill();
+      for (let t = -1; t <= 1; t++) { c.beginPath(); c.ellipse(lx - 6 + t * 9 + sw, ly + 6 - lift, 5, 3, 0, 0, Math.PI * 2); c.fill(); }
     }
+    if (walking) c.translate(0, -Math.abs(Math.sin(this.gait.lz)) * 4);
     // body
     c.save();
     c.translate(790, 345); c.scale(1 + breathe, 1 - breathe);
@@ -1340,7 +1396,13 @@ export class GardenGuardEngine {
     for (const sx of [30, 48, 66]) { c.beginPath(); c.ellipse(sx, 8, 4, 26 - Math.abs(sx - 48) * 0.4, 0.15, -1.3, 1.3); c.stroke(); }
     // legs hanging, and two buff front arms flexing
     c.strokeStyle = '#1a2614'; c.lineWidth = 5; c.lineCap = 'round';
-    for (const lx of [10, 26, 40]) { const k = Math.sin(this.clock * 6 + lx) * 4; c.beginPath(); c.moveTo(lx, 26); c.lineTo(lx - 6, 46 + k); c.lineTo(lx - 2, 62 + k); c.stroke(); }
+    // legs run on air, faster the faster he flies
+    const run = 4 + Math.min(10, Math.abs(this.gait.sfV) / 30);
+    for (const [i, lx] of [10, 26, 40].entries()) {
+      const ph = this.gait.sf + i * 2.1;
+      const kx = Math.cos(ph) * run * 0.8, k = Math.sin(ph) * run;
+      c.beginPath(); c.moveTo(lx, 26); c.lineTo(lx - 6 + kx, 46 + k); c.lineTo(lx - 2 + kx * 1.6, 62 + k - Math.max(0, Math.cos(ph)) * run); c.stroke();
+    }
     const flex = Math.sin(this.clock * 4) * 0.2 + f.recoil * 0.5;
     for (const sy of [-1, 1]) {
       c.save(); c.translate(-12, 14 + sy * 6); c.rotate(0.6 + flex * sy * 0.3);

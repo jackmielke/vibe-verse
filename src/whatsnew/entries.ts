@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-garden-guard-legs",
+    date: "2026-12-22",
+    emoji: "🦵",
+    title: "Garden Guard bosses get legs",
+    body: "Big Dig the Shovel now runs on little legs and tucks them up before he slams, Lenny the Lizard scuttles on and off his rock, and Super Fly's legs run on air the faster he flies. Kai Mielke's idea.",
+    tag: "update",
+    route: "/vibequest",
+    world: "Vibe Quest",
+  },
+  {
     id: "2026-12-22-pinball-dunk-tank",
     date: "2026-12-22",
     emoji: "💦",
