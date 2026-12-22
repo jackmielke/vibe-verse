@@ -119,12 +119,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "c1760faa", iso: "2026-12-22T07:44:30+00:00", subject: "Phosphor 77: a woodgrain console of twelve original late-70s style games" },
     { sha: "bf0639a0", iso: "2026-12-22T05:24:57+00:00", subject: "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)" },
     { sha: "aecc2a03", iso: "2026-12-22T05:19:01+00:00", subject: "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)" },
     { sha: "c4379379", iso: "2026-12-22T05:13:36+00:00", subject: "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)" },
     { sha: "d47e4d8c", iso: "2026-12-22T05:08:26+00:00", subject: "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)" },
     { sha: "b5310347", iso: "2026-12-22T04:55:52+00:00", subject: "Ask Vibey knows where you are: spot, words on screen and a screenshot" },
-    { sha: "0089e44e", iso: "2026-12-22T04:50:50+00:00", subject: "Cinema: add The Six-Flag War, Part 30 (Nine Flags)" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -395,6 +395,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
   ],
   "phangan": [
     { sha: "7596d371", iso: "2026-09-04T09:24:59+00:00", subject: "Add Flow Phangan: scooter world at /phangan" },
+  ],
+  "phosphor": [
+    { sha: "c1760faa", iso: "2026-12-22T07:44:30+00:00", subject: "Phosphor 77: a woodgrain console of twelve original late-70s style games" },
   ],
   "pinball": [
     { sha: "9d18880c", iso: "2026-12-22T06:50:00+00:00", subject: "Add Vibey Pinball: a robot pinball table with Vibey as the centre target" },
