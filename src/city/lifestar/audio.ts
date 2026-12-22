@@ -7,6 +7,10 @@
 import { calmSounds } from "@/lib/worldSound";
 import type { RoomId } from "./layout";
 
+export type RaidSound = "siren" | "roar" | "thud" | "door" | "pew" | "zip" | "spit" | "clang" | "rattle" | "bloom" | "nap" | "wake" | "ouch" | "boing" | "splat" | "dark" | "win" | "lose";
+/** The least seconds between two of the same, so a volley is not a wall of noise. */
+const GAP: Partial<Record<RaidSound, number>> = { pew: 0.09, zip: 0.3, spit: 0.07, splat: 0.14, clang: 0.1, bloom: 0.08, rattle: 0.2 };
+
 export interface StarAudio {
   /** Every frame. */
   set(room: RoomId | null, muted: boolean): void;
@@ -20,6 +24,8 @@ export interface StarAudio {
   birth(): void;
   party(secs: number): void;
   drop(): void;
+  /** The raid, one sound each. Rate limited here, so callers just call. */
+  raid(what: RaidSound): void;
   dispose(): void;
 }
 
@@ -46,6 +52,7 @@ export function createStarAudio(): StarAudio {
   let bed: { g: GainNode; a: OscillatorNode; b: OscillatorNode; f: BiquadFilterNode } | null = null;
   let room: RoomId | null = null;
   let muted = false;
+  const lastRaid: Partial<Record<RaidSound, number>> = {};
 
   const wake = (): AudioContext | null => {
     if (muted || typeof window === "undefined") return null;
@@ -241,6 +248,82 @@ export function createStarAudio(): StarAudio {
       const c = wake();
       if (!c) return;
       for (let i = 0; i < 6; i++) note(700 + Math.random() * 700, c.currentTime + i * 0.09, 0.1, 0.06, "sine", 1.7, 0.5);
+    },
+    raid(what) {
+      const c = wake();
+      if (!c) return;
+      const t = c.currentTime;
+      if (t - (lastRaid[what] ?? -9) < (GAP[what] ?? 0)) return;
+      lastRaid[what] = t;
+      const r = Math.random();
+      switch (what) {
+        case "siren":
+          // Two rising calls, a wooden sort of alarm rather than a shriek.
+          for (let i = 0; i < 4; i++) {
+            note(330, t + i * 0.8, 0.62, 0.1, "triangle", 1.6, 0.6);
+            note(165, t + i * 0.8, 0.62, 0.08, "square", 1.6, 0.2);
+          }
+          break;
+        case "roar":
+          hiss(t, 4.4, 0.16, 140, 420, 0.7);
+          note(48, t, 4.4, 0.13, "sawtooth", 1.5, 0.3);
+          break;
+        case "thud":
+          note(92, t, 0.5, 0.3, "sine", 0.4, 0.5);
+          hiss(t, 0.7, 0.1, 900, 160, 0.7);
+          break;
+        case "door":
+          hiss(t, 1.1, 0.1, 500, 1800, 0.9);
+          note(70, t, 1.0, 0.13, "square", 1.35, 0.2);
+          [0, 4, 7].forEach((s, i) => bellAt(s + 12, t + 0.85 + i * 0.09, 0.06));
+          break;
+        case "pew":
+          // The least frightening blaster ever built.
+          note(1250 + r * 500, t, 0.17, 0.05, "square", 0.22, 0.12);
+          break;
+        case "zip":
+          hiss(t, 0.22, 0.05, 3800, 700, 3);
+          break;
+        case "spit":
+          note(260 + r * 60, t, 0.09, 0.13, "sine", 2.5, 0.12);
+          break;
+        case "clang":
+          note(620 + r * 80, t, 0.35, 0.09, "square", 0.98, 0.3);
+          note(1490, t, 0.22, 0.05, "triangle", 0.97, 0.3);
+          break;
+        case "rattle":
+          for (let i = 0; i < 9; i++) note(700 + Math.random() * 900, t + i * 0.045 + Math.random() * 0.02, 0.05, 0.07, "triangle", 0.8, 0.15);
+          break;
+        case "bloom":
+          [0, 4, 7, 12].forEach((s, i) => bellAt(s + 7 + Math.floor(r * 3) * 5, t + i * 0.055, 0.07));
+          break;
+        case "nap":
+          note(720, t, 0.5, 0.06, "sine", 0.4, 0.3);
+          note(300, t + 0.55, 0.5, 0.035, "sine", 1.4, 0.3);
+          break;
+        case "wake":
+          note(420, t, 0.12, 0.08, "triangle", 1.5, 0.2);
+          note(700, t + 0.13, 0.2, 0.08, "triangle", 1.4, 0.2);
+          break;
+        case "ouch":
+          note(200, t, 0.3, 0.16, "square", 0.5, 0.2);
+          break;
+        case "boing":
+          for (let i = 0; i < 5; i++) note(180 * (1 + i * 0.12), t + i * 0.11, 0.16, 0.14 * (1 - i * 0.15), "sine", i % 2 ? 0.6 : 1.8, 0.3);
+          break;
+        case "splat":
+          hiss(t, 0.09, 0.05, 1600, 500, 1);
+          break;
+        case "dark":
+          note(300, t, 1.4, 0.1, "sawtooth", 0.12, 0.3);
+          break;
+        case "win":
+          [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => note(hz(s), t + i * 0.13, i === 6 ? 1.6 : 0.2, 0.12, "triangle", 1, 0.5));
+          break;
+        case "lose":
+          [7, 6, 5, 4].forEach((s, i) => note(hz(s - 12), t + i * 0.34, i === 3 ? 1.5 : 0.3, 0.12, "sawtooth", i === 3 ? 0.9 : 1, 0.3));
+          break;
+      }
     },
     dispose() {
       void ctx?.close().catch(() => {});

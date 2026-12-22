@@ -1692,8 +1692,9 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
 
 A 300 m blue planet station in the sky south of /city, centre (-70, 420, 450):
 `src/city/lifestar/` (`layout.ts` pure and every number; `exterior.ts` the
-hull, the Bloom, Pip and the beam; `interior.ts` the nine rooms; `mind.ts`
-Wink; `audio.ts`; `index.ts` what happens; `LifeStarHud.tsx`). A play on the
+hull, the Bloom, the hanging grass, Pip and the beam; `interior.ts` the nine rooms; `mind.ts`
+Dawn; `audio.ts`; `raid.ts` pure and `raidFx.ts` the
+skeleton raid; `index.ts` what happens; `LifeStarHud.tsx`). A play on the
 genre with its own design: keep it free of anybody's names, ships or marks.
 
 - **Ways in**: through the veil in the middle of the petals (jetpack, or a jet
@@ -1705,7 +1706,7 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   Center up a light tube, whose front floor is glass over the real city.
 - **The game**: six sparks (`SPARKS`), then wake the mind in the Cradle and
   pick what it dreams of. This device only (localStorage `city.lifestar`). No
-  coins, no model, no voices; every line is scripted, every sound synthesised.
+  coins (but see the raid), no model, no voices; every line is scripted, every sound synthesised.
 - **Only what you can see is drawn.** From outside only the dock exists; inside
   only your room and its `NEIGHBOURS`, and the city is cut at 260 m by
   `sealed()` except on the bridge and in the dock. `inTheWay` hides the petals,
@@ -1714,12 +1715,23 @@ genre with its own design: keep it free of anybody's names, ships or marks.
 - Station coordinates are local to the centre, -z faces the city; collision is
   boxes from `layout.ts`, tested in `src/test/cityLifeStar.test.ts` (it walks
   from the dock to every room).
-- The Life Beam and the red button go to everybody as `play` messages
-  `{ k: "life" }`.
+- **The raid** (Jack and Kai, Dec 22 2026: life versus death, skeletons with
+  terrible aim) is behind the big red button on the bridge. Everything in it is
+  a function of its start ms, so one `play` message `{ k: "life", what:
+  "raid:<ms>" }` starts the same raid on every copy (`beam` and `bloom:<id>`
+  are the others). A film first (`film` travel, skippable by moving), then
+  three waves in the dock, seeds instead of bullets (click, F, or Seeds on a
+  phone), flower beds instead of bodies, the Green Hats out of the `SEALED`
+  doors, and six endings (localStorage `city.lifestar.raid`). Pays 20 a day.
+- **The parked seedships fly**: E beside one flies you out of the mouth and
+  hands you to the jets (`seedship` in `src/city/jets/`). `keepCam` in
+  `layout.ts` keeps the zoomed-out camera inside the room you are in.
+- The mind is Dawn and it is deliberately not cute: no face (Jack found the
+  first one, Wink, cringe). The roots under the planet are gone for good too.
 - `?spawn=lifestar|lifelift|commandcenter|cradle`; `window.__cityLifeStar.{go,
   put, at, act, near, choose, grant, beamAt, liftSeek, settle, state}`;
   `node scripts/city-lifestar.mjs <dir>
-  [views|rooms|scope|beam|play|fly|birth|phone] [names]` (`play` finishes the
+  [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [names]` (`play` finishes the
   whole game and fails if a step does not land).
 
 ## Vibe Pier

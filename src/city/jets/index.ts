@@ -22,7 +22,7 @@
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
-import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSkydiscGeometry } from "./oddballs";
+import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSeedshipGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
 import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
 import { createDogfight, type DogfightEvent } from "./dogfight";
@@ -131,6 +131,11 @@ export interface AngelJets {
   ui(player: THREE.Vector3): JetUi;
   cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
   events(): JetEvent[];
+  /**
+   * Put the player in a jet that is already in the air: `yaw` is its heading
+   * (0 is +z), `home` where a crash puts them. False if they are flying.
+   */
+  launch(kind: JetKind, paint: number, at: THREE.Vector3, yaw: number, speed: number, home: THREE.Vector3): boolean;
   /** Call the Rascals in (or send them home). Only while flying. Returns whether a fight is on. */
   toggleDogfight(): boolean;
   /** Step the next dogfight's level up or down, within what is unlocked. Not during a fight. */
@@ -318,6 +323,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
                                 ? buildOrigamiGeometry()
                                 : kind === "comet"
                                   ? buildCometGeometry()
+                                  : kind === "seedship"
+                                    ? buildSeedshipGeometry(p ?? JET_TYPES.seedship.liveries![0].p)
                                   : buildNomadGeometry(p ?? LIVERIES.desert.p),
       );
       geoCache.set(key, g);
@@ -393,6 +400,13 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   const SPOT_Z = [760, 742, 724, 706, 622, 604, 586, 568];
   const slots = SPOT_Z.map((z) => ({ x: CARRIER.x + 17, z, yaw: Math.PI + 0.6, top: CARRIER.top, line: deckLine, home: carrier.landing }));
   const line: Spot[] = loadLine(slots.length, Math.random);
+  // One more, off the ship: whatever `launch` hands you (a seedship from the
+  // Life Star). It is never parked here, never restocked and never saved.
+  const GUEST = slots.length;
+  const NEVER = 1e15;
+  slots.push({ x: 0, z: 0, yaw: 0, top: -5000, line: deckLine, home: carrier.landing.clone() });
+  line.push({ kind: "seedship", paint: 0, readyAt: NEVER });
+  const save = () => saveLine(line.slice(0, GUEST));
   const parkedJets = slots.map(() => makeJet(true));
 
   // A gold ring painted round each spot, and a name board over the jet.
@@ -456,8 +470,8 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   // A jet that is gone (crashed, or left to fall after an eject) leaves its
   // spot empty for a while.
   const lose = (i: number) => {
-    line[i] = { kind: line[i].kind, paint: line[i].paint, readyAt: Date.now() + RESPAWN_S * 1000 };
-    saveLine(line);
+    line[i] = { kind: line[i].kind, paint: line[i].paint, readyAt: i === GUEST ? NEVER : Date.now() + RESPAWN_S * 1000 };
+    save();
   };
   let refillCheck = 0;
   slots.forEach((_, i) => placeParked(i));
@@ -855,7 +869,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
         refillCheck = 1;
         const changed = refill(line, Date.now(), Math.random);
         if (changed.length) {
-          saveLine(line);
+          save();
           changed.forEach((i) => {
             if (i !== flyingSlot) placeParked(i);
           });
@@ -1179,6 +1193,20 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       state = null;
     },
 
+    launch(kind, paint, at, yaw, speed, home) {
+      if (state || wreck) return false;
+      line[GUEST] = { kind, paint, readyAt: NEVER };
+      slots[GUEST].home.copy(home);
+      placeParked(GUEST);
+      board(GUEST);
+      parkedJets[GUEST].root.visible = true;
+      state!.pos.copy(at);
+      state!.q.setFromAxisAngle(Y_UP, yaw);
+      state!.speed = speed;
+      state!.rolling = false;
+      return true;
+    },
+
     toggleDogfight() {
       if (dogfight.active()) {
         dogfight.stop();
@@ -1232,14 +1260,14 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       line: (kinds, paints) => {
         if (kinds) {
           kinds.forEach((k, i) => {
-            if (i < line.length) line[i] = { kind: k, paint: paints?.[i] ?? 0, readyAt: 0 };
+            if (i < GUEST) line[i] = { kind: k, paint: paints?.[i] ?? 0, readyAt: 0 };
           });
-          saveLine(line);
+          save();
           slots.forEach((_, i) => i !== flyingSlot && placeParked(i));
         }
-        return line.map((sp) => ({ ...sp }));
+        return line.slice(0, GUEST).map((sp) => ({ ...sp }));
       },
-      spots: () => slots.map((sl) => [sl.x, sl.top, sl.z]),
+      spots: () => slots.slice(0, GUEST).map((sl) => [sl.x, sl.top, sl.z]),
       place: (x, y, z, yaw, speed = CRUISE) => {
         if (!state) return;
         state.pos.set(x, y, z);

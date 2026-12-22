@@ -40,6 +40,36 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-life-star-raid",
+    date: "2026-12-22",
+    emoji: "💀",
+    title: "Skeletons raid the Life Star",
+    body: "There is a big red button in the Life Star's command center, and pressing it is a bad idea. Watch the skeleton ships come round the planet and land in the dock, then help the Green Hats hold it. Skeletons have the worst aim in the universe, your seeds turn them into flower beds, and there are six different endings to find. Kai dreamed up the ships, the Green Hats and the secret doors.",
+    tag: "new",
+    route: "/city?spawn=lifestar",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-22-life-star-seedships",
+    date: "2026-12-22",
+    emoji: "🌱",
+    title: "Fly a ship out of the Life Star",
+    body: "The ships parked in the dock are yours to take now: walk up to one and press E to fly out over the city. Grass hangs from the planet's gardens, the mind in the Cradle has a new look and a new name, Dawn, and zooming out inside no longer drops the camera through the floor.",
+    tag: "update",
+    route: "/city?spawn=lifestar",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-22-gallery-upstairs",
+    date: "2026-12-22",
+    emoji: "🖼️",
+    title: "The Vibe Gallery has an upstairs",
+    body: "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once.",
+    tag: "update",
+    route: "/city?spawn=gallery",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-dogfight-levels",
     date: "2026-12-22",
     emoji: "⚔️",

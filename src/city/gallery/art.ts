@@ -6,9 +6,10 @@
  * reads, such as a public Supabase storage link. The frame takes the
  * picture's own shape, so wide, square and tall art all hang correctly.
  *
- * There are 18 frames. Up to 18 pieces hang in list order; past that the
- * hang rotates once a day (UTC), the same for everybody, so a long list is
- * a collection rather than a crowd. See `hangFor`.
+ * There are 26 frames (`GALLERY_SLOTS`), 15 downstairs and 11 on the
+ * balcony. Up to that many hang in list order; past that the hang rotates
+ * once a day (UTC), the same for everybody, so a long list is a collection
+ * rather than a crowd. See `hangFor`.
  */
 export interface Artwork {
   /** Stable id, also the lightbox's key. */

@@ -26,6 +26,7 @@ import {
   firstAt,
   giggleAt,
   hullPush,
+  keepCam,
   liftAt,
   memoryPad,
   memorySong,
@@ -151,5 +152,24 @@ describe("the Life Star", () => {
     expect(v.read).toEqual(["ada"]);
     expect(v.dream).toBeNull();
     expect(SPARKS).toHaveLength(6);
+  });
+
+  it("never lets the camera out through the floor, however far it zooms", () => {
+    // Where Jack was: the Cradle's ring, the camera pulled back and tipped low.
+    const stand: Array<[number, number, number]> = [[0, DECK, -31], [0, DECK, -116], [-6, DECK, -66], [60, DECK, 0], [0, BRIDGE_Y, -80], [52, DECK, -103]];
+    for (const p of stand) {
+      const head: [number, number, number] = [p[0], p[1] + 1.5, p[2]];
+      for (let yaw = 0; yaw < 6.28; yaw += 0.3) {
+        for (const pitch of [-0.5, -0.1, 0.1, 0.6, 1.2]) {
+          const d = 40;
+          const eye: [number, number, number] = [head[0] + Math.sin(yaw) * Math.cos(pitch) * d, head[1] + Math.sin(pitch) * d, head[2] + Math.cos(yaw) * Math.cos(pitch) * d];
+          const k = keepCam(head, eye);
+          const at = head.map((v, i) => v + (eye[i] - v) * k) as [number, number, number];
+          // In a room, or out along the mouth, where there is only sky.
+          expect(roomAt(...at) !== null || (at[2] < -138 && Math.hypot(at[0], at[1] - 4) < 24), `${p} ${yaw} ${pitch} -> ${at}`).toBe(true);
+          if (Math.hypot(at[0], at[2]) > DRUM.inner || p[1] !== DECK) expect(at[1]).toBeGreaterThan(p[1] + 0.3);
+        }
+      }
+    }
   });
 });
