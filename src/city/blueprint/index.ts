@@ -38,7 +38,13 @@ import {
   ROOT_T,
   ROOT_TOP,
   SLIDE_T,
+  RIDE_SPLASHES,
   SLIDE_TOP,
+  SPLASH,
+  rideAt,
+  rideTime,
+  slideFrom,
+  slideOn,
   STEER,
   SWING_AT,
   SWING_S,
@@ -77,10 +83,13 @@ import { buildSigns } from "./signs";
 import { buildExterior } from "./exterior";
 import { buildInterior } from "./interior";
 import { buildThings } from "./things";
+import { buildSpray } from "./spray";
 import { createBlueprintAudio } from "./audio";
 import type { Bench } from "@/city/seats";
 import { blueprintSolid } from "./solid";
 
+/** Seconds a pad loses getting up to speed, so friends see it where it is. */
+const PUSH_LOST = 0.4;
 const KEY = "city.blueprint";
 
 export interface BlueprintCard {
@@ -97,7 +106,7 @@ export interface BlueprintUi {
   carrying: { name: string; emoji: string; owner: string; where: string } | null;
   card: BlueprintCard | null;
   got: { title: string; css: string } | null;
-  slide: { lotus: number; of: number } | null;
+  slide: { lotus: number; of: number; mph: number; air: boolean } | null;
   /** The first form, held up to look at. */
   form: boolean;
   last: boolean;
@@ -114,7 +123,7 @@ type Travel =
   | { kind: "vine"; up: boolean; raft: boolean; start: number }
   | { kind: "root"; up: boolean; t: number }
   | { kind: "dock"; from: V3; t: number }
-  | { kind: "slide"; t: number; start: number; steer: number; caught: boolean[]; wet: boolean }
+  | { kind: "slide"; t: number; start: number; steer: number; caught: boolean[]; from: number; pitch: number; cam: V3 | null }
   | { kind: "swing"; t: number; start: number };
 
 export type Blueprint = ReturnType<typeof buildBlueprint>;
@@ -137,8 +146,9 @@ export function buildBlueprint(deps: BlueprintDeps) {
   root.position.set(...CENTER);
   const ext = buildExterior(look, signs, low);
   const int = buildInterior(look, signs, low);
-  const things = buildThings(look, low, ext.lamps, int.halos);
-  root.add(ext.group, int.group, things.group);
+  const spray = buildSpray(look, low);
+  const things = buildThings(look, low, ext.lamps, int.halos, spray);
+  root.add(ext.group, int.group, things.group, spray.group);
   const audio = createBlueprintAudio();
 
   let save: Save = parseSave(typeof localStorage === "undefined" ? null : localStorage.getItem(KEY));
@@ -169,6 +179,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
   let petals = save.last ? 1 : 0;
   const shown = Object.fromEntries(BUILDS.map((b) => [b.id, isHome(b.id) ? 1 : 0])) as Record<BuildId, number>;
   const me = new THREE.Vector3(), out = new THREE.Vector3(), camL = new THREE.Vector3(), eye = new THREE.Vector3(), aim = new THREE.Vector3();
+  const lastWade = new THREE.Vector3();
   let face: number | null = null;
 
   const say = (who: string, text: string, css: string, at: V3 | null, secs = 9) => {
@@ -201,6 +212,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
     }
     if (by(LAST_DRAWER, 2.6)) return { id: "last", label: save.last ? "🗄️ Look at the first form again" : save.home.length === BUILDS.length ? "🗄️ Open the last drawer" : "🗄️ Try the last drawer" };
     if (by(QUILL, 3.2)) return { id: "quill", label: "💬 Ask Quill about this place" };
+    if (slideFrom(...l) !== null) return { id: "slide", label: "🪷 Hop on a lily pad and slide down" };
     return null;
   };
 
@@ -215,8 +227,13 @@ export function buildBlueprint(deps: BlueprintDeps) {
         card = null;
         break;
       case "slide":
-        travel = { kind: "slide", t: 0, start: Date.now(), steer: 0, caught: LOTUS.map(() => false), wet: false };
-        audio.whoosh(false, 3);
+      {
+        // From the top, or from wherever along the water you are standing.
+        const from = rideTime(slideFrom(...local(p)) ?? 0);
+        travel = { kind: "slide", t: from, start: Date.now() - (from - PUSH_LOST) * 1000, steer: 0, caught: LOTUS.map(() => false), from, pitch: 0, cam: null };
+        audio.whoosh(false, 2);
+        audio.splash(0.4);
+      }
         card = null;
         break;
       case "swing":
@@ -299,6 +316,24 @@ export function buildBlueprint(deps: BlueprintDeps) {
     }
   };
 
+  /** What a pad does to the water: spray off both bows, more on the side it leans to, and foam behind. */
+  let wet = 0, laid = 0;
+  const wake = (p: V3, v: number, steer: number, air: number, run: number, next: V3, dt: number) => {
+    const fx = (next[0] - p[0]) / run, fz = (next[2] - p[2]) / run, slope = (next[1] - p[1]) / run;
+    wet += dt * v * (air > 0.5 ? 1.5 : 17) * (low ? 0.35 : 1);
+    for (; wet > 1; wet--) {
+      const side = Math.random() < 0.5 + steer * 0.25 ? 1 : -1, a = (Math.random() - 0.3) * 1.1, out = 0.8 + Math.random() * 1.9;
+      const b: V3 = [p[0] + fx * a - fz * side * 1.05, p[1] + slope * a + 0.05, p[2] + fz * a + fx * side * 1.05];
+      spray.drop(b, [fx * v * 0.62 - fz * side * out, slope * v * 0.62 + 1 + Math.random() * (0.8 + v * 0.17), fz * v * 0.62 + fx * side * out], 0.035 + Math.random() * 0.075, 0.45 + Math.random() * 0.4);
+      if (Math.random() < 0.09) spray.drop(b, [fx * v * 0.4 - fz * side * out * 0.6, slope * v * 0.4 + 0.9, fz * v * 0.4 + fx * side * out * 0.6], 0.3 + Math.random() * 0.4, 0.6);
+    }
+    laid += dt * v;
+    if (laid > 1.1 && air < 0.5) {
+      laid = 0;
+      spray.foam([p[0] - fx * 0.9, p[1] + 0.03 - slope * 0.9, p[2] - fz * 0.9], Math.atan2(fx, fz), slope, 1.15);
+    }
+  };
+
   const carry = (dt: number, steer: number): V3 | null => {
     face = null;
     if (!travel) return null;
@@ -316,7 +351,9 @@ export function buildBlueprint(deps: BlueprintDeps) {
       }
       return p;
     }
-    travel.t += dt;
+    // A pad takes a moment to get going, even in the middle of a drop.
+    const was = travel.t;
+    travel.t += travel.kind === "slide" ? dt * Math.min(1, 0.25 + (travel.t - travel.from) * 1.1) : dt;
     let p: V3;
     if (travel.kind === "root") {
       p = rootAt(travel.t, travel.up);
@@ -341,8 +378,23 @@ export function buildBlueprint(deps: BlueprintDeps) {
       const tr = travel;
       tr.steer += (Math.max(-1, Math.min(1, steer)) * STEER - tr.steer) * Math.min(1, dt * 3.2);
       p = slideAt(tr.t, tr.steer);
-      turnTo(p, slideAt(tr.t + 0.08, tr.steer));
-      const k = tr.t / SLIDE_T;
+      const next = slideAt(tr.t + 0.08, tr.steer), r = rideAt(tr.t), k = r.k, flying = tr.t >= SLIDE_T;
+      // Set down gently if you got on where the ride would be in the air.
+      if (!flying) p[1] -= r.up * Math.max(0, 1 - (tr.t - tr.from) / 0.7);
+      turnTo(p, next);
+      const run = Math.hypot(next[0] - p[0], next[2] - p[2]) || 1;
+      tr.pitch += (Math.max(-0.75, Math.min(0.5, -Math.atan2(next[1] - p[1], run) * -1)) - tr.pitch) * Math.min(1, dt * 9);
+      wake(p, r.v, tr.steer, flying ? 1 : Math.min(1, r.up / 0.3), run, next, dt);
+      for (const s of RIDE_SPLASHES) if (was < s.t && tr.t >= s.t && tr.t - tr.from > 0.7) {
+        audio.splash(s.power);
+        spray.burst(p, s.power * 0.75);
+      }
+      if (was < SLIDE_T && flying) {
+        audio.splash(0.5);
+        audio.whoosh(false, 2.4);
+        spray.burst(p, 0.5);
+      }
+      if (flying && face !== null) face += Math.PI * 2 * Math.min(1, (tr.t - SLIDE_T) / (FLY_T * 0.7));
       LOTUS.forEach((l, i) => {
         if (tr.caught[i] || Math.abs(l.k - k) > 0.012 || Math.abs(l.side - tr.steer) > LOTUS_REACH) return;
         tr.caught[i] = true;
@@ -350,7 +402,9 @@ export function buildBlueprint(deps: BlueprintDeps) {
       });
       if (tr.t >= SLIDE_T + FLY_T) {
         const n = tr.caught.filter(Boolean).length;
-        audio.splash();
+        audio.splash(1);
+        spray.burst(SPLASH, 1);
+        spray.burst(SPLASH, 1);
         if (n > save.best) {
           save = { ...save, best: n };
           store();
@@ -416,13 +470,25 @@ export function buildBlueprint(deps: BlueprintDeps) {
         home: shown,
         carrying,
         me,
-        slide: travel?.kind === "slide" ? { p: [me.x, me.y - 0.06, me.z], yaw: face ?? 0, caught: travel.caught } : null,
+        slide: travel?.kind === "slide" ? { p: [me.x, me.y - 0.06, me.z], yaw: face ?? 0, pitch: travel.pitch, roll: -travel.steer * 0.3, caught: travel.caught } : null,
         swing: travel?.kind === "swing" ? swingAt(travel.t) : null,
         petals,
         inside: int.hall.visible && (inPlanet || dist < 260),
         near: dist,
         cam: camL,
       });
+
+      spray.update(clock, dist < 330);
+
+      // Feet in the stream splash.
+      if (zone === "canyon2" && !travel && o.grounded && slideFrom(me.x, me.y, me.z) !== null) {
+        const s = sAt(POUR, Math.atan2(me.z, me.x))!;
+        if (me.y < yLine(s) - 0.1 && lastWade.distanceTo(me) > 0.95) {
+          lastWade.copy(me);
+          audio.splash(0.08 + Math.random() * 0.08);
+          spray.burst([me.x, yLine(s) - 0.05, me.z], 0.04);
+        }
+      }
 
       // The stairs sing.
       if (isHome("steps") && zone?.startsWith("canyon") && !travel && o.grounded) {
@@ -442,7 +508,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
         }
       }
       const pour = zone === "canyon2" ? 0.8 : 0;
-      audio.set({ water: travel?.kind === "slide" ? 1 : pour, wind: travel && travel.kind !== "root" ? 0.8 : zone?.startsWith("canyon") ? 0.4 : 0, muted: o.muted, riding: !!travel });
+      audio.set({ water: travel?.kind === "slide" ? 1 : pour, wind: travel && travel.kind !== "root" ? 0.8 : zone?.startsWith("canyon") ? 0.4 : 0, muted: o.muted, riding: !!travel, ...(travel?.kind === "slide" ? { rush: Math.min(1, rideAt(travel.t).v / 13), air: travel.t >= SLIDE_T ? 1 : Math.min(1, rideAt(travel.t).up / 0.4) } : { rush: 0, air: 0 }) });
       if (card && (clock > card.until || (card.at && Math.hypot(me.x - card.at[0], me.z - card.at[2]) > 10))) card = null;
       if (got && clock > got.until) got = null;
       return moved ? out : null;
@@ -482,7 +548,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
         carrying: load >= 0 ? { name: BUILDS[load].name, emoji: BUILDS[load].emoji, owner: BUILDS[load].owner, where: PLACE[load] } : null,
         card: card ? { who: card.who, text: card.text, css: card.css } : null,
         got: got ? { title: got.title, css: got.css } : null,
-        slide: travel?.kind === "slide" ? { lotus: travel.caught.filter(Boolean).length, of: LOTUS.length } : null,
+        slide: travel?.kind === "slide" ? { lotus: travel.caught.filter(Boolean).length, of: LOTUS.length, mph: Math.round((travel.t >= SLIDE_T ? Math.hypot(13, 9.5 * (travel.t - SLIDE_T)) : rideAt(travel.t).v) * 2.237), air: travel.t >= SLIDE_T || rideAt(travel.t).up > 0.5 } : null,
         form,
         last: save.last,
       };
@@ -501,15 +567,18 @@ export function buildBlueprint(deps: BlueprintDeps) {
       if (travel?.kind === "slide") {
         const t = travel.t, st = travel.steer;
         if (t < SLIDE_T - 0.4) {
-          const back = slideAt(Math.max(0, t - 1.15), st * 0.6), on = slideAt(t + 0.9, st * 0.5);
-          at([back[0], back[1] + 2.7, back[2]], eye);
-          at([on[0], on[1] + 1.0, on[2]], aim);
+          // Close behind and low, so the drops open up in front of you. The
+          // camera stays nearer the water than you do: a jump goes up the frame.
+          const r = rideAt(t), lag = 6.4 / Math.max(5, r.v), b = rideAt(Math.max(0, t - lag));
+          const back = slideOn(b.k, st * 0.55), on = slideAt(t + 0.7, st * 0.6), now = slideAt(t, st);
+          at([back[0], Math.max(back[1] + b.up * 0.4 + 2.1, now[1] + 0.9), back[2]], eye);
+          at([on[0], (on[1] + now[1]) / 2 + 0.9, on[2]], aim);
           if (t < 1.4) {
             const q = slideAt(0), w = slideAt(0.9), dx = q[0] - w[0], dz = q[2] - w[2], n = Math.hypot(dx, dz) || 1, g = 1 - t / 1.4;
             eye.x += (dx / n) * 5 * g;
             eye.z += (dz / n) * 5 * g;
           }
-          return { eye, look: aim, fov: 70 };
+          return { eye, look: aim, fov: 62 + Math.min(20, r.v * 1.35) };
         }
         // Off the end: from the side, with the whole planet behind.
         const p = slideAt(t), a = Math.atan2(p[2], p[0]), c = Math.cos(a), d = Math.sin(a);
@@ -606,6 +675,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
         if ((m as unknown as THREE.InstancedMesh).isInstancedMesh) (m as unknown as THREE.InstancedMesh).dispose();
       });
       seen.forEach((g) => g.dispose());
+      spray.dispose();
       signs.atlas.texture.dispose();
       look.dispose();
       root.removeFromParent();

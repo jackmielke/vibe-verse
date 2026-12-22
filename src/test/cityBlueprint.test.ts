@@ -101,6 +101,22 @@ describe("Planet Blueprint", () => {
     for (const l of L.LOTUS) expect(Math.abs(l.side)).toBeLessThan(L.STEER);
   });
 
+  it("leaves the water at every drop, and can be got on anywhere along it", () => {
+    expect(L.SLIDE_T).toBeGreaterThan(14);
+    expect(L.SLIDE_T).toBeLessThan(21);
+    expect(L.RIDE_SPLASHES.length).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...L.RIDE.map((r) => r.up))).toBeGreaterThan(1.5);
+    expect(Math.max(...L.RIDE.map((r) => r.up))).toBeLessThan(4);
+    for (let s = 0.12; s < 0.925; s += 0.02) {
+      const p = L.spot(L.POUR, s, L.CHANNEL_MID), k = L.slideFrom(...p);
+      expect(k, `s ${s.toFixed(2)}`).not.toBeNull();
+      const on = L.slideOn(L.rideAt(L.rideTime(k!)).k);
+      expect(Math.hypot(on[0] - p[0], on[2] - p[2]), `s ${s.toFixed(2)}`).toBeLessThan(2.2);
+    }
+    // Not from the houses, the far lawn or another canyon.
+    for (const p of [L.spot(L.POUR, 0.5, 5), L.spot(L.POUR, 0.4, 20), L.spot(0, 0.4, 12.8)]) expect(L.slideFrom(...p)).toBeNull();
+  });
+
   it("keeps clear of the rest of the sky", () => {
     for (const v of NO_FLY) {
       if (v.name === "Planet Blueprint" || v.y1 < L.CENTER[1] - L.R) continue;

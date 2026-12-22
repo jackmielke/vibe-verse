@@ -1826,6 +1826,11 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   under the planet), or a jet or the Volt Roadster (`catches`, then `dock`).
   Vine, slide and swing are clock functions and go to friends as ride tags
   (`bp:...`). Going down the Pour on a lily pad ends in the sea by the raft.
+- **The lily pad ride** (Jack, Dec 22: "like a water slide") is simulated once
+  into `RIDE` (layout.ts): speed from the slope, off the water at each drop,
+  `RIDE_SPLASHES` where it lands. `slideFrom` lets you hop on anywhere along
+  the stream; the ride tag's start is shifted to match. Drops, mist and foam
+  are two GPU pools (`spray.ts`). `node scripts/city-blueprint.mjs <dir> slide`.
 - **Only what you can see is drawn**: the hall from its door or a landing, the
   garden from above or inside, leaves by distance. No real lights: lamps,
   windows and halos are emissive, eased by night. City clouds thin out as they

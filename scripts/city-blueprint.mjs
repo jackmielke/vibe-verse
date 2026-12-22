@@ -2,13 +2,14 @@
 /**
  * Photograph Planet Blueprint, and play it through.
  *
- *   node scripts/city-blueprint.mjs <dir> [views|inside|play|home|rides|walk|dock|phone] [name,name]
+ *   node scripts/city-blueprint.mjs <dir> [views|inside|play|home|rides|slide|walk|dock|phone] [name,name]
  *
  * views:  the planet from the city, the pier and close up.
  * inside: the canyons, the tunnel, the Filing Room, the First Garden.
  * play:   all six builds carried home and the last drawer; exits 1 if a step does not land.
  * home:   the same places afterwards: pinwheels, birds, lanterns, fish, petals.
  * rides:  the vine, the slide, the swing and the root, a few moments of each.
+ * slide:  the Pour, hopped on half way down and from the top: jumps, spray, the sea.
  * walk:   holds W on the stairs and against a wall, on the real collision.
  * dock:   the Volt Roadster flown at the round door is parked for you.
  * phone:  a few places with the HUD on an emulated phone.
@@ -171,6 +172,39 @@ if (mode === "rides") {
   await ride("slide", st.slide, [0.4, 6, 14, 21.6, 23], 40);
   await ride("swing", st.swing, [2, 4.2, 8], 60);
   await ride("root", st.rootUp, [3], 60);
+}
+if (mode === "slide") {
+  const at = async (name, t, n) => {
+    if (!want(name)) return;
+    // Seek a little early and let it run, so the spray is really thrown.
+    await B((v) => window.__cityBlueprint.seek(v), t - n * 0.05);
+    await frames(n);
+    await snap(name);
+  };
+  await free();
+  const half = await spot(2, 0.6, 12.8);
+  await B((q) => window.__cityBlueprint.put(q[0], q[1] + 0.1, q[2]), half);
+  await frames(3);
+  check(/lily pad/.test((await B(() => window.__cityBlueprint.near())) ?? ""), "standing in the water half way down offers a lily pad");
+  if (want("prompt")) {
+    await page.waitForTimeout(600);
+    console.log("prompt says:", await B(() => document.querySelector("[data-bp]")?.innerText ?? "nothing"), await B(() => JSON.stringify(document.querySelector("[data-bp]")?.getBoundingClientRect())));
+    await hud("prompt");
+  }
+  await page.keyboard.press("e");
+  await frames(2);
+  const st = await B(() => window.__cityBlueprint.state());
+  check(st.travel === "slide" && st.t > 4 && st.t < 10, `and starts from there (${st.t?.toFixed(1)} s in)`);
+  await at("rapids", 8.4, 7);
+  await at("jump", 9.75, 9);
+  await at("land", 10.3, 9);
+  await at("drop", 12, 7);
+  await at("lip", 17.3, 5);
+  await at("fly", 18.8, 5);
+  await B((v) => window.__cityBlueprint.seek(v), 21.8);
+  await frames(6);
+  check((await B(() => window.__cityBlueprint.state().travel)) === null, "it ends at the raft");
+  if (want("raft")) await snap("raft");
 }
 if (mode === "walk") {
   await free();

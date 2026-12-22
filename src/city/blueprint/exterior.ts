@@ -546,7 +546,7 @@ export function buildExterior(look: Look, signs: Signs, low: boolean): Exterior 
     };
     const nm = [signs.names.steps, signs.names.cut, signs.names.pour][i];
     board(nm, 0.082, 6.2, 2.7, 0.85, 1.3, Math.PI * 0.5 + 0.35);
-    board(nm, 0.518, 11.8, 2.7, 0.85, 1.3, Math.PI * 0.75);
+    board(nm, 0.518, i === POUR ? 6.2 : 11.8, 2.7, 0.85, 1.3, Math.PI * 0.75);
     board(signs.names.filing, 0.4835, 2.2, 2.4, 0.75, 1.7, 0.2);
     signs.notices.forEach((uv, k) => {
       if ((k + i) % 2) return;

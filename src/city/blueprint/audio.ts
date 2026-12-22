@@ -7,13 +7,15 @@
 import { calmSounds } from "@/lib/worldSound";
 
 export interface BlueprintAudio {
-  set(o: { water: number; wind: number; muted: boolean; riding: boolean }): void;
+  /** `rush`: how fast the water is going by, 0 to 1. `air`: off the water, 0 to 1. */
+  set(o: { water: number; wind: number; muted: boolean; riding: boolean; rush: number; air: number }): void;
   drawer(): void;
   home(): void;
   step(n: number): void;
   lotus(n: number): void;
   whoosh(up: boolean, secs: number): void;
-  splash(): void;
+  /** 0 (a foot in the stream) to 1 (you, in the sea). */
+  splash(power: number): void;
   blip(): void;
   no(): void;
   bloom(): void;
@@ -26,7 +28,8 @@ const hz = (semi: number) => 261.63 * Math.pow(2, semi / 12);
 export function createBlueprintAudio(): BlueprintAudio {
   let ctx: AudioContext | null = null;
   let master: GainNode, wet: GainNode, noise: AudioBuffer;
-  let water: GainNode | null = null, wind: GainNode | null = null;
+  let water: GainNode | null = null, wind: GainNode | null = null, rapids: GainNode | null = null, deep: GainNode | null = null;
+  let drip = 0;
   let muted = false;
 
   const wake = (): AudioContext | null => {
@@ -115,7 +118,8 @@ export function createBlueprintAudio(): BlueprintAudio {
     f.Q.value = q;
     g.gain.value = 0;
     s.connect(f).connect(g).connect(master);
-    s.start();
+    // Each bed from its own place in the noise, or they comb against each other.
+    s.start(0, Math.random() * 1.9);
     return g;
   };
 
@@ -125,9 +129,22 @@ export function createBlueprintAudio(): BlueprintAudio {
       if (!ctx) return;
       water ??= bed(900, 0.5);
       wind ??= bed(320, 0.8);
+      rapids ??= bed(2600, 0.4);
+      deep ??= bed(170, 0.7);
       const loud = o.muted ? 0 : o.riding ? 1 : calmSounds() ? 0 : 0.35;
       water.gain.setTargetAtTime(0.09 * o.water * loud, ctx.currentTime, 0.4);
-      wind.gain.setTargetAtTime(0.1 * o.wind * loud, ctx.currentTime, 0.5);
+      wind.gain.setTargetAtTime(0.1 * o.wind * loud * (1 + o.air * 0.9), ctx.currentTime, o.riding ? 0.12 : 0.5);
+      // On a pad the stream is all round you: a hiss that climbs with your
+      // speed over a low rumble, and both drop away while you are in the air.
+      const on = o.muted ? 0 : o.rush * (1 - 0.85 * o.air);
+      rapids.gain.setTargetAtTime(0.16 * on * on, ctx.currentTime, 0.09);
+      deep.gain.setTargetAtTime(0.42 * on, ctx.currentTime, 0.12);
+      // Drops off the bow.
+      if (on > 0.15 && ctx.currentTime > drip) {
+        drip = ctx.currentTime + 0.05 + Math.random() * 0.16;
+        note(480 + Math.random() * 1100, ctx.currentTime, 0.05 + Math.random() * 0.06, 0.012 + 0.014 * Math.random(), "sine", 1.5 + Math.random() * 0.6, 0.25);
+        if (Math.random() < 0.3) hiss(ctx.currentTime, 0.16, 0.05 * on, 2400, 1100, 0.8, 0.15);
+      }
     },
     drawer() {
       const c = wake();
@@ -163,11 +180,18 @@ export function createBlueprintAudio(): BlueprintAudio {
       hiss(c.currentTime, secs, 0.07, up ? 260 : 1100, up ? 1100 : 260, 0.8);
       for (let i = 0; i < 5; i++) hiss(c.currentTime + (i * secs) / 5, 0.2, 0.03, 2600, 1800, 2);
     },
-    splash() {
+    splash(power) {
       const c = wake();
       if (!c) return;
-      hiss(c.currentTime, 1.3, 0.26, 1500, 380, 0.5, 0.05);
-      for (let i = 0; i < 7; i++) note(500 + Math.random() * 600, c.currentTime + 0.35 + Math.random() * 0.7, 0.1, 0.03, "sine", 1.7);
+      const t = c.currentTime, p = Math.max(0.05, Math.min(1, power)), r = 0.94 + Math.random() * 0.12;
+      // The slap, the hollow it leaves, the sheet of water coming back down, and the last drops.
+      hiss(t, 0.12 + 0.12 * p, 0.05 + 0.42 * p, 3200 * r, 900, 0.5, 0.06);
+      hiss(t + 0.02, 0.35 + 1.1 * p, 0.03 + 0.55 * p, 1500 * r, 380, 0.5, 0.08);
+      if (p > 0.3) {
+        note(120 * r, t, 0.28 + 0.2 * p, 0.5 * p, "sine", 0.45, 0.3);
+        hiss(t + 0.22, 0.5 + 0.8 * p, 0.3 * p, 4200, 1900, 0.4, 0.3);
+      }
+      for (let i = 0; i < 2 + p * 9; i++) note(500 + Math.random() * 800, t + 0.12 + Math.random() * (0.25 + 0.9 * p), 0.06 + Math.random() * 0.06, 0.014 + 0.02 * p, "sine", 1.7);
     },
     blip() {
       const c = wake();
@@ -191,7 +215,7 @@ export function createBlueprintAudio(): BlueprintAudio {
     dispose() {
       void ctx?.close().catch(() => {});
       ctx = null;
-      water = wind = null;
+      water = wind = rapids = deep = null;
     },
   };
 }

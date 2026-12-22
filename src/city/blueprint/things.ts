@@ -29,6 +29,7 @@ import {
   type V3,
 } from "./layout";
 import { Geo, IN, K, type Frame, type Look } from "./draw";
+import type { Spray } from "./spray";
 
 const TAU = Math.PI * 2;
 
@@ -37,7 +38,7 @@ export interface ThingState {
   carrying: BuildId | null;
   /** The player, planet coordinates. */
   me: THREE.Vector3;
-  slide: { p: V3; yaw: number; caught: boolean[] } | null;
+  slide: { p: V3; yaw: number; pitch: number; roll: number; caught: boolean[] } | null;
   swing: { p: V3; a: number } | null;
   petals: number;
   inside: boolean;
@@ -64,7 +65,7 @@ const SOFT_VERT = /* glsl */ `
     v.xy += position.xy * at.w; gl_Position = projectionMatrix * v;
   }`;
 
-export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[]): Things {
+export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[], spray: Spray): Things {
   const rand = rng(55);
   const group = new THREE.Group();
   group.name = "blueprint-things";
@@ -176,7 +177,7 @@ export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[]):
     const a = 0.3 + (k / 8) * (TAU - 0.6);
     padG.rod([0, 0.075, 0], [Math.sin(a) * 1.05, 0.12, Math.cos(a) * 1.05], 0.025, 0.012, 3, { kind: K.plain, color: 0xa8d468 });
   }
-  const pads = inst(padG, 5, "blueprint-lily-pads");
+  const pads = inst(padG, 11, "blueprint-lily-pads");
   const raftG = new Geo();
   for (let k = -6; k <= 6; k++) {
     const w = 2 * Math.sqrt(Math.max(0, RAFT_R * RAFT_R - (k * 0.74) ** 2));
@@ -330,6 +331,18 @@ export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[]):
     return [p[0] - Math.sin(a) * (k * 2.5) + (k === 1 ? 0.5 : 0) * Math.cos(a), yLine(0.944) + 0.52, p[2] + Math.cos(a) * (k * 2.5)] as V3;
   });
 
+  const moored = [0.5, 0.71, 0.3].flatMap((s0) =>
+    [0, 1].map((k): V3 => {
+      const s = s0 + (k ? -0.008 : 0.007), p = spot(POUR, s, k ? CHANNEL[1] - 0.95 : CHANNEL[0] + 0.95);
+      return [p[0], yLine(s) - 0.04, p[2]];
+    }),
+  );
+  const feet = [0.09, 0.32, 0.53, 0.73].map((s) => {
+    const p = spot(POUR, s, (CHANNEL[0] + CHANNEL[1]) / 2), a = thetaAt(POUR, s);
+    return [p[0], yLine(s), p[2], Math.cos(a), Math.sin(a)];
+  });
+  let churn = 0;
+
   return {
     group,
     tread(p) {
@@ -381,13 +394,21 @@ export function buildThings(look: Look, low: boolean, lamps: V3[], halos: V3[]):
       if ((lotus.visible = near)) {
         LOTUS.forEach((l, i) => {
           const p = slideOn(l.k, l.side);
-          place(lotus, i, p[0], p[1] + 0.04 + 0.04 * Math.sin(t * 1.4 + i), p[2], 0, t * 0.3 + i, 0, s.slide?.caught[i] ? 0.0001 : 0.95);
+          place(lotus, i, p[0], p[1] + l.up + 0.04 + 0.04 * Math.sin(t * 1.4 + i), p[2], 0, t * 0.3 + i, 0, s.slide?.caught[i] ? 0.0001 : 0.95);
         });
         lotus.instanceMatrix.needsUpdate = true;
         padSpots.forEach((p, i) => place(pads, i, p[0], p[1] + 0.03 * Math.sin(t + i), p[2], 0, i * 1.7 + t * 0.05, 0, 0.8));
-        place(pads, 3, 0, -500, 0, 0, 0, 0, 0.001);
-        if (s.slide) place(pads, 4, s.slide.p[0], s.slide.p[1], s.slide.p[2], 0, s.slide.yaw, 0, 1.15);
-        else place(pads, 4, 0, -500, 0, 0, 0, 0, 0.001);
+        // And two waiting at the side of every landing, tugging at their stalks.
+        moored.forEach((p, i) => place(pads, 3 + i, p[0], p[1] + 0.04 * Math.sin(t * 2.3 + i), p[2], 0.05 * Math.sin(t * 3.1 + i), i * 2.3 + 0.14 * Math.sin(t * 1.7 + i * 2), 0.05 * Math.cos(t * 2.7 + i), 0.62));
+        if (s.slide) place(pads, 9, s.slide.p[0], s.slide.p[1], s.slide.p[2], s.slide.pitch, s.slide.yaw, s.slide.roll, 1.15);
+        else place(pads, 9, 0, -500, 0, 0, 0, 0, 0.001);
+        place(pads, 10, 0, -500, 0, 0, 0, 0, 0.001);
+        // The foot of each drop never stops churning.
+        churn += dt * (s.near < 150 ? (low ? 14 : 40) : 0);
+        for (; churn > 1; churn--) {
+          const f = feet[Math.floor(Math.random() * feet.length)], a = Math.random() * TAU, q = (Math.random() - 0.5) * 3;
+          spray.drop([f[0] + f[3] * q, f[1] + 0.1, f[2] + f[4] * q], [Math.cos(a) * 0.9, 1.2 + Math.random() * 1.9, Math.sin(a) * 0.9], 0.03 + Math.random() * 0.05, 0.5 + Math.random() * 0.4);
+        }
         pads.instanceMatrix.needsUpdate = true;
       }
       pads.visible = near;
