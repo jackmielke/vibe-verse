@@ -151,6 +151,13 @@ export interface MayhemHud {
 export interface MayhemCtx {
   /** The avatar's feet. */
   player: THREE.Vector3;
+  /**
+   * Where the sound is heard from: the camera. Sirens fade with the real 3D
+   * distance to it, so flying high over a chase is quiet (Jack, Dec 22: it
+   * only counted how far away you were across the map). Falls back to the
+   * avatar, or the car being driven.
+   */
+  ear?: { x: number; y: number; z: number };
   /** Which way the avatar faces: forward is (sin yaw, cos yaw). */
   yaw: number;
   /** The vehicle being driven, if any. */
@@ -2804,7 +2811,11 @@ export function createMayhem(opts: MayhemOpts): Mayhem {
         } else {
           c.idle = 0;
         }
-        nearest = Math.min(nearest, dMe);
+        {
+          // Heard from the camera, in 3D, from the light bar about 1.6 m up.
+          const e = ctx.ear ?? me;
+          nearest = Math.min(nearest, Math.hypot(e.x - c.x, (e.y ?? 0) - 1.6, e.z - c.z));
+        }
 
         // Contact.
         if (prey && c.ramCool <= 0 && Math.hypot(prey.x - c.x, prey.z - c.z) < 3.1) {
