@@ -7,7 +7,15 @@
  * do not stack), turns at a limited rate, keeps above the sea and well above
  * the city's roofs, and fires slow purple bolts when you are in front of it
  * and close. Your blasters knock them down (`hit(i)`); five of theirs and
- * your aircraft is shot down. Shoot all three for the win.
+ * your aircraft is shot down. Shoot them all for the win.
+ *
+ * Levels (Jack, Dec 22 2026: "it gets increasingly more difficult when we
+ * click G"): every win unlocks the next level and G calls it in. `LEVELS`
+ * is the ladder: more Rascals, faster, tighter turns, quicker and straighter
+ * fire, then new tricks: a Boss Rascal (big, red, takes several hits, fires
+ * a three-bolt spread) and Jinkers, who break hard when you sit on their
+ * tail. Past the last named level it goes on as Endless, a notch harder each
+ * time. The highest level reached is saved on the device (`LEVEL_KEY`).
  *
  * Kinematic, not `stepJet`: they never stall, crash or land, which keeps
  * them cheap and always in the fight.
@@ -15,14 +23,97 @@
 import * as THREE from "three";
 import { done, fin, GLASS, mirror, paint, panel, tube } from "./model";
 
+/** Rascals on level 1. */
 export const RASCALS = 3;
 export const RASCAL_R = 5.2;
 export const PLAYER_HP = 5;
-const SPEED = 58;
-const TURN = 0.95;
-const BOLT_SPEED = 240;
 const BOLT_LIFE = 2.2;
-const RANGE = 380;
+/** The most Rascals ever in the air at once (a level's wing plus its boss). */
+const POOL = 9;
+const BOSS_SCALE = 2.2;
+export const LEVEL_KEY = "city.jets.dogfight.v1";
+
+export interface DogfightLevel {
+  n: number;
+  name: string;
+  /** One line for the toast: what is new on this level. */
+  blurb: string;
+  /** Ordinary Rascals. */
+  count: number;
+  /** A Boss Rascal as well. */
+  boss: boolean;
+  /** Hits the boss takes. */
+  bossHp: number;
+  /** They break hard when you are on their tail. */
+  jink: boolean;
+  speed: number;
+  /** Turn rate, radians a second. */
+  turn: number;
+  /** Seconds between shots: `fire` plus up to `fireRand`. */
+  fire: number;
+  fireRand: number;
+  /** Aim error, per axis. */
+  spread: number;
+  boltSpeed: number;
+  range: number;
+  /** Your hull. */
+  hp: number;
+  /** Coins for clearing it. */
+  pay: number;
+}
+
+const NAMED: Array<Omit<DogfightLevel, "n" | "pay" | "bossHp" | "hp"> & { hp?: number; bossHp?: number }> = [
+  { name: "Rookie", blurb: "Three bandits dead ahead, and they shoot back.", count: 3, boss: false, jink: false, speed: 58, turn: 0.95, fire: 0.9, fireRand: 0.6, spread: 0.03, boltSpeed: 240, range: 380 },
+  { name: "Wingmen", blurb: "Four of them now, and quicker.", count: 4, boss: false, jink: false, speed: 62, turn: 1.05, fire: 0.8, fireRand: 0.5, spread: 0.025, boltSpeed: 250, range: 400 },
+  { name: "Aces", blurb: "Tighter turns, faster trigger fingers, better aim.", count: 4, boss: false, jink: false, speed: 68, turn: 1.25, fire: 0.65, fireRand: 0.45, spread: 0.018, boltSpeed: 270, range: 430 },
+  { name: "Big Boss", blurb: "The Boss Rascal flies in. Big, red, takes six hits and fires three at once.", count: 2, boss: true, bossHp: 6, jink: false, speed: 66, turn: 1.15, fire: 0.7, fireRand: 0.4, spread: 0.02, boltSpeed: 260, range: 420 },
+  { name: "Swarm", blurb: "Six Rascals at once. Keep moving.", count: 6, boss: false, jink: false, speed: 66, turn: 1.2, fire: 0.8, fireRand: 0.6, spread: 0.022, boltSpeed: 260, range: 420 },
+  { name: "Jinkers", blurb: "These ones break hard the moment you get on their tail.", count: 5, boss: false, jink: true, speed: 72, turn: 1.4, fire: 0.6, fireRand: 0.4, spread: 0.016, boltSpeed: 280, range: 450 },
+  { name: "Storm", blurb: "Jinkers and the Boss together, with faster bolts.", count: 5, boss: true, bossHp: 8, jink: true, speed: 76, turn: 1.5, fire: 0.5, fireRand: 0.35, spread: 0.014, boltSpeed: 300, range: 470 },
+  { name: "Legend", blurb: "Seven Jinkers and the Boss, and only four hits of hull.", count: 7, boss: true, bossHp: 10, jink: true, speed: 82, turn: 1.65, fire: 0.45, fireRand: 0.3, spread: 0.012, boltSpeed: 320, range: 500, hp: 4 },
+];
+/** How many named levels there are; past it is Endless. */
+export const NAMED_LEVELS = NAMED.length;
+
+/** Level `n` (1 up). Past the named ones each level is a notch harder, to a ceiling. */
+export function levelFor(n: number): DogfightLevel {
+  const k = Math.max(1, Math.floor(n) || 1);
+  const base = NAMED[Math.min(k, NAMED.length) - 1];
+  const extra = Math.max(0, k - NAMED.length);
+  return {
+    ...base,
+    n: k,
+    name: extra ? `Endless ${extra}` : base.name,
+    blurb: extra ? "Endless: every round a little faster and a little meaner." : base.blurb,
+    count: Math.min(POOL - 1, base.count + Math.floor(extra / 3)),
+    bossHp: (base.bossHp ?? 0) + extra,
+    speed: Math.min(100, base.speed + extra * 3),
+    turn: Math.min(2.1, base.turn + extra * 0.06),
+    fire: Math.max(0.3, base.fire - extra * 0.02),
+    fireRand: Math.max(0.15, base.fireRand - extra * 0.02),
+    spread: Math.max(0.008, base.spread - extra * 0.0005),
+    boltSpeed: Math.min(380, base.boltSpeed + extra * 6),
+    range: Math.min(560, base.range + extra * 6),
+    hp: base.hp ?? PLAYER_HP,
+    pay: Math.min(150, 20 + k * 10),
+  };
+}
+
+function loadUnlocked(): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(LEVEL_KEY) ?? "null");
+    return Math.max(1, Math.floor(Number(v?.unlocked)) || 1);
+  } catch {
+    return 1;
+  }
+}
+function saveUnlocked(n: number) {
+  try {
+    localStorage.setItem(LEVEL_KEY, JSON.stringify({ unlocked: n }));
+  } catch {
+    /* private mode */
+  }
+}
 
 function buildRascalGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -80,11 +171,11 @@ export interface DogfightWorld {
 }
 
 export type DogfightEvent =
-  | { type: "dogfight"; phase: "start" }
+  | { type: "dogfight"; phase: "start"; level: number; name: string; blurb: string; count: number; boss: boolean; hp: number }
   | { type: "dogfight"; phase: "down"; left: number; x: number; y: number; z: number }
   | { type: "dogfight"; phase: "hurt"; hp: number }
-  | { type: "dogfight"; phase: "won"; time: number }
-  | { type: "dogfight"; phase: "lost" }
+  | { type: "dogfight"; phase: "won"; time: number; level: number; name: string; pay: number; next: string }
+  | { type: "dogfight"; phase: "lost"; level: number; name: string }
   | { type: "dogfight"; phase: "off" };
 
 export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
@@ -114,7 +205,9 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
   }
   const markTex = new THREE.CanvasTexture(mk);
   const markMat = new THREE.SpriteMaterial({ map: markTex, depthTest: false, sizeAttenuation: false, toneMapped: false });
-  const rascals = Array.from({ length: RASCALS }, (_, i) => {
+  // The boss is the same airframe, bigger and redder.
+  const bossMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.35, color: 0xff5a5a, emissive: 0x330000 });
+  const rascals = Array.from({ length: POOL }, (_, i) => {
     const root = new THREE.Group();
     const body = new THREE.Mesh(geo, mat);
     body.castShadow = true;
@@ -131,13 +224,21 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
     group.add(root);
     return {
       root,
+      body,
+      mark,
       pos: new THREE.Vector3(),
       fwd: new THREE.Vector3(0, 0, 1),
       alive: false,
+      boss: false,
+      hp: 1,
       cool: 1 + i * 0.6,
       // Each one aims at its own spot round you, so they come from different sides.
-      offset: new THREE.Vector3(Math.cos(i * 2.1) * 40, 10 - i * 10, Math.sin(i * 2.1) * 40),
+      offset: new THREE.Vector3(Math.cos(i * 2.1) * 40, 10 - (i % 3) * 10, Math.sin(i * 2.1) * 40),
       bank: 0,
+      // Jinking: seconds left in a break, and which way.
+      jinkT: 0,
+      jinkCool: 0,
+      jinkDir: new THREE.Vector3(),
     };
   });
 
@@ -145,7 +246,7 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
   const boltGeo = new THREE.CylinderGeometry(0.28, 0.28, 5, 6);
   boltGeo.rotateX(Math.PI / 2);
   const boltMat = new THREE.MeshBasicMaterial({ color: 0xd08bff, toneMapped: false, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-  const bolts = Array.from({ length: 24 }, () => {
+  const bolts = Array.from({ length: 48 }, () => {
     const m = new THREE.Mesh(boltGeo, boltMat);
     m.visible = false;
     m.userData.alwaysDraw = true;
@@ -157,6 +258,12 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
   let on = false;
   let hp = PLAYER_HP;
   let time = 0;
+  let unlocked = loadUnlocked();
+  /** The level G calls next. Starts at the highest reached. */
+  let level = unlocked;
+  let cur = levelFor(level);
+  /** Pool slots the current (or last) fight used. */
+  let inUse = cur.count + (cur.boss ? 1 : 0);
   const events: DogfightEvent[] = [];
   const want = new THREE.Vector3();
   const tmp = new THREE.Vector3();
@@ -173,38 +280,83 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
     on = false;
     rascals.forEach((r) => ((r.alive = false), (r.root.visible = false)));
     clearBolts();
-    if (phase === "won") events.push({ type: "dogfight", phase, time });
-    else events.push({ type: "dogfight", phase } as DogfightEvent);
+    if (phase === "won") {
+      // A win unlocks the next level, and G calls it.
+      const won = cur;
+      level = won.n + 1;
+      if (level > unlocked) {
+        unlocked = level;
+        saveUnlocked(unlocked);
+      }
+      events.push({ type: "dogfight", phase, time, level: won.n, name: won.name, pay: won.pay, next: levelFor(level).name });
+    } else if (phase === "lost") events.push({ type: "dogfight", phase, level: cur.n, name: cur.name });
+    else events.push({ type: "dogfight", phase });
   };
 
   return {
     group,
     active: () => on,
     hp: () => hp,
-    /** Call the Rascals in, ahead of the player. */
+    /** The level G calls next (or the one being flown). */
+    level: () => (on ? cur : levelFor(level)),
+    /** The highest level reached on this device. */
+    unlocked: () => unlocked,
+    /** Pick any level reached so far. Not during a fight. Returns the level picked. */
+    setLevel(n: number) {
+      if (!on) level = THREE.MathUtils.clamp(Math.floor(n) || 1, 1, unlocked);
+      return level;
+    },
+    /** For scripts: unlock up to `n` without flying it. */
+    unlockTo(n: number) {
+      unlocked = Math.max(1, Math.floor(n) || 1);
+      saveUnlocked(unlocked);
+      if (!on) level = unlocked;
+    },
+    /** Boss hull left, or null when there is no boss up. */
+    bossHp: () => {
+      const b = rascals.find((r) => r.alive && r.boss);
+      return on && b ? { hp: b.hp, max: cur.bossHp } : null;
+    },
+    /** Call the Rascals in, ahead of the player, at the current level. */
     start(pos: THREE.Vector3, fwd: THREE.Vector3) {
       if (on) return;
       on = true;
-      hp = PLAYER_HP;
+      cur = levelFor(level);
+      hp = cur.hp;
       time = 0;
       const side = tmp.set(fwd.z, 0, -fwd.x).normalize();
+      const n = cur.count + (cur.boss ? 1 : 0);
+      inUse = n;
       rascals.forEach((r, i) => {
-        r.alive = true;
-        r.root.visible = true;
-        r.pos.copy(pos).addScaledVector(fwd, 520 + i * 40).addScaledVector(side, (i - 1) * 60);
-        r.pos.y = Math.max(minY(r.pos.x, r.pos.z), pos.y + 20 - i * 10);
+        const used = i < n;
+        r.alive = used;
+        r.root.visible = used;
+        if (!used) return;
+        // The boss is the last one, in the middle of the line and a bit further out.
+        r.boss = cur.boss && i === n - 1;
+        r.hp = r.boss ? cur.bossHp : 1;
+        r.body.material = r.boss ? bossMat : mat;
+        r.root.scale.setScalar(r.boss ? BOSS_SCALE : 1);
+        r.mark.scale.set(r.boss ? 0.035 / BOSS_SCALE * 1.5 : 0.035, r.boss ? 0.035 / BOSS_SCALE * 1.5 : 0.035, 1);
+        r.mark.position.y = r.boss ? 4 : 6;
+        const slot = r.boss ? 0 : i - (cur.count - 1) / 2;
+        r.pos.copy(pos).addScaledVector(fwd, 520 + (r.boss ? 160 : i * 40)).addScaledVector(side, slot * 55);
+        r.pos.y = Math.max(minY(r.pos.x, r.pos.z), pos.y + 20 - (i % 3) * 10);
         r.fwd.copy(fwd).multiplyScalar(-1);
-        r.cool = 2 + i * 0.7;
+        r.cool = 2 + i * 0.5;
+        r.jinkT = 0;
+        r.jinkCool = 0;
       });
-      events.push({ type: "dogfight", phase: "start" });
+      events.push({ type: "dogfight", phase: "start", level: cur.n, name: cur.name, blurb: cur.blurb, count: cur.count, boss: cur.boss, hp: cur.hp });
     },
     stop: () => stop("off"),
     /** Targets for the player's blasters. */
-    targets: () => rascals.map((r) => ({ pos: r.pos, r: RASCAL_R, alive: on && r.alive })),
-    /** One of ours hit Rascal `i`. */
+    targets: () => rascals.map((r) => ({ pos: r.pos, r: r.boss ? RASCAL_R * BOSS_SCALE : RASCAL_R, alive: on && r.alive })),
+    /** One of ours hit Rascal `i`. The boss takes several. */
     hit(i: number) {
       const r = rascals[i];
-      if (!on || !r.alive) return;
+      if (!on || !r?.alive) return;
+      if (r.boss && --r.hp > 0) return;
       r.alive = false;
       r.root.visible = false;
       const left = rascals.filter((x) => x.alive).length;
@@ -233,14 +385,30 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
         tmp.normalize();
         // Too close: peel off to the side rather than ram.
         if (dist < 60) tmp.addScaledVector(r.offset, 0.02).normalize();
+        // Jinkers: with you sat on their tail, close, they break hard one way.
+        if (cur.jink && !r.boss) {
+          r.jinkCool -= dt;
+          tmp2.copy(r.pos).sub(player.pos);
+          const behind = tmp2.length();
+          if (r.jinkT <= 0 && r.jinkCool <= 0 && behind < 260 && r.fwd.dot(tmp2.normalize()) > 0.85) {
+            r.jinkT = 1.1 + Math.random() * 0.5;
+            r.jinkCool = 2.5 + Math.random() * 1.5;
+            const s = Math.random() < 0.5 ? 1 : -1;
+            r.jinkDir.set(r.fwd.z * s, (Math.random() - 0.3) * 0.8, -r.fwd.x * s).normalize();
+          }
+          if (r.jinkT > 0) {
+            r.jinkT -= dt;
+            tmp.copy(r.jinkDir).addScaledVector(r.fwd, 0.4).normalize();
+          }
+        }
         const ang = r.fwd.angleTo(tmp);
-        const turn = Math.min(1, (TURN * dt) / Math.max(ang, 1e-4));
+        const turn = Math.min(1, ((r.jinkT > 0 ? cur.turn * 1.8 : r.boss ? cur.turn * 0.8 : cur.turn) * dt) / Math.max(ang, 1e-4));
         const before = tmp2.copy(r.fwd);
         r.fwd.lerp(tmp, turn).normalize();
         // Bank into the turn, for looks.
         const yawRate = before.x * r.fwd.z - before.z * r.fwd.x;
         r.bank += (THREE.MathUtils.clamp(-yawRate / Math.max(dt, 1e-3) * 1.4, -1.1, 1.1) - r.bank) * Math.min(1, dt * 3);
-        const sp = SPEED + Math.min(40, Math.max(0, dist - 200) * 0.15);
+        const sp = (r.boss ? cur.speed * 0.9 : cur.speed) + Math.min(40, Math.max(0, dist - 200) * 0.15);
         r.pos.addScaledVector(r.fwd, sp * dt);
         const floorY = minY(r.pos.x, r.pos.z);
         if (r.pos.y < floorY) {
@@ -256,20 +424,27 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
         r.cool -= dt;
         tmp.copy(player.pos).sub(r.pos);
         const d = tmp.length();
-        if (r.cool <= 0 && d < RANGE && r.fwd.dot(tmp.normalize()) > 0.96) {
-          r.cool = 0.9 + Math.random() * 0.6;
-          const b = bolts[nextBolt];
-          nextBolt = (nextBolt + 1) % bolts.length;
-          b.m.position.copy(r.pos).addScaledVector(r.fwd, 4);
-          b.m.quaternion.copy(r.root.quaternion);
-          // Aim where the player is going, a little sloppily.
-          const flight = d / BOLT_SPEED;
-          tmp.copy(player.pos).addScaledVector(player.vel, flight * 0.8).sub(b.m.position).normalize();
-          tmp.x += (Math.random() - 0.5) * 0.03;
-          tmp.y += (Math.random() - 0.5) * 0.03;
-          b.vel.copy(tmp.normalize()).multiplyScalar(BOLT_SPEED);
-          b.life = BOLT_LIFE;
-          b.m.visible = true;
+        if (r.cool <= 0 && d < cur.range && r.fwd.dot(tmp.normalize()) > (r.boss ? 0.9 : 0.96)) {
+          r.cool = cur.fire + Math.random() * cur.fireRand;
+          if (r.boss) r.cool *= 1.6;
+          // The boss fires a fan of three; everybody else one.
+          const fan = r.boss ? [-1, 0, 1] : [0];
+          const side = tmp2.set(r.fwd.z, 0, -r.fwd.x).normalize();
+          for (const f of fan) {
+            const b = bolts[nextBolt];
+            nextBolt = (nextBolt + 1) % bolts.length;
+            b.m.position.copy(r.pos).addScaledVector(r.fwd, r.boss ? 9 : 4);
+            b.m.quaternion.copy(r.root.quaternion);
+            // Aim where the player is going, a little sloppily.
+            const flight = d / cur.boltSpeed;
+            tmp.copy(player.pos).addScaledVector(player.vel, flight * 0.8).sub(b.m.position).normalize();
+            tmp.x += (Math.random() - 0.5) * cur.spread;
+            tmp.y += (Math.random() - 0.5) * cur.spread;
+            tmp.addScaledVector(side, f * 0.05);
+            b.vel.copy(tmp.normalize()).multiplyScalar(cur.boltSpeed);
+            b.life = BOLT_LIFE;
+            b.m.visible = true;
+          }
         }
       }
       let downed = false;
@@ -304,11 +479,11 @@ export function createDogfight(parent: THREE.Object3D, world: DogfightWorld) {
       return events.splice(0);
     },
     /** Where the Rascals are, for tests and photographs. */
-    live: () => rascals.map((r) => ({ alive: r.alive, pos: r.pos.toArray() })),
+    live: () => rascals.slice(0, inUse).map((r) => ({ alive: r.alive, boss: r.boss, pos: r.pos.toArray() })),
     dispose() {
       parent.remove(group);
       [geo, flameGeo, boltGeo].forEach((g) => g.dispose());
-      [mat, flameMat, boltMat, markMat].forEach((m) => m.dispose());
+      [mat, bossMat, flameMat, boltMat, markMat].forEach((m) => m.dispose());
       markTex.dispose();
     },
   };

@@ -50,6 +50,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-22-dogfight-levels",
+    date: "2026-12-22",
+    emoji: "⚔️",
+    title: "Dogfights now have levels",
+    body: "Press G in a fighter jet and the Rascals come at you one level at a time: Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm and Legend, then Endless. Each win unlocks a harder round and pays more coins. Watch out for the Boss Rascal, who takes several hits and fires three at once, and the Jinkers, who break hard when you get on their tail. On a keyboard, [ and ] replay any level you have reached.",
+    tag: "update",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-ask-vibey-follow-ups",
     date: "2026-12-22",
     emoji: "💬",
