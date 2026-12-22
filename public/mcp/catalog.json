@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T05:05:46.973Z",
+ "generated": "2026-12-22T05:25:56.791Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -64,6 +64,21 @@
    "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
    "source": "src/vibequest",
    "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "glowtide",
+   "route": "/glowtide",
+   "aliases": [
+    "/orca",
+    "/orca-ride"
+   ],
+   "name": "Glowtide",
+   "emoji": "🐋",
+   "kind": "game",
+   "blurb": "Ride an orca (or a dolphin) as your own character through a night sea that lights up wherever you swim. Dive deep and let go to breach under the aurora, spin and flip in the air, land it clean and keep the tide alive through rings of light, with cameras that cut like a film.",
+   "status": "New: Tide Run and Free Swim",
+   "source": "src/glowtide + src/pages/Glowtide.tsx",
+   "url": "https://myvibeverse.com/glowtide"
   },
   {
    "key": "snowline",
@@ -4415,6 +4430,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🐋",
+   "title": "Glowtide: ride an orca through a neon sea",
+   "body": "A new game where you ride an orca (or a dolphin) as your own character, across a night sea that glows wherever you swim, under an aurora and a giant moon. Hold dive and let go to breach sky high, spin and flip, land it clean, and swim through rings of light to keep the tide alive. The cameras cut like a film, with slow motion on every big breach.",
+   "route": "/glowtide",
+   "world": "Glowtide"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "📍",
    "title": "Vibey knows where you are",
    "body": "Ask Vibey now shows exactly where you are under its name, down to the part of the game: the mode you picked, which round of a boss fight, or the nearest place in Vibe City. It sends that, the words on your screen and a screenshot of what you were looking at with every ask, so \"make this boss explode\" lands in the right spot. Tap the camera to stop the screenshot, or the arrow to take it again.",
@@ -4884,14 +4907,6 @@
    "body": "Buildings in Vibe City are much tougher now. The police chopper's laser only dents them, they patch themselves up if left alone, and a falling tower only takes a neighbour with it if that one was already badly hurt. If one does come down, it grows back out of the street where it stood about half a minute later.",
    "route": "/city",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🔇",
-   "title": "Turn the music off anywhere",
-   "body": "The music is quieter now, and you can switch it off from the menu under your face in the top bar, or set the volume in Settings. The Vibe Verse remembers your choice. The 🎶 button in the corner still works too.",
-   "route": null,
-   "world": null
   }
  ]
 }
