@@ -1817,6 +1817,11 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   column. Change a number in layout.ts and the walls you see and the walls you
   hit both move; `src/test/cityBlueprint.test.ts` walks every canyon, the
   corridors and the gates.
+- **Nobody falls through** (Jack did, Dec 22 2026, by jumping on the stairs):
+  `CollisionWorld.slide` moves a body in 0.2 m steps near the planet and lifts
+  feet out of a stair, and `keep` ends every frame by putting anybody inside
+  the stone back in open air (`solid.ts`). `src/test/cityBlueprintFalls.test.ts`
+  runs, hops and jetpacks at 60 to 20 fps; it fails without either.
 - **Ways up**: jetpack, the Long Vine (Vibe Pier's end bollard, or the raft
   under the planet), or a jet or the Volt Roadster (`catches`, then `dock`).
   Vine, slide and swing are clock functions and go to friends as ride tags

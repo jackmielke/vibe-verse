@@ -48,9 +48,7 @@ import {
   Y1,
   YT,
   ZONES,
-  blockedAt,
   canyonFloor,
-  ceilingAt,
   dockPath,
   dockable,
   outYaw,
@@ -60,10 +58,8 @@ import {
   rootAt,
   rhoIn,
   sAt,
-  sightLine,
   slideAt,
   spot,
-  supportAt,
   swingAt,
   thetaAt,
   vineAt,
@@ -83,7 +79,7 @@ import { buildInterior } from "./interior";
 import { buildThings } from "./things";
 import { createBlueprintAudio } from "./audio";
 import type { Bench } from "@/city/seats";
-import type { HollowSolid } from "@/city/player/collision";
+import { blueprintSolid } from "./solid";
 
 const KEY = "city.blueprint";
 
@@ -372,32 +368,7 @@ export function buildBlueprint(deps: BlueprintDeps) {
   };
 
   /** The planet's floors, walls and roofs, for the city's own collision. */
-  const inBox = (x: number, z: number) => (x - CENTER[0]) ** 2 + (z - CENTER[2]) ** 2 < (R + 2) ** 2;
-  const props = int.props.map((q) => ({ x: q.p[0], y: q.p[1], z: q.p[2], r: q.r, h: q.h }));
-  const solids: HollowSolid = {
-    supportAt(x, z, ref) {
-      if (!inBox(x, z)) return null;
-      const lx = x - CENTER[0], lz = z - CENTER[2], ly = ref - CENTER[1];
-      let y = supportAt(lx, lz, ly);
-      for (const q of props) if (q.y + q.h <= ly && (y === null || q.y + q.h > y) && Math.hypot(lx - q.x, lz - q.z) < q.r + 0.3) y = q.y + q.h;
-      return y === null ? null : y + CENTER[1];
-    },
-    isBlocked(x, z, y) {
-      if (!inBox(x, z)) return false;
-      const lx = x - CENTER[0], lz = z - CENTER[2], ly = y - CENTER[1];
-      for (const q of props) if (ly < q.y + q.h - 0.4 && ly + 1.7 > q.y && Math.hypot(lx - q.x, lz - q.z) < q.r + 0.45) return true;
-      return blockedAt(lx, lz, ly);
-    },
-    ceilingAt(x, z, y0, y) {
-      if (!inBox(x, z)) return null;
-      const c = ceilingAt(x - CENTER[0], z - CENTER[2], y0 - CENTER[1], y - CENTER[1]);
-      return c === null ? null : c + CENTER[1];
-    },
-    sight(ax, ay, az, bx, by, bz) {
-      if (!inBox(ax, az) && !inBox(bx, bz)) return 1;
-      return sightLine([ax - CENTER[0], ay - CENTER[1], az - CENTER[2]], [bx - CENTER[0], by - CENTER[1], bz - CENTER[2]]);
-    },
-  };
+  const solids = blueprintSolid(int.props.map((q) => ({ x: q.p[0], y: q.p[1], z: q.p[2], r: q.r, h: q.h })));
 
   const D: V3 = [Math.cos(DOOR_THETA), 0, Math.sin(DOOR_THETA)];
   const api = {

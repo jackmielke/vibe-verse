@@ -42,7 +42,16 @@ export interface HollowSolid {
   ceilingAt(x: number, z: number, prevY: number, y: number): number | null;
   /** How far along a -> b can be seen, 0 to 1. */
   sight(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number;
+  /** Is this close enough that a body has to be moved in small steps? */
+  near(x: number, y: number, z: number): boolean;
+  /** Feet that sank a little way into a floor: the height to stand at, or null. */
+  lift(x: number, y: number, z: number): number | null;
+  /** The last word each frame: a body inside the stone goes back to open air. True if it was moved. */
+  keep(pos: { x: number; y: number; z: number }): boolean;
 }
+
+/** Near a hollow solid a walker moves this far at a time, so a slow frame climbs like a fast one. */
+const SMALL_STEP = 0.2;
 
 export interface CollisionOptions {
   /**
@@ -177,6 +186,51 @@ export class CollisionWorld {
       if (solidOverlaps(s, x, y, z, this.radius, this.standHeight, 0.4)) return true;
     }
     return this.hollow?.isBlocked(x, z, y) ?? false;
+  }
+
+  /**
+   * Walk a body to (nx, nz), one axis at a time when it meets a wall, taking
+   * away the speed it had into it. Near a hollow solid this goes in small
+   * steps and lifts the feet over each stair, jumping or not: `isBlocked`
+   * lets feet 0.4 m into a step, and a body in the air used to be left there,
+   * under the floor, and fall out of the bottom of the planet.
+   */
+  slide(
+    pos: { x: number; y: number; z: number },
+    vel: { x: number; y: number; z: number },
+    nx: number,
+    nz: number,
+  ): void {
+    const hollow = this.hollow?.near(pos.x, pos.y, pos.z) ? this.hollow : null;
+    const n = hollow ? Math.max(1, Math.ceil(Math.hypot(nx - pos.x, nz - pos.z) / SMALL_STEP)) : 1;
+    let dx = (nx - pos.x) / n, dz = (nz - pos.z) / n;
+    for (let i = 0; i < n; i++) {
+      // The whole way in one step is exactly (nx, nz), with no rounding.
+      const tx = n === 1 ? nx : pos.x + dx, tz = n === 1 ? nz : pos.z + dz;
+      if (!this.isBlocked(tx, tz, pos.y)) {
+        pos.x = tx;
+        pos.z = tz;
+      } else if (!this.isBlocked(tx, pos.z, pos.y)) {
+        pos.x = tx;
+        vel.z = 0;
+        dz = 0;
+      } else if (!this.isBlocked(pos.x, tz, pos.y)) {
+        pos.z = tz;
+        vel.x = 0;
+        dx = 0;
+      } else {
+        vel.x = 0;
+        vel.z = 0;
+        return;
+      }
+      const up = hollow?.lift(pos.x, pos.y, pos.z) ?? null;
+      if (up !== null) pos.y = up;
+    }
+  }
+
+  /** The last word each frame on a hollow solid (see `HollowSolid.keep`). */
+  keep(pos: { x: number; y: number; z: number }): boolean {
+    return this.hollow?.keep(pos) ?? false;
   }
 
   /**
