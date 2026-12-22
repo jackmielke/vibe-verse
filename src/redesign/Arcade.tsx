@@ -2,7 +2,7 @@
  * Direction B, "Arcade": the pixel half of the cover, turned up.
  *
  * The cover itself is the title screen, framed like a cabinet, with PRESS
- * START under it. The coins, the $VIBE price and the passport are a game HUD
+ * START under it. The coins, who is online and the passport are a game HUD
  * along the top, because that is what a number in the corner of a game is.
  * Worlds are chunky cartridges with hard shadows. Still the cover's blue and
  * still bright: playful rather than neon.
@@ -13,6 +13,7 @@ import { Search, X } from "lucide-react";
 
 import { useHomeData } from "@/home/kit";
 import VibeMark from "@/components/VibeMark";
+import OnlineBox from "@/online/OnlineBox";
 import Account from "./Account";
 import Featured from "./Featured";
 import {
@@ -27,7 +28,6 @@ import {
   shortStatus,
   useHover,
   usePreloadFonts,
-  usePrice,
   useWorldList,
 } from "./shared";
 import type { WorldEntry } from "@/worlds/registry";
@@ -116,7 +116,6 @@ export default function Arcade() {
   usePreloadFonts();
   const d = useHomeData();
   const list = useWorldList();
-  const price = usePrice();
   const unseen = useUnseenCount();
   const dailyWaiting = useUnwatchedDaily() !== null;
   const go = useNavigate();
@@ -151,17 +150,12 @@ export default function Arcade() {
           <HudBox label="COINS" to="/arcade">
             ✦ {coinLabel(d.coin.balance, d.coin.display).replace(" coins", "")}
           </HudBox>
-          {price.cap && (
-            <HudBox label="$VIBE MCAP" href={price.href}>
-              {price.cap}
-              {price.change && (
-                <span className={price.direction === "down" ? "ml-1.5 text-[#d1344b]" : "ml-1.5 text-[#0f9d58]"}>
-                  {price.direction === "down" ? "▼" : "▲"}
-                  {price.change.replace(/^[+−]/, "")}
-                </span>
-              )}
-            </HudBox>
-          )}
+          <OnlineBox
+            className="flex h-11 w-full flex-col justify-center gap-0.5 rounded-[6px] bg-white px-3 text-left transition-transform hover:-translate-x-px hover:-translate-y-px"
+            style={{ ...block(3), fontFamily: PIXEL, color: NAVY }}
+            font={PIXEL}
+            ink={NAVY}
+          />
           <HudBox label="STAMPS" to="/passport">
             {d.passport.visited}/{d.passport.total}
           </HudBox>

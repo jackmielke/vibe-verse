@@ -40,6 +40,15 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-whos-online",
+    date: "2026-12-22",
+    emoji: "🟢",
+    title: "See who's online",
+    body: "When somebody else is in the Vibe Verse, the front page shows a green dot with their name. Tap it to see everybody online, their character and which world they are in. You can also change your name straight from Settings now.",
+    tag: "new",
+    route: "/",
+  },
+  {
     id: "2026-12-22-garden-guard",
     date: "2026-12-22",
     emoji: "🌻",

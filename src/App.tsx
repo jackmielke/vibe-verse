@@ -19,6 +19,7 @@ import InviteResume from "./lib/inviteResume.tsx";
 import HomeButton from "./components/HomeButton.tsx";
 import VibeRadio from "./components/VibeRadio.tsx";
 import SoundtrackHost from "./soundtrack/SoundtrackHost";
+import OnlineHost from "./online/OnlineHost";
 import { VibeIdentityProvider } from "./hooks/use-vibe-identity.tsx";
 import { CHROMELESS_ROUTES, worldByRoute } from "./worlds/registry.ts";
 
@@ -279,6 +280,8 @@ const App = () => (
               its own cue from where you stand, and it all steps aside for any
               other music. See src/soundtrack. */}
           <SoundtrackHost />
+          {/* Who is online, for the front page's indicator. See src/lib/whoOnline.ts. */}
+          <OnlineHost />
           {/* Anonymous playtime and frame rate for whichever world is on
               screen, and the lore / fun / smooth card once you are back out.
               See src/lib/worldStats.ts. */}
