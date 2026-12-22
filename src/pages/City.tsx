@@ -10896,6 +10896,7 @@ export default function City() {
        at once without a shader recompile (a tier change would compile every
        program again, which costs memory of its own and freezes the frame). */
     let memoryLow = false;
+    let cabinetDprDropped = false;
     const onMemoryWarning = () => {
       memoryLow = true;
       glitchGuard.setDprCap(1);
@@ -10907,6 +10908,14 @@ export default function City() {
       if (smallScreen && flyActive !== flyDprDropped) {
         flyDprDropped = flyActive;
         glitchGuard.setDprCap(flyActive || memoryLow ? 1 : Infinity);
+      }
+      // Phones: an arcade cabinet covers the whole screen and loads a second
+      // page in its frame. The city's drawing buffers are hidden behind it, so
+      // give them back while it is open (iOS killed the tab on opening a
+      // cabinet, which the app shows as the loading screen; Jack, Dec 22 2026).
+      if (smallScreen && cabinetOpenRef.current !== cabinetDprDropped) {
+        cabinetDprDropped = cabinetOpenRef.current;
+        glitchGuard.setDprCap(cabinetDprDropped ? 0.25 : flyActive || memoryLow ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || storyFilmRef.current || renderer.xr.isPresenting);
       const frameMs = now - lastTime;

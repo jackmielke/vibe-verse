@@ -177,6 +177,15 @@ const Bots = lazy(() => import("./pages/Bots.tsx"));
 
 const queryClient = new QueryClient();
 
+/** This page is a game inside a Vibe Arcade cabinet (framed by /city with `from=arcade`). */
+const IN_CABINET = (() => {
+  try {
+    return window.self !== window.top && new URLSearchParams(window.location.search).get("from") === "arcade";
+  } catch {
+    return false;
+  }
+})();
+
 /** App chrome (nav + radio) — hidden anywhere that owns the whole viewport and
     the pointer, where the nav would sit on top of a crosshair, a pitch ladder,
     a door button or an attitude indicator. Derived from the registry
@@ -275,6 +284,11 @@ const App = () => (
           {/* Global nav + VIBE FM where there is room for them, and the one
               way home everywhere else. */}
           <AppChrome />
+          {/* Inside a Vibe Arcade cabinet this page is a second copy of the app
+              in a frame over /city, which already runs every one of these. On a
+              phone two copies were enough for iOS to kill the tab. */}
+          {!IN_CABINET && (
+          <>
           {/* Deliberately OUTSIDE AppChrome, which renders nothing on the
               chromeless routes — and chromeless routes are precisely the
               full-screen worlds where nearly every first visit happens. It
@@ -307,6 +321,8 @@ const App = () => (
           <InviteResume />
           {/* iOS app only: terms gate, report/block, App Store edition routing. */}
           <SafetyLayer />
+          </>
+          )}
           {/* One Suspense for the whole router. There used to be fifteen of
               them, one per lazy world, each with its own hand-typed hex — and
               the moment every route went lazy that would have been forty. */}

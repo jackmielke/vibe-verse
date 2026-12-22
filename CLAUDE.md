@@ -285,7 +285,11 @@ kills the tab, `src/city/resume.ts` brings the player back: a heartbeat plus
 their last ordinary spot in sessionStorage (and a 3-minute localStorage copy
 for the iOS app's restarts, which arrive with `?restored=1`) skips the picker
 and stands them there. Off under a test browser unless `?resume`; `?resume=0`
-turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x.
+turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x. An arcade cabinet
+is a second copy of the app in a frame, so on a phone the city drops to 0.25x
+while one is open, and a page framed with `from=arcade` (`IN_CABINET` in
+App.tsx) skips the global hosts the city already runs (Jack, Dec 22 2026:
+opening a cabinet sent the iOS app back to the loading screen).
 
 **The phone HUD stays sparse.** The flight readout shows only in the air or on
 a star run, the weapon bar is one button until tapped, the pineapple shows only
