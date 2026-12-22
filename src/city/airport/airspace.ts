@@ -51,6 +51,9 @@ export const NO_FLY: readonly NoFly[] = [
   { name: "Cape Vibe", x: 352, z: 76, r: 60, y0: 90, y1: 300 },
   { name: "The Moon", x: 360, z: -200, r: 70, y0: 110, y1: 260 },
   { name: "The Vibe Star", x: -260, z: -240, r: 70, y0: 140, y1: 280 },
+  // The Life Star and its moon Pip, off the south shore (src/city/lifestar).
+  { name: "The Life Star", x: -70, z: 450, r: 185, y0: 240, y1: 620 },
+  { name: "Pip", x: -162, z: 150, r: 40, y0: 420, y1: 490 },
   { name: "Mars", x: 820, z: -640, r: 90, y0: 170, y1: 320 },
 ];
 

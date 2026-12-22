@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-life-star",
+    date: "2026-12-22",
+    emoji: "🌱",
+    title: "The Life Star",
+    body: "There is a big blue world hanging over Vibe City now, and you can fly right into it. Jetpack, jet or flying car through the open flower, or ride the beam of light from the south beach. Inside is a command center with the whole city under a glass floor, a garden, an archive and a room with no gravity. Find the six sparks and wake up the mind that is waiting in the middle.",
+    tag: "new",
+    route: "/city?spawn=lifelift",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-marina-solid-boats",
     date: "2026-12-22",
     emoji: "⛵",

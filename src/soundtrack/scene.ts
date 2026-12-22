@@ -69,6 +69,8 @@ const SKY_WORLDS: Array<[number, number]> = [
   [-260, -240],
   [820, -640],
   [-780, 540],
+  // The Life Star (src/city/lifestar/layout.ts).
+  [-70, 450],
 ];
 
 export function cityCue(w: CityWhere): CueId | null {
