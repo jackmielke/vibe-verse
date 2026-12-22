@@ -320,6 +320,7 @@ import {
 } from "@/components/city/islandSpawns";
 import { buildUnderground, makeNinjaPortal, type UndergroundWorld } from "@/components/city/underground";
 import { findPOI, listPOIs, registerPOI } from "@/world/worldIndex";
+import { provideSpot } from "@/lib/vibeSpot";
 import { IOS_APP } from "@/lib/iosApp";
 import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/safety/safety";
 import { useWorldStamp } from "@/hooks/use-world-stamp";
@@ -7952,6 +7953,25 @@ export default function City() {
       };
       (window as unknown as Record<string, unknown>).__cityLiveMap = liveMapRef.current;
     }
+    // ---- Ask Vibey's "you are here" (src/lib/vibeSpot.ts): the nearest
+    // named place and where you stand, worked out only when the panel asks.
+    const offVibeySpot = provideSpot("city", () => {
+      const me = liveMapRef.current?.me();
+      if (!me) return null;
+      let best = "";
+      let bestD = Infinity;
+      for (const p of liveMapRef.current?.places() ?? []) {
+        const d = Math.hypot(p.x - me.x, p.z - me.z);
+        if (d < bestD) {
+          bestD = d;
+          best = p.name;
+        }
+      }
+      const at = `x ${Math.round(me.x)}, y ${Math.round(me.y)}, z ${Math.round(me.z)}`;
+      if (!best) return `standing at ${at}`;
+      const near = bestD < 25 ? `at ${best}` : `${Math.round(bestD)} m from ${best}`;
+      return `${near} (${at})${me.y > 30 ? ", up in the air" : ""}`;
+    });
     // ---- Back from a surprise reload: stand where you were standing.
     {
       const note = resumeRef.current;
@@ -14287,6 +14307,7 @@ export default function City() {
       liveMapRef.current = null;
       window.clearInterval(nearTimer);
       delete (window as unknown as Record<string, unknown>).__cityLiveMap;
+      offVibeySpot();
       postWorldEvent("leave");
       liveDirector?.dispose();
       liveFeed?.dispose();

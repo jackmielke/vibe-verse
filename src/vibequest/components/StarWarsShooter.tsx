@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { provideSpot } from '@/lib/vibeSpot';
 import { Character } from '@/vibequest/useCharacters';
 import { TouchGamepad, TouchState } from '@/vibequest/components/TouchGamepad';
 import {
@@ -1664,7 +1665,15 @@ export const StarWarsShooter = ({
       heal: () => { s.player.hp = PLAYER_MAX_HP; },
       place: (x: number, y?: number) => { s.player.x = x; if (y !== undefined) { s.player.y = y; s.player.vy = 0; s.standing = null; s.player.onGround = false; } },
     };
+    // Ask Vibey's "you are here": which half of the fight, read when asked.
+    const offSpot = provideSpot('vibequest-fight', () => {
+      if (s.victory) return 'just won: the Metal Mechanic is scrap (victory screen)';
+      if (s.player.hp <= 0) return 'just lost (game over screen)';
+      if (s.phase === 2) return `phase 2, inside the Mechanic's furnace (furnace ${Math.max(0, Math.ceil(s.boiler.hp))} HP, player ${s.player.hp} HP)`;
+      return `phase 1, the arena vs the Metal Mechanic (boss ${Math.max(0, Math.ceil(s.vader.hp))} HP, wave ${s.wave}, player ${s.player.hp} HP)`;
+    });
     return () => {
+      offSpot();
       s.running = false;
       cancelAnimationFrame(s.rafId);
       delete (window as unknown as { __metalDuel?: unknown }).__metalDuel;

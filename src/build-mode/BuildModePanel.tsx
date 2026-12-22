@@ -41,6 +41,8 @@ import {
 } from "./api";
 import { dictationSupported, say, useDictation } from "./voice";
 import { imagesIn, MAX_PHOTOS, shrinkPhoto, type Photo } from "./photos";
+import { grabScreen, lookAround, routeWithSpot } from "./look";
+import { onSpot, readSpot } from "@/lib/vibeSpot";
 import { LookFace, LookPicker, lookName } from "./LookPicker";
 import { useLook } from "./looks";
 import { introStyle, sinceOpen } from "./opening";
@@ -73,6 +75,7 @@ const STATUS_TONE: Record<Build["status"], string> = {
 
 const MODE_KEY = "vibe.buildMode.mode";
 const SHIP_KEY = "vibe.buildMode.ship";
+const SHOT_KEY = "vibe.buildMode.screenshot";
 const BILLING_KEY = "vibe.buildMode.billing";
 const LAYOUT_KEY = "vibe.buildMode.layout";
 const TAB_KEY = "vibe.buildMode.tab";
@@ -277,6 +280,33 @@ export default function BuildModePanel({
   const [configured, setConfigured] = useState<boolean | null>(() => cachedStatus()?.configured ?? null);
   const [admin, setAdmin] = useState(() => cachedStatus()?.admin ?? false);
   const here = whereAmI(location.pathname, location.search);
+  /**
+   * Where you are inside the world, in its own words (src/lib/vibeSpot.ts),
+   * and a picture of what you were looking at when you opened the panel.
+   * Both go with every ask and every build (Jack, Dec 22 2026).
+   */
+  const [spot, setSpot] = useState(() => readSpot());
+  useEffect(() => {
+    const read = () => setSpot(readSpot());
+    const off = onSpot(read);
+    const t = window.setInterval(read, 2000);
+    return () => {
+      off();
+      window.clearInterval(t);
+    };
+  }, []);
+  const [shot, setShot] = useState<string | null>(null);
+  const [shotOn, setShotOn] = useState(() => readPref(SHOT_KEY, "true") !== "false");
+  const [shooting, setShooting] = useState(false);
+  const takeShot = useCallback(async () => {
+    setShooting(true);
+    setShot(await grabScreen());
+    setShooting(false);
+  }, []);
+  useEffect(() => {
+    void takeShot();
+  }, [takeShot, location.pathname]);
+  const whereLabel = spot ? `${here.label} · ${spot}` : here.label;
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -361,8 +391,9 @@ export default function BuildModePanel({
         ship,
         billing: admin ? billing : "api",
         scope,
-        route: here.route,
+        route: routeWithSpot(here.route, lookAround()),
         ...(withPhotos.length ? { photos: withPhotos.map((p) => p.dataUrl) } : {}),
+        ...(shotOn && shot ? { screen: shot } : {}),
       });
       if (withPhotos.length) {
         const sent = new Set(withPhotos.map((p) => p.id));
@@ -391,7 +422,7 @@ export default function BuildModePanel({
     setTurns((t) => [...t, { who: "you", text: label }]);
     setPrompt("");
     try {
-      const r = await askVibey(text, history, here.route, withPhotos.length);
+      const r = await askVibey(text, history, routeWithSpot(here.route, lookAround()), withPhotos.length, shotOn ? shot : null);
       if (r.credits) setCredits(r.credits);
       if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
       if (usedVoice.current && r.say) say(r.say);
@@ -474,6 +505,50 @@ export default function BuildModePanel({
     onWheel: swallow,
   };
 
+  /** What Vibey will be told about where you are: the spot and the picture. */
+  const seesStrip = (
+    <div className="flex items-center gap-2 rounded-md border border-emerald-300/20 bg-emerald-300/5 px-2 py-1.5" aria-label="What Vibey can see">
+      {shotOn && shot ? (
+        <img src={shot} alt="What Vibey sees" className="h-9 w-14 flex-none rounded border border-white/15 object-cover" />
+      ) : (
+        <div className="flex h-9 w-14 flex-none items-center justify-center rounded border border-white/10 text-sm text-white/40" aria-hidden>
+          📍
+        </div>
+      )}
+      <div className="min-w-0 flex-1 text-[11px] leading-snug">
+        <div className="truncate text-emerald-100/90">Vibey sees: {whereLabel}</div>
+        <div className="text-white/45">
+          {!shotOn ? "Screenshot off" : shooting ? "Taking a screenshot…" : shot ? "plus this screenshot" : "No screenshot of this page"}
+        </div>
+      </div>
+      {shotOn && (
+        <button
+          type="button"
+          onClick={() => void takeShot()}
+          title="Take the screenshot again"
+          aria-label="Take the screenshot again"
+          className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-white/10 text-[11px] text-white/80 hover:bg-white/20"
+        >
+          ↻
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          const on = !shotOn;
+          setShotOn(on);
+          writePref(SHOT_KEY, on ? "true" : "false");
+          if (on && !shot) void takeShot();
+        }}
+        title={shotOn ? "Stop sending a screenshot" : "Send a screenshot with each ask"}
+        aria-label={shotOn ? "Stop sending a screenshot" : "Send a screenshot with each ask"}
+        className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-white/10 text-[11px] text-white/80 hover:bg-white/20"
+      >
+        {shotOn ? "×" : "📷"}
+      </button>
+    </div>
+  );
+
   const promptBox = (rows: number) => (
     <>
       <div
@@ -553,6 +628,7 @@ export default function BuildModePanel({
           </button>
         )}
       </div>
+      {seesStrip}
       {photos.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Photos for context">
           {photos.map((p) => (
@@ -759,7 +835,7 @@ export default function BuildModePanel({
       >
         <div className="flex items-center justify-between">
           <div className="text-xs font-semibold text-white/80">
-            Ask Vibey <span className="font-normal text-white/40">· {here.label}</span>
+            Ask Vibey <span className="font-normal text-emerald-200/80">· 📍 {whereLabel}</span>
           </div>
           {layoutButtons}
         </div>
@@ -832,7 +908,10 @@ export default function BuildModePanel({
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div>
           <div className="text-sm font-semibold">Ask Vibey</div>
-          <div className="text-xs text-white/50">You are in {here.label}</div>
+          <div className="flex items-center gap-1 text-xs text-emerald-200/90" title="Vibey knows you are here">
+            <span aria-hidden>📍</span>
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">{whereLabel}</span>
+          </div>
         </div>
         {layoutButtons}
       </div>

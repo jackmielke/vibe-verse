@@ -40,6 +40,14 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-vibey-knows-where",
+    date: "2026-12-22",
+    emoji: "📍",
+    title: "Vibey knows where you are",
+    body: "Ask Vibey now shows exactly where you are under its name, down to the part of the game: the mode you picked, which round of a boss fight, or the nearest place in Vibe City. It sends that, the words on your screen and a screenshot of what you were looking at with every ask, so \"make this boss explode\" lands in the right spot. Tap the camera to stop the screenshot, or the arrow to take it again.",
+    tag: "update",
+  },
+  {
     id: "2026-12-22-furnace-levels",
     date: "2026-12-22",
     emoji: "🔥",

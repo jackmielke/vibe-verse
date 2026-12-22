@@ -65,7 +65,8 @@ export function scopeForPath(pathname: string): BuildScope | null {
 /**
  * Where somebody is standing, in words for them and in words for the agent.
  * The route is sent as "/kart (Vibe Kart; code: src/kart + ...)": the
- * workflow reads the world's name out of the brackets for What's New.
+ * workflow reads the world's name out of the brackets for What's New. The
+ * panel adds the spot and the words on screen after it (look.ts).
  */
 export function whereAmI(pathname: string, search = ""): { label: string; route: string } {
   const w = worldByRoute(pathname);
@@ -201,6 +202,8 @@ export const createBuild = (input: {
   route: string;
   /** Up to four JPEG data URLs (photos.ts), for the agent to look at. */
   photos?: string[];
+  /** A screenshot of the page they were on (look.ts), taken for them. */
+  screen?: string;
 }) => call<{ build: Build }>("create", input);
 
 /** The latest list anybody on this page fetched, so history draws at once. */
@@ -241,12 +244,15 @@ export interface AskTurn {
   text: string;
 }
 
-export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0) => {
+export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0, screen: string | null = null) => {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("wizard") === "local") {
     return Promise.resolve(localAsk(text, photos));
   }
   // The router only hears how many photos there are; the build sees them.
-  return call<AskReply>("ask", { text, history: history.slice(-8), route, ...(photos ? { photos } : {}) });
+  // It does see the screenshot of where they are, small.
+  return call<AskReply>("ask", {
+    text, history: history.slice(-8), route, ...(photos ? { photos } : {}), ...(screen ? { screen } : {}),
+  });
 };
 
 /** `?wizard=local`: a keyword stand-in for the router, so the box runs offline. */
