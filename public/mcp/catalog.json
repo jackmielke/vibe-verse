@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T07:30:26.932Z",
+ "generated": "2026-12-22T07:50:02.242Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4445,6 +4445,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🥪",
+   "title": "Fog, a Snack Storm, and weather everybody shares",
+   "body": "God mode in Vibe City has two new weathers: a thick fog that swallows the skyline, and a Snack Storm where sandwiches, pizza, donuts, burgers, hot dogs and watermelon fall out of the sky and land around you. Whatever weather or sky you pick now stays put for everybody in the city, and for anyone who arrives later. The sky still turns to night on its own when the sun sets in San Francisco.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🚩",
    "title": "Flag War with friends",
    "body": "Start a room in Flag War and send the link. Up to six people each hold a flag and the computer plays the rest. Everybody draws arrows and presses Ready, then every flag moves at once. Trade, alliances and peace between people wait for the other person to say yes, allies see each other's plans, and betrayal still works.",
@@ -4913,14 +4921,6 @@
    "title": "The CN Tower rises over Vibe City",
    "body": "Toronto's tower now stands on the north side of the city, the tallest thing on the skyline. Ride the glass elevator to the pod, stand on the Glass Floor with the street 100 m below, then gear up for the EdgeWalk and walk the open ledge clipped to the rail. The SkyPod lift goes higher still, and at night the shaft glows through the colours.",
    "route": "/city?spawn=cntower",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-06",
-   "emoji": "🚗",
-   "title": "The Volt Roadster: a sports car that flies",
-   "body": "A red electric roadster waits on a turntable at the Volt Skyport in the north-east corner of Vibe City. Drive it like a supercar, then hold Space (or the jump button) and the wheels fold flat into glowing thrusters and it lifts off. Let go to hover, land anywhere. Fly the Skyway rings down the street canyons, or press Courier and land on four rooftops, then touch down on the Skyport pad for coins.",
-   "route": "/city?spawn=roadster",
    "world": "Vibe City"
   }
  ]
