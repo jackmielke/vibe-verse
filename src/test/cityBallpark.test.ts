@@ -27,6 +27,13 @@ import {
   UPPER,
   upperOuter,
   sweetFor,
+  ASSIST,
+  G,
+  FLY_MAX,
+  fly,
+  flightPos,
+  flightEnd,
+  fenceHeightAt,
 } from "@/city/ballpark/layout";
 import { SEA_ISLANDS } from "@/city/ocean";
 import { hillHeightAt } from "@/city/cableCar/layout";
@@ -136,31 +143,79 @@ describe("the Vibe Ballpark", () => {
   it("sends a loaded square swing over the fence and a slightly early one into the bay", () => {
     const square = judge(contact(0, [0.5, 0.5], [0, 0], 1)!);
     expect(["homer", "splash"]).toContain(square.verdict);
-    expect(square.feet).toBeGreaterThan(380);
+    expect(square.feet).toBeGreaterThan(450);
     const pulled = judge(contact(-0.03, [0.5, 0.5], [0, 0], 1)!);
     expect(judge(contact(0.03, [0.5, 0.5], [0, 0], 1)!).verdict).toBe("homer");
     expect(pulled.verdict).toBe("splash");
     expect(Math.atan2(pulled.land[0], -(pulled.land[1] - PLATE.z))).toBeGreaterThan(0);
   });
 
+  it("is easier than it was: a square tap is a homer, and so is a near miss on the ring", () => {
+    expect(["homer", "splash"]).toContain(judge(contact(0, [0.5, 0.5], [0, 0], 0)!).verdict);
+    expect(["homer", "splash"]).toContain(judge(contact(0.05, [0.5, 0.5], [0.08, 0.04], 0)!).verdict);
+    // A swing a fifth of a second off still finds the ball.
+    expect(contact(0.18, [0.5, 0.5], [0, 0], 0)).not.toBeNull();
+  });
+
   it("whiffs outside the window, fouls the very early and late ones, and catches the weak ones", () => {
     expect(contact(WINDOW + 0.01)).toBeNull();
     expect(contact(-WINDOW - 0.01)).toBeNull();
-    expect(judge(contact(-0.15)!).verdict).toBe("foul");
-    expect(judge(contact(0.15)!).verdict).toBe("foul");
-    expect(judge(contact(0.1, [0.2, 0.5])!).verdict).toBe("out");
+    expect(judge(contact(-WINDOW * 0.95)!).verdict).toBe("foul");
+    expect(judge(contact(WINDOW * 0.95)!).verdict).toBe("foul");
+    expect(judge(contact(0.16, [0.2, 0.5])!).verdict).toBe("out");
   });
 
   it("needs the contact ring on the ball, and a full load shrinks the ring and the window", () => {
     expect(sweetFor(1)).toBeLessThan(sweetFor(0));
     expect(contact(WINDOW * 0.9, [0.5, 0.5], [0, 0], 1)).toBeNull();
-    expect(contact(0, [0.5, 0.5], [sweetFor(0) + REACH + 0.01, 0], 0)).toBeNull();
-    expect(contact(0, [0.5, 0.5], [0, sweetFor(1) + REACH + 0.01], 1)).toBeNull();
+    expect(contact(0, [0.5, 0.5], [(sweetFor(0) + REACH) / ASSIST + 0.01, 0], 0)).toBeNull();
+    expect(contact(0, [0.5, 0.5], [0, (sweetFor(1) + REACH) / ASSIST + 0.01], 1)).toBeNull();
     // Ring well above the ball: a topped grounder.
-    const topped = contact(0, [0.5, 0.5], [0, sweetFor(1)], 1)!;
+    const topped = contact(0, [0.5, 0.5], [0, sweetFor(1) / ASSIST], 1)!;
     expect(judge(topped).verdict).toBe("out");
     // Loading hits it further than a tap.
     expect(contact(0, [0.5, 0.5], [0, 0], 1)!.ev).toBeGreaterThan(contact(0, [0.5, 0.5], [0, 0], 0)!.ev + 5);
+  });
+
+  it("flies the ball for real: drag and backspin, the wall, bounces, the stands and the sea", () => {
+    const h = { ev: 45, theta: (27 * Math.PI) / 180, phi: 0, q: 1 };
+    // Air costs distance against a vacuum, and backspin buys some of it back.
+    const vacuum = (h.ev * h.ev * Math.sin(2 * h.theta)) / G;
+    const free = fly(h, false);
+    const [fx, , fz] = flightPos(free, flightEnd(free));
+    const carry = Math.hypot(fx - PLATE.x, fz - PLATE.z);
+    expect(carry).toBeLessThan(vacuum * 0.95);
+    expect(carry).toBeGreaterThan(vacuum * 0.6);
+    const noSpin = fly({ ...h, spin: 0 }, false);
+    const [nx, , nz] = flightPos(noSpin, flightEnd(noSpin));
+    expect(carry).toBeGreaterThan(Math.hypot(nx - PLATE.x, nz - PLATE.z) + 5);
+    // A liner that would reach the wall low bounces back off it onto the track.
+    const liner = fly({ ev: 46, theta: 0.06, phi: 0, q: 1, spin: 0.05 }, true);
+    expect(liner.wall).toBe(true);
+    const [lx, , lz] = flightPos(liner, flightEnd(liner));
+    expect(Math.hypot(lx - PLATE.x, lz - PLATE.z)).toBeLessThan(fenceAt(0));
+    // A grounder bounces and rolls to a stop on the field.
+    const grounder = fly({ ev: 25, theta: -0.1, phi: 0.2, q: 0.5, spin: -0.08 }, true);
+    expect(grounder.over).toBe(false);
+    expect(flightPos(grounder, flightEnd(grounder))[1]).toBeCloseTo(0, 3);
+    // A pulled bomb lands in the bay, below the island.
+    const bomb = fly({ ev: 50, theta: 0.5, phi: 0.5, q: 1 }, true);
+    expect(bomb.over).toBe(true);
+    expect(bomb.sea).toBe(true);
+    expect(flightPos(bomb, flightEnd(bomb))[1]).toBeLessThan(-FIELD_Y + 0.1);
+    // A homer to left comes down in the bleachers, above the field.
+    const left = fly({ ev: 38, theta: 0.5, phi: -0.4, q: 1 }, true);
+    expect(left.over).toBe(true);
+    expect(flightPos(left, flightEnd(left))[1]).toBeGreaterThan(fenceHeightAt(-0.4) - 0.01);
+    // Nothing goes on forever.
+    for (const f of [free, liner, grounder, bomb, left]) expect(flightEnd(f)).toBeLessThan(FLY_MAX + 0.01);
+  });
+
+  it("a ball that bounces before the fence is never a homer", () => {
+    for (let ev = 28; ev <= 40; ev += 2) {
+      const o = judge({ ev, theta: 0.18, phi: 0.6, q: 0.7 });
+      if (o.verdict !== "foul") expect(o.verdict).toBe("out");
+    }
   });
 
   it("pays per homer, more for splashes and moonshots, and a purse for beating the champ", () => {

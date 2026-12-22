@@ -423,7 +423,31 @@ derby: five outs (Jack, Dec 9: ten was too many), Robo-Ace pitches, the
 camera sits low behind the plate and follows the ball. The batter is a
 lefty, so a slightly early swing is pulled to right, over the short wall
 into Vibe Cove (a splash hit); left of right-centre the outfield bleachers
-catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
+catch it. Beat Big Sal's 6 (`CHAMP`) for the Golden Bat.
+
+- **The swing is E, not Space** (Jack, Dec 22 2026: Space flew you up out
+  of the box). E down loads, E up swings, E after the last out goes again,
+  Escape leaves. City's `jetInput` is false while batting or seated, so
+  Space does nothing there. Hitting was made easier the same day: a wider
+  window and ring (`WINDOW`, `SWEET`, `REACH`), a load costs less of them,
+  and `ASSIST` forgives part of the ring's miss.
+- **The ball really flies** (`fly` in layout.ts): drag and backspin lift
+  integrated at 120 Hz, the wall (a ball under the top bounces back onto
+  the track; only a ball still on the fly can clear it), the bleachers and
+  the lower bowl (it stops where it lands, `floorAt`), the field (bounces,
+  then rolls) and the sea off the rim. `judge` decides a homer the moment
+  it clears the fence and the ball flies on to wherever it comes down.
+- **Robo-Ace pitches for real**: a jointed robot posed by `pitchPose`
+  (figures.ts), set, leg kick, stride, the arm down and back and over the
+  top, follow-through; the ball sits in his hand until release.
+- **Team games** (`game.ts`, pure): the Column Killers at the Vibe Signs,
+  every 20 minutes on the UTC clock (`GAME_EVERY`, `GAME_OFFSET`), three
+  innings, from a seed, so everybody sees the same pitch. `playGame` makes
+  the timeline, `gameAt` looks up a second of it; the players are thirteen
+  figures in five instanced meshes (`makeFigures`). The game hides while
+  you bat, and the scoreboard shows the line score. **Sit in the stands**:
+  E by the lower bowl's front rail takes the nearest empty seat (any move
+  key stands you up). Tested in `src/test/cityBallparkGame.test.ts`.
 
 - **Three things decide a swing** (Jack asked for it harder and "more
   multidimensional"): timing, where the contact ring is, and the load.
@@ -446,13 +470,15 @@ catch it. Beat Big Sal's 4 (`CHAMP`) for the Golden Bat.
 - The crowd is two instanced meshes that only move while they cheer. The
   batter pose is `rest-bat` in dances.ts, driven through `HELD_PHASE`.
 - Tested in `src/test/cityBallpark.test.ts`. `?spawn=ballpark`;
-  `window.__cityBallpark.{go, plate, act, swing, press, release, aim,
+  `window.__cityBallpark.{go, plate, act, actUp, swing, press, release, aim,
   setAim, swingAt(err, aim, power), settle, again, leave, ui, debug,
-  ride(dir), hill}` (`hill` stands you on the lift pad). A pitch
-  crosses the plate between two SwiftShader frames, so use `swingAt` and
-  `settle`. `node scripts/city-ballpark.mjs <dir> [views|lift|derby|phone]` rides
-  the lift, plays
-  a round and photographs the fireworks.
+  ride(dir), hill, stands, sit, stand, seated, gameAt(sec|null)}` (`hill`
+  stands you on the lift pad, `gameAt` shifts the game clock into this
+  slot's game). A pitch crosses the plate between two SwiftShader frames,
+  so use `swingAt` and `settle`. `node scripts/city-ballpark.mjs <dir>
+  [views|lift|derby|keys|pitcher|game|seat|phone]` rides the lift, plays
+  a round with the keyboard and the hooks, films the delivery, stands in a
+  team game and sits in the stands.
 
 ## The Wilds (second land, the Safari and the Great Pyramid)
 

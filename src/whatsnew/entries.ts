@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "ballpark-e-swing-team-games",
+    date: "2026-12-22",
+    emoji: "⚾",
+    title: "Vibe Ballpark: swing with E, real ball flight, and team games",
+    body: "At the plate, hold E to load and let go to swing, and Space no longer launches you out of the box. Hitting is easier, Robo-Ace really winds up and throws, and the ball now carries, bounces off the wall and rolls like a real one. Every 20 minutes the Column Killers play the Vibe Signs, and you can grab a seat in the stands to watch.",
+    tag: "update",
+    route: "/city?spawn=ballpark",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-sound-panel",
     date: "2026-12-22",
     emoji: "🔊",

@@ -1,8 +1,9 @@
 /**
  * The Vibe Ballpark's HUD: the E prompt at the plate, then, while you bat,
  * the count, a banner for each swing, the pitch's name, a load meter, a big
- * Swing button (hold to load, let go to swing; Space on a keyboard), and the
- * end-of-round card with what it paid.
+ * Swing button (hold to load, let go to swing; E on a keyboard), and the
+ * end-of-round card with what it paid. Around the park it shows the team
+ * game's score, and offers a seat in the stands by the front rail.
  *
  * While you bat it also aims the contact ring: the mouse points it (and a
  * held click loads and swings), a drag anywhere moves it on a phone.
@@ -36,7 +37,7 @@ export function BallparkHud(props: {
     let id = 0;
     const tick = () => {
       const u = props.ballpark.current?.ui() ?? null;
-      const show = u && (u.near || u.lift || u.riding || u.mode !== "walk") ? u : null;
+      const show = u && (u.near || u.lift || u.riding || u.mode !== "walk" || u.seat || u.seated || (u.inside && u.game)) ? u : null;
       const key = show ? JSON.stringify({ ...show, bannerAge: show.bannerAge < 2.4 ? 1 : 0 }) : "";
       if (key !== lastKey.current) {
         lastKey.current = key;
@@ -131,18 +132,61 @@ export function BallparkHud(props: {
   }
 
   if (ui.mode === "walk") {
+    const g = ui.game;
+    const ord = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
     return (
       <div className="flex flex-col items-center gap-2 pointer-events-auto select-none" data-ballpark>
-        <button
-          onClick={(e) => {
-            props.onAct();
-            blur(e);
-          }}
-          className={`${panel} rounded-full px-5 py-2.5 text-sm border-2 border-orange-300/80 shadow-[0_0_18px_rgba(255,138,42,0.4)] hover:bg-white/10`}
-          style={bg}
-        >
-          ⚾ Step in for the Home Run Derby{k("E")}
-        </button>
+        {g && (
+          <div className={`${panel} rounded-2xl px-4 py-1.5 border-white/25 text-center`} style={bg}>
+            <div className="flex gap-3 items-center justify-center text-sm font-bold">
+              <span style={{ color: g.awayCss }}>{g.away}</span>
+              <b className="text-lg">{g.score[0]}</b>
+              <span className="opacity-60">·</span>
+              <b className="text-lg">{g.score[1]}</b>
+              <span style={{ color: g.homeCss }}>{g.home}</span>
+            </div>
+            <div className="text-[11px] opacity-80">
+              {g.stage === "final" ? "Final" : g.stage === "pregame" ? "Play ball soon" : `${g.half === 0 ? "Top" : "Bottom"} of the ${ord(g.inning)}, ${Math.min(3, g.outs)} out${g.outs === 1 ? "" : "s"}`}
+            </div>
+            {g.play && <div className="text-xs font-extrabold text-yellow-200">{g.play}</div>}
+          </div>
+        )}
+        {ui.near && (
+          <button
+            onClick={(e) => {
+              props.onAct();
+              blur(e);
+            }}
+            className={`${panel} rounded-full px-5 py-2.5 text-sm border-2 border-orange-300/80 shadow-[0_0_18px_rgba(255,138,42,0.4)] hover:bg-white/10`}
+            style={bg}
+          >
+            ⚾ Step in for the Home Run Derby{k("E")}
+          </button>
+        )}
+        {ui.seat && (
+          <button
+            onClick={(e) => {
+              props.onAct();
+              blur(e);
+            }}
+            className={`${panel} rounded-full px-5 py-2.5 text-sm border-2 border-cyan-200/70 hover:bg-white/10`}
+            style={bg}
+          >
+            🪑 Sit in the stands{k("E")}
+          </button>
+        )}
+        {ui.seated && (
+          <button
+            onClick={(e) => {
+              props.onAct();
+              blur(e);
+            }}
+            className={`${panel} rounded-full px-4 py-2 text-xs border-white/30 hover:bg-white/10`}
+            style={bg}
+          >
+            {g ? "Watching the game" : `Next game in ${ui.nextGame} min`} · Stand up{k("E")}
+          </button>
+        )}
       </div>
     );
   }
@@ -175,7 +219,7 @@ export function BallparkHud(props: {
         </div>
         {ui.mode === "bat" && (
           <div className="text-[10px] opacity-70 mt-0.5">
-            {props.isTouch ? "Drag to aim the ring, hold Swing to load, let go to swing" : "Aim the ring with the mouse or WASD, hold Space or click to load, let go to swing"}
+            {props.isTouch ? "Drag to aim the ring, hold Swing to load, let go to swing" : "Aim the ring with the mouse or WASD, hold E or click to load, let go to swing"}
           </div>
         )}
       </div>
@@ -200,7 +244,7 @@ export function BallparkHud(props: {
             className={`${panel} rounded-full ${props.isTouch ? "w-24 h-24 text-lg" : "px-7 py-3 text-base"} font-black border-2 border-orange-300 shadow-[0_0_24px_rgba(255,138,42,0.5)] active:scale-95`}
             style={{ background: ui.windup ? "rgba(255,138,42,0.55)" : "rgba(255,138,42,0.3)" }}
           >
-            {ui.loading ? "LOADING" : "SWING"}{k("Space")}
+            {ui.loading ? "LOADING" : "SWING"}{k("E")}
           </button>
           <button
             onClick={(e) => {
@@ -210,7 +254,7 @@ export function BallparkHud(props: {
             className={`${panel} rounded-full px-4 py-2 text-xs border-white/30 hover:bg-white/10`}
             style={bg}
           >
-            Leave{k("E")}
+            Leave{k("Esc")}
           </button>
         </div>
       ) : (
@@ -229,7 +273,7 @@ export function BallparkHud(props: {
               }}
               className="rounded-full px-4 py-1.5 text-sm font-bold bg-orange-400 text-black hover:bg-orange-300"
             >
-              Go again
+              Go again{k("E")}
             </button>
             <button
               onClick={(e) => {

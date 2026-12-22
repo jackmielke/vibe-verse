@@ -67,7 +67,12 @@ import {
   upperOuter,
   fenceAt,
   fenceHeightAt,
-  flightAt,
+  flightEnd,
+  flightPos,
+  fly,
+  bearingOf,
+  FLY_DT,
+  type Flight,
   judge,
   nearBallpark,
   pitchAt,
@@ -81,6 +86,8 @@ import {
   type Verdict,
 } from "./layout";
 import { createBallparkAudio } from "./audio";
+import { CROUCH, SIT, STAND, batPose, makeFigures, pitchPose, readyPose, runPose, type Pose } from "./figures";
+import { FIELD_SPOTS, GAME_EVERY, GAME_PITCH_FLIGHT, PITCH_CYCLE, TEAMS, baseAt, gameAt, gameFor, gameSlot, liveGame, nextGameIn, type GameNow, type PA } from "./game";
 
 const [CX, CZ] = BALLPARK_AT;
 
@@ -117,6 +124,16 @@ export interface BallparkUi {
   power: number;
   /** The pitch in the air (or just thrown), by name, once Robo-Ace lets it go. */
   pitch: string | null;
+  /** On the island at all (the HUD shows the game score there). */
+  inside: boolean;
+  /** By the front rail of the stands: E sits you down. */
+  seat: boolean;
+  /** Sitting in the stands. */
+  seated: boolean;
+  /** The team game on now (or just finished), for the HUD; null between games. */
+  game: { away: string; home: string; awayCss: string; homeCss: string; score: [number, number]; inning: number; half: 0 | 1; outs: number; stage: string; play: string | null } | null;
+  /** Minutes to the next game's first pitch. */
+  nextGame: number;
 }
 
 export interface Ballpark {
@@ -129,7 +146,7 @@ export interface Ballpark {
   spawnYaw: number;
   snowMaterials: THREE.Material[];
   contains(p: THREE.Vector3): boolean;
-  /** E. Steps into the box (or out of it). True when it did something. */
+  /** E down. Steps into the box, loads a swing, goes again, or sits you down / stands you up. True when it did something. */
   act(p: THREE.Vector3): boolean;
   batting(): boolean;
   /** Riding the Sky Lift (City holds you on it). */
@@ -140,8 +157,18 @@ export interface Ballpark {
   ride(dir: "up" | "down"): void;
   /** Where you stand and which way you face while batting. */
   stance(): { x: number; y: number; z: number; yaw: number } | null;
+  /** Sitting in the stands: where (world) and facing which way. Null when not. */
+  seated(): { x: number; y: number; z: number; yaw: number } | null;
+  /** Take the nearest empty seat (when by the stands). True if it did. */
+  sit(p: THREE.Vector3): boolean;
+  /** Get up from your seat. Returns where to stand. */
+  standUp(): THREE.Vector3 | null;
+  /** Dev: shift the game clock so a game is on (seconds into it), or back (null). */
+  gameAt(sec: number | null): void;
   /** 0 loaded, 1 follow-through: drives the `rest-bat` pose. */
   swingPhase(): number;
+  /** E up: lets a loaded swing go. */
+  actUp(): void;
   /** A tap: a swing with no load. */
   swing(): void;
   /** Start loading the swing (Space, mouse or the button going down). */
@@ -198,6 +225,17 @@ function canvasTex(w: number, h: number, draw: (x: CanvasRenderingContext2D) => 
   t.anisotropy = 4;
   return t;
 }
+
+const PLAY_NAMES: Record<string, string> = {
+  strikeout: "Strike three!",
+  walk: "Ball four, take your base",
+  groundout: "Grounder, out at first",
+  flyout: "Fly ball, caught",
+  single: "Base hit!",
+  double: "Double into the gap!",
+  triple: "Triple!",
+  homer: "HOME RUN!",
+};
 
 const ease = (v: number, to: number, k: number, dt: number) => v + (to - v) * (1 - Math.exp(-k * dt));
 
@@ -516,6 +554,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
 
   // ---- The stands: tiers round the plate, a gap behind it for the gate ----------------
   const crowdSpots: Array<{ x: number; y: number; z: number; yaw: number }> = [];
+  const seatSpots: Array<{ x: number; y: number; z: number; yaw: number }> = [];
   {
     const segs = low ? 10 : 16;
     for (const s of [1, -1]) {
@@ -536,10 +575,15 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
           // Fans, here and there.
           const n = Math.max(1, Math.round(w / 1.1));
           for (let j = 0; j < n; j++) {
-            if (rand() < (low ? 0.55 : 0.32)) continue;
             const a = a0 + ((a1 - a0) * (j + 0.5)) / n;
             const [fx, fz] = fromPlate(a * s, r - 0.15);
-            crowdSpots.push({ x: fx, y: top, z: fz, yaw: Math.atan2(PLATE.x - fx, PLATE.z - fz) });
+            const spot = { x: fx, y: top, z: fz, yaw: Math.atan2(PLATE.x - fx, PLATE.z - fz) };
+            if (rand() < (low ? 0.55 : 0.32)) {
+              // An empty seat: somewhere for you to sit.
+              if (k >= 1 && k <= 5) seatSpots.push(spot);
+              continue;
+            }
+            crowdSpots.push(spot);
           }
         }
       }
@@ -881,53 +925,114 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     }
   }
 
-  // ---- Robo-Ace, the pitching machine --------------------------------------------------
+  // ---- Robo-Ace, the pitching robot ---------------------------------------------------
+  // Jointed (hips, waist, shoulders, an elbow) so he can really pitch: set,
+  // leg kick, stride, the arm down and back and over the top, follow-through.
+  // The pose is `pitchPose` from figures.ts, the same one the team games'
+  // pitchers throw with. Faces the plate (south, +z).
   const robo = new THREE.Group();
   robo.position.set(MOUND.x, GY + 0.25, MOUND.z);
-  // Faces the plate (south, +z).
-  const roboArm = new THREE.Group();
+  const roboRoot = new THREE.Group();
+  robo.add(roboRoot);
+  const roboTorso = new THREE.Group();
+  roboTorso.position.y = 0.9;
+  roboRoot.add(roboTorso);
+  const roboLegs: THREE.Group[] = [];
+  const roboArms: THREE.Group[] = [];
+  const roboFore: THREE.Group[] = [];
+  const roboHand = new THREE.Object3D();
   {
     const shell = mat(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.35, metalness: 0.4 }));
     const trim = mat(new THREE.MeshStandardMaterial({ color: ORANGE, roughness: 0.45 }));
     const visor = mat(new THREE.MeshBasicMaterial({ color: 0x5ff0ff }));
-    const leg = geo(new THREE.CylinderGeometry(0.14, 0.18, 0.9, 8));
-    for (const s of [1, -1]) {
-      const l = new THREE.Mesh(leg, shell);
-      l.position.set(s * 0.22, 0.45, 0);
-      robo.add(l);
+    const legG = geo(new THREE.CylinderGeometry(0.15, 0.12, 0.9, 8).translate(0, -0.45, 0));
+    const footG = geo(new THREE.BoxGeometry(0.22, 0.1, 0.36).translate(0, -0.88, 0.06));
+    for (const sd of [1, -1]) {
+      const hip = new THREE.Group();
+      hip.position.set(sd * 0.22, 0.9, 0);
+      hip.add(new THREE.Mesh(legG, shell), new THREE.Mesh(footG, trim));
+      roboRoot.add(hip);
+      roboLegs.push(hip);
     }
     const body = new THREE.Mesh(geo(new THREE.CapsuleGeometry(0.42, 0.6, 6, 12)), shell);
-    body.position.y = 1.45;
-    robo.add(body);
+    body.position.y = 0.55;
+    roboTorso.add(body);
     const belt = new THREE.Mesh(geo(new THREE.TorusGeometry(0.43, 0.06, 6, 16).rotateX(Math.PI / 2)), trim);
-    belt.position.y = 1.2;
-    robo.add(belt);
+    belt.position.y = 0.3;
+    roboTorso.add(belt);
     const head = new THREE.Mesh(geo(new THREE.SphereGeometry(0.32, 16, 12)), shell);
-    head.position.y = 2.25;
-    robo.add(head);
+    head.position.y = 1.35;
+    roboTorso.add(head);
     const eye = new THREE.Mesh(geo(new THREE.BoxGeometry(0.42, 0.1, 0.06)), visor);
-    eye.position.set(0, 2.28, 0.29);
-    robo.add(eye);
+    eye.position.set(0, 1.38, 0.29);
+    roboTorso.add(eye);
     const cap = new THREE.Mesh(geo(new THREE.SphereGeometry(0.33, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), trim);
-    cap.position.y = 2.3;
-    robo.add(cap);
+    cap.position.y = 1.4;
+    roboTorso.add(cap);
     const brim = new THREE.Mesh(geo(new THREE.BoxGeometry(0.4, 0.04, 0.3)), trim);
-    brim.position.set(0, 2.33, 0.36);
-    robo.add(brim);
-    // The throwing arm (its right), pivoting at the shoulder.
-    roboArm.position.set(-0.52, 1.8, 0);
-    const arm = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.09, 0.09, 0.8, 8).translate(0, -0.4, 0)), shell);
-    roboArm.add(arm);
-    const hand = new THREE.Mesh(geo(new THREE.SphereGeometry(0.14, 10, 8).translate(0, -0.85, 0)), trim);
-    roboArm.add(hand);
-    robo.add(roboArm);
-    const other = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.09, 0.09, 0.8, 8).translate(0, -0.4, 0)), shell);
-    other.position.set(0.52, 1.8, 0);
-    other.rotation.z = 0.25;
-    robo.add(other);
+    brim.position.set(0, 1.43, 0.36);
+    roboTorso.add(brim);
+    // Arms from the shoulders: upper arm, an elbow, forearm, hand (the right
+    // one holds the ball until release; the left wears a mitt).
+    const upperG = geo(new THREE.CylinderGeometry(0.1, 0.09, 0.45, 8).translate(0, -0.225, 0));
+    const foreG = geo(new THREE.CylinderGeometry(0.085, 0.08, 0.42, 8).translate(0, -0.21, 0));
+    const handG = geo(new THREE.SphereGeometry(0.13, 10, 8).translate(0, -0.5, 0));
+    const mittG = geo(new THREE.SphereGeometry(0.17, 10, 8).scale(1, 1.1, 0.6).translate(0, -0.52, 0));
+    for (const sd of [1, -1]) {
+      const sh = new THREE.Group();
+      sh.position.set(sd * 0.52, 0.92, 0);
+      sh.add(new THREE.Mesh(upperG, shell));
+      const el = new THREE.Group();
+      el.position.y = -0.45;
+      el.add(new THREE.Mesh(foreG, shell));
+      el.add(new THREE.Mesh(sd > 0 ? mittG : handG, sd > 0 ? mat(new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.8 })) : trim));
+      sh.add(el);
+      roboTorso.add(sh);
+      roboArms.push(sh);
+      roboFore.push(el);
+      if (sd < 0) {
+        roboHand.position.y = -0.55;
+        el.add(roboHand);
+      }
+    }
   }
   group.add(robo);
   collide(MOUND.x - 0.6, MOUND.x + 0.6, MOUND.z - 0.6, MOUND.z + 0.6, GY, GY + 2.6);
+  /** Pose Robo-Ace (u as `pitchPose`: windup 0..1, release at 1, follow-through after). */
+  const poseRobo = (u: number) => {
+    const p = pitchPose(u);
+    roboRoot.position.set(0, p.bob, p.stride * 0.5);
+    roboLegs[0].rotation.x = -p.legL;
+    roboLegs[1].rotation.x = -p.legR;
+    roboTorso.rotation.set(p.lean, p.twist, 0, "YXZ");
+    const arms: Array<[number, number, number]> = [
+      [p.armL, p.rollL, 1],
+      [p.armR, p.rollR, -1],
+    ];
+    for (let i = 0; i < 2; i++) {
+      const [ang, roll, sd] = arms[i];
+      roboArms[i].rotation.set(-ang, 0, sd * roll, "XYZ");
+      // The throwing elbow folds while the ball is cocked behind and snaps straight through release.
+      const fold = i === 1 ? Math.max(0, 1 - Math.abs(u - 0.82) / 0.22) : 0;
+      roboFore[i].rotation.x = -(0.3 + 1.25 * fold);
+    }
+  };
+  poseRobo(0);
+  const handLocal = (out: THREE.Vector3) => {
+    robo.updateWorldMatrix(true, true);
+    roboHand.getWorldPosition(out);
+    return group.worldToLocal(out);
+  };
+
+  // ---- Ballplayers for the team games (five instanced meshes for all of them) ----------
+  // 0..8 the fielding side (0 pitcher, 1 catcher, 2 1B, 3 2B, 4 SS, 5 3B, 6 LF, 7 CF, 8 RF),
+  // 9 the batter, 10..12 runners.
+  const NFIG = 13;
+  const figs = makeFigures(NFIG);
+  for (const m of figs.meshes) group.add(m);
+  const gameBat = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.04, 0.022, 0.86, 8).translate(0, 0.43, 0)), mat(new THREE.MeshStandardMaterial({ color: 0xd9a86c, roughness: 0.55 })));
+  gameBat.visible = false;
+  group.add(gameBat);
 
   // ---- The crowd: two instanced meshes ------------------------------------------------
   const nFans = crowdSpots.length;
@@ -1124,6 +1229,11 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
 
   // ---- The game -----------------------------------------------------------------------
   const save = loadSave();
+  // The team game on now (null between games), and the scoreboard's last subject.
+  let gameNow: GameNow | null = null;
+  let boardKey = "";
+  /** Dev: pretend the clock says this many seconds more (to stand in a game on demand). */
+  let gameShift = 0;
   type Phase = "ready" | "windup" | "pitch" | "flight" | "result";
   let mode: "walk" | "bat" | "done" = "walk";
   let phase: Phase = "ready";
@@ -1145,6 +1255,11 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   let capped = false;
   let swingT = -1;
   let cheer = 0;
+  let releasedAt = -99;
+  const releasePos = new THREE.Vector3(MOUND.x, GY + 1.9, MOUND.z);
+  // Seconds into the batted ball's flight while it carries on after the verdict, and whether it has splashed.
+  let flightT = -1;
+  let splashed = false;
   // The Sky Lift: direction, and progress 0 (hill) .. 1 (gate).
   let liftDir: "up" | "down" | null = null;
   let liftU = 0;
@@ -1178,6 +1293,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   let lastAspect = 16 / 9;
   const aimCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
   let near = false;
+  let insideNow = false;
   let night = false;
   // Camera: where it looks, eased.
   const look = new THREE.Vector3();
@@ -1198,6 +1314,38 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     x.textAlign = "center";
     x.textBaseline = "middle";
     const big = last && (last.verdict === "homer" || last.verdict === "splash") && clock - bannerAt < 4;
+    if (mode === "walk" && gameNow) {
+      // The team game: a line score.
+      const g = gameNow;
+      x.fillStyle = "#ffb15e";
+      x.font = "900 46px 'Arial Black', Impact, sans-serif";
+      const status = g.stage === "final" ? "FINAL" : g.stage === "pregame" ? "PLAY BALL SOON" : `${g.half === 0 ? "TOP" : "BOTTOM"} ${g.inning}   ·   ${Math.min(3, g.outs)} OUT${g.outs === 1 ? "" : "S"}`;
+      x.fillText(status, 512, 70);
+      for (let i = 0; i < 2; i++) {
+        const t = TEAMS[i];
+        const y = 190 + i * 150;
+        x.textAlign = "left";
+        x.fillStyle = t.css;
+        x.font = "900 76px 'Arial Black', Impact, sans-serif";
+        x.fillText(t.name.toUpperCase(), 60, y);
+        x.textAlign = "right";
+        x.fillStyle = "#fff6e8";
+        x.font = "900 110px 'Arial Black', Impact, sans-serif";
+        x.fillText(String(g.score[i]), 964, y);
+        if (g.stage === "live" && g.half === i) {
+          x.fillStyle = "#ffd43b";
+          x.beginPath();
+          x.arc(36, y, 14, 0, Math.PI * 2);
+          x.fill();
+        }
+      }
+      x.textAlign = "center";
+      x.font = "700 34px Arial, sans-serif";
+      x.fillStyle = "#9fb3d1";
+      x.fillText("Sit in the stands to watch · the Home Run Derby is open between innings", 512, 470);
+      boardTex.needsUpdate = true;
+      return;
+    }
     if (big && last) {
       x.fillStyle = last.verdict === "splash" ? "#5ff0ff" : "#ffd43b";
       x.font = "900 120px 'Arial Black', Impact, sans-serif";
@@ -1220,7 +1368,13 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       x.fillText("HOME RUNS", 300, 350);
       x.fillText(`OUTS (OF ${OUTS})`, 724, 350);
       x.fillStyle = "#ffd43b";
-      x.fillText(`RECORD: ${CHAMP_NAME} ${CHAMP}   ·   YOUR BEST: ${save.best}`, 512, 440);
+      x.fillText(`RECORD: ${CHAMP_NAME} ${CHAMP}   ·   YOUR BEST: ${save.best}`, 512, 430);
+      if (mode === "walk") {
+        const mins = Math.max(1, Math.ceil(nextGameIn(Date.now() / 1000 + gameShift) / 60));
+        x.font = "700 32px Arial, sans-serif";
+        x.fillStyle = "#c9d6ea";
+        x.fillText(`NEXT GAME: ${TEAMS[0].name.toUpperCase()} AT ${TEAMS[1].name.toUpperCase()} IN ${mins} MIN`, 512, 482);
+      }
     }
     boardTex.needsUpdate = true;
   };
@@ -1236,10 +1390,12 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     hit = null;
     outcome = null;
     trailN = 0;
+    flightT = -1;
     trail.visible = false;
     ball.visible = false;
   };
   const startRound = () => {
+    seat = null;
     mode = "bat";
     aimX = 0;
     aimY = ZONE_MID;
@@ -1362,15 +1518,16 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         fireworks.visible = false;
       }
     }
-    // Robo-Ace's arm: down at rest, back and over in the windup, through on release.
-    let armA = 0.15;
-    if (mode === "bat" && phase === "windup") {
-      const u = phaseT / WINDUP;
-      armA = u < 0.7 ? 0.15 + (u / 0.7) * 2.6 : 2.75 - ((u - 0.7) / 0.3) * 0.4;
-    } else if (mode === "bat" && phase === "pitch") {
-      armA = Math.max(-1.2, 2.35 - phaseT * 14);
+    // Robo-Ace pitches: the windup, the release, the follow-through, and back to set.
+    if (mode === "bat") {
+      const u = phase === "windup" ? phaseT / WINDUP : 1 + (clock - releasedAt);
+      poseRobo(Math.min(u, 3.2));
+      // The ball sits in his hand until he lets it go.
+      if (phase === "windup") {
+        handLocal(ball.position);
+        ball.visible = true;
+      }
     }
-    roboArm.rotation.x = -armA;
     if (mode !== "bat") return;
     phaseT += dt;
     if (phase === "ready") {
@@ -1382,7 +1539,10 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       if (phaseT >= WINDUP) {
         phase = "pitch";
         phaseT -= WINDUP;
+        releasedAt = clock - phaseT;
+        releasePos.copy(ball.position);
         ball.visible = true;
+        audio.whoosh();
       }
     } else if (phase === "pitch") {
       const t = phaseT;
@@ -1392,6 +1552,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         if (t >= tContact) {
           phase = "flight";
           phaseT = t - tContact;
+          splashed = false;
           trail.visible = true;
           trailN = 0;
           audio.crack(Math.min(1, hit.q * (0.85 + 0.25 * swingPower)));
@@ -1399,7 +1560,10 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       }
       if (phase === "pitch") {
         const [px, py, pz] = pitchAt(pitch, t);
-        ball.position.set(px, GY + py, pz);
+        // Out of Robo-Ace's hand, onto the pitch's line within a few frames.
+        const [qx, qy, qz] = pitchAt(pitch, 0);
+        const k = Math.max(0, 1 - t / 0.2);
+        ball.position.set(px + (releasePos.x - qx) * k, GY + py + (releasePos.y - GY - qy) * k, pz + (releasePos.z - qz) * k);
         if (t > pitch.flight + 0.35) {
           ball.visible = false;
           resolve(swungAt !== null ? "whiff" : inZone(pitch) ? "looking" : "take", 0);
@@ -1408,26 +1572,39 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     }
     if (phase === "flight" && hit && outcome) {
       const t = phaseT;
-      let [bx, by, bz] = flightAt(hit, Math.min(t, outcome.t));
-      // A homer to the left side drops into the bleachers.
-      const endT = outcome.t;
-      if (outcome.verdict === "splash" && t >= endT) {
-        splashAt(outcome.land[0], outcome.land[1]);
-        audio.splash();
-      }
-      if (t >= endT) {
+      const f = outcome.flight;
+      if (t >= outcome.t) {
+        // Decided: the banner goes up, and the ball carries on (result phase).
+        flightT = t;
         resolve(outcome.verdict, outcome.feet);
-        [bx, by, bz] = flightAt(hit, endT);
       }
-      ball.position.set(bx, GY + Math.max(outcome.verdict === "splash" ? -FIELD_Y : 0, by), bz);
+      const [bx, by, bz] = flightPos(f, Math.min(t, flightEnd(f)));
+      ball.position.set(bx, GY + by, bz);
       pushTrail(ball.position.x, ball.position.y, ball.position.z);
     }
     if (phase === "result") {
-      const hold = last && (last.verdict === "homer" || last.verdict === "splash") ? 2.0 : 1.1;
-      if (phaseT > hold * 0.5 && ball.visible && outcome?.verdict !== "out") ball.visible = false;
+      const big = !!last && (last.verdict === "homer" || last.verdict === "splash");
+      // A batted ball flies on to wherever it really comes down: the bleachers,
+      // the cove, a bounce off the wall and a roll on the track.
+      if (outcome && flightT >= 0) {
+        flightT += dt;
+        const f = outcome.flight;
+        const end = flightEnd(f);
+        const [bx, by, bz] = flightPos(f, Math.min(flightT, end));
+        ball.position.set(bx, GY + by, bz);
+        if (flightT < end + dt) pushTrail(ball.position.x, ball.position.y, ball.position.z);
+        if (f.sea && flightT >= end && !splashed) {
+          splashed = true;
+          splashAt(bx, bz);
+          audio.splash();
+        }
+      }
+      const rest = outcome && flightT >= 0 ? Math.max(0, flightEnd(outcome.flight) - flightT) : 0;
+      const hold = (big ? 2.0 : 1.1) + Math.min(big ? 5 : 2.5, rest);
       if (phaseT >= hold) {
         phase = "ready";
         phaseT = 0;
+        flightT = -1;
         ball.visible = false;
         trail.visible = false;
       }
@@ -1453,6 +1630,342 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
   const late = () => Math.max(0, Math.min(0.05, (performance.now() - wallAtUpdate) / 1000));
   const showAim = () => mode === "bat" && (phase === "ready" || phase === "windup" || phase === "pitch");
 
+  // ---- Sitting in the stands ----------------------------------------------------------
+  let seat: { x: number; y: number; z: number; yaw: number } | null = null;
+  let nearStands = false;
+  /** Standing on the field side of the lower bowl's front rail. */
+  const byStands = (lx: number, lz: number) => {
+    const { phi, r } = bearingOf(lx, lz);
+    const a = Math.abs(phi);
+    return a >= STANDS.from - 0.04 && a <= STANDS.to + 0.04 && r > STANDS.r0 - 4.5 && r < STANDS.r0 + 0.4;
+  };
+  const sitNear = (lx: number, lz: number) => {
+    let best = seatSpots[0];
+    let bd = Infinity;
+    for (const sp of seatSpots) {
+      // Nearest along the rail, a few rows up beats the front row.
+      const d = Math.hypot(sp.x - lx, sp.z - lz) + (sp.y < GY + STANDS.rise * 2.5 ? 2 : 0);
+      if (d < bd) {
+        bd = d;
+        best = sp;
+      }
+    }
+    if (!best) return false;
+    seat = best;
+    audio.wake();
+    return true;
+  };
+
+  // ---- The team game --------------------------------------------------------------------
+  const SKINS = [0xf2c09a, 0xd9a07a, 0xa86f4c, 0x6e4630, 0xf7d8bf, 0xc68a62];
+  let gameShown = false;
+  let lookKey = "";
+  let cheeredPA = -1;
+  const flights = new Map<number, Flight>();
+  const flightOf = (pa: PA): Flight | null => {
+    if (!pa.hit) return null;
+    let f = flights.get(pa.t0);
+    if (!f) {
+      f = fly(pa.hit, true);
+      flights.set(pa.t0, f);
+      if (flights.size > 6) flights.delete(flights.keys().next().value as number);
+    }
+    return f;
+  };
+  /** When a fly ball comes down to a glove (after its peak, under 2 m), or null. */
+  const catchTime = (f: Flight) => {
+    let peak = 0;
+    for (let i = 1; i < f.n; i++) if (f.pts[i * 3 + 1] > f.pts[peak * 3 + 1]) peak = i;
+    for (let i = peak; i < f.n; i++) if (f.pts[i * 3 + 1] < 2) return i * FLY_DT;
+    return flightEnd(f);
+  };
+  /** When a grounder reaches a fielder's depth (or stops). */
+  const reachTime = (f: Flight, r: number) => {
+    for (let i = 0; i < f.n; i++) if (Math.hypot(f.pts[i * 3] - PLATE.x, f.pts[i * 3 + 2] - PLATE.z) >= r) return i * FLY_DT;
+    return flightEnd(f);
+  };
+  const v2 = (a: [number, number], b: [number, number], t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  /** A runner `s` metres along the base path from base `from`. */
+  const alongBases = (from: number, s: number): [number, number] => {
+    const leg = Math.min(3.999 - from, Math.max(0, s / BASE_GAP));
+    const k = Math.floor(leg);
+    return v2(baseAt(from + k), baseAt(from + k + 1), leg - k);
+  };
+  const faceTo = (fx: number, fz: number, tx: number, tz: number) => Math.atan2(tx - fx, tz - fz);
+  const toPlate = (x: number, z: number) => faceTo(x, z, PLATE.x, PLATE.z);
+  const hideGame = () => {
+    if (!gameShown) return;
+    gameShown = false;
+    for (let i = 0; i < NFIG; i++) figs.hide(i);
+    figs.commit();
+    gameBat.visible = false;
+    if (mode === "walk") {
+      ball.visible = false;
+      trail.visible = false;
+    }
+  };
+  const tmpV = new THREE.Vector3();
+
+  /** Draw the game at this moment. Pure in the clock: nothing here carries over between frames but the cheer. */
+  const drawGame = (g: GameNow) => {
+    gameShown = true;
+    const fieldTeam = TEAMS[g.half === 0 ? 1 : 0];
+    const batTeam = TEAMS[g.half === 0 ? 0 : 1];
+    const key = `${g.half}`;
+    if (key !== lookKey) {
+      lookKey = key;
+      for (let i = 0; i < NFIG; i++) {
+        const t = i < 9 ? fieldTeam : batTeam;
+        figs.look(i, { jersey: t.jersey, pants: t.pants, cap: t.cap, skin: SKINS[(i * 7 + g.half * 3) % SKINS.length] });
+      }
+    }
+    const pa = g.stage === "live" ? g.pa : null;
+    const T = clock;
+    // The fielders, at their spots unless one is making the play.
+    const f = pa ? flightOf(pa) : null;
+    const inPlay = !!pa && g.pitch < 0;
+    let ballAt: [number, number, number] | null = null;
+    let holder = -1;
+    for (let i = 0; i < 9; i++) {
+      const [sx, sz] = FIELD_SPOTS[i];
+      if (g.stage === "final") {
+        figs.hide(i);
+        continue;
+      }
+      if (i === 0) {
+        // The pitcher: the same delivery as Robo-Ace.
+        let u = 3;
+        if (pa && g.pitch >= 0) u = g.tPitch < WINDUP ? g.tPitch / WINDUP : 1 + (g.tPitch - WINDUP);
+        else if (pa && inPlay) u = 1 + GAME_PITCH_FLIGHT + g.tPlay;
+        figs.set(0, sx, GY + 0.25, sz, 0, pitchPose(Math.min(3.2, u)));
+        continue;
+      }
+      if (i === 1) {
+        figs.set(1, sx, GY, sz, Math.PI, CROUCH);
+        continue;
+      }
+      let x = sx;
+      let z = sz;
+      let pose: Pose = readyPose(T, i);
+      let yaw = toPlate(sx, sz);
+      if (pa && inPlay && f && i === pa.fielder) {
+        // Chase it down.
+        const t = g.tPlay;
+        let target: [number, number];
+        let arrive: number;
+        if (pa.kind === "flyout") {
+          arrive = catchTime(f);
+          const p = flightPos(f, arrive);
+          target = [p[0], p[2]];
+        } else if (pa.kind === "groundout") {
+          arrive = reachTime(f, Math.hypot(sx - PLATE.x, sz - PLATE.z) - 1);
+          const p = flightPos(f, arrive);
+          target = [p[0], p[2]];
+        } else if (pa.kind === "homer") {
+          arrive = 3;
+          const { phi } = bearingOf(flightPos(f, 1.5)[0], flightPos(f, 1.5)[2]);
+          const [dx, dz] = sprayDir(phi);
+          const r = fenceAt(phi) - 2.5;
+          target = [PLATE.x + dx * r, PLATE.z + dz * r];
+        } else {
+          const end = flightEnd(f);
+          const p = flightPos(f, end);
+          target = [p[0], p[2]];
+          arrive = Math.max(end, Math.hypot(p[0] - sx, p[2] - sz) / 8);
+        }
+        const k = Math.min(1, t / Math.max(0.3, arrive));
+        [x, z] = v2([sx, sz], target, k);
+        const dist = Math.hypot(target[0] - sx, target[1] - sz);
+        if (k < 1 && dist > 0.8) {
+          pose = runPose(T * 11, 1);
+          yaw = faceTo(sx, sz, target[0], target[1]);
+        } else {
+          pose = pa.kind === "homer" ? { ...STAND, armL: 2.6, armR: 0.1 } : { ...STAND, armL: 1.4, armR: 0.6 };
+          yaw = pa.kind === "homer" ? toPlate(x, z) + Math.PI : toPlate(x, z);
+          if (pa.kind !== "homer" && t >= arrive) holder = i;
+        }
+      } else if (pa && inPlay && i === 2 && pa.kind === "groundout") {
+        // The first baseman covers the bag for the throw.
+        const [bx, bz] = baseAt(1);
+        const k = Math.min(1, g.tPlay / 1.4);
+        [x, z] = v2([sx, sz], [bx - 0.6, bz - 0.4], k);
+        pose = k < 1 ? runPose(T * 11, 0.8) : { ...STAND, armL: 1.6, rollL: 0.3 };
+        yaw = k < 1 ? faceTo(sx, sz, bx, bz) : toPlate(x, z) - 0.6;
+      }
+      figs.set(i, x, GY, z, yaw, pose);
+    }
+    // The ball: in the pitcher's hand, to the catcher, then wherever it is hit.
+    if (pa && g.pitch >= 0) {
+      if (g.tPitch < WINDUP) {
+        const h = figs.hand(0);
+        ballAt = [h.x, h.y, h.z];
+      } else if (g.tPitch < WINDUP + GAME_PITCH_FLIGHT + 0.25) {
+        const u = Math.min(1, (g.tPitch - WINDUP) / GAME_PITCH_FLIGHT);
+        const k = u * u * (3 - 2 * u) * 0.25 + u * 0.75;
+        const z0 = MOUND.z + 0.9;
+        ballAt = [PLATE.x + (MOUND.x - PLATE.x) * (1 - k), GY + 1.9 + (0.75 - 1.9) * k + Math.sin(u * Math.PI) * 0.2, z0 + (PLATE.z + 0.9 - z0) * k];
+        if (u >= 1) ballAt = [PLATE.x, GY + 0.7, PLATE.z + 1.1];
+      }
+    } else if (pa && inPlay && f) {
+      const t = g.tPlay;
+      if (pa.kind === "flyout") {
+        const tc = catchTime(f);
+        if (t < tc) {
+          const p = flightPos(f, t);
+          ballAt = [p[0], GY + p[1], p[2]];
+        } else holder = pa.fielder;
+      } else if (pa.kind === "groundout") {
+        const fd = pa.fielder;
+        const tr = reachTime(f, Math.hypot(FIELD_SPOTS[fd][0] - PLATE.x, FIELD_SPOTS[fd][1] - PLATE.z) - 1);
+        if (t < tr) {
+          const p = flightPos(f, t);
+          ballAt = [p[0], GY + p[1], p[2]];
+        } else if (t < tr + 0.5) holder = fd;
+        else {
+          // The throw across to first.
+          const h = figs.hand(fd);
+          const [bx, bz] = baseAt(1);
+          const d = Math.hypot(bx - h.x, bz - h.z);
+          const u = Math.min(1, (t - tr - 0.5) / Math.max(0.3, d / 30));
+          if (u < 1) ballAt = [h.x + (bx - 0.5 - h.x) * u, h.y + (GY + 1.3 - h.y) * u + Math.sin(u * Math.PI) * 1.2, h.z + (bz - h.z) * u];
+          else holder = 2;
+        }
+      } else {
+        const end = flightEnd(f);
+        if (pa.kind === "homer" || t < end || holder < 0) {
+          const p = flightPos(f, Math.min(t, end));
+          ballAt = [p[0], GY + p[1], p[2]];
+          if (pa.kind === "homer" && t > end + 1) ballAt = null;
+        }
+      }
+    }
+    if (holder >= 0 && !ballAt) {
+      const h = figs.hand(holder, holder !== 2);
+      ballAt = [h.x, h.y, h.z];
+    }
+    if (ballAt) {
+      ball.visible = true;
+      ball.position.set(ballAt[0], ballAt[1], ballAt[2]);
+      if (inPlay && pa?.hit && g.tPlay < 6) {
+        trail.visible = true;
+        pushTrail(ballAt[0], ballAt[1], ballAt[2]);
+      } else {
+        trail.visible = false;
+        trailN = 0;
+      }
+    } else {
+      ball.visible = false;
+      trail.visible = false;
+      trailN = 0;
+    }
+    // The batter, and the runners.
+    const lefty = !!pa?.lefty;
+    const boxX = PLATE.x + (lefty ? 0.95 : -0.95);
+    const boxYaw = lefty ? -Math.PI / 2 : Math.PI / 2;
+    const runners: Array<number | null> = [null, null, null];
+    gameBat.visible = false;
+    if (!pa) {
+      for (let i = 9; i < NFIG; i++) figs.hide(i);
+    } else {
+      const contactAt = WINDUP + GAME_PITCH_FLIGHT;
+      const lastPitch = g.pitch === pa.pitches - 1;
+      const swings = pa.kind !== "walk";
+      let batter: { x: number; z: number; yaw: number; pose: Pose } | null = null;
+      if (g.pitch >= 0 || pa.kind === "strikeout") {
+        // In the box. He swings at the last pitch (and misses it, for a strikeout).
+        let u = 0;
+        if (g.pitch >= 0 && lastPitch && swings) u = Math.max(0, Math.min(1, (g.tPitch - contactAt + 0.14) / 0.3));
+        if (g.pitch < 0) u = 1;
+        batter = { x: boxX, z: PLATE.z + 0.15, yaw: boxYaw, pose: batPose(u, lefty) };
+        if (pa.kind === "strikeout" && g.pitch < 0 && g.tPlay > 1.2) batter = null;
+        if (batter) {
+          // The bat, from the hands: up and back while set, swept round through the zone.
+          const hl = figs.hand(9, true);
+          const hr = figs.hand(9, false);
+          gameBat.visible = true;
+          gameBat.position.set((hl.x + hr.x) / 2, (hl.y + hr.y) / 2, (hl.z + hr.z) / 2);
+          const yaw = boxYaw + batter.pose.twist;
+          const dirLocal = tmpV.set(0, 0.85 - 0.8 * u, -0.5 + 1.5 * u).normalize();
+          dirLocal.applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+          gameBat.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, dirLocal);
+        }
+      }
+      // Who runs where.
+      const moves = g.pitch < 0 ? pa.moves : [];
+      const speed = pa.kind === "homer" ? 7 : 7.8;
+      const moving = new Set<number>();
+      const flyCatch = pa.kind === "flyout" && f ? catchTime(f) : 0;
+      for (const m of moves) {
+        const total = (m.to - m.from) * BASE_GAP;
+        let sDone = Math.min(total, speed * g.tPlay);
+        // Tagging up: wait for the catch.
+        if (pa.kind === "flyout" && m.from === 3 && m.to === 4) sDone = Math.min(total, Math.max(0, speed * (g.tPlay - flyCatch)));
+        const [x, z] = m.to === m.from ? baseAt(m.from) : alongBases(m.from, sDone);
+        const arrived = sDone >= total - 0.01;
+        if (m.from === 0) {
+          // The batter becomes a runner (dropping the bat).
+          const gone = (m.out && g.tPlay > total / speed + 1.2) || (m.to >= 4 && arrived && g.tPlay > total / speed + 1);
+          if (!gone) {
+            const yaw = arrived ? toPlate(x, z) : faceTo(x, z, ...baseAt(Math.min(4, Math.floor(sDone / BASE_GAP) + 1)));
+            batter = { x, z, yaw, pose: arrived ? STAND : runPose(T * 12, 1) };
+          } else batter = null;
+          gameBat.visible = false;
+        } else {
+          moving.add(m.from);
+          const gone = m.to >= 4 && arrived && g.tPlay > total / speed + 1;
+          const slot = m.from - 1;
+          if (!gone) {
+            const yaw = arrived ? toPlate(x, z) : faceTo(x, z, ...baseAt(Math.min(4, m.from + Math.floor(sDone / BASE_GAP) + 1)));
+            figs.set(10 + slot, x, GY, z, yaw, arrived ? STAND : runPose(T * 12 + slot, 1));
+            runners[slot] = 1;
+          }
+        }
+      }
+      if (pa.kind === "flyout" && g.pitch < 0) {
+        // On a fly ball the batter runs till it is caught, then jogs off.
+        const t = g.tPlay;
+        if (t < flyCatch + 1) {
+          const [x, z] = alongBases(0, Math.min(BASE_GAP * 0.8, 7.8 * t));
+          batter = { x, z, yaw: faceTo(x, z, ...baseAt(1)), pose: t < flyCatch ? runPose(T * 12, 1) : STAND };
+        } else batter = null;
+        gameBat.visible = false;
+      }
+      for (let b = 1; b <= 3; b++) {
+        if (moving.has(b) || !pa.basesBefore[b - 1]) continue;
+        const [bx, bz] = baseAt(b);
+        // A lead off the bag while the pitcher is set.
+        const [nx, nz] = baseAt(b + 1);
+        const lead = g.pitch >= 0 ? 2.2 : 1;
+        const d = Math.hypot(nx - bx, nz - bz);
+        figs.set(10 + b - 1, bx + ((nx - bx) / d) * lead, GY, bz + ((nz - bz) / d) * lead, toPlate(bx, bz), { ...STAND, lean: 0.3, legL: 0.3, legR: -0.3, armL: 0.5, armR: 0.5, bob: -0.08 });
+        runners[b - 1] = 1;
+      }
+      for (let b = 0; b < 3; b++) if (runners[b] === null) figs.hide(10 + b);
+      if (batter) figs.set(9, batter.x, GY, batter.z, batter.yaw, batter.pose);
+      else figs.hide(9);
+      // The crowd goes up for a homer, and a little for a hit.
+      if (g.pitch < 0 && pa.t0 !== cheeredPA && g.tPlay > 0) {
+        cheeredPA = pa.t0;
+        if (pa.hit) audio.crack(pa.kind === "homer" ? 1 : 0.7);
+        if (pa.kind === "homer") {
+          cheer = 3;
+          audio.cheer(true);
+          launchFireworks(false);
+        } else if (pa.kind === "double" || pa.kind === "triple" || (pa.kind === "single" && pa.moves.some((m) => m.to >= 4))) {
+          cheer = 1.4;
+          audio.cheer(false);
+        }
+      }
+    }
+    figs.commit();
+    // The scoreboard follows the game.
+    const bk = `${g.stage}|${g.inning}|${g.half}|${g.outs}|${g.score.join("-")}`;
+    if (bk !== boardKey) {
+      boardKey = bk;
+      boardDirty = true;
+    }
+  };
+
   const self: Ballpark = {
     group,
     boxes,
@@ -1465,21 +1978,64 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
     },
     act(p) {
       if (liftDir) return true;
-      if (mode === "walk") {
-        const pad = padAt(p);
-        if (pad) {
-          startLift(pad);
-          return true;
-        }
-      }
-      if (mode !== "walk") {
-        self.leave();
+      // E is the swing now (Jack, Dec 22 2026: Space flew you up out of the
+      // box). Down loads, up lets it go; after the last out it goes again.
+      // Escape or the Leave button steps out.
+      if (mode === "bat") {
+        self.press();
         return true;
       }
-      if (!atPlate(p.x - CX, p.z - CZ)) return false;
-      audio.wake();
-      startRound();
-      return true;
+      if (mode === "done") {
+        startRound();
+        return true;
+      }
+      if (seat) {
+        self.standUp();
+        return true;
+      }
+      const pad = padAt(p);
+      if (pad) {
+        startLift(pad);
+        return true;
+      }
+      if (atPlate(p.x - CX, p.z - CZ)) {
+        audio.wake();
+        startRound();
+        return true;
+      }
+      if (nearStands) return sitNear(p.x - CX, p.z - CZ);
+      return false;
+    },
+    actUp() {
+      if (mode === "bat") self.release();
+    },
+    seated() {
+      if (!seat) return null;
+      return { x: CX + seat.x, y: LIFT + seat.y, z: CZ + seat.z, yaw: seat.yaw };
+    },
+    sit(p) {
+      if (mode !== "walk" || seat) return false;
+      return sitNear(p.x - CX, p.z - CZ);
+    },
+    standUp() {
+      if (!seat) return null;
+      const { phi } = bearingOf(seat.x, seat.z);
+      const [dx, dz] = sprayDir(phi);
+      seat = null;
+      return new THREE.Vector3(CX + PLATE.x + dx * (STANDS.r0 - 1.6), FIELD_Y + 0.3, CZ + PLATE.z + dz * (STANDS.r0 - 1.6));
+    },
+    gameAt(sec) {
+      if (sec === null) {
+        gameShift = 0;
+        return;
+      }
+      const now = Date.now() / 1000;
+      const { start } = gameSlot(now);
+      gameShift = start + sec - now;
+      // Land in this slot's game even past its end.
+      const g = gameFor(gameSlot(now).seed);
+      if (sec > g.length) gameShift = start + g.length - 1 - now;
+      boardKey = "";
     },
     batting: () => mode !== "walk",
     lifting: () => liftDir !== null,
@@ -1604,6 +2160,24 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
         loading: loadAt !== null,
         power: Math.round(loadNow() * 20) / 20,
         pitch: mode === "bat" && (phase === "pitch" || phase === "flight" || phase === "result") ? PITCH_NAMES[pitch.kind] : null,
+        inside: insideNow,
+        seat: nearStands,
+        seated: !!seat,
+        game: gameNow
+          ? {
+              away: TEAMS[0].name,
+              home: TEAMS[1].name,
+              awayCss: TEAMS[0].css,
+              homeCss: TEAMS[1].css,
+              score: gameNow.score,
+              inning: gameNow.inning,
+              half: gameNow.half,
+              outs: gameNow.outs,
+              stage: gameNow.stage,
+              play: gameNow.stage === "live" && gameNow.pa && gameNow.pitch < 0 && gameNow.tPlay > 0.6 ? PLAY_NAMES[gameNow.pa.kind] : null,
+            }
+          : null,
+        nextGame: Math.ceil(nextGameIn(Date.now() / 1000 + gameShift) / 60),
       };
     },
     update(dt, player, o) {
@@ -1623,6 +2197,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       }
       const onIsland = Math.abs(player.y - FIELD_Y) < 8;
       const inside = nearBallpark(lx, lz) && onIsland;
+      insideNow = inside;
       near = inside && atPlate(lx, lz);
       audio.setMuted(o.muted);
       audio.setLevel(inside ? (mode === "walk" ? 0.35 : 0.8) : 0);
@@ -1630,6 +2205,31 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       (lampMat as THREE.MeshBasicMaterial).color.setScalar(night ? 1.25 : 0.9);
       const d = Math.min(0.05, Math.max(0, dt));
       step(d);
+      nearStands = inside && mode === "walk" && !seat && !liftDir && Math.abs(player.y - FIELD_Y) < 1.5 && byStands(lx, lz);
+      // The team game: only drawn while you are close enough to see it, and
+      // never while you are the one at the plate.
+      const watch = Math.hypot(lx, lz) < 260 && player.y > LIFT - 60;
+      gameNow = watch ? liveGame(Date.now() / 1000 + gameShift) : null;
+      robo.visible = mode !== "walk" || !gameNow || gameNow.stage === "final";
+      if (gameNow && mode === "walk" && gameNow.stage !== "final") drawGame(gameNow);
+      else {
+        hideGame();
+        if (gameNow && mode === "walk") {
+          const bk = `final|${gameNow.score.join("-")}`;
+          if (bk !== boardKey) {
+            boardKey = bk;
+            boardDirty = true;
+          }
+        }
+      }
+      if (!gameNow && mode === "walk") {
+        const bk = `next|${Math.ceil(nextGameIn(Date.now() / 1000 + gameShift) / 60)}`;
+        if (bk !== boardKey) {
+          boardKey = bk;
+          boardDirty = true;
+        }
+      }
+
       // Camera easing (local coordinates).
       if (mode !== "walk") {
         const { wantEye, wantLook } = camWant();
@@ -1708,7 +2308,13 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       return doSwing(at, power);
     },
     debug() {
-      return { mode, phase, phaseT, homers, outs, last, pitch, inZone: inZone(pitch), aim: [aimX, aimY], outcome, save: { ...save }, fans: nFans, boxes: boxes.length };
+      const g = gameNow;
+      return {
+        mode, phase, phaseT, homers, outs, last, pitch, inZone: inZone(pitch), aim: [aimX, aimY],
+        outcome: outcome ? { verdict: outcome.verdict, feet: outcome.feet, t: outcome.t, land: outcome.land, flightEnd: flightEnd(outcome.flight) } : null,
+        save: { ...save }, fans: nFans, seats: seatSpots.length, seated: !!seat, boxes: boxes.length,
+        game: g ? { stage: g.stage, t: g.t, inning: g.inning, half: g.half, outs: g.outs, score: g.score, pa: g.pa?.kind ?? null, pitch: g.pitch, tPlay: g.tPlay, length: g.game.length, final: g.game.final } : null,
+      };
     },
     dispose() {
       audio.dispose();
@@ -1718,6 +2324,7 @@ export function buildBallpark(host: BallparkHost, opts: { lowDetail?: boolean } 
       for (const t of texs) t.dispose();
       fanBody.dispose();
       fanHead.dispose();
+      figs.dispose();
     },
   };
   return self;
