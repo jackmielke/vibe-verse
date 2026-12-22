@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T02:07:30.343Z",
+ "generated": "2026-12-22T02:14:03.211Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🧈",
+   "title": "Vibe City runs smoother on everyday laptops",
+   "body": "A small stutter that hit every thirty seconds is gone, the subway is no longer drawn while you are up in the city, the concert crowd rests when you are far away, and on the Low quality settings cars stop casting shadows.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "⚾",
    "title": "Vibe Ballpark: swing with E, real ball flight, and team games",
    "body": "At the plate, hold E to load and let go to swing, and Space no longer launches you out of the box. Hitting is easier, Robo-Ace really winds up and throws, and the ball now carries, bounces off the wall and rolls like a real one. Every 20 minutes the Column Killers play the Vibe Signs, and you can grab a seat in the stands to watch.",
@@ -4883,14 +4891,6 @@
    "title": "Vibe Heights: your own apartment in the city",
    "body": "A 40 storey glass tower has gone up between the Arcade and the Eiffel Tower. Walk into the marble lobby, take the elevator and buy a Studio, a Loft or the Penthouse with your Vibey Coins, then decorate it and invite friends. Tour any of them for free first, and the Sky Deck on the roof is open to everybody.",
    "route": "/city?spawn=heights",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "💭",
-   "title": "The Rock is thinking",
-   "body": "Every guard and inmate on The Rock now has a thought bubble, and they react to you: walk up, run, jump on the roof or splat a guard and see what they make of it. Six of the bay's most notorious crooks are in the yard, Mad Mort included. Stir them up (E) and the yard boils over into a Pudding Riot that keeps the guards busy while you go after Lucky Lou's keys.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
