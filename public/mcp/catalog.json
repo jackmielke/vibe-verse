@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T09:05:08.986Z",
+ "generated": "2026-12-22T09:36:44.369Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -64,6 +64,22 @@
    "status": "Playable on desktop and phone (touch pad), solo, couch co-op and online fighter",
    "source": "src/vibequest",
    "url": "https://myvibeverse.com/vibequest"
+  },
+  {
+   "key": "gravity",
+   "route": "/gravity",
+   "aliases": [
+    "/gravity-isles",
+    "/zero-g",
+    "/upside-down"
+   ],
+   "name": "Gravity Isles",
+   "emoji": "🧲",
+   "kind": "game",
+   "blurb": "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and round the edge onto the underside of the world. On Flipside you flip the sky and fall up. On Floatside there is none at all, just you and the drifting cows. Find all 18 gravity gems.",
+   "status": "New: walk on walls, flip the sky, zero-g",
+   "source": "src/gravity + src/pages/Gravity.tsx",
+   "url": "https://myvibeverse.com/gravity"
   },
   {
    "key": "glowtide",
@@ -149,6 +165,22 @@
    "status": null,
    "source": "src/components/city",
    "url": "https://myvibeverse.com/city?spawn=island"
+  },
+  {
+   "key": "boomtown",
+   "route": "/boomtown",
+   "aliases": [
+    "/atomic-town",
+    "/test-town",
+    "/paintball"
+   ],
+   "name": "Boomtown",
+   "emoji": "🎨",
+   "kind": "game",
+   "blurb": "Paintball in a little 1957 desert test town: ranch houses, a rocket diner, a filling station and a fallout shelter to fight round. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Online with whoever is here, bots fill in to six.",
+   "status": "Playable — online free for all, laptop or phone; ?practice for bots only",
+   "source": "src/boomtown + src/pages/Boomtown.tsx",
+   "url": "https://myvibeverse.com/boomtown"
   },
   {
    "key": "oni",
@@ -4462,6 +4494,38 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🧲",
+   "title": "Gravity Isles: walk on walls, flip the sky, float",
+   "body": "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and stroll round the edge onto the underside of the island. On Flipside you press F and fall up to the island hanging overhead. On Floatside there is no gravity at all, just you, the rocks and some very confused cows. Find all 18 gems. Get there from the Gravity Gate inside the Vibe Science Center, or from the front page.",
+   "route": "/gravity",
+   "world": "Gravity Isles"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🎨",
+   "title": "Boomtown: paintball in a 1957 test town",
+   "body": "A new arena game. Fight round pastel ranch houses, a rocket diner, a filling station and a fallout shelter with a paint marker and water balloons. Three hits and you're splatted, most splats when the siren sounds wins, and then the Big Flash paints the whole town pink. Everybody on the page plays together and bots fill in to six.",
+   "route": "/boomtown",
+   "world": "Boomtown"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "⚛️",
+   "title": "Vibe '64, a World's Fair of Tomorrow",
+   "body": "Cross the bridge to The Wilds and turn right: a whole World's Fair. Ride the Skyline Monorail, take the lift up the Saucer Spire, catch the Felt Frontier puppet show every three minutes, and walk Builders' Row, where every pavilion belongs to a builder.",
+   "route": "/city?spawn=fair",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "📋",
+   "title": "The Bureau Strikes, every hour at half past",
+   "body": "Undersecretary Stamford's penguin inspectors march out of the Building Department to stamp five buildings ON HOLD, and every raid has a new Directive that changes the rules. Knock them over with snowballs or paint, then hold E at the tape to rip it off. Whatever is still taped when the clock runs out stays taped for everybody until somebody frees it, and the Bureau Report comic on the forecourt and in the Vibe Gallery tells what really happened, names and all.",
+   "route": "/city?spawn=bureau",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "⚔️",
    "title": "Dogfights now have levels",
    "body": "Press G in a fighter jet and the Rascals come at you one level at a time: Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm and Legend, then Endless. Each win unlocks a harder round and pays more coins. Watch out for the Boss Rascal, who takes several hits and fires three at once, and the Jinkers, who break hard when you get on their tail. On a keyboard, [ and ] replay any level you have reached.",
@@ -4906,38 +4970,6 @@
    "title": "Cable cars on Vibe Hill",
    "body": "Walk to the west end of the street past the Vibe Commons and you reach Vibe Hill: a steep street of painted Victorian houses with two classic cable cars clanging up and down it. Hop on (E), hang off the running board, ring the bell (B). At the summit, the Crooked Street Dash races you down eight hairpins between the flower beds, with coins for a good time.",
    "route": "/city?spawn=hill",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "⚾",
-   "title": "The Vibe Ballpark and its Home Run Derby",
-   "body": "A ballpark on its own island off Vibe City's north shore. Step into the batter's box, press E, and swing at Robo-Ace's pitches with Space or the Swing button. Pull one over the short right field wall for a splash hit into Vibe Cove, and beat Big Sal's record to win the Golden Bat. Homers pay Vibey Coins.",
-   "route": "/city?spawn=ballpark",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "📋",
-   "title": "Odd jobs in Vibe City",
-   "body": "Gigi's Odd Jobs kiosk in the corner of Vibe Plaza pays coins for little jobs. Walk a dog round the plaza (watch out for squirrels, and bring a bag), run a pizza across town before it goes cold, or drive a cab and pick up fares in any car.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🥊",
-   "title": "Win games, win coins",
-   "body": "Winning in the Vibe Arcade now pays Vibey Coins on top of tickets. Haymaker Boxing is a pro career: every opponent pays a bigger purse, a knockout pays extra, and your record builds toward the belt.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🏪",
-   "title": "Own a business on Vibe Biz Row",
-   "body": "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
-   "route": "/city?spawn=biz",
    "world": "Vibe City"
   }
  ]

@@ -832,6 +832,34 @@ frozen fort; five snowmobiles wait at x = -12 (E to ride).
   hurtFortress, ride, debug}`; `node scripts/city-snowwar.mjs <dir>`
   photographs it. Balance: undefended, the forts fall at about 2, 4 and 5 min.
 
+## The Bureau Strikes (and the Bureau Report)
+
+/city's second live event, half past every hour on the UTC clock (the Snow
+War has the top of the hour): `src/city/bureau/` (`layout.ts` pure: clock,
+the eleven buildings, routes on street centrelines, the five Directives,
+stamping, the ledger; `index.ts` the inspectors, Stamford, barricades, the
+forecourt board; `comic.ts` the comic page) plus
+`src/components/city/BureauHud.tsx`. 1 min warning, 5 min raid, 1 min wrap.
+
+- **No host**, like the Snow War: plan, routes and stamping come from the
+  clock and the seed, knockdowns from the snowballs already broadcast. A
+  building going ON HOLD or freed is one `play` message
+  (`{ k: "bureau", t: "mark" }`), latest mark per building wins.
+- **The tape outlives the raid.** The ledger (marks plus the last 12 raids)
+  is one `world_settings` row, key `bureau`, read on arrival and
+  read-merge-written after a change (`mergeLedger`, sanitised both ways).
+  No new table. Three of five held at the end is a Bureau win.
+- **The comic is drawn, not painted**: `drawPage` renders a 1024x1280 page
+  from a `RaidRecord` (Directive, targets, first stamp, who freed what, the
+  ending). It hangs on the forecourt board, in the Vibe Gallery's teaser
+  slot while only one Vibe Life issue hangs (`buildGallery({ live })`), and
+  in the reader (E at the board, or Read it after a raid).
+- `?bureau=warning|raid|late|end|wrap` pulls a raid close; `?spawn=bureau`;
+  `window.__cityBureau.{seek, debug, hud, ledger, go, read, rip, absorb,
+  warp}`; `node scripts/city-bureau.mjs <dir>` plays one (squads leave, a
+  building goes ON HOLD, guards are knocked over, E rips the tape, the
+  report draws). Tested in `src/test/cityBureau.test.ts`.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for
@@ -1757,6 +1785,37 @@ marina and the bridge is at z = -140; keep new builds off this box.
   instanced.
 - `?spawn=pier`; `window.__cityPier.{go, act, ui, debug, board, hop, settle,
   warpTo}`; `node scripts/city-pier.mjs <dir> [views|play|ride|phone]`.
+
+## Vibe '64 (the World's Fair)
+
+A World's Fair of Tomorrow on The Wilds' south-west corner, centre (590,
+252), plaza radius 72, right where the bridge comes ashore (Jack, Dec 22
+2026; part of the second land, not a new island). `src/city/fair/`
+(`layout.ts` pure, every number and both clocks; `index.ts` the build;
+`FairHud.tsx`; `pavilions/` the halls). The Wilds' `baseGround` levels the
+plaza through `fairApron` and its trees keep off it. Our own designs only: no
+real fair's buildings or sponsors, no Muppet lookalikes.
+
+- **The Orbitron** (a steel atom over a reflecting pool), the Hall of Space,
+  the Rocket Garden, the Home of Tomorrow, the Saucer Spire (E rides a lift
+  to the deck at 34 m). No real lights: electrons and lamps are emissive.
+- **The Skyline Monorail** is a pure function of the wall clock (`trainS`:
+  a dwell at the station, then one lap), so everybody sees the same train.
+  E at the kiosk boards (or waits for the next one); one lap, or E/Space
+  hops off onto the plaza below.
+- **The Felt Frontier** puppet show runs every 3 minutes on the wall clock
+  (`showAt`, `SCRIPT`): Buttons, Lunetta, Fuzz, and Inspector Stamp (the
+  Bureau, briefly). Lines are a HUD caption near the stage.
+- **Builders' Row**: six halls, name over the door. What stands inside a
+  hall is ONE file in `pavilions/` (`kai.ts`, `jack.ts`, `openHall(n)`),
+  built only through `PavilionKit` (boxes, balls, labels, a tick), so a
+  build fills one hall and touches nothing else. Claiming a hall: copy
+  `kai.ts`, swap it into `PAVILIONS` for an open slot. A hall that throws
+  while filling is skipped, never the fair.
+- `?spawn=fair|monorail|puppets|spire|pavilions|orbitron`;
+  `window.__cityFair.{go, act, ui, debug, board, hop, seek, freeze}`;
+  `node scripts/city-fair.mjs <dir> [views|show|ride|halls]`. Tested in
+  `src/test/cityFair.test.ts`.
 
 ## Dude Heaven
 

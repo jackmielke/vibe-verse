@@ -92,6 +92,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7512e1f9", iso: "2026-08-02T18:29:32+00:00", subject: "Start on the Space Needle, and blow up when you hit it" },
     { sha: "349d5c1c", iso: "2026-08-02T14:27:36+00:00", subject: "On a desktop, the cursor is the stick" },
   ],
+  "boomtown": [
+    { sha: "d0e1a3cb", iso: "2026-12-22T09:22:30+00:00", subject: "Boomtown: paintball in a 1957 desert test town (/boomtown)" },
+  ],
   "bots": [
     { sha: "9666825b", iso: "2026-10-03T15:21:23-07:00", subject: "Bot Battle (/bots): X handle -> AI bot -> coached RPS match -> share card -> challenge link" },
   ],
@@ -119,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "8b5b7740", iso: "2026-12-22T08:32:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "01d37f86", iso: "2026-12-22T08:32:15+00:00", subject: "wip Life Star" },
-    { sha: "2cbf2e4a", iso: "2026-12-22T08:25:10+00:00", subject: "Vibe Gallery: Vibe Life Comics wall with Issue #1" },
-    { sha: "d96206df", iso: "2026-12-22T08:12:05+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wilkm4" },
-    { sha: "84918ac2", iso: "2026-12-22T08:11:09+00:00", subject: "Flipper: fix reversed left and right steering" },
-    { sha: "85a0339e", iso: "2026-12-22T08:07:54+00:00", subject: "Vibe City night sky: the real sky over SF" },
+    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "efc787cf", iso: "2026-12-22T09:17:43+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "6b95e4d6", iso: "2026-12-22T09:14:04+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "9c02787b", iso: "2026-12-22T09:10:30+00:00", subject: "Vibe '64: a World's Fair of Tomorrow on The Wilds" },
+    { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -199,12 +202,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "aa74eae3", iso: "2026-06-12T00:17:23+00:00", subject: "Evolve world (genesis-bloom-evolve) + voice conversations with Vibey" },
   ],
   "films": [
+    { sha: "27188bee", iso: "2026-12-22T08:55:18+00:00", subject: "Cinema: add The Six-Flag War, Part 36 (The Smallest Friend)" },
+    { sha: "ba36a362", iso: "2026-12-22T08:53:00+00:00", subject: "Cinema: add The Six-Flag War, Part 35 (The Golden Cannonballs)" },
     { sha: "bf0639a0", iso: "2026-12-22T05:24:57+00:00", subject: "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)" },
     { sha: "aecc2a03", iso: "2026-12-22T05:19:01+00:00", subject: "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)" },
     { sha: "c4379379", iso: "2026-12-22T05:13:36+00:00", subject: "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)" },
     { sha: "d47e4d8c", iso: "2026-12-22T05:08:26+00:00", subject: "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)" },
-    { sha: "0089e44e", iso: "2026-12-22T04:50:50+00:00", subject: "Cinema: add The Six-Flag War, Part 30 (Nine Flags)" },
-    { sha: "7b98e9c4", iso: "2026-12-22T04:45:52+00:00", subject: "Cinema: add The Six-Flag War, Part 29 (Back to the Wall)" },
   ],
   "first-light": [
     { sha: "a86765f9", iso: "2026-08-18T22:28:16+00:00", subject: "First Light — a lake at dawn, and one quality ladder for everybody" },
@@ -269,6 +272,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7197ce11", iso: "2026-07-30T19:44:33+00:00", subject: "Vibe Golf: gate the fairway-pop grade on saturation" },
     { sha: "9aa36c8d", iso: "2026-07-30T19:43:20+00:00", subject: "Vibe Golf: art direction, grading, audio, and portrait framing" },
   ],
+  "gravity": [
+    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+  ],
   "home-alone": [
     { sha: "429cdc32", iso: "2026-11-27T00:11:18+00:00", subject: "House Rules: BB gun, honey trap, traps on the stairs, and the holes closed" },
     { sha: "de534cee", iso: "2026-11-26T22:17:00+00:00", subject: "House Rules: the trap game, rebuilt around laying traps" },
@@ -298,12 +304,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ee1f96cf", iso: "2026-08-02T21:05:51+00:00", subject: "Nothing is spawned. It is drawn." },
   ],
   "island": [
+    { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
+    { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
     { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
     { sha: "3de2149d", iso: "2026-12-22T07:33:14+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "b86febc4", iso: "2026-12-22T07:33:13+00:00", subject: "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm" },
-    { sha: "04d622f3", iso: "2026-12-22T07:31:39+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e5d34549", iso: "2026-12-22T07:31:09+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "05398b02", iso: "2026-12-22T07:28:51+00:00", subject: "Samurai squad for everybody, and a dunk tank for Vibey Pinball" },
   ],
   "island-2": [
     { sha: "0779cb94", iso: "2026-07-29T16:57:01+00:00", subject: "Island II: hanging roots, rope bridges, and the White Peak" },
@@ -349,12 +355,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f4715e0e", iso: "2026-09-04T09:28:00+00:00", subject: "Mars College: ten weeks in the desert on one wheel, at /mars" },
   ],
   "moon": [
+    { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
+    { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
     { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
     { sha: "3de2149d", iso: "2026-12-22T07:33:14+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "b86febc4", iso: "2026-12-22T07:33:13+00:00", subject: "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm" },
-    { sha: "04d622f3", iso: "2026-12-22T07:31:39+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e5d34549", iso: "2026-12-22T07:31:09+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "05398b02", iso: "2026-12-22T07:28:51+00:00", subject: "Samurai squad for everybody, and a dunk tank for Vibey Pinball" },
   ],
   "mort-maze": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
@@ -401,6 +407,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "c1760faa", iso: "2026-12-22T07:44:30+00:00", subject: "Phosphor 77: a woodgrain console of twelve original late-70s style games" },
   ],
   "pinball": [
+    { sha: "4afff670", iso: "2026-12-22T08:38:07+00:00", subject: "Vibey Pinball: the Vortex spinning disc, Vibey's speech bubbles, polish" },
     { sha: "05398b02", iso: "2026-12-22T07:28:51+00:00", subject: "Samurai squad for everybody, and a dunk tank for Vibey Pinball" },
     { sha: "9d18880c", iso: "2026-12-22T06:50:00+00:00", subject: "Add Vibey Pinball: a robot pinball table with Vibey as the centre target" },
   ],
@@ -449,12 +456,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fe9bd3e8", iso: "2026-08-07T04:14:36+00:00", subject: "🛍️ Vibecoin buys something you keep: cosmetics move onto the ledger" },
   ],
   "ski": [
+    { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
+    { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
     { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
     { sha: "3de2149d", iso: "2026-12-22T07:33:14+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "b86febc4", iso: "2026-12-22T07:33:13+00:00", subject: "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm" },
-    { sha: "04d622f3", iso: "2026-12-22T07:31:39+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e5d34549", iso: "2026-12-22T07:31:09+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "05398b02", iso: "2026-12-22T07:28:51+00:00", subject: "Samurai squad for everybody, and a dunk tank for Vibey Pinball" },
   ],
   "snowline": [
     { sha: "c0b45cb3", iso: "2026-12-14T02:58:55+00:00", subject: "Snowline: a ski mountain at /snowline" },
@@ -541,20 +548,20 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "b7b7b2d5", iso: "2026-11-27T03:58:09+00:00", subject: "Soccer: Vibe Cup arcade game, and real matches on the Vibe Commons pitch" },
   ],
   "vibequest": [
+    { sha: "60ba6e50", iso: "2026-12-22T09:27:06+00:00", subject: "Garden Guard phase 3: a fourth flower that bobs up and down, and a bee mini boss" },
+    { sha: "43b6e389", iso: "2026-12-22T09:10:05+00:00", subject: "Garden Guard: Lenny doubles up at 100 HP, and a spike-shooting weed" },
+    { sha: "b28f7671", iso: "2026-12-22T08:47:48+00:00", subject: "Garden Guard: no legs on the shovel" },
+    { sha: "994a4f1c", iso: "2026-12-22T08:38:07+00:00", subject: "Garden Guard: the rogue hammer throws a screwdriver straight up" },
     { sha: "8a602676", iso: "2026-12-22T07:59:56+00:00", subject: "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down" },
     { sha: "37642203", iso: "2026-12-22T07:40:13+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e84feae7", iso: "2026-12-22T07:40:13+00:00", subject: "Garden Guard: walking legs for Big Dig, Lenny and Super Fly" },
-    { sha: "ccdf206b", iso: "2026-12-22T07:37:21+00:00", subject: "Garden Guard: half-size shovel that sometimes sticks, and a rogue hammer" },
-    { sha: "800900dc", iso: "2026-12-22T07:14:47+00:00", subject: "Garden Guard: green bolts, fixed triangle spread, flowers to stand on" },
-    { sha: "d3cecb82", iso: "2026-12-22T06:27:03+00:00", subject: "Garden Guard: Metal Mechanics' blaster and a health bar" },
   ],
   "vibestar": [
+    { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
+    { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
     { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
     { sha: "3de2149d", iso: "2026-12-22T07:33:14+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "b86febc4", iso: "2026-12-22T07:33:13+00:00", subject: "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm" },
-    { sha: "04d622f3", iso: "2026-12-22T07:31:39+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "e5d34549", iso: "2026-12-22T07:31:09+00:00", subject: "Merge remote-tracking branch 'origin/main' into claude/project-thread-wurhwa" },
-    { sha: "05398b02", iso: "2026-12-22T07:28:51+00:00", subject: "Samurai squad for everybody, and a dunk tank for Vibey Pinball" },
   ],
   "vibeverse": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },

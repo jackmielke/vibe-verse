@@ -307,7 +307,17 @@ function teaserTex(next: { issue: number; title: string; line: string }): THREE.
   });
 }
 
-export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; comics?: ComicIssue[]; day?: number } = {}): Gallery {
+export function buildGallery(opts: {
+  lowDetail?: boolean;
+  art?: Artwork[];
+  comics?: ComicIssue[];
+  day?: number;
+  /**
+   * The Bureau Report (src/city/bureau/comic.ts), a living page drawn from
+   * real raids. While only one issue hangs it takes the teaser card's spot.
+   */
+  live?: THREE.Texture;
+} = {}): Gallery {
   const low = !!opts.lowDetail;
   const hung = hangFor(opts.art ?? ART, SLOTS.length, opts.day ?? utcDay());
   const comics = [...(opts.comics ?? COMICS)].sort((a, b) => a.issue - b.issue).slice(-3);
@@ -573,7 +583,17 @@ export function buildGallery(opts: { lowDetail?: boolean; art?: Artwork[]; comic
     const head = mat(new THREE.MeshBasicMaterial({ map: tex(comicHeaderTex()), toneMapped: false }));
     plane(head, 6.4, 1.0, CX, PH - 0.62, COMIC_FACE + 0.05, 0);
     halo("#ff4fa3", 9, 2.6, CX, PH - 0.62, COMIC_FACE + 0.07, 0, 0.14);
-    if (NEXT_ISSUE && comics.length === 1) {
+    if (opts.live && comics.length === 1) {
+      const ch = COMIC_H * 0.92;
+      const cw = ch * 0.8;
+      const f = new THREE.Mesh(frameGeo, frameM);
+      f.scale.set(cw + 0.2, ch + 0.2, 0.06);
+      f.position.set(TEASER_X, COMIC_Y, COMIC_FACE + 0.03);
+      group.add(f);
+      // Not ours to dispose: the Bureau owns the page.
+      const live = plane(mat(new THREE.MeshBasicMaterial({ map: opts.live, toneMapped: false })), cw, ch, TEASER_X, COMIC_Y, COMIC_FACE + 0.09, 0);
+      live.userData.alwaysDraw = true;
+    } else if (NEXT_ISSUE && comics.length === 1) {
       const card = mat(new THREE.MeshBasicMaterial({ map: tex(teaserTex(NEXT_ISSUE)), toneMapped: false }));
       const ch = COMIC_H * 0.92;
       const cw = ch * 0.8;

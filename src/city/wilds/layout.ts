@@ -20,6 +20,7 @@
  */
 
 import { COL, ARENA, OUTER, colosseumApron, colosseumHeight } from "./colosseumLayout";
+import { FAIR, fairApron } from "../fair/layout";
 
 /** The land, as a rounded rectangle: centre, half size, corner radius. */
 export const WILDS = { x: 720, z: -20, hx: 220, hz: 300, r: 60 } as const;
@@ -544,6 +545,11 @@ function baseGround(x: number, z: number): number {
     const ca = colosseumApron(x, z);
     if (ca > 0) h = lerp(h, COL.y, ca);
   }
+  // Vibe '64, the World's Fair, stands on a level plaza south of the trailhead.
+  if (sd < 0) {
+    const fa = fairApron(x, z);
+    if (fa > 0) h = lerp(h, FAIR.y, fa);
+  }
   // The Safari's savanna sits just under the top of its old cliff.
   const sr = Math.hypot(x - SAFARI.x, z - SAFARI.z);
   if (sd < 0) h = lerp(SAFARI.gy - 0.45, h, smooth(SAFARI.r, SAFARI.r + 28, sr));
@@ -634,6 +640,7 @@ export function scatterTrees(count: number, seed = 7) {
     if (polyDist(x, z, UPPER_RIVER).d < RIVER_HALF + 2) continue;
     if (Math.abs(z - BRIDGE.z) < 12 && x < 560) continue;
     if (Math.hypot(x - OASIS.x, z - OASIS.z) < OASIS.r * 2.2) continue;
+    if (Math.hypot(x - FAIR.x, z - FAIR.z) < FAIR.r + 6) continue;
     if (Math.hypot((x - COL.x) / (ARENA.a + OUTER), (z - COL.z) / (ARENA.b + OUTER)) < 1.5) continue;
     if (Math.abs(z - TRAIL_Z(x)) < 5 && x > 520 && x < SPHINX.x) continue;
     const wd = desertness(x, z);
