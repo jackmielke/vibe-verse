@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   BALLS_PER_GAME, BOOST_HITS, DUNK_MASTER, DUNK_TIME, EXTRA_AT, newGame, pullPlunger, ratingFor, setFlipper, step, summary, type Game,
 } from "@/pinball/game";
-import { BALL_R, DUNK, H, LANES, TARGETS, VIBEY, W } from "@/pinball/table";
+import { BALL_R, DISC, DUNK, H, LANES, TARGETS, VIBEY, W } from "@/pinball/table";
 
 const run = (g: Game, seconds: number, each?: (g: Game) => void) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -227,5 +227,18 @@ describe("Vibey Pinball", () => {
       }
     }
     expect(dunks).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("the Vortex scores, swings a ball round and throws it off, never holding it", () => {
+    const g = newGame({ seed: 12 });
+    g.balls[0] = { id: 1, x: DISC.c.x + 4, y: DISC.c.y, vx: 0, vy: 0, inside: new Set() };
+    const before = g.players[0].score;
+    let inside = 0;
+    run(g, 1, (gg) => {
+      const b = gg.balls[0];
+      if (b && Math.hypot(b.x - DISC.c.x, b.y - DISC.c.y) < DISC.r) inside += 1 / 60;
+    });
+    expect(g.players[0].score - before).toBeGreaterThanOrEqual(100);
+    expect(inside).toBeLessThan(0.5);
   });
 });

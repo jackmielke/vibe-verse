@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T08:26:39.339Z",
+ "generated": "2026-12-22T09:05:08.986Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4462,6 +4462,54 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "⚔️",
+   "title": "Dogfights now have levels",
+   "body": "Press G in a fighter jet and the Rascals come at you one level at a time: Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm and Legend, then Endless. Each win unlocks a harder round and pays more coins. Watch out for the Boss Rascal, who takes several hits and fires three at once, and the Jinkers, who break hard when you get on their tail. On a keyboard, [ and ] replay any level you have reached.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "💬",
+   "title": "Talk back to Ask Vibey while it builds",
+   "body": "Builders can now watch Vibey work: its plan, every file it reads and edits, and what it says along the way, live under each build. Press Reply on a finished build to keep going in the same conversation, and when a request could go two ways Vibey asks with a few choices and marks the one it would pick.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌱",
+   "title": "The Life Star",
+   "body": "There is a big blue world hanging over Vibe City now, and you can fly right into it. Jetpack, jet or flying car through the open flower, or ride the beam of light from the south beach. Inside is a command center with the whole city under a glass floor, a garden, an archive and a room with no gravity. Find the six sparks and wake up the mind that is waiting in the middle.",
+   "route": "/city?spawn=lifelift",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "⛵",
+   "title": "Drive any boat at the Yacht Club",
+   "body": "Every boat in the Vibe Marina slips can now be taken out, from the little sailboats to the Stargazer superyacht: walk aboard and press E. Boats are solid too, so you can jump onto The Mielke Way and walk her decks, up to the flybridge. Her foredeck and bow rail were tidied up, and the pier's pirate is now Captain Jack Sparrowophagus.",
+   "route": "/city?spawn=marina",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌀",
+   "title": "Vibey Pinball gets the Vortex",
+   "body": "A spinning disc under the bumpers now grabs the ball, swings it round and flings it somewhere new, and spins faster in overdrive. Vibey talks back in speech bubbles, fast balls leave a trail, lit lanes light their arrows and the charge meter shows its numbers.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🚓",
+   "title": "Sirens fade when you fly high",
+   "body": "Police sirens in Vibe City now fade with how far up you are, not just how far across the map. Fly over a chase and it sounds far away, the way it should.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "📖",
    "title": "Vibe Life Comics, Issue #1",
    "body": "The Vibe Gallery across from the cinema has a comics wall now. Issue #1, Build Paused: the penguin inspectors halt the builders with 47 extra forms, and Vibey is not giving up. Walk up and press E (or tap) to read it big. Issue #2 is on the wall as coming soon.",
@@ -4891,54 +4939,6 @@
    "body": "Four shops are for sale across the parade street from the Vibe City plaza: a Lemonade Stand, a Taco Window, a Boba Bar and a Dog Spa. Buy one and your name goes on the sign, customers line up, and the till fills while you are away. Step behind the counter to serve the line for tips, hire a helper, then go famous.",
    "route": "/city?spawn=biz",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🎡",
-   "title": "Vibe Pier opens on the west beach",
-   "body": "Walk to the end of the street by the bridge and out onto Vibe Pier. Ride the Sunset Wheel for one full turn and watch the sun go down over the sea, hop on the Seaside Carousel, and win prizes and coins at Ring Toss, Bottle Smash and Lucky Ducks.",
-   "route": "/city?spawn=pier",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-08",
-   "emoji": "🤫",
-   "title": "Vibe City is quiet until you step in",
-   "body": "While Vibe City loads and you pick your character, the city no longer leaks sounds from around the spawn. Everything stays hushed until you press Enter, then the world fades in.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-07",
-   "emoji": "🗺️",
-   "title": "The stamp book fits your screen",
-   "body": "Opening Stamps in Vibe City used to tuck the top of the book behind the buttons. Now the whole book shows on any screen, scrolls when it needs to, and the places you have not found yet are easy to read. Escape closes it.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-07",
-   "emoji": "🪂",
-   "title": "Jets: no more surprise ejects or cloud crashes",
-   "body": "Flying a jet in Vibe City, bailing out is now a held P (or holding the Eject button on a phone), so a stray tap of E no longer drops you out of the sky. On the carrier deck E still climbs out. Jets also fly straight through clouds and thin things like lamp posts and spires instead of exploding.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-07",
-   "emoji": "🎬",
-   "title": "Watch Season 1 inside Story mode",
-   "body": "Open 📖 Story in Vibe City and pick Watch Season 1: every Vibe Life episode, the Big Chill episodes and the full season movie play right where you stand, then roll on to the next one. Story cutscenes now speak their lines out loud too.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-07",
-   "emoji": "📸",
-   "title": "Every character has a real profile photo",
-   "body": "Pick anyone, Vibey included, and your picture in the top corner is now their actual face instead of an emoji. All 142 characters have one, and the live map's player list shows everybody's face next to their name. My Vibe in the profile menu now opens right where you are: tap a face to switch characters, even mid-game in Vibe City.",
-   "route": "/profile?tab=characters",
-   "world": null
   }
  ]
 }

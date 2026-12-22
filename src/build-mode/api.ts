@@ -20,7 +20,9 @@ export type BuildStatus =
   | "ready"
   | "failed"
   | "nochange"
-  | "discarded";
+  | "discarded"
+  /** The builder stopped to ask a multiple-choice question; the answer is a follow-up. */
+  | "question";
 
 export interface Build {
   id: string;
@@ -36,6 +38,8 @@ export interface Build {
   summary: string | null;
   head_sha: string | null;
   requester_name: string | null;
+  /** The build this one replies to, when it is a follow-up. */
+  parent_id?: string | null;
   created_at: string;
   updated_at: string;
   /** What a live build is doing right now ("Claude is coding"). Not stored. */
@@ -206,7 +210,40 @@ export const createBuild = (input: {
   photos?: string[];
   /** A screenshot of the page they were on (look.ts), taken for them. */
   screen?: string;
+  /** Reply to this build: its conversation is resumed and built on. */
+  parent?: string;
+  unlimited?: boolean;
 }) => call<{ build: Build }>("create", input);
+
+/** One choice in a multiple-choice question, from Vibey or from a build. */
+export interface Choice {
+  label: string;
+  detail: string;
+}
+export interface BuildQuestion {
+  question: string;
+  options: Choice[];
+  recommended: number;
+}
+
+/**
+ * What a build is doing, as its runner pushed it (scripts/build-mode/
+ * activity-core.mjs): what it said, each step in plain words, its to-do list,
+ * and at the end what it cost and any question it stopped to ask.
+ */
+export interface BuildActivity {
+  v: number;
+  started: number;
+  updated: number;
+  done: boolean;
+  plan: { id: string; text: string; status: "pending" | "in_progress" | "completed" }[];
+  events: { t: number; k: "say" | "tool" | "note" | "ask"; s: string }[];
+  cost: number | null;
+  turns: number | null;
+  question?: BuildQuestion;
+}
+
+export const buildActivity = (id: string) => call<{ activity: BuildActivity | null }>("activity", { id });
 
 /** The latest list anybody on this page fetched, so history draws at once. */
 let buildsLast: { builds: Build[]; total: number } | null = null;
@@ -234,16 +271,20 @@ export const undoBuild = (id: string) => call<{ build: Build }>("undo", { id });
  * thing to sketch and place, a code change to build, or just a chat (or too
  * big for any single build, in which case it says so).
  */
-export type AskRoute = "thing" | "code" | "chat" | "too_big";
+export type AskRoute = "thing" | "code" | "chat" | "too_big" | "clarify";
 export interface AskReply {
   route: AskRoute;
   say: string;
   prompt: string;
+  /** With `clarify`: the choices to tap and the one Vibey would pick. */
+  clarify?: { options: Choice[]; recommended: number };
   credits?: Credits;
 }
 export interface AskTurn {
   who: "you" | "vibey";
   text: string;
+  /** A question Vibey asked, with buttons, until one is tapped. */
+  clarify?: { options: Choice[]; recommended: number };
 }
 
 export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0, screen: string | null = null, unlimited = false) => {
@@ -253,13 +294,27 @@ export const askVibey = (text: string, history: AskTurn[], route: string, photos
   // The router only hears how many photos there are; the build sees them.
   // It does see the screenshot of where they are, small.
   return call<AskReply>("ask", {
-    text, history: history.slice(-8), route, ...(photos ? { photos } : {}), ...(screen ? { screen } : {}), ...(unlimited ? { unlimited } : {}),
+    text, history: history.slice(-8).map(({ who, text }) => ({ who, text })), route, ...(photos ? { photos } : {}), ...(screen ? { screen } : {}), ...(unlimited ? { unlimited } : {}),
   });
 };
 
 /** `?wizard=local`: a keyword stand-in for the router, so the box runs offline. */
 function localAsk(text: string, photos = 0): AskReply {
   const t = text.toLowerCase();
+  if (/^(put|add) (a|an) \w+$/.test(t) && !/\b(here|there)\b/.test(t)) {
+    return {
+      route: "clarify",
+      say: "Where should it go?",
+      prompt: "",
+      clarify: {
+        options: [
+          { label: "Right here", detail: "Where you are standing now." },
+          { label: "The plaza", detail: "In the middle of Vibe City, where everybody passes." },
+        ],
+        recommended: 0,
+      },
+    };
+  }
   if (/\?$|^(hi|hey|hello|what|how|why|who|can you)\b/.test(t)) {
     return { route: "chat", say: "Hello! Ask me to make a thing, or to change how something works.", prompt: "" };
   }

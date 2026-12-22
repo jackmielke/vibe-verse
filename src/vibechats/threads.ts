@@ -14,6 +14,11 @@
  * A build with no marker starts its own chat, which is what every prompt
  * typed into the Ask Vibey panel does. Retries and undos copy the prompt, so
  * they stay in the chat they came from.
+ *
+ * Since Dec 22 2026 a follow-up is a real reply instead: the build row keeps
+ * `parent_id` and the workflow resumes the earlier build's Claude Code
+ * conversation, so the prompt is just the new words. The marker is still
+ * read, so chats from before then fold the same way.
  */
 import type { Build, BuildStatus } from "@/build-mode/api";
 
@@ -31,6 +36,7 @@ export const STATUS_WORDS: Record<BuildStatus, string> = {
   failed: "Failed",
   nochange: "No change",
   discarded: "Thrown away",
+  question: "Has a question",
 };
 
 export interface Thread {
@@ -80,9 +86,11 @@ export function pathOf(route: string | null): string | null {
 export function foldThreads(builds: Build[]): Thread[] {
   const sorted = [...builds].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const map = new Map<string, Build[]>();
+  const keyOf = new Map<string, string>();
   for (const b of sorted) {
     const { thread } = parsePrompt(b.prompt);
-    const key = thread ?? threadKeyOf(b.id);
+    const key = (b.parent_id ? keyOf.get(b.parent_id) : undefined) ?? thread ?? threadKeyOf(b.id);
+    keyOf.set(b.id, key);
     const list = map.get(key);
     if (list) list.push(b);
     else map.set(key, [b]);

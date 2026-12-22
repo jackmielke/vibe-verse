@@ -51,6 +51,7 @@ import DailyReport from "./DailyReport";
 import ThingMaker from "./ThingMaker";
 /** The QR encoder is only worth downloading for the admin who opens it. */
 const InviteTab = safeLazy(() => import("./InviteTab"));
+import BuildFeed, { Choices } from "./BuildFeed";
 import { WHATS_NEW, markAllSeen } from "@/whatsnew";
 
 const STATUS_LABEL: Record<Build["status"], string> = {
@@ -61,6 +62,7 @@ const STATUS_LABEL: Record<Build["status"], string> = {
   failed: "Failed",
   nochange: "No change",
   discarded: "Thrown away",
+  question: "Has a question",
 };
 
 const STATUS_TONE: Record<Build["status"], string> = {
@@ -71,6 +73,7 @@ const STATUS_TONE: Record<Build["status"], string> = {
   failed: "bg-rose-400/20 text-rose-200",
   nochange: "bg-white/10 text-white/60",
   discarded: "bg-white/5 text-white/40",
+  question: "bg-sky-300/20 text-sky-100",
 };
 
 const MODE_KEY = "vibe.buildMode.mode";
@@ -315,6 +318,9 @@ export default function BuildModePanel({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** The build a reply is being typed to, and what has been typed. */
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
   const [shippedSinceOpen, setShippedSinceOpen] = useState(false);
   const seenShipped = useRef<Set<string> | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -386,7 +392,7 @@ export default function BuildModePanel({
   }, [anyLive, refresh]);
 
   /** Start a code build. Vibey's router calls this when it picks "code". */
-  const build = async (text: string, withPhotos: Photo[] = []) => {
+  const build = async (text: string, withPhotos: Photo[] = [], parent?: string) => {
     if (text.length < 3 || sending) return;
     setSending(true);
     setError(null);
@@ -398,20 +404,25 @@ export default function BuildModePanel({
         billing: planOwner ? billing : "api",
         ...(unlimited ? { unlimited: true } : {}),
         scope,
-        route: routeWithSpot(here.route, lookAround()),
+        // A reply stays where its conversation started; the server uses the
+        // earlier build's place and picture, so neither is sent again.
+        route: parent ? "" : routeWithSpot(here.route, lookAround()),
         ...(withPhotos.length ? { photos: withPhotos.map((p) => p.dataUrl) } : {}),
-        ...(shotOn && shot ? { screen: shot } : {}),
+        ...(shotOn && shot && !parent ? { screen: shot } : {}),
+        ...(parent ? { parent } : {}),
       });
       if (withPhotos.length) {
         const sent = new Set(withPhotos.map((p) => p.id));
         setPhotos((ps) => ps.filter((p) => !sent.has(p.id)));
       }
       setBuilds((bs) => [build, ...bs]);
+      if (parent) setReplyTo(null);
       if (!unlimited) setCredits((c) => (c ? { ...c, left: Math.max(0, c.left - c.cost[mode]) } : c));
       setTab("history");
     } catch (e) {
       // The server's no (out of credits, too big) reads best as Vibey talking.
-      setTurns((t) => [...t, { who: "vibey", text: (e as Error).message }]);
+      if (parent) setError((e as Error).message);
+      else setTurns((t) => [...t, { who: "vibey", text: (e as Error).message }]);
     } finally {
       setSending(false);
     }
@@ -426,12 +437,18 @@ export default function BuildModePanel({
     const history = turns;
     const withPhotos = photos;
     const label = withPhotos.length ? `${text}  (🖼️ ${withPhotos.length} photo${withPhotos.length > 1 ? "s" : ""})` : text;
-    setTurns((t) => [...t, { who: "you", text: label }]);
+    // Answering (or ignoring) a question puts its buttons away.
+    setTurns((t) => [...t.map((x) => (x.clarify ? { who: x.who, text: x.text } : x)), { who: "you", text: label }]);
     setPrompt("");
     try {
       const r = await askVibey(text, history, routeWithSpot(here.route, lookAround()), withPhotos.length, shotOn ? shot : null, unlimited);
       if (r.credits) setCredits(r.credits);
-      if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say }]);
+      if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say, ...(r.route === "clarify" && r.clarify ? { clarify: r.clarify } : {}) }]);
+      // A question keeps the photos for the answer that follows it.
+      if (r.route === "clarify") {
+        setPhotos(withPhotos);
+        return;
+      }
       if (usedVoice.current && r.say) say(r.say);
       if (r.route === "thing") setThingAsk(r.prompt || text);
       else if (r.route === "code") {
@@ -767,7 +784,7 @@ export default function BuildModePanel({
         </div>
       )}
       {turns.length > 0 && (
-        <div className={`space-y-1.5 overflow-y-auto ${compact ? "max-h-28" : "max-h-56"}`}>
+        <div className={`space-y-1.5 overflow-y-auto ${turns[turns.length - 1]?.clarify ? "max-h-72" : compact ? "max-h-28" : "max-h-56"}`}>
           {turns.slice(compact ? -4 : -12).map((t, i) => (
             <div
               key={i}
@@ -776,6 +793,14 @@ export default function BuildModePanel({
               }`}
             >
               {t.text}
+              {t.clarify && (
+                <Choices
+                  options={t.clarify.options}
+                  recommended={t.clarify.recommended}
+                  disabled={asking || sending}
+                  onPick={(o) => void send(o.label)}
+                />
+              )}
             </div>
           ))}
           {asking && <div className="w-fit rounded-lg bg-white/[0.07] px-2.5 py-1.5 text-[12px] text-white/50">Vibey is thinking…</div>}
@@ -1097,6 +1122,7 @@ export default function BuildModePanel({
             <div className="mb-1 flex items-center justify-between gap-2">
               {chip(b)}
               <span className="text-[10px] text-white/40">
+                {b.parent_id ? "↩ follow-up · " : ""}
                 {b.mode === "smart" ? "🧠" : "⚡"} {ago(b.created_at)}
                 {b.requester_name ? ` · ${b.requester_name}` : ""}
               </span>
@@ -1107,9 +1133,10 @@ export default function BuildModePanel({
                 {b.step ?? (b.status === "queued" ? "Waiting its turn" : "Starting")}…
               </div>
             )}
-            {b.summary && b.status !== "queued" && b.status !== "running" && (
+            {b.summary && b.status !== "queued" && b.status !== "running" && b.status !== "question" && (
               <div className="mt-1.5 whitespace-pre-line break-words text-[11px] leading-snug text-white/55 [overflow-wrap:anywhere]">{b.summary}</div>
             )}
+            <BuildFeed build={b} compact busy={sending} onAnswer={(text) => void build(text, [], b.id)} />
             <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px]">
               {b.run_url && (
                 <a href={b.run_url} target="_blank" rel="noreferrer" className="text-white/50 underline hover:text-white">
@@ -1170,6 +1197,16 @@ export default function BuildModePanel({
                 <>
                   <button
                     type="button"
+                    onClick={() => {
+                      setReplyTo(replyTo === b.id ? null : b.id);
+                      setReplyText("");
+                    }}
+                    className="font-semibold text-white/80 underline hover:text-white"
+                  >
+                    {b.status === "question" ? "Answer" : "Reply"}
+                  </button>
+                  <button
+                    type="button"
                     disabled={busyId === b.id}
                     onClick={() => void act(b, "retry")}
                     className="text-white/50 underline hover:text-white disabled:opacity-40"
@@ -1189,6 +1226,39 @@ export default function BuildModePanel({
                 </>
               )}
             </div>
+            {replyTo === b.id && (
+              <form
+                className="mt-2 flex items-end gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (replyText.trim().length >= 3) void build(replyText.trim(), [], b.id);
+                }}
+              >
+                <textarea
+                  autoFocus
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      if (replyText.trim().length >= 3) void build(replyText.trim(), [], b.id);
+                    }
+                    if (e.key === "Escape") setReplyTo(null);
+                  }}
+                  rows={2}
+                  maxLength={1800}
+                  placeholder={b.status === "question" ? "Your answer…" : "Keep going: what next?"}
+                  className="min-w-0 flex-1 resize-none rounded-md border border-white/15 bg-black/40 px-2 py-1.5 text-[12px] text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || replyText.trim().length < 3}
+                  className="rounded-md bg-white px-2.5 py-1.5 text-[11px] font-semibold text-black disabled:opacity-40"
+                >
+                  {sending ? "…" : "Send"}
+                </button>
+              </form>
+            )}
           </div>
         ))}
         {total > builds.length && (

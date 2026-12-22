@@ -168,10 +168,34 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   commit, then publishes myvibeverse.com through the Lovable API. It needs the
   Actions secret `LOVABLE_API_KEY` (workspace key, `projects:write`); without
   it the job just notes that. Hand pushes from a session still publish by hand.
+  **That key cannot exist on Jack's Lovable Pro plan** (the API is Business
+  only), so since Dec 22 2026 two other things do it: an hourly Claude
+  scheduled task publishes the Lovable project whenever something synced in
+  the last hour (any push, build or hand), and Vercel project `vibe-verse`
+  (team jack-mielkes-projects) deploys every push to main by itself at
+  https://vibe-verse-jack-mielkes-projects.vercel.app (`vercel.json` holds
+  its SPA fallback). myvibeverse.com still points at Lovable.
 - Every shipped build also files a **What's New** entry: the workflow writes
   `src/whatsnew/auto/<date>-<time>-<id>.json` from the build's commit message
   after the fence check, so the agent never touches it, two builds can never
   conflict over it, and an undo takes the entry out with the change.
+- **Follow-ups, live activity and questions** (Jack, Dec 22 2026: "replicate
+  all the features Claude Code has in terms of the interface"). Each run
+  pipes `--output-format stream-json` through `scripts/build-mode/activity.mjs`
+  (pure half `activity-core.mjs`, tested in `src/test/buildFollowUps.test.ts`),
+  which force-pushes a readable log (steps, what it said, the TodoWrite plan,
+  cost) to an orphan branch `build-chat/<id8>` every 10 s with git plumbing,
+  and at the end the session transcript `chat.jsonl` and any `question.json`.
+  `vibe-build activity` reads it; `BuildFeed.tsx` draws it in the panel and
+  /chats. **Reply** is `create { parent }`: the row keeps `parent_id`, the
+  workflow copies the parent's transcript into `~/.claude/projects/<cwd with
+  non-alphanumerics as ->/` and runs `--resume` (fresh session plus the
+  parent's commit message if that fails), on the parent's branch if it never
+  shipped. A builder that is unsure writes one multiple-choice question and
+  stops; status `question`, the answer is a follow-up. The router can answer
+  `clarify` with options before any build (`clarify.ts`). The repo is public,
+  so transcripts are too (secrets are scrubbed, like the build-photos
+  branches). Neither kind of branch is ever cleaned up.
 - **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
@@ -1676,11 +1700,55 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
   tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
   on a pad and rides it.
+- **Boats are solid and every one drives** (Jack, Dec 22 2026). A craft with
+  `spec.slabs` (boat-space boxes: `tollySlabs()` in tollycraft.ts,
+  `mooredSlabs()` in layout.ts) gets collision boxes that `syncSolid` moves
+  with the hull every frame (rotated bounds, so hulls are sliced lengthwise),
+  parked while you are at her helm or she is a wreck. E anywhere aboard or
+  alongside takes the helm; E away from a pier steps you onto her deck. The
+  Yacht Club's slips (`MOORED`, each with a name) are crafts now, not walls:
+  hulls keep off each other in `water()` (`inHull`). Harbor hulls used to be
+  built bow at -z; `hull()` turns them round. The Mielke Way's deck follows
+  the sheer (`deckY`). The pier pirate is Captain Jack Sparrowophagus.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
 - `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
   act, seek, go}`; `node scripts/city-marina.mjs <dir> [views|flight|nova]`.
   Tested in `src/test/cityMarina.test.ts`.
+
+## The Life Star
+
+A 300 m blue planet station in the sky south of /city, centre (-70, 420, 450):
+`src/city/lifestar/` (`layout.ts` pure and every number; `exterior.ts` the
+hull, the Bloom, Pip and the beam; `interior.ts` the nine rooms; `mind.ts`
+Wink; `audio.ts`; `index.ts` what happens; `LifeStarHud.tsx`). A play on the
+genre with its own design: keep it free of anybody's names, ships or marks.
+
+- **Ways in**: through the veil in the middle of the petals (jetpack, or a jet
+  or the Volt Roadster, which `catches` parks in the dock through each one's
+  `stow()`), or the Life Lift from the pad on the south beach. Lift riders
+  show on every copy through the ride tag `life:<u|d>:<start ms>`.
+- **Rooms**: dock, canteen, Vent 7, Hall of Firsts, the Cradle (the pit has an
+  updraft), Grove, Archive, Playroom (no gravity: `zeroG`), and the Command
+  Center up a light tube, whose front floor is glass over the real city.
+- **The game**: six sparks (`SPARKS`), then wake the mind in the Cradle and
+  pick what it dreams of. This device only (localStorage `city.lifestar`). No
+  coins, no model, no voices; every line is scripted, every sound synthesised.
+- **Only what you can see is drawn.** From outside only the dock exists; inside
+  only your room and its `NEIGHBOURS`, and the city is cut at 260 m by
+  `sealed()` except on the bridge and in the dock. `inTheWay` hides the petals,
+  skin and collar from the bridge's window. No real lights: lamps are baked into
+  vertex colours, so a new lamp is an entry in a room's lamp list.
+- Station coordinates are local to the centre, -z faces the city; collision is
+  boxes from `layout.ts`, tested in `src/test/cityLifeStar.test.ts` (it walks
+  from the dock to every room).
+- The Life Beam and the red button go to everybody as `play` messages
+  `{ k: "life" }`.
+- `?spawn=lifestar|lifelift|commandcenter|cradle`; `window.__cityLifeStar.{go,
+  put, at, act, near, choose, grant, beamAt, liftSeek, settle, state}`;
+  `node scripts/city-lifestar.mjs <dir>
+  [views|rooms|scope|beam|play|fly|birth|phone] [names]` (`play` finishes the
+  whole game and fails if a step does not land).
 
 ## Vibe Pier
 
