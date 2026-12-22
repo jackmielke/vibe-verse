@@ -122,7 +122,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "3b6ac4b4", iso: "2026-12-22T09:33:30+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
     { sha: "efc787cf", iso: "2026-12-22T09:17:43+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6b95e4d6", iso: "2026-12-22T09:14:04+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
@@ -190,12 +190,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "c02b5ca9", iso: "2026-06-17T20:19:43+00:00", subject: "Changes" },
   ],
   "empyrean": [
-    { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
-    { sha: "8328bd37", iso: "2026-08-20T21:32:15+00:00", subject: "Write down the night's four features and its two worst lessons" },
-    { sha: "613a2edd", iso: "2026-08-20T21:28:28+00:00", subject: "You can ride the ring tram, and a moving floor is now a primitive" },
-    { sha: "9ecb358d", iso: "2026-08-20T20:20:20+00:00", subject: "The camera rig allocated two vectors a frame" },
-    { sha: "52c5fd20", iso: "2026-08-20T20:15:20+00:00", subject: "The black rectangle was one NaN, and four rooms somebody lives in" },
-    { sha: "10eb3a5e", iso: "2026-08-20T18:50:36+00:00", subject: "A camp on the ice, a festival after dark, a camera, and the bridges back" },
+    { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
+    { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
+    { sha: "7fb2a3d8", iso: "2026-12-08T06:24:50+00:00", subject: "chore: let the flythrough place lanterns that have already climbed" },
+    { sha: "13203424", iso: "2026-12-08T06:24:13+00:00", subject: "fix: make gratitude lanterns readable from the street" },
+    { sha: "aaf992f6", iso: "2026-12-08T06:13:15+00:00", subject: "feat: make the Still Pool and Quiet Rim actually calm" },
+    { sha: "d0b990d4", iso: "2026-12-08T06:09:04+00:00", subject: "fix: keep gratitude lanterns alive above the city deck" },
   ],
   "evolve": [
     { sha: "9064949f", iso: "2026-07-01T12:12:14-07:00", subject: "Add universal character selector" },
@@ -273,7 +273,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9aa36c8d", iso: "2026-07-30T19:43:20+00:00", subject: "Vibe Golf: art direction, grading, audio, and portrait framing" },
   ],
   "gravity": [
-    { sha: "587a24ed", iso: "2026-12-22T09:29:11+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
+    { sha: "3b6ac4b4", iso: "2026-12-22T09:33:30+00:00", subject: "Gravity Isles: walk on walls, flip the sky, float with the cows" },
   ],
   "home-alone": [
     { sha: "429cdc32", iso: "2026-11-27T00:11:18+00:00", subject: "House Rules: BB gun, honey trap, traps on the stairs, and the holes closed" },
@@ -288,12 +288,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9c61a2f9", iso: "2026-11-27T08:09:15+00:00", subject: "Vibe Hoops: three-on-three basketball in the Vibe Dome" },
   ],
   "horizon": [
+    { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
+    { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
     { sha: "3b7e9af8", iso: "2026-10-09T09:22:41-07:00", subject: "Horizon Garden: retire Ten Sports a Year, 22 frontiers" },
     { sha: "bab3a010", iso: "2026-10-06T22:30:29-07:00", subject: "Horizon Garden: films for the last six stations, arrival sweep, generated garden sounds, phone layout fixes" },
     { sha: "33be83f4", iso: "2026-10-06T22:25:22-07:00", subject: "Horizon Garden: live real-sun sky and clock, station films, visitors and notes, other walkers, decluttered labels, smooth mode" },
     { sha: "8f65a8bd", iso: "2026-10-06T21:50:27-07:00", subject: "Horizon Garden: Vibe Island-style controls (orbit tilt, zoom to bird's-eye map, run, jump, joystick, minimap), fly-around and station videos" },
-    { sha: "c8d520f2", iso: "2026-10-06T17:36:15-07:00", subject: "Horizon Garden: look picker with Photoreal, Golden Hour, Vibe Island, Night, Neon, Winter and Live" },
-    { sha: "1c472096", iso: "2026-10-05T23:23:22-07:00", subject: "Horizon Garden: Personal Computers 2.0 and Abundant Energy; pop-up cities reach space, kids station cites Taking Children Seriously" },
   ],
   "i-spy": [
     { sha: "e29527aa", iso: "2026-08-18T22:20:14+00:00", subject: "Light the level, and stack it into a Spire" },
