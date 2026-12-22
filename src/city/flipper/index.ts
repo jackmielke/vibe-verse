@@ -603,7 +603,9 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
       const fwd = u.input.fwd && !airHeld.fwd;
       const back = u.input.back && !airHeld.back;
       const inp: Input = {
-        steer: u.input.steer,
+        // Glowtide's physics turns left for a positive steer (its page flips
+        // the keys too); our input is right-positive, like every city vehicle.
+        steer: -u.input.steer,
         pitch: inAir ? (fwd ? 1 : 0) - (back ? 1 : 0) : 0,
         boost: !inAir && (u.input.boost || u.input.fwd),
         dive: !inAir && u.input.back,
