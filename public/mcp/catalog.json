@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T02:14:03.211Z",
+ "generated": "2026-12-22T03:49:49.814Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,14 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "🔥",
+   "title": "The furnace fights back harder",
+   "body": "Jack's notes on the Metal Mechanic's furnace: the floor is real fire now, so stay on the platforms bolted to the wall. Coal comes down in big lumps you can stand on until they burst into eight shards that fly dead straight. One smoke cloud at a time, a short breather between his attacks, your blaster does 5 a hit, and halfway down the furnace goes to Level 2.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🧈",
    "title": "Vibe City runs smoother on everyday laptops",
    "body": "A small stutter that hit every thirty seconds is gone, the subway is no longer drawn while you are up in the city, the concert crowd rests when you are far away, and on the Low quality settings cars stop casting shadows.",
@@ -4883,14 +4891,6 @@
    "title": "Vibe City keeps San Francisco's hours",
    "body": "The sky over Vibe City now follows the real sun over San Francisco: sunrise from the east, daylight, a golden sunset over the sea and then night, each one easing in slowly. For about a quarter of every night the aurora comes out, at a different time each night. The sky button still lets anybody pick a sky for everybody, until the next sunrise or sunset or half an hour, and then it drifts back to SF time.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🏙️",
-   "title": "Vibe Heights: your own apartment in the city",
-   "body": "A 40 storey glass tower has gone up between the Arcade and the Eiffel Tower. Walk into the marble lobby, take the elevator and buy a Studio, a Loft or the Penthouse with your Vibey Coins, then decorate it and invite friends. Tour any of them for free first, and the Sky Deck on the roof is open to everybody.",
-   "route": "/city?spawn=heights",
    "world": "Vibe City"
   }
  ]
