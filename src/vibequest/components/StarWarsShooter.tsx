@@ -25,7 +25,7 @@ const BOLT_SPEED = 780;
 const BOLT_COOLDOWN = 0.22;
 const VADER_W = 340;
 const VADER_H = 460;
-/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG, so 15 hits. */
+/** Jack, Nov 29 2026: 300 health; every bolt does PLAYER_BOLT_DMG (5 since Dec 22), so 60 hits. */
 const VADER_MAX_HP = 300;
 const SHOCKWAVE_H = 50;
 const SHOCKWAVE_SPEED = 300;
@@ -39,20 +39,21 @@ interface Bolt { x: number; y: number; vx: number; alive: boolean }
  * tune: Ferdi (the player) has PLAYER_MAX_HP and every player bolt does
  * PLAYER_BOLT_DMG.
  */
-type TrooperKind = 'bow' | 'sword' | 'horse';
+type TrooperKind = 'dagger' | 'sword' | 'horse';
 const TROOPER_SPEC: Record<TrooperKind, {
   hp: number; shield: number; speed: number; fastSpeed: number; range: number;
   fireEvery: number; damage: number; w: number; h: number; score: number;
 }> = {
-  // Bowman: walks in until in range, stops and looses arrows
-  bow: { hp: 50, shield: 0, speed: 90, fastSpeed: 90, range: 280, fireEvery: 1.7, damage: 10, w: 40, h: 74, score: 25 },
+  // Daggerman (Jack, Dec 22: replaces the archers): walks up to you at a normal pace and stabs
+  dagger: { hp: 50, shield: 0, speed: 90, fastSpeed: 90, range: 26, fireEvery: 1.2, damage: 10, w: 40, h: 74, score: 25 },
   // Sword and shield: creeps in behind the shield and slashes up close; charges once the shield is gone
   sword: { hp: 75, shield: 50, speed: 42, fastSpeed: 185, range: 52, fireEvery: 1.3, damage: 30, w: 46, h: 76, score: 50 },
   // Horse knight: rides you down and runs you through with a lance
   horse: { hp: 150, shield: 0, speed: 130, fastSpeed: 130, range: 62, fireEvery: 1.6, damage: 20, w: 92, h: 104, score: 80 },
 };
 const PLAYER_MAX_HP = 100;
-const PLAYER_BOLT_DMG = 20;
+/** Jack, Dec 22 2026: every blaster bolt does 5, in both phases. */
+const PLAYER_BOLT_DMG = 5;
 /**
  * His wave of fire burns his own knights too (Jack, Nov 29 2026). Every knight
  * it rolls over catches fire and takes BURN_DMG over BURN_TIME seconds, to the
@@ -71,10 +72,10 @@ const CEILING_Y = 34;
 const HATCHES = [150, 290, 430, 560];
 /** The waves, in order; after the last one it keeps sending the last two mixed. */
 const WAVES: TrooperKind[][] = [
-  ['bow', 'bow'],
-  ['bow', 'sword'],
+  ['dagger', 'dagger'],
+  ['dagger', 'sword'],
   ['sword', 'horse'],
-  ['bow', 'sword', 'horse'],
+  ['dagger', 'sword', 'horse'],
 ];
 
 interface Trooper {
@@ -155,7 +156,7 @@ const WAVE_EVERY = 13;
  * bolts do FURNACE_BOLT_DMG to the firebox door.
  */
 const BOILER_MAX_HP = 200;
-const FURNACE_BOLT_DMG = 5;
+const FURNACE_BOLT_DMG = PLAYER_BOLT_DMG;
 const FURNACE_INTRO = 2.4;
 const LEVEL2_BANNER = 1.8;
 const BOILER_LEFT = 660;
@@ -936,7 +937,7 @@ export const StarWarsShooter = ({
         {
           const w = s.wave < WAVES.length
             ? WAVES[s.wave]
-            : (['bow', 'sword', 'horse'] as TrooperKind[]).sort(() => Math.random() - 0.5).slice(0, 3);
+            : (['dagger', 'sword', 'horse'] as TrooperKind[]).sort(() => Math.random() - 0.5).slice(0, 3);
           s.pendingWave = [...w];
           s.wave += 1;
           v.stomp = STOMP_TIME;
@@ -1020,7 +1021,7 @@ export const StarWarsShooter = ({
         if (tr.strike <= 0) tr.dir = dist >= 0 ? 1 : -1;
         const shielded = tr.shield > 0;
         const speed = shielded ? sp.speed : sp.fastSpeed;
-        const melee = tr.kind !== 'bow';
+        const melee = true;
         const reach = sp.range + (melee ? PLAYER_W / 2 : 0);
         if (Math.abs(dist) > reach && tr.strike <= 0) {
           tr.x += tr.dir * speed * dt;
@@ -1037,7 +1038,7 @@ export const StarWarsShooter = ({
               if (Math.abs(dist) < reach + 14 && p.y + PLAYER_H > GROUND_Y - sp.h) {
                 if (hurt(sp.damage, 0.9)) {
                   // the bash breaks your guard: knocked back, gun down for a moment
-                  p.vx = tr.dir * 520; p.vy = -260; p.onGround = false; p.stun = tr.kind === 'sword' ? 0.7 : 0.35;
+                  p.vx = tr.dir * (tr.kind === 'dagger' ? 300 : 520); p.vy = tr.kind === 'dagger' ? -160 : -260; p.onGround = false; p.stun = tr.kind === 'sword' ? 0.7 : tr.kind === 'dagger' ? 0.2 : 0.35;
                   sparks(p.x + PLAYER_W / 2, p.y + PLAYER_H * 0.5, -tr.dir, '#9fd8ff', 12);
                   s.shake = Math.max(s.shake, 0.25);
                 }
@@ -1391,7 +1392,7 @@ export const StarWarsShooter = ({
         ctx.scale(tr.dir * (1 + crouch * 0.12), 1 - crouch * 0.22);
         const pose = {
           kind: tr.kind, t, phase: tr.phase, running, falling, crouch, strike: tr.strike,
-          draw: tr.kind === 'bow' && tr.state === 'active' ? clamp01(1 - tr.shootTimer / 0.6) : 0,
+          draw: 0,
           shield: tr.shield, shieldMax: sp.shield, shieldFlash: tr.shieldFlash,
         };
         if (tr.kind === 'horse') drawHorseKnight(ctx, pose);
@@ -1642,9 +1643,9 @@ export const StarWarsShooter = ({
             {!isGameOver && !isVictory && (
               <>
                 <h1 className="text-4xl sm:text-5xl font-bold text-white tracking-wide">METAL MECHANICS</h1>
-                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic. Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too. Beat him and he throws you into his furnace for round two.</p>
+                <p className="text-base sm:text-lg text-white/80">Blast the Metal Mechanic (5 damage a shot). Jump his wave of fire. Every 13 seconds he stomps and knights drop from the ceiling, and his fire burns them too. Beat him and he throws you into his furnace for round two.</p>
                 <div className="text-left text-white/60 text-xs space-y-0.5">
-                  <p>🏹 Bowman: 50 HP, walks into range and fires arrows</p>
+                  <p>🗡️ Daggerman: 50 HP, walks right up to you and stabs</p>
                   <p>🛡️ Sword and Shield Knight: 75 HP behind a shield. Shoot the shield from the front to break it and win back 25 HP, then watch out, he charges</p>
                   <p>🐎 Horse Knight: 150 HP, rides you down with a lance</p>
                   <p>🔥 Phase 2, the Furnace: the floor is fire, so stay on the bolted platforms (or a lump of coal, until it bursts into eight). Dodge his smoke and shoot the firebox door, 5 damage a shot. Halfway down he goes to Level 2 (Down drops through a platform)</p>

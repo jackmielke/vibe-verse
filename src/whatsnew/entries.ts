@@ -44,7 +44,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-22",
     emoji: "🔥",
     title: "The furnace fights back harder",
-    body: "Jack's notes on the Metal Mechanic's furnace: the floor is real fire now, so stay on the platforms bolted to the wall. Coal comes down in big lumps you can stand on until they burst into eight shards that fly dead straight. One smoke cloud at a time, a short breather between his attacks, your blaster does 5 a hit, and halfway down the furnace goes to Level 2.",
+    body: "Jack's notes on the Metal Mechanic's furnace: the floor is real fire now, so stay on the platforms bolted to the wall. Coal comes down in big lumps you can stand on until they burst into eight shards that fly dead straight. One smoke cloud at a time, a short breather between his attacks, and halfway down the furnace goes to Level 2. In round one the archers are gone: daggermen walk right up to you and stab instead. Your blaster does 5 a hit in both rounds.",
     tag: "update",
     route: "/vibequest",
     world: "Vibe Quest",
