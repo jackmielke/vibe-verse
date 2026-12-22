@@ -203,6 +203,19 @@ Every coin is a row in `vibe_balances`, moved only by edge functions
   minted on the server (`game_reward`) must call `refreshVibecoin()`, not add
   to the mirror, or it pays twice.
 
+## Shared city settings (sky, weather, holiday)
+
+`world_settings` rows (`time_mode`, `weather`, `holiday`) are how a God mode
+pick reaches everybody in /city. Write them only through `putWorldSetting`
+(`src/city/worldSettings.ts`). **A supabase-js query builder sends nothing
+until it is awaited or then'd**, and `void supabase.from(..).upsert(..)` is a
+silent no-op: that is how every pick stayed on the picker's screen from Dec 2
+to Dec 22 2026 while the row sat unchanged since June.
+`src/test/cityWorldSettings.test.ts` holds it. Weather holds an hour
+(`WEATHER_HOLD_MS`), a sky pick until SF's next real change or 30 min. Modes
+are `WEATHERS` in `src/components/city/weather.ts`; the Snack Storm's food is
+`snacks.ts`. `__cityDebug.weather(kind)` switches it locally for a check.
+
 ## Glitch Guard (Vibe City's frame budget)
 
 `src/city/glitchGuard.ts` keeps /city smooth when you look at a lot. It was
@@ -638,6 +651,42 @@ company's names or marks.
   runs both stunts, the slow-car case and the map pin.
 
 
+
+## Flipper (ride sea animals in Vibe City)
+
+Glowtide's riding, carried into /city's own seas (Jack, Dec 22 2026: "call
+this Flipper"): `src/city/flipper/` (`layout.ts` pure: the five animals and
+their stats, the portal spot, `swimmable`, `deeperHeading`, trick names;
+`index.ts` the portal, the transform and the ride) plus
+`src/components/city/FlipperHud.tsx`. Glowtide stays its own game.
+
+- **The portal** stands in the surf on the south beach at x = -100, beside
+  the Opera House deck (`portalSpot` walks south from z 150 to the first
+  wet sand). Stepping into the ring opens the picker (also E near it):
+  dolphin, orca, great white, swordfish, sea otter, with portraits rendered
+  once on a throwaway renderer (`animalPortraits`). Picking plays the
+  transform: you rise and spin in the ring, a flash, the animal grows under
+  you, and it leaps out to deep water (`landZ`, about 48 m out).
+- **The ride is Glowtide's `step`** with the city's `seaSurfaceAt` as the
+  surface and a dive capped by the real depth. `swimmable` (depth over
+  `MIN_DEPTH`, not a collision box, inside `SEA_LIMIT`) is the shore guard:
+  a step onto land is undone and the animal turns toward deeper water.
+  W/S speed, A/D steer, Shift boosts, Space hops, C dives, flips in the air
+  with the keys. E or F climbs off onto the nearest beach.
+- Orca and dolphin are Glowtide's `buildCreature`; shark, swordfish and
+  otter are sea life `BodySpec`s (`swordfish`, `seaOtter` in
+  `sealife/bodies.ts`), lifted by each animal's `float`. No real lights.
+- **Friends see your animal** (Jack, Dec 22). While riding, the position
+  broadcast carries `sea: {k, q}` (`flipper.localSea()`); the ghost is
+  already on the seat, posed `rest-ride`, and `flipper.syncRemote` draws
+  the animal under it from `mp.seaPeers()`, the seat offset turned by `q`.
+  No extra messages. `node scripts/city-flipper-two.mjs <dir> [animal]`
+  checks it with two players on `?net=local`.
+- `?spawn=flipper|portal`; `window.__cityFlipper.{ui, go, open, choose(k),
+  leave, sim(input, s), snapCam, state, remotes}`; `sim` steps the ride at 30 Hz
+  without drawing. `node scripts/city-flipper.mjs <dir> [views|picker|ride|all5]`
+  fails if the transform, a breach or the climb off does not happen, or the
+  animal runs aground. Tested in `src/test/cityFlipper.test.ts`.
 
 ## Vibe Hill (cable cars and the Crooked Street)
 
@@ -1761,7 +1810,15 @@ the loop, bloom and the director) plus `src/pages/Glowtide.tsx`.
 - Rings give back less time as a run goes on (`ringTime`), so every run ends;
   the autopilot lasts about 160 s. `src/test/glowtide.test.ts` holds it to
   75% of every ring kind.
-- `?go`, `?mount=dolphin`, `?mode=free`, `?auto=1`; `window.__glowtide.{state,
+- **Big Air** (Jack, Dec 22: "huge waves where we can catch massive air"):
+  mode `air`, 90 s, no rings. `setBigSwell(1)` adds a long rolling swell
+  (`big` in `course.ts`, up to `BIG_A` 13 m) to `waveH`, and the ocean
+  shader gets the same term through `uBig`. In big mode `step` is called with
+  `glue`, so the animal rides the face and leaves the water at the crest
+  when the swell falls away faster than gravity; height off the water at
+  landing pays 30 a metre. `newGame` resets the swell for every other mode.
+  `?mode=air`; the test holds it to over 12 m of air.
+- `?go`, `?mount=dolphin`, `?mode=free|air`, `?auto=1`; `window.__glowtide.{state,
   settle(s, auto), shot(kind), inspect(dx, dy, dz), auto, pause, snapshot}`;
   `node scripts/glowtide-shot.mjs <dir> [views|phone|card]`.
 

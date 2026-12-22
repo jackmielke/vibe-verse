@@ -25,7 +25,7 @@ import auroraSnow from "@/assets/city-loader/aurora-snow.jpg";
 import { TINY } from "./tiny";
 
 export type LoaderLook = "day" | "sunset" | "night" | "aurora";
-export type LoaderWeather = "clear" | "rain" | "snow" | "storm";
+export type LoaderWeather = "clear" | "rain" | "snow" | "storm" | "fog" | "snacks";
 export interface CityMood {
   look: LoaderLook;
   weather: LoaderWeather;
