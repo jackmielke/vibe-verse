@@ -1875,6 +1875,37 @@ clocks and the Jungle Log; `build.ts` the drawing; `animals.ts`; `audio.ts`;
   (walk, fly and log exit 1 if you fall, get through the glass, or cannot
   log an animal). Tested in `src/test/cityJungle.test.ts`.
 
+## The World (the residence ship)
+
+A 210 m residence ship at anchor off the south shore, centre (40, 440), bow
+east (Jack, Dec 22 2026: "a very high-end cruise ship... called the World").
+The name is shared with a real residence ship, so ours has its own design,
+crest (a gold globe with a star) and story: owned by its residents, who voted
+82 to 81 to winter at Vibe City. `src/city/cruise/` (`layout.ts` pure, every
+number, `shipBoxes()`, the tender and helicopter clocks and all the lore text;
+`index.ts` the build and what happens; `folk.ts` eight residents and crew,
+whose chat personas are `tw-*` in `folk-chat/people.ts`; `CruiseHud.tsx`).
+
+- **Walking it is boxes, and a test walks it.** Tender platform (1.6), the
+  Grand Stair up through the open transom, six switchback stairs up the
+  terrace decks to the sun deck (35) round the infinity pool, the Owner's
+  Lounge, the bridge and its wings. Every step rises at most `RISE`; rails
+  have gaps only at landings. `src/test/cityCruise.test.ts` walks all of it
+  with the real `CollisionWorld` and fails on any drop.
+- **Getting there**: the red carpet jetty runs out the x = 60 street from the
+  beach; E calls the tender (26 s, a pure function of its start), which
+  waits 25 s and comes back by itself. The helicopter tour (78 s round the
+  city, `HELI_PATH`) leaves from the helipad on the bow and comes in from
+  ahead so the bridge mast stays under it. The horn is synthesised.
+- No real lights: windows, cove strips and the chandelier are emissive,
+  string lights are Points. Keep clear of the Opera House, the Ashram, Vibe
+  Park's shoal and the carrier to the east.
+- `?spawn=theworld|sundeck|worldlanding|helipad|worldbridge|lounge`;
+  `window.__cityCruise.{go, act, ui, debug, board, skip, horn, boxes}`;
+  `node scripts/city-cruise.mjs <dir> [views|night|decks|ride|phone]` (decks
+  stands on 14 spots and fails if one drops you; ride flies the tour and
+  checks its clearance against every box in the city).
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

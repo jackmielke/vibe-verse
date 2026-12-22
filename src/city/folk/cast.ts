@@ -60,6 +60,7 @@ import { SCIENCE_FOLK } from "@/city/physics/folk";
 import { CHINATOWN_FOLK } from "@/city/chinatown/folk";
 import { HUB_FOLK } from "@/city/hub/folk";
 import { BLUEPRINT_FOLK } from "@/city/blueprint/folk";
+import { WORLD_FOLK } from "@/city/cruise/folk";
 
 const S = 0.15; // sidewalk and plaza top
 
@@ -330,4 +331,4 @@ const CORE: FolkDef[] = [
 ];
 
 /** Everybody you can talk to: the core cast, the hidden lookalikes and the locals. */
-export const FOLK: FolkDef[] = [...CORE, ...SCIENCE_FOLK, ...LOOKALIKE_FOLK, ...LOCAL_FOLK, ...CHINATOWN_FOLK, ...HUB_FOLK, ...BLUEPRINT_FOLK];
+export const FOLK: FolkDef[] = [...CORE, ...SCIENCE_FOLK, ...LOOKALIKE_FOLK, ...LOCAL_FOLK, ...CHINATOWN_FOLK, ...HUB_FOLK, ...BLUEPRINT_FOLK, ...WORLD_FOLK];
