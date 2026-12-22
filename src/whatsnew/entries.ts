@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-city-smoother",
+    date: "2026-12-22",
+    emoji: "🧈",
+    title: "Vibe City runs smoother on everyday laptops",
+    body: "A small stutter that hit every thirty seconds is gone, the subway is no longer drawn while you are up in the city, the concert crowd rests when you are far away, and on the Low quality settings cars stop casting shadows.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "ballpark-e-swing-team-games",
     date: "2026-12-22",
     emoji: "⚾",

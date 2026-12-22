@@ -5346,6 +5346,22 @@ export default function City() {
     const lawns = createLawns({ scene, quality: grassTier(glitchGuard.tier.key), snow: snowCover.uniform });
     lawns.setQuality(grassTier(glitchGuard.tier.key));
     const offLawnGuard = glitchGuard.onChange((tier) => lawns.setQuality(grassTier(tier.key)));
+    /* The traffic fleet is instanced and never frustum culled, so its
+       shadow is about 1.4 million triangles drawn a second time every frame
+       wherever you look. On Low and Lowest (a machine that is already
+       struggling, or one that picked them) the cars stop casting it. Shadow
+       casting is per object, so this never recompiles a shader. */
+    const fleetShadows = (key: string) => {
+      const on = key === "high" || key === "balanced";
+      district.traffic.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        if (m.userData.fleetShadow === undefined) m.userData.fleetShadow = m.castShadow;
+        m.castShadow = on && !!m.userData.fleetShadow;
+      });
+    };
+    fleetShadows(glitchGuard.tier.key);
+    const offFleetGuard = glitchGuard.onChange((tier) => fleetShadows(tier.key));
     (window as unknown as Record<string, unknown>).__cityLawns = lawns;
 
     // ---- The Deep Blue: Atlantis in its crater off the carrier, Barnacle
@@ -10168,6 +10184,12 @@ export default function City() {
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
       opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p) || chinatown.indoors(p) || dude.indoors(p);
+    /* Only the opt-in CityLoader (?loader, ?entry=carousel) ever shows the
+       kept frame. Copying the WebGL canvas into a 2D one is a GPU readback
+       plus a JPEG encode and a localStorage write on the main thread: a
+       visible hitch every 30 s on a modest laptop, for a picture nobody on
+       the default entry sees. */
+    const keepsLastFrame = loaderRequested();
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -12091,7 +12113,7 @@ export default function City() {
         }
         {
           // The Vibe Metro: riding a train, or in the chair watching the city.
-          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()), cameraY: camera.position.y });
           if (mlock && !lock) {
             player.position.copy(mlock);
             vel.set(0, 0, 0);
@@ -14198,6 +14220,7 @@ export default function City() {
       }
       if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
+        keepsLastFrame &&
         !devSkipRender &&
         enteredRef.current &&
         !flyActive &&
@@ -14289,6 +14312,7 @@ export default function City() {
       offSeaGuard();
       seaLife.dispose();
       offLawnGuard();
+      offFleetGuard();
       lawns.dispose();
       bay.dispose();
       folk.dispose();

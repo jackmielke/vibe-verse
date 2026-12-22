@@ -601,6 +601,10 @@ export function buildConcert(opts: { lowDetail?: boolean } = {}): Concert {
          down the parade street; Jack asked for it to be heard only at the
          concert (Dec 4). `hush` is the cinema: inside it, nothing outside. */
       music.setLevel(external || hush ? 0 : THREE.MathUtils.clamp(1 - (d - 22) / 28, 0, 1));
+      // Past 220 m the pit's dancers are a pixel or two tall, but they are
+      // still well over a thousand meshes to cull and shadow-test every
+      // frame. Park them out of the scene graph's way until you come back.
+      crowd.group.visible = d < 220;
       if (d > 260) return; // nothing here is worth animating from across the map
       const beats = cityBeats();
       const st = showAt(beats);
