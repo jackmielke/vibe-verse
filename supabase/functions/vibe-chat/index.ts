@@ -121,6 +121,10 @@ Deno.serve(async (req) => {
       { headers: { "Content-Type": "text/html; charset=utf-8" } },
     );
   }
+  // Whether email can go out at all; says nothing about anybody.
+  if (req.method === "GET" && url.searchParams.has("ready")) {
+    return reply({ emailReady: !!Deno.env.get("RESEND_API_KEY"), from: !!Deno.env.get("VIBE_CHAT_FROM") });
+  }
   if (req.method !== "POST") return reply({ error: "POST only" }, 405);
 
   const jwt = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
