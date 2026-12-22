@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-gravity-isles",
+    date: "2026-12-22",
+    emoji: "🧲",
+    title: "Gravity Isles: walk on walls, flip the sky, float",
+    body: "Three floating islands where gravity breaks a different way. On Stickyside it pulls you to whatever is closest, so you walk up walls, loop the inside of a giant donut and stroll round the edge onto the underside of the island. On Flipside you press F and fall up to the island hanging overhead. On Floatside there is no gravity at all, just you, the rocks and some very confused cows. Find all 18 gems. Get there from the Gravity Gate inside the Vibe Science Center, or from the front page.",
+    tag: "new",
+    route: "/gravity",
+    world: "Gravity Isles",
+  },
+  {
     id: "vibe-64-worlds-fair",
     date: "2026-12-22",
     emoji: "⚛️",

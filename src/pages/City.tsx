@@ -150,6 +150,8 @@ import { GameWallPanel } from "@/components/city/GameWallPanel";
 import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
+import { buildGravityGate, GATE_SPAWN_YAW } from "@/city/gravityGate";
+import { warpIn as gravityWarpIn } from "@/monolith/warp";
 import CinemaFullScreen from "@/components/city/CinemaFullScreen";
 import { buildCinema, CINEMA_RESERVE, HALLS as CINEMA_HALLS, LIBRARIES as CINEMA_LIBRARIES, SHELVES as CINEMA_SHELVES, type CinemaUi } from "@/city/cinema";
 import { ConcertHud } from "@/city/concert/ConcertHud";
@@ -561,6 +563,8 @@ function shortClipName(raw: string) {
  */
 const DIRECT_SPAWNS = new Set([
   "island",
+  "gravity",
+  "gravitygate",
   "flipper",
   "portal",
   "hub",
@@ -1834,6 +1838,8 @@ export default function City() {
   const [flipperUi, setFlipperUi] = useState<FlipperUi | null>(null);
   const flipperBtnRef = useRef({ boost: false, dive: false });
   const flipperSpawnRef = useRef<(() => void) | null>(null);
+  // The Gravity Gate in the Science Center (src/city/gravityGate.ts).
+  const gravitySpawnRef = useRef<(() => void) | null>(null);
   const flipperChooseRef = useRef<((k: AnimalKey) => void) | null>(null);
   const jetActRef = useRef<(() => boolean) | null>(null);
   const jetTenderRef = useRef<(() => boolean) | null>(null);
@@ -3260,6 +3266,10 @@ export default function City() {
     const physics = buildPhysicsCenter({ muted: () => mutedRef.current });
     scene.add(physics.group);
     district.boxes.push(...physics.boxes);
+    // The Gravity Gate inside it: walk in and warp to Gravity Isles (/gravity).
+    const gravityGate = buildGravityGate();
+    scene.add(gravityGate.group);
+    let gravityLeaving = false;
     arcadeDiveRef.current = (st, done) => {
       arcade.music.setLevel(0);
       arcade.dive(st, camera, done);
@@ -3443,6 +3453,13 @@ export default function City() {
     scene.add(flipper.group);
     flipperRef.current = flipper;
     flipperChooseRef.current = (k) => flipper.choose(k, player.position);
+    gravitySpawnRef.current = () => {
+      player.position.copy(gravityGate.entrance);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = GATE_SPAWN_YAW;
+      camSnap = true;
+    };
     flipperSpawnRef.current = () => {
       if (flipper.riding()) return;
       player.position.copy(flipper.entrance);
@@ -4562,6 +4579,7 @@ export default function City() {
       reg("great-unfiling", "The Great Un-Filing (Building Department heist)", "Vibe City", HEIST_SPAWN.clone(), ["heist", "the heist", "vault", "bank", "bank heist", "building department", "bureau", "bureau of permits", "grand inspector", "inspector", "un-filing", "unfiling", "confiscated", "red tape"]);
       reg("vibe-arcade", "Vibe Arcade", "Vibe City", arcade.entrance.clone(), ["vibe arcade", "the arcade", "game room", "arcade hall", "pool hall", "pool table", "foosball"]);
       reg("vibe-gallery", "Vibe Gallery", "Vibe City", gallery.entrance.clone(), ["vibe gallery", "gallery", "art gallery", "art", "museum", "ai art", "penguin legion", "paintings"]);
+      reg("gravity-gate", "Gravity Gate (to Gravity Isles: walk on walls, upside down, zero-g)", "Vibe City", gravityGate.entrance.clone(), ["gravity gate", "gravity", "gravity isles", "zero gravity", "zero-g", "upside down", "walk on walls", "anti gravity", "antigravity", "flipside", "stickyside", "floatside"]);
       reg("vibe-physics", "Vibe Science Center", "Vibe City", physics.entrance.clone(), ["physics center", "physics", "science center", "science centre", "museum", "science", "einstein", "feynman", "newton", "curie", "hawking", "faraday", "physicists", "learn physics"]);
       reg("vibe-cinema", "Vibe Cinema", "Vibe City", cinema.entrance.clone(), ["vibe cinema", "cinema", "movie theater", "movie theatre", "theater", "theatre", "movies", "films", "the pictures", "four-flag war", "six-flag war", "six flag war", "kai mielke", "kai's films", "screen 1", "screen 2", "vibe verse trailer", "full throttle", "tales from the verse"]);
       {
@@ -12319,6 +12337,10 @@ export default function City() {
         gallery.update(dt, player.position);
         if (!snowWar.riding()) snowWar.pushOut(player.position);
         physics.update(dt, player.position);
+        if (gravityGate.update(dt, player.position) && !gravityLeaving && drivingKartRef.current < 0 && !activeMountRef.current) {
+          gravityLeaving = true;
+          void gravityWarpIn().then(() => window.location.assign("/gravity?from=city"));
+        }
         {
           // The Kart GP rides kart 0, the red one on the plaza.
           const k0 = kartStates[0];
@@ -14942,6 +14964,7 @@ export default function City() {
       heistSpawnRef.current = null;
       gallery.dispose();
       physics.dispose();
+      gravityGate.dispose();
       race.dispose();
       golf.dispose();
       golfRef.current = null;
@@ -15226,6 +15249,7 @@ export default function City() {
       else if (spawn === "ballpark") ballparkSpawnRef.current?.();
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
       else if (spawn === "flipper" || spawn === "portal") flipperSpawnRef.current?.();
+      else if (spawn === "gravity" || spawn === "gravitygate") gravitySpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
