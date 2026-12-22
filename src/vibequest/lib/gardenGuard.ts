@@ -73,6 +73,12 @@ const SH_HOVER = 320, SH_LIFT = 292;
 const HAMMER_SPEED = 290;
 /** Jack: you can shoot the hammer until its head gets knocked off (4 bolts). */
 const HAMMER_HP = 20;
+/** Jack: mid-run the hammer flings a screwdriver straight up with one arm, never breaking stride. */
+const THROW_T = 0.5;          // the whole arm move, seconds
+const THROW_RELEASE = 0.26;   // when it leaves the hand, seconds into the move
+const SCREW_UP = 1100;        // launch speed, px/s, straight up
+const SCREW_G = 1400;         // gravity on the way down, px/s^2
+const SCREW_HANG = 0.55;      // seconds off the top of the screen before it falls
 const FLOWER_GROW = 1.4;
 interface Tri { x: number; y: number; vx: number; vy: number; rot: number; spin: number; age: number }
 interface Fly { x: number; y: number; vx: number; vy: number; seed: number; eaten: boolean; stuck: boolean; off: number }
@@ -154,7 +160,9 @@ export class GardenGuardEngine {
   // phase 1: the shovel
   private sh = { x: W / 2, y: 170, state: 'hover' as 'hover' | 'aim' | 'slam' | 'stuck' | 'pull', t: 1.2, side: 0, tilt: 0, follow: false, dirt: 0, combo: 0, tx: W / 2, stick: true, depth: 20 };
   /** the rogue hammer: x < -100 means off stage */
-  private hm = { x: -200, run: 0, next: 5, alive: false, stepped: 0, hp: HAMMER_HP, flash: 0, dead: 0, head: { x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0 } };
+  private hm = { x: -200, run: 0, next: 5, alive: false, stepped: 0, hp: HAMMER_HP, flash: 0, dead: 0, head: { x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0 }, throwT: -1, thrown: false };
+  /** the screwdriver: up (straight up from the hand), hang (off screen), down (falls under gravity only), stuck (in the dirt) */
+  private sd = { state: 'none' as 'none' | 'up' | 'hang' | 'down' | 'stuck', x: 0, y: 0, vy: 0, t: 0, rot: 0 };
   // phase 2: the lizard
   private lz = { state: 'rest' as 'rest' | 'gather' | 'trace' | 'reach' | 'tongue' | 'retract' | 'gulp', t: 1.4, path: null as Path | null, tip: { x: 0, y: 0 }, u: 0, mouth: 0, chew: 0, x: W + 260, combo: 0, look: { x: 400, y: 200 } };
   private flies: Fly[] = [];
@@ -182,13 +190,13 @@ export class GardenGuardEngine {
         shovel: { state: this.sh.state, side: this.sh.side, x: Math.round(this.sh.x), y: Math.round(this.sh.y) },
         lizard: { state: this.lz.state, shape: this.lz.path?.kind ?? null, flies: this.flies.filter(f => !f.eaten).length },
         fly: { scale: +this.sf.scale.toFixed(2), x: Math.round(this.sf.x), y: Math.round(this.sf.y) }, triangles: this.tris.length,
-        hammer: this.hm.alive ? Math.round(this.hm.x) : null, hammerHp: this.hm.hp, hammerDead: this.hm.dead > 0,
+        hammer: this.hm.alive ? Math.round(this.hm.x) : null, hammerHp: this.hm.hp, hammerDead: this.hm.dead > 0, screw: { state: this.sd.state, x: Math.round(this.sd.x), y: Math.round(this.sd.y) },
       }),
       phase: (n: number) => { this.startPhase(clamp(n, 1, 3) - 1, true); },
       hurt: (n: number) => { this.damage(n); },
       heal: () => { this.p.hp = PLAYER_MAX_HP; this.config.onPlayerHit(this.p.hp); },
       place: (x: number) => { this.p.x = x; this.p.y = GROUND_Y - PH; this.p.vx = 0; this.p.vy = 0; },
-      hammer: () => { this.hm.next = 0; },
+      hammer: (x?: number) => { if (x != null && this.hm.alive) this.hm.x = x; else this.hm.next = 0; },
       god: (on = true) => { this.god = on; },
       snapshot: () => this.canvas.toDataURL('image/jpeg', 0.8),
     };
@@ -355,7 +363,7 @@ export class GardenGuardEngine {
     if (this.mode === 'intro') this.updateIntro(dt);
 
     this.updatePlayer(dt);
-    if (this.phase === 0 && (this.mode === 'fight' || this.mode === 'dying')) this.updateHammer(dt);
+    if (this.phase === 0 && (this.mode === 'fight' || this.mode === 'dying')) { this.updateHammer(dt); this.updateScrew(dt); }
     if (this.mode === 'fight') {
       if (this.phase === 0) this.updateShovel(dt);
       else if (this.phase === 1) this.updateLizard(dt);
@@ -613,7 +621,7 @@ export class GardenGuardEngine {
       h.next -= dt;
       // never while the shovel is coming down, so there is always a way out
       if (h.next <= 0 && this.sh.state === 'hover') {
-        h.alive = true; h.x = -150; h.run = 0; h.stepped = 0; h.hp = HAMMER_HP; h.dead = 0; h.flash = 0;
+        h.alive = true; h.x = -150; h.run = 0; h.stepped = 0; h.hp = HAMMER_HP; h.dead = 0; h.flash = 0; h.throwT = -1; h.thrown = false;
         this.sfx?.whoosh(this.at(0), 0.3);
       }
       return;
@@ -633,6 +641,19 @@ export class GardenGuardEngine {
     }
     h.x += HAMMER_SPEED * dt;
     h.run += dt * HAMMER_SPEED / 15;
+    // the throw: timed so the screwdriver leaves his hand right in the middle of the screen
+    if (!h.thrown && h.throwT < 0 && h.x >= W / 2 - HAMMER_SPEED * THROW_RELEASE - 5 && this.sd.state === 'none') h.throwT = 0;
+    if (h.throwT >= 0) {
+      const before = h.throwT;
+      h.throwT += dt;
+      if (before < THROW_RELEASE && h.throwT >= THROW_RELEASE) {
+        h.thrown = true;
+        const sd = this.sd;
+        sd.state = 'up'; sd.x = h.x + 6; sd.y = GROUND_Y - 24 - 30; sd.vy = -SCREW_UP; sd.t = 0; sd.rot = 0;
+        this.sfx?.whoosh(this.at(sd.x), 0.5);
+      }
+      if (h.throwT >= THROW_T) h.throwT = -1;
+    }
     const step = Math.floor(h.run / Math.PI);
     if (step !== h.stepped && h.x > -20 && h.x < W + 20) {
       h.stepped = step;
@@ -645,6 +666,77 @@ export class GardenGuardEngine {
     if (h.x > W + 120) { h.alive = false; h.next = 5 + Math.random() * 5; }
   }
 
+  /**
+   * The screwdriver never steers: straight up and off the top, a beat out of
+   * sight, then it drops straight down from wherever you were standing when it
+   * started to fall, under gravity alone.
+   */
+  private updateScrew(dt: number) {
+    const sd = this.sd;
+    if (sd.state === 'none') return;
+    sd.t += dt;
+    if (sd.state === 'up') {
+      sd.y += sd.vy * dt; sd.rot += dt * 18;
+      if (sd.y < -80) { sd.state = 'hang'; sd.t = 0; }
+    } else if (sd.state === 'hang') {
+      if (sd.t >= SCREW_HANG) {
+        // the only aim it ever takes: where you are at this moment, give or take
+        const px = this.p.x + PW / 2;
+        sd.x = clamp(px + (Math.random() - 0.5) * 70, 30, W - 30);
+        sd.y = -60; sd.vy = 0; sd.state = 'down'; sd.t = 0; sd.rot = Math.PI; // tip first
+      }
+    } else if (sd.state === 'down') {
+      const prevTip = sd.y + 20;
+      sd.vy += SCREW_G * dt; sd.y += sd.vy * dt;
+      const p = this.p;
+      const tipY = sd.y + 20;
+      // swept, so a slow frame can not carry it through you
+      if (this.mode === 'fight' && sd.x > p.x + 8 && sd.x < p.x + PW - 8 && tipY > p.y + 6 && prevTip - 40 < p.y + PH) {
+        this.hurtPlayer(sd.x, DMG.hammer);
+        this.sfx?.tink(this.at(sd.x));
+        for (let i = 0; i < 8; i++) this.emit({ x: sd.x, y: tipY, vx: (Math.random() - 0.5) * 260, vy: -80 - Math.random() * 200, life: 0.35, size: 2 + Math.random() * 2, color: '#e8eef6', g: 600, glow: true });
+        sd.state = 'none';
+        return;
+      }
+      if (tipY >= GROUND_Y + 10) {
+        sd.y = GROUND_Y + 10 - 20; sd.state = 'stuck'; sd.t = 0;
+        this.sfx?.clank(false, this.at(sd.x));
+        for (let i = 0; i < 8; i++) this.emit({ x: sd.x + (Math.random() - 0.5) * 10, y: GROUND_Y, vx: (Math.random() - 0.5) * 180, vy: -120 - Math.random() * 160, life: 0.5, size: 2 + Math.random() * 3, color: Math.random() < 0.5 ? '#6b4a2e' : '#8a6239', g: 900 });
+      }
+    } else if (sd.state === 'stuck') {
+      if (sd.t > 1.6) sd.state = 'none';
+    }
+  }
+
+  private drawScrew() {
+    const sd = this.sd, c = this.ctx;
+    if (sd.state === 'none' || sd.state === 'hang') return;
+    if (sd.state === 'down') {
+      // its shadow on the dirt, growing as it drops
+      const k = clamp((sd.y + 60) / (GROUND_Y + 60), 0, 1);
+      c.fillStyle = `rgba(0,0,0,${0.08 + k * 0.22})`;
+      c.beginPath(); c.ellipse(sd.x, GROUND_Y + 2, 4 + k * 8, 1.5 + k * 2.5, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.save();
+    c.translate(sd.x, sd.y);
+    if (sd.state === 'stuck') { c.globalAlpha = 1 - clamp((sd.t - 1.1) / 0.5, 0, 1); c.rotate(Math.PI + Math.sin(sd.t * 30) * 0.08 * Math.max(0, 1 - sd.t * 3)); }
+    else c.rotate(sd.rot);
+    this.screwdriverShape();
+    c.restore();
+  }
+
+  /** A screwdriver along local y, handle at -y, flat tip at +y. About 40 px long. */
+  private screwdriverShape() {
+    const c = this.ctx;
+    c.fillStyle = '#c9d1db'; c.fillRect(-1.6, 0, 3.2, 18);
+    c.fillStyle = '#e9eef4'; c.fillRect(-0.6, 0, 1, 18);
+    c.fillStyle = '#9aa3ad'; c.beginPath(); c.moveTo(-1.6, 18); c.lineTo(1.6, 18); c.lineTo(0.9, 21); c.lineTo(-0.9, 21); c.closePath(); c.fill();
+    c.fillStyle = '#e0362a'; c.beginPath(); c.roundRect(-4, -19, 8, 19, 3); c.fill();
+    c.fillStyle = '#ffd23a'; c.fillRect(-4, -4, 8, 3);
+    c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(-1.5, -16); c.lineTo(-1.5, -6); c.moveTo(1.5, -16); c.lineTo(1.5, -6); c.stroke();
+  }
+
   /** A bolt that meets the running hammer stops there and chips at it. */
   private hammerHit(b: Bolt): boolean {
     const h = this.hm;
@@ -655,7 +747,7 @@ export class GardenGuardEngine {
     this.sfx?.tink(this.at(b.x));
     for (let i = 0; i < 6; i++) this.emit({ x: b.x, y: b.y, vx: -b.vx * 0.15 + (Math.random() - 0.5) * 200, vy: (Math.random() - 0.5) * 200, life: 0.25, size: 2 + Math.random() * 2, color: '#e8eef6', g: 300, glow: true });
     if (h.hp <= 0) {
-      h.dead = 0.001;
+      h.dead = 0.001; h.throwT = -1;
       h.head = { x: h.x + 6, y: GROUND_Y - 56, vx: (Math.sign(b.vx) || 1) * 160 + 40, vy: -520, rot: -0.12, spin: (Math.sign(b.vx) || 1) * 11 };
       this.score += 50; this.config.onScoreUpdate(this.score);
       this.shake = Math.max(this.shake, 0.25);
@@ -716,12 +808,29 @@ export class GardenGuardEngine {
     hg.addColorStop(0, '#9a6a36'); hg.addColorStop(0.5, '#c89154'); hg.addColorStop(1, '#8a5c2c');
     c.fillStyle = hg; c.beginPath(); c.roundRect(-4.5, -26, 9, 30, 4); c.fill();
     c.strokeStyle = '#5e3d1a'; c.lineWidth = 1; c.beginPath(); c.moveTo(-1, -20); c.lineTo(-1, -4); c.stroke();
-    // little arms pumping
+    // the screwdriver in its loop on his back, until he throws it
+    if (!h.thrown && !(h.throwT >= 0 && h.throwT > 0.1)) {
+      c.save(); c.translate(-6, -10); c.rotate(-0.35); this.screwdriverShape(); c.restore();
+    }
+    c.fillStyle = '#3a2a1a'; c.fillRect(-6.5, -10, 4, 3);
+    // little arms pumping; the front one does the throw without breaking stride
     for (const side of [-1, 1]) {
-      const sw = Math.sin(ph + (side > 0 ? Math.PI : 0)) * 0.9;
+      let sw = Math.sin(ph + (side > 0 ? Math.PI : 0)) * 0.9;
+      let holding = false;
+      if (side > 0 && h.throwT >= 0) {
+        const t = h.throwT;
+        // reach back to the loop, grab, whip it overhead, then fall back into the run
+        const back = -1.9, up = Math.PI + 0.2;
+        if (t < 0.1) sw = lerp(sw, back, easeOut(t / 0.1));
+        else if (t < THROW_RELEASE) sw = lerp(back, up + 0.25, easeIn((t - 0.1) / (THROW_RELEASE - 0.1)));
+        else sw = lerp(up, sw, easeOut((t - THROW_RELEASE) / (THROW_T - THROW_RELEASE)));
+        holding = t >= 0.1 && t < THROW_RELEASE;
+      }
+      const hx = Math.sin(sw) * 9, hy = -16 + Math.cos(sw) * 9;
       c.strokeStyle = '#2a2f36'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(0, -16); c.lineTo(Math.sin(sw) * 9, -16 + Math.cos(sw) * 9); c.stroke();
-      c.fillStyle = '#f2f2f2'; c.beginPath(); c.arc(Math.sin(sw) * 9, -16 + Math.cos(sw) * 9, 2.6, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(0, -16); c.lineTo(hx, hy); c.stroke();
+      if (holding) { c.save(); c.translate(hx, hy); c.rotate(-sw); c.translate(0, 10); this.screwdriverShape(); c.restore(); }
+      c.fillStyle = '#f2f2f2'; c.beginPath(); c.arc(hx, hy, 2.6, 0, Math.PI * 2); c.fill();
     }
     if (dead) {
       // a splintered stump where the head was
@@ -1100,7 +1209,7 @@ export class GardenGuardEngine {
     if (this.phase === 2) { this.drawFertilizer(); this.drawFlowers(); }
     // particles under the cast
     this.drawParticles(false);
-    if (this.phase === 0) { this.drawShovel(); this.drawHammer(); }
+    if (this.phase === 0) { this.drawShovel(); this.drawHammer(); this.drawScrew(); }
     if (this.phase === 1) { this.drawLizard(); this.drawTongue(); this.drawFlies(); }
     this.drawPlayer();
     if (this.phase === 2) this.drawSuperFly();
