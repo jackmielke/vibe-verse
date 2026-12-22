@@ -86,6 +86,7 @@ import { StoryHud } from "@/city/story/StoryHud";
 import { buildThanksgiving, TURKEY_REST } from "@/city/thanksgiving";
 import { HOLIDAYS, HOLIDAY_ORDER, holidayPinned, loadHoliday, loadParade, parseSharedHoliday, type Holiday } from "@/city/holiday";
 import { sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/sharedWeather";
+import { putWorldSetting } from "@/city/worldSettings";
 import { buildChristmas } from "@/city/christmas";
 import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
 import { CAM_MODES, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
@@ -1662,14 +1663,10 @@ export default function City() {
      in world_settings that every visitor reads and follows (see the effect
      beside the sky's). Writing one is how a change reaches the others. */
   const shareHoliday = useCallback((h: Holiday, p: boolean) => {
-    void supabase
-      .from("world_settings")
-      .upsert({ key: "holiday", value: { holiday: h, parade: p }, updated_at: new Date().toISOString() });
+    void putWorldSetting("holiday", { holiday: h, parade: p });
   }, []);
   const shareWeather = useCallback((kind: WeatherKind) => {
-    void supabase
-      .from("world_settings")
-      .upsert({ key: "weather", value: sharedWeatherRow(kind), updated_at: new Date().toISOString() });
+    void putWorldSetting("weather", sharedWeatherRow(kind));
   }, []);
   const loadPilotRef = useRef<((name: string) => void) | null>(null);
   /* A pick made outside the city (the profile menu's quick My Vibe sheet)
@@ -5284,14 +5281,17 @@ export default function City() {
       ocean.setSandTint(day ? "#ffffff" : "#7f92aa");
       const look = lookFor(day, skyLookRef.current);
       citySky.apply(look, skyDawnRef.current);
-      baseFogNear = (scene.fog as THREE.Fog).near;
-      baseFogFar = (scene.fog as THREE.Fog).far;
       neon.setDay(day);
       bay.setDay(day);
       wetStreets.setSky(skyUniforms.uZenith.value, skyUniforms.uHorizon.value, !day || look === "sunset");
       // GOD MODE layers on top: this function has just reset every handle
       // to its clear-sky value, so the weather has to re-state itself.
       weatherRef.current?.applyAtmosphere(day);
+      // The frame loop rebuilds the fog from these every frame, so they are
+      // read after the weather has had its say. They used to be read before
+      // it, which quietly threw away every storm's and blizzard's closing-in.
+      baseFogNear = (scene.fog as THREE.Fog).near;
+      baseFogFar = (scene.fog as THREE.Fog).far;
       if (fadeFrom && fade) skyFade.begin(fadeFrom, fade);
     };
     applyModeRef.current = applyMode;
@@ -7359,6 +7359,8 @@ export default function City() {
     };
     const blockedAt = (x: number, z: number, y: number): boolean =>
       collision.isBlocked(x, z, y);
+    // Snack Storm's food lands on whatever is under it: street, roof or car.
+    weather.setGround((x, z, y) => collision.supportAt(x, z, y).height);
 
     // ---- GTA Junior: guns, fire, police ---------------------------------
     // See `src/city/mayhem.ts`. The callbacks reach back into the vehicle
@@ -14073,8 +14075,15 @@ export default function City() {
 
         // Zoomed way out, the fog backs off so the diorama stays visible.
         const fogNow = scene.fog as THREE.Fog;
-        fogNow.near = Math.max(baseFogNear, camDist * 1.2);
-        fogNow.far = Math.max(baseFogFar, camDist * 3 + 250);
+        if (weatherKindRef.current === "fog") {
+          // Fog mode: the wall of it stays a block away wherever the camera
+          // is, so zooming out shows your own character, not the skyline.
+          fogNow.near = baseFogNear + camDist * 0.3;
+          fogNow.far = baseFogFar + camDist * 1.3;
+        } else {
+          fogNow.near = Math.max(baseFogNear, camDist * 1.2);
+          fogNow.far = Math.max(baseFogFar, camDist * 3 + 250);
+        }
         // A flyover sees the whole district from a few hundred metres out.
         if (flyActive) {
           fogNow.near = Math.max(fogNow.near, 260);
@@ -15053,7 +15062,8 @@ export default function City() {
         mpRef.current?.setName(nm);
         // Best-effort: sync to users.name when signed in.
         if (authUserId) {
-          void supabase.from("users").update({ name: nm }).eq("auth_user_id", authUserId);
+          // A query builder sends nothing until it is awaited or then'd.
+          void supabase.from("users").update({ name: nm }).eq("auth_user_id", authUserId).then(() => {});
         }
       }
     }
@@ -15559,9 +15569,7 @@ export default function City() {
                 // Persist the lobby-wide pick so every visitor, even ones
                 // that land later or hard-refresh, sees the same sky.
                 // Realtime will broadcast to live peers.
-                void supabase
-                  .from("world_settings")
-                  .upsert({ key: "time_mode", value, updated_at: new Date(now).toISOString() });
+                void putWorldSetting("time_mode", value);
                 e.currentTarget.blur();
               }}
               className="glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"

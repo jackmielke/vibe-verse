@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-city-shared-weather",
+    date: "2026-12-22",
+    emoji: "🥪",
+    title: "Fog, a Snack Storm, and weather everybody shares",
+    body: "God mode in Vibe City has two new weathers: a thick fog that swallows the skyline, and a Snack Storm where sandwiches, pizza, donuts, burgers, hot dogs and watermelon fall out of the sky and land around you. Whatever weather or sky you pick now stays put for everybody in the city, and for anyone who arrives later. The sky still turns to night on its own when the sun sets in San Francisco.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-flag-war-online",
     date: "2026-12-22",
     emoji: "🚩",
