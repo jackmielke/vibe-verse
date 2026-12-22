@@ -49,6 +49,35 @@ export const ART: Artwork[] = [
 ];
 
 /**
+ * Vibe Life Comics: one issue per entry, in order. They hang on their own
+ * wall (the south face of the middle wall) under a comic-book header, the
+ * newest three at once, never rotating with the rest. A new issue is a JPEG
+ * in `public/gallery/comics/` plus one entry here; the "next issue" card on
+ * the wall reads `NEXT_ISSUE`, so change or clear it when the next one lands.
+ */
+export interface ComicIssue extends Artwork {
+  issue: number;
+}
+
+export const COMICS: ComicIssue[] = [
+  {
+    key: "vibe-life-01",
+    issue: 1,
+    src: "/gallery/comics/vibe-life-01.jpg",
+    title: "Vibe Life #1: Build Paused",
+    by: "Vibe Life Comics",
+    note: "The penguin inspectors put the builders on hold. Vibey is not giving up.",
+  },
+];
+
+/** The teaser card beside the newest issue, or null for none. */
+export const NEXT_ISSUE: { issue: number; title: string; line: string } | null = {
+  issue: 2,
+  title: "Form 48",
+  line: "The builders vs the Bureau",
+};
+
+/**
  * Which piece goes in each of `slots` frames on `day` (days since the epoch,
  * UTC). A list that fits hangs in order with the rest of the frames empty;
  * a longer one is a window that moves along by a wall's worth each day.
