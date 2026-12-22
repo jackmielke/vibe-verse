@@ -207,6 +207,8 @@ import { CARRIER } from "@/city/jets/show";
 import { JetHud } from "@/components/city/JetHud";
 import { buildRoadster, sameUi as sameRoadsterUi, SKYPORT_RESERVE, type Roadster, type RoadsterUi } from "@/city/roadster";
 import { TURNTABLE as TURNTABLE_AT } from "@/city/roadster/layout";
+import { buildFlipper, type Flipper, type FlipperUi, type AnimalKey } from "@/city/flipper";
+import { FlipperHud, sameFlipperUi } from "@/components/city/FlipperHud";
 import { RoadsterHud } from "@/components/city/RoadsterHud";
 import { createBodyguards, squadEnabled, type Bodyguards } from "@/city/bodyguards";
 import { SquadPanel } from "@/components/city/SquadPanel";
@@ -549,6 +551,8 @@ function shortClipName(raw: string) {
  */
 const DIRECT_SPAWNS = new Set([
   "island",
+  "flipper",
+  "portal",
   "hub",
   "club",
   "concert",
@@ -1795,6 +1799,12 @@ export default function City() {
   const roadsterSinkRef = useRef(false);
   const roadsterSpawnRef = useRef<(() => void) | null>(null);
   const roadsterActRef = useRef<(() => void) | null>(null);
+  // Flipper: the sea-animal portal on the south beach (src/city/flipper).
+  const flipperRef = useRef<Flipper | null>(null);
+  const [flipperUi, setFlipperUi] = useState<FlipperUi | null>(null);
+  const flipperBtnRef = useRef({ boost: false, dive: false });
+  const flipperSpawnRef = useRef<(() => void) | null>(null);
+  const flipperChooseRef = useRef<((k: AnimalKey) => void) | null>(null);
   const jetActRef = useRef<(() => boolean) | null>(null);
   const jetTenderRef = useRef<(() => boolean) | null>(null);
   /** Snowballs, Penguin Factions, the sled run. See src/city/snow. */
@@ -3289,6 +3299,27 @@ export default function City() {
     roadsterActRef.current = () => {
       if (drivingKartRef.current < 0 && !activeMountRef.current) roadster.act(player.position);
     };
+    // Flipper: a portal on the south beach. Step in, pick a sea animal, ride it.
+    const flipper = buildFlipper({
+      world: {
+        depth: (x, z) => waterDepthAt(x, z),
+        surface: (x, z, t) => seaSurfaceAt(x, z, t),
+        blocked: (x, z, y) => collision.isBlocked(x, z, y),
+      },
+      lowDetail: smallScreen,
+      night: () => !isDayLook(citySky.get()),
+    });
+    scene.add(flipper.group);
+    flipperRef.current = flipper;
+    flipperChooseRef.current = (k) => flipper.choose(k, player.position);
+    flipperSpawnRef.current = () => {
+      if (flipper.riding()) return;
+      player.position.copy(flipper.entrance);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = flipper.spawnYaw;
+      camSnap = true;
+    };
     roadsterSpawnRef.current = () => {
       if (roadster.driving()) return;
       player.position.copy(roadster.entrance);
@@ -4423,6 +4454,7 @@ export default function City() {
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "flying tesla", "tesla roadster", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
+      reg("flipper", "Flipper portal (ride a dolphin, orca, shark, swordfish or otter)", "Vibe City", flipper.entrance.clone(), ["flipper", "portal", "dolphin", "ride a dolphin", "orca", "killer whale", "shark", "great white", "swordfish", "otter", "sea otter", "sea animals", "ride a whale", "ride a shark"]);
       reg("volt-loop", "Volt Loop and Car Hop (stunt beach)", "Vibe City", new THREE.Vector3(194, 1.2, 50), ["volt loop", "loop", "loop ramp", "ramp", "the ramp", "car ramp", "stunt ramp", "stunt", "stunts", "car hop", "car jump", "jump", "half pipe", "halfpipe", "stunt beach"]);
       reg("vibe-ballpark", "Vibe Ballpark (Home Run Derby)", "Vibe City", ballpark.entrance.clone(), ["vibe ballpark", "ballpark", "the ballpark", "baseball", "baseball stadium", "stadium", "home run derby", "home run", "derby", "batting", "batting cage", "vibe cove", "splash hit", "robo-ace", "big sal", "golden bat"]);
       reg("vibe-circus", "Vibe Circus (the big top)", "Vibe City", circus.entrance.clone(), ["vibe circus", "circus", "the circus", "big top", "the big top", "circus tent", "ringmaster", "ride the lion", "ride a lion", "ride the elephant", "ride an elephant", "lion ride", "elephant ride", "hoop of fire", "ring of fire", "knife throwing", "knife throw", "balloon blades", "balloons", "carnival", "midway", "cotton candy", "popcorn"]);
@@ -6718,6 +6750,25 @@ export default function City() {
           return roadster.ui(player.position);
         },
       };
+      (window as unknown as Record<string, unknown>).__cityFlipper = {
+        ...flipper.dev,
+        ui: () => flipper.ui(player.position),
+        go: () => flipperSpawnRef.current?.(),
+        open: () => flipper.open(),
+        choose: (k: AnimalKey) => flipper.choose(k, player.position),
+        leave: () => flipper.leave(),
+        player: () => player.position.toArray(),
+        // Step the ride without waiting for frames (SwiftShader draws under 1 fps).
+        sim: (input: Partial<{ steer: number; fwd: boolean; back: boolean; boost: boolean; jump: boolean }>, seconds: number) => {
+          const full = { steer: 0, fwd: false, back: false, boost: false, jump: false, ...input };
+          let r = null;
+          for (let i = 0; i < Math.round(seconds * 30); i++) {
+            r = flipper.update(1 / 30, { player: player.position, t: performance.now() * 0.001 + i / 30, input: full, muted: true });
+            if (r) player.position.copy(r.pos);
+          }
+          return flipper.ui(player.position);
+        },
+      };
       (window as unknown as Record<string, unknown>).__citySpaceport = {
         state: () => spaceport.devState(),
         ui: () => spaceport.ui(player.position),
@@ -7030,7 +7081,13 @@ export default function City() {
         if (!e.repeat) ballparkActRef.current?.();
       } else if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
-        if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
+        if (flipperRef.current?.riding()) {
+          e.preventDefault();
+          flipperRef.current.leave();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && flipperRef.current?.ui(player.position).near) {
+          e.preventDefault();
+          flipperRef.current.open();
+        } else if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
           e.preventDefault();
           snowWarRideRef.current?.();
         } else if (storyRef.current?.act()) e.preventDefault();
@@ -7092,7 +7149,9 @@ export default function City() {
       }
       if (e.code === "Escape" && circusRef.current?.knifeActive()) circusKnifeLeaveRef.current?.();
       if (e.code === "Escape" && ballparkRef.current?.batting()) ballparkLeaveRef.current?.();
+      if (e.code === "Escape" && flipperRef.current?.picking()) flipperRef.current.close();
       if (e.code === "KeyF" && !e.repeat) {
+        if (flipperRef.current?.riding()) { flipperRef.current.leave(); return; }
         if (circusRef.current?.riding()) { circusHopRef.current?.(); return; }
         if (drivingKartRef.current < 0 && !activeMountRef.current && roadsterRef.current?.act(player.position)) return;
         if (activeMountRef.current) { mountActionRef.current?.(null); return; }
@@ -8250,6 +8309,8 @@ export default function City() {
     const SWIM_IN = 1.1;
     const SWIM_OUT = 0.85;
     let swimming = false;
+    // Set each frame while a Flipper animal carries you: the body's whole turn.
+    let flipQuat: THREE.Quaternion | null = null;
     let swimWeight = 0;
     let swimProne = 0;
     /* Up on the jetpack since you last stood on something. Tapping Space to
@@ -10545,7 +10606,45 @@ export default function City() {
       if (onGround && drivingKartRef.current < 0) {
         if (!bay.ferry.carry(pos)) placida.ferry.carry(pos);
       }
-      if (snowWar.riding()) {
+      // Flipper owns the player from the portal's flash until you climb off.
+      const flipLock = flipper.update(dt, {
+        player: pos,
+        t: now * 0.001,
+        muted: mutedRef.current,
+        input: {
+          steer: (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (touchLen > 0.12 ? tm.x : 0),
+          fwd: keys.has("KeyW") || keys.has("ArrowUp") || (touchLen > 0.12 && tm.y < -0.6),
+          back: keys.has("KeyS") || keys.has("ArrowDown") || (touchLen > 0.12 && tm.y > 0.6) || flipperBtnRef.current.dive,
+          boost: keys.has("ShiftLeft") || keys.has("ShiftRight") || flipperBtnRef.current.boost,
+          jump: keys.has("Space") || touchJetRef.current,
+        },
+      });
+      flipQuat = flipLock ? flipLock.quat : null;
+      for (const ev of flipper.events()) {
+        if (ev.type === "transform") setDance("rest-ride", true);
+        else if (ev.type === "trick" && ev.clean) soundsRef.current?.chime(6);
+      }
+      {
+        const out = flipper.exitPoint();
+        if (out) {
+          pos.copy(out);
+          vel.set(0, 0, 0);
+          onGround = false;
+          peakY = out.y;
+          camSnap = true;
+          if (danceId === "rest-ride") setDance(null, true);
+        }
+      }
+      if (flipLock) {
+        pos.copy(flipLock.pos);
+        vel.set(0, 0, 0);
+        onGround = false;
+        peakY = pos.y;
+        modelYaw = flipLock.yaw;
+        swimming = false;
+        if (danceId !== "rest-ride") setDance("rest-ride", true);
+        camYaw = flipLock.yaw + Math.PI;
+      } else if (snowWar.riding()) {
         // On a Snow War snowmobile: the same keys and stick drive it.
         const r = snowWar.ride(dt, {
           throttle: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - tm.y,
@@ -11486,6 +11585,9 @@ export default function City() {
         modelHolder.rotation.x += (0 - modelHolder.rotation.x) * Math.min(1, dt * 8);
         modelHolder.rotation.z += (0 - modelHolder.rotation.z) * Math.min(1, dt * 8);
       }
+      // Astride a Flipper animal the body goes where the animal's back goes,
+      // flips and spins included.
+      if (flipQuat) modelHolder.quaternion.copy(flipQuat);
 
       if (thrusting) jetAloft = true;
       else if (onGround || swimming || activeMountRef.current) jetAloft = false;
@@ -12713,6 +12815,10 @@ export default function City() {
             setRoadsterUi((prev) => (sameRoadsterUi(prev, ru) ? prev : ru));
           }
           {
+            const fu = flipper.ui(pp);
+            setFlipperUi((prev) => (sameFlipperUi(prev, fu) ? prev : fu));
+          }
+          {
             const ju = angelJets.ui(pp);
             setJetUi((prev) =>
               prev && prev.near === ju.near && prev.flying === ju.flying && prev.rolling === ju.rolling &&
@@ -13883,6 +13989,7 @@ export default function City() {
           const airShot = airport.cameraShot();
           const jetShot = angelJets.cameraShot();
           const carShot = roadster.cameraShot();
+          const flipShot = flipper.cameraShot(camera.aspect);
           const parkShot = park.cameraShot(camera.aspect);
           const burjShot = parkShot ? null : burj.cameraShot(camera.aspect) ?? wilds.cameraShot(camera.aspect);
           const flyId = flyoverRef.current;
@@ -13898,7 +14005,7 @@ export default function City() {
           const metroShot = devS || storyShot ? null : metro.cameraShot();
           const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect) ?? ballpark.cameraShot(camera.aspect);
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
-          const shot = devS ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const shot = devS ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           if (shot) {
             camera.position.copy(shot.eye);
@@ -13909,7 +14016,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!golfShot && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
+            if (!golfShot && !(flipShot && shot === flipShot) && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -14484,6 +14591,8 @@ export default function City() {
       angelJets.dispose();
       jetsRef.current = null;
       roadster.dispose();
+      flipper.dispose();
+      flipperRef.current = null;
       roadsterRef.current = null;
       roadsterSpawnRef.current = null;
       roadsterActRef.current = null;
@@ -14748,6 +14857,7 @@ export default function City() {
       else if (spawn === "hill" || spawn === "summit" || spawn === "crooked" || spawn === "cablecar") hillSpawnRef.current?.(spawn);
       else if (spawn === "ballpark") ballparkSpawnRef.current?.();
       else if (spawn === "roadster") roadsterSpawnRef.current?.();
+      else if (spawn === "flipper" || spawn === "portal") flipperSpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
@@ -16326,6 +16436,16 @@ export default function City() {
         onBook={(d, cargo) => airportBookRef.current?.(d, cargo)}
         onClose={() => setAirportOpen(false)}
         onSkip={() => airportRef.current?.skip()}
+      />
+      <FlipperHud
+        ui={flipperUi}
+        touch={isTouch}
+        onOpen={() => flipperRef.current?.open()}
+        onClose={() => flipperRef.current?.close()}
+        onChoose={(k) => flipperChooseRef.current?.(k)}
+        onLeave={() => flipperRef.current?.leave()}
+        onBoost={(on) => { flipperBtnRef.current.boost = on; }}
+        onDive={(on) => { flipperBtnRef.current.dive = on; }}
       />
       <RoadsterHud
         ui={roadsterUi}

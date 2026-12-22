@@ -9,7 +9,7 @@
  * you), everything numerous is instanced, everything that glows is additive.
  */
 import * as THREE from "three";
-import { WAVE_GLSL, waveH, type Ring, type Spark, type RingKind } from "./course";
+import { bigSwell, WAVE_GLSL, waveH, type Ring, type Spark, type RingKind } from "./course";
 
 export const TRAIL_N = 48;
 const MOON_DIR = new THREE.Vector3(-0.42, 0.1, 0.9).normalize();
@@ -139,6 +139,7 @@ export function buildWorld(opts: { phone: boolean }): World {
     uTrail: { value: trail },
     uFog: { value: FOG_COLOR.clone() },
     uFogD: { value: 0.0021 },
+    uBig: { value: 0 },
   };
   const oceanMat = keep(new THREE.ShaderMaterial({
     uniforms: oceanU,
@@ -585,6 +586,7 @@ export function buildWorld(opts: { phone: boolean }): World {
       mantaMesh.instanceMatrix.needsUpdate = true;
 
       // Stacks and arches along the course.
+      oceanU.uBig.value = bigSwell();
       placeStacks(o.rings);
       for (const a of arches) if (a.ring >= 0 && !o.rings.some((r) => r.i === a.ring) && o.rings[0] && a.ring < o.rings[0].i - 2) { a.g.visible = false; a.ring = -1; }
 
