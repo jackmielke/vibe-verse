@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-garden-guard",
+    date: "2026-12-22",
+    emoji: "🌻",
+    title: "Garden Guard replaces the Root Pack",
+    body: "Vibe Quest's Boss Rush is now Garden Guard, one fight in three phases. Big Dig the Shovel slams down on one side of the garden, so run to the other side and shoot it till it snaps. Lenny the Lizard watches the flies trace a triangle, a circle or a square, then his tongue follows the same path, so stay off the line. Last, a fly that drank super fertilizer grows huge and spits three glowing triangles at a time, each flying straight in its own random direction. Jack's design.",
+    tag: "new",
+    route: "/vibequest",
+    world: "Vibe Quest",
+  },
+  {
     id: "2026-12-22-sky-explorer-sound",
     date: "2026-12-22",
     emoji: "🎺",

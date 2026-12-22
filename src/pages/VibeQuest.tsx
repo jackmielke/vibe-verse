@@ -33,7 +33,7 @@ const MODE_NAMES: Partial<Record<GameMode, string>> = {
   classic: 'Classic Mode (vs the Vibe Police)',
   zombie: 'Zombie Mode',
   'candy-run': 'Candy Run',
-  'boss-rush': 'Boss Rush (the Root Pack)',
+  'boss-rush': 'Garden Guard (the Shovel, the Lizard and the Super Fly)',
   'star-wars-shooter': 'Metal Mechanics (boss fight vs the Metal Mechanic)',
   'multiplayer-fighter': '2P Fighter',
   'multiplayer-boss-rush': 'Co-op Sloopy',
