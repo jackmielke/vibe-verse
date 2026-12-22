@@ -525,7 +525,7 @@ function drawHead(ctx: Ctx, fury: number, t: number) {
 
 // ---------------------------------------------------------------- knights
 
-export type KnightKind = 'bow' | 'sword' | 'horse';
+export type KnightKind = 'dagger' | 'sword' | 'horse';
 
 export interface KnightPose {
   kind: KnightKind;
@@ -535,14 +535,15 @@ export interface KnightPose {
   falling: boolean; crouch: number;
   /** Melee swing 0..1 (0 when not striking). */
   strike: number;
-  /** 0..1 as the bow is drawn before a shot. */
+  /** Unused since the archers became daggermen; kept so callers need not change. */
   draw: number;
   shield: number; shieldMax: number; shieldFlash: number;
 }
 
 /** A knight on foot, feet at the origin, facing +x. 74 px tall before scaling. */
 export function drawFootKnight(ctx: Ctx, P: KnightPose) {
-  const bow = P.kind === 'bow';
+  // the daggerman wears the old bowman's green hood and tunic
+  const bow = P.kind === 'dagger';
   const swing = Math.sin(P.phase) * (P.running ? 0.85 : 0.5);
   const lean = P.running ? 0.18 : P.strike > 0 ? (P.strike < 0.6 ? -0.15 : 0.22) : 0;
   ctx.rotate(lean);
@@ -564,10 +565,6 @@ export function drawFootKnight(ctx: Ctx, P: KnightPose) {
     ctx.fillStyle = '#3f6b35';
     ctx.beginPath(); ctx.moveTo(-13, -58); ctx.lineTo(13, -58); ctx.lineTo(16, -26); ctx.lineTo(-16, -26); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#5a3f28'; ctx.fillRect(-14, -38, 28, 4);
-    // quiver on the back
-    ctx.fillStyle = '#6b4a2e'; ctx.beginPath(); ctx.roundRect(-18, -66, 8, 26, 3); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#e8dcc0'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-16 + i * 2.5, -66); ctx.lineTo(-17 + i * 2.5, -72); ctx.stroke(); }
     ctx.strokeStyle = ink; ctx.lineWidth = 2;
   } else {
     ctx.fillStyle = '#9aa3ad';
@@ -601,23 +598,20 @@ export function drawFootKnight(ctx: Ctx, P: KnightPose) {
     return;
   }
   if (bow) {
-    // bow held out front, string pulled back as the shot builds
-    const pull = P.draw;
-    ctx.save(); ctx.translate(16, -50);
-    ctx.strokeStyle = '#6b4220'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(-8, 0, 20, -1.1, 1.1); ctx.stroke();
-    const tx = -8 + Math.cos(1.1) * 20, ty = Math.sin(1.1) * 20;
-    ctx.strokeStyle = '#efe6d0'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(tx, -ty); ctx.lineTo(tx - pull * 12, 0); ctx.lineTo(tx, ty); ctx.stroke();
-    if (pull > 0.1) {
-      ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(tx - pull * 12, 0); ctx.lineTo(tx - pull * 12 + 30, 0); ctx.stroke();
-    }
-    ctx.restore();
-    // arms: one holding the bow, one at the string
+    // the dagger arm: drawn back on the wind-up, then a quick stab forward
+    const k = P.strike;
+    const reach = k > 0 ? (k < 0.6 ? -10 * (k / 0.6) : -10 + 26 * Math.sin(((k - 0.6) / 0.4) * Math.PI * 0.5)) : 0;
+    const tilt = k > 0 && k < 0.6 ? -0.5 * (k / 0.6) : 0;
+    ctx.save(); ctx.translate(2 + reach, -48); ctx.rotate(tilt);
     ctx.fillStyle = '#3f6b35'; ctx.strokeStyle = ink; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(2, -54, 18, 7, 3); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.roundRect(-4 - P.draw * 6, -53, 12, 7, 3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-4, -4, 18, 8, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e0b48c'; ctx.beginPath(); ctx.arc(15, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // the dagger: a short guard and a pointed blade
+    ctx.fillStyle = '#5a3f28'; ctx.fillRect(16, -2, 6, 4);
+    ctx.fillStyle = '#c9a43a'; ctx.fillRect(21, -5, 3, 10);
+    ctx.fillStyle = '#e4e9ee'; ctx.strokeStyle = '#5c646e'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(24, -2.5); ctx.lineTo(38, 0); ctx.lineTo(24, 2.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
     return;
   }
   // sword arm: raised behind on the wind-up, brought down on the slash

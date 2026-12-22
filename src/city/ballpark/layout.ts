@@ -147,13 +147,11 @@ export function atPlate(x: number, z: number) {
 /** Release height over the mound and where the ball crosses the plate. */
 export const RELEASE_Y = 1.9;
 /** The windup, so you can see it coming. */
-export const WINDUP = 1.3;
+export const WINDUP = 1.7;
 /** Between pitches, after the ball is dead. */
 export const BETWEEN = 1.6;
 /** From the press to the bat reaching the zone. */
 export const SWING_LAG = 0.11;
-/** Half the timing window: beyond this the bat misses. */
-export const WINDOW = 0.16;
 
 /** The strike zone over the plate: half-width, and bottom and top above the field. */
 export const ZONE = { x: 0.3, y0: 0.5, y1: 1.15 } as const;
@@ -181,14 +179,14 @@ export interface Pitch {
 }
 
 /**
- * The pitch sequence for a round, from a seed. The first two are meatballs
+ * The pitch sequence for a round, from a seed. The first three are meatballs
  * down the middle; after that Robo-Ace mixes heaters, changeups, sliders
  * and curves, and paints corners, and some miss the zone (take those).
  */
 export function pitchFor(seed: number, n: number): Pitch {
   const r = hash(seed * 131 + n * 977);
-  const kind: PitchKind = n < 2 ? "meatball" : r < 0.3 ? "meatball" : r < 0.5 ? "heater" : r < 0.66 ? "changeup" : r < 0.84 ? "slider" : "curve";
-  const speed = { meatball: 23, heater: 28, changeup: 19, slider: 24.5, curve: 21 }[kind] + (hash(seed + n * 7) - 0.5) * 1.2;
+  const kind: PitchKind = n < 3 ? "meatball" : r < 0.36 ? "meatball" : r < 0.54 ? "heater" : r < 0.66 ? "changeup" : r < 0.84 ? "slider" : "curve";
+  const speed = { meatball: 21, heater: 25.5, changeup: 18, slider: 22.5, curve: 19.5 }[kind] + (hash(seed + n * 7) - 0.5) * 1.2;
   const u = hash(seed * 17 + n * 31);
   const v = hash(seed * 29 + n * 53);
   const spread = kind === "meatball" ? 0.45 : 1.25;
@@ -224,12 +222,22 @@ function hash(n: number) {
 
 /** Holding the swing loads it: full power after this many seconds. */
 export const LOAD_TIME = 0.6;
-/** The contact ring's radius with no load (metres at the plate), and how much a full load shrinks it. */
-export const SWEET = 0.16;
+/**
+ * The contact ring's radius with no load (metres at the plate), and how much
+ * a full load shrinks it. Jack (Dec 22 2026) found it "really hard just to
+ * swing", so the ring, the reach and the timing window are all wider than
+ * they were, a load costs less of them, and the ring is nudged part of the
+ * way onto the ball (`ASSIST`).
+ */
+export const SWEET = 0.21;
 /** Past the ring the bat can still get a piece of it, weakly. */
-export const REACH = 0.1;
-export const windowFor = (power: number) => WINDOW * (1 - 0.3 * power);
-export const sweetFor = (power: number) => SWEET * (1 - 0.35 * power);
+export const REACH = 0.13;
+/** Half the timing window: beyond this the bat misses. */
+export const WINDOW = 0.21;
+/** How much of the ring's miss the bat forgives: 0.6 means it plays as if 60% as far off. */
+export const ASSIST = 0.6;
+export const windowFor = (power: number) => WINDOW * (1 - 0.2 * power);
+export const sweetFor = (power: number) => SWEET * (1 - 0.25 * power);
 
 export interface Hit {
   /** Exit speed (m/s), launch angle and spray angle (radians). */
@@ -238,6 +246,8 @@ export interface Hit {
   phi: number;
   /** 0..1, how square it was hit. */
   q: number;
+  /** Backspin (+, carries) or topspin (-, dives), as a lift coefficient. */
+  spin?: number;
 }
 
 /**
@@ -253,42 +263,236 @@ export function contact(err: number, jitter: [number, number] = [0.5, 0.5], aim:
   const a = Math.abs(err);
   if (a > w) return null;
   const r = sweetFor(power);
-  const d = Math.hypot(aim[0], aim[1]);
+  const ax = aim[0] * ASSIST;
+  const ay = aim[1] * ASSIST;
+  const d = Math.hypot(ax, ay);
   if (d > r + REACH) return null;
-  const qt = 1 - a / w;
-  const core = r * 0.35;
+  // Forgiving near the middle of the window, falling away at its edges.
+  const qt = 1 - Math.pow(a / w, 1.6);
+  const core = r * 0.5;
   const qa = d <= core ? 1 : Math.max(0, 1 - Math.pow((d - core) / (r - core + REACH), 1.4));
   const q = qt * qa;
-  const ev = 18 + 16 * q + 9 * power * q + (jitter[0] - 0.5) * 2.4;
-  // Square contact lifts it at about 28 degrees. Ring above the ball tops it
+  const ev = 12 + 31 * q + 9 * power * q + (jitter[0] - 0.5) * 2.4;
+  // Square contact lifts it at about 27 degrees. Ring above the ball tops it
   // into the dirt; ring under it gets under it and skies it. A mistimed bat
   // glances it one way or the other.
   const miss = 1 - qt;
-  const deg = 28 + (jitter[1] - 0.5) * 6 + (jitter[0] < 0.5 ? -34 : 30) * miss * miss * 1.6 - (aim[1] / (r + REACH)) * 38;
-  const theta = (deg * Math.PI) / 180;
+  const deg = 27 + (jitter[1] - 0.5) * 6 + (jitter[0] < 0.5 ? -34 : 30) * miss * miss * 1.6 - (ay / (r + REACH)) * 40;
+  const theta = Math.max(-0.2, Math.min(1.25, (deg * Math.PI) / 180));
   // Lefty: early pulls it to right field (positive), late slices it to left.
-  const phi = (-err / w) * ((52 * Math.PI) / 180) + (jitter[1] - 0.5) * 0.08 - aim[0] * 0.5;
-  return { ev, theta: Math.max(-0.2, Math.min(1.25, theta)), phi, q };
+  const phi = (-err / w) * ((52 * Math.PI) / 180) + (jitter[1] - 0.5) * 0.08 - ax * 0.5;
+  return { ev, theta, phi, q, spin: spinFor(theta) };
 }
+
+/** A ball hit up gets backspin and carries; one hit down gets topspin and dives. */
+export const spinFor = (theta: number) => (theta > 0.12 ? 0.17 + 0.05 * Math.min(1, theta) : -0.08);
 
 export const G = 9.8;
 /** Bat height at contact. */
 export const CONTACT_Y = 0.9;
 
-/** Where a batted ball is t seconds after contact (local, y above the field). Drag-free, which is what makes a homer read as a homer. */
-export function flightAt(h: Hit, t: number): [number, number, number] {
-  const [dx, dz] = sprayDir(h.phi);
-  const vh = h.ev * Math.cos(h.theta);
-  const d = vh * t;
-  return [PLATE.x + dx * d, CONTACT_Y + h.ev * Math.sin(h.theta) * t - 0.5 * G * t * t, PLATE.z + dz * d];
+// ---- The ball in the air ------------------------------------------------------------
+
+/**
+ * Air: quadratic drag, and Magnus lift from the spin, as accelerations per
+ * (m/s)^2. A real baseball (145 g, 7.3 cm) has a drag coefficient of about
+ * 0.33; this ball is a touch slicker (0.27), which is the one arcade liberty,
+ * so a hit carries the way it feels like it should.
+ */
+export const AIR = { drag: 0.0047, lift: 0.0174 } as const;
+/** Simulation step, and the longest a batted ball is followed. */
+export const FLY_DT = 1 / 120;
+export const FLY_MAX = 12;
+
+/** Bearing from the plate (spray sense) and distance, of a local point. */
+export function bearingOf(x: number, z: number): { phi: number; r: number } {
+  const dx = x - PLATE.x;
+  const dz = z - PLATE.z;
+  return { phi: Math.atan2(dx, -dz), r: Math.hypot(dx, dz) };
 }
 
-/** When the ball comes down to height y (above the field). */
-export function landTime(h: Hit, y = 0): number {
-  const vy = h.ev * Math.sin(h.theta);
-  const c = CONTACT_Y - y;
-  return (vy + Math.sqrt(vy * vy + 2 * G * c)) / G;
+/**
+ * What a ball comes down on at (x, z), height above the field: the sea past
+ * the island's rim, the outfield bleachers and the lower bowl where they
+ * stand, the field everywhere else.
+ */
+export function floorAt(x: number, z: number): number {
+  if (Math.hypot(x, z) > BALLPARK_R - 0.5) return -FIELD_Y;
+  const { phi, r } = bearingOf(x, z);
+  const a = Math.abs(phi);
+  if (a >= STANDS.from && a <= STANDS.to && r >= STANDS.r0 && r <= standsOuter()) {
+    return STANDS.rise * Math.min(STANDS.tiers, Math.floor((r - STANDS.r0) / STANDS.depth) + 1);
+  }
+  if (phi >= -FOUL && phi < COVE_FROM) {
+    const f = fenceAt(phi) + 0.6;
+    if (r > f) {
+      const back = BLEACH.back;
+      const u = Math.min(1, (Math.hypot(x, z) - Math.hypot(...sprayAt(phi, f))) / Math.max(1, back - Math.hypot(...sprayAt(phi, f))));
+      const fh = fenceHeightAt(phi);
+      return fh + (BLEACH.h - fh) * Math.max(0, u);
+    }
+  }
+  return 0;
 }
+const sprayAt = (phi: number, r: number): [number, number] => {
+  const [dx, dz] = sprayDir(phi);
+  return [PLATE.x + dx * r, PLATE.z + dz * r];
+};
+
+export interface Flight {
+  /** Positions every FLY_DT seconds (local x, y above the field, z), until it stops. */
+  pts: Float32Array;
+  n: number;
+  /** Seconds to the first thing that decides it: a landing, the wall, the stands, the sea. */
+  tDecide: number;
+  /** It cleared the fence in fair territory, and when (seconds, -1 if not). */
+  over: boolean;
+  tOver: number;
+  /** It hit the wall below the top. */
+  wall: boolean;
+  /** It came down in the sea. */
+  sea: boolean;
+}
+
+/**
+ * Fly a batted ball for real: gravity, drag, backspin lift, the outfield wall
+ * (a ball under the top of it bounces back onto the warning track), the
+ * stands and bleachers (it stops where it lands), the field (it bounces and
+ * rolls to a stop) and the sea off the rim. `obstacles: false` flies it over
+ * an endless flat field, which is how far it *would* have gone.
+ */
+export function fly(h: Hit, obstacles = true, from: [number, number, number] = [PLATE.x, CONTACT_Y, PLATE.z]): Flight {
+  const [dx, dz] = sprayDir(h.phi);
+  let x = from[0];
+  let y = from[1];
+  let z = from[2];
+  let vx = dx * h.ev * Math.cos(h.theta);
+  let vz = dz * h.ev * Math.cos(h.theta);
+  let vy = h.ev * Math.sin(h.theta);
+  let spin = h.spin ?? spinFor(h.theta);
+  const max = Math.ceil(FLY_MAX / FLY_DT);
+  const pts = new Float32Array((max + 1) * 3);
+  let n = 0;
+  const push = () => {
+    pts[n * 3] = x;
+    pts[n * 3 + 1] = y;
+    pts[n * 3 + 2] = z;
+    n++;
+  };
+  push();
+  let tDecide = -1;
+  let tOver = -1;
+  let over = false;
+  let wall = false;
+  let sea = false;
+  let rolling = false;
+  const decide = (t: number) => {
+    if (tDecide < 0) tDecide = t;
+  };
+  for (let i = 1; i <= max; i++) {
+    const t = i * FLY_DT;
+    const sp = Math.hypot(vx, vy, vz);
+    if (!rolling) {
+      // Drag against the velocity; lift square to it, in the vertical plane of travel.
+      const vh = Math.hypot(vx, vz) || 1e-6;
+      const ax = -AIR.drag * sp * vx - AIR.lift * spin * sp * vy * (vx / vh);
+      const az = -AIR.drag * sp * vz - AIR.lift * spin * sp * vy * (vz / vh);
+      const ay = -G - AIR.drag * sp * vy + AIR.lift * spin * sp * vh;
+      vx += ax * FLY_DT;
+      vy += ay * FLY_DT;
+      vz += az * FLY_DT;
+      spin *= 1 - 0.02 * FLY_DT;
+    } else {
+      const vh = Math.hypot(vx, vz);
+      const k = vh > 1e-3 ? Math.max(0, vh - 5.5 * FLY_DT) / vh : 0;
+      vx *= k;
+      vz *= k;
+      vy = 0;
+    }
+    const px = x;
+    const pz = z;
+    x += vx * FLY_DT;
+    y += vy * FLY_DT;
+    z += vz * FLY_DT;
+    if (!obstacles) {
+      if (y <= 0 && vy < 0) {
+        y = 0;
+        push();
+        decide(t);
+        break;
+      }
+      push();
+      continue;
+    }
+    // The wall: crossing the fence going out.
+    const b0 = bearingOf(px, pz);
+    const b1 = bearingOf(x, z);
+    if (Math.abs(b1.phi) <= FOUL && !over) {
+      const f = fenceAt(b1.phi);
+      if (b0.r < f && b1.r >= f) {
+        // Only a ball still on the fly can clear it; a bouncer that hops it is held up.
+        if (y > fenceHeightAt(b1.phi) && tDecide < 0) {
+          over = true;
+          tOver = t;
+        }
+        else {
+          wall = true;
+          decide(t);
+          // Back off it, onto the warning track.
+          const ux = (x - PLATE.x) / b1.r;
+          const uz = (z - PLATE.z) / b1.r;
+          const out = vx * ux + vz * uz;
+          vx -= 1.4 * out * ux;
+          vz -= 1.4 * out * uz;
+          vx *= 0.8;
+          vz *= 0.8;
+          x = PLATE.x + ux * (f - 0.25);
+          z = PLATE.z + uz * (f - 0.25);
+        }
+      }
+    }
+    const fl = floorAt(x, z);
+    if (y <= fl && vy <= 0) {
+      y = fl;
+      decide(t);
+      if (fl < -1) {
+        sea = true;
+        push();
+        break;
+      }
+      if (fl > 0.05) {
+        // In the stands or the bleachers: somebody has it.
+        push();
+        break;
+      }
+      if (!rolling) {
+        if (-vy < 1.6) rolling = true;
+        else {
+          vy = -vy * 0.34;
+          vx *= 0.72;
+          vz *= 0.72;
+          spin = 0;
+        }
+      }
+    }
+    push();
+    if (rolling && Math.hypot(vx, vz) < 0.05) break;
+  }
+  if (tDecide < 0) tDecide = (n - 1) * FLY_DT;
+  return { pts: pts.subarray(0, n * 3), n, tDecide, tOver, over, wall, sea };
+}
+
+/** Where a flight is t seconds after contact (local, y above the field), between samples. */
+export function flightPos(f: Flight, t: number): [number, number, number] {
+  const u = Math.max(0, Math.min(f.n - 1, t / FLY_DT));
+  const i = Math.min(f.n - 2, Math.floor(u));
+  if (i < 0) return [f.pts[0], f.pts[1], f.pts[2]];
+  const k = u - i;
+  const a = i * 3;
+  const b = a + 3;
+  return [f.pts[a] + (f.pts[b] - f.pts[a]) * k, f.pts[a + 1] + (f.pts[b + 1] - f.pts[a + 1]) * k, f.pts[a + 2] + (f.pts[b + 2] - f.pts[a + 2]) * k];
+}
+export const flightEnd = (f: Flight) => (f.n - 1) * FLY_DT;
 
 /** Spray angle from which a homer clears into the cove rather than the bleachers. */
 export const COVE_FROM = 0.12;
@@ -298,44 +502,46 @@ export const BLEACH = { h: 8, back: BALLPARK_R - 3 } as const;
 export type Verdict = "homer" | "splash" | "foul" | "out";
 export interface Outcome {
   verdict: Verdict;
-  /** Horizontal distance from the plate where it came down (metres), and that in feet. */
+  /** How far it would have carried on a flat field (metres), and that in feet. */
   dist: number;
   feet: number;
-  /** Seconds until it lands (the field, or the sea for a splash hit). */
+  /** Seconds until it is decided: a landing, the wall, or for a homer the moment it clears the fence. */
   t: number;
-  /** Where it comes down (local x, z). */
+  /** Where it was decided (local x, z). */
   land: [number, number];
+  /** The whole flight, bounces and roll included, for drawing. */
+  flight: Flight;
 }
 
 /** Over the fence, in the bay, foul, or caught. */
 export function judge(h: Hit): Outcome {
-  const [dx, dz] = sprayDir(h.phi);
-  const vh = Math.max(0.01, h.ev * Math.cos(h.theta));
-  const tField = landTime(h, 0);
-  const dist = vh * tField;
-  const land: [number, number] = [PLATE.x + dx * dist, PLATE.z + dz * dist];
+  const free = fly(h, false);
+  const fp = flightPos(free, flightEnd(free));
+  const dist = Math.hypot(fp[0] - PLATE.x, fp[2] - PLATE.z);
   const feet = Math.round(dist * 3.281);
-  if (Math.abs(h.phi) > FOUL) return { verdict: "foul", dist, feet, t: tField, land };
-  const fence = fenceAt(h.phi);
-  const tf = fence / vh;
-  const yAtFence = CONTACT_Y + h.ev * Math.sin(h.theta) * tf - 0.5 * G * tf * tf;
-  if (h.theta <= 0 || dist < fence || yAtFence < fenceHeightAt(h.phi)) return { verdict: "out", dist, feet, t: tField, land };
+  const f = fly(h, true);
+  const at = flightPos(f, f.tDecide);
+  const land: [number, number] = [at[0], at[2]];
+  const base = { dist, feet, t: f.tDecide, land, flight: f };
+  if (Math.abs(h.phi) > FOUL) return { verdict: "foul", ...base };
+  if (!f.over || h.theta <= 0) return { verdict: "out", ...base };
   // Over. Left of right-centre the outfield bleachers catch it; to right
   // field there is nothing behind the short wall but Vibe Cove.
-  if (h.phi >= COVE_FROM && Math.hypot(land[0], land[1]) > BALLPARK_R - 1) {
-    const tSea = landTime(h, -FIELD_Y);
-    const ds = vh * tSea;
-    return { verdict: "splash", dist, feet, t: tSea, land: [PLATE.x + dx * ds, PLATE.z + dz * ds] };
-  }
-  return { verdict: "homer", dist, feet, t: tField, land };
+  const t = Math.min(f.tDecide, f.tOver + 0.25);
+  if (f.sea && h.phi >= COVE_FROM) return { verdict: "splash", ...base, t };
+  return { verdict: "homer", ...base, t };
 }
 
 // ---- A round ------------------------------------------------------------------------
 
-/** Five outs (Jack, Dec 9: ten was too many). A take is not an out; any swing that is not a homer is. */
+/**
+ * Five outs (Jack, Dec 9: ten was too many). A take is not an out; any swing
+ * that is not a homer is. Big Sal's record went from 4 to 6 when hitting got
+ * easier (Dec 22).
+ */
 export const OUTS = 5;
 /** Big Sal's park record: hit more than this to win the Golden Bat. */
-export const CHAMP = 4;
+export const CHAMP = 6;
 export const CHAMP_NAME = "Big Sal";
 
 export const PAY = {

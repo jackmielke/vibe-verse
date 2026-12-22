@@ -320,6 +320,7 @@ import {
 } from "@/components/city/islandSpawns";
 import { buildUnderground, makeNinjaPortal, type UndergroundWorld } from "@/components/city/underground";
 import { findPOI, listPOIs, registerPOI } from "@/world/worldIndex";
+import { provideSpot } from "@/lib/vibeSpot";
 import { IOS_APP } from "@/lib/iosApp";
 import { isBlocked, noteSafetyContent, openSafety, subscribeSafety } from "@/safety/safety";
 import { useWorldStamp } from "@/hooks/use-world-stamp";
@@ -1491,6 +1492,7 @@ export default function City() {
   const ballparkSpawnRef = useRef<(() => void) | null>(null);
   const ballparkActRef = useRef<(() => void) | null>(null);
   const ballparkLeaveRef = useRef<(() => void) | null>(null);
+  const ballparkStandRef = useRef<(() => void) | null>(null);
   // The Night Market (src/city/nightMarket): a farmers market by day, a night market after dark.
   const marketRef = useRef<NightMarket | null>(null);
   // Vibe Pier (src/city/pier): the Sunset Wheel, the carousel, carnival games.
@@ -5345,6 +5347,22 @@ export default function City() {
     const lawns = createLawns({ scene, quality: grassTier(glitchGuard.tier.key), snow: snowCover.uniform });
     lawns.setQuality(grassTier(glitchGuard.tier.key));
     const offLawnGuard = glitchGuard.onChange((tier) => lawns.setQuality(grassTier(tier.key)));
+    /* The traffic fleet is instanced and never frustum culled, so its
+       shadow is about 1.4 million triangles drawn a second time every frame
+       wherever you look. On Low and Lowest (a machine that is already
+       struggling, or one that picked them) the cars stop casting it. Shadow
+       casting is per object, so this never recompiles a shader. */
+    const fleetShadows = (key: string) => {
+      const on = key === "high" || key === "balanced";
+      district.traffic.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        if (m.userData.fleetShadow === undefined) m.userData.fleetShadow = m.castShadow;
+        m.castShadow = on && !!m.userData.fleetShadow;
+      });
+    };
+    fleetShadows(glitchGuard.tier.key);
+    const offFleetGuard = glitchGuard.onChange((tier) => fleetShadows(tier.key));
     (window as unknown as Record<string, unknown>).__cityLawns = lawns;
 
     // ---- The Deep Blue: Atlantis in its crater off the carrier, Barnacle
@@ -5546,6 +5564,8 @@ export default function City() {
     let parkRiding = false;
     let circusYaw = 0;
     let circusSpaceWas = false;
+    // Just sat down in the ballpark stands: turn the view to the field once.
+    let ballparkSeatWas = false;
     /** The bench spot you are sitting on, or null. Held with the `rest-bench` pose. */
     let benchSeat: BenchSpot | null = null;
     let danceWeight = 0;
@@ -7004,6 +7024,10 @@ export default function City() {
         // In the air E only reminds you that ejecting is now a held P.
         e.preventDefault();
         jetsRef.current.act(player.position);
+      } else if (e.code === "KeyE" && enteredRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.seated())) {
+        // At the plate E is the swing (down loads, up lets go); in a seat it stands you up.
+        e.preventDefault();
+        if (!e.repeat) ballparkActRef.current?.();
       } else if (e.code === "KeyE" && !e.repeat && enteredRef.current) {
         questEHeld = true;
         if (snowWar.riding() || (drivingKartRef.current < 0 && !activeMountRef.current && snowWar.near(player.position))) {
@@ -7033,7 +7057,7 @@ export default function City() {
         } else if (snowPlay.sled.near(player.position) && drivingKartRef.current < 0) {
           e.preventDefault();
           snowPlay.sled.begin();
-        } else if (drivingKartRef.current < 0 && !activeMountRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.lifting() || ballparkRef.current.ui().near || ballparkRef.current.ui().lift)) {
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && ballparkRef.current && (ballparkRef.current.batting() || ballparkRef.current.lifting() || ballparkRef.current.ui().near || ballparkRef.current.ui().lift || ballparkRef.current.ui().seat)) {
           e.preventDefault();
           ballparkActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && circusRef.current && (circusRef.current.riding() || circusRef.current.knifeActive() || circusRef.current.ui().action || circusRef.current.ui().mode !== "walk")) {
@@ -7083,7 +7107,10 @@ export default function City() {
     };
     window.addEventListener("keydown", onToggleView);
     const onQuestKeyUp = (e: KeyboardEvent) => {
-      if (e.code === "KeyE") questEHeld = false;
+      if (e.code === "KeyE") {
+        questEHeld = false;
+        ballparkRef.current?.actUp();
+      }
       if (e.code === "KeyP") jetsRef.current?.holdEject(false);
     };
     // A held P must not stay held if the tab loses focus mid-hold.
@@ -7926,6 +7953,25 @@ export default function City() {
       };
       (window as unknown as Record<string, unknown>).__cityLiveMap = liveMapRef.current;
     }
+    // ---- Ask Vibey's "you are here" (src/lib/vibeSpot.ts): the nearest
+    // named place and where you stand, worked out only when the panel asks.
+    const offVibeySpot = provideSpot("city", () => {
+      const me = liveMapRef.current?.me();
+      if (!me) return null;
+      let best = "";
+      let bestD = Infinity;
+      for (const p of liveMapRef.current?.places() ?? []) {
+        const d = Math.hypot(p.x - me.x, p.z - me.z);
+        if (d < bestD) {
+          bestD = d;
+          best = p.name;
+        }
+      }
+      const at = `x ${Math.round(me.x)}, y ${Math.round(me.y)}, z ${Math.round(me.z)}`;
+      if (!best) return `standing at ${at}`;
+      const near = bestD < 25 ? `at ${best}` : `${Math.round(bestD)} m from ${best}`;
+      return `${near} (${at})${me.y > 30 ? ", up in the air" : ""}`;
+    });
     // ---- Back from a surprise reload: stand where you were standing.
     {
       const note = resumeRef.current;
@@ -9420,11 +9466,21 @@ export default function City() {
     };
     ballparkActRef.current = () => {
       ensureAudioRef.current?.();
-      if (ballpark.batting()) {
-        ballparkLeaveRef.current?.();
+      if (ballpark.seated()) {
+        ballparkStandRef.current?.();
         return;
       }
+      ballparkSeatWas = false;
       ballpark.act(player.position);
+    };
+    ballparkStandRef.current = () => {
+      ballparkSeatWas = false;
+      const d = ballpark.standUp();
+      if (!d) return;
+      player.position.copy(d);
+      vel.set(0, 0, 0);
+      onGround = false;
+      if (danceId === "rest-bench") setDance(null, true);
     };
     ballparkLeaveRef.current = () => {
       const d = ballpark.leave();
@@ -9445,7 +9501,10 @@ export default function City() {
       },
       act: () => ballparkActRef.current?.(),
       swing: () => ballpark.swing(),
-      swingAt: (err: number, aim?: [number, number], power?: number) => ballpark.swingAt(err, aim, power),
+      swingAt: (err: number, aim?: [number, number], power?: number) => {
+        const o = ballpark.swingAt(err, aim, power);
+        return o && { verdict: o.verdict, feet: o.feet, t: o.t, land: o.land };
+      },
       press: () => ballpark.press(),
       release: () => ballpark.release(),
       aim: (nx: number, ny: number) => ballpark.aimAtNdc(nx, ny),
@@ -9456,6 +9515,20 @@ export default function City() {
       ui: () => ballpark.ui(),
       debug: () => ballpark.debug(),
       ride: (dir: "up" | "down") => ballpark.ride(dir),
+      actUp: () => ballpark.actUp(),
+      sit: () => {
+        ballparkSeatWas = false;
+        return ballpark.sit(player.position);
+      },
+      stand: () => ballparkStandRef.current?.(),
+      seated: () => ballpark.seated(),
+      gameAt: (sec: number | null) => ballpark.gameAt(sec),
+      stands: () => {
+        // On the field by the third-base side of the lower bowl, for a seat.
+        ballpark.leave();
+        player.position.set(ballpark.spawn.x - 13, ballpark.spawn.y, ballpark.spawn.z - 30);
+        vel.set(0, 0, 0);
+      },
       hill: () => {
         ballpark.leave();
         player.position.copy(ballpark.entrance);
@@ -10131,6 +10204,12 @@ export default function City() {
     const snapIndoors = (p: THREE.Vector3) =>
       cinema.contains(p) || hideouts.contains(p) || arcade.contains(p) || club.contains(p) ||
       opera.contains(p) || gallery.contains(p) || ashram.inHall(p) || landmarks.indoors(p) || airport.indoors(p) || heights.contains(p) || chinatown.indoors(p) || dude.indoors(p);
+    /* Only the opt-in CityLoader (?loader, ?entry=carousel) ever shows the
+       kept frame. Copying the WebGL canvas into a 2D one is a GPU readback
+       plus a JPEG encode and a localStorage write on the main thread: a
+       visible hitch every 30 s on a modest laptop, for a picture nobody on
+       the default entry sees. */
+    const keepsLastFrame = loaderRequested();
     const snapCanvas = document.createElement("canvas");
     const keepLastFrame = () => {
       const w = 640;
@@ -10430,7 +10509,9 @@ export default function City() {
       if (devForward > 0) intent.addScaledVector(fwd, devForward);
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
-      const jetInput = enteredRef.current && !piloting && !activeMountRef.current && (keys.has("Space") || touchJetRef.current);
+      // In the batter's box or in a ballpark seat Space does nothing: the swing
+      // is E (Jack, Dec 22 2026: Space used to fly you up out of the box).
+      const jetInput = enteredRef.current && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
       // A Space still held from before the ride must not hop you straight off.
       if (!zoo.riding()) zooSpaceHeld = jetInput;
       else if (!jetInput) zooSpaceHeld = false;
@@ -10566,7 +10647,7 @@ export default function City() {
         onGround = true;
         peakY = pos.y;
       } else if (ballpark.batting()) {
-        // In the batter's box. The derby owns your position; Space swings.
+        // In the batter's box. The derby owns your position; E swings.
         const s = ballpark.stance();
         if (s) {
           pos.set(s.x, s.y, s.z);
@@ -10578,15 +10659,28 @@ export default function City() {
         peakY = pos.y;
         HELD_PHASE.v = ballpark.swingPhase();
         if (danceId !== "rest-bat") setDance("rest-bat", true);
-        // Space down loads the swing, Space up lets it go. Keys or the
-        // stick move the contact ring (the mouse is the HUD's).
-        if (jetInput && !circusSpaceHeld) ballpark.press();
-        else if (!jetInput && circusSpaceHeld) ballpark.release();
+        // E down loads the swing and E up lets it go (the key handlers).
+        // Keys or the stick move the contact ring (the mouse is the HUD's).
         ballpark.nudge(
           (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) + (touchLen > 0.12 ? tm.x : 0),
           (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (touchLen > 0.12 ? tm.y : 0),
           dt,
         );
+      } else if (ballpark.seated()) {
+        // In a seat in the stands, watching. Any move key (or E) stands you up.
+        const s = ballpark.seated();
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          modelYaw = s.yaw;
+          modelHolder.rotation.y = modelYaw;
+        }
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
+        if (danceId !== "rest-bench") setDance("rest-bench", true);
+        if (!ballparkSeatWas && s) camYaw = s.yaw + Math.PI;
+        ballparkSeatWas = true;
+        if (intent.lengthSq() > 0 || keys.has("Space")) ballparkStandRef.current?.();
       } else if (circus.knifeActive()) {
         // At Balloon Blades' counter, in your own eyes. Taps throw (see the
         // pointer handler); Space throws at the crosshair.
@@ -12039,7 +12133,7 @@ export default function City() {
         }
         {
           // The Vibe Metro: riding a train, or in the chair watching the city.
-          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+          const mlock = metro.update(dt, player.position, { night: !isDayLook(citySky.get()), cameraY: camera.position.y });
           if (mlock && !lock) {
             player.position.copy(mlock);
             vel.set(0, 0, 0);
@@ -14146,6 +14240,7 @@ export default function City() {
       }
       if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
+        keepsLastFrame &&
         !devSkipRender &&
         enteredRef.current &&
         !flyActive &&
@@ -14212,6 +14307,7 @@ export default function City() {
       liveMapRef.current = null;
       window.clearInterval(nearTimer);
       delete (window as unknown as Record<string, unknown>).__cityLiveMap;
+      offVibeySpot();
       postWorldEvent("leave");
       liveDirector?.dispose();
       liveFeed?.dispose();
@@ -14237,6 +14333,7 @@ export default function City() {
       offSeaGuard();
       seaLife.dispose();
       offLawnGuard();
+      offFleetGuard();
       lawns.dispose();
       bay.dispose();
       folk.dispose();
@@ -14314,6 +14411,7 @@ export default function City() {
       ballparkSpawnRef.current = null;
       ballparkActRef.current = null;
       ballparkLeaveRef.current = null;
+      ballparkStandRef.current = null;
       market.dispose();
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       park.dispose();

@@ -119,7 +119,7 @@ export interface Metro {
   /** E. Returns where to put the player if it moves them. */
   act(p: THREE.Vector3): MetroPlace | null;
   /** Drive it. Returns where the player must stand (riding a train, watching the monitors), or null. */
-  update(dt: number, player: THREE.Vector3, o: { night: boolean }): THREE.Vector3 | null;
+  update(dt: number, player: THREE.Vector3, o: { night: boolean; cameraY?: number }): THREE.Vector3 | null;
   cameraShot(aspect?: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; player?: boolean } | null;
   ui(): MetroUi;
   events(): MetroEvent[];
@@ -1554,6 +1554,30 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
     void z;
   };
 
+  /*
+   * Everything 160 m down (the stations, the tunnels, both trains, The Hollow)
+   * moves into one sub-group that is simply not drawn while you and the
+   * camera are up in the city. Nobody can see it from there, but the frustum
+   * test cannot know that: looking out over the plaza it was 200 to 400 draw
+   * calls (158 of them transparent) of a subway nobody was in. The surface
+   * kiosks and the hatch stay where they are. It stays drawn for the first
+   * half minute, while the Glitch Guard compiles every material on the load
+   * screen, so going down never compiles a shader mid-fade.
+   */
+  const deepGroup = new THREE.Group();
+  deepGroup.name = "vibe-metro-deep";
+  {
+    const box = new THREE.Box3();
+    for (const child of [...group.children]) {
+      box.setFromObject(child);
+      if (!box.isEmpty() && box.max.y < Y0 + 60) deepGroup.add(child);
+    }
+    group.add(deepGroup);
+  }
+  // Wall clock, not `time`: dt is clamped, so a slow machine's first half
+  // minute would otherwise last several.
+  const builtAt = performance.now();
+
   return {
     group,
     boxes,
@@ -1647,6 +1671,7 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
     update(dt, p, o) {
       time += dt;
       player = p;
+      deepGroup.visible = performance.now() - builtAt < 30000 || p.y < Y0 + 100 || (o.cameraY ?? p.y) < Y0 + 100;
       night = o.night;
       if (toastT > 0) {
         toastT -= dt;

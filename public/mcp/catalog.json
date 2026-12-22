@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T01:46:37.754Z",
+ "generated": "2026-12-22T05:05:46.973Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4415,6 +4415,38 @@
  "whatsNew": [
   {
    "date": "2026-12-22",
+   "emoji": "📍",
+   "title": "Vibey knows where you are",
+   "body": "Ask Vibey now shows exactly where you are under its name, down to the part of the game: the mode you picked, which round of a boss fight, or the nearest place in Vibe City. It sends that, the words on your screen and a screenshot of what you were looking at with every ask, so \"make this boss explode\" lands in the right spot. Tap the camera to stop the screenshot, or the arrow to take it again.",
+   "route": null,
+   "world": null
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🔥",
+   "title": "The furnace fights back harder",
+   "body": "Jack's notes on the Metal Mechanic: Level 1 is the arena fight, Level 2 is his furnace. In Level 1 the archers are gone: daggermen walk right up to you and stab for 10 (only from the front, so get behind them), and go down in three shots. The Metal Mechanic now has 230 health. In the furnace the floor is real fire, so stay on four evenly spaced platforms bolted to the wall. One big lump of coal drops into the gaps between them and bursts into eight flaming pieces. One smoke cloud at a time that rolls straight across the room (jump it), a short breather between his attacks, and your blaster does 5 a hit in both levels. Beat the furnace and it blows itself apart.",
+   "route": "/vibequest",
+   "world": "Vibe Quest"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🧈",
+   "title": "Vibe City runs smoother on everyday laptops",
+   "body": "A small stutter that hit every thirty seconds is gone, the subway is no longer drawn while you are up in the city, the concert crowd rests when you are far away, and on the Low quality settings cars stop casting shadows.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "⚾",
+   "title": "Vibe Ballpark: swing with E, real ball flight, and team games",
+   "body": "At the plate, hold E to load and let go to swing, and Space no longer launches you out of the box. Hitting is easier, Robo-Ace really winds up and throws, and the ball now carries, bounces off the wall and rolls like a real one. Every 20 minutes the Column Killers play the Vibe Signs, and you can grab a seat in the stands to watch.",
+   "route": "/city?spawn=ballpark",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
    "emoji": "🔊",
    "title": "A real Sound button, and a calmer city",
    "body": "Tap 🔊 Sound in Vibe City to mute everything at once, or turn game sounds and music up and down on their own. It remembers your choice. Calm sounds is on by default, so droids no longer beep to themselves, the Snow War stays on its street and somebody else's storm thunders less.",
@@ -4860,38 +4892,6 @@
    "body": "The music is quieter now, and you can switch it off from the menu under your face in the top bar, or set the volume in Settings. The Vibe Verse remembers your choice. The 🎶 button in the corner still works too.",
    "route": null,
    "world": null
-  },
-  {
-   "date": "2026-12-05",
-   "emoji": "🌅",
-   "title": "Vibe City keeps San Francisco's hours",
-   "body": "The sky over Vibe City now follows the real sun over San Francisco: sunrise from the east, daylight, a golden sunset over the sea and then night, each one easing in slowly. For about a quarter of every night the aurora comes out, at a different time each night. The sky button still lets anybody pick a sky for everybody, until the next sunrise or sunset or half an hour, and then it drifts back to SF time.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🏙️",
-   "title": "Vibe Heights: your own apartment in the city",
-   "body": "A 40 storey glass tower has gone up between the Arcade and the Eiffel Tower. Walk into the marble lobby, take the elevator and buy a Studio, a Loft or the Penthouse with your Vibey Coins, then decorate it and invite friends. Tour any of them for free first, and the Sky Deck on the roof is open to everybody.",
-   "route": "/city?spawn=heights",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "💭",
-   "title": "The Rock is thinking",
-   "body": "Every guard and inmate on The Rock now has a thought bubble, and they react to you: walk up, run, jump on the roof or splat a guard and see what they make of it. Six of the bay's most notorious crooks are in the yard, Mad Mort included. Stir them up (E) and the yard boils over into a Pudding Riot that keeps the guards busy while you go after Lucky Lou's keys.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-04",
-   "emoji": "🌱",
-   "title": "Grass that stays put",
-   "body": "Lawns no longer vanish in a heavy snowfall and come back in a light one; the blades frost over instead. Grass also grows in smoothly as you arrive somewhere instead of popping in, and speech cards are easy to read on snow again.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }

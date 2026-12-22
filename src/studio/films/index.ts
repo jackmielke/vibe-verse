@@ -6,9 +6,11 @@
 import type { Cut } from "@/city/story/script";
 import type { Film } from "../film";
 import { GOLDEN_HOUR } from "./golden-hour";
+import { PALS_PHOTOS } from "./pals-photos";
 
 export const FILMS: Record<string, Film> = {
   [GOLDEN_HOUR.id]: GOLDEN_HOUR,
+  [PALS_PHOTOS.id]: PALS_PHOTOS,
 };
 
 export const STUDIO_CUTS: Record<string, Cut> = Object.fromEntries(

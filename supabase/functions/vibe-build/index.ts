@@ -24,7 +24,13 @@
 //   cancel   { id }                               -> stop a queued or running build
 //   retry    { id, prompt? }                      -> the same ask again (optionally edited)
 //   undo     { id }                               -> a checked revert of a shipped build
-//   ask      { text, history?, route?, photos? }  -> { route: thing|code|chat|too_big, say, prompt }
+//   ask      { text, history?, route?, photos?, screen? } -> { route: thing|code|chat|too_big, say, prompt }
+//
+// WHERE YOU ARE (Jack, Dec 22 2026)
+// `route` carries the world, then "| at: <spot>" (the world's own words for
+// which part of it you are in) and "| on screen: <visible words>". `screen`
+// is a JPEG of the page taken when the panel opened: the router sees it
+// small, and `create` keeps it beside the photos as screen.jpg for the agent.
 //
 // PHOTOS FOR CONTEXT (Jack, Dec 20 2026)
 // `create` takes up to four JPEG/PNG/WebP data URLs (the panel shrinks them
@@ -73,6 +79,8 @@ const BUILDER_CREDITS = 10;
 const ASKS_PER_DAY = 150;
 /** Longest prompt a build takes. A Circus-sized ask fits in a paragraph. */
 const MAX_PROMPT = 1500;
+/** The page plus where on it you are and the words on screen (see WHERE YOU ARE). */
+const MAX_ROUTE = 1000;
 
 /**
  * How many build credits somebody gets a day. V1 is a flat number per role;
@@ -459,12 +467,14 @@ async function ghPost<T>(path: string, body: unknown): Promise<T> {
   return (await r.json()) as T;
 }
 
-/** Commit the photos to their own orphan branch and return its name. */
-async function storePhotos(buildId: string, prompt: string, photos: PhotoIn[]): Promise<string> {
+/** Commit the photos (and the screenshot) to their own orphan branch and return its name. */
+async function storePhotos(buildId: string, prompt: string, photos: PhotoIn[], screen: PhotoIn | null = null): Promise<string> {
   const tree = [];
-  for (let i = 0; i < photos.length; i++) {
-    const blob = await ghPost<{ sha: string }>(`/repos/${REPO}/git/blobs`, { content: photos[i].b64, encoding: "base64" });
-    tree.push({ path: `photo-${i + 1}.${photos[i].ext}`, mode: "100644", type: "blob", sha: blob.sha });
+  const files = photos.map((p, i) => ({ path: `photo-${i + 1}.${p.ext}`, p }));
+  if (screen) files.push({ path: `screen.${screen.ext}`, p: screen });
+  for (const f of files) {
+    const blob = await ghPost<{ sha: string }>(`/repos/${REPO}/git/blobs`, { content: f.p.b64, encoding: "base64" });
+    tree.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
   }
   const t = await ghPost<{ sha: string }>(`/repos/${REPO}/git/trees`, { tree });
   const commit = await ghPost<{ sha: string }>(`/repos/${REPO}/git/commits`, {
@@ -491,6 +501,15 @@ async function create(
 ) {
   const prompt = String(body.prompt ?? "").trim();
   const photos = revertSha || reusePhotos ? [] : checkPhotos(body.photos);
+  // The screenshot is context we took for them; a bad one is dropped, never an error.
+  let screen: PhotoIn | null = null;
+  if (!revertSha && !reusePhotos && typeof body.screen === "string") {
+    try {
+      screen = checkPhotos([body.screen])[0] ?? null;
+    } catch {
+      screen = null;
+    }
+  }
   if (prompt.length < 3) throw new Error("Say what to change.");
   if (!revertSha && prompt.length > MAX_PROMPT) {
     throw new Error(`Keep it under ${MAX_PROMPT.toLocaleString("en-US")} characters. One idea at a time builds best.`);
@@ -502,7 +521,7 @@ async function create(
   const ship = body.ship !== false;
   // Only an admin chooses who pays; everybody else bills the console key.
   const billing = who.admin && body.billing === "plan" ? "plan" : "api";
-  const route = typeof body.route === "string" ? body.route.slice(0, 300) : null;
+  const route = typeof body.route === "string" ? body.route.slice(0, MAX_ROUTE) : null;
 
   if (!revertSha) {
     const cap = allowance(who);
@@ -527,9 +546,9 @@ async function create(
   if (error) throw new Error(error.message);
 
   let photosRef = reusePhotos;
-  if (photos.length) {
+  if (photos.length || screen) {
     try {
-      photosRef = await storePhotos(id, prompt, photos);
+      photosRef = await storePhotos(id, prompt, photos, screen);
     } catch (e) {
       await supabase.from("vibe_builds").update({ status: "failed", summary: `Could not keep the photos: ${(e as Error).message}` })
         .eq("id", id);
@@ -666,6 +685,7 @@ route:
 
 say: what Vibey says back, one to three short warm sentences, plain words, no markdown, never an em dash. For chat, actually answer. For thing or code, say briefly what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece.
 prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".
+where: they_are_on is the page they are on, then "| at:" the world's own words for which part of it they are in (a mode, a boss phase, the nearest place in Vibe City), then "| on screen:" words visible on the page (a victory card, a menu, a HUD). A screenshot of what they were looking at may be attached. "Here", "this", "that boss" and "this level" mean exactly that place, so name it in your answer and, for thing or code, write it into the prompt ("in VibeQuest's Metal Mechanics fight, phase 2, the furnace: ..."), so the builder starts in the right spot. Never ask them where they are when this tells you.
 photos: if the message says they attached photos, those go to a code build only (a sketched thing cannot see them), so a request that leans on the photos ("make this", "like the picture") is code. Keep "the photo" or "the attached photos" in the prompt so the builder knows to look.`;
 
 async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
@@ -684,7 +704,15 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const history = (Array.isArray(body.history) ? body.history : []).slice(-8)
     .map((m: { who?: string; text?: string }) => `${m.who === "vibey" ? "Vibey" : "Player"}: ${String(m.text ?? "").slice(0, 400)}`)
     .join("\n");
-  const here = typeof body.route === "string" ? body.route.slice(0, 300) : "";
+  const here = typeof body.route === "string" ? body.route.slice(0, MAX_ROUTE) : "";
+  let screen = "";
+  if (typeof body.screen === "string") {
+    try {
+      if (checkPhotos([body.screen]).length) screen = body.screen;
+    } catch {
+      /* no picture, then */
+    }
+  }
   const photos = Math.max(0, Math.min(MAX_PHOTOS, Math.floor(Number(body.photos) || 0)));
 
   // The cheap guard runs first and needs no model.
@@ -694,42 +722,69 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   let model = out ? "rule" : "";
   if (!out) {
     const key = Deno.env.get("OPENAI_API_KEY");
-    if (!key) {
+    if (!key && !Deno.env.get("OPENROUTER_API_KEY")) {
       out = { route: "code", say: "On it.", prompt: text };
       model = "none";
     } else {
-      for (const m of ["gpt-5.4-mini", "gpt-5-mini", "gpt-4.1-mini"]) {
+      const user = JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text, attached_photos: photos || undefined });
+      const content = screen
+        ? [
+          { type: "text", text: user },
+          { type: "image_url", image_url: { url: screen, detail: "low" } },
+        ]
+        : user;
+      // OpenAI first, then the same question through OpenRouter, so one
+      // provider's bad day (a spent quota, an outage) does not leave Vibey
+      // saying "I lost my train of thought" to everybody.
+      const tries: Array<{ url: string; key: string | undefined; model: string; gpt5: boolean }> = [
+        ...["gpt-5.4-mini", "gpt-5-mini", "gpt-4.1-mini"].map((m) => ({
+          url: "https://api.openai.com/v1/chat/completions", key, model: m, gpt5: m.startsWith("gpt-5"),
+        })),
+        ...["openai/gpt-5.4-mini", "anthropic/claude-haiku-4.5"].map((m) => ({
+          url: "https://openrouter.ai/api/v1/chat/completions", key: Deno.env.get("OPENROUTER_API_KEY"), model: m, gpt5: false,
+        })),
+      ];
+      const why: string[] = [];
+      for (const t of tries) {
+        if (!t.key) continue;
         try {
-          const r = await fetch("https://api.openai.com/v1/chat/completions", {
+          const r = await fetch(t.url, {
             method: "POST",
-            headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+            headers: { Authorization: `Bearer ${t.key}`, "Content-Type": "application/json" },
             body: JSON.stringify({
-              model: m,
+              model: t.model,
               messages: [
                 { role: "system", content: ROUTER },
-                { role: "user", content: JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text, attached_photos: photos || undefined }) },
+                { role: "user", content },
               ],
               response_format: { type: "json_object" },
-              max_completion_tokens: 1200,
-              ...(m.startsWith("gpt-5") ? { reasoning_effort: "low" } : {}),
+              ...(t.gpt5 ? { max_completion_tokens: 1200, reasoning_effort: "low" } : { max_tokens: 1200 }),
             }),
             signal: AbortSignal.timeout(25000),
           });
-          if (!r.ok) continue;
+          if (!r.ok) {
+            const body = (await r.text()).slice(0, 160).replace(/\s+/g, " ");
+            why.push(`${t.model} ${r.status} ${body}`);
+            console.error("ask router", t.model, r.status, body);
+            continue;
+          }
           const j = await r.json();
-          const parsed = JSON.parse(j?.choices?.[0]?.message?.content ?? "{}");
+          const raw = String(j?.choices?.[0]?.message?.content ?? "{}");
+          const parsed = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1) || "{}");
           const route = ["thing", "code", "chat", "too_big"].includes(parsed.route) ? parsed.route : "chat";
           out = {
             route,
             say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 600),
             prompt: String(parsed.prompt ?? "").slice(0, MAX_PROMPT) || text,
           };
-          model = m;
+          model = t.model;
           break;
-        } catch {
-          /* next model */
+        } catch (e) {
+          why.push(`${t.model} ${(e as Error).message}`.slice(0, 160));
+          console.error("ask router", t.model, (e as Error).message);
         }
       }
+      if (!out) model = `failed: ${why.join(" ; ")}`.slice(0, 500);
       if (!out) out = { route: "chat", say: "I lost my train of thought. Say that again?", prompt: "" };
     }
   }

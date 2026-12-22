@@ -39,6 +39,7 @@ import thalassaArt from "@/assets/worlds/thalassa.jpg";
 import fogCityArt from "@/assets/worlds/fogcity.jpg";
 import summitArt from "@/assets/worlds/summit.jpg";
 import snowlineArt from "@/assets/worlds/snowline.jpg";
+import glowtideArt from "@/assets/worlds/glowtide.jpg";
 import rainbowRoadArt from "@/assets/worlds/rainbow-road.jpg";
 import cannonRunArt from "@/assets/worlds/cannon-run.jpg";
 import boxingArt from "@/assets/worlds/boxing.jpg";
@@ -156,6 +157,7 @@ export const WORLD_ART: Record<string, string> = {
   fogcity: fogCityArt,
   summit: summitArt,
   snowline: snowlineArt,
+  glowtide: glowtideArt,
   "rainbow-road": rainbowRoadArt,
   "cannon-run": cannonRunArt,
   boxing: boxingArt,

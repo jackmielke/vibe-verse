@@ -3,7 +3,12 @@
  * city-ballpark: photograph the Vibe Ballpark and play a Home Run Derby.
  * Dev server on 5184.
  *
- *     node scripts/city-ballpark.mjs <outDir> [views|derby|phone]...
+ *     node scripts/city-ballpark.mjs <outDir> [views|lift|derby|keys|pitcher|game|seat|phone]...
+ *
+ * `keys` plays with the real keyboard (E down loads, E up swings, Space must
+ * not lift you out of the box), `pitcher` photographs Robo-Ace's delivery,
+ * `game` stands in a Column Killers at Vibe Signs game (`gameAt`), `seat`
+ * sits you in the stands.
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). A pitch crosses the plate between two SwiftShader
@@ -170,6 +175,98 @@ if (want("derby") || phone) {
   await shot({ eye: at(-30, 20, 60), look: at(-5, 30, -60), fov: 65 });
   await snap("derby-fireworks");
   await shot(null);
+}
+if (want("keys")) {
+  await bp("plate");
+  await page.waitForTimeout(2500);
+  await page.keyboard.press("KeyE");
+  await page.waitForTimeout(1500);
+  const y0 = await page.evaluate(() => window.__cityLiveMap?.me?.()?.y ?? null);
+  console.log("in the box", JSON.stringify((await bp("ui")).mode));
+  // Space does nothing at the plate now.
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(4000);
+  await page.keyboard.up("Space");
+  const d0 = await bp("debug");
+  console.log("after Space", JSON.stringify({ mode: d0.mode, swung: d0.last }), "y", y0, await page.evaluate(() => window.__cityLiveMap?.me?.()?.y ?? null));
+  // E down loads, E up swings (whatever the result: the point is that it swung).
+  for (let i = 0; i < 80; i++) {
+    const d = await bp("debug");
+    if (d.phase === "windup") break;
+    await bp("settle", 0.1);
+  }
+  await page.keyboard.down("KeyE");
+  await page.waitForTimeout(300);
+  const loading = (await bp("ui")).loading;
+  await page.keyboard.up("KeyE");
+  await bp("settle", 3);
+  const d1 = await bp("debug");
+  console.log("E swing", JSON.stringify({ loading, last: d1.last, outs: d1.outs, homers: d1.homers }));
+  if (!loading || !d1.last || d1.last.verdict === "take" || d1.last.verdict === "looking") { errors++; console.log("E did not swing"); }
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(1500);
+  console.log("left", (await bp("ui")).mode);
+}
+if (want("pitcher")) {
+  await bp("plate");
+  await page.waitForTimeout(2000);
+  await bp("act");
+  await shot({ eye: at(7, 2.6, 22), look: at(0, 1.8, 17.6), fov: 45 });
+  for (let i = 0; i < 80; i++) {
+    const d = await bp("debug");
+    if (d.phase === "windup") break;
+    await bp("settle", 0.05);
+  }
+  for (const [name, dt] of [["pitcher-1-set", 0.05], ["pitcher-2-kick", 0.65], ["pitcher-3-cock", 0.55], ["pitcher-4-release", 0.42], ["pitcher-5-follow", 0.35]]) {
+    await bp("settle", dt);
+    await page.waitForTimeout(2200);
+    await snap(name);
+  }
+  await shot(null);
+  await bp("leave");
+}
+if (want("game")) {
+  await bp("go");
+  await page.waitForTimeout(2000);
+  // Find a plate appearance with the ball in play, and one with a homer, from the dev clock.
+  for (const [name, sec, v] of [
+    ["game-pregame", 4, { eye: at(-30, 22, 75), look: at(0, 0, 0), fov: 60 }],
+    ["game-pitch", 40, { eye: at(-6, 4, 48), look: at(0, 1.5, 18), fov: 55 }],
+    ["game-wide", 75, { eye: at(-40, 30, 75), look: at(0, 0, -10), fov: 62 }],
+    ["game-play", 120, { eye: at(-25, 18, 60), look: at(0, 0, 0), fov: 62 }],
+    ["game-later", 260, { eye: at(30, 24, 70), look: at(0, 0, -5), fov: 62 }],
+  ]) {
+    await bp("gameAt", sec);
+    await shot(v);
+    await page.waitForTimeout(3500);
+    const d = await bp("debug");
+    console.log(name, JSON.stringify(d.game), JSON.stringify((await bp("ui")).game));
+    await snap(name);
+  }
+  await bp("gameAt", 100000);
+  await page.waitForTimeout(2000);
+  console.log("final", JSON.stringify((await bp("debug")).game));
+  await bp("gameAt", null);
+  await shot(null);
+}
+if (want("seat")) {
+  await bp("stands");
+  await page.waitForTimeout(2500);
+  console.log("by the stands", JSON.stringify(await bp("ui")));
+  await bp("gameAt", 60);
+  await bp("act");
+  await page.waitForTimeout(4000);
+  console.log("seated", JSON.stringify(await bp("seated")), JSON.stringify((await bp("ui")).seated));
+  await snap("seat-view");
+  await shot({ eye: at(-26, 9, 22), look: at(-19, 3, 28), fov: 55 });
+  await page.waitForTimeout(2500);
+  await snap("seat-from-field");
+  await shot(null);
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(1500);
+  await page.keyboard.up("KeyW");
+  console.log("stood", JSON.stringify(await bp("seated")));
+  await bp("gameAt", null);
 }
 console.log("errors", errors);
 await browser.close();

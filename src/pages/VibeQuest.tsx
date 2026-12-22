@@ -15,6 +15,7 @@ import { OnlineFighter } from '@/vibequest/components/OnlineFighter';
 import { FloatingNav } from '@/vibequest/components/FloatingNav';
 import { Character } from '@/vibequest/useCharacters';
 import { useWorldStamp } from '@/hooks/use-world-stamp';
+import { useSpot } from '@/lib/vibeSpot';
 import '@/vibequest/vibequest.css';
 
 /*
@@ -25,6 +26,20 @@ import '@/vibequest/vibequest.css';
  * Characters, the online fighter channel and the boss music still talk to
  * the original project's Supabase (src/vibequest/supabase.ts).
  */
+
+/** What each mode is called on its card, for Ask Vibey's "you are here". */
+const MODE_NAMES: Partial<Record<GameMode, string>> = {
+  classic: 'Classic Mode (vs the Vibe Police)',
+  zombie: 'Zombie Mode',
+  'candy-run': 'Candy Run',
+  'boss-rush': 'Boss Rush (the Root Pack)',
+  'star-wars-shooter': 'Metal Mechanics (boss fight vs the Metal Mechanic)',
+  'multiplayer-fighter': '2P Fighter',
+  'multiplayer-boss-rush': 'Co-op Sloopy',
+  'cagney-boss-rush': 'Co-op Cagney',
+  'online-fighter': 'Online Fighter',
+  lobby: 'Lobby',
+};
 
 type Screen = 'home' | 'mode-select' | 'character-select' | 'multiplayer-character-select' | 'lobby' | 'game' | 'online-lobby' | 'online-game';
 
@@ -175,6 +190,19 @@ function VibeQuestScreens() {
       default: return undefined;
     }
   };
+
+  // Ask Vibey's "you are here": the screen, and the mode once one is picked.
+  const modeName = selectedMode ? MODE_NAMES[selectedMode] ?? selectedMode : null;
+  useSpot('vibequest', {
+    home: 'title screen',
+    'mode-select': 'picking a game mode',
+    'character-select': modeName ? `${modeName}, picking a character` : 'picking a character',
+    'multiplayer-character-select': modeName ? `${modeName}, picking players` : 'picking players',
+    lobby: 'the lobby',
+    game: modeName ? `playing ${modeName}` : 'playing',
+    'online-lobby': 'Online Fighter lobby',
+    'online-game': 'Online Fighter match',
+  }[currentScreen]);
 
   // HOME SCREEN
   if (currentScreen === 'home') {
