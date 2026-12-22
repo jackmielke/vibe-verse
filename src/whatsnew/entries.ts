@@ -40,6 +40,15 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-vibe-chat",
+    date: "2026-12-22",
+    emoji: "💬",
+    title: "Messages: the Lobby and chats with friends",
+    body: "Tap your face in the top corner, then Messages. Say hi to everybody in the Lobby, or find a friend by name and message them. Every message is built from a board of chosen words and emoji, so chat always stays kind. Turn on email alerts in chat settings if you want to hear about new messages.",
+    tag: "new",
+    route: "/messages",
+  },
+  {
     id: "2026-12-22-thats-a-thing",
     date: "2026-12-22",
     emoji: "🌈",

@@ -14,6 +14,7 @@ import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
 import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
+import ChatHost from "./chat/ChatHost";
 import DailyHost from "./whatsnew/DailyHost";
 import InviteResume from "./lib/inviteResume.tsx";
 import HomeButton from "./components/HomeButton.tsx";
@@ -53,6 +54,7 @@ import NotFound from "./pages/NotFound.tsx";
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
+const Messages = lazy(() => import("./pages/Messages.tsx"));
 const Connect = lazy(() => import("./pages/Connect.tsx"));
 const Creators = lazy(() => import("./pages/Creators.tsx"));
 const Films = lazy(() => import("./pages/Films.tsx"));
@@ -300,6 +302,8 @@ const App = () => (
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />
+          {/* Vibe Chat (the Lobby and direct messages, chosen words only) as a sheet over any page. See src/chat. */}
+          <ChatHost />
           {/* The Daily: a short film of what changed. It stays closed until
               somebody opens New, or arrives with `?daily`. See src/whatsnew/daily.ts. */}
           <DailyHost />
@@ -390,6 +394,8 @@ const App = () => (
           <Route path="/chats" element={<VibeChats />} />
           <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/chat" element={<Messages />} />
           <Route path="/connect" element={<Connect />} />
           <Route path="/films" element={<Films />} />
           <Route path="/movies" element={<Navigate to="/films" replace />} />

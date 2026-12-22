@@ -23,12 +23,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarDays, History, QrCode, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
+import { CalendarDays, History, MessageCircle, QrCode, LogOut, Music, Settings, ShoppingBag, Sparkles, User2, Users, VolumeX } from "lucide-react";
 import { soundtrack } from "@/soundtrack/director";
 import { useSoundtrackState } from "@/soundtrack/useSoundtrack";
 import { characterFace } from "@/lib/characterFaces";
 import { guestNumber } from "@/lib/activity";
 import { openBuildMode, useBuildBridge } from "@/build-mode/bridge";
+import { openChat, useUnreadChats } from "@/chat/api";
 import { NewsDot, openWhatsNewInPlace, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
 
 /**
@@ -196,6 +197,8 @@ function ProfileMenu({
 }) {
   const build = useBuildBridge();
   const unseen = useUnseenCount();
+  const ident = useVibeIdentity();
+  const chats = useUnreadChats(ident.user?.id);
   const dailyWaiting = useUnwatchedDaily() !== null;
   const [settings, setSettings] = useState(false);
   const [myVibe, setMyVibe] = useState(false);
@@ -226,10 +229,13 @@ function ProfileMenu({
                 style={{ boxShadow: `0 0 0 2px rgba(10,10,20,.9), 0 0 10px 2px ${building ? "rgba(255,255,255,.8)" : "rgba(94,242,194,.8)"}` }}
               />
             )}
-            {!building && !live && unseen > 0 && (
+            {!building && !live && chats > 0 && (
+              <span aria-hidden data-testid="profile-chat-dot" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#7c5cff]" style={{ boxShadow: "0 0 0 2px rgba(10,10,20,.9), 0 0 8px #7c5cff" }} />
+            )}
+            {!building && !live && chats === 0 && unseen > 0 && (
               <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-300" style={{ boxShadow: "0 0 0 2px rgba(10,10,20,.9)" }} />
             )}
-            {!building && !live && unseen === 0 && dailyWaiting && (
+            {!building && !live && chats === 0 && unseen === 0 && dailyWaiting && (
               <span className="absolute -right-0.5 -top-0.5">
                 <NewsDot />
               </span>
@@ -268,6 +274,14 @@ function ProfileMenu({
           )}
 
           <DropdownMenuSeparator className="bg-white/[0.07]" />
+          <DropdownMenuItem onSelect={() => openChat()} className={item} data-testid="menu-messages">
+            <MessageCircle className={ico} /> Messages
+            {chats > 0 ? (
+              <span className="ml-auto rounded-full bg-[#7c5cff] px-1.5 text-[10.5px] font-bold text-white">{chats}</span>
+            ) : (
+              <span className={aside}>Lobby and friends</span>
+            )}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setMyVibe(true)} className={item}>
             <User2 className={ico} /> My Vibe<span className={aside}>switch character</span>
           </DropdownMenuItem>
