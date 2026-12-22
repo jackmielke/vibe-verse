@@ -124,6 +124,13 @@ export const VIBEY: Post = { c: v(CX, 540), r: 30, e: 0.55, kind: "vibey", id: "
 export const DUNK: Post = { c: v(112, 372), r: 15, e: 0.45, kind: "dunk", id: "dunk" };
 /** The tank under Vibey's head: glass walls, water line, floor. */
 export const TANK = { x0: CX - 56, x1: CX + 56, top: 562, water: 586, floor: 609 };
+/**
+ * The Vortex: a flat spinning disc set into the playfield under the bumpers,
+ * after the spinning disc on the 1970s table this one is inspired by. A ball
+ * rolling over it is dragged round with it and flung off somewhere new.
+ */
+export const DISC = { c: v(CX, 432), r: 30, spin: 7 };
+
 export const POSTS: Post[] = [
   ...BUMPERS,
   VIBEY,

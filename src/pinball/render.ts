@@ -11,7 +11,7 @@
  */
 import {
   ARC, BALL_R, BUMPERS, CX, FLIP_L, FLIP_R, H, KICKBACKS, LADDER, LANES, LANE_POSTS, LANE_X, LANE_Y, POSTS,
-  SHOOTER, SIDE_ROLLS, SLINGS, TARGETS, VIBEY, W, WALLS, DUNK, TANK,
+  SHOOTER, SIDE_ROLLS, SLINGS, TARGETS, VIBEY, W, WALLS, DUNK, TANK, DISC,
 } from "./table";
 import {
   BALLS_PER_GAME, DUNK_TIME, RATINGS, ballInLane, flipperDir, type Game, type GameEvent,
@@ -65,7 +65,7 @@ export function fitView(width: number, height: number, dpr: number): View {
   return {
     width, height, dpr, s,
     ox: (width - tw) / 2,
-    oy: gh + 4 + Math.max(0, (height - gh - 10 - H * s) / 2),
+    oy: gh + 6,
     glass: { x: 0, y: 0, w: width, h: gh, side: false },
     card: null,
   };
@@ -77,8 +77,39 @@ export const toTable = (vw: View, x: number, y: number) => ({ x: (x - vw.ox) / v
 // ---- Effects --------------------------------------------------------------------
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number }
 interface Float { x: number; y: number; text: string; life: number; color: string }
-export interface Fx { sparks: Spark[]; floats: Float[]; shake: number; flash: number }
-export const newFx = (): Fx => ({ sparks: [], floats: [], shake: 0, flash: 0 });
+export interface Fx {
+  sparks: Spark[];
+  floats: Float[];
+  shake: number;
+  flash: number;
+  /** What Vibey is saying in his speech bubble, and for how much longer. */
+  quip: { text: string; life: number } | null;
+  /** Recent positions of each ball, for the motion trail. */
+  trails: Map<number, { x: number; y: number }[]>;
+}
+export const newFx = (): Fx => ({ sparks: [], floats: [], shake: 0, flash: 0, quip: null, trails: new Map() });
+
+/** Vibey's lines, picked at random for each kind of moment. */
+const QUIPS: Record<string, string[]> = {
+  vibey: ["Boop!", "Hey, that tickles!", "Again! Again!", "My circuits!", "Wheee!", "Beep boop!"],
+  jackpot: ["JACKPOT!", "Cha-ching!", "Ten thousand!"],
+  boost: ["BOOST MODE!", "Two balls, zero chill!", "Here, take another!"],
+  vibe: ["V-I-B-E! Yes!", "Full vibes!", "Lanes complete!"],
+  drain: ["Aww, beep...", "Next one's ours!", "Oof. Shake it off!", "Sad beep."],
+  save: ["Gotcha!", "Not on my watch!"],
+  kick: ["Kickback, go!", "Boing!"],
+  extra: ["Extra ball!", "Beep beep, shoot again!"],
+  skill: ["Nice shot!", "Skill shot, wow!"],
+  mult: ["Bonus power up!", "Multiplier!"],
+  disc: ["Spin cycle!", "Round and round!", "Vortex!"],
+  dunk: ["SPLOOSH!", "Cold! Cold!", "Glub glub!", "I can't swim!"],
+};
+const quip = (fx: Fx, kind: string, chance = 1) => {
+  const list = QUIPS[kind];
+  if (!list || Math.random() > chance) return;
+  if (fx.quip && fx.quip.life > 1 && chance < 1) return; // let the last line finish
+  fx.quip = { text: list[Math.floor(Math.random() * list.length)], life: 1.8 };
+};
 
 const burst = (fx: Fx, x: number, y: number, color: string, n: number, speed = 260, size = 3) => {
   for (let i = 0; i < n; i++) {
@@ -98,6 +129,11 @@ const float = (fx: Fx, x: number, y: number, text: string, color = COLORS.gold) 
 /** Turn game events into sparks and floating scores. */
 export function eventFx(fx: Fx, e: GameEvent) {
   switch (e.k) {
+    case "disc":
+      burst(fx, e.x, e.y, COLORS.magenta, 10, 220);
+      float(fx, e.x, e.y - 12, "100", COLORS.magenta);
+      quip(fx, "disc", 0.3);
+      break;
     case "bumper":
       burst(fx, e.x, e.y, e.big ? COLORS.gold : COLORS.cyan, e.big ? 14 : 8);
       float(fx, e.x, e.y - 10, e.big ? "1,000" : "100", e.big ? COLORS.gold : COLORS.cyan);
@@ -161,7 +197,29 @@ export function eventFx(fx: Fx, e: GameEvent) {
   }
 }
 
+/** Vibey's spoken reaction to an event, separate from the sparks. */
+export function eventQuip(fx: Fx, e: GameEvent) {
+  switch (e.k) {
+    case "vibey": quip(fx, e.jackpot ? "jackpot" : "vibey", e.jackpot ? 1 : 0.7); break;
+    case "boost": quip(fx, "boost"); break;
+    case "vibe": quip(fx, "vibe"); break;
+    case "drain": quip(fx, "drain"); break;
+    case "save": quip(fx, "save"); break;
+    case "kick": quip(fx, "kick"); break;
+    case "extra": quip(fx, "extra"); break;
+    case "skill": quip(fx, "skill"); break;
+    case "mult": quip(fx, "mult"); break;
+    default:
+      if ((e.k as string) === "dunk") quip(fx, "dunk");
+      break;
+  }
+}
+
 export function stepFx(fx: Fx, dt: number) {
+  if (fx.quip) {
+    fx.quip.life -= dt;
+    if (fx.quip.life <= 0) fx.quip = null;
+  }
   for (const s of fx.sparks) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
@@ -368,10 +426,7 @@ export function paintPlayfield(vw: View): HTMLCanvasElement {
   c.font = "bold 9px ui-monospace, Menlo, monospace";
   c.textAlign = "right";
   c.textBaseline = "middle";
-  LADDER.forEach((p, i) => {
-    c.fillStyle = "rgba(20,20,44,0.8)";
-    c.fillText(`${i + 1}K`, p.x - 34, p.y);
-  });
+
   c.textAlign = "center";
   c.font = "bold 11px ui-rounded, system-ui, sans-serif";
   c.fillStyle = "#1a1636";
@@ -904,6 +959,91 @@ function drawBall(c: CanvasRenderingContext2D, x: number, y: number) {
   c.fill();
 }
 
+/** The Vortex: a spinning disc with a spiral, glowing when it catches a ball. */
+function drawDisc(c: CanvasRenderingContext2D, g: Game) {
+  const { x, y } = DISC.c;
+  const r = DISC.r;
+  const since = g.t - (g.hit.disc ?? -10);
+  const hot = since < 0.5 ? 1 - since / 0.5 : 0;
+  const od = g.t < g.overdriveUntil;
+  c.save();
+  c.translate(x, y);
+  const glow = c.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.9);
+  glow.addColorStop(0, `rgba(255,63,209,${0.25 + hot * 0.45})`);
+  glow.addColorStop(1, "rgba(255,63,209,0)");
+  c.fillStyle = glow;
+  c.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  c.fillStyle = "#1a0f3e";
+  c.fill();
+  c.lineWidth = 3;
+  c.strokeStyle = od ? COLORS.gold : COLORS.magenta;
+  c.stroke();
+  c.rotate(g.t * DISC.spin * (od ? 1.6 : 1));
+  for (let arm = 0; arm < 3; arm++) {
+    c.beginPath();
+    for (let k = 0; k <= 20; k++) {
+      const tt = k / 20;
+      const a = arm * ((Math.PI * 2) / 3) + tt * 3.2;
+      c.lineTo(Math.cos(a) * r * 0.9 * tt, Math.sin(a) * r * 0.9 * tt);
+    }
+    c.strokeStyle = arm === 0 ? COLORS.cyan : arm === 1 ? COLORS.magenta : COLORS.gold;
+    c.lineWidth = 3.5;
+    c.lineCap = "round";
+    c.stroke();
+  }
+  c.rotate(-g.t * DISC.spin * (od ? 1.6 : 1));
+  c.fillStyle = "#f4f6ff";
+  c.beginPath();
+  c.arc(0, 0, 5, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  c.fillStyle = "rgba(255,255,255,0.55)";
+  c.font = "900 8px ui-rounded, system-ui, sans-serif";
+  c.textAlign = "center";
+  c.fillText("VORTEX", x, y + r + 9);
+}
+
+/** Vibey's speech bubble, to the right of his head. */
+function drawQuip(c: CanvasRenderingContext2D, fx: Fx) {
+  const q = fx.quip;
+  if (!q) return;
+  const a = Math.min(1, q.life * 4, (1.8 - q.life) * 8 + 0.2);
+  c.save();
+  c.globalAlpha = Math.max(0, a);
+  c.font = "900 13px ui-rounded, system-ui, sans-serif";
+  const w = Math.max(60, c.measureText(q.text).width + 20);
+  const bx = VIBEY.c.x + 40, by = VIBEY.c.y - 64;
+  const pop = 1 + Math.max(0, (q.life - 1.6) * 1.2);
+  c.translate(bx, by);
+  c.scale(pop, pop);
+  roundRect(c, 0, -14, w, 28, 12);
+  c.fillStyle = "#ffffff";
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = "#1b1440";
+  c.stroke();
+  // Tail toward his head.
+  c.beginPath();
+  c.moveTo(8, 10);
+  c.lineTo(-6, 26);
+  c.lineTo(20, 13);
+  c.closePath();
+  c.fillStyle = "#ffffff";
+  c.fill();
+  c.beginPath();
+  c.moveTo(8, 14);
+  c.lineTo(-6, 26);
+  c.lineTo(20, 14);
+  c.stroke();
+  c.fillStyle = "#1b1440";
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  c.fillText(q.text, 10, 0.5);
+  c.restore();
+}
+
 function drawTable(c: CanvasRenderingContext2D, g: Game, fx: Fx, field: HTMLCanvasElement) {
   c.drawImage(field, 0, 0, W, H);
 
@@ -948,6 +1088,11 @@ function drawTable(c: CanvasRenderingContext2D, g: Game, fx: Fx, field: HTMLCanv
     }
     c.fill();
     c.shadowBlur = 0;
+    c.fillStyle = on ? "#0b0630" : "rgba(255,255,255,0.28)";
+    c.font = "900 9px ui-rounded, system-ui, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(`${i + 1}K`, p.x, p.y + 0.5);
   });
   lamp(c, CX - 52, 470, 11, g.mult >= 2, COLORS.gold, "2X");
   lamp(c, CX + 52, 470, 11, g.mult >= 3, COLORS.gold, "3X");
@@ -989,6 +1134,37 @@ function drawTable(c: CanvasRenderingContext2D, g: Game, fx: Fx, field: HTMLCanv
     c.shadowBlur = 0;
   }
 
+  // Lit lanes light their arrows too.
+  for (let i = 0; i < 4; i++) {
+    if (!g.lanes[i]) continue;
+    const mx = (LANE_POSTS[i] + LANE_POSTS[i + 1]) / 2;
+    c.beginPath();
+    c.moveTo(mx - 10, LANE_Y.bottom + 18);
+    c.lineTo(mx + 10, LANE_Y.bottom + 18);
+    c.lineTo(mx, LANE_Y.bottom + 32);
+    c.closePath();
+    c.fillStyle = COLORS.cyan;
+    c.shadowColor = COLORS.cyan;
+    c.shadowBlur = 10;
+    c.fill();
+    c.shadowBlur = 0;
+  }
+
+  drawDisc(c, g);
+
+  // While the ball waits, the shooter lane says what to do.
+  if (ballInLane(g) && g.phase === "play" && !g.auto && g.pull === 0 && blinkOn(g.t, 1.2)) {
+    c.save();
+    c.translate(SHOOTER.x, 700);
+    c.rotate(-Math.PI / 2);
+    c.fillStyle = COLORS.gold;
+    c.font = "900 12px ui-rounded, system-ui, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("HOLD TO PULL · LET GO", 0, 0);
+    c.restore();
+  }
+
   for (let i = 0; i < BUMPERS.length; i++) drawBumper(c, g, i);
   drawDunkTarget(c, g);
   drawTankBack(c, g);
@@ -1016,7 +1192,30 @@ function drawTable(c: CanvasRenderingContext2D, g: Game, fx: Fx, field: HTMLCanv
   drawFlipper(c, g, 0);
   drawFlipper(c, g, 1);
 
+  // Motion trails: a short comet behind a fast ball.
+  const live = new Set<number>();
+  for (const b of g.balls) {
+    live.add(b.id);
+    const tr = fx.trails.get(b.id) ?? [];
+    tr.push({ x: b.x, y: b.y });
+    if (tr.length > 7) tr.shift();
+    fx.trails.set(b.id, tr);
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > 700) {
+      for (let k = 0; k < tr.length - 1; k++) {
+        const a = (k + 1) / tr.length;
+        c.globalAlpha = a * 0.22 * Math.min(1, (speed - 700) / 900);
+        c.beginPath();
+        c.arc(tr[k].x, tr[k].y, BALL_R * (0.5 + a * 0.5), 0, Math.PI * 2);
+        c.fillStyle = g.multiball ? COLORS.magenta : COLORS.cyan;
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+  }
+  for (const id of [...fx.trails.keys()]) if (!live.has(id)) fx.trails.delete(id);
   for (const b of g.balls) drawBall(c, b.x, b.y);
+  drawQuip(c, fx);
 
   // Sparks and floating numbers.
   for (const s of fx.sparks) {
@@ -1194,9 +1393,24 @@ function drawGlass(c: CanvasRenderingContext2D, vw: View, g: Game, hi: number) {
       c.textAlign = "center";
       c.font = `800 ${Math.round(Math.min(12, h * 0.14))}px ui-rounded, system-ui, sans-serif`;
       c.fillStyle = "rgba(255,255,255,0.6)";
-      const ballTxt = g.phase === "over" ? "GAME OVER" : `BALL ${s.ball} OF ${BALLS_PER_GAME}`;
-      const who = s.players > 1 ? `PLAYER ${g.cur + 1}  ·  ` : "";
-      c.fillText(`${who}${ballTxt}${s.mult > 1 ? `  ·  ${s.mult}X BONUS` : ""}`, mid, h * 0.8);
+      if (g.phase === "over") c.fillText("GAME OVER", mid, h * 0.8);
+      else {
+        // Ball in play as five little lamps, like the backglass.
+        const who = s.players > 1 ? `P${g.cur + 1}` : "BALL";
+        const lr = Math.min(6, h * 0.07);
+        const span = lr * 2.8;
+        const total = c.measureText(who).width + 8 + span * BALLS_PER_GAME;
+        let lx = mid - total / 2;
+        c.textAlign = "left";
+        c.fillText(who, lx, h * 0.8);
+        lx += c.measureText(who).width + 8 + lr;
+        for (let i = 0; i < BALLS_PER_GAME; i++) lamp(c, lx + i * span, h * 0.8, lr, s.ball === i + 1, COLORS.gold);
+        if (s.mult > 1) {
+          c.textAlign = "left";
+          c.fillStyle = COLORS.gold;
+          c.fillText(`${s.mult}X`, lx + BALLS_PER_GAME * span, h * 0.8);
+        }
+      }
     }
   }
   c.restore();

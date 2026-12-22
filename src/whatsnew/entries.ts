@@ -40,6 +40,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-22-pinball-vortex",
+    date: "2026-12-22",
+    emoji: "🌀",
+    title: "Vibey Pinball gets the Vortex",
+    body: "A spinning disc under the bumpers now grabs the ball, swings it round and flings it somewhere new, and spins faster in overdrive. Vibey talks back in speech bubbles, fast balls leave a trail, lit lanes light their arrows and the charge meter shows its numbers.",
+    tag: "update",
+    route: "/pinball",
+    world: "Vibey Pinball",
+  },
+  {
     id: "2026-12-22-real-night-sky",
     date: "2026-12-22",
     emoji: "🌌",
