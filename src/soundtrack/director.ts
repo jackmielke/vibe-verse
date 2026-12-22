@@ -222,7 +222,7 @@ class Director {
     if (!AC) return;
     try {
       const ctx = new AC();
-      trustAudioContext(ctx);
+      trustAudioContext(ctx, { ownVolume: true });
       const master = ctx.createGain();
       master.gain.value = 0;
       master.connect(ctx.destination);

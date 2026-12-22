@@ -10,6 +10,7 @@ import { useLocation } from "react-router-dom";
 import { soundtrack } from "./director";
 import { routeCue } from "./scene";
 import { MusicControl } from "./MusicControl";
+import { onWorldSound, worldSound } from "@/lib/worldSound";
 
 export default function SoundtrackHost() {
   const { pathname } = useLocation();
@@ -27,6 +28,13 @@ export default function SoundtrackHost() {
     };
     window.addEventListener("vibefm:state", on);
     return () => window.removeEventListener("vibefm:state", on);
+  }, []);
+
+  // The one "all sound off" switch (Vibe City's Sound panel, Settings) holds
+  // the music too, without touching its own on/off and volume.
+  useEffect(() => {
+    soundtrack().claim("sound-off", worldSound().muted);
+    return onWorldSound((s) => soundtrack().claim("sound-off", s.muted));
   }, []);
 
   if (!cue) return null;

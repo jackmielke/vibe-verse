@@ -116,6 +116,9 @@ import { createGraffiti, MAX_PIECES, PAINT_PRICE, paintTag, type Graffiti, type 
 import { PaintStudio } from "@/components/city/PaintStudio";
 import { PenguinFactionsPanel, SplatFrost } from "@/components/city/SnowHud";
 import { createSnowWar, type SnowWar, type SnowWarHud as SnowWarHudState } from "@/city/snowwar/snowWar";
+import { inField as inSnowField } from "@/city/snowwar/schedule";
+import { calmSounds, onWorldSound, worldSound } from "@/lib/worldSound";
+import { SoundControl } from "@/components/city/SoundControl";
 import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
 import { SnowWarHud } from "@/components/city/SnowWarHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
@@ -339,7 +342,6 @@ import { guideTools, setGuideWorld, voiceCall } from "@/city/folk/voiceCall";
 import { soundtrack } from "@/soundtrack/director";
 import { hushWorldAudio } from "@/lib/audioSafety";
 import { cityCue } from "@/soundtrack/scene";
-import { MusicControl } from "@/soundtrack/MusicControl";
 import { createCalmMotion, calmModeFromUrl, createLocoPicker, type LocoClip } from "@/city/calmMotion";
 import { createGlitchGuard, loadGuardMode, saveGuardMode, GUARD_MODES, type GlitchGuard, type GuardMode } from "@/city/glitchGuard";
 
@@ -1352,15 +1354,16 @@ export default function City() {
   // sky can change from three places (the button, a peer, the DB), so the
   // current value is mirrored here rather than threaded through each one.
   useEffect(() => { dayModeRef.current = dayMode; }, [dayMode]);
-  const [muted, setMuted] = useState(false);
+  // The Verse-wide "all sound off" (worldSound.ts), saved on this device: the
+  // Sound panel and Settings both write it, and every game sound, video and
+  // the music follow it. `muted` here mirrors it so the city's own systems
+  // can also stop work they would only do to make sound.
+  const [muted, setMuted] = useState(() => worldSound().muted);
+  useEffect(() => onWorldSound((s) => setMuted(s.muted)), []);
   /** Mirror of `muted`, so audio created from a frame loop or a raw key
    *  handler starts at the right level without re-creating the callback. */
-  const mutedRef = useRef(false);
+  const mutedRef = useRef(muted);
   mutedRef.current = muted;
-  // The world's mute button silences the soundtrack too; leaving hands it back.
-  useEffect(() => {
-    soundtrack().claim("city-mute", muted);
-  }, [muted]);
   useEffect(
     () => () => {
       soundtrack().claim("city-mute", false);
@@ -1563,6 +1566,15 @@ export default function City() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [cinemaLibrary]);
+  // "All sound off" reaches the city's own players too, so they stop
+  // scheduling notes nobody will hear.
+  useEffect(() => {
+    soundsRef.current?.setMuted(muted);
+    const hush = muted || cinemaSeatedRef.current;
+    musicRef.current?.setMuted(hush);
+    arcadeMusicRef.current?.setMuted(hush);
+    concertMusicRef.current?.setMuted(hush);
+  }, [muted]);
   // Full screen is a seat too, as far as the rest of the city's sound goes.
   const cinemaSeated = !!cinemaUi?.seated || cinemaFull;
   useEffect(() => {
@@ -3336,6 +3348,9 @@ export default function City() {
       sound: (k) => {
         const s = soundsRef.current;
         if (!s) return;
+        // Calm sounds: the war's chimes, booms and fanfares are for people on
+        // the parade street, not for somebody fishing at the marina.
+        if (calmSounds() && !inSnowField(player.position.x, player.position.z, 40)) return;
         if (k === "honk") s.chime(2);
         else if (k === "freeze") s.chime(5);
         else if (k === "thaw") s.chime(3);
@@ -5354,7 +5369,15 @@ export default function City() {
     });
     scene.add(weather.group);
     weatherRef.current = weather;
-    weather.onFlash(() => soundsRef.current?.thunder?.());
+    // Calm sounds: a storm somebody else called keeps its flashes, but the
+    // thunder rolls at most once every 40 s instead of with every bolt.
+    let lastThunder = -Infinity;
+    weather.onFlash(() => {
+      const now = performance.now();
+      if (calmSounds() && now - lastThunder < 40_000) return;
+      lastThunder = now;
+      soundsRef.current?.thunder?.();
+    });
     if (pendingWeatherRef.current) {
       weather.set(pendingWeatherRef.current);
       setWeatherKind(pendingWeatherRef.current);
@@ -15303,22 +15326,7 @@ export default function City() {
               hudMenuOpen ? "flex" : "hidden"
             } md:flex flex-wrap justify-end gap-2 max-w-[88vw] md:pointer-events-auto md:justify-center md:gap-1.5 md:max-w-full md:rounded-full md:bg-background/40 md:backdrop-blur-md md:border md:border-border/40 md:px-2 md:py-1.5`}
           >
-            <button
-              onClick={(e) => {
-                const next = !muted;
-                setMuted(next);
-                soundsRef.current?.setMuted(next);
-                musicRef.current?.setMuted(next || cinemaSeatedRef.current);
-                arcadeMusicRef.current?.setMuted(next || cinemaSeatedRef.current);
-                concertMusicRef.current?.setMuted(next || cinemaSeatedRef.current);
-                e.currentTarget.blur();
-              }}
-              className="glass-panel rounded-full px-3 py-2 text-xs hover:bg-muted/50 transition-colors"
-              title={muted ? "Unmute" : "Mute"}
-            >
-              {muted ? "🔇" : "🔊"}
-            </button>
-            <MusicControl />
+            <SoundControl />
             <button
               onClick={(e) => {
                 // SF time, then Day, Sunset, Night, Aurora, then back to SF

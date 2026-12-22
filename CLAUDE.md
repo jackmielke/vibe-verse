@@ -804,6 +804,17 @@ pure `scene.ts`, the `director.ts` singleton, `SoundtrackHost` in App and the
   loud, Dec 5); `SETTINGS_V` in `director.ts` lowers older saved levels once.
   VIBE FM, the city's mute and any `<video>`/`<audio>` playing with sound
   claim the floor (`soundtrack().claim(key, on)`) and it fades under them.
+- **Game sound has one volume, one mute and a calm switch** (Jack, Dec 22:
+  "not really a mute button"): `src/lib/worldSound.ts`, saved as
+  `vv.sound`. Every chained AudioContext has a `master` gain in the
+  `audioSafety` chain that follows it, so a world needs no wiring; a
+  `trustAudioContext` context still follows it through one gain unless it
+  passes `ownVolume` (only the soundtrack). Mute also mutes playing
+  `<audio>`/`<video>` and claims the soundtrack (`sound-off`). Vibe City's
+  🔊 Sound chip (`SoundControl.tsx`) and Settings are the controls.
+  **Calm sounds** (on by default): before adding a sound that plays on its
+  own, away from the player, or because of somebody else, gate it on
+  `calmSounds()`; a sound the player caused always plays.
 - **`node scripts/audio-audit.mjs /route ...` is the audio check.** It taps
   every AudioContext and plain media element, unlocks audio like a person,
   and prints each source's loudness, how much of the time it is audible and

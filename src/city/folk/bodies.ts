@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { calmSounds } from "@/lib/worldSound";
 
 export interface FolkBody {
   group: THREE.Group;
@@ -380,7 +381,8 @@ export function buildDroid(muted: () => boolean): FolkBody {
       if (beepT <= 0) {
         beepT = 7 + Math.random() * 9;
         rock = 0.6;
-        droidBeep(muted(), 1 - dist / 25);
+        // Calm sounds (the default): it still rocks, it just keeps it to itself.
+        if (!calmSounds()) droidBeep(muted(), 1 - dist / 25);
       }
       b.tickPops(dt);
     },
