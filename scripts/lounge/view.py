@@ -1,0 +1,24 @@
+"""Path traced stills of the lounge, the reference the browser is held to.
+
+  python view.py <work> <out dir> <golden|blue|lamps|mix> <samples> <width> name[,name]
+"""
+import bpy, sys, math, os
+from mathutils import Vector
+WORK, OUT, LOOK, N, W, NAMES = sys.argv[-6:]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from light import setup
+VIEWS = {   # eye, target, vertical field of view
+    "sofa": ((4.9, -2.6, 1.58), (-2.6, .2, 1.05), 50), "door": ((5.4, 2.1, 1.62), (-3, -1.6, 1.1), 54), "bar": ((-2.9, -.6, 1.55), (.6, 3.6, 1.25), 50), "books": ((-2.4, 1.3, 1.55), (4.6, -1.0, 1.2), 50),
+    "piano": ((-.6, -.5, 1.5), (-4.2, -2.9, .95), 48), "table": ((1.55, .35, 1.05), (.35, -1.05, .42), 40), "chair": ((.9, .9, 1.25), (-1.3, -1.7, .55), 40), "wall": ((-1.2, 1.2, 1.55), (1.9, -4.5, 1.2), 50), "stool": ((-1.9, .9, 1.2), (.1, 2.9, .95), 42), "globe": ((3.0, 1.6, 1.5), (5.0, 3.1, .95), 42), "top": ((0, 0, 14), (0, 0, 0), 48)}
+if __name__ == "__main__":
+    bpy.ops.wm.open_mainfile(filepath=f"{WORK}/lounge.blend"); sc = bpy.context.scene
+    setup(sc, WORK, LOOK); sc.cycles.samples = int(N); sc.cycles.use_denoising = True
+    cam = bpy.data.cameras.new("c"); ob = bpy.data.objects.new("c", cam); sc.collection.objects.link(ob); sc.camera = ob; cam.sensor_fit = "VERTICAL"; cam.clip_start = 0.02
+    sc.render.resolution_x = int(W); sc.render.resolution_y = int(int(W)*9/16); sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
+    sc.view_settings.exposure = {"golden": -2.3, "blue": 3.6, "lamps": 2.6, "mix": 2.4}[LOOK]
+    sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 92; sc.render.use_persistent_data = True
+    for n in (VIEWS if NAMES == "all" else NAMES.split(",")):
+        e, t, f = VIEWS[n]; ob.location = e; cam.angle_y = math.radians(f); ob.rotation_euler = (Vector(t)-Vector(e)).to_track_quat("-Z", "Y").to_euler()
+        for o in sc.objects:
+            if o.name.startswith(("tray.", "soffit", "beam", "cove", "overhang", "pg", "pc", "tray", "lip", "prose")): o.hide_render = n == "top"
+        sc.render.filepath = f"{OUT}/{n}_{LOOK}.jpg"; bpy.ops.render.render(write_still=True); print("wrote", n, flush=True)

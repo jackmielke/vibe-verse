@@ -1,288 +1,355 @@
 {
-  "generated_at": "2026-12-08T05:58:50.684Z",
+  "generated_at": "2026-12-23T03:09:10.846Z",
   "window_days": 45,
   "commits": [
     {
-      "sha": "07370425",
-      "date": "2026-12-08",
-      "subject": "feat: add gratitude lanterns to Empyrean",
-      "lede": "- Add lanterns.ts system with floating gratitude messages - Create GratitudeLanternUI component for input and reading - Integrate lanterns into world.ts and Empyrean.tsx - Add local storage persistence for lanterns - Lanterns drift upward with gentle lateral motion - Click lanterns to read messages - Auto-save every 30 seconds",
+      "sha": "c15a61f1",
+      "date": "2026-12-23",
+      "subject": "Owner's Lounge: final light, room files",
+      "lede": "",
       "places": [],
-      "files": 10
+      "files": 47
     },
     {
-      "sha": "a6f0d8c3",
-      "date": "2026-12-08",
-      "subject": "The Daily: Tuesday, December 8 episode (profile photos, Season 1 in Story mode, jets, download button)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXEuvyWMZfctamaUmq",
+      "sha": "9e17e281",
+      "date": "2026-12-23",
+      "subject": "Owner's Lounge: marble, card art",
+      "lede": "",
       "places": [],
       "files": 4
     },
     {
-      "sha": "3322a3e3",
-      "date": "2026-12-07",
-      "subject": "Story mode screening room: reliable seeking, back to the list",
-      "lede": "Jack found the in-place Season 1 player glitchy: arrows did not seek, the scrub bar often did nothing, and the X closed the whole Story menu.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "f8ccf744",
-      "date": "2026-12-07",
-      "subject": "vibey-x: delete action, to take a post down",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNVVLYtc1ajQ95PgTgK",
-      "places": [
-        "the machinery underneath"
-      ],
-      "files": 1
-    },
-    {
-      "sha": "ccf94eae",
-      "date": "2026-12-07",
-      "subject": "vibey-x: OAuth 2.0 (PKCE) for @vibey_ai",
-      "lede": "X apps created after Dec 1 2026 cannot use OAuth 1.0a, and Vibey's is one. Adds authorize (one-time link) and a GET /callback that trades the code for tokens, kept with the rotating refresh token in a private storage bucket. OAuth 1.0a stays as a fallback for older apps.",
-      "places": [
-        "the machinery underneath"
-      ],
-      "files": 1
-    },
-    {
-      "sha": "f5b777b5",
-      "date": "2026-12-07",
-      "subject": "City stamps: show the whole book on any screen",
-      "lede": "The stamp book was rendered inside /city's chip row, whose backdrop-filter makes it the containing block for position: fixed, so the overlay was laid out against the row instead of the window and its top sat above the viewport, under the chips. Portal it to document.body with a high z-index, keep the header pinned and scroll only the grid, respect safe areas, and brighten the locked stamps' emoji, names and hints so ",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "052dcb84",
-      "date": "2026-12-07",
-      "subject": "Profile photos: more room around Vibey, the cow, the pirate skeleton and the shark",
-      "lede": "Jack asked for these four zoomed out. Per-character FACE_ZOOM_OUT in the renderer so a re-shoot keeps the framing.",
-      "places": [],
-      "files": 5
-    },
-    {
-      "sha": "c732af83",
-      "date": "2026-12-07",
-      "subject": "Add a working Download button to The Daily films",
-      "lede": "The browser's own video menu Download failed for people with a 'TXT file failed to download' style error. Each Daily film now has a Download button that fetches the mp4 itself and saves it as the-daily-YYYY-MM-DD.mp4, falling back to a plain download link. The native menu's Download is hidden so nobody hits the broken path.",
+      "sha": "99126f43",
+      "date": "2026-12-23",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "8167a0c1",
-      "date": "2026-12-07",
-      "subject": "Jets: hold P to eject, and fly through clouds and thin props",
-      "lede": "E sits beside W, so one tap bailed people out of their jet mid-air. In the air, ejecting is now a held P (0.9 s) or holding the phone's Eject button, with a progress bar; E only shows a \"hold P to eject\" reminder. On the deck E still climbs out. P stays Photo Mode everywhere else.",
+      "sha": "f095a8d2",
+      "date": "2026-12-23",
+      "subject": "The World: fly the helicopter yourself, and walk four rooms inside",
+      "lede": "Jack asked for the yacht's helicopter to be something you fly, not an automated tour, and for rooms inside the ship you can walk into.",
       "places": [
         "Vibe Island"
       ],
+      "files": 11
+    },
+    {
+      "sha": "f9fed05d",
+      "date": "2026-12-23",
+      "subject": "Ask Vibey answers game questions from the real notes",
+      "lede": "Vibey used to answer chat from nothing but the model's guesses (it told Jack the Life Star's big red button was in The Grove; it is on the bridge, the Command Center). Every ask now carries about 14 KB of notes picked for the question from CLAUDE.md and the MCP catalog on main (every world and island, the world list, the latest What's New), with keyword scoring and a 10 minute cache. The router is told to answer from",
+      "places": [
+        "the machinery underneath"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "4e437e7a",
+      "date": "2026-12-23",
+      "subject": "Owner's Lounge: book normals, lamp shade light",
+      "lede": "",
+      "places": [],
+      "files": 6
+    },
+    {
+      "sha": "ad6d0326",
+      "date": "2026-12-23",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "57328599",
+      "date": "2026-12-23",
+      "subject": "Vibe City: Sky Rings show only while flying; the carrier swaps a jet every 3 min so Angels turn up",
+      "lede": "Jack (Dec 22): the rings cluttered the bay from the ground, and the Angels should spawn from time to time. Rings are hidden unless you are in an aircraft. rotate() in fleet.ts swaps one parked jet every ROTATE_S (180 s), never the one you fly or stand beside: Golden Angel 15% of swaps, Vibe Angel 20% (if none parked), else the usual roll, so a Golden Angel shows about every 20 minutes. A returning visitor gets the sw",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 4
+    },
+    {
+      "sha": "68418710",
+      "date": "2026-12-23",
+      "subject": "Owner's Lounge: city door, tests, notes",
+      "lede": "",
+      "places": [],
       "files": 8
     },
     {
-      "sha": "a7dadef7",
-      "date": "2026-12-07",
-      "subject": "Story mode: watch Season 1 in place, and give cutscenes their voices",
-      "lede": "Story mode's cutscenes never played audio; the voices only ever existed in the edited episode files. The 51 Chapter 1 lines are now split per line from the same takes the episodes were cut with (public/story/vo, 1.3 MB) and play as each line comes up, quiet while the city is muted.",
+      "sha": "401bf7a3",
+      "date": "2026-12-23",
+      "subject": "Owner's Lounge: work in progress",
+      "lede": "",
       "places": [
         "Vibe Island"
       ],
-      "files": 57
+      "files": 27
     },
     {
-      "sha": "e4c3bbdb",
-      "date": "2026-12-07",
-      "subject": "Real profile photos for every character, and My Vibe as an in-place pop-up",
-      "lede": "Jack picked Vibey and his top-bar avatar showed a robot emoji: only the 83 rig characters had face renders, so the GLB half of the roster (Vibey, the Quaternius and KayKit cast) fell back to the emoji. character-shots --face now aims at the skeleton's head bone on a GLB and shoots the whole roster (59 new faces, 142 total). The live map's player list shows each player's face, and My Vibe in the profile menu opens a q",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 67
-    },
-    {
-      "sha": "51fb17f3",
-      "date": "2026-12-07",
-      "subject": "Snow War: drop the giant centred result card",
-      "lede": "Jack (Dec 7) walked past a finished Snow War in /city and got a huge \"FROZEN\" title in the middle of the screen with no idea what it was. The result is now one plain line on the existing Snow War chip (\"Snow War lost: the penguins froze the plaza\"), which already has the next war's countdown and its close button. Players who actually fought get one quiet toast with their knockdowns and coins; passers-by get no toast,",
-      "places": [
-        "Vibe Island"
-      ],
+      "sha": "0482bea5",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
       "files": 1
     },
     {
-      "sha": "09b28476",
-      "date": "2026-12-07",
-      "subject": "Say Happy Holidays instead of Merry Christmas",
-      "lede": "The Vibe Island High Street banner now reads HAPPY HOLIDAYS / FROM VIBE ISLAND, and the gingerbread float in the Vibe Day Parade says HAPPY HOLIDAYS. Christmas visuals are unchanged. Jack's ask.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "9f1b1bf6",
-      "date": "2026-12-07",
-      "subject": "Log in opens on email + password; a code is the backup",
-      "lede": "Jack asked that Log in default to email and password, with \"Send me a code instead\" as the secondary option. The dialog now opens (and resets) in password mode; the code button keeps its full-size slot under Sign In. Sign up is unchanged (New here? Create an account). auth-shot.mjs now switches to the code door before asking for a code.",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "f9195dbd",
-      "date": "2026-12-07",
-      "subject": "Handle guest wallet transfer limits and repeats without server errors",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
+      "sha": "95c12e45",
+      "date": "2026-12-22",
+      "subject": "vibe-chat: GET ?ready says whether email can go out; config verify_jwt off",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNX25WTTGM3TA7to2uB",
       "places": [
         "the machinery underneath"
       ],
       "files": 2
     },
     {
-      "sha": "87a343ac",
-      "date": "2026-12-07",
-      "subject": "The Daily: Monday, December 7 episode (Kai's ideas: Defend London, circus cannon, Atlantis, live map)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXEuvyWMZfctamaUmq",
-      "places": [],
-      "files": 4
-    },
-    {
-      "sha": "5a0b1339",
-      "date": "2026-12-06",
-      "subject": "Defend London: freshness date and changelog",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTeCYxUud9xWBex1VQ",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "20eabe42",
-      "date": "2026-12-06",
-      "subject": "Defend London: a new world, Kai's idea",
-      "lede": "Penguin zeppelins, bombers and fighter escorts raid London by night; their snow bombs freeze buildings. Man three AA gun posts, pick an upgrade between waves (gun crews, sharper aim, searchlights, barrage balloons, faster guns, thaw), or scramble a 1917 biplane with a death spiral. Five waves then endless. Downed crews parachute home under umbrellas. Rules and flight are pure and tested; window.__london is the test h",
-      "places": [],
-      "files": 13
-    },
-    {
-      "sha": "ae381108",
-      "date": "2026-12-06",
-      "subject": "What's New: Kai's ideas and ancient Atlantis",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTeCYxUud9xWBex1VQ",
+      "sha": "68eba8d9",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "7e3f0b4b",
-      "date": "2026-12-06",
-      "subject": "Atlantis looks ancient: moss and grime, ruins, lit doorways, a Poseidon colossus (Kai's idea)",
-      "lede": "Weathering is baked into vertex colours through a new Kit.weather hook, so it costs nothing per frame. Poseidon stands on the inner ring on the gate's way with a collider for his plinth.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 4
+      "sha": "2cf991f2",
+      "date": "2026-12-22",
+      "subject": "That's a Thing: graveyard bad vibes Rattles and Boo-Hoo, two new stages",
+      "lede": "Jack asked for two more bad vibes from the graveyard and two more levels. Rattles is a skeleton that pulls itself back together once; Boo-Hoo is a crying ghost that takes half damage from single-target hits (area hits land in full). Graveyard Gate and Gloom Crypt follow King Gloom's Castle, with headstones and mist. The autopilot clears both on every test seed.",
+      "places": [],
+      "files": 6
     },
     {
-      "sha": "37591080",
-      "date": "2026-12-06",
-      "subject": "Dude Heaven: gym punches shove cars, smoothies at the bar (Kai's ideas)",
-      "lede": "After the Iron Temple pump, a punch into a car shoves and dents it. Two smoothies join the soda bar.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "26719ecf",
-      "date": "2026-12-06",
-      "subject": "The Push People Car: Kai's rare car joins Vibe City traffic",
-      "lede": "A green car with a support-beam cage, a bull bar, a spare tyre on the tail and a yellow umbrella over the roof, about one car in thirteen. The beams halve every knock it takes and the spare tyre is one extra life before it blows. window.__cityPushPeople() lists them for scripts.",
-      "places": [
-        "Vibe Island"
-      ],
+      "sha": "8aeaeb46",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
       "files": 1
     },
     {
-      "sha": "f7d9029e",
-      "date": "2026-12-06",
-      "subject": "Vibe City: a live map with everybody on it (GPS minimap + full map)",
-      "lede": "A minimap top-left that turns with the camera and shows a coloured dot for every player in the city right now, and a full map (M, or tap it) with every landmark, every player by name, distance and direction, and \"Go to them\".",
+      "sha": "c5f530b1",
+      "date": "2026-12-22",
+      "subject": "That's a Thing: five new characters, two legendaries, squad picker, three new stages",
+      "lede": "Jack asked for more commons on each side, legendary good vibes and more levels. Adds Zippy, Big Hugs and Bubbles (good), Whiner, Sulk, Static and King Gloom (bad), legendaries Rainbow Rex and Captain Chill unlocked by stars, a pick-five squad, and stages 4 to 6 ending at King Gloom's Castle. Autopilot clears every stage.",
+      "places": [],
+      "files": 7
+    },
+    {
+      "sha": "a4362305",
+      "date": "2026-12-22",
+      "subject": "What's New: a screenshot on every big feature",
+      "lede": "Entries take an optional image (public/whatsnew/<id>.jpg, 960x540, lazy). 63 big features since early December now show a real frame from the world, picked from each feature's own shoot.",
+      "places": [],
+      "files": 68
+    },
+    {
+      "sha": "24e93309",
+      "date": "2026-12-22",
+      "subject": "Stop arcade cabinets sending iPhones back to the loading screen",
+      "lede": "Opening a Vibe Arcade cabinet loads a second full copy of the app in a frame over /city. On an iPhone that was enough for iOS to kill the web process, and the app reloads it, which looks like being thrown out to the loading screen.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "5b2c8f68",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "9a5b1cf8",
+      "date": "2026-12-22",
+      "subject": "Vibe Chat: the Lobby and direct messages built from chosen words, optional email alerts",
+      "lede": "Messages are lists of word ids from supabase/functions/vibe-chat/words.ts; the vibe-chat edge function refuses anything else, so nobody can type a bad word at anybody. Reads go straight to vibe_chat_messages under RLS (lobby public, a DM only to its two people), live via Realtime. Profile menu gets Messages with an unread count; /messages is the page email alerts link to. Block and report per person. Email via Resend",
+      "places": [
+        "the machinery underneath"
+      ],
+      "files": 11
+    },
+    {
+      "sha": "ae19c1f7",
+      "date": "2026-12-22",
+      "subject": "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person",
+      "lede": "One pill under the minimap on every device, and V, flip between first and third person; a ride with two views of its own answers it instead. The lily pad ride starts in first person with a drag to look round. From up there you could see a bush in the stream and the parapet across the waterfall, so the stream is clear now and the Pour's edge is open. The pad noses down over drops instead of up.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 12
+    },
+    {
+      "sha": "4c383669",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "cf1670b4",
+      "date": "2026-12-22",
+      "subject": "Vibey Pinball: table speed picker, Chill by default",
+      "lede": "Jack found the table too fast for most people to react. The simulation now runs on a scaled clock (Chill 0.62, Classic 0.8, Turbo 1.0 = the old speed), so gravity, the ball, kicks and flippers slow together and shots still land the same. The plunger pull stays on the real clock. Pick is saved in localStorage pinball.speed; ?speed= overrides; best scores note the speed.",
+      "places": [],
+      "files": 6
+    },
+    {
+      "sha": "b49a41e0",
+      "date": "2026-12-22",
+      "subject": "Planet Blueprint: no more seeing through to the empty inside",
+      "lede": "The First Garden was hidden while you stood in one of its three gateways, because the gateway belonged to no zone, so you saw the inside of the ball and the city below. Gateways and the shaft now count as rooms, and a room is drawn whenever the camera could see in through its doorway. The canyon floors also run right to both ends instead of stopping a little short.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "05539129",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "7b13e137",
+      "date": "2026-12-22",
+      "subject": "Restamp world dates after rebase",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNWZNvG14zCB3j8z5YG",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "90b35a9e",
+      "date": "2026-12-22",
+      "subject": "Stamp world dates for That's a Thing",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNWZNvG14zCB3j8z5YG",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "27955a06",
+      "date": "2026-12-22",
+      "subject": "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade",
+      "lede": "Three friendies (Sunny, Fluff, Boombox) against three bad vibes (Grump, Gloom Golem, Buzzkill). Spend Vibes to send friendies out of the Vibe Tower, level the Vibe Jar, fire the Good Vibes Blast, knock over the Gloom Fort. Three stages with stars. Rules are pure in src/thing/game.ts and tested; the autopilot clears every stage, doing nothing loses. New cabinet on the arcade's east wall (cabinets re-spaced to fit seve",
       "places": [
         "Vibe Island"
       ],
       "files": 10
     },
     {
-      "sha": "26972755",
-      "date": "2026-12-06",
-      "subject": "Hot dog carts on the sidewalks (Kai's idea)",
-      "lede": "Four vendors in chef hats push striped carts with umbrellas round the sidewalks of the blocks off the plaza. Each cart is a mini shop (hot dog, chili dog, a mustard balloon) that stops while you stand at it; the shop tag now follows a shop that moves.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "d47b3887",
-      "date": "2026-12-06",
-      "subject": "Vibe Circus: human cannonball and flying Peanut (Kai's ideas)",
-      "lede": "- A red and gold cannon on the north lawn: E climbs in, the drum rolls and it fires you in an arc over the big top into a net on the east lawn, to confetti and a cheer (pays like a trick, inside the daily cap). - Peanut is magic now: riding him, hold the jump to fly and let go to glide on his ears. Out over the bay he lands with a KABLUSH, you go in the water and he swims back to the ring. - __cityCircus.cannon() / c",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "d8d9b7a2",
-      "date": "2026-12-06",
-      "subject": "Heist and The Rock: Kai's chase ideas",
-      "lede": "- The getaway kart now outruns the police on the straights (18 m/s vs a 15 m/s cap for cruisers on it), and at most two cruisers chase it, so the player always has a chance to get there first. - The Rock: every 30 seconds an inmate bolts from the yard for the cliffs. The guard tower pings BBs at him (never at the player) and the nearest guard runs him down with his water gun; tagged, he sits dizzy and is marched back",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "fab3cbc5",
-      "date": "2026-12-06",
-      "subject": "Fix the world freezing when the Nautilus drives through the Bubble Dome",
-      "lede": "The air-pocket floor was looked up with a null assert using a flag judged before the frame's move, so a sub crossing the dome wall threw in the frame loop and froze /city. Ask again after the move. Reproduced and verified by driving the sub through the dome in Chromium (Kai and Jack hit it Dec 6).",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 1
-    },
-    {
-      "sha": "a1fc4123",
-      "date": "2026-12-06",
-      "subject": "What's New opens during the Vibe City loading screen",
-      "lede": "The click on the New chip landed while /city was loading, but the sheet was lazy() behind Suspense, and a suspended lazy component comes back on React's retry lane, which never expires. City re-renders every frame while it loads, so the retry starved and the sheet only appeared after loading finished. Fetch the sheet on idle and hold the loaded component in state instead, so opening is an ordinary update. Search and ",
+      "sha": "f0c92ad5",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "e84dd360",
-      "date": "2026-12-06",
-      "subject": "CLAUDE.md: restore the Night Market heading lost in the Roadster insert",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUgWyyWUw8K8s3K2Jm",
+      "sha": "efb88f3b",
+      "date": "2026-12-22",
+      "subject": "Add The World, a residence ship anchored off Vibe City",
+      "lede": "Jack asked for a big luxury cruise ship called The World near Vibe City. A 210 m ship of private homes at (40, 440) off the south shore: a red carpet jetty and tender, the Grand Stair up the open transom, five terrace decks, an infinity pool sun deck, the Owner's Lounge, the bridge and its wings, a helipad with a tour round the city, eight residents and crew, and its own crest and lore (residents voted 82 to 81 to wi",
+      "places": [
+        "Vibe Island",
+        "the machinery underneath"
+      ],
+      "files": 11
+    },
+    {
+      "sha": "b2178919",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "83bba838",
-      "date": "2026-12-06",
-      "subject": "The Daily: Sunday, December 6 episode (CN Tower, Volt Roadster, Dude Heaven)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXEuvyWMZfctamaUmq",
-      "places": [],
-      "files": 4
+      "sha": "bd8dc60b",
+      "date": "2026-12-22",
+      "subject": "Vibe City: the Glass Jungle, a rainforest in a floating glass ball",
+      "lede": "A geodesic glass sphere on a floating rock over the north-west sea beside Vibe Airport, reached by the Sky Bridge off the runway. Inside: a waterfall from the Rain Well, a spiral Canopy Walk, a falls ring platform, eight animal species to log in the Jungle Log. Floors are computed (a second hollow joined with Planet Blueprint's), the glass is a wall on foot and a guard for the jetpack, and the island's edge is a kerb",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 14
     },
     {
-      "sha": "b0652429",
-      "date": "2026-12-06",
-      "subject": "Vibe City: Dude Heaven, the five-floor neon hangout (and the cops are chill there)",
-      "lede": "A black building on block (6, 5) across from Vibe Heights, lit by Tron lines, lanterns and mushroom lamps. Grand Lobby with Fade Street Barbers and a VR lab (haptic suits, an orb arena under the street); the elevator goes to the bar and stage (house band, dance floor, solo on stage), the Iron Temple gym (squat, press, curl, sprint, a pump that sticks), the game room (8-Ball Club, ping pong vs Spin) and the rooftop co",
+      "sha": "1740c3f4",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "d22b722a",
+      "date": "2026-12-22",
+      "subject": "Planet Blueprint: the Pour is a real water slide",
+      "lede": "Hop on a lily pad anywhere along the stream. The ride is simulated once into a table (speed from the slope, off the water at each drop), with spray, mist and foam, rushing water that follows your speed, a splash on every landing and a long fall into the sea. The canyon's name board moved out of the stream.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 12
+    },
+    {
+      "sha": "c02067c8",
+      "date": "2026-12-22",
+      "subject": "Garden Guard bee: 0.9 s between triangles (was 1.35)",
+      "lede": "Jack: not super hard, the bee waits 0.9 seconds before the next triangle.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "71afdebe",
+      "date": "2026-12-22",
+      "subject": "Planet Blueprint: nobody falls through the stairs any more",
+      "lede": "Jumping while climbing let the feet sink up to 0.4 m into a step, and a body in the air was never put back on top, so it fell out of the bottom of the planet. Movement near the planet now goes in small steps that lift the feet, and every frame ends with a check that the body is in open air.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "863bbb9c",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "25daeac9",
+      "date": "2026-12-22",
+      "subject": "Vibe Gallery: hang the four Life Star concept pictures on the balcony",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNU52HPqM4aYS9VDHGF",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "a5a59848",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "3956bcda",
+      "date": "2026-12-22",
+      "subject": "Vibe City: Planet Blueprint, a cracked blue planet of stairs and gardens",
+      "lede": "Jack asked for the fourth concept picture built out as its own place, with the city's story in it. A 180 m cobalt ball over the west sea with three canyons, a round door, the Filing Room, the First Garden, six builds to carry home, a vine from Vibe Pier, a lily pad slide and a swing.",
       "places": [
         "Vibe Island",
         "the machinery underneath"
@@ -290,799 +357,699 @@
       "files": 22
     },
     {
-      "sha": "23cf57ca",
-      "date": "2026-12-06",
-      "subject": "Vibe City: the CN Tower, with a glass elevator, the Glass Floor, the EdgeWalk and the SkyPod",
-      "lede": "Toronto's tower on its own block on the north side (1,1), the tallest thing on the plate at 162 m and still under the 165 m ceiling Vibe Air routes over, so the planes need no change. Three tapering legs round a hexagonal core, two glass cars up the outside to the main pod at 100 m, a Glass Floor sector, the EdgeWalk ledge round the pod's roof with a visible tether to the red rail (an invisible harness wall keeps you",
+      "sha": "ec73e55b",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "96b63e53",
+      "date": "2026-12-22",
+      "subject": "Stamp worlds: Life Star raid",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNU52HPqM4aYS9VDHGF",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "c96939ce",
+      "date": "2026-12-22",
+      "subject": "Life Star: the mind stays dark glass through its flash",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNU52HPqM4aYS9VDHGF",
       "places": [
         "Vibe Island"
       ],
-      "files": 6
+      "files": 1
     },
     {
-      "sha": "ca0340ab",
-      "date": "2026-12-06",
-      "subject": "City: the Volt Roadster, a flying electric sports car",
-      "lede": "Jack (Dec 5): a flying car inspired by the flying Roadster demo, fully playable. Built as an original car (no real marks) at a new Volt Skyport on block (8, 2), the north-east corner.",
+      "sha": "8f10a4b5",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "00f87b4c",
+      "date": "2026-12-22",
+      "subject": "Life Star: the skeleton raid, ships you can fly, Dawn, hanging grass, and an upstairs for the Vibe Gallery",
+      "lede": "Kai's raid behind the big red button: skeleton ships fly round and land in the dock, the Green Hats come out of sealed doors, terrible aim, six endings. The parked seedships fly out, the zoomed-out camera stays in the room, the mind is no longer cute, grass hangs from the gardens and the roots are gone.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 24
+    },
+    {
+      "sha": "514beb7c",
+      "date": "2026-12-22",
+      "subject": "Vibe City: the Moon is solid (round solids in collision)",
+      "lede": "Jack could fly through the Moon: it was a square landing pad on a 38 m sphere, and Mars, Moon II and the rock under every floating island were the same. Collision was boxes only.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 18
+    },
+    {
+      "sha": "63e38555",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "60ea1bd1",
+      "date": "2026-12-22",
+      "subject": "Stamp worlds after rebase onto Boomtown",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNWwLGgXcPTFGxpaPHZ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "aac1f148",
+      "date": "2026-12-22",
+      "subject": "Stamp worlds after rebase",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNWwLGgXcPTFGxpaPHZ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "0245dfca",
+      "date": "2026-12-22",
+      "subject": "Stamp worlds: Gravity Isles",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNWwLGgXcPTFGxpaPHZ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "3b6ac4b4",
+      "date": "2026-12-22",
+      "subject": "Gravity Isles: walk on walls, flip the sky, float with the cows",
+      "lede": "A new world at /gravity with three floating islands where gravity breaks a different way, reached from the Gravity Gate inside Vibe City's Science Center (walk in, warp) or from the front page.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 16
+    },
+    {
+      "sha": "017cf94d",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "60ba6e50",
+      "date": "2026-12-22",
+      "subject": "Garden Guard phase 3: a fourth flower that bobs up and down, and a bee mini boss",
+      "lede": "Jack: four flowers, one always moving up and down; and now and then (4 in 16) the Super Fly flutters off screen while a bee flies in and shoots single triangles straight at the player, like the Mechanic's smoke. The bee has 20 HP and a small health bar, fires 3 aimed shots, then leaves and the fly comes back. __garden.bee() calls it in.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "30f682ff",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "d0e1a3cb",
+      "date": "2026-12-22",
+      "subject": "Boomtown: paintball in a 1957 desert test town (/boomtown)",
+      "lede": "An original atomic-age arena: a crossroads of four lots (ranch houses, the Rocket Diner, the Sunburst filling station, a fallout shelter you can stand on), a water tower, a milk truck and mannequin families, with the steel test tower on the horizon. Paint marker and water balloons only. Three hits splats you, most splats when the siren ends the round wins (or first to 15), then the Big Flash paints the whole town pin",
+      "places": [],
+      "files": 13
+    },
+    {
+      "sha": "9d1324ec",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "9c02787b",
+      "date": "2026-12-22",
+      "subject": "Vibe '64: a World's Fair of Tomorrow on The Wilds",
+      "lede": "A 1964-style World's Fair on The Wilds' south-west corner, where the bridge comes ashore (part of the second land, not a new island). The Orbitron atom over a reflecting pool, the Hall of Space, a Rocket Garden, the Home of Tomorrow, the Saucer Spire with a lift to its deck, the Skyline Monorail and the Felt Frontier puppet show (both on the wall clock), and Builders' Row: six halls, one file each, so a builder fills",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 14
+    },
+    {
+      "sha": "43b6e389",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: Lenny doubles up at 100 HP, and a spike-shooting weed",
+      "lede": "Jack: at 100 HP or less every lizard attack is two shapes back to back (was under 40%). And a little weed waits in the bottom-left corner of phase 2: every 6 to 10 s it pops up (a purple thistle head with a face) and fires three thorns along the ground, evenly spaced and slow enough to hop one at a time, 10 damage each; they shatter on the lizard's rock. __garden.weed() forces one.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "ee823c1e",
+      "date": "2026-12-22",
+      "subject": "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic",
+      "lede": "Half past every hour Undersecretary Stamford's penguin inspectors march out of the Building Department to stamp five buildings ON HOLD. Each raid draws one Directive that changes the rules. Snowballs and paint knock inspectors over; holding E at the tape rips it off. Whatever is still taped at the end stays taped for everybody (one world_settings row, key bureau, no new table) until somebody frees it.",
       "places": [
         "Vibe Island"
       ],
       "files": 10
     },
     {
-      "sha": "b006b1f9",
-      "date": "2026-12-06",
-      "subject": "City: keep the loading screen, then hand off to the flyover picker for everybody",
-      "lede": "Jack (Dec 6): the cover-art loading screen should stay up until the Choose Your Character screen over the live flyover is ready, and that picker should still show. Returning visitors were skipping it since Dec 4.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "fe93719e",
-      "date": "2026-12-06",
-      "subject": "City: zoomed-out camera can orbit again (wall check fades out past 18-30 m)",
-      "lede": "The Dec 2 wall check casts head to camera and pulls the camera in at the first collision box. At a god-view zoom almost every yaw has a tower on that line, so the camera snapped down onto a wall a few metres from the player and panning looked stuck and clipped. Measured at 200 m zoom on the parade street: 3 of 8 yaws landed at 9 to 99 m before, all 8 at 200 m now. Indoors camDistNow is clamped to 5.2 so rooms keep th",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 1
-    },
-    {
-      "sha": "33de3d96",
-      "date": "2026-12-05",
-      "subject": "Vibe Air: never land on the carrier, route round islands and the jets",
-      "lede": "Jack (Dec 5): airliners landing on the carrier and flying through islands was not clean. The shuttle now flies circuits over open sea north of the sky airport and never visits VVS Daybreak. Passenger flights pick the quickest corridor route that stays out of a new no-fly list (airspace.ts: islands, floating places, the towers, the carrier and its Sky Rings), and the carrier is off the departures board. Tests fly ever",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
-    },
-    {
-      "sha": "4401a7f5",
-      "date": "2026-12-05",
-      "subject": "City: cut pop-ups to what matters",
-      "lede": "Jack (Dec 5): too many notifications in /city; the Snow War comes round too often, the dragon dance banner is noise, and the snowball hint shows on the carrier and in the sky.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 8
-    },
-    {
-      "sha": "65753c14",
-      "date": "2026-12-05",
-      "subject": "City sky: stop peers forcing night; picks yield at SF's next change; nightly aurora",
-      "lede": "Jack opened /city at 8 AM in SF and got night. The clock said day; a peer's presence carried a stale day=false from a button press hours earlier, and multiplayer hands that to every newcomer on first sync. City now ignores peer day/night and no longer broadcasts it: the SF clock plus the shared time_mode row reach everyone directly.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 7
-    },
-    {
-      "sha": "534ccebb",
-      "date": "2026-12-05",
-      "subject": "The Daily: Saturday, December 5 episode (SF sky, Vibe Heights, Rock minds, Science Center)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXEuvyWMZfctamaUmq",
-      "places": [],
-      "files": 4
-    },
-    {
-      "sha": "ab7b13f1",
-      "date": "2026-12-05",
-      "subject": "Clip library: beat-cut compilation tool + two compilations from Jack's picks",
-      "lede": "compile.py cuts clip-library clips to a soundtrack cue, every cut on the beat, with an optional lower third and end card. big-tour (main theme) and a-day (Neon After Dark) are the first two, built from Jack's 69 favourites.",
-      "places": [],
-      "files": 4
-    },
-    {
-      "sha": "8d8f9d88",
-      "date": "2026-12-05",
-      "subject": "Vibe City: the Night Market, a farmers market by day west of Chinatown",
-      "lede": "Jack wanted a night market whenever it is night in the city, with things themed for day and night and different activities in each. Block (1, 3) is now the Vibe Farmers Market while SF's sun is up and turns into the Night Market after dark (same clock as the sky). Every stall has a day and a night self: Big Foam Hands / Glow Gloves (light trails, clap, worn anywhere), balloon / sky lantern, Grandma Vee's advice / For",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 8
-    },
-    {
-      "sha": "ea35083a",
-      "date": "2026-12-05",
-      "subject": "Vibe City: Chinatown, with a dragon gate, lantern avenue, dim sum and a dragon dance",
-      "lede": "Jack asked for a Chinatown in Vibe City, after San Francisco's. Blocks (2,3) and (3,3) north-west of the plaza, with the street between them (x = -60) as the lantern avenue:",
-      "places": [
-        "Vibe Island",
-        "the machinery underneath"
-      ],
-      "files": 15
-    },
-    {
-      "sha": "5dc61470",
-      "date": "2026-12-05",
-      "subject": "Vibey Coins: one wallet, tied to the login",
-      "lede": "Jack (Dec 5): the economy was \"barely put together\"; merge everything into one jar. Two things change.",
-      "places": [
-        "Vibe Island",
-        "the machinery underneath"
-      ],
-      "files": 13
-    },
-    {
-      "sha": "42b6a3c6",
-      "date": "2026-12-05",
-      "subject": "Vibe Heights: real listings, a SOLD moment, the real city outside, mirrors",
-      "lede": "Jack bought the Penthouse and found it too minimalist: buying should look like a real listing and end in a \"Congrats\" moment. He also wanted the home to really be in Vibe City, and the mirror to reflect.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 30
-    },
-    {
-      "sha": "7f9e51cd",
-      "date": "2026-12-05",
-      "subject": "Vibe City: buildings are far harder to topple and grow back after falling",
-      "lede": "Jack saw lots of buildings fall just from shooting. Shooting raised the heat to five stars, and the police chopper's laser (75 a shot against 110 + 1.6h health) plus the falling-tower chain took them down fast.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
-    },
-    {
-      "sha": "465c0798",
-      "date": "2026-12-05",
-      "subject": "Clips: Mort's Maze films the whole frame (the old crop was bigger than the capture)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "7442441b",
-      "date": "2026-12-05",
-      "subject": "Fix What's New entry placement (broke the build)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXxK538gZrYwTtQNmQ",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "69c51226",
-      "date": "2026-12-05",
-      "subject": "Music switch in the profile menu and Settings, quieter default",
-      "lede": "Jack (Dec 5): needs an easy way to mute the music, and it is a little loud. Music on/off in the profile menu, a switch and volume slider in Settings, default volume 0.45 -> 0.3, and older saved levels are lowered once.",
-      "places": [],
-      "files": 5
-    },
-    {
-      "sha": "9e9feb53",
-      "date": "2026-12-05",
-      "subject": "The Daily: plan for Dec 5 episode (voice pending)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXEuvyWMZfctamaUmq",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "d2ee967e",
-      "date": "2026-12-05",
-      "subject": "Clips: run.mjs owns one shared dev server so a finishing take never kills it under the others",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "8c3d7c93",
-      "date": "2026-12-05",
-      "subject": "Clip page: posters packed into 8x8 atlases so 300+ clips fit the artifact's 512-file cap",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 3
-    },
-    {
-      "sha": "59e2899e",
-      "date": "2026-12-05",
-      "subject": "Clips: log page reloads during a take, give reload-killed takes up to four tries",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "02ce8460",
-      "date": "2026-12-05",
-      "subject": "Vibe City's sky follows San Francisco's sun",
-      "lede": "Jack asked for /city to go through sunrise, day, sunset and night on San Francisco's real clock. src/city/sfClock.ts works out the sun's elevation over SF from UTC (no network, every device agrees): above 6 degrees is day, -6 to 6 is golden hour (a sunrise lit from the east before noon, the sea sunset after), below that night. Checked every 20 s; a change crossfades over 90 s of wall clock (src/city/skyFade.ts) inste",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 11
-    },
-    {
-      "sha": "fa096182",
-      "date": "2026-12-05",
-      "subject": "Clips: press each small world's start button before filming",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "6273c9f4",
-      "date": "2026-12-05",
-      "subject": "Clips: zoo herd cameras higher and wider so grass and sand stop blocking the animals",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "e27a4191",
-      "date": "2026-12-05",
-      "subject": "Daily spend caps on the uncapped OpenRouter chat functions",
-      "lede": "folk-chat, trek-comms, unit7-chat and vibey-monologue called Claude Haiku through OpenRouter with only a per-minute, per-instance limit, so a busy day or a stuck page had no ceiling. Each now counts calls per caller and for everybody in vibe_spend via vibe_spend_take (the counter the voice caps and rock-minds already use) and refuses past the cap, with env overrides. Defaults: folk-chat 60/IP, 2500 total; trek-comms ",
-      "places": [
-        "the machinery underneath"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "4cb598cc",
-      "date": "2026-12-04",
-      "subject": "Clips: moon landing orbit, more turn in museum and terminal takes",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "3fcb1ef9",
-      "date": "2026-12-04",
-      "subject": "Vibe Heights: a 40-storey apartment tower inside Vibe City",
-      "lede": "Jack asked for a building in the city where you can pay for your own apartment, with a lobby, an elevator and different quality homes, carrying your character with you, at the same standard as Vibe Lofts.",
-      "places": [
-        "Vibe Island",
-        "the machinery underneath"
-      ],
-      "files": 19
-    },
-    {
-      "sha": "a1aa18bb",
-      "date": "2026-12-04",
-      "subject": "Clip library: ski slopes at sunset for contrast, loft snow view faces the window",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "ab8d099f",
-      "date": "2026-12-04",
-      "subject": "Clean up the homepage New tile on phones and repair ocean buffer typing",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "3f51f827",
-      "date": "2026-12-04",
-      "subject": "Work in progress",
+      "sha": "46625868",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
       "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "686d6e1c",
-      "date": "2026-12-04",
-      "subject": "Clip library: magician spells stand still (walked into a house), pineapple throw camera clear of the tree",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
+      "sha": "e3b2dad2",
+      "date": "2026-12-22",
+      "subject": "Dogfight levels: G calls harder Rascal rounds each win",
+      "lede": "Jack asked for modes that get increasingly difficult when G is pressed in the fighter jet. Eight named levels (Rookie, Wingmen, Aces, Big Boss, Swarm, Jinkers, Storm, Legend) then Endless: more Rascals, faster, tighter turns, quicker and straighter fire. New tricks: a Boss Rascal (big, red, several hits, three-bolt fan) and Jinkers that break when you sit on their tail. A win unlocks the next level (saved per device)",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "af6ab111",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "27188bee",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 36 (The Smallest Friend)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "22fd7004",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "ba36a362",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 35 (The Golden Cannonballs)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "be6ab8f7",
+      "date": "2026-12-22",
+      "subject": "Vibe City: the Life Star, a blue planet station you can fly into",
+      "lede": "A 300 m station over the south sea with its own design: a hull of blue and garden cells and a flower of light round the way in. Fly in on a jetpack, a jet or the Volt Roadster, or ride the Life Lift from the south beach. Nine rooms, a command center with a glass floor over the city, six sparks to find and a mind to wake. Only the room you are in is drawn, and no real lights.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 19
+    },
+    {
+      "sha": "2db96ecf",
+      "date": "2026-12-22",
+      "subject": "Ask Vibey: follow-ups, live activity and multiple-choice questions",
+      "lede": "Build mode now feels more like Claude Code. Every build streams what the agent is doing (its plan, each file read or edited, what it says, the cost) to an orphan build-chat/<id8> branch, and the panel and /chats show it live. Reply on a finished build resumes the same Claude Code conversation from its saved transcript (parent_id on vibe_builds), building on its branch if it never shipped. An unsure builder can stop a",
+      "places": [
+        "the machinery underneath"
+      ],
+      "files": 14
+    },
+    {
+      "sha": "42a5470f",
+      "date": "2026-12-22",
+      "subject": "CLAUDE.md: how the site publishes now (hourly task + Vercel copy)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNVqxn8bxn8ec2skpPm",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "96716a8b",
+      "date": "2026-12-22",
+      "subject": "City: police sirens fade with real 3D distance from the camera",
+      "lede": "The siren's loudness only measured how far the nearest cruiser was across the map, so flying high over the city still sounded like a chase on your street. Mayhem now takes the camera as its ear and measures in 3D from the light bar. The chopper's rotor already did this.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "9b51e76a",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "b28f7671",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: no legs on the shovel",
+      "lede": "Jack asked for the shovel's feet to go; the lizard and the fly keep theirs.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "a1ae9c7a",
+      "date": "2026-12-22",
+      "subject": "Vibe Marina: solid boats, a drivable Yacht Club fleet, a tidier Mielke Way",
+      "lede": "Jack (Dec 22): \"I shouldn't be able to jump through the boats. Ideally, at the Yacht Club, I should be able to drive any of them\", and the Tollycraft's bow looked funky.",
+      "places": [
+        "Vibe Island",
+        "the machinery underneath"
+      ],
+      "files": 10
+    },
+    {
+      "sha": "44c6014a",
+      "date": "2026-12-22",
+      "subject": "Vercel: serve index.html for app routes",
+      "lede": "Jack wants a Vercel copy of the site that deploys on every push to main, alongside Lovable. Deep links like /city need the SPA fallback; paths with a file extension still 404 so a missing asset is not answered with HTML.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "afa4ef9b",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "994a4f1c",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: the rogue hammer throws a screwdriver straight up",
+      "lede": "Jack: mid-run, with one arm and without breaking stride, the hammer pulls a screwdriver from a loop on his back and flings it straight up from the middle of the screen. It flies off the top, hangs a beat, then drops straight down near where you are standing at that moment under gravity alone; it never steers. 10 damage, or it sticks in the dirt and fades. A small shadow on the ground shows where it will land.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "4afff670",
+      "date": "2026-12-22",
+      "subject": "Vibey Pinball: the Vortex spinning disc, Vibey's speech bubbles, polish",
+      "lede": "- The Vortex, a spinning disc under the bumpers after the original table's: drags a ball round and flings it off, 100 a pass, faster in overdrive. - Vibey talks back in a speech bubble (hits, jackpots, drains, saves). - Ball trails, lit lane arrows, numbers inside the charge meter, a blinking launch hint in the shooter lane, ball-in-play lamps on the phone strip, and the table sits right under the score strip on a ph",
+      "places": [],
+      "files": 6
+    },
+    {
+      "sha": "8738eb8b",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "2cbf2e4a",
+      "date": "2026-12-22",
+      "subject": "Vibe Gallery: Vibe Life Comics wall with Issue #1",
+      "lede": "Jack shared a Vibe Life comic panel (the penguin inspectors halting the builders) and wants a comic series in the museum by the Vibe Cinema. The gallery's middle wall's south face is now the comics wall: a comic-book header, the newest issues (up to three, never rotating), and a teaser card for the next one. The newest issue also hangs on the street front. The rotating hang drops to 16 frames. COMICS/NEXT_ISSUE in ar",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "47876af4",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "84918ac2",
+      "date": "2026-12-22",
+      "subject": "Flipper: fix reversed left and right steering",
+      "lede": "Glowtide's shared physics turns left for a positive steer (its own page flips the keys), but Flipper passed the city's right-positive input straight through, so A/D, the arrows and the touch stick all steered backwards. Checked: holding right now moves the animal to the right of the screen.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 1
+    },
+    {
+      "sha": "85a0339e",
+      "date": "2026-12-22",
+      "subject": "Vibe City night sky: the real sky over SF",
+      "lede": "Real stars to magnitude 5.3 turning with SF's sidereal time, constellation figures and the 57 navigational stars plus Polaris (named when you look up), the Milky Way, the Moon at its real place and phase, Venus, Mars, Jupiter and Saturn from the clock, an ISS pass every 15 minutes on the UTC clock, Comet Vibey over the sea, and shooting stars that follow real meteor showers.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 9
+    },
+    {
+      "sha": "92e5f89f",
+      "date": "2026-12-22",
+      "subject": "Vibe City night sky: the real sky over SF",
+      "lede": "Real stars to magnitude 5.3 turning with SF's sidereal time, constellation figures and the 57 navigational stars plus Polaris (named when you look up), the Milky Way, the Moon at its real place and phase, Venus, Mars, Jupiter and Saturn from the clock, an ISS pass every 15 minutes on the UTC clock, Comet Vibey over the sea, and shooting stars that follow real meteor showers.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 9
+    },
+    {
+      "sha": "c6255394",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "8a602676",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down",
+      "lede": "Jack: the shovel should not always come for you, and you should be able to damage the hammer until its head gets knocked off. A third of the shovel's single slams now land anywhere. The hammer takes 4 bolts (20 HP); the head flies off with X eyes and bounces, the headless body stumbles, tips over and fades, +50 score.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "3897814d",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "a00b36f3",
+      "date": "2026-12-22",
+      "subject": "city-arcade check: stand at the Phosphor 77 cabinet like the other uprights",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXj5bCT6NwKmQ6fetU",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "1ea30cc2",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "1f56f410",
+      "date": "2026-12-22",
+      "subject": "Stamp Phosphor 77's date on its card",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXj5bCT6NwKmQ6fetU",
       "places": [],
       "files": 2
     },
     {
-      "sha": "5c828ca6",
-      "date": "2026-12-04",
-      "subject": "Vibe City: The Rock thinks (thought bubbles, notorious six, Pudding Riot); grass and dialog fixes",
-      "lede": "The Rock: every guard, inmate and Lucky Lou now has a thought bubble that reacts to the player (walking up, running, jumping, flying, the roof, the cage, staring, splats, Lou getting out). Six notorious inmates mill about the north yard (Mad Mort, Pudding Pete, Countess Crumbs, Big Earl the Eraser, Baron von Bubblegum, Whisper Wanda). Stirring them (E) builds yard trouble; at 100% a Pudding Riot sends every ground gu",
+      "sha": "c1760faa",
+      "date": "2026-12-22",
+      "subject": "Phosphor 77: a woodgrain console of twelve original late-70s style games",
+      "lede": "A tribute to the consoles and arcades of the late 1970s (Jack, Dec 22). Every cartridge is our own game in a genre of the period: Blip (paddles), Chisel (creeping brick wall), Drift (splitting rocks), Jelly Armada, Starfall (burst falling stars), Glowworm (garden maze, dark levels), Duck Crossing, Treads (tank duel, bouncing shells), Vine Dash (jungle screens), Midnight Mile (night road), Moon Hopper (lander) and Buc",
       "places": [
-        "Vibe Island",
-        "the machinery underneath"
+        "Vibe Island"
+      ],
+      "files": 25
+    },
+    {
+      "sha": "e84feae7",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: walking legs for Big Dig, Lenny and Super Fly",
+      "lede": "Kai's idea from the Dec 21 pinball recording ('give all of these things walking animation'). A walk phase per boss runs with how fast it moves: Big Dig runs on two little legs and tucks them before a slam (none in the dirt), Lenny's legs scuttle while he walks on and off his rock, and Super Fly's hanging legs pedal faster the faster he flies.",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "ccdf206b",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: half-size shovel that sometimes sticks, and a rogue hammer",
+      "lede": "Jack's notes on the shovel level. Big Dig is drawn at half size (scaled about the blade tip, so the same death animation plays, smaller) and now aims at where you stand instead of a whole half of the garden. About half its slams bury the blade: it strains, rocking harder, and tears out in a spray of dirt; the rest bounce straight back up. A little rogue hammer with feet (as tall as you) now and then sprints left to r",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "b86febc4",
+      "date": "2026-12-22",
+      "subject": "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm",
+      "lede": "Every sky, weather and holiday pick was written with void supabase...upsert(), and a supabase-js builder sends nothing until it is then'd, so no pick ever left the picker's page (the time_mode row was last written in June). All three now go through putWorldSetting, which awaits and logs. Also fixes the player name sync to users, which had the same bug.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 9
+    },
+    {
+      "sha": "f1875a12",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "05398b02",
+      "date": "2026-12-22",
+      "subject": "Samurai squad for everybody, and a dunk tank for Vibey Pinball",
+      "lede": "Two of Kai's ideas from the Dec 21 recordings.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 10
+    },
+    {
+      "sha": "91314fff",
+      "date": "2026-12-22",
+      "subject": "Flipper: other players see your sea animal live",
+      "lede": "While riding, the position broadcast carries the animal and its orientation (sea: {k, q}); every other client draws that animal under the rider's ghost, which already sits on the seat. No extra messages. Checked with two players on the local transport (scripts/city-flipper-two.mjs).",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 6
+    },
+    {
+      "sha": "85112289",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "5648f41a",
+      "date": "2026-12-22",
+      "subject": "Add Flipper sea animal rides to Vibe City and Big Air to Glowtide",
+      "lede": "Flipper: a portal in the surf on /city's south beach opens a picker of five animals (dolphin, orca, great white, swordfish, sea otter). Picking one plays a rise, swirl and leap transform, then you ride it through the city's seas with Glowtide's physics on the real sea surface, a shore guard that turns you back to deep water, flips, breach camera and slow motion. E climbs off.",
+      "places": [
+        "Vibe Island"
       ],
       "files": 16
     },
     {
-      "sha": "20b561c9",
-      "date": "2026-12-04",
-      "subject": "Clip library: turkey on Thanksgiving, jetpack first person looks down, shipwreck camera on the seabed, paintball at sunset",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
+      "sha": "800900dc",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: green bolts, fixed triangle spread, flowers to stand on",
+      "lede": "Jack's notes on the Super Fly level: the bolts read pale against the bright sky (additive blending), so they are drawn solid green now, same shape. The Super Fly always spits all three triangles, one straight up, one down right, one down left. And the spilled SUPER GROW grows three flowers (95, 165 and 120 px tall) once the fly has drunk; their heads are one-way floors you can jump onto and shoot from.",
       "places": [],
       "files": 1
     },
     {
-      "sha": "cfa5e81a",
-      "date": "2026-12-04",
-      "subject": "Clip library: Reshoot button with reasons and a note on every clip, earlier takes kept under takes/",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "83e31f63",
-      "date": "2026-12-04",
-      "subject": "Vibe City: draw less when flying high over the city",
-      "lede": "Jack (Dec 4): the game feels stuck when he is up high with the jetpack looking over everything. At 80 m over the plaza a frame cost 3,870 draw calls and 4.6M triangles (ground: ~2,500 view calls). Glitch Guard now raises its tiny-mesh bar with camera height (up to 2.5x at 120 m) and, once the player is 20+ m off the ground, redraws the sun shadow every 3rd frame (their own shadow is far below, so no stutter against t",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "fbd3bf29",
-      "date": "2026-12-04",
-      "subject": "Vibe City: solid metro kiosk roof, club and metro doors ask before taking you down",
-      "lede": "Jack (Dec 4) couldn't land on the Vibe Metro kiosk roof and was dropped into THE BASEMENT with no warning. The club's stairwell disc beside spawn was a walk-on trapdoor; it now shows a 'Go down to THE BASEMENT' button (E). The metro stairs only trigger from inside the kiosk on foot (was a 3.4 m circle at any height), the canopy is a solid box, and going down shows a labelled fade. club-shot.mjs presses the new prompt",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "f5537949",
-      "date": "2026-12-04",
-      "subject": "Vibe City: keep the loading screen up until the city is warm",
-      "lede": "The cover-art screen lifted on the very first frame, so the next few seconds of shader compiles, texture uploads and arriving characters all hitched in view. src/city/warmReveal.ts keeps the city rendering behind the screen and lifts it once every material is compiled, desktop textures are on the GPU, downloads have settled, a returning visitor's character has arrived and a full second of frames was steady. Hard cap ",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "dffbf591",
-      "date": "2026-12-04",
-      "subject": "Clip library: Empire express rides up the outside, deck looks out, Eiffel night from higher, mini golf aim, Needle orbit clear of towers",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "2e3fc798",
-      "date": "2026-12-04",
-      "subject": "Vibe City: calm water under docks and piers, no swimming on a deck",
-      "lede": "The open swell (well over a metre peak to trough) rose straight through every deck built near sea level, and the swim check then saw water round the player's knees and dropped them into a stroke on dry planks (Jack, at the Sub Pen). A calm field built from the collision boxes themselves now stills the swell and swash round anything standing in the sea below the highest crest (115 structures found), shared by the shad",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "43dd71d5",
-      "date": "2026-12-04",
-      "subject": "Vibe City: no snowballs underwater, swimming, on rides or in seats",
-      "lede": "Z threw a snowball anywhere it was snowy, including the sea floor. The snowPlay 'free' check now also needs you out of the water and off the zoo and circus rides, the Party Bus and a cinema seat.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 1
-    },
-    {
-      "sha": "c94cb699",
-      "date": "2026-12-04",
-      "subject": "Clip library: reframe cinema exterior and lobby, gallery front, snowball throw",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
+      "sha": "5f5f6d5f",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "7635948f",
-      "date": "2026-12-04",
-      "subject": "Send /game and /worlds exits home; ask \"How was it?\" far less",
-      "lede": "Every Worlds pill, back link and Escape that went to /game or /worlds now goes to /. /worlds and /games redirect home; /game stays as an archive nobody links to (Jack, Dec 4).",
+      "sha": "3861b028",
+      "date": "2026-12-22",
+      "subject": "Flag War: play online with friends (rooms by link, up to six people)",
+      "lede": "Start a room, send the link, each person holds a flag and the computer plays the rest. Everybody draws arrows and presses Ready; the host runs the rules and broadcasts the result. Deals between people wait for an answer, allies see each other's plans, a quiet host is replaced, a person who leaves is steered by the computer, latecomers can take over a computer flag, and once half are ready the rest have 60 s.",
       "places": [],
-      "files": 28
+      "files": 8
     },
     {
-      "sha": "e272e358",
-      "date": "2026-12-04",
-      "subject": "The Daily: fix Dec 4 episode never showing, show a late film the same day",
-      "lede": "The Dec 4 write-up was missing date, video and poster, so toEpisode dropped it silently and the popup kept showing Thursday's film. A test now fails if any file in src/whatsnew/daily does not parse.",
-      "places": [],
-      "files": 4
-    },
-    {
-      "sha": "31934fca",
-      "date": "2026-12-04",
-      "subject": "Front page shows your character's face, not your name",
-      "lede": "The front page's own header (Arcade, Sky and Postcard looks) showed the signed-in name as a link to /profile. It now shows the same face button as the top bar everywhere else, which opens the new profile menu.",
-      "places": [],
-      "files": 3
-    },
-    {
-      "sha": "9214c4fb",
-      "date": "2026-12-04",
-      "subject": "Vibe City: stop the body popping out of the jetpack while hovering",
-      "lede": "Tapping Space to hover swapped the player between idle (thrusting) and the Jump clip (not thrusting) every tap. The Jump clip lifts the whole body about a metre on its own, away from the jetpack on the back mount, so on a slow frame rate the character visibly jumped in and out of its pack several times a second (Jack's screen recording). Once the jetpack has been used the body now holds idle until you land, swim or m",
+      "sha": "3b49b96b",
+      "date": "2026-12-22",
+      "subject": "Ask Vibey: Kai gets 1,000 build credits a day, admins get a No limits switch",
+      "lede": "Jack asked for Kai to get 1,000 credits and for a mode where admins are not held to the usual limits. CREDITS_FOR gives a person their own daily number. No limits (admins only) skips the daily credits and the too-big check, takes longer prompts and raises the workflow's diff and spend caps. The fences stay: no database, no deleting existing files.",
       "places": [
-        "Vibe Island"
-      ],
-      "files": 2
-    },
-    {
-      "sha": "94a1cfab",
-      "date": "2026-12-04",
-      "subject": "Main theme: take B",
-      "lede": "Jack picked take B (Dec 4). It no longer plays on menus, so this only changes the file films and trailers draw from.",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "673a99e9",
-      "date": "2026-12-04",
-      "subject": "Profile menu becomes the home for Ask Vibey; add Settings sheet",
-      "lede": "The bottom-right Ask Vibey button is gone on every page with a top bar. Builders now reach Ask Vibey, What's New, Build history, Builders and the Daily report from the profile menu, with a glow dot on the face while a build runs or has gone live. Chromeless worlds, which have no top bar, keep a small corner glow dot. The menu talks to the launcher through src/build-mode/bridge.ts.",
-      "places": [],
-      "files": 9
-    },
-    {
-      "sha": "be9bd1cb",
-      "date": "2026-12-04",
-      "subject": "Pick your vibe: unlock pop-up for locked characters",
-      "lede": "Tapping a locked face opens a pop-up with their portrait, rarity and either Unlock for N (bought in place with buyCosmetic, then selected) or Sign in to unlock, instead of sending you to the shop page or doing nothing visible far down the grid. Same pop-up on the classic picker and My Vibe.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 5
-    },
-    {
-      "sha": "f9c0388f",
-      "date": "2026-12-04",
-      "subject": "Calm music on menus and Pick your vibe",
-      "lede": "Jack found the main theme and the menu loop too funky on the front door and the /city picker. Menus and the picker now play a soft Low Orbit (space.mp3 at half volume, via a new cue file alias), with no main-theme intro. Loud music stays with loud places.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 7
-    },
-    {
-      "sha": "9f00144d",
-      "date": "2026-12-04",
-      "subject": "Clip library: zoo herds tracked by the camera (adds elephants, rhinos, hippos, flamingos, ostriches), golden animal position fix",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "6e995de6",
-      "date": "2026-12-04",
-      "subject": "Budget guardrails: one-box Ask Vibey with build credits, metered voices",
-      "lede": "Ask Vibey is one text box now. A cheap router in vibe-build (action ask) decides whether a message is one thing to sketch and place, a code build, a chat, or too big for any single build. Builds spend daily credits (Fast 1, Smart 3, undo free; allowance() is where Vibey Coins plug in later), prompts that ask to remake the Vibe Verse are refused (limits.ts, tested), and the workflow caps every build at about the size ",
-      "places": [
-        "Vibe Island",
         "the machinery underneath"
       ],
-      "files": 14
-    },
-    {
-      "sha": "d7006208",
-      "date": "2026-12-04",
-      "subject": "Clip library: shuttle clock advances per frame, flights board directly, shuttle landing tracks the craft",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "0ded46d9",
-      "date": "2026-12-04",
-      "subject": "What's New: close the sign-in entry the merge ran into the Science Center one",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUxEnXJntvQJtCfcDY",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "86ef9669",
-      "date": "2026-12-04",
-      "subject": "Sign-in pop-up: preload the 3D arch, big password button, coming-soon doors",
-      "lede": "Jack: the arch landed a second after the pop-up, the password option was a faint link, and the other sign-in options should say they are coming.",
-      "places": [],
       "files": 5
     },
     {
-      "sha": "128d3096",
-      "date": "2026-12-04",
-      "subject": "CLAUDE.md: the cinema lobby has no cue any more",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXxK538gZrYwTtQNmQ",
+      "sha": "0c5253fb",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "f75bfa7a",
-      "date": "2026-12-04",
-      "subject": "Vibe City: venue music stays at the venue, the cinema hears only its films",
-      "lede": "The Bowl's band carried 116 m and reached the cinema 80 m away; the opera carried 90 m, the circus, party bus and ashram 45 to 60 m. Each now fades out within about 25 to 30 m. Inside the cinema the band, opera, circus, ashram, Placida and the bus are muted and the lobby cue is gone, so the film is the only sound. audio-audit.mjs gains --at x,y,z to listen at spots.",
-      "places": [
-        "Vibe Island"
-      ],
+      "sha": "693c0679",
+      "date": "2026-12-22",
+      "subject": "Stamp Vibey Pinball's card date",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUPSKD3cgTSqB8dkWQ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "9d18880c",
+      "date": "2026-12-22",
+      "subject": "Add Vibey Pinball: a robot pinball table with Vibey as the centre target",
+      "lede": "Jack and Kai's 1970s pinball photo, remade as an original Vibe Verse table at /pinball: V I B E top lanes, three pop bumpers, double and triple bonus targets, Vibey's charge meter as the bonus ladder, kickbacks, extra balls, five balls for one to four players, and VIBEY BOOST two-ball multiball. Pure physics and rules with an autopilot test, canvas 2D, synth sound.",
+      "places": [],
       "files": 11
     },
     {
-      "sha": "131b0a24",
-      "date": "2026-12-04",
-      "subject": "Science Center: big-idea lightboxes for Emmy Noether, Vera Rubin and David Deutsch",
-      "lede": "Jack asked for Deutsch and a woman or two, with the ideas ahead of the people. Each new lightbox shows the idea as the picture (symmetry and conservation, flat galaxy rotation curves, the universal quantum computer and hard-to-vary explanations) with the name in small type, a moving prop (spinning top, turning galaxy, qubit) and four lessons. The timeline gains 1918, 1970 and 1985, and taglines are no longer shown in",
-      "places": [
-        "Vibe Island",
-        "the machinery underneath"
-      ],
-      "files": 4
-    },
-    {
-      "sha": "5bb543e2",
-      "date": "2026-12-04",
-      "subject": "Clip library: fix plaza framing (dance, hat, locals, pigeons), monolith orbit, eject follows the jet, sunset from higher",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
+      "sha": "d3cecb82",
+      "date": "2026-12-22",
+      "subject": "Garden Guard: Metal Mechanics' blaster and a health bar",
+      "lede": "Jack asked for the exact same bullets as the Metal Mechanic fight, the same damage, and a health bar. Bolts are now the green straight streaks at 780 px/s every 0.22 s with the same muzzle flecks and smoke, 5 damage a hit. Hearts are gone: you have 100 HP on a bar drawn like Metal Mechanics' (slam 30, tongue 15, fly 15, triangle 10, +25 between phases), and the boss bar matches too. Since bolts no longer aim, the liz",
       "places": [],
       "files": 1
     },
     {
-      "sha": "a7890684",
-      "date": "2026-12-04",
-      "subject": "Clip library: graffiti finds a wall, crate loot, bodyguards from higher, Rock Break escape and getaway",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
+      "sha": "1f85f339",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "1b9e6f16",
-      "date": "2026-12-04",
-      "subject": "Vibe City cover art: sharper, a tall version for phones, and it follows the visitor's clock",
-      "lede": "Jack asked for the main cover photo in higher resolution and for it to change with the time of day. The loading screen and picker now pick from four AI relights of the cover (sunrise 5-8, day 8-17, sunset 17-20, night with aurora 20-5), each as a 2400 px wide upscale and a 9:16 outpaint for upright phones (src/components/city/coverArt.ts, ?cover= pins one). On wide screens the loading text moves right so it no longer",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
+      "sha": "f7ff163e",
+      "date": "2026-12-22",
+      "subject": "Front page: who's online instead of the $VIBE price; edit your name in Settings",
+      "lede": "Jack asked to drop the VibeCoin market cap box, show a little indicator of who is online (and who), and make the name editable from Settings.",
+      "places": [],
+      "files": 8
     },
     {
-      "sha": "be7b2c66",
-      "date": "2026-12-04",
-      "subject": "Add sunrise, sunset, and night cover images (wide and tall)",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
+      "sha": "c6ccd0f7",
+      "date": "2026-12-22",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "3648d68e",
+      "date": "2026-12-22",
+      "subject": "Garden Guard replaces the Root Pack boss rush",
+      "lede": "Jack asked for the single-player Boss Rush to become a three-phase garden fight: Big Dig the Shovel slams one side (run to the other, shoot it till it snaps), Lenny the Lizard whose tongue follows the shape the flies trace (triangle, circle or square), and a Super Fly that drank super fertilizer and spits three triangles in random straight directions. All drawn in code with intros, deaths and a painted garden; __gard",
       "places": [],
       "files": 6
     },
     {
-      "sha": "cab5539a",
-      "date": "2026-12-04",
-      "subject": "Fix typed-array buffer type errors in apartment share, city music meters, and MCP token verify",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
-      "places": [
-        "Vibe Island",
-        "the machinery underneath"
-      ],
-      "files": 5
-    },
-    {
-      "sha": "87fcbc23",
-      "date": "2026-12-04",
-      "subject": "Add Lovable dev-server bridge and HMR gate dev plugins",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "3dc81efc",
-      "date": "2026-12-04",
-      "subject": "Add redesign cover images (wide and tall)",
-      "lede": "Co-authored-by: jackmielke <95660965+jackmielke@users.noreply.github.com>",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "84d7a9b3",
-      "date": "2026-12-04",
-      "subject": "Work in progress",
-      "lede": "",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "eb2dd308",
-      "date": "2026-12-04",
-      "subject": "Clip library: KABOOM crash on the carrier deck, closer sea life, BOING noses down",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNTV1QMnL5PoHqHgDLW",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "5efb6001",
-      "date": "2026-12-04",
+      "sha": "c6a0faed",
+      "date": "2026-12-22",
       "subject": "MCP catalog: refresh from the registry, cast and episodes",
       "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "d9c5bea6",
-      "date": "2026-12-04",
-      "subject": "Vibe City: quiet the open streets, add an audio audit script",
-      "lede": "The street cues (Plaza Sunshine, Neon After Dark) looped a beat under the whole city with no source you could walk to. Jack asked for it gone. The streets are now silent; area music (Safari, Snow War, cinema lobby, space, sea) and every venue's own music are unchanged.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
-    },
-    {
-      "sha": "e0f02cd7",
-      "date": "2026-12-04",
-      "subject": "Clip library: jets, sea, quests, metro and Atlantis plans, retake queue, review tool",
-      "lede": "Adds catalog/city-d.mjs and city-e.mjs (jet crashes, carrier takeoff, sea life, side quests, Metro rides, Atlantis, the bay), retake queueing in run.mjs and review.py for contact-sheet verdicts. Quiets holiday decor on imported city plans.",
+      "sha": "bdab6e3e",
+      "date": "2026-12-22",
+      "subject": "Vibe Quest: synthesised goofy sound kit for every mode",
+      "lede": "Jack asked for state-of-the-art, slightly goofy sound design for Sky Explorer, starting with the Metal Mechanic's two levels.",
       "places": [],
-      "files": 7
+      "files": 12
     },
     {
-      "sha": "e876c1f1",
-      "date": "2026-12-04",
+      "sha": "90f7676f",
+      "date": "2026-12-22",
       "subject": "MCP catalog: refresh from the registry, cast and episodes",
       "lede": "",
       "places": [],
       "files": 1
     },
     {
-      "sha": "b99994f3",
-      "date": "2026-12-04",
-      "subject": "Vibe City: glide instead of flailing when the frame rate drops",
-      "lede": "On a slow laptop the player's walk cycle strobed (an arm swing sampled at 10 fps), and the clip picker restarted walk/run/jump several times a second because onGround blinked at kerbs on long frames and speed wobbled across thresholds. New src/city/calmMotion.ts: under ~24 fps for a second the body holds idle and glides (back after 3 s over 32 fps), and the picker has hysteresis, a short hold before switching, and an",
+      "sha": "bf0639a0",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
       "places": [
         "Vibe Island"
       ],
-      "files": 4
-    },
-    {
-      "sha": "41c067ff",
-      "date": "2026-12-04",
-      "subject": "Cinema: split the Season One movie into three files so the site can publish again",
-      "lede": "The 66 MB movie file added at 06:50 UTC is the last thing the live site has not picked up; every publish since has left myvibeverse.com on the build from before it. The same film now plays as three back-to-back parts of about 22 MB each (cut with -c copy, no re-encode).",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 5
-    },
-    {
-      "sha": "84679377",
-      "date": "2026-12-04",
-      "subject": "The Daily for Dec 4: It snowed penguins",
-      "lede": "Vibey (British R2) on the Snow War, the Safari, the Circus, the floating airport, the Party Bus, VIBE FM, Vibe Lofts and the soundtrack. Adds a gta crop to cut.py for the GTA Junior montage footage.",
-      "places": [],
-      "files": 5
-    },
-    {
-      "sha": "e63f0cbc",
-      "date": "2026-12-04",
-      "subject": "Clip library: catalog of every Vibe Verse feature, batch filmer and picker page",
-      "lede": "A catalog (scripts/clips/catalog) of ~270 features, each with a frozen-clock film plan, reusing the card, trailer, GTA Junior and flight-film books. run.mjs films everything pending into project files (never the repo); page/ builds the searchable picker page.",
-      "places": [],
-      "files": 14
-    },
-    {
-      "sha": "0561f40b",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "190eb13b",
-      "date": "2026-12-04",
-      "subject": "Vibe City: stop phones reloading the city, skip the picker for returning visitors",
-      "lede": "Phones were killing and reloading the /city tab for memory, which looked like Enter bouncing back to the picker and, in X's in-app browser, the flyover restarting every ten seconds. The biggest share was ~420 MB of painted sign canvases kept after upload; on phones canvasDiet shrinks each to 384 px once it stops being repainted (about 280 MB saved on an iPhone profile).",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
-    },
-    {
-      "sha": "2bff6595",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "9b34f7b9",
-      "date": "2026-12-04",
-      "subject": "City: cover art loading screen instead of a black screen on phones",
-      "lede": "The picker faded in from JavaScript, and the city build holds the main thread for many seconds on a phone, so it sat at opacity 0 (black) the whole time. It now paints at once, and a CSS-only loading screen (cover art, a bar, rotating lines) covers the download and the build until the first frame. The picker backdrop is the Vibe Verse cover art without its wordmark.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 7
-    },
-    {
-      "sha": "9fa3e1e3",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "fc44227b",
-      "date": "2026-12-04",
-      "subject": "Vibe City: a quiet arrival, and Not now on the Snow War",
-      "lede": "Jack, on a phone: landing in the city showed the Snow War banner, a Drive the monster truck prompt and a toast all at once, and the Snow War banner could not be waved off.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 11
-    },
-    {
-      "sha": "f804dcee",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "66c08051",
-      "date": "2026-12-04",
-      "subject": "Vibe Lofts: switch cloud saves on",
-      "lede": "The vibe_apartments table and vibe_apartment_save are now applied, so lofts save to the cloud, a visit without a snapshot loads the owner's latest decor, and a signed-in player on a new device moves into the loft their account saved elsewhere. Cloud reads give up after four seconds so a slow network never holds the loft shut.",
-      "places": [],
       "files": 3
     },
     {
-      "sha": "e65cb343",
-      "date": "2026-12-04",
-      "subject": "Film Library: Previous and Next on the player, in full screen and sideways too",
-      "lede": "Arrows on the picture's edges step to the neighbouring episode or part (within a marathon, its parts). The whole player goes full screen, so they stay visible; a phone on its side folds the bars away. They fade while a film plays and come back on touch. N / P on a keyboard. Switching between two parts of one file now always starts the new part at its beginning.",
+      "sha": "1e6c819a",
+      "date": "2026-12-22",
+      "subject": "Glowtide: ride an orca through a neon night sea",
+      "lede": "New world at /glowtide (also /orca): your character rides an orca or a dolphin across a black sea that glows where you swim, under an aurora and a giant moon. Hold dive and let go to breach, hop, spin and flip, land clean. Tide Run (rings keep the clock alive) and Free Swim. Director cameras cut between chase, a slow-motion side shot on big breaches, a look back through the ring and a skim along the water. Jack picke",
       "places": [],
-      "files": 4
-    },
-    {
-      "sha": "a3d582c0",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "efc5589f",
-      "date": "2026-12-04",
-      "subject": "Front page: Vibe City, Hoops, Magician, Vibe Quest lead; card clips never go full screen",
-      "lede": "Jack asked for Vibe City first, then Vibe Hoops, with the Magician and Vibe Quest up front, and the list tidied. ORDER in the registry is the running order everywhere (no database row), so it now opens city, hoops, magician, vibequest, then the racers and newest games.",
-      "places": [],
-      "files": 4
-    },
-    {
-      "sha": "59344632",
-      "date": "2026-12-04",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "a4d02613",
-      "date": "2026-12-04",
-      "subject": "city: grass on the Circus (paths stay bare), sea shoal for it; the airport flies now so it leaves the sea list",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNVjqBWLcW4cwiHrPW3",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 5
-    },
-    {
-      "sha": "ca36352c",
-      "date": "2026-12-04",
-      "subject": "city: real grass on every lawn, and waves that stop at island shores",
-      "lede": "Lawns (src/city/lawns.ts): any mesh or material tagged with markLawn() grows instanced, swaying grass, streamed in 16 m cells around the camera and thrown away behind it, so memory follows the radius rather than how much lawn the world has. Anything lying on a lawn (paths, floors, pads, a pitch) is cover and gets no grass. Glitch Guard tiers it (64 m on High, none on Lowest) and phones run one tier lower. Tagged: the",
-      "places": [
-        "Vibe Island"
-      ],
       "files": 19
     },
     {
-      "sha": "b5f6e515",
-      "date": "2026-12-04",
+      "sha": "aecc2a03",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "c4379379",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "50fb0bad",
+      "date": "2026-12-22",
+      "subject": "Metal Mechanics: a much bigger furnace blow-up",
+      "lede": "Jack (Dec 22): make the furnace's end animation look better. The camera leans in while it dies; steam screams out of the seams and rivets pop; the door and stacks blow off; the boiler swells red-hot, then one huge blast with shock rings breaks it into nine glowing plates that tumble into the fire. A pillar of fire, a burning wreck and a smoke column follow, and FURNACE DESTROYED! slams in with a subtitle. 5.4 s in al",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "d47e4d8c",
+      "date": "2026-12-22",
+      "subject": "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)",
+      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 3
+    },
+    {
+      "sha": "556ba42a",
+      "date": "2026-12-22",
       "subject": "MCP catalog: refresh from the registry, cast and episodes",
       "lede": "",
       "places": [],
       "files": 1
+    },
+    {
+      "sha": "0ad3285e",
+      "date": "2026-12-22",
+      "subject": "Metal Mechanics: furnace smoke rolls dead straight across the room",
+      "lede": "Jack (Dec 22): the smoke clouds should not aim at you or follow a jump; each one leaves the firebox door flat and flies straight until it is off the screen, so you jump it.",
+      "places": [],
+      "files": 2
     }
   ]
 }

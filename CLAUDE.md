@@ -1965,6 +1965,40 @@ whose chat personas are `tw-*` in `folk-chat/people.ts`; `CruiseHud.tsx`).
   (decks stands on 14 spots and fails if one drops you; ride takes the
   tender and flies the helicopter off the pad; inside stands in each room).
 
+## The Owner's Lounge (`/owners-lounge`, the photoreal room)
+
+One room built to look like a photograph (Jack, Dec 23 2026): the lounge on The
+World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
+`src/lounge/` (`layout.ts` pure: solids, spots, camera moves, the evening's mix;
+`shaders.ts`, `room.ts` the loader, `engine.ts`, `audio.ts`, `LoungeScreen.tsx`;
+`LoungeDoor.tsx` is City's door, E in the ship's lounge pavilion) and
+`scripts/lounge/` (the offline half, Python with Blender's `bpy`).
+
+- **The light is baked, the look is live.** `build.py` models the room and
+  paints its materials (no downloads, no generated images), `bake.py` path
+  traces it once per light group (golden sun, blue hour sky, lamps) into
+  lightmaps and three reflection probes, `encode.py` and `pack.mjs` write
+  `public/lounge/`. Light adds up, so sunset to dusk and the lamp dimmer are
+  three weights (`mixFor`). No three.js lights and no three materials here.
+- Lightmaps are log-encoded; the stops are in `light.json`, so an lm or probe
+  file and `light.json` always ship together. Bump `V` in `room.ts` whenever a
+  file in `public/lounge/` changes, or browsers keep the old one.
+- The shaders add what a bake cannot hold: box-projected probe reflections, a
+  mirrored floor pass, real glass, the sea and sky, then bloom and Blender's
+  AgX film as a lookup (`film.png`). A still camera settles into a cleaner
+  picture over a few frames.
+- `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
+  phone gets half size maps and lighter meshes.
+- **Rebuild order**: `skybase.py`, `sky.py`, `textures.py`, `art.py`,
+  `build.py`, `prep.py`, `bake.py`, `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
+  into one work folder. Moving a piece of furniture means baking again (about
+  an hour on four cores) and changing `SOLIDS` in `layout.ts`.
+- `node scripts/lounge-shot.mjs <dir> golden mix names=sofa,bar w=1280 n=6`
+  photographs it from the places `view.py` path traces, to lay side by side.
+  `window.__lounge.{state, evening, look, move, act, go, shot, film}`.
+  `node scripts/city-cruise.mjs <dir> lounge` walks in from the ship and back.
+  Tested in `src/test/lounge.test.ts`.
+
 ## Vibe Pier
 
 A seaside amusement pier off the west beach at the end of the z = -60 street,

@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "owners-lounge",
+    date: "2026-12-23",
+    emoji: "🥃",
+    title: "The Owner's Lounge, as real as we can make it",
+    body: "Step through the lounge doors on the sun deck of The World and you are in a photoreal room: walnut, brass, glass along the bar and the sun going down over the ocean. Let the piano play itself, sink into the sofa, dim the lamps, or press Blue hour and watch the evening turn. It is also a place of its own at /owners-lounge.",
+    tag: "new",
+    route: "/owners-lounge",
+    image: "/whatsnew/owners-lounge.jpg",
+  },
+  {
     id: "2026-12-23-v-everywhere",
     date: "2026-12-23",
     emoji: "👀",
