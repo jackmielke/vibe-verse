@@ -229,6 +229,19 @@ export function blockedAt(x: number, z: number, y: number, tall = 1.7): boolean 
   return false;
 }
 
+/**
+ * Feet that landed with a shoulder in a wall: which way is out (each part -1, 0
+ * or 1), or null if nothing touches or there is no way. Standing like that
+ * used to block every step, in every direction.
+ */
+export function wayOut(x: number, z: number, y: number, tall = 1.7): [number, number] | null {
+  const shut = (px: number, pz: number, up: number) => px * px + pz * pz < R * R && !airAt(px, pz).some(([a, b]) => a <= y + up && b >= y + tall);
+  const ox = Number(shut(x - PAD, z, 0.82)) - Number(shut(x + PAD, z, 0.82));
+  const oz = Number(shut(x, z - PAD, 0.82)) - Number(shut(x, z + PAD, 0.82));
+  if (!ox && !oz) return null;
+  return shut(x + ox * 0.06, z + oz * 0.06, 0.42) ? null : [ox, oz];
+}
+
 /** Rising from prevY to y: where the feet stop if the head meets a ceiling. */
 export function ceilingAt(x: number, z: number, prevY: number, y: number, head = 1.8): number | null {
   if (x * x + z * z >= R * R) return null;
@@ -236,11 +249,30 @@ export function ceilingAt(x: number, z: number, prevY: number, y: number, head =
   return null;
 }
 
+/** The highest garden wall you hop up by walking at it: a wall and the shelf in front of the next. */
+const HOP = 2.35;
+/**
+ * The top of a garden wall at this spot, for feet at y in front of it, or null
+ * if there is none low enough to hop. Never the parapet: past it is the sea.
+ */
+export function ledgeAt(x: number, z: number, y: number): number | null {
+  const th = Math.atan2(z, x), rho = Math.hypot(x, z);
+  for (let i = 0; i < CANYONS; i++) {
+    const s = sAt(i, th);
+    if (s === null) continue;
+    const d = rho - rhoIn(s);
+    if (d < inner(i) || d > DEPTH - LIP_D) continue;
+    const f = canyonFloor(i, s, d);
+    if (f > y + 0.42 && f <= y + HOP && ceilY(s, d) > f + 1.8) return f;
+  }
+  return null;
+}
+
 /** How far along a line you can see before the planet is in the way, 0 to 1. */
 export function sightLine(a: V3, b: V3): number {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   if (L < 0.01 || (Math.hypot(...a) > R + L && Math.hypot(...b) > R + L)) return 1;
-  const n = Math.min(40, Math.ceil(L / 0.45));
+  const n = Math.min(120, Math.ceil(L / 0.45));
   for (let i = 1; i <= n; i++) {
     const k = i / n;
     if (solidAt(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k)) return Math.max(0, (i - 1.4) / n);

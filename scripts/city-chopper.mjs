@@ -103,9 +103,10 @@ await shot("03-chopper-down", 1500);
 console.log("· camera modes");
 await page.evaluate(() => window.__cityMayhem.setHeat(0));
 for (const name of ["chase", "first"]) {
-  await page.getByTestId("camera-mode-toggle").click({ force: true });
+  if (name === "chase") await page.getByTestId("camera-mode-toggle").click({ force: true });
+  else await page.keyboard.press("v");
   await page.waitForTimeout(800);
-  console.log(`   toggle reads "${await page.getByTestId("camera-mode-toggle").innerText()}", saved=${await page.evaluate(() => localStorage.getItem("city.camMode"))}`);
+  console.log(`   view "${await page.evaluate(() => window.__cityView())}", saved=${await page.evaluate(() => localStorage.getItem("city.camMode"))}`);
   await page.keyboard.down("KeyD");
   await page.waitForTimeout(6000);
   await page.keyboard.up("KeyD");

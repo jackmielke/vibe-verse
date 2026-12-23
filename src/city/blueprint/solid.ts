@@ -9,7 +9,7 @@
  * was if it is not.
  */
 import type { HollowSolid } from "@/city/player/collision";
-import { CENTER, DOCK_SPOT, R, airAt, blockedAt, ceilingAt, sightLine, supportAt, type V3 } from "./layout";
+import { CENTER, DOCK_SPOT, R, airAt, blockedAt, ceilingAt, ledgeAt, sightLine, supportAt, wayOut, type V3 } from "./layout";
 
 export interface Prop {
   x: number;
@@ -55,6 +55,11 @@ export function blueprintSolid(props: readonly Prop[]): HollowSolid {
   return {
     near: (x, y, z) => (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 < (R + 4) ** 2,
     lift,
+    wayOut: (x, y, z) => (over(x, z) ? wayOut(x - cx, z - cz, y - cy) : null),
+    ledge(x, z, y) {
+      const f = over(x, z) ? ledgeAt(x - cx, z - cz, y - cy) : null;
+      return f === null ? null : f + cy;
+    },
     keep(pos) {
       const l: V3 = [pos.x - cx, pos.y - cy, pos.z - cz];
       if (open(...l)) {

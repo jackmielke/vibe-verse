@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-23-v-everywhere",
+    date: "2026-12-23",
+    emoji: "👀",
+    title: "V changes your view in everything",
+    body: "Press V in Vibe City to switch between first and third person, now in the jets, the flying car, on the sea animals, the dragon and the Sky Jump too. It is also in the More menu, and the switch under the map is gone. On Planet Blueprint, walls no longer look like openings when you are zoomed out, you no longer catch on them, and you can walk straight up the garden terraces.",
+    tag: "update",
+    route: "/city?spawn=blueprint",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-vibe-chat",
     date: "2026-12-22",
     emoji: "💬",
@@ -68,7 +78,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     date: "2026-12-22",
     emoji: "👀",
     title: "First person, one tap away",
-    body: "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
+    body: "Press V in Vibe City to switch between first and third person, or find it in the More menu. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
     tag: "update",
     route: "/city?spawn=thepour",
     world: "Vibe City",

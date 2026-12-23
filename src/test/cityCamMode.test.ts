@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { chaseYawStep, loadCamMode, flipCamMode, nextCamMode, wrapAngle } from "@/city/camMode";
+import { chaseYawStep, loadCamMode, flipCamMode, nextThird, wrapAngle } from "@/city/camMode";
 
 describe("city camera modes", () => {
-  it("cycles default, chase, first person", () => {
-    expect(nextCamMode("default")).toBe("chase");
-    expect(nextCamMode("chase")).toBe("first");
-    expect(nextCamMode("first")).toBe("default");
+  it("swaps the two third person cameras", () => {
+    expect(nextThird("default")).toBe("chase");
+    expect(nextThird("chase")).toBe("default");
   });
 
   it("flips to first person and back to the third person you had", () => {

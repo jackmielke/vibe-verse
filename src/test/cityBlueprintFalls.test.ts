@@ -3,7 +3,7 @@ import * as L from "@/city/blueprint/layout";
 import { blueprintSolid } from "@/city/blueprint/solid";
 import { CollisionWorld } from "@/city/player/collision";
 import { rng } from "@/city/lifestar/kit";
-import { GRAVITY, JUMP_VELOCITY, MAX_FALL, MAX_RISE, PLAYER_RADIUS, RUN_SPEED } from "@/lib/worldPhysics";
+import { GRAVITY, JUMP_VELOCITY, MAX_FALL, MAX_RISE, PLAYER_RADIUS, RUN_SPEED, WALK_SPEED } from "@/lib/worldPhysics";
 
 /**
  * Jack fell through the planet climbing the stairs (Dec 22 2026). This is the
@@ -33,7 +33,7 @@ function player(at: L.V3, props: Parameters<typeof blueprintSolid>[0] = []) {
       ground = false;
     }
     vel.y = Math.max(-MAX_FALL, Math.min(MAX_RISE, vel.y));
-    c.slide(pos, vel, pos.x + vel.x * dt, pos.z + vel.z * dt);
+    c.slide(pos, vel, pos.x + vel.x * dt, pos.z + vel.z * dt, o.jet ? undefined : { x: ix, z: iz });
     const prevY = pos.y;
     pos.y += vel.y * dt;
     if (vel.y > 0) {
@@ -82,6 +82,44 @@ describe("nobody falls through Planet Blueprint", () => {
       }
     });
   }
+
+  for (const fps of [60, 30, 20]) {
+    it(`walks straight up the garden walls without being stopped, at ${fps} frames a second`, () => {
+      for (let i = 0; i < 3; i++) for (const d of [16, 19, 22]) for (const [s0, s1] of [[0.07, 0.29], [0.31, 0.5], [0.51, 0.7], [0.72, 0.92]]) for (const speed of [WALK_SPEED, RUN_SPEED]) {
+        const p = player(L.spot(i, s0, d));
+        let s = s0;
+        for (let t = 0; t < 40 && s < s1; t += 1 / fps) {
+          const l = local(p.pos);
+          s = L.sAt(i, Math.atan2(l[2], l[0])) ?? s;
+          const a = L.spot(i, s + 0.02, d), n = Math.hypot(a[0] - l[0], a[2] - l[2]);
+          p.frame(1 / fps, (a[0] - l[0]) / n, (a[2] - l[2]) / n, { speed });
+          expect(inAir(local(p.pos))).toBe(true);
+        }
+        expect(s, `canyon ${i}, ${d} m out, from ${s0}, at ${speed}`).toBeGreaterThan(s1 - 0.001);
+      }
+    });
+  }
+
+  it("never hops anybody up the stairs' own side walls, or over the parapet", () => {
+    for (let i = 0; i < 3; i++) {
+      // Leaning on the edge of the planet keeps you on it.
+      const p = player(L.spot(i, 0.31, 21));
+      const l = local(p.pos), r = Math.hypot(l[0], l[2]);
+      for (let f = 0; f < 240; f++) p.frame(1 / 60, l[0] / r, l[2] / r, { speed: WALK_SPEED });
+      expect(local(p.pos)[1]).toBeCloseTo(L.spot(i, 0.31, 21)[1], 1);
+      // Up the stairs, rubbing along the garden side.
+      const q = player(L.spot(i, 0.1, 10.4));
+      let s = 0.1;
+      for (let f = 0; f < 60 * 30 && s < 0.27; f++) {
+        const m = local(q.pos);
+        s = L.sAt(i, Math.atan2(m[2], m[0])) ?? s;
+        const a = L.spot(i, s + 0.02, 11), n = Math.hypot(a[0] - m[0], a[2] - m[2]);
+        q.frame(1 / 60, (a[0] - m[0]) / n, (a[2] - m[2]) / n, {});
+        expect(q.vel.y, `canyon ${i} hopped at s ${s.toFixed(3)}, d ${(Math.hypot(m[0], m[2]) - L.rhoIn(s)).toFixed(2)}, y ${(m[1] - L.yLine(s)).toFixed(2)}`).toBeLessThan(1);
+      }
+      expect(s).toBeGreaterThan(0.269);
+    }
+  });
 
   it("survives people running, jumping and flying into everything", () => {
     const r = rng(77);
