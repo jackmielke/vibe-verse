@@ -141,7 +141,7 @@ export const REACH = 3.2;
 
 /** One E spot: what it is, where, and the floor it stands on. */
 export interface Spot {
-  id: "tender-jetty" | "tender-ship" | "heli" | "helm" | "bar" | "piano" | "plaque" | "board" | "pool" | "telescope";
+  id: "tender-jetty" | "tender-ship" | "heli" | "helm" | "lounge" | "plaque" | "board" | "pool" | "telescope";
   name: string;
   emoji: string;
   verb: string;
@@ -155,8 +155,7 @@ export const SPOTS: Spot[] = [
   { id: "tender-ship", name: "Tender platform", emoji: "🛥️", verb: "Tender back to Vibe City", x: wx(PLATFORM.x0 + 2), y: PLATFORM.top, z: wz(0) },
   { id: "heli", name: "Helipad", emoji: "🚁", verb: "Helicopter tour of Vibe City", x: wx(HELIPAD.x), y: MAIN, z: wz(HELIPAD.z), reach: 6 },
   { id: "helm", name: "The Bridge", emoji: "📯", verb: "Sound the horn", x: wx(BRIDGE.x1 - 2.4), y: SUN, z: wz(0) },
-  { id: "bar", name: "The Owner's Lounge", emoji: "🍹", verb: "Order from the bar", x: wx(LOUNGE.x0 + 3), y: SUN, z: wz(-LOUNGE.hz + 2.2) },
-  { id: "piano", name: "The Owner's Lounge", emoji: "🎹", verb: "Play the piano", x: wx(LOUNGE.x1 - 4), y: SUN, z: wz(LOUNGE.hz - 3) },
+  { id: "lounge", name: "The Owner's Lounge", emoji: "🥃", verb: "Step inside the lounge", x: wx((LOUNGE.x0 + LOUNGE.x1) / 2), y: SUN, z: wz(0), reach: LOUNGE.hz + 2 },
   { id: "plaque", name: "Founders' Plaque", emoji: "🌐", verb: "Read the plaque", x: wx(-97), y: MAIN, z: wz(-7) },
   { id: "board", name: "Voyage Board", emoji: "🗺️", verb: "Read the voyage board", x: wx(-97), y: MAIN, z: wz(7) },
   { id: "pool", name: "The Infinity Pool", emoji: "🏊", verb: "Take a dip", x: wx(POOL.x1 + 1.2), y: SUN, z: wz(0) },
@@ -458,18 +457,6 @@ export const VOYAGES: Array<{ when: string; where: string; note: string }> = [
   { when: "Next", where: "Sealed until the vote", note: "Rumour says the sea under Planet Blueprint." },
 ];
 
-export const BAR_LINES = [
-  "A sparkling yuzu with a twist, compliments of the Purser.",
-  "The house float: vanilla, cold brew, a gold leaf you are allowed to eat.",
-  "Coconut water, served in the coconut, served on a silver tray.",
-  "A Pemberton Special. He will not tell anybody what is in it. Tastes of summer.",
-  "Hot cocoa with a marshmallow shaped like the ship. Biscuit gets the leftovers.",
-];
-export const PIANO_LINES = [
-  "You play a chord. The piano plays the rest of the song by itself, politely.",
-  "The lounge goes quiet. Somebody in a cashmere robe applauds.",
-  "It is a 1920s concert grand, restored by the crew between Thalassa and the fjords.",
-];
 export const POOL_LINES = [
   "The water is exactly 28 degrees. Somebody checks it every hour.",
   "From the edge of the pool the wake goes all the way to the city.",

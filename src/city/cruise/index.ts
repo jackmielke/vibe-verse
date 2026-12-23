@@ -34,7 +34,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { softDot } from "@/city/softDot";
 import {
-  BAR_LINES,
   BATH,
   BRIDGE,
   COURT,
@@ -49,7 +48,6 @@ import {
   KEEL,
   LOUNGE,
   MAIN,
-  PIANO_LINES,
   PLAQUE,
   PLATFORM,
   POOL,
@@ -86,6 +84,8 @@ export { SHIP } from "./layout";
 
 export interface CruiseHost {
   say(text: string, emoji: string): void;
+  /** Step into the Owner's Lounge (src/lounge), a room of its own. */
+  lounge?(): void;
 }
 
 export interface CruiseUi {
@@ -1290,25 +1290,6 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       o.stop(t + len + 0.05);
     }
   };
-  const chord = () => {
-    const c = ensureAudio();
-    if (!c) return;
-    void c.resume();
-    const t = c.currentTime + 0.02;
-    [261.6, 329.6, 392, 523.3].forEach((f, i) => {
-      const o = c.createOscillator();
-      o.type = "triangle";
-      o.frequency.value = f;
-      const g = c.createGain();
-      g.gain.setValueAtTime(0, t + i * 0.06);
-      g.gain.linearRampToValueAtTime(0.08, t + i * 0.06 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.06 + 2.2);
-      o.connect(g);
-      g.connect(c.destination);
-      o.start(t + i * 0.06);
-      o.stop(t + i * 0.06 + 2.3);
-    });
-  };
   let player = new THREE.Vector3();
   let hornCool = 0;
   const horn = () => {
@@ -1391,12 +1372,8 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
         horn();
         host.say(nextLine("horn", HORN_LINES), "📯");
         return true;
-      case "bar":
-        host.say(nextLine("bar", BAR_LINES), "🍹");
-        return true;
-      case "piano":
-        chord();
-        host.say(nextLine("piano", PIANO_LINES), "🎹");
+      case "lounge":
+        host.lounge?.();
         return true;
       case "pool":
         host.say(nextLine("pool", POOL_LINES), "🏊");
