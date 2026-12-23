@@ -48,7 +48,7 @@ export function CruiseHud(props: { cruise: React.MutableRefObject<Cruise | null>
       )}
       {ui.riding && (
         <div className={`${panel} rounded-full px-5 py-2 text-sm border-2 ${ring}`} style={bg}>
-          {ui.riding === "heli" ? "🚁 Helicopter tour" : "🛥️ The tender"} · {ui.left}s
+          🛥️ The tender · {ui.left}s
         </div>
       )}
       {ui.near && !ui.riding && (

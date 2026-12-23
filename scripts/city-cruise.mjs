@@ -2,9 +2,10 @@
 /**
  * city-cruise: photograph The World (the residence ship off the south shore)
  * and World Landing, stand on every deck and check nobody falls through,
- * ride the tender out and back and fly the helicopter tour. Dev server on 5184.
+ * ride the tender out and back, fly the helicopter off the bow and land it,
+ * and walk the rooms inside (Galley, Atrium, Cove, Spa). Dev server on 5184.
  *
- *     node scripts/city-cruise.mjs <outDir> [views|night|decks|ride|lounge|phone]
+ *     node scripts/city-cruise.mjs <outDir> [views|night|decks|ride|inside|lounge|phone]
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). Rides are clocks, so `__cityCruise.skip(s)` stands in
@@ -109,48 +110,58 @@ if (want("ride")) {
   const p1 = await page.evaluate(() => window.__cityDebug.player());
   console.log("arrived", p1.map((v) => v.toFixed(2)).join(","), JSON.stringify(await page.evaluate(() => window.__cityCruise.ui().deck)));
   if (Math.abs(p1[1] - 1.6) > 0.3) fails++;
+  // The helicopter is yours: E on the pad takes the controls, fly off the bow,
+  // turn round and set her down again.
   await page.evaluate(() => window.__cityCruise.go("helipad"));
   await page.evaluate(() => window.__cityDebug.teleport(40 + 84, 14.1, 440 - 3));
   await page.waitForTimeout(4000);
   console.log("near", JSON.stringify(await page.evaluate(() => window.__cityCruise.ui().near)));
   await page.evaluate(() => window.__cityCruise.act());
-  for (const t of [10, 18, 18]) {
-    await page.evaluate((t) => window.__cityCruise.skip(t), t);
-    await page.waitForTimeout(5000);
-    console.log("heli", JSON.stringify(await page.evaluate(() => window.__cityCruise.debug().heli)));
-    await snap(`ride-heli-${t}`);
-  }
-  await page.evaluate(() => window.__cityCruise.skip(60));
-  await page.waitForTimeout(5000);
-  const p2 = await page.evaluate(() => window.__cityDebug.player());
-  console.log("landed", p2.map((v) => v.toFixed(2)).join(","));
-  if (Math.abs(p2[1] - 14) > 0.3) fails++;
+  await page.waitForTimeout(3000);
+  const h0 = await page.evaluate(() => window.__cityCruise.heli());
+  console.log("took off?", JSON.stringify(h0));
+  if (!h0.flying) fails++;
+  await page.evaluate(() => window.__cityCruise.heliSim({ flap: true }, 3));
+  await page.evaluate(() => window.__cityCruise.heliSim({ flap: true, throttle: 1 }, 4));
+  await page.waitForTimeout(4000);
+  const h1 = await page.evaluate(() => window.__cityCruise.heli());
+  console.log("flying", JSON.stringify(h1.flight));
+  await snap("heli-flying");
+  if (!h1.flight || h1.flight.y < 20) fails++;
+  await page.evaluate(() => window.__cityCruise.land());
+  await page.waitForTimeout(6000);
+  const h2 = await page.evaluate(() => window.__cityCruise.heli());
+  console.log("parked", JSON.stringify(h2));
+  if (h2.flying) fails++;
 }
-if (want("ride")) {
-  // The helicopter's whole route, sampled, against every collision box in the city.
-  const clear = await page.evaluate(async () => {
-    const L = await import("/src/city/cruise/layout.ts");
-    const boxes = window.__cityLiveMap?.boxes?.() ?? [];
-    const pad = L.HELI_PATH[0];
-    let worst = { gap: Infinity, t: 0, at: null };
-    for (let t = 6; t < L.HELI_T - 6; t += 0.25) {
-      const h = L.heliAt(t);
-      for (const b of boxes) {
-        // The rotor is about 6 m across from the hub.
-        if (h.x < b.minX - 7 || h.x > b.maxX + 7 || h.z < b.minZ - 7 || h.z > b.maxZ + 7) continue;
-        // Floating things (the Life Star, sky islands) well above the rotor do not count.
-        if (b.base > h.y + 12) continue;
-        // Near the pad it is climbing or settling on purpose; it only has to
-        // clear the ship. Out on the tour it should keep well above the roofs.
-        const nearPad = Math.hypot(h.x - pad[0], h.z - pad[2]) < 30;
-        const gap = h.y - b.height - (nearPad ? 0 : 13);
-        if (gap < worst.gap) worst = { gap, t, at: [Math.round(h.x), Math.round(h.y), Math.round(h.z)] };
-      }
-    }
-    return { boxes: boxes.length, ...worst };
-  });
-  console.log("heli clearance", JSON.stringify(clear));
-  if (clear.gap < 2) fails++;
+if (want("inside")) {
+  // Walk in off the promenade and stand in every room.
+  await page.evaluate(() => window.__citySky("day"));
+  await shot(null);
+  const rooms = [
+    ["galley", -38, 0, [-44, 0], [-30, 0]],
+    ["atrium", -17, 0, [-28, -2], [-6, 2]],
+    ["cove", 8, 0, [-2, 5], [18, -7]],
+    ["spa", 30, 0, [22, 6], [39, -6]],
+  ];
+  await page.evaluate((p) => window.__cityDebug.teleport(p[0], p[1], p[2]), W(-38, 14.1, 14));
+  await page.waitForTimeout(4000);
+  for (const [name, x, z, eye, look] of rooms) {
+    await page.evaluate((p) => window.__cityDebug.teleport(p[0], p[1], p[2]), W(x, 14.1, z));
+    await page.waitForTimeout(4000);
+    const at = await page.evaluate(() => window.__cityDebug.player());
+    const ui = await page.evaluate(() => window.__cityCruise.ui());
+    const ok = Math.abs(at[1] - 14) < 0.25 && (ui.deck ?? "").includes("The ");
+    if (!ok) fails++;
+    console.log(ok ? "ok  " : "BAD ", name, at.map((v) => v.toFixed(2)).join(","), JSON.stringify(ui.deck));
+    await shot({ eye: W(eye[0], 15.9, eye[1]), look: W(look[0], 14.9, look[1]), fov: 70 });
+    await page.waitForTimeout(3000);
+    await snap(`inside-${name}`);
+  }
+  await shot({ eye: W(-17, 15.5, 22), look: W(-17, 15, 12), fov: 60 });
+  await page.waitForTimeout(3000);
+  await snap("inside-doors");
+  await shot(null);
 }
 if (want("lounge")) {
   // Through the lounge's doors into the real room (src/lounge), and back on deck.

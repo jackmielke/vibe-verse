@@ -6,8 +6,10 @@ import {
   BRIDGE,
   HALF_B,
   HALF_L,
-  HELI_PATH,
-  HELI_T,
+  INSIDE,
+  ROOMS,
+  roomAt,
+  roomCentre,
   JETTY,
   LOUNGE,
   MAIN,
@@ -19,7 +21,6 @@ import {
   SUN,
   TENDER_T,
   TERRACES,
-  heliAt,
   shipBoxes,
   tenderAt,
   wx,
@@ -116,12 +117,36 @@ describe("The World", () => {
     expect(w.p.y).toBeCloseTo(JETTY.top, 3);
   });
 
+  it("walks in off the promenade, through every room inside, and out the other side", () => {
+    // In at the Galley's starboard door, down the middle, out of the Spa to port.
+    const promenade = (INSIDE.hz + HALF_B) / 2 + 0.6;
+    const w = walker([wx(roomCentre(ROOMS[0])), MAIN, wz(promenade)]);
+    for (const r of ROOMS) {
+      const c = roomCentre(r);
+      expect(w.goTo(wx(c), wz(promenade)), `along to ${r.id}'s door`).toBe(true);
+      expect(w.goTo(wx(c), wz(0)), `in to ${r.id}`).toBe(true);
+      expect(roomAt(w.p.x, w.p.z, w.p.y)?.id).toBe(r.id);
+      // Out the other door and back in, so both doors are open.
+      expect(w.goTo(wx(c), wz(-promenade)), `out of ${r.id} to port`).toBe(true);
+      expect(w.goTo(wx(c), wz(0)), `back in to ${r.id}`).toBe(true);
+      // And room to room down the centre line.
+      expect(w.goTo(wx(r.x1 - 0.8), wz(0)), `through ${r.id}`).toBe(true);
+      expect(w.goTo(wx(c), wz(0))).toBe(true);
+      expect(w.goTo(wx(c), wz(promenade)), `back out of ${r.id}`).toBe(true);
+    }
+    expect(w.p.y).toBeCloseTo(MAIN, 3);
+    expect(w.drop()).toBeLessThan(0.05);
+    // A wall between rooms is a wall.
+    const v = walker([wx(-32), MAIN, wz(6)]);
+    expect(v.goTo(wx(-28), wz(6))).toBe(false);
+  });
+
   it("puts every E spot on a floor", () => {
     const world = new CollisionWorld(shipBoxes(), { radius: 0.01, analyticHeightAt: () => null });
     for (const s of SPOTS) expect(world.supportAt(s.x, s.z, s.y + 0.3).height, s.id).toBeCloseTo(s.y, 1);
   });
 
-  it("rides the tender both ways and lands the helicopter where it took off", () => {
+  it("rides the tender both ways without touching the hull", () => {
     const a = tenderAt(0, true);
     const b = tenderAt(TENDER_T, true);
     expect(b.done).toBe(true);
@@ -134,10 +159,5 @@ describe("The World", () => {
       const lz = p.z - SHIP.z;
       expect(!(Math.abs(lx) < HALF_L && Math.abs(lz) < HALF_B)).toBe(true);
     }
-    const h0 = heliAt(0);
-    const h1 = heliAt(HELI_T);
-    expect(h1.done).toBe(true);
-    expect(Math.hypot(h1.x - h0.x, h1.z - h0.z)).toBeLessThan(0.5);
-    expect(Math.abs(h1.y - HELI_PATH[0][1])).toBeLessThan(0.3);
   });
 });
