@@ -2,6 +2,8 @@
 
   python bake.py <work> map   <golden|blue|lamps> <shell|things> <samples>
   python bake.py <work> probe <golden|blue|lamps> <samples>
+
+ONLY=books,pages in the environment bakes just those pieces again, into the map that is there.
 """
 import bpy, sys, os, math, time
 import numpy as np
@@ -15,7 +17,8 @@ if KIND == "map":
     AT, N = a[3], int(a[4]); RES = 2048
     sc.cycles.samples = N; sc.cycles.use_denoising = False; sc.cycles.use_adaptive_sampling = False
     im = bpy.data.images.new("lm", RES, RES, alpha=True, float_buffer=True); im.generated_color = (0, 0, 0, 0); im.colorspace_settings.name = "Non-Color"
-    os_ = [o for o in sc.objects if o.type == "MESH" and o.get("atlas") == AT]
+    os_ = [o for o in sc.objects if o.type == "MESH" and o.get("atlas") == AT]; ONLY = [n for n in os.environ.get("ONLY", "").split(",") if n]
+    if ONLY: os_ = [o for o in os_ if o.name.split("__")[0] in ONLY]
     bpy.ops.object.select_all(action="DESELECT")
     for o in os_:
         o.select_set(True); o.data.uv_layers.active = o.data.uv_layers["LM"]
@@ -25,7 +28,9 @@ if KIND == "map":
     bpy.context.view_layer.objects.active = os_[0]
     b = sc.render.bake; b.use_pass_direct = b.use_pass_indirect = True; b.use_pass_color = False; b.margin = 0; b.use_clear = True; b.use_selected_to_active = False
     bpy.ops.object.bake(type="DIFFUSE")
-    p = np.empty(RES*RES*4, np.float32); im.pixels.foreach_get(p); np.save(f"{WORK}/bake/{AT}_{LOOK}.npy", p.reshape(RES, RES, 4)[::-1].astype(np.float32))
+    p = np.empty(RES*RES*4, np.float32); im.pixels.foreach_get(p); p = p.reshape(RES, RES, 4)[::-1]
+    if ONLY: q = np.load(f"{WORK}/bake/{AT}_{LOOK}.npy"); q[p[..., 3] > 0.5] = p[p[..., 3] > 0.5]; p = q
+    np.save(f"{WORK}/bake/{AT}_{LOOK}.npy", p.astype(np.float32))
 else:
     N = int(a[3]); sc.cycles.samples = N; sc.cycles.use_denoising = True; sc.render.use_persistent_data = True
     cam = bpy.data.cameras.new("c"); cam.type = "PANO"; cam.panorama_type = "EQUIRECTANGULAR"; cam.clip_start = 0.02; ob = bpy.data.objects.new("c", cam); sc.collection.objects.link(ob); sc.camera = ob

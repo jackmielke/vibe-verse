@@ -1952,7 +1952,7 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
 - `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
   phone gets half size maps and lighter meshes.
 - **Rebuild order**: `skybase.py`, `sky.py`, `textures.py`, `art.py`,
-  `build.py`, `prep.py`, `bake.py`, `encode.py`, `pack.mjs`, `film.py`, all
+  `build.py`, `prep.py`, `bake.py`, `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
   into one work folder. Moving a piece of furniture means baking again (about
   an hour on four cores) and changing `SOLIDS` in `layout.ts`.
 - `node scripts/lounge-shot.mjs <dir> golden mix names=sofa,bar w=1280 n=6`

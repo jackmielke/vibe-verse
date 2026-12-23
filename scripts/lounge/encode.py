@@ -71,7 +71,8 @@ if "light" in WHAT:
     for p in sorted(glob.glob(f"{WORK}/bake/*_*.npy")):
         n = os.path.basename(p)[:-4]
         if ONLY not in "lm_"+n: continue
-        a = np.load(p); m = (a[..., 3] > 0).astype(np.float32); c = np.nan_to_num(a[..., :3]); c = np.minimum(c, np.percentile(c[m > 0], 99.99)*1.5); g, gm = grow(c, m, 4); d = np.maximum(denoise(fill(g, gm)), 0)
+        a = np.load(p); m = (a[..., 3] > 0).astype(np.float32); c = np.nan_to_num(a[..., :3]); c = np.minimum(c, np.percentile(c[m > 0], 99.99)*1.5); g, gm = grow(c, m, 4); d = np.maximum(denoise(fill(g, gm)), 0); sh = p.replace("things_", "shades_").replace(".npy", ".npz")
+        if sh != p.replace(".npy", ".npz") and os.path.exists(sh): z = np.load(sh); d[z["y"], z["x"]] = z["v"]
         lo, hi = span(d[m > 0]); info[f"lm_{n}"] = [lo, hi]; print(n, "cover %.2f" % m.mean(), lo, hi, "median", np.median(d[m > 0], 0)); webp(f"lm_{n}", log8(d, lo, hi), 90)
     for look in ("golden", "blue", "lamps"):
         f = [f"{WORK}/bake/probe_{n}_{look}.exr" for n in ("seat", "bar", "piano")]

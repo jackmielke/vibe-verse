@@ -351,7 +351,7 @@ def book(x, y, z, h, t, dp, k, lean=0.0, lying=False):
     for iz, zz in enumerate((0, h)):
         for i, (a, b) in enumerate(out): V.append((a, b, zz)); UV.append((u0+(0.5-b/t)/16*0.96+0.001, v0+(zz/h)*0.496+0.002))
     n = len(out)
-    for i in range(n-1): F.append((i, i+n, i+n+1, i+1))
+    for i in range(n-1): F.append((i, i+1, i+n+1, i+n))
     F.append(list(range(n))); F.append(list(range(2*n-1, n-1, -1)))
     me = mesh("book", V, F, UV); o1 = obj("book", me, "books", 0.55, smooth=False)
     e = 0.0025; me = mesh("pages", [(0.004+i*(dp-0.008), j*(r-e), kz*(h-0.006)+0.003) for i in (0, 1) for j in (-1, 1) for kz in (0, 1)], [(4, 6, 7, 5), (1, 5, 7, 3), (0, 2, 6, 4)], [(0, 0)]*8)
@@ -803,7 +803,7 @@ def branches(x, y, z, n, h):
     leaves("olive", pl)
 def plant(x, y):
     """A tall rubber plant in a stoneware pot."""
-    lathe("pot", rnd([(0, 0), (.17, 0), (.21, .36), (.215, .38), (.195, .38), (.19, .34)], .012), "stoneware", (x, y, 0), 64, w=.8); lathe("soil", [(0, .345), (.192, .34)], "soil", (x, y, 0), 32); pl = []
+    lathe("pot", rnd([(0, 0), (.17, 0), (.21, .36), (.215, .38), (.195, .38), (.19, .34)], .012), "stoneware", (x, y, 0), 64, w=.8); lathe("soil", [(.192, .34), (0, .345)], "soil", (x, y, 0), 32); pl = []
     for i, (a, h, t0) in enumerate(((.4, 1.75, .10), (2.6, 1.45, .16), (4.4, 1.95, .07))):
         P = [(x+math.cos(a)*(.05+t0*h*t**1.5), y+math.sin(a)*(.05+t0*h*t**1.5), .34+(h-.34)*t) for t in np.linspace(0, 1, 16)]; tube("trunk", P, .009, "bark", 10, w=.2)
         for k in range(15):

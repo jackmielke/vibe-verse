@@ -533,7 +533,9 @@ const App = () => (
           {["/gravity", "/gravity-isles", "/zero-g", "/upside-down"].map((path) => (
             <Route key={path} path={path} element={<Gravity />} />
           ))}
-          <Route path="/owners-lounge" element={<OwnersLounge />} />
+          {["/owners-lounge", "/lounge"].map((path) => (
+            <Route key={path} path={path} element={<OwnersLounge />} />
+          ))}
           {["/glowtide", "/orca", "/orca-ride"].map((path) => (
             <Route key={path} path={path} element={<Glowtide />} />
           ))}
