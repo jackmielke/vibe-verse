@@ -47,6 +47,11 @@ export const ART: Artwork[] = [
   { key: "prism-skyway", src: "/gallery/prism-skyway.jpg", title: "Prism Skyway", by: "From the Vibe Verse, built with AI", note: "The rainbow road off Vibe Summit." },
   { key: "aurora-run", src: "/gallery/aurora-run.jpg", title: "Aurora Run", by: "From the Vibe Verse, built with AI", note: "Cannon Chase, under the northern lights." },
   { key: "thalassa", src: "/gallery/thalassa.jpg", title: "Thalassa", by: "From the Vibe Verse, built with AI", note: "An island town on a warm sea." },
+  // Four Life Stars that might have been, together on the balcony's west wall.
+  { key: "life-star-hanging-gardens", src: "/gallery/life-star-hanging-gardens.jpg", title: "Life Star: Hanging Gardens", by: "From the Vibe Verse, built with AI", note: "A Life Star with a waterfall on every floor." },
+  { key: "life-star-supertree-grove", src: "/gallery/life-star-supertree-grove.jpg", title: "Life Star: Supertree Grove", by: "From the Vibe Verse, built with AI", note: "The same planet at dusk, grown instead of built." },
+  { key: "life-star-glass-jungle", src: "/gallery/life-star-glass-jungle.jpg", title: "Life Star: Glass Jungle", by: "From the Vibe Verse, built with AI", note: "A rainforest under one enormous window." },
+  { key: "life-star-blue-canyons", src: "/gallery/life-star-blue-canyons.jpg", title: "Life Star: Blue Canyons", by: "From the Vibe Verse, built with AI", note: "Terraced villages in the cracks of a blue world." },
 ];
 
 /**

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  BALLS_PER_GAME, BOOST_HITS, DUNK_MASTER, DUNK_TIME, EXTRA_AT, newGame, pullPlunger, ratingFor, setFlipper, step, summary, type Game,
+  BALLS_PER_GAME, BOOST_HITS, DUNK_MASTER, DUNK_TIME, EXTRA_AT, SPEEDS, newGame, pullPlunger, speedScale, ratingFor, setFlipper, step, summary, type Game,
 } from "@/pinball/game";
 import { BALL_R, DISC, DUNK, H, LANES, TARGETS, VIBEY, W } from "@/pinball/table";
 
@@ -240,5 +240,28 @@ describe("Vibey Pinball", () => {
     });
     expect(g.players[0].score - before).toBeGreaterThanOrEqual(100);
     expect(inside).toBeLessThan(0.5);
+  });
+
+  it("a slower table runs the same shot in slow motion and stays playable", () => {
+    expect(speedScale("turbo")).toBe(1);
+    expect(speedScale("chill")).toBeLessThan(0.7);
+    const travel = (speed: number) => {
+      const g = newGame({ seed: 2, speed });
+      launch(g, 0.7);
+      const y0 = g.balls[0].y;
+      run(g, 0.2);
+      return y0 - g.balls[0].y;
+    };
+    const fast = travel(1);
+    const slow = travel(speedScale("chill"));
+    expect(slow).toBeLessThan(fast * 0.8);
+    expect(slow).toBeGreaterThan(0);
+    // A full launch at Chill still reaches the top lanes.
+    const g = newGame({ seed: 2, speed: speedScale("chill") });
+    launch(g, 0.7);
+    let top = Infinity;
+    run(g, 2.5, (x) => { if (x.balls[0]) top = Math.min(top, x.balls[0].y); });
+    expect(top).toBeLessThan(160);
+    expect(SPEEDS.map((s) => s.key)).toEqual(["chill", "classic", "turbo"]);
   });
 });

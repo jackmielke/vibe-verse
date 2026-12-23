@@ -97,7 +97,8 @@ export interface Roadster {
   driving(): boolean;
   near(player: THREE.Vector3): boolean;
   ui(player: THREE.Vector3): RoadsterUi;
-  cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
+  /** `first`: from the driver's seat, stunts too. */
+  cameraShot(first?: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
   events(): RoadsterEvent[];
   /** Where to put someone who just got out. */
   exitPoint(): THREE.Vector3 | null;
@@ -768,8 +769,20 @@ export function buildRoadster(opts: RoadsterOptions): Roadster {
         stunt: stunt?.kind ?? null,
       };
     },
-    cameraShot() {
+    cameraShot(first) {
       if (!inCar) return null;
+      if (first) {
+        // Out of the top of the windscreen: the glass is a dark shell with no inside.
+        model.body.updateWorldMatrix(true, false);
+        shot.eye.set(0, 1.42, -0.75);
+        model.body.localToWorld(shot.eye);
+        shot.look.set(0, 0.9, -12);
+        model.body.localToWorld(shot.look);
+        shot.up.set(0, 1, 0).transformDirection(model.body.matrixWorld);
+        shot.fov = 68 + Math.min(12, groundSpeed(s) * 0.14);
+        stuntCamFresh = camFresh = true;
+        return shot;
+      }
       if (stunt) {
         // A grandstand view from the side of the lane, so the whole arc reads.
         const want = stunt.kind === "loop"

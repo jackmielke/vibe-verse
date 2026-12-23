@@ -619,6 +619,24 @@ const WORLDS_RAW: WorldEntry[] = [
     backdrop: "#070420",
   },
   {
+    key: "thing",
+    route: "/thats-a-thing",
+    aliases: ["/thing", "/good-vibes", "/vibe-battle"],
+    name: "That's a Thing",
+    emoji: "🌈",
+    kind: "game",
+    blurb:
+      "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems, then the graveyard's Rattles and Boo-Hoo. Eight stages end in the Gloom Crypt, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+    status: "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
+    accent: "#ffe14d",
+    featured: true,
+    source: "src/thing + src/pages/ThatsAThing.tsx",
+    nav: true,
+    passport: false, // the passport panel is full
+    chromeless: true,
+    backdrop: "#1a1030",
+  },
+  {
     key: "volley",
     route: "/volt-volley",
     aliases: ["/volley", "/paddle", "/paddles", "/paddle-duel"],

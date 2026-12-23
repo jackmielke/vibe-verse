@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T10:10:42.482Z",
+ "generated": "2026-12-23T02:41:58.519Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -1017,6 +1017,22 @@
    "status": "Playable — the pre-water build",
    "source": "src/royale",
    "url": "https://myvibeverse.com/drop-zero?mode=classic"
+  },
+  {
+   "key": "thing",
+   "route": "/thats-a-thing",
+   "aliases": [
+    "/thing",
+    "/good-vibes",
+    "/vibe-battle"
+   ],
+   "name": "That's a Thing",
+   "emoji": "🌈",
+   "kind": "game",
+   "blurb": "Good vibes versus bad vibes, down one lane. Pick a squad of five friendies, from quick Zippy and cheap Sunny to Big Hugs, Bubbles and Boombox, and send them out of the Vibe Tower against grumps, whiners, sulks, buzzkills, static and Gloom Golems, then the graveyard's Rattles and Boo-Hoo. Eight stages end in the Gloom Crypt, and stars unlock the legendaries: Rainbow Rex and Captain Chill.",
+   "status": "Playable on phone and desktop (1 to 5 to send, Q for the jar, Space to blast)",
+   "source": "src/thing + src/pages/ThatsAThing.tsx",
+   "url": "https://myvibeverse.com/thats-a-thing"
   },
   {
    "key": "2048",
@@ -4493,6 +4509,94 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-23",
+   "emoji": "🚁",
+   "title": "Fly The World's helicopter, and walk inside the ship",
+   "body": "The helicopter on The World's bow is yours now: press E on the helipad and fly it anywhere, then land wherever you like. It finds its own way home if you leave it far away. Inside the main deck, walk through the Galley, the Atrium with its golden globe, the Cove with a wall of fish, and the Spa.",
+   "route": "/city?spawn=theworld",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-23",
+   "emoji": "✈️",
+   "title": "Clearer skies, and Angels on the deck",
+   "body": "The Sky Rings only show up once you are flying a jet, so the bay is clear from the ground. The ground crew on the carrier now swaps a jet every few minutes, so a Vibe Angel turns up often and the rare Golden Angel every so often. Keep checking the flight line.",
+   "route": "/city?spawn=vvs-daybreak",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "💬",
+   "title": "Messages: the Lobby and chats with friends",
+   "body": "Tap your face in the top corner, then Messages. Say hi to everybody in the Lobby, or find a friend by name and message them. Every message is built from a board of chosen words and emoji, so chat always stays kind. Turn on email alerts in chat settings if you want to hear about new messages.",
+   "route": "/messages",
+   "world": null
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🦖",
+   "title": "That's a Thing: legends, a squad and five new stages",
+   "body": "Good vibes got Zippy the hummingbird, Big Hugs the bear and Bubbles the jellyfish, and the bad vibes brought whiners, sulks and static. Earn stars to unlock two legendaries, Rainbow Rex and Captain Chill, then pick a squad of five and take it past King Gloom's Castle into the graveyard, where Rattles the skeleton puts itself back together and Boo-Hoo the ghost lets single hits pass halfway through. Play it in the Vibe Arcade or on its own.",
+   "route": "/thats-a-thing",
+   "world": "That's a Thing"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "👀",
+   "title": "First person, one tap away",
+   "body": "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
+   "route": "/city?spawn=thepour",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🐢",
+   "title": "Vibey Pinball slows down",
+   "body": "Pick a table speed before you play. Chill is the new default and gives you time to react, Classic is a real table's pace, and Turbo is the old full speed. Your pick is remembered.",
+   "route": "/pinball",
+   "world": "Vibey Pinball"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌈",
+   "title": "That's a Thing: good vibes versus bad vibes",
+   "body": "A new cabinet in the Vibe Arcade. Send Sunny, Fluff and Boombox out of the Vibe Tower to fight off Grumps, Gloom Golems and Buzzkills, level up your Vibe Jar, fire the Good Vibes Blast and knock over the Gloom Fort. Three stages to clear, three stars on each.",
+   "route": "/thats-a-thing",
+   "world": "Vibe Arcade"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🛳️",
+   "title": "The World: a residence ship anchored off Vibe City",
+   "body": "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter up yourself.",
+   "route": "/city?spawn=worldlanding",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🌴",
+   "title": "The Glass Jungle: a rainforest floating in a glass ball",
+   "body": "Walk the Sky Bridge off the west side of Vibe Airport into a see-through glass ball full of jungle, floating over the sea. A waterfall pours in through the hole at the top, and the Canopy Walk spirals up through the trees to a platform right beside it. Eight kinds of animal live inside, from Mango the jaguar to a capybara wearing an orange. Find them all for the Jungle Log.",
+   "route": "/city?spawn=glassjungle",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🪷",
+   "title": "Ride the Pour on a lily pad",
+   "body": "The stream on Planet Blueprint is a proper water slide now. Step into the water anywhere along it, hop on a lily pad and go. It gets fast, it throws you into the air at the top of every drop, and it ends with a long fall into the sea. Lean to catch the lotus lights on the way. Also, nobody can fall through the planet's stairs any more.",
+   "route": "/city?spawn=thepour",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-22",
+   "emoji": "🪜",
+   "title": "Planet Blueprint: a cracked blue planet full of stairs",
+   "body": "There is a new planet over the sea west of Vibe City. The Bureau ordered one smooth blue ball to file away everything it ever stopped, then a seed got in and split it into three canyons of stairs, gardens and stacked houses. Climb the Long Vine from the end of Vibe Pier, or fly in through the round door. Carry six stopped builds back to the people who made them, ride a lily pad down the Pour, and find out what is in the last drawer.",
+   "route": "/city?spawn=blueprint",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-22",
    "emoji": "💀",
    "title": "Skeletons raid the Life Star",
@@ -4512,7 +4616,7 @@
    "date": "2026-12-22",
    "emoji": "🖼️",
    "title": "The Vibe Gallery has an upstairs",
-   "body": "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once.",
+   "body": "Climb the new staircase just inside the door to a balcony with a whole second floor of walls. Everything in the collection now hangs at once. Up there are four new pictures of the Life Star as it might have been: hanging gardens, a grove of supertrees, a jungle under glass, and blue canyons full of villages.",
    "route": "/city?spawn=gallery",
    "world": "Vibe City"
   },
@@ -4882,94 +4986,6 @@
    "title": "Vibe Park: a whole theme park island",
    "body": "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
    "route": "/city?spawn=park",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-14",
-   "emoji": "📱",
-   "title": "Vibe City loads on phones again",
-   "body": "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-14",
-   "emoji": "⛷️",
-   "title": "Snowline: a whole ski mountain",
-   "body": "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
-   "route": "/snowline",
-   "world": "Snowline"
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "🛠️",
-   "title": "Vibe City chat: Nearby and Everyone tabs",
-   "body": "The city chat panel now has two tabs. Nearby only reaches players within about 25 meters, so you can walk up to someone and talk. Everyone is the group chat for the whole city, still shared with the agents. Voice and phone-style calls were not built in this pass and are left for another build.",
-   "route": "/city?__lovable_receipt=mat_491dm8crt785j8wzf1hd0rb52y&__lovable_load_id=7ae30825-8cb9-4cc6-8d54-38151edbaadc",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "⚾",
-   "title": "The Vibe Ballpark floats now",
-   "body": "The ballpark lifted off the north shore and now floats high over the bay behind the Opera House and Vibe Hill, near the Trader Joe's islands. Ride the Sky Lift from the top of Vibe Hill (E on the glowing pad) straight up to the gate. Splash hits now drop all the way to the sea.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-11",
-   "emoji": "✨",
-   "title": "The daily film waits until you ask",
-   "body": "Opening the Vibe Verse no longer plays a film over the page. When there is a new Daily, New glows. Open it and the film is at the top, and every day so far is still there to scroll.",
-   "route": null,
-   "world": null
-  },
-  {
-   "date": "2026-12-10",
-   "emoji": "🛠️",
-   "title": "Boats: real handling, bouncy crashes and explosions",
-   "body": "Boats now slide in hard turns, heel over, bob on a springy waterline and can be launched off a swell with a splash on landing. Bumping piers, buoys and other boats bounces you off and damages the hull. Wreck one and it smokes, burns, then blows up in a fireball with flying hull chunks, a shock ring and a water column that can set off nearby boats. You are thrown clear, and a fresh boat is back at",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🎟️",
-   "title": "Scan to build with friends",
-   "body": "Hosting a build night? The host shows a QR code, you scan it, sign in, and you can ask Vibey to add something of your own to Vibe City until the party ends. You land right next to the host.",
-   "route": null,
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🪲",
-   "title": "Pyramid secrets: scarabs, the Dash and a mummy",
-   "body": "The inside of the Great Pyramid got a full makeover: painted murals, flickering torches, a giant seated king in the Sun Chamber, a beam of light from the roof, and a King's Chamber full of treasure. Open the sarcophagus and Wrappy the mummy steps out of his case to chat. Nine golden scarabs are hidden around The Wilds (the tablet at the trailhead has clues), the Pyramid Dash times your run from the Sphinx to the capstone, and a palm oasis with a camel sits on the desert trail. Jetpacking up the pyramid no longer drops you inside it, and the Sun Chamber floor stopped flickering.",
-   "route": "/city?spawn=tomb",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🏜️",
-   "title": "The Wilds and the Great Pyramid",
-   "body": "A whole second land now sits east of Vibe City, across a big new bridge. The Safari moved there, and past it a desert trail leads to the Great Pyramid: find the hidden door, read the glyphs, light the four braziers in the right order and climb to the King's Chamber, where the star shaft fires you out onto the golden capstone. The Vibe Sphinx asks a new riddle every day, seven stone Watchers guard the north coast, a waterfall pours off the jungle mesa, and the Spirit of Vibes holds up her torch in the harbour between the two lands.",
-   "route": "/city?spawn=pyramid",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "🔄",
-   "title": "The Volt Loop: drive the flying car up a giant curved ramp",
-   "body": "The flying car is easy to find now: a soft beam of light over the Volt Skyport and a car pin on the map you can tap to go straight there. Drive it onto the beach next door and floor it up the Volt Loop, an 18 metre curved ramp you climb until you hang upside down at the top, then drop, roll upright and land. Or hit the Car Hop and jump five parked cars with a spin.",
-   "route": "/city?spawn=roadster",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-09",
-   "emoji": "📖",
-   "title": "Story mode now plays Vibe Life, starting with First Light",
-   "body": "Open 📖 Story in Vibe City and play the first episode of Season 1 yourself. Vibey wakes up alone on the beach, meets you, and sends you off to find driftwood, a shell and some sea glass so it can build the very first lamp. Every line is voiced by the Season 1 cast, with Vibey in its British robot voice. More episodes are on the way.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]

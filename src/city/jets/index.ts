@@ -24,7 +24,7 @@ import type { WorldBox } from "@/components/city/cardboardIsland";
 import { solid, signTexture } from "../landmarks/common";
 import { buildCometGeometry, buildDartGeometry, buildHoneybugGeometry, buildMantaGeometry, buildOrigamiGeometry, buildSeedshipGeometry, buildSkydiscGeometry } from "./oddballs";
 import { buildGearGeometry, buildJetGeometry, buildLancerGeometry, buildNomadGeometry, buildPropGeometry, buildSkylarkGeometry, buildSpearheadGeometry, buildStarwingGeometry, buildTridentGeometry, GOLD } from "./model";
-import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
+import { BLASTERS, JET_TYPES, LIVERIES, liveryOf, loadLine, refill, RESPAWN_S, rotate, ROTATE_S, saveLine, type JetKind, type JetType, type Livery, type Spot } from "./fleet";
 import { createDogfight, type DogfightEvent } from "./dogfight";
 import { createRings, type RingEvent, type RingUi } from "./rings";
 import { createLasers } from "./lasers";
@@ -129,7 +129,8 @@ export interface AngelJets {
   toggleSmoke(): void;
   flying(): boolean;
   ui(player: THREE.Vector3): JetUi;
-  cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
+  /** `first`: from the cockpit, rolling with the jet. */
+  cameraShot(first?: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
   events(): JetEvent[];
   /**
    * Put the player in a jet that is already in the air: `yaw` is its heading
@@ -474,7 +475,9 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
     save();
   };
   let refillCheck = 0;
+  let rotateIn = ROTATE_S;
   slots.forEach((_, i) => placeParked(i));
+  save();
 
   const diamond = DIAMOND.map(() => makeJet(false));
 
@@ -492,6 +495,7 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
   let dronesDown = 0;
   const booms = createCartoonBoom(group);
   const skyRings = createRings(group);
+  skyRings.group.visible = false;
   const dogfight = createDogfight(group, { floor: (x, z) => world.floor(x, z, 600) });
   lasers.setTargets(dogfight.targets);
   const ringFrom = new THREE.Vector3();
@@ -876,6 +880,19 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           events.push({ type: "restock", kind: line[changed[0]].kind });
         }
       }
+      // And swaps one parked jet now and then, never one you are flying or
+      // standing beside, so the Angels turn up from time to time.
+      rotateIn -= dt;
+      if (rotateIn <= 0) {
+        rotateIn = ROTATE_S;
+        const eye = ctx.camera.position;
+        const swapped = rotate(line, Math.random, (i) => i >= GUEST || i === flyingSlot || Math.hypot(eye.x - slots[i].x, eye.z - slots[i].z) < 45);
+        if (swapped >= 0) {
+          save();
+          placeParked(swapped);
+          events.push({ type: "restock", kind: line[swapped].kind });
+        }
+      }
       let lock: THREE.Vector3 | null = null;
       fadeIn = Math.max(0, fadeIn - dt);
       let ringFed = false;
@@ -994,6 +1011,9 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
           camFresh = false;
         }
       }
+      // The rings only hang in the sky for somebody in an aircraft (Jack,
+      // Dec 22 2026: from the ground they were just clutter over the bay).
+      skyRings.group.visible = !!state && flyingSlot >= 0;
       if (!ringFed) {
         skyRings.update(dt, null, null);
         dogfight.update(dt, null);
@@ -1176,8 +1196,17 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       };
     },
 
-    cameraShot() {
+    cameraShot(first) {
       if (!state) return null;
+      if (first) {
+        // Just over the canopy, so the nose is in the picture.
+        shot.up.set(0, 1, 0).applyQuaternion(state.q);
+        shot.look.set(0, 0, 1).applyQuaternion(state.q);
+        shot.eye.copy(state.pos).addScaledVector(shot.up, 1.5).addScaledVector(shot.look, 1.8);
+        shot.look.multiplyScalar(30).add(shot.eye).addScaledVector(shot.up, -1.5);
+        shot.fov = camFov + 8;
+        return shot;
+      }
       shot.eye.copy(camEye);
       shot.look.copy(camLook);
       shot.up.copy(camUp);

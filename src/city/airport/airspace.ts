@@ -43,6 +43,11 @@ export const NO_FLY: readonly NoFly[] = [
   // Burj Vibe (src/city/burj/layout.ts), 242 m to the tip of its spire, the
   // one thing in the city taller than the towers' ceiling below.
   { name: "Burj Vibe", x: 0, z: -80, r: 40, y0: -30, y1: 275 },
+  // Planet Blueprint (src/city/blueprint/layout.ts), a 90 m ball low over the west sea.
+  { name: "Planet Blueprint", x: -520, z: 120, r: 112, y0: -30, y1: 270 },
+  // The Glass Jungle (src/city/jungle/layout.ts), a 64 m glass ball on a rock
+  // over the sea west of the airport, and the Sky Bridge down to the runway's edge.
+  { name: "The Glass Jungle", x: -360, z: -460, r: 95, y0: 20, y1: 170 },
   // Powder Peak, 150 m of mountain (src/components/city/skiWorld.ts).
   { name: "Powder Peak", x: -650, z: -550, r: 190, y0: -30, y1: 180 },
   // What floats: Vibe Island and Cape Vibe off its south rim (City.tsx

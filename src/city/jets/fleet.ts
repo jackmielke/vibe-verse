@@ -397,13 +397,55 @@ export function refill(line: Spot[], now: number, rand: () => number): number[] 
 }
 
 const KEY = "city.jets.line.v3";
+const AT_KEY = "city.jets.line.at";
+
+/**
+ * The deck turns over by itself (Jack, Dec 22 2026: the Angels "should spawn
+ * from time to time"). Every `ROTATE_S` the ground crew swaps one parked jet
+ * for another, so a deck you never crash on still changes. A swap is the
+ * Golden Angel `GOLDEN_SWAP` of the time and a Vibe Angel `ANGEL_SWAP` of the
+ * time (both only if none is already parked); otherwise the usual roll. With
+ * one swap every three minutes, a Golden Angel turns up about every twenty.
+ */
+export const ROTATE_S = 180;
+export const GOLDEN_SWAP = 0.15;
+export const ANGEL_SWAP = 0.2;
+
+/**
+ * Swap one parked jet. `skip(i)` keeps a spot as it is (the one being flown,
+ * one somebody is standing at). Returns the spot that changed, or -1.
+ */
+export function rotate(line: Spot[], rand: () => number, skip: (i: number) => boolean = () => false): number {
+  const open = line.map((s, i) => i).filter((i) => !line[i].readyAt && !skip(i));
+  if (!open.length) return -1;
+  const i = open[Math.min(open.length - 1, Math.floor(rand() * open.length))];
+  const has = (k: JetKind) => line.some((o, j) => j !== i && !o.readyAt && o.kind === k);
+  const u = rand();
+  let kind: JetKind;
+  if (u < GOLDEN_SWAP && !has("golden")) kind = "golden";
+  else if (u < GOLDEN_SWAP + ANGEL_SWAP && !has("angel")) kind = "angel";
+  else {
+    // Keep a swap a real change, and never two Legendaries.
+    kind = rollKind(rand());
+    for (let n = 0; kind === line[i].kind && n < 4; n++) kind = rollKind(rand());
+    if (kind === "golden" && has("golden")) kind = "angel";
+  }
+  line[i] = { kind, paint: rollPaint(kind, rand()), readyAt: 0 };
+  return i;
+}
 
 export function loadLine(n: number, rand: () => number): Spot[] {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const v = JSON.parse(raw) as Spot[];
-      if (Array.isArray(v) && v.length === n && v.every((s) => s && KINDS.includes(s.kind) && typeof s.readyAt === "number")) return v;
+      if (Array.isArray(v) && v.length === n && v.every((s) => s && KINDS.includes(s.kind) && typeof s.readyAt === "number")) {
+        // Away for a while: the crew kept swapping jets (up to the whole deck).
+        const at = Number(localStorage.getItem(AT_KEY));
+        const swaps = at > 0 ? Math.min(n, Math.floor((Date.now() - at) / (ROTATE_S * 1000))) : 0;
+        for (let k = 0; k < swaps; k++) rotate(v, rand);
+        return v;
+      }
     }
   } catch {
     /* private window or bad data: start fresh */
@@ -414,6 +456,7 @@ export function loadLine(n: number, rand: () => number): Spot[] {
 export function saveLine(line: Spot[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(line));
+    localStorage.setItem(AT_KEY, String(Date.now()));
   } catch {
     /* storage blocked: the line lasts for this visit only */
   }

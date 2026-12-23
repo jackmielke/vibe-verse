@@ -438,12 +438,18 @@ export default function BuildModePanel({
     const withPhotos = photos;
     const label = withPhotos.length ? `${text}  (🖼️ ${withPhotos.length} photo${withPhotos.length > 1 ? "s" : ""})` : text;
     // Answering (or ignoring) a question puts its buttons away.
-    setTurns((t) => [...t.map((x) => (x.clarify ? { who: x.who, text: x.text } : x)), { who: "you", text: label }]);
+    setTurns((t) => [...t.map((x) => (x.clarify ? { who: x.who, text: x.text, ...(x.go ? { go: x.go } : {}) } : x)), { who: "you", text: label }]);
     setPrompt("");
     try {
       const r = await askVibey(text, history, routeWithSpot(here.route, lookAround()), withPhotos.length, shotOn ? shot : null, unlimited);
       if (r.credits) setCredits(r.credits);
-      if (r.say) setTurns((t) => [...t, { who: "vibey", text: r.say, ...(r.route === "clarify" && r.clarify ? { clarify: r.clarify } : {}) }]);
+      if (r.say) {
+        setTurns((t) => [...t, {
+          who: "vibey", text: r.say,
+          ...(r.route === "clarify" && r.clarify ? { clarify: r.clarify } : {}),
+          ...(r.route === "chat" && r.go ? { go: r.go } : {}),
+        }]);
+      }
       // A question keeps the photos for the answer that follows it.
       if (r.route === "clarify") {
         setPhotos(withPhotos);
@@ -793,6 +799,14 @@ export default function BuildModePanel({
               }`}
             >
               {t.text}
+              {t.go && (
+                <a
+                  href={t.go}
+                  className="mt-1.5 block w-fit rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-white hover:bg-white/20"
+                >
+                  Take me there →
+                </a>
+              )}
               {t.clarify && (
                 <Choices
                   options={t.clarify.options}

@@ -14,6 +14,7 @@ import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
 import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
+import ChatHost from "./chat/ChatHost";
 import DailyHost from "./whatsnew/DailyHost";
 import InviteResume from "./lib/inviteResume.tsx";
 import HomeButton from "./components/HomeButton.tsx";
@@ -53,6 +54,7 @@ import NotFound from "./pages/NotFound.tsx";
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Scores = lazy(() => import("./pages/Scores.tsx"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew.tsx"));
+const Messages = lazy(() => import("./pages/Messages.tsx"));
 const Connect = lazy(() => import("./pages/Connect.tsx"));
 const Creators = lazy(() => import("./pages/Creators.tsx"));
 const Films = lazy(() => import("./pages/Films.tsx"));
@@ -154,6 +156,7 @@ const Pool = lazy(() => import("./pages/Pool.tsx"));
 const Apartment = lazy(() => import("./pages/Apartment.tsx"));
 const VoltVolley = lazy(() => import("./pages/VoltVolley.tsx"));
 const Pinball = lazy(() => import("./pages/Pinball.tsx"));
+const ThatsAThing = lazy(() => import("./pages/ThatsAThing.tsx"));
 const Phosphor = lazy(() => import("./pages/Phosphor.tsx"));
 const VibeQuest = lazy(() => import("./pages/VibeQuest.tsx"));
 const MortsMaze = lazy(() => import("./pages/MortsMaze.tsx"));
@@ -175,6 +178,15 @@ const Beck = lazy(() => import("./pages/Beck.tsx"));
 const Bots = lazy(() => import("./pages/Bots.tsx"));
 
 const queryClient = new QueryClient();
+
+/** This page is a game inside a Vibe Arcade cabinet (framed by /city with `from=arcade`). */
+const IN_CABINET = (() => {
+  try {
+    return window.self !== window.top && new URLSearchParams(window.location.search).get("from") === "arcade";
+  } catch {
+    return false;
+  }
+})();
 
 /** App chrome (nav + radio) — hidden anywhere that owns the whole viewport and
     the pointer, where the nav would sit on top of a crosshair, a pitch ladder,
@@ -274,6 +286,11 @@ const App = () => (
           {/* Global nav + VIBE FM where there is room for them, and the one
               way home everywhere else. */}
           <AppChrome />
+          {/* Inside a Vibe Arcade cabinet this page is a second copy of the app
+              in a frame over /city, which already runs every one of these. On a
+              phone two copies were enough for iOS to kill the tab. */}
+          {!IN_CABINET && (
+          <>
           {/* Deliberately OUTSIDE AppChrome, which renders nothing on the
               chromeless routes — and chromeless routes are precisely the
               full-screen worlds where nearly every first visit happens. It
@@ -299,6 +316,8 @@ const App = () => (
           {/* What's New as a sheet over any page, opened by the ✨ New chip
               and the front page's box, so reading it never leaves a world. */}
           <WhatsNewHost />
+          {/* Vibe Chat (the Lobby and direct messages, chosen words only) as a sheet over any page. See src/chat. */}
+          <ChatHost />
           {/* The Daily: a short film of what changed. It stays closed until
               somebody opens New, or arrives with `?daily`. See src/whatsnew/daily.ts. */}
           <DailyHost />
@@ -306,6 +325,8 @@ const App = () => (
           <InviteResume />
           {/* iOS app only: terms gate, report/block, App Store edition routing. */}
           <SafetyLayer />
+          </>
+          )}
           {/* One Suspense for the whole router. There used to be fifteen of
               them, one per lazy world, each with its own hand-typed hex — and
               the moment every route went lazy that would have been forty. */}
@@ -389,6 +410,8 @@ const App = () => (
           <Route path="/chats" element={<VibeChats />} />
           <Route path="/vibe-chats" element={<Navigate to="/chats" replace />} />
           <Route path="/whats-new" element={<WhatsNew />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/chat" element={<Messages />} />
           <Route path="/connect" element={<Connect />} />
           <Route path="/films" element={<Films />} />
           <Route path="/movies" element={<Navigate to="/films" replace />} />
@@ -646,6 +669,10 @@ const App = () => (
           {/* VOLT VOLLEY: a neon paddle duel, two people on one phone, or the computer. */}
           {["/volt-volley", "/volley", "/paddle", "/paddles", "/paddle-duel"].map((path) => (
             <Route key={path} path={path} element={<VoltVolley />} />
+          ))}
+          {/* THAT'S A THING: good vibes vs bad vibes, send friendies down the lane. */}
+          {["/thats-a-thing", "/thing", "/good-vibes", "/vibe-battle"].map((path) => (
+            <Route key={path} path={path} element={<ThatsAThing />} />
           ))}
           {/* VIBEY PINBALL: a robot pinball table with Vibey as the centre target. */}
           {["/pinball", "/vibey-pinball", "/flippers"].map((path) => (

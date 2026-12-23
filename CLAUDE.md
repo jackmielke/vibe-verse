@@ -196,6 +196,16 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `clarify` with options before any build (`clarify.ts`). The repo is public,
   so transcripts are too (secrets are scrubbed, like the build-photos
   branches). Neither kind of branch is ever cleaned up.
+- **Vibey answers from the notes** (Jack, Dec 23 2026: it said the Life
+  Star's red button was in The Grove). Every `ask` carries about 14 KB picked
+  for the question from this file and `public/mcp/catalog.json` on main
+  (`knowledge.ts`, keyword scoring, cached 10 min, tested in
+  `src/test/vibeyKnowledge.test.ts`). So **this file is what Vibey knows**:
+  a new place's section, its "where it is" opening paragraph and its
+  `?spawn=` list are how players get correct answers about it. Sections
+  about working on the code (`DEV_ONLY`) are left out. A chat answer about a
+  place can carry `go`, a "Take me there" link the function only lets
+  through if the notes name it (`cleanGo`).
 - **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
@@ -285,12 +295,36 @@ kills the tab, `src/city/resume.ts` brings the player back: a heartbeat plus
 their last ordinary spot in sessionStorage (and a 3-minute localStorage copy
 for the iOS app's restarts, which arrive with `?restored=1`) skips the picker
 and stands them there. Off under a test browser unless `?resume`; `?resume=0`
-turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x.
+turns it off. The iOS app's `vibeverse:memorywarning` caps /city at 1x. An arcade cabinet
+is a second copy of the app in a frame, so on a phone the city drops to 0.25x
+while one is open, and a page framed with `from=arcade` (`IN_CABINET` in
+App.tsx) skips the global hosts the city already runs (Jack, Dec 22 2026:
+opening a cabinet sent the iOS app back to the loading screen).
 
 **The phone HUD stays sparse.** The flight readout shows only in the air or on
 a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
+
+## First or third person (V, everywhere)
+
+V always changes the perspective, and the same switch is a chip in the More
+menu (`ViewOption.tsx`; ⋯ on a phone). There is deliberately nothing on the
+screen for it: the pill under the minimap was taken off (Jack, Dec 23 2026).
+
+- It flips `camMode` between first and the last third person used. The jets,
+  the Volt Roadster, the sea animals and the Sky Jump take that as `first` in
+  their `cameraShot`; walking, swimming, karts and the flying animals use
+  City's own first person block. The lily pad and the coaster keep a view of
+  their own (`readView` / `flipView` in City.tsx).
+- **A new ride needs a first person view.** Give its `cameraShot` a `first`
+  argument and add it to `twoViews`, or V answers "This one has a single view",
+  which is only right for a game or a film with a fixed camera.
+- `node scripts/city-view.mjs <dir>` gets into each one and presses V.
+- **The near plane follows how far the camera really is** (`orbit`), not how
+  far you scrolled out: indoors and on Planet Blueprint the camera is held at
+  8 m whatever the wheel says, and a near plane for 220 m sliced the walls
+  open, so solid stone looked like a way in.
 
 ## Round solids (you cannot fly through the Moon)
 
@@ -955,6 +989,9 @@ device has not opened yet. **When you ship something a player would notice,
 add an entry to the top of `src/whatsnew/entries.ts`**: player words, what they
 can do and where, no em dashes, no file names. `src/test/whatsNew.test.ts`
 checks the shape.
+A big feature also gets a screenshot: a 960x540 JPEG of a real frame at
+`public/whatsnew/<entry id>.jpg` and `image: "/whatsnew/<entry id>.jpg"` on
+the entry (Jack, Dec 22 2026: "screenshots for each big feature").
 
 ## The soundtrack
 
@@ -1791,6 +1828,142 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   `node scripts/city-lifestar.mjs <dir>
   [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [names]` (`play` finishes the
   whole game and fails if a step does not land).
+
+## Planet Blueprint
+
+A 180 m cobalt ball low over the sea west of /city, centre (-520, 130, 120),
+cracked open into three canyons of stairs, terraces and stacked houses (Jack,
+Dec 22 2026: "the fourth photo, where there are the stairs and stuff"):
+`src/city/blueprint/` (`layout.ts` pure and every number, `draw.ts` the one
+shader and the geometry builder, `signs.ts` the sign atlas, `exterior.ts`,
+`interior.ts`, `things.ts` whatever moves, `folk.ts`, `audio.ts`, `index.ts`
+what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
+
+- **The story.** The Bureau ordered one perfect ball ("Form 1: One (1) ball.
+  Blue. Smooth.") to file every stopped build in. A seed came in on a scrap of
+  its yellow tape from the flattened cardboard city, sprouted, and split it in
+  three. The people whose builds were in the drawers climbed up to ask for
+  them back, and stayed. Six drawers in the Filing Room are open: carry each
+  build (E) to its owner in a canyon yard and the planet changes for good on
+  that device. Then the last drawer opens on the first form ever filed, the
+  Grand Inspector's own, from when they were a chick.
+- **Floors above floors.** Nothing here is a box. `airAt(x, z)` in layout.ts
+  lists the open spans of a column and everything (`supportAt`, `blockedAt`,
+  `ceilingAt`, `sightLine`) reads it, through `CollisionWorld`'s `hollow`
+  option. That is on purpose not a kind in `solids.ts`: those have one top per
+  column. Change a number in layout.ts and the walls you see and the walls you
+  hit both move; `src/test/cityBlueprint.test.ts` walks every canyon, the
+  corridors and the gates.
+- **Nobody falls through** (Jack did, Dec 22 2026, by jumping on the stairs):
+  `CollisionWorld.slide` moves a body in 0.2 m steps near the planet and lifts
+  feet out of a stair, and `keep` ends every frame by putting anybody inside
+  the stone back in open air (`solid.ts`). `src/test/cityBlueprintFalls.test.ts`
+  runs, hops and jetpacks at 60 to 20 fps; it fails without either.
+- **Nobody gets stuck** (Jack, Dec 23 2026: "it's blocking me"): `glance` slides
+  a body along a curved wall instead of stopping it, walking at a garden wall
+  hops up it (`ledge`), and `wayOut` eases out a body with a shoulder in stone.
+- **Ways up**: jetpack, the Long Vine (Vibe Pier's end bollard, or the raft
+  under the planet), or a jet or the Volt Roadster (`catches`, then `dock`).
+  Vine, slide and swing are clock functions and go to friends as ride tags
+  (`bp:...`). Going down the Pour on a lily pad ends in the sea by the raft.
+- **The lily pad ride** (Jack, Dec 22: "like a water slide") is simulated once
+  into `RIDE` (layout.ts): speed from the slope, off the water at each drop,
+  `RIDE_SPLASHES` where it lands. `slideFrom` lets you hop on anywhere along
+  the stream; the ride tag's start is shifted to match. Drops, mist and foam
+  are two GPU pools (`spray.ts`). `node scripts/city-blueprint.mjs <dir> slide`.
+  It opens in first person (`slideFirst`), whatever the city's camera is on.
+- **Only what you can see is drawn**: the hall from its door or a landing, the
+  garden from above or inside, leaves by distance. No real lights: lamps,
+  windows and halos are emissive, eased by night. City clouds thin out as they
+  reach it (`updateClouds`), or one fills the garden.
+- A room not drawn behind its doorway shows the ball's empty inside, so
+  `zoneAt` must name every spot indoors and `doorwayInView` covers an eye out
+  front; `node scripts/city-blueprint-seams.mjs <dir>` checks each doorway.
+- `grid()` surfaces must be continuous in v: a step function gives zero
+  normals, which draws black.
+- Progress is localStorage `city.blueprint`; coins once per device (`PAY`).
+- `?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine`;
+  `window.__cityBlueprint.{go, put, at, act, near, spots, spot, seek, home,
+  reset, state}`; `node scripts/city-blueprint.mjs <dir>
+  [views|inside|play|home|rides|walk|dock|phone] [names]` (`play` carries all
+  six home and fails if a step does not land).
+
+## The Glass Jungle
+
+A rainforest in a geodesic glass ball on a floating rock over the north-west
+sea, beside Vibe Airport (Jack, Dec 22 2026: "a see-through floating world
+jungle ... with some cool animals"): `src/city/jungle/` (`layout.ts` pure:
+every number, every floor, wall and rail, the glass guard, the animals'
+clocks and the Jungle Log; `build.ts` the drawing; `animals.ts`; `audio.ts`;
+`JungleHud.tsx`). Centre of the floor (-360, 76, -460), glass radius 64.
+
+- **The floors are computed, not boxed**, and reach City as a second
+  `hollow` beside Planet Blueprint's (`joinHollow` in collision.ts). The
+  ground and the Sky Bridge accept a floor up to 2.5 m above your feet, so a
+  slow frame up the slope cannot drop you into the sea; the raised decks only
+  1 m, so you can walk under them. The rock is a round solid.
+- **The glass is a wall at walking speed** (`blockedLocal`) and, for a
+  jetpack, `jungle.guard(pos, vel)` after the frame's move puts a body that
+  crossed a pane back on its own side. Open at the door ring (+x) and the Rain
+  Well at the top. The island's edge is a kerb you cannot walk off.
+- **Ways in**: the Sky Bridge from the runway's west edge, the jetpack
+  through the door or the Rain Well. No lift. It is in Vibe Air's `NO_FLY`.
+- **The Jungle Log**: eight species (`SPECIES`), each counted by walking
+  near one; coins once per device (`PAY`, localStorage `city.jungle`).
+  Animals move on the wall clock, so everybody sees Mango in the same place.
+- No real lights; the glass is a fresnel tint on a transparent material,
+  drawn after the jungle. Inside detail hides past 330 m, animals past 230 m.
+- `?spawn=glassjungle|junglebridge|canopywalk`; `window.__cityJungle.{go,
+  put, at, turn, state, spots, reach, support, blocked, reset, push}`;
+  `node scripts/city-jungle.mjs <dir> [views|inside|walk|fly|log|phone]`
+  (walk, fly and log exit 1 if you fall, get through the glass, or cannot
+  log an animal). Tested in `src/test/cityJungle.test.ts`.
+
+## The World (the residence ship)
+
+A 210 m residence ship at anchor off the south shore, centre (40, 440), bow
+east (Jack, Dec 22 2026: "a very high-end cruise ship... called the World").
+The name is shared with a real residence ship, so ours has its own design,
+crest (a gold globe with a star) and story: owned by its residents, who voted
+82 to 81 to winter at Vibe City. `src/city/cruise/` (`layout.ts` pure, every
+number, `shipBoxes()`, the tender's clock, the rooms inside and all the lore text;
+`index.ts` the build and what happens; `folk.ts` eight residents and crew,
+whose chat personas are `tw-*` in `folk-chat/people.ts`; `CruiseHud.tsx`).
+
+- **Walking it is boxes, and a test walks it.** Tender platform (1.6), the
+  Grand Stair up through the open transom, six switchback stairs up the
+  terrace decks to the sun deck (35) round the infinity pool, the Owner's
+  Lounge, the bridge and its wings. Every step rises at most `RISE`; rails
+  have gaps only at landings. `src/test/cityCruise.test.ts` walks all of it
+  with the real `CollisionWorld` and fails on any drop.
+- **Getting there**: the red carpet jetty runs out the x = 60 street from the
+  beach; E calls the tender (26 s, a pure function of its start), which
+  waits 25 s and comes back by itself. The horn is synthesised.
+- **The helicopter is a mount, not a tour** (Jack, Dec 23 2026: "it
+  shouldn't just take us on an automated thing"). `cruise.heliMount` is a
+  `PegasusWorld` like the red city chopper; both share the `helicopter`
+  MountKind through City's `flyingHeli`, so multiplayer needed nothing. E on
+  the helipad (or F beside it) calls `host.fly()`; land anywhere and it parks
+  there (`parkedHelis`), and left more than 400 m from you it goes home to
+  the pad.
+- **Inside** (Jack, Dec 23: "I just like being able to get into places"):
+  four rooms on the main deck down the middle of the superstructure, in
+  through a gold-framed door off each side of the promenade: the Galley, the
+  Atrium (concierge, the crest's globe turning), the Cove (sofas, record
+  decks, an aquarium wall) and the Spa. `INSIDE`, `ROOMS` and `FIXTURES` in
+  layout.ts are both the walls you hit and what `interior.ts` draws; the
+  superstructure is a ceiling slab plus fore and aft blocks now, not one
+  solid box. The Owner's Lounge up on the sun deck is its own room
+  (`src/lounge`), not one of these.
+- No real lights: windows, cove strips and the chandelier are emissive,
+  string lights are Points. Keep clear of the Opera House, the Ashram, Vibe
+  Park's shoal and the carrier to the east.
+- `?spawn=theworld|sundeck|worldlanding|helipad|worldbridge|lounge`;
+  `window.__cityCruise.{go, act, ui, debug, board, skip, horn, boxes, fly,
+  heli, heliSim(input, s), land}` (`heliSim` steps the flight at 30 Hz);
+  `node scripts/city-cruise.mjs <dir> [views|night|decks|ride|inside|phone]`
+  (decks stands on 14 spots and fails if one drops you; ride takes the
+  tender and flies the helicopter off the pad; inside stands in each room).
 
 ## Vibe Pier
 

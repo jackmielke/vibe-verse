@@ -73,7 +73,7 @@ import {
   MAX_FALL,
   PLAYER_RADIUS,
 } from "@/lib/worldPhysics";
-import { CollisionWorld } from "@/city/player/collision";
+import { CollisionWorld, joinHollow } from "@/city/player/collision";
 import { solidOverlaps, type Solid } from "@/city/player/solids";
 import { ballparkSolids } from "@/city/ballpark/layout";
 import { airportSolids } from "@/city/airport/layout";
@@ -94,7 +94,7 @@ import { sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/share
 import { putWorldSetting } from "@/city/worldSettings";
 import { buildChristmas } from "@/city/christmas";
 import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
-import { CAM_MODES, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
+import { CAM_MODES, flipCamMode, loadCamMode, nextThird, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
 import { buildTurkey } from "@/city/turkey";
 import {
   buildOcean,
@@ -184,6 +184,8 @@ import { buildBiz, BIZ_RESERVE, type Biz } from "@/city/biz";
 import { BizHud } from "@/city/biz/BizHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
+import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
+import { CruiseHud } from "@/city/cruise/CruiseHud";
 import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
 import { FairHud } from "@/city/fair/FairHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
@@ -193,6 +195,13 @@ import { BurjHud } from "@/city/burj/BurjHud";
 import { buildLifeStar, type LifeStar, type StarSpawn } from "@/city/lifestar";
 import { SHORE_PAD as LIFE_PAD } from "@/city/lifestar/layout";
 import { LifeStarHud } from "@/city/lifestar/LifeStarHud";
+import { buildBlueprint, type Blueprint, type BlueprintSpawn } from "@/city/blueprint";
+import { CENTER as BLUEPRINT_AT, R as BLUEPRINT_R } from "@/city/blueprint/layout";
+import { BlueprintHud } from "@/city/blueprint/BlueprintHud";
+import { ViewOption, type ViewNow } from "@/components/city/ViewOption";
+import { buildJungle, type Jungle } from "@/city/jungle";
+import { CENTER as JUNGLE_AT, R as JUNGLE_R, type JungleSpawn } from "@/city/jungle/layout";
+import { JungleHud } from "@/city/jungle/JungleHud";
 import { buildHeights, HEIGHTS_RESERVE, type Heights } from "@/city/heights";
 import { HeightsHud, type HeightsCapture } from "@/city/heights/HeightsHud";
 import { C as HEIGHTS_C } from "@/city/heights/layout";
@@ -596,6 +605,14 @@ const DIRECT_SPAWNS = new Set([
   "market",
   "biz",
   "pier",
+  "theworld",
+  "cruise",
+  "ship",
+  "sundeck",
+  "worldlanding",
+  "helipad",
+  "worldbridge",
+  "lounge",
   "heights",
   "cntower",
   "chinatown",
@@ -652,6 +669,18 @@ const DIRECT_SPAWNS = new Set([
   "lifelift",
   "commandcenter",
   "cradle",
+  "blueprint",
+  "bluecanyons",
+  "longsteps",
+  "lanterncut",
+  "thepour",
+  "filingroom",
+  "firstgarden",
+  "longvine",
+  "glassjungle",
+  "jungle",
+  "junglebridge",
+  "canopywalk",
   "fair",
   "worldsfair",
   "vibe64",
@@ -1016,6 +1045,31 @@ export default function City() {
   const glitchGuardRef = useRef<GlitchGuard | null>(null);
   const camModeRef = useRef<CamMode>(camMode);
   camModeRef.current = camMode;
+  /** The third person to come back to from first: whichever was last in use. */
+  const thirdRef = useRef<CamMode>("default");
+  if (camMode !== "first") thirdRef.current = camMode;
+  /** A ride or a game has the camera and only one view of it (set by the frame loop). */
+  const camOwnedRef = useRef(false);
+  /** V, and the view chip in More. On a ride with two views of its own it is that ride's. */
+  const readView = useCallback((): ViewNow | null => {
+    const bp = blueprintRef.current, park = parkRef.current;
+    if (bp?.riding() === "slide") return { first: bp.slideFirst() };
+    if (park?.riding() === "coaster") return { first: park.ui().view === "pov" };
+    return camOwnedRef.current ? null : { first: camModeRef.current === "first" };
+  }, []);
+  const flipView = useCallback(() => {
+    const bp = blueprintRef.current, park = parkRef.current;
+    if (bp?.riding() === "slide") return bp.toggleView();
+    if (park?.riding() === "coaster") return park.toggleView();
+    if (camOwnedRef.current) {
+      toast("This one has a single view", { id: "one-view", duration: 1600 });
+      return;
+    }
+    const next = flipCamMode(camModeRef.current, thirdRef.current);
+    camModeRef.current = next;
+    setCamMode(next);
+    saveCamMode(next);
+  }, []);
   const mayhemCycleRef = useRef<(() => void) | null>(null);
   /** What the number keys see: the guns you own and the one in hand. */
   const mayhemSlotsRef = useRef<{ owned: GunKind[]; gun: GunKind | null }>({ owned: [], gun: null });
@@ -1536,6 +1590,10 @@ export default function City() {
   const pierSpawnRef = useRef<(() => void) | null>(null);
   const pierActRef = useRef<(() => void) | null>(null);
   const pierHopRef = useRef<(() => void) | null>(null);
+  // The World (src/city/cruise): the residence ship moored off the south shore.
+  const cruiseRef = useRef<Cruise | null>(null);
+  const cruiseSpawnRef = useRef<((k: CruiseSpot) => void) | null>(null);
+  const cruiseActRef = useRef<(() => void) | null>(null);
   // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
   const fairRef = useRef<Fair | null>(null);
   const fairSpawnRef = useRef<((k?: FairSpawn) => void) | null>(null);
@@ -1554,6 +1612,17 @@ export default function City() {
   const lifeStarSpawnRef = useRef<((where: StarSpawn) => void) | null>(null);
   const lifeStarUiRef = useRef<(() => ReturnType<LifeStar["ui"]>) | null>(null);
   const readLifeStar = useCallback(() => lifeStarUiRef.current?.() ?? null, []);
+  // Planet Blueprint, off the west shore (src/city/blueprint).
+  const blueprintRef = useRef<Blueprint | null>(null);
+  const blueprintActRef = useRef<(() => boolean) | null>(null);
+  const blueprintSpawnRef = useRef<((where: BlueprintSpawn) => void) | null>(null);
+  const blueprintUiRef = useRef<(() => ReturnType<Blueprint["ui"]>) | null>(null);
+  const readBlueprint = useCallback(() => blueprintUiRef.current?.() ?? null, []);
+  // The Glass Jungle, in the sky beside Vibe Airport (src/city/jungle).
+  const jungleRef = useRef<Jungle | null>(null);
+  const jungleSpawnRef = useRef<((where: JungleSpawn) => void) | null>(null);
+  const jungleUiRef = useRef<(() => ReturnType<Jungle["ui"]>) | null>(null);
+  const readJungle = useCallback(() => jungleUiRef.current?.() ?? null, []);
   const parkSpawnRef = useRef<((k?: ParkRide) => void) | null>(null);
   const parkActRef = useRef<(() => void) | null>(null);
   const parkHopRef = useRef<(() => void) | null>(null);
@@ -3098,6 +3167,14 @@ export default function City() {
     scene.add(pier.group);
     district.boxes.push(...pier.boxes);
     pierRef.current = pier;
+    // The World, a residence ship at anchor south of downtown, and World
+    // Landing, its jetty off the foot of the x = 60 street.
+    /** E on The World's helipad takes the controls (wired once the mounts exist). */
+    let cruiseFly: (() => void) | null = null;
+    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.() }, { lowDetail: smallScreen });
+    scene.add(cruise.group);
+    district.boxes.push(...cruise.boxes);
+    cruiseRef.current = cruise;
     // Vibe Park, the theme park island south-east of the city.
     const park = buildPark({
       say: (text, emoji) => toast(`${emoji} ${text}`),
@@ -3391,6 +3468,38 @@ export default function City() {
     lifeStarRef.current = lifeStar;
     lifeStarUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? lifeStar.ui(player.position) : null);
     lifeStarActRef.current = () => lifeStar.act(player.position);
+    // Planet Blueprint: the Bureau's perfect ball, cracked open and lived in
+    // (src/city/blueprint). Its floors and walls are computed, not boxed.
+    const blueprint = buildBlueprint({
+      lowDetail: smallScreen,
+      pay: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+    });
+    scene.add(blueprint.group);
+    district.boxes.push(...blueprint.boxes);
+    cityBenches.push(...blueprint.benches);
+    renderer.initTexture(blueprint.texture);
+    blueprintRef.current = blueprint;
+    blueprintUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? blueprint.ui(player.position) : null);
+    blueprintActRef.current = () => blueprint.act(player.position);
+    // The Glass Jungle: a rainforest in a glass ball, floating beside Vibe
+    // Airport, with a Sky Bridge down to it (src/city/jungle). Its floors and
+    // glass are computed, joined to Planet Blueprint's in the collision world.
+    const jungle = buildJungle({
+      lowDetail: smallScreen,
+      pay: (n) => {
+        vibeBalanceRef.current = Math.max(0, vibeBalanceRef.current) + n;
+        setVibeBalanceTick((k) => k + 1);
+        persistVibeBalanceRef.current?.();
+      },
+    });
+    scene.add(jungle.group);
+    for (const t of jungle.textures) renderer.initTexture(t);
+    jungleRef.current = jungle;
+    jungleUiRef.current = () => (enteredRef.current && drivingKartRef.current < 0 && !activeMountRef.current ? jungle.ui() : null);
     spaceportRef.current = spaceport;
     spaceportActRef.current = () => {
       ensureAudioRef.current?.();
@@ -4256,19 +4365,33 @@ export default function City() {
     const HELI_REST = { x: -9, y: 0.6, z: -9, yaw: Math.PI / 4 };
     const heli = buildHelicopter(HELI_REST);
     scene.add(heli.group);
+    /*
+     * There are two helicopters, the plaza's and The World's (Jack, Dec 23
+     * 2026: "something that we can actually ride around with on this
+     * yacht"). Both are the "helicopter" mount; `flyingHeli` is whichever
+     * one you got into, and each remembers being parked away from home.
+     */
+    const yachtHeli = cruise.heliMount;
+    const helis = [heli, yachtHeli];
+    let flyingHeli: PegasusWorld = heli;
     const mountsInReach = (): Array<[MountKind, PegasusWorld]> => [
-      ["pegasus", pegasus], ["dragon", dragon], ["helicopter", heli],
+      ["pegasus", pegasus], ["dragon", dragon], ["helicopter", heli], ["helicopter", yachtHeli],
       ...(thanksRef.current ? [["turkey", turkey] as [MountKind, PegasusWorld]] : []),
     ];
     const nearestMount = (p: THREE.Vector3): MountKind | null => {
-      for (const [k, c] of mountsInReach()) if (p.distanceTo(c.body.position) < 7) return k;
+      for (const [k, c] of mountsInReach()) {
+        if (p.distanceTo(c.body.position) < 7) {
+          if (k === "helicopter" && !activeMountRef.current) flyingHeli = c;
+          return k;
+        }
+      }
       return null;
     };
     const creatureOf = (k: MountKind) =>
-      k === "dragon" ? dragon : k === "turkey" ? turkey : k === "helicopter" ? heli : pegasus;
+      k === "dragon" ? dragon : k === "turkey" ? turkey : k === "helicopter" ? flyingHeli : pegasus;
     let mountFlight: FlightState | null = null;
-    /** The helicopter has been landed away from its pad and holds that pose. */
-    let parkedHeli = false;
+    /** Helicopters landed away from their pads, holding that pose. */
+    const parkedHelis = new Set<PegasusWorld>();
     let toldHeli = false;
 
     // ---- Sky-island mini games: one per island, paid in $VIBE --------
@@ -4616,10 +4739,15 @@ export default function City() {
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
+      reg("planet-blueprint", "Planet Blueprint (canyons, stairs, the round door)", "Space", blueprint.entrance.clone(), ["planet blueprint", "blueprint", "blue canyons", "blue canyon", "canyon planet", "stairs planet", "the round door", "filing room", "first garden", "long steps", "lantern cut", "the pour", "edge swing", "lily pad slide"]);
+      reg("glass-jungle", "The Glass Jungle (floating rainforest dome)", "Vibe City", jungle.entrance.clone(), ["glass jungle", "the glass jungle", "jungle", "rainforest", "rain forest", "jungle dome", "glass dome", "glass ball", "biodome", "geodesic dome", "terrarium", "floating jungle", "floating dome", "waterfall", "canopy walk", "jaguar", "macaw", "parrot", "toucan", "monkey", "monkeys", "sloth", "butterflies", "butterfly", "frogs", "capybara", "capybaras", "jungle log"]);
+      reg("jungle-bridge", "The Sky Bridge (Vibe Airport to the Glass Jungle)", "Vibe City", jungle.bridgeFoot.clone(), ["sky bridge", "rope bridge", "suspension bridge", "jungle bridge"]);
+      reg("long-vine", "The Long Vine (up to Planet Blueprint)", "Vibe City", blueprint.knot.clone(), ["long vine", "the vine", "vine", "beanstalk"]);
       reg("burj-vibe", "Burj Vibe (the tallest tower, Sky Deck and Sky Jump)", "Vibe City", burj.spawn("burj").pos, ["burj vibe", "burj", "burj khalifa", "khalifa", "dubai", "tallest building", "tallest tower", "tallest", "skyscraper", "the tower", "sky elevator", "glass elevator", "burj sky deck", "observation deck", "sky jump", "skydive", "skydiving", "parachute", "base jump", "paraglide", "paragliding"]);
       reg("burj-fountains", "Burj Lake (the fountain show)", "Vibe City", burj.spawn("lake").pos, ["fountain", "fountains", "fountain show", "dancing fountains", "dubai fountain", "water show", "burj lake", "lake"]);
       reg("vibe-park", "Vibe Park (Hypernova coaster, Sky Drop, Star Swing)", "Vibe City", park.spawn.clone(), ["vibe park", "theme park", "amusement park", "fun park", "funfair", "fairground", "thrill rides", "hypernova", "coaster", "roller coaster", "rollercoaster", "the coaster", "vibe coaster", "loop", "the loop", "drop tower", "sky drop", "free fall", "star swing", "swings", "swing ride", "theme park ride"]);
       reg("vibe-pier", "Vibe Pier (Sunset Wheel and carousel)", "Vibe City", pier.entrance.clone(), ["vibe pier", "the pier", "pier", "seaside pier", "boardwalk", "the boardwalk", "ferris wheel", "the ferris wheel", "sunset wheel", "big wheel", "carousel", "merry go round", "merry-go-round", "ring toss", "bottle smash", "lucky ducks", "carnival games", "taffy", "saltwater taffy", "churros"]);
+      reg("the-world", "The World (residence ship off the south shore)", "Vibe City", cruise.entrance.clone(), ["the world", "world ship", "cruise ship", "the cruise ship", "big ship", "luxury ship", "luxury cruise", "residence ship", "world landing", "infinity pool", "helicopter tour", "owner's lounge"]);
       reg("night-market", "Night Market (Farmers Market by day)", "Vibe City", market.entrance.clone(), ["night market", "the night market", "market", "farmers market", "farmer's market", "vibe farmers market", "food stalls", "street food", "dumplings", "boba", "takoyaki", "noodles", "lanterns", "sky lanterns", "glow gloves", "gloves", "foam hands", "foam finger", "fortune cat", "fortune", "balloons", "grandma vee"]);
       reg("volt-skyport", "Volt Skyport (the flying car)", "Vibe City", roadster.entrance.clone(), ["volt skyport", "skyport", "volt roadster", "roadster", "flying car", "flying roadster", "the flying car", "flying tesla", "tesla roadster", "hover car", "sports car", "electric car", "skyway", "sky courier"]);
       reg("flipper", "Flipper portal (ride a dolphin, orca, shark, swordfish or otter)", "Vibe City", flipper.entrance.clone(), ["flipper", "portal", "dolphin", "ride a dolphin", "orca", "killer whale", "shark", "great white", "swordfish", "otter", "sea otter", "sea animals", "ride a whale", "ride a shark"]);
@@ -5031,7 +5159,7 @@ export default function City() {
       // Rebel Defense co-op: peers' wave syncs + kills land here.
       onRebel: (ev) => rebelRemoteRef.current?.(ev),
       // Snowballs and Penguin Factions.
-      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r) ?? lifeStar.rideAt(r),
+      rideAt: (r) => partyBus.rideAt(r) ?? vibeHill.rideAt(r) ?? park.rideAt(r) ?? spaceport.rideAt(r) ?? lifeStar.rideAt(r) ?? blueprint.rideAt(r),
       onPlay: (ev, from) => {
         if (ev.k === "bus") {
           // Somebody on the Party Bus is calling the crew.
@@ -5364,8 +5492,18 @@ export default function City() {
           const z = Math.sin(t) * d.rad;
           const y = d.y0 + Math.sin(now * 0.00012 + d.bobPhase) * 3;
           d.g.position.set(x, y, z);
+          // Planet Blueprint floats in this band: a cloud thins away as it
+          // reaches it, or it drifts in one side and fills the garden.
+          // So does the Glass Jungle.
+          const gap = Math.min(
+            Math.hypot(x - BLUEPRINT_AT[0], y - BLUEPRINT_AT[1], z - BLUEPRINT_AT[2]) - BLUEPRINT_R,
+            Math.hypot(x - JUNGLE_AT[0], y - JUNGLE_AT[1] - 20, z - JUNGLE_AT[2]) - JUNGLE_R - 10,
+          ) - d.size * 1.5;
+          const thin = Math.max(0, Math.min(1, gap / 70));
+          d.g.visible = thin > 0.02;
+          d.g.scale.setScalar(Math.max(0.01, thin * thin * (3 - 2 * thin)));
           if (d.box) {
-            const half = d.size * 1.0;
+            const half = thin < 0.9 ? -1 : d.size * 1.0;
             d.box.minX = x - half; d.box.maxX = x + half;
             d.box.minZ = z - half; d.box.maxZ = z + half;
             d.box.base = y - d.size * 1.2;
@@ -5760,6 +5898,7 @@ export default function City() {
     let zooRiding = false;
     let zooYaw = 0;
     let zooSpaceHeld = false;
+    let blueprintSat = false;
     let circusRiding = false;
     let parkRiding = false;
     let circusYaw = 0;
@@ -6904,6 +7043,11 @@ export default function City() {
         quit: () => golf.quit(),
         entrance: () => golf.entrance.toArray(),
       };
+      // "first", "third", or null while something with a single view has the camera.
+      (window as unknown as Record<string, unknown>).__cityView = () => {
+        const v = readView();
+        return v ? (v.first ? "first" : "third") : null;
+      };
       (window as unknown as Record<string, unknown>).__cityJets = {
         ...angelJets.dev,
         ui: () => angelJets.ui(player.position),
@@ -7219,10 +7363,9 @@ export default function City() {
           });
         }
       }
-      if (e.code === "KeyV" && parkRef.current?.riding() === "coaster") {
-        parkRef.current.toggleView();
-      } else if (e.code === "KeyV") {
-        vrFirstPerson = !vrFirstPerson;
+      if (e.code === "KeyV" && !e.repeat && !e.ctrlKey && !e.metaKey) {
+        if (renderer.xr.isPresenting) vrFirstPerson = !vrFirstPerson;
+        else if (enteredRef.current) flipView();
       }
       // "P" takes / releases the zeppelin helm while standing on its deck.
       if (e.code === "KeyP" && ridingZeppelin) {
@@ -7275,6 +7418,7 @@ export default function City() {
           setBureauReader(true);
         } else if (storyRef.current?.act()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && !jetsRef.current?.flying() && !roadsterRef.current?.driving() && lifeStarActRef.current?.()) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && !jetsRef.current?.flying() && !roadsterRef.current?.driving() && blueprintActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && heightsActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && chinatownActRef.current?.()) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && dudeActRef.current?.()) e.preventDefault();
@@ -7313,6 +7457,9 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && pierRef.current?.canAct(player.position)) {
           e.preventDefault();
           pierActRef.current?.();
+        } else if (drivingKartRef.current < 0 && !activeMountRef.current && cruiseRef.current?.canAct(player.position)) {
+          e.preventDefault();
+          cruiseActRef.current?.();
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && fairRef.current?.canAct(player.position)) {
           e.preventDefault();
           fairActRef.current?.();
@@ -7537,10 +7684,12 @@ export default function City() {
       ...airportSolids(),
       ...statueSolids(),
       ...burjSolids(),
+      ...jungle.solids,
     );
     const collision = new CollisionWorld(boxes, {
       radius: PLAYER_RADIUS,
       solids,
+      hollow: joinHollow(blueprint.solids, jungle.hollow),
       // Powder Peak's snow is computed, not boxed.
       // Two analytic surfaces now: Powder Peak's snow, and the sand berm
       // around the city. They never overlap — the ski world is 850 m out —
@@ -8518,8 +8667,8 @@ export default function City() {
           const floor = Math.max(0, supportHeightAt(f.x, f.z, f.y));
           activeMountRef.current = null; setMountKind(null);
           mountFlight = null; skyTagRef.current = false; setSkyTagOn(false);
-          heli.pose = { x: f.x, y: floor + 0.6, z: f.z, yaw: f.yaw, bank: 0, flap: false };
-          parkedHeli = true;
+          flyingHeli.pose = { x: f.x, y: floor + 0.6, z: f.z, yaw: f.yaw, bank: 0, flap: false };
+          parkedHelis.add(flyingHeli);
           vel.set(0, 0, 0);
           player.position.set(f.x + Math.cos(f.yaw) * 2.6, floor + 0.1, f.z - Math.sin(f.yaw) * 2.6);
           peakY = player.position.y; camSnap = true;
@@ -8560,7 +8709,7 @@ export default function City() {
       // The dragon visiting the carrier takes off from the deck, not the island's height.
       const fromDeck = kind === "dragon" && near && dragonWhere === "carrier";
       const startY = kind === "turkey" || kind === "helicopter" || fromDeck ? base.y + (fromDeck ? 2 : 0) : Math.max(base.y, ISLAND_TOP + 2.5);
-      const startYaw = kind === "helicopter" ? (heli.pose?.yaw ?? HELI_REST.yaw) : camYaw + Math.PI;
+      const startYaw = kind === "helicopter" ? (flyingHeli.pose?.yaw ?? flyingHeli.body.rotation.y) : camYaw + Math.PI;
       mountFlight={x:base.x,y:startY,z:base.z,yaw:startYaw,speed:kind === "turkey" ? 10 : kind === "helicopter" ? 0 : 22,lift:0,bank:0};
       if (kind === "helicopter" && !toldHeli) {
         toldHeli = true;
@@ -8570,6 +8719,11 @@ export default function City() {
       activeMountRef.current=kind; setMountKind(kind);
       player.position.set(mountFlight.x,mountFlight.y+MOUNT_SEAT,mountFlight.z);
       camDist=Math.max(camDist,12); camPitch=0.18; camSnap=true; vel.set(0,0,0);
+    };
+    cruiseFly = () => {
+      if (activeMountRef.current) return;
+      flyingHeli = yachtHeli;
+      mountActionRef.current?.("helicopter");
     };
     // Cloud Kingdom: launches and cloud-trampoline bounces briefly lift
     // the vertical speed cap so you can actually reach the sky.
@@ -9116,9 +9270,9 @@ export default function City() {
       setHud({
         alt: Math.max(0, player.position.y),
         spd: vel.length(),
-        jet: (keys.has("Space") || touchJetRef.current) && enteredRef.current && !lifeStar.inside(),
+        jet: (keys.has("Space") || touchJetRef.current) && enteredRef.current && !lifeStar.inside() && !blueprint.busy(),
         // Floating about indoors is not flying: no altimeter in the Playroom.
-        air: airSince > 0 && tNow - airSince > 900 && !lifeStar.inside(),
+        air: airSince > 0 && tNow - airSince > 900 && !lifeStar.inside() && !blueprint.busy(),
         stars: collectedCount,
         totalStars: collectibles.length,
         gems: Math.max(0, Math.round(vibeBalanceRef.current)),
@@ -9737,6 +9891,18 @@ export default function City() {
       if (pier.riding()) pierHopRef.current?.();
       else pier.act(player.position);
     };
+    cruiseSpawnRef.current = (k) => {
+      const at = cruise.spot(k);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+    };
+    cruiseActRef.current = () => {
+      ensureAudioRef.current?.();
+      cruise.act(player.position);
+    };
     fairSpawnRef.current = (k) => {
       const d = fair.hopOff();
       void d;
@@ -9839,6 +10005,64 @@ export default function City() {
       eye: () => lifeStar.dev.local(camera.position),
       calls: () => renderer.info.render.calls,
     };
+    // /city?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine.
+    blueprintSpawnRef.current = (where) => {
+      const at = blueprint.spawn(where);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__cityBlueprint = {
+      ...blueprint.dev,
+      go: (where: BlueprintSpawn = "door") => blueprintSpawnRef.current?.(where),
+      /** Planet coordinates (its centre is the origin). */
+      put: (x: number, y: number, z: number, yaw?: number) => {
+        player.position.set(x, y, z).add(blueprint.group.position);
+        vel.set(0, 0, 0);
+        peakY = player.position.y;
+        if (yaw !== undefined) camYaw = yaw;
+        camSnap = true;
+      },
+      at: () => blueprint.dev.local(player.position),
+      act: () => blueprint.act(player.position),
+      near: () => blueprint.near(player.position),
+      turn: (yaw: number) => void (camYaw = yaw),
+      ui: () => blueprint.ui(player.position),
+      dock: () => blueprint.dock(player.position),
+      calls: () => renderer.info.render.calls,
+    };
+    // /city?spawn=glassjungle|junglebridge|canopywalk.
+    jungleSpawnRef.current = (where) => {
+      const at = jungle.spawn(where);
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
+    (window as unknown as Record<string, unknown>).__cityJungle = {
+      ...jungle.dev,
+      go: (where: JungleSpawn = "door") => jungleSpawnRef.current?.(where),
+      /** Jungle coordinates (the middle of the floor is the origin). */
+      put: (x: number, y: number, z: number, yaw?: number) => {
+        jungle.spawn("door");
+        player.position.set(x + JUNGLE_AT[0], y + JUNGLE_AT[1], z + JUNGLE_AT[2]);
+        vel.set(0, 0, 0);
+        peakY = player.position.y;
+        if (yaw !== undefined) camYaw = yaw;
+        camSnap = true;
+      },
+      at: () => jungle.dev.local(player.position),
+      turn: (yaw: number) => void (camYaw = yaw),
+      ui: () => jungle.ui(),
+      vel: () => [vel.x, vel.y, vel.z],
+      push: (x: number, y: number, z: number) => vel.set(x, y, z),
+      calls: () => renderer.info.render.calls,
+    };
     // /city?spawn=burj|skydeck|fountain.
     burjSpawnRef.current = (which) => {
       const at = burj.spawn(which);
@@ -9864,6 +10088,32 @@ export default function City() {
       steer: (s: number) => burj.steer(s),
       brake: (on: boolean) => burj.brake(on),
       pull: () => burj.pull(),
+    };
+    (window as unknown as Record<string, unknown>).__cityCruise = {
+      go: (k?: CruiseSpot) => cruiseSpawnRef.current?.(k ?? "ship"),
+      act: () => cruiseActRef.current?.(),
+      ui: () => cruise.ui(),
+      debug: () => cruise.debug(),
+      board: (k: "tender" | "tender-back") => cruise.board(k),
+      /** Take the yacht's helicopter, then steer it with `heliSim`. */
+      fly: () => cruiseFly?.(),
+      heli: () => ({ flying: activeMountRef.current === "helicopter" && flyingHeli === yachtHeli, parked: parkedHelis.has(yachtHeli), flight: mountFlight ? { ...mountFlight } : null, at: yachtHeli.body.position.toArray() }),
+      /** Step the flight `s` seconds at 30 Hz with a held input, no frames. */
+      heliSim: (input: { throttle?: number; steer?: number; flap?: boolean; dive?: boolean }, s: number) => {
+        if (!mountFlight || activeMountRef.current !== "helicopter") return null;
+        const c = { throttle: input.throttle ?? 0, steer: input.steer ?? 0, flap: !!input.flap, dive: !!input.dive };
+        for (let t = 0; t < s; t += 1 / 30) {
+          const floor = supportHeightAt(mountFlight.x, mountFlight.z, mountFlight.y);
+          stepMount(mountFlight, c, 1 / 30, Math.max(0, floor), "helicopter");
+        }
+        flyingHeli.pose = { x: mountFlight.x, y: mountFlight.y, z: mountFlight.z, yaw: mountFlight.yaw, bank: 0, flap: c.flap };
+        player.position.set(mountFlight.x, mountFlight.y + MOUNT_SEAT, mountFlight.z);
+        return { ...mountFlight };
+      },
+      land: () => mountActionRef.current?.(null),
+      skip: (s: number) => cruise.skip(s),
+      horn: () => cruise.horn(),
+      boxes: () => cruise.boxes,
     };
     (window as unknown as Record<string, unknown>).__cityPier = {
       go: () => pierSpawnRef.current?.(),
@@ -10691,6 +10941,7 @@ export default function City() {
        at once without a shader recompile (a tier change would compile every
        program again, which costs memory of its own and freezes the frame). */
     let memoryLow = false;
+    let cabinetDprDropped = false;
     const onMemoryWarning = () => {
       memoryLow = true;
       glitchGuard.setDprCap(1);
@@ -10702,6 +10953,14 @@ export default function City() {
       if (smallScreen && flyActive !== flyDprDropped) {
         flyDprDropped = flyActive;
         glitchGuard.setDprCap(flyActive || memoryLow ? 1 : Infinity);
+      }
+      // Phones: an arcade cabinet covers the whole screen and loads a second
+      // page in its frame. The city's drawing buffers are hidden behind it, so
+      // give them back while it is open (iOS killed the tab on opening a
+      // cabinet, which the app shows as the loading screen; Jack, Dec 22 2026).
+      if (smallScreen && cabinetOpenRef.current !== cabinetDprDropped) {
+        cabinetDprDropped = cabinetOpenRef.current;
+        glitchGuard.setDprCap(cabinetDprDropped ? 0.25 : flyActive || memoryLow ? 1 : Infinity);
       }
       glitchGuard.setPaused(cabinetOpenRef.current || heightsPausedRef.current || storyFilmRef.current || renderer.xr.isPresenting);
       const frameMs = now - lastTime;
@@ -11096,6 +11355,20 @@ export default function City() {
             if (danceId === "rest-bench") setDance(null, true);
           } else if (danceId !== s.pose) setDance(s.pose, true);
           if (jetInput && !circusSpaceHeld && !s.done) fairHopRef.current?.();
+        }
+      } else if (cruise.riding()) {
+        // In The World's tender or its helicopter: the ride owns your
+        // position and ends by itself, on the far side.
+        const s = cruise.ride(dt);
+        if (s) {
+          pos.set(s.x, s.y, s.z);
+          vel.set(0, 0, 0);
+          onGround = s.done;
+          peakY = pos.y;
+          modelYaw = s.yaw;
+          if (s.done) {
+            if (danceId === "rest-bench") setDance(null, true);
+          } else if (danceId !== s.pose) setDance(s.pose, true);
         }
       } else if (pier.riding()) {
         // On the Sunset Wheel or a carousel horse: the ride owns your
@@ -11794,19 +12067,7 @@ export default function City() {
       const nx = THREE.MathUtils.clamp(pos.x + vel.x * dt, Math.min(-CITY_HALF - 40, TJS_X - 120), MARS_X + 120);
       // South far enough for the Vibe Angels' carrier, whose stern is at 800.
       const nz = THREE.MathUtils.clamp(pos.z + vel.z * dt, MARS_Z - 120, Math.max(CITY_HALF + 40, TJS_Z + 120, 840));
-      if (!blockedAt(nx, nz, pos.y)) {
-        pos.x = nx;
-        pos.z = nz;
-      } else if (!blockedAt(nx, pos.z, pos.y)) {
-        pos.x = nx;
-        vel.z = 0;
-      } else if (!blockedAt(pos.x, nz, pos.y)) {
-        pos.z = nz;
-        vel.x = 0;
-      } else {
-        vel.x = 0;
-        vel.z = 0;
-      }
+      collision.slide(pos, vel, nx, nz, thrusting ? undefined : intent);
 
       // Soft personal-space buffer: if someone is still overlapping us,
       // keep a tiny fallback nudge so characters do not get stuck together.
@@ -11861,6 +12122,8 @@ export default function City() {
       // face, and loses the speed it carried in. Down a steep side that is a
       // slide; under one it is a ceiling.
       collision.pushOut(pos, vel);
+      // The Glass Jungle's glass: no flying through a pane, however fast.
+      jungle.guard(pos, vel);
 
       // The Life Star's hull is round and solid: slide along it, or stand on top.
       if (lifeStar.solid(pos, vel)) {
@@ -11973,6 +12236,13 @@ export default function City() {
       } else if (pos.y > support + 0.05) {
         onGround = false;
         if (pos.y > peakY) peakY = pos.y;
+      }
+      // Planet Blueprint has floors over floors: whatever happened above, no
+      // frame may end with a body inside its stone.
+      if (collision.keep(pos)) {
+        vel.set(0, 0, 0);
+        onGround = true;
+        peakY = pos.y;
       }
       } // end of free-movement physics (vs. riding the zipline)
 
@@ -12249,7 +12519,13 @@ export default function City() {
         }
       }
       dragon.update(dt, now);
-      if (activeMountRef.current !== "helicopter" && !parkedHeli) heli.pose = null;
+      for (const h of helis) {
+        const flying = activeMountRef.current === "helicopter" && flyingHeli === h;
+        // The yacht's chopper, left somewhere far off, is flown home by its
+        // crew once you are well away from it.
+        if (!flying && h === yachtHeli && parkedHelis.has(h) && h.pose && Math.hypot(player.position.x - h.pose.x, player.position.z - h.pose.z) > 400) parkedHelis.delete(h);
+        if (!flying && !parkedHelis.has(h)) h.pose = null;
+      }
       heli.update(dt, now);
       if (turkey.group.visible) turkey.update(dt, now);
       thanks.update(dt, now, camera);
@@ -12380,6 +12656,7 @@ export default function City() {
         }
         biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         fair.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
         {
@@ -12428,6 +12705,50 @@ export default function City() {
             vel.set(0, 0, 0);
             const h = lifeStar.heading();
             if (h !== null) modelYaw = h;
+          }
+        }
+        {
+          // Planet Blueprint: its vines, slide, swing and root carry you, and
+          // the round door takes in a jet or the flying car.
+          const flying = angelJets.flying();
+          const carUp = roadster.driving();
+          if ((flying || carUp) && blueprint.catches(player.position)) {
+            if (flying) angelJets.stow();
+            else roadster.stow();
+            jetChute = false;
+            blueprint.dock(player.position);
+            camSnap = true;
+          }
+          const tm = touchMoveRef.current;
+          const right = keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0, left = keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0;
+          const wasShot = blueprint.riding();
+          const bp = blueprint.update(dt, player.position, camera.position, {
+            sky: { sun: skyUniforms.uSun.value, haze: skyUniforms.uHorizon.value, night: !isDayLook(citySky.get()) },
+            muted: mutedRef.current || cinemaSeatedRef.current,
+            steer: right - left + tm.x,
+            moving: ["KeyW", "KeyA", "KeyS", "KeyD", "Escape"].some((k) => keys.has(k)) || Math.hypot(tm.x, tm.y) > 0.3,
+            grounded: onGround,
+            yaw: camYaw,
+          });
+          if (bp) {
+            player.position.copy(bp);
+            onGround = true;
+            peakY = bp.y;
+          }
+          if (blueprint.busy()) {
+            vel.set(0, 0, 0);
+            const h = blueprint.heading();
+            if (h !== null) modelYaw = h;
+          }
+          if (wasShot && wasShot !== "vine" && !blueprint.riding()) camSnap = true;
+          jungle.update(dt, player.position, camera.position, { muted: mutedRef.current || cinemaSeatedRef.current });
+          const sit = blueprint.pose();
+          if (sit && danceId !== sit) {
+            setDance(sit, true);
+            blueprintSat = true;
+          } else if (!sit && blueprintSat) {
+            blueprintSat = false;
+            if (danceId === "rest-bench") setDance(null, true);
           }
         }
         market.update(dt, player.position, { night: marketNightPin() ?? !isDayLook(citySky.get()), hands: modelHolder, handsVisible: player.visible && modelHolder.visible, yaw: modelYaw });
@@ -13177,7 +13498,7 @@ export default function City() {
         weather.update(dt, player.position);
         {
           // Under a roof the flakes and the rain stay outside.
-          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position) || lifeStar.inside();
+          const indoors = arcade.contains(player.position) || hideouts.contains(player.position) || cinema.contains(player.position) || opera.contains(player.position) || gallery.contains(player.position) || lifeStar.inside() || blueprint.roofed();
           /* Under the sea the snow and the rain stay up top too. They ride a
              box round the player, so a diver in Christmas mode swam through a
              blizzard of white points thirty metres down (Jack, Dec 2). One
@@ -14074,7 +14395,7 @@ export default function City() {
         char: charRef.current,
         scale: playerScaleRef.current,
         dance: danceId,
-        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag() ?? lifeStar.rideTag(),
+        ride: partyBus.ride() ?? vibeHill.ride() ?? park.rideTag() ?? spaceport.rideTag() ?? lifeStar.rideTag() ?? blueprint.rideTag(),
         mount: activeMountRef.current,
         jet: angelJets.localPose(),
         sea: flipper.localSea(),
@@ -14367,7 +14688,7 @@ export default function City() {
            it is what a player standing in the club would see. Clamping to
            something that fits inside the room is the fix, and it is the same
            trick the dive camera above already uses. */
-        const starDist = lifeStar.camDist();
+        const starDist = lifeStar.camDist() ?? blueprint.camDist();
         const camDistNow = starDist !== null ? Math.min(camDist, starDist) : club.contains(pos) || !!abyss.air(pos) || landmarks.indoors(pos) || hideouts.contains(pos) || arcade.contains(pos) || cinema.contains(pos) || opera.contains(pos) || gallery.contains(pos) || ashram.inHall(pos) || radioStation.contains(pos) || heistIndoors(pos) || metro.indoors(pos) || placida.indoors(pos) || airport.indoors(pos) || heights.contains(pos) || chinatown.indoors(pos) || dude.indoors(pos)
           ? Math.min(camDist, 5.2)
           : THREE.MathUtils.lerp(camDist, Math.min(camDist, 4.6), diveEased);
@@ -14490,15 +14811,20 @@ export default function City() {
         }
         // Binoculars (and dev shots): the landmarks take the camera.
         {
-          const lifeShot = lifeStar.cameraShot(camera.aspect);
+          const starShot = lifeStar.cameraShot(camera.aspect);
+          const blueShot = starShot ? null : blueprint.cameraShot(camera.aspect);
+          const lifeShot = starShot ?? blueShot;
+          const rideUp = blueShot?.up;
+          /** V: these rides are flown from your own eyes too. */
+          const own = camModeRef.current === "first" && !xrPresenting;
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot() ?? spaceport.cameraShot();
           const airShot = airport.cameraShot();
-          const jetShot = angelJets.cameraShot();
-          const carShot = roadster.cameraShot();
-          const flipShot = flipper.cameraShot(camera.aspect);
+          const jetShot = angelJets.cameraShot(own);
+          const carShot = roadster.cameraShot(own);
+          const flipShot = flipper.cameraShot(camera.aspect, own);
           const parkShot = park.cameraShot(camera.aspect);
-          const burjShot = parkShot ? null : burj.cameraShot(camera.aspect) ?? wilds.cameraShot(camera.aspect);
+          const burjShot = parkShot ? null : burj.cameraShot(camera.aspect, own) ?? wilds.cameraShot(camera.aspect);
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -14514,16 +14840,19 @@ export default function City() {
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
           const shot = devS ?? lifeShot ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
+          const twoViews = !!shot && ((shot === jetShot && angelJets.flying()) || shot === carShot || (shot === flipShot && flipper.riding()) || (shot === burjShot && burj.busy()));
+          camOwnedRef.current = (!!shot && !twoViews) || ridingBad !== null;
           if (shot) {
             camera.position.copy(shot.eye);
             // A jet's camera leans into the bank; everything else is upright.
             if (shot === jetShot && jetShot) camera.up.copy(jetShot.up);
             else if (shot === carShot && carShot) camera.up.copy(carShot.up);
             else if (shot === parkShot && parkShot?.up) camera.up.copy(parkShot.up);
+            else if (rideUp && shot === lifeShot) camera.up.copy(rideUp);
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!(lifeShot && shot === lifeShot && !lifeShot.hideBody) && !golfShot && !(flipShot && shot === flipShot) && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
+            if (!(lifeShot && shot === lifeShot && !lifeShot.hideBody) && !golfShot && !(flipShot && shot === flipShot && !flipShot.first) && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -14536,7 +14865,7 @@ export default function City() {
               pos.z + dz * Math.cos(pitch) * 10,
             );
             modelHolder.visible = false;
-          } else if (camModeRef.current === "first" && arrivalStart === 0 && !activeMountRef.current && !swimming) {
+          } else if (camModeRef.current === "first" && arrivalStart === 0) {
             // First person (world controls): your own eyes, or the driver's
             // seat. Look with a drag; the guns follow the look.
             const di = drivingKartRef.current;
@@ -14555,10 +14884,12 @@ export default function City() {
             } else {
               const dx = -Math.sin(camYaw);
               const dz = -Math.cos(camYaw);
-              camera.position.set(pos.x + dx * 0.25, pos.y + 1.62, pos.z + dz * 0.25);
+              // Swimming flat out, your head is out in front rather than up on top.
+              const eyeUp = swimming ? THREE.MathUtils.lerp(1.62, 0.55, swimProne) : 1.62;
+              camera.position.set(pos.x + dx * 0.25, pos.y + eyeUp, pos.z + dz * 0.25);
               camera.lookAt(
                 pos.x + dx * Math.cos(pitch) * 10,
-                pos.y + 1.62 - Math.sin(pitch) * 10,
+                pos.y + eyeUp - Math.sin(pitch) * 10,
                 pos.z + dz * Math.cos(pitch) * 10,
               );
               modelHolder.visible = false;
@@ -14602,6 +14933,11 @@ export default function City() {
           fogNow.near = Math.max(fogNow.near, 300);
           fogNow.far = Math.max(fogNow.far, eyeOut ? 2600 : 1350);
         }
+        // Planet Blueprint is 180 m across: from its stairs you see the whole city.
+        if (blueprint.vista(camera.position)) {
+          fogNow.near = Math.max(fogNow.near, 260);
+          fogNow.far = Math.max(fogNow.far, 1350);
+        }
         const wantFar = lifeStar.sealed() && !devShot ? 260 : 3500;
         if (camera.far !== wantFar) {
           camera.far = wantFar;
@@ -14632,7 +14968,15 @@ export default function City() {
          * tight behind them. `polygonOffset` on the pavement in district.ts is
          * the other half, and that one is resolution-independent.
          */
-        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
+        // Out of your own eyes the zoom you left behind means nothing: a pad or
+        // a doorway is an arm's length away.
+        const ownEyes = blueprint.riding() === "slide" || (camModeRef.current === "first" && !camOwnedRef.current);
+        // How far off the camera really is, not how far out you scrolled: a room
+        // or a wall holds it close, and 2% of a god view is then a slice out of
+        // everything in front of you. On Planet Blueprint that drew solid walls
+        // as openings you could not walk into (Jack, Dec 23 2026).
+        const orbit = Math.min(camDist, camera.position.distanceTo(player.position));
+        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(orbit * 0.02, 0.12, 6);
         if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
           camera.near = wantNear;
           camera.updateProjectionMatrix();
@@ -15051,6 +15395,17 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       park.dispose();
       burj.dispose();
+      blueprint.dispose();
+      jungle.dispose();
+      jungleRef.current = null;
+      jungleSpawnRef.current = null;
+      jungleUiRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityJungle;
+      blueprintRef.current = null;
+      blueprintActRef.current = null;
+      blueprintSpawnRef.current = null;
+      blueprintUiRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBlueprint;
       lifeStar.dispose();
       lifeStarRef.current = null;
       lifeStarActRef.current = null;
@@ -15074,6 +15429,11 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityFair;
       pier.dispose();
       pierRef.current = null;
+      cruise.dispose();
+      cruiseRef.current = null;
+      cruiseSpawnRef.current = null;
+      cruiseActRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityCruise;
       pierSpawnRef.current = null;
       pierActRef.current = null;
       pierHopRef.current = null;
@@ -15408,6 +15768,8 @@ export default function City() {
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
+      else if (spawn === "theworld" || spawn === "cruise" || spawn === "ship") cruiseSpawnRef.current?.("ship");
+      else if (spawn === "sundeck" || spawn === "worldlanding" || spawn === "helipad" || spawn === "worldbridge" || spawn === "lounge") cruiseSpawnRef.current?.(spawn === "worldlanding" ? "landing" : spawn === "worldbridge" ? "bridge" : (spawn as CruiseSpot));
       else if (spawn === "fair" || spawn === "worldsfair" || spawn === "vibe64") fairSpawnRef.current?.("fair");
       else if (spawn === "monorail" || spawn === "puppets" || spawn === "spire" || spawn === "pavilions" || spawn === "orbitron") fairSpawnRef.current?.(spawn);
       else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport" || spawn === "nova") spaceportSpawnRef.current?.(spawn);
@@ -15416,6 +15778,16 @@ export default function City() {
       else if (spawn === "lifelift") lifeStarSpawnRef.current?.("shore");
       else if (spawn === "commandcenter") lifeStarSpawnRef.current?.("bridge");
       else if (spawn === "cradle") lifeStarSpawnRef.current?.("cradle");
+      else if (spawn === "blueprint" || spawn === "bluecanyons") blueprintSpawnRef.current?.("door");
+      else if (spawn === "longsteps") blueprintSpawnRef.current?.("steps");
+      else if (spawn === "lanterncut") blueprintSpawnRef.current?.("cut");
+      else if (spawn === "thepour") blueprintSpawnRef.current?.("pour");
+      else if (spawn === "filingroom") blueprintSpawnRef.current?.("hall");
+      else if (spawn === "firstgarden") blueprintSpawnRef.current?.("garden");
+      else if (spawn === "longvine") blueprintSpawnRef.current?.("pier");
+      else if (spawn === "glassjungle" || spawn === "jungle") jungleSpawnRef.current?.("door");
+      else if (spawn === "junglebridge") jungleSpawnRef.current?.("bridge");
+      else if (spawn === "canopywalk") jungleSpawnRef.current?.("canopy");
       else if (spawn === "burj" || spawn === "burjvibe") burjSpawnRef.current?.("burj");
       else if (spawn === "skydeck" || spawn === "skyjump") burjSpawnRef.current?.("skydeck");
       else if (spawn === "fountain" || spawn === "fountains") burjSpawnRef.current?.("lake");
@@ -16158,15 +16530,16 @@ export default function City() {
             >
               📖 Story
             </button>
+            <ViewOption read={readView} onToggle={flipView} isTouch={isTouch} className={deskMoreCls} />
             <button
               onClick={(e) => {
-                const next = nextCamMode(camMode);
+                const next = nextThird(camMode);
                 setCamMode(next);
                 saveCamMode(next);
                 e.currentTarget.blur();
               }}
-              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "default" ? "" : "text-sky-300"} ${deskMoreCls}`}
-              title="Camera: Default (drag to look), Chase (follows where you face) or First person"
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "chase" ? "text-sky-300" : ""} ${camMode === "first" ? "hidden" : deskMoreCls}`}
+              title="Third person camera: Default (drag to look) or Chase (follows where you face)"
               data-testid="camera-mode-toggle"
             >
               {CAM_MODES[camMode].emoji} {CAM_MODES[camMode].label}
@@ -16551,7 +16924,7 @@ export default function City() {
                 e.currentTarget.blur();
               }}
               className="hidden md:inline-block glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
-              title={deskMore ? "Fewer buttons" : "Camera, Can die, Stickers, jetpack, fall damage and the Wizard"}
+              title={deskMore ? "Fewer buttons" : "First or third person, camera, Can die, Stickers, jetpack, fall damage and the Wizard"}
               aria-expanded={deskMore}
               data-testid="hud-more"
             >
@@ -18524,9 +18897,12 @@ export default function City() {
           <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
           <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} onFire={(on) => (starFireRef.current = on ? "button" : null)} />
+          <BlueprintHud planet={blueprintRef} read={readBlueprint} isTouch={isTouch} onAct={() => blueprintActRef.current?.()} />
+          <JungleHud read={readJungle} />
           <BurjHud burj={burjRef} isTouch={isTouch} onAct={() => burjActRef.current?.()} />
           <ParkHud park={parkRef} isTouch={isTouch} onAct={() => parkActRef.current?.()} onView={() => parkRef.current?.toggleView()} />
           <PierHud pier={pierRef} isTouch={isTouch} onAct={() => pierActRef.current?.()} onHopOff={() => pierHopRef.current?.()} />
+          <CruiseHud cruise={cruiseRef} isTouch={isTouch} onAct={() => cruiseActRef.current?.()} />
           <FairHud fair={fairRef} isTouch={isTouch} onAct={() => fairActRef.current?.()} onHopOff={() => fairHopRef.current?.()} />
           <ZooHud
             zoo={zooRef}
