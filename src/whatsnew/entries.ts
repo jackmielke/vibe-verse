@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-23-angels-turn-up",
+    date: "2026-12-23",
+    emoji: "✈️",
+    title: "Clearer skies, and Angels on the deck",
+    body: "The Sky Rings only show up once you are flying a jet, so the bay is clear from the ground. The ground crew on the carrier now swaps a jet every few minutes, so a Vibe Angel turns up often and the rare Golden Angel every so often. Keep checking the flight line.",
+    tag: "update",
+    route: "/city?spawn=vvs-daybreak",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-22-vibe-chat",
     date: "2026-12-22",
     emoji: "💬",
