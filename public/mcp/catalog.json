@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T03:09:12.401Z",
+ "generated": "2026-12-23T03:18:14.318Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -95,6 +95,20 @@
    "status": "New: Tide Run and Free Swim",
    "source": "src/glowtide + src/pages/Glowtide.tsx",
    "url": "https://myvibeverse.com/glowtide"
+  },
+  {
+   "key": "owners-lounge",
+   "route": "/owners-lounge",
+   "aliases": [
+    "/lounge"
+   ],
+   "name": "The Owner's Lounge",
+   "emoji": "🥃",
+   "kind": "hangout",
+   "blurb": "One room, made as real as we can make it. The Owner's Lounge aboard The World: walnut and brass, glass along the bar, a grand piano that plays itself, and the sun going down over the ocean. Walk round it, sit down, dim the lamps, stay for blue hour.",
+   "status": "New: golden hour and blue hour",
+   "source": "src/lounge + src/pages/OwnersLounge.tsx",
+   "url": "https://myvibeverse.com/owners-lounge"
   },
   {
    "key": "snowline",
@@ -4510,6 +4524,14 @@
  "whatsNew": [
   {
    "date": "2026-12-23",
+   "emoji": "🥃",
+   "title": "The Owner's Lounge, as real as we can make it",
+   "body": "Step through the lounge doors on the sun deck of The World and you are in a photoreal room: walnut, brass, glass along the bar and the sun going down over the ocean. Let the piano play itself, sink into the sofa, dim the lamps, or press Blue hour and watch the evening turn. It is also a place of its own at /owners-lounge.",
+   "route": "/owners-lounge",
+   "world": null
+  },
+  {
+   "date": "2026-12-23",
    "emoji": "👀",
    "title": "V changes your view in everything",
    "body": "Press V in Vibe City to switch between first and third person, now in the jets, the flying car, on the sea animals, the dragon and the Sky Jump too. It is also in the More menu, and the switch under the map is gone. On Planet Blueprint, walls no longer look like openings when you are zoomed out, you no longer catch on them, and you can walk straight up the garden terraces.",
@@ -4977,14 +4999,6 @@
    "emoji": "🛠️",
    "title": "Vibe City: add the Vibe Coaster, a rideable roller coaster",
    "body": "A steel roller coaster now stands on a deck just north of Vibe Pier. A four-car train runs the track all day with a chain lift, a big drop, a vertical loop and a camelback hill. Walk through the gap in the pier head's north rail, press E at the station when the train is in, and ride one full lap. Use ?spawn=coaster to land at the station.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-15",
-   "emoji": "🛠️",
-   "title": "Vibe City: other players now show their whole jet when flying",
-   "body": "When someone flies a Vibe Angels jet, everybody else now sees that jet, in the same type and paint, banking and pitching as they fly, with the engine flames lighting when they hit the burner. The pilot's little character is hidden while they sit in the cockpit.",
    "route": "/city",
    "world": "Vibe City"
   }
