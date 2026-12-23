@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T21:01:23.573Z",
+ "generated": "2026-12-23T02:28:41.821Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4509,6 +4509,14 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-23",
+   "emoji": "✈️",
+   "title": "Clearer skies, and Angels on the deck",
+   "body": "The Sky Rings only show up once you are flying a jet, so the bay is clear from the ground. The ground crew on the carrier now swaps a jet every few minutes, so a Vibe Angel turns up often and the rare Golden Angel every so often. Keep checking the flight line.",
+   "route": "/city?spawn=vvs-daybreak",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-22",
    "emoji": "💬",
    "title": "Messages: the Lobby and chats with friends",
@@ -4979,14 +4987,6 @@
    "body": "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
    "route": "/city",
    "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-14",
-   "emoji": "⛷️",
-   "title": "Snowline: a whole ski mountain",
-   "body": "A new world built for carving. Race the Giant Slalom through 24 gates, tuck the Downhill past 120 km/h, or spin and flip off four kickers in the Big Air Park. Ride the chairlift for Free Ride, pick a sky from bluebird to night skiing, and race the ghost of your best run. Works on phones too.",
-   "route": "/snowline",
-   "world": "Snowline"
   }
  ]
 }
