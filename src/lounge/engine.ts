@@ -216,7 +216,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     let from: THREE.Texture = pic, fw = W, fh = H; blooms.forEach((b, i) => { down.uniforms.t.value = from; down.uniforms.px.value.set(1 / fw, 1 / fh); down.uniforms.first.value = i ? 0 : 1; blit(down, b); from = b.texture; fw = b.width; fh = b.height; });
     for (let i = blooms.length - 2; i >= 0; i--) { up.uniforms.t.value = from; up.uniforms.big.value = blooms[i].texture; up.uniforms.px.value.set(1 / fw, 1 / fh); blit(up, ups[i]); from = ups[i].texture; fw = ups[i].width; fh = ups[i].height; }
     // The eye closes a little towards the window, and opens again in the corners.
-    const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); const want = lerp(1.38, lerp(0.8, 1.08, blue), sea); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
+    const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); const want = lerp(lerp(1.38, 1.7, blue), lerp(0.8, 1.45, blue), sea); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
     const l = lens.uniforms; l.t.value = pic; l.glow.value = from; l.size.value.set(W, H); l.uExposure.value = exposure; l.uFade.value = o.bare ? 1 : ease(arrive); blit(lens, null);
   }
 
