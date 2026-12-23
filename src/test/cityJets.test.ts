@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CRUISE, GEAR, idleInput, parked, stepJet, type FlightWorld } from "@/city/jets/flight";
 import { CARRIER, CIRCUIT, diamondAt, leaderAt } from "@/city/jets/show";
-import { freshLine, JET_TYPES, KINDS, refill, RESPAWN_S, rollKind } from "@/city/jets/fleet";
+import { freshLine, JET_TYPES, KINDS, refill, RESPAWN_S, rollKind, rotate, ROTATE_S } from "@/city/jets/fleet";
 
 const runway = { minX: 2, maxX: 38, minZ: 200, maxZ: 440, top: 1.8 };
 const open: FlightWorld = { floor: () => 0, blocked: () => false, wet: () => true, runways: [runway] };
@@ -213,5 +213,25 @@ describe("the carrier's flight line", () => {
     expect(line[2].readyAt).toBeGreaterThan(0);
     expect(refill(line, 1000 + RESPAWN_S * 1000 + 1, () => 0.1)).toEqual([2]);
     expect(line[2].readyAt).toBe(0);
+  });
+
+  it("swaps parked jets now and then, so a Golden Angel turns up roughly every twenty minutes of play", () => {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const line = freshLine(8, rand);
+    let goldenSwaps = 0;
+    const N = 4000;
+    for (let k = 0; k < N; k++) {
+      const i = rotate(line, rand, (j) => j === 0);
+      expect(i).not.toBe(0);
+      expect(line.filter((s) => s.kind === "golden").length).toBeLessThanOrEqual(1);
+      if (line[i].kind === "golden") goldenSwaps++;
+    }
+    const minutesPerGolden = (N * ROTATE_S) / 60 / goldenSwaps;
+    expect(minutesPerGolden).toBeGreaterThan(10);
+    expect(minutesPerGolden).toBeLessThan(40);
+    // A spot that is empty or skipped is never swapped.
+    const empty = line.map((s) => ({ ...s, readyAt: 5 }));
+    expect(rotate(empty, rand)).toBe(-1);
   });
 });

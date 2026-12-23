@@ -123,6 +123,70 @@ export const COURT = { x0: 5, x1: 31, hz: 6 } as const;
 export const LOUNGE = { x0: 38, x1: 54, hz: 8, h: 4, door: 1.6 } as const;
 /** The bridge, forward on the sun deck, with wings out over the sides. */
 export const BRIDGE = { x0: 58, x1: SUPER.x1, hz: SUPER.hz, h: 3.7, door: 1.4, wingX0: 60, wingX1: 70, wingHz: HALF_B + 0.8 } as const;
+/**
+ * Inside the superstructure, on the main deck (Jack, Dec 23 2026: "go inside
+ * the world yacht ... galleys and stuff"). One run of four rooms down the
+ * middle, each with a door off the promenade on both sides and a doorway
+ * into the next, so the centre line (|z| < INSIDE.door) is a clear walk from
+ * the Galley to the Spa. Ceilings are a slab at MAIN + INSIDE.h.
+ */
+export const INSIDE = { x0: -46, x1: 40, hz: 11, h: 3.6, door: 1.5, side: 1.3, wall: 0.3 } as const;
+export type RoomId = "galley" | "atrium" | "cove" | "spa";
+export const ROOMS: Array<{ id: RoomId; name: string; x0: number; x1: number }> = [
+  { id: "galley", name: "The Galley", x0: -46, x1: -30 },
+  { id: "atrium", name: "The Atrium", x0: -30, x1: -4 },
+  { id: "cove", name: "The Cove", x0: -4, x1: 20 },
+  { id: "spa", name: "The Spa", x0: 20, x1: 40 },
+];
+export const roomCentre = (r: { x0: number; x1: number }) => (r.x0 + r.x1) / 2;
+/** Which room a world point is in, if any (main deck height only). */
+export function roomAt(x: number, z: number, y: number): (typeof ROOMS)[number] | null {
+  const lx = x - SHIP.x;
+  const lz = z - SHIP.z;
+  if (y < MAIN - 0.5 || y > MAIN + INSIDE.h || Math.abs(lz) > INSIDE.hz) return null;
+  return ROOMS.find((r) => lx >= r.x0 && lx < r.x1) ?? null;
+}
+/**
+ * The solid furniture, in ship coordinates: what you see is what you bump
+ * into. Kept off the centre line and the side doors' paths.
+ */
+export interface Fixture { room: RoomId; kind: string; x0: number; x1: number; z0: number; z1: number; h: number }
+export const FIXTURES: Fixture[] = [
+  // The Galley: counters down both walls, two islands, the cold room at the back.
+  { room: "galley", kind: "counter", x0: -45.4, x1: -40, z0: 9.9, z1: 11, h: 0.95 },
+  { room: "galley", kind: "counter", x0: -36, x1: -30.6, z0: 9.9, z1: 11, h: 0.95 },
+  { room: "galley", kind: "range", x0: -45.4, x1: -40, z0: -11, z1: -9.9, h: 0.95 },
+  { room: "galley", kind: "counter", x0: -36, x1: -30.6, z0: -11, z1: -9.9, h: 0.95 },
+  { room: "galley", kind: "island", x0: -44, x1: -40, z0: 3.4, z1: 5.4, h: 0.95 },
+  { room: "galley", kind: "island", x0: -36, x1: -32, z0: 3.4, z1: 5.4, h: 0.95 },
+  { room: "galley", kind: "island", x0: -44, x1: -40, z0: -5.4, z1: -3.4, h: 0.95 },
+  { room: "galley", kind: "island", x0: -36, x1: -32, z0: -5.4, z1: -3.4, h: 0.95 },
+  { room: "galley", kind: "fridge", x0: -46, x1: -45.2, z0: -8, z1: -3, h: 2.4 },
+  { room: "galley", kind: "fridge", x0: -46, x1: -45.2, z0: 3, z1: 8, h: 2.4 },
+  // The Atrium: the concierge's desk, the globe on its plinth, palms.
+  { room: "atrium", kind: "desk", x0: -27, x1: -21, z0: 5.6, z1: 7, h: 1.1 },
+  { room: "atrium", kind: "plinth", x0: -12, x1: -8, z0: -8.2, z1: -4.2, h: 0.6 },
+  { room: "atrium", kind: "planter", x0: -29, x1: -27.6, z0: 8.6, z1: 10, h: 0.7 },
+  { room: "atrium", kind: "planter", x0: -29, x1: -27.6, z0: -10, z1: -8.6, h: 0.7 },
+  { room: "atrium", kind: "planter", x0: -6.4, x1: -5, z0: 8.6, z1: 10, h: 0.7 },
+  { room: "atrium", kind: "planter", x0: -6.4, x1: -5, z0: -10, z1: -8.6, h: 0.7 },
+  // The Cove: the aquarium wall, low sofas round two tables, the record deck.
+  { room: "cove", kind: "aquarium", x0: -3, x1: 6, z0: -11, z1: -10.2, h: 3.2 },
+  { room: "cove", kind: "aquarium", x0: 10, x1: 19, z0: -11, z1: -10.2, h: 3.2 },
+  { room: "cove", kind: "sofa", x0: -1, x1: 5, z0: -8, z1: -6.8, h: 0.45 },
+  { room: "cove", kind: "sofa", x0: 11, x1: 17, z0: -8, z1: -6.8, h: 0.45 },
+  { room: "cove", kind: "table", x0: 1, x1: 3, z0: -5.4, z1: -4, h: 0.4 },
+  { room: "cove", kind: "table", x0: 13, x1: 15, z0: -5.4, z1: -4, h: 0.4 },
+  { room: "cove", kind: "sofa", x0: -1, x1: 5, z0: 6.8, z1: 8, h: 0.45 },
+  { room: "cove", kind: "sofa", x0: 11, x1: 17, z0: 6.8, z1: 8, h: 0.45 },
+  { room: "cove", kind: "decks", x0: 18, x1: 19.4, z0: 3, z1: 6, h: 1.0 },
+  // The Spa: the hot pool, two treatment beds, the steam room.
+  { room: "spa", kind: "tub", x0: 21, x1: 28, z0: -9.6, z1: -4, h: 0.55 },
+  { room: "spa", kind: "bed", x0: 22, x1: 24.4, z0: 5, z1: 7, h: 0.7 },
+  { room: "spa", kind: "bed", x0: 33, x1: 35.4, z0: 5, z1: 7, h: 0.7 },
+  { room: "spa", kind: "steam", x0: 35, x1: 39.7, z0: -10.7, z1: -5, h: 3.6 },
+];
+
 /** The helipad on the foredeck. */
 export const HELIPAD = { x: 84, z: 0, r: 8.5 } as const;
 
@@ -141,7 +205,7 @@ export const REACH = 3.2;
 
 /** One E spot: what it is, where, and the floor it stands on. */
 export interface Spot {
-  id: "tender-jetty" | "tender-ship" | "heli" | "helm" | "bar" | "piano" | "plaque" | "board" | "pool" | "telescope";
+  id: "tender-jetty" | "tender-ship" | "heli" | "helm" | "bar" | "piano" | "plaque" | "board" | "pool" | "telescope" | "galley" | "concierge" | "aquarium" | "spa";
   name: string;
   emoji: string;
   verb: string;
@@ -153,7 +217,7 @@ export interface Spot {
 export const SPOTS: Spot[] = [
   { id: "tender-jetty", name: "World Landing", emoji: "🛥️", verb: "Take the tender to The World", x: JETTY.x, y: JETTY.top, z: JETTY.z1 - 3 },
   { id: "tender-ship", name: "Tender platform", emoji: "🛥️", verb: "Tender back to Vibe City", x: wx(PLATFORM.x0 + 2), y: PLATFORM.top, z: wz(0) },
-  { id: "heli", name: "Helipad", emoji: "🚁", verb: "Helicopter tour of Vibe City", x: wx(HELIPAD.x), y: MAIN, z: wz(HELIPAD.z), reach: 6 },
+  { id: "heli", name: "Helipad", emoji: "🚁", verb: "Fly the helicopter", x: wx(HELIPAD.x), y: MAIN, z: wz(HELIPAD.z), reach: 6 },
   { id: "helm", name: "The Bridge", emoji: "📯", verb: "Sound the horn", x: wx(BRIDGE.x1 - 2.4), y: SUN, z: wz(0) },
   { id: "bar", name: "The Owner's Lounge", emoji: "🍹", verb: "Order from the bar", x: wx(LOUNGE.x0 + 3), y: SUN, z: wz(-LOUNGE.hz + 2.2) },
   { id: "piano", name: "The Owner's Lounge", emoji: "🎹", verb: "Play the piano", x: wx(LOUNGE.x1 - 4), y: SUN, z: wz(LOUNGE.hz - 3) },
@@ -161,6 +225,10 @@ export const SPOTS: Spot[] = [
   { id: "board", name: "Voyage Board", emoji: "🗺️", verb: "Read the voyage board", x: wx(-97), y: MAIN, z: wz(7) },
   { id: "pool", name: "The Infinity Pool", emoji: "🏊", verb: "Take a dip", x: wx(POOL.x1 + 1.2), y: SUN, z: wz(0) },
   { id: "telescope", name: "Bridge wing", emoji: "🔭", verb: "Look through the telescope", x: wx(65), y: SUN, z: wz(HALF_B - 0.2) },
+  { id: "galley", name: "The Galley", emoji: "🍳", verb: "Ask what's cooking", x: wx(-38), y: MAIN, z: wz(-7.5) },
+  { id: "concierge", name: "The Atrium", emoji: "🛎️", verb: "Ring for the concierge", x: wx(-24), y: MAIN, z: wz(4.2) },
+  { id: "aquarium", name: "The Cove", emoji: "🐠", verb: "Watch the fish", x: wx(4), y: MAIN, z: wz(-8.6) },
+  { id: "spa", name: "The Spa", emoji: "♨️", verb: "Book a treatment", x: wx(28.7), y: MAIN, z: wz(4.6) },
 ];
 
 /** Where "take me to The World" stands you: the top of the Grand Stair, looking forward. */
@@ -186,6 +254,8 @@ export function deckName(x: number, z: number, y: number): string {
   const lx = x - SHIP.x;
   if (y < PLATFORM.top + 0.6) return "Deck 1 · Tender Platform";
   if (y < MAIN - 0.6 && lx < STERN_STAIR.x1 + 1) return "The Grand Stair";
+  const room = roomAt(x, z, y);
+  if (room) return `Deck 5 · ${room.name}`;
   if (y < MAIN + 1) return lx > 72 ? "Deck 5 · Foredeck and Helipad" : "Deck 5 · Promenade";
   if (y >= SUN - 1.3) {
     if (lx < POOL.x1 && y < SUN - 0.3) return "Deck 11 · In the Infinity Pool";
@@ -260,7 +330,30 @@ export function shipBoxes(): WorldBox[] {
   rail(out, PLATFORM.x0 + 0.15, 2.2, PLATFORM.x0 + 0.15, PLATFORM.hz, PLATFORM.top);
 
   // ---- The superstructure, up to the pool's floor, then the sun deck round the pool.
-  out.push(box(SUPER.x0, SUPER.x1, -SUPER.hz, SUPER.hz, MAIN, POOL.floor));
+  {
+    // Solid above the ceiling; on the main deck, walls round the rooms.
+    const ceil = MAIN + INSIDE.h;
+    const w = INSIDE.wall / 2;
+    out.push(box(SUPER.x0, SUPER.x1, -SUPER.hz, SUPER.hz, ceil, POOL.floor));
+    out.push(box(SUPER.x0, INSIDE.x0, -SUPER.hz, SUPER.hz, MAIN, ceil));
+    out.push(box(INSIDE.x1, SUPER.x1, -SUPER.hz, SUPER.hz, MAIN, ceil));
+    for (const s of [1, -1]) {
+      // The outer wall, with a door into each room's middle.
+      let from = INSIDE.x0;
+      for (const r of ROOMS) {
+        const c = roomCentre(r);
+        out.push(box(from, c - INSIDE.side, s * INSIDE.hz, s * SUPER.hz, MAIN, ceil));
+        from = c + INSIDE.side;
+      }
+      out.push(box(from, INSIDE.x1, s * INSIDE.hz, s * SUPER.hz, MAIN, ceil));
+    }
+    // Between the rooms, a wall with a doorway on the centre line.
+    for (const r of ROOMS.slice(1)) {
+      out.push(box(r.x0 - w, r.x0 + w, -INSIDE.hz, -INSIDE.door, MAIN, ceil));
+      out.push(box(r.x0 - w, r.x0 + w, INSIDE.door, INSIDE.hz, MAIN, ceil));
+    }
+    for (const f of FIXTURES) out.push(box(f.x0, f.x1, f.z0, f.z1, MAIN, MAIN + f.h));
+  }
   out.push(box(POOL.x0, POOL.x1, POOL.hz, SUPER.hz, POOL.floor - 0.4, SUN));
   out.push(box(POOL.x0, POOL.x1, -SUPER.hz, -POOL.hz, POOL.floor - 0.4, SUN));
   out.push(box(POOL.x1, SUPER.x1, -SUPER.hz, SUPER.hz, POOL.floor - 0.4, SUN));
@@ -353,8 +446,8 @@ export function shipBoxes(): WorldBox[] {
 }
 
 // ---------------------------------------------------------------------------
-// The tender and the helicopter. Both are pure functions of their own clock,
-// so a ride is the same whatever the frame rate.
+// The tender is a pure function of its own clock, so a crossing is the
+// same whatever the frame rate. The helicopter is yours to fly.
 
 export const TENDER_T = 26;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -388,56 +481,6 @@ export function tenderRest(atShip: boolean) {
   return atShip ? { x: TENDER_SHIP.x, z: TENDER_SHIP.z, yaw: Math.PI / 2 } : { x: TENDER_JETTY.x, z: TENDER_JETTY.z, yaw: 0 };
 }
 
-/**
- * The helicopter tour: lift off the helipad, round the city past its
- * towers (well clear of the Burj and the CN Tower), out over the Wilds'
- * strait and back down onto the pad. Points are world metres.
- */
-export const HELI_T = 78;
-export const HELI_PATH: Array<[number, number, number]> = [
-  [wx(HELIPAD.x), MAIN + 0.2, wz(HELIPAD.z)],
-  [wx(HELIPAD.x), MAIN + 24, wz(HELIPAD.z)],
-  [120, 90, 330],
-  [110, 150, 190],
-  [80, 175, 40],
-  [70, 190, -120],
-  [-20, 200, -210],
-  [-150, 185, -230],
-  [-250, 170, -120],
-  [-260, 150, 40],
-  [-190, 120, 190],
-  [-80, 85, 330],
-  // Round the bow and come in from ahead, so the bridge and its mast stay
-  // well under the skids on the way down.
-  [wx(HELIPAD.x) + 40, 70, wz(HELIPAD.z) - 70],
-  [wx(HELIPAD.x) + 55, 40, wz(HELIPAD.z) - 6],
-  [wx(HELIPAD.x) + 16, MAIN + 12, wz(HELIPAD.z)],
-  [wx(HELIPAD.x), MAIN + 0.2, wz(HELIPAD.z)],
-];
-/** Catmull-Rom through HELI_PATH, `t` seconds into the tour. */
-export function heliAt(t: number): { x: number; y: number; z: number; yaw: number; done: boolean } {
-  const s = Math.min(1, Math.max(0, t / HELI_T));
-  const at = (q: number): [number, number, number] => {
-    const n = HELI_PATH.length - 1;
-    const f = Math.min(n - 1e-6, Math.max(0, q * n));
-    const i = Math.floor(f);
-    const u = f - i;
-    const P = (k: number) => HELI_PATH[Math.min(n, Math.max(0, k))];
-    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-    const cr = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (-a + 3 * b - 3 * c + d) * u * u * u);
-    return [cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1]), cr(p0[2], p1[2], p2[2], p3[2])];
-  };
-  // Ease the ends: a gentle lift-off and touchdown.
-  const qq = s * 0.6 + smooth(s) * 0.4;
-  const p = at(qq);
-  const a = at(Math.max(0, qq - 0.004));
-  const b = at(Math.min(1, qq + 0.004));
-  const dx = b[0] - a[0];
-  const dz = b[2] - a[2];
-  const yaw = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : -Math.PI / 2;
-  return { x: p[0], y: p[1], z: p[2], yaw, done: s >= 1 };
-}
-
 // ---------------------------------------------------------------------------
 // Words. The World is ours: not anybody's real ship, line or logo.
 
@@ -469,6 +512,30 @@ export const PIANO_LINES = [
   "You play a chord. The piano plays the rest of the song by itself, politely.",
   "The lounge goes quiet. Somebody in a cashmere robe applauds.",
   "It is a 1920s concert grand, restored by the crew between Thalassa and the fjords.",
+];
+export const GALLEY_LINES = [
+  "Chef Aurélie's brigade: \"Tonight, lobster for the residents and a grilled cheese, crusts off, for Biscuit.\"",
+  "\"Hands off the soufflé. It has feelings and a schedule.\"",
+  "The bread starter is older than the ship. It has its own cabin.",
+  "\"Yes, we have a mocktail station in here too. Sir Reginald needed one closer to the toast.\"",
+];
+export const CONCIERGE_LINES = [
+  "\"Welcome to the Atrium. The globe is the ship's crest, cast from the residents' old house keys.\"",
+  "\"The helicopter? On the bow. Press E on the pad and she's yours. Please return her with the rotor attached.\"",
+  "\"Lost something? We found three monocles and a single roller skate this week.\"",
+  "\"The Spa is through the Cove. Mind the fish, they are judgmental.\"",
+];
+export const AQUARIUM_LINES = [
+  "That one's Admiral Bubbles. He was here before the ship was.",
+  "The pufferfish is called Mortgage. Nobody remembers why.",
+  "A tiny diver figurine is opening a tiny treasure chest. It's empty. Very on brand for the economy.",
+  "Two clownfish are having what looks like a residents' meeting. One of them abstains.",
+];
+export const SPA_LINES = [
+  "\"Today's treatment: the Seaweed Wrap. It's mostly just a nap, but with seaweed.\"",
+  "\"Hot pool's at 38 degrees. Madame Opaline insists on 38.4. We compromise at 38.4.\"",
+  "\"The steam room is eucalyptus on weekdays and pine on Sundays. Mondays are a surprise.\"",
+  "\"Shoes off, worries off. Phones can stay, they also need to relax.\"",
 ];
 export const POOL_LINES = [
   "The water is exactly 28 degrees. Somebody checks it every hour.",

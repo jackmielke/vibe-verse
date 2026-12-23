@@ -2,7 +2,7 @@
 /**
  * city-view: V changes the perspective in everything, and More has it too.
  *
- *     node scripts/city-view.mjs <outDir> [foot,menu,jet,car,sea,swim,mounts,jump,phone]
+ *     node scripts/city-view.mjs <outDir> [foot,menu,jet,car,sea,swim,mounts,yacht,jump,phone]
  *
  * Needs a dev server (`npx vite --port 5184 --strictPort --host 127.0.0.1`).
  * Gets into each ride, presses V, checks the view changed and that the camera
@@ -28,7 +28,7 @@ async function open(opts) {
 }
 const frames = (page, n) => page.evaluate((k) => new Promise((r) => { const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n);
 
-if (["foot", "jet", "car", "sea", "jump", "swim", "mounts", "menu"].some(want)) {
+if (["foot", "jet", "car", "sea", "jump", "swim", "mounts", "yacht", "menu"].some(want)) {
   const page = await open({ viewport: { width: 1280, height: 760 } });
   const view = () => page.evaluate(() => window.__cityView());
   const snap = async (n) => writeFileSync(`${OUT}/${n}.png`, Buffer.from((await page.evaluate(() => window.__cityDebug.snapshot())).split(",")[1], "base64"));
@@ -109,6 +109,21 @@ if (["foot", "jet", "car", "sea", "jump", "swim", "mounts", "menu"].some(want)) 
       await page.keyboard.press("f");
       await frames(page, 3);
     }
+  }
+  if (want("yacht")) {
+    // The helicopter on The World.
+    await page.evaluate(() => window.__cityCruise.go("helipad"));
+    await page.evaluate(() => window.__cityDebug.teleport(40 + 84, 14.1, 440 - 3));
+    await page.waitForTimeout(4000);
+    await page.evaluate(() => window.__cityCruise.act());
+    await frames(page, 3);
+    check(await page.evaluate(() => !!window.__cityCruise.heli().flying), "yacht: in the helicopter");
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(6000);
+    await page.keyboard.up("Space");
+    await both("yacht", 3);
+    await page.keyboard.press("f");
+    await frames(page, 3);
   }
   if (want("jump")) {
     await page.evaluate(() => { window.__cityBurj.go("skydeck"); });

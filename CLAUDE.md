@@ -196,6 +196,16 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `clarify` with options before any build (`clarify.ts`). The repo is public,
   so transcripts are too (secrets are scrubbed, like the build-photos
   branches). Neither kind of branch is ever cleaned up.
+- **Vibey answers from the notes** (Jack, Dec 23 2026: it said the Life
+  Star's red button was in The Grove). Every `ask` carries about 14 KB picked
+  for the question from this file and `public/mcp/catalog.json` on main
+  (`knowledge.ts`, keyword scoring, cached 10 min, tested in
+  `src/test/vibeyKnowledge.test.ts`). So **this file is what Vibey knows**:
+  a new place's section, its "where it is" opening paragraph and its
+  `?spawn=` list are how players get correct answers about it. Sections
+  about working on the code (`DEV_ONLY`) are left out. A chat answer about a
+  place can carry `go`, a "Take me there" link the function only lets
+  through if the notes name it (`cleanGo`).
 - **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
@@ -1916,7 +1926,7 @@ east (Jack, Dec 22 2026: "a very high-end cruise ship... called the World").
 The name is shared with a real residence ship, so ours has its own design,
 crest (a gold globe with a star) and story: owned by its residents, who voted
 82 to 81 to winter at Vibe City. `src/city/cruise/` (`layout.ts` pure, every
-number, `shipBoxes()`, the tender and helicopter clocks and all the lore text;
+number, `shipBoxes()`, the tender's clock, the rooms inside and all the lore text;
 `index.ts` the build and what happens; `folk.ts` eight residents and crew,
 whose chat personas are `tw-*` in `folk-chat/people.ts`; `CruiseHud.tsx`).
 
@@ -1928,17 +1938,32 @@ whose chat personas are `tw-*` in `folk-chat/people.ts`; `CruiseHud.tsx`).
   with the real `CollisionWorld` and fails on any drop.
 - **Getting there**: the red carpet jetty runs out the x = 60 street from the
   beach; E calls the tender (26 s, a pure function of its start), which
-  waits 25 s and comes back by itself. The helicopter tour (78 s round the
-  city, `HELI_PATH`) leaves from the helipad on the bow and comes in from
-  ahead so the bridge mast stays under it. The horn is synthesised.
+  waits 25 s and comes back by itself. The horn is synthesised.
+- **The helicopter is a mount, not a tour** (Jack, Dec 23 2026: "it
+  shouldn't just take us on an automated thing"). `cruise.heliMount` is a
+  `PegasusWorld` like the red city chopper; both share the `helicopter`
+  MountKind through City's `flyingHeli`, so multiplayer needed nothing. E on
+  the helipad (or F beside it) calls `host.fly()`; land anywhere and it parks
+  there (`parkedHelis`), and left more than 400 m from you it goes home to
+  the pad.
+- **Inside** (Jack, Dec 23: "I just like being able to get into places"):
+  four rooms on the main deck down the middle of the superstructure, in
+  through a gold-framed door off each side of the promenade: the Galley, the
+  Atrium (concierge, the crest's globe turning), the Cove (sofas, record
+  decks, an aquarium wall) and the Spa. `INSIDE`, `ROOMS` and `FIXTURES` in
+  layout.ts are both the walls you hit and what `interior.ts` draws; the
+  superstructure is a ceiling slab plus fore and aft blocks now, not one
+  solid box. The Owner's Lounge up on the sun deck is its own room
+  (`src/lounge`), not one of these.
 - No real lights: windows, cove strips and the chandelier are emissive,
   string lights are Points. Keep clear of the Opera House, the Ashram, Vibe
   Park's shoal and the carrier to the east.
 - `?spawn=theworld|sundeck|worldlanding|helipad|worldbridge|lounge`;
-  `window.__cityCruise.{go, act, ui, debug, board, skip, horn, boxes}`;
-  `node scripts/city-cruise.mjs <dir> [views|night|decks|ride|phone]` (decks
-  stands on 14 spots and fails if one drops you; ride flies the tour and
-  checks its clearance against every box in the city).
+  `window.__cityCruise.{go, act, ui, debug, board, skip, horn, boxes, fly,
+  heli, heliSim(input, s), land}` (`heliSim` steps the flight at 30 Hz);
+  `node scripts/city-cruise.mjs <dir> [views|night|decks|ride|inside|phone]`
+  (decks stands on 14 spots and fails if one drops you; ride takes the
+  tender and flies the helicopter off the pad; inside stands in each room).
 
 ## Vibe Pier
 

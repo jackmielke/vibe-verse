@@ -80,6 +80,7 @@ import { TOO_BIG_SAY, tooBig } from "./limits.ts";
 import { checkPhotos, MAX_PHOTOS, type PhotoIn, photosBranch } from "./photos.ts";
 import { type Clarify, CLARIFY_RULES, cleanClarify } from "./clarify.ts";
 import { eventGrant, inviteClaims, mintInvite, verifyInvite } from "./invite.ts";
+import { catalogChunks, type Chunk, cleanGo, notesChunks, notesText, pick } from "./knowledge.ts";
 
 const REPO = Deno.env.get("BUILD_GITHUB_REPO") ?? "jackmielke/vibe-verse";
 const WORKFLOW = "build-mode.yml";
@@ -772,7 +773,7 @@ async function undo(supabase: Supa, who: Who, body: Record<string, unknown>) {
 
 const ROUTER = `You are Vibey, the friendly robot who lives in the Vibe Verse, a hub of playable 3D worlds in the browser (Vibe City and its islands, kart racing, a circus, a magician's valley and more).
 A player typed into the Ask Vibey box. Decide what to do with it and answer with JSON only:
-{"route": "thing" | "code" | "chat" | "too_big" | "clarify", "say": "...", "prompt": "...", "options": [...], "recommended": 0}
+{"route": "thing" | "code" | "chat" | "too_big" | "clarify", "say": "...", "prompt": "...", "go": "/...", "options": [...], "recommended": 0}
 
 route:
 - "thing": they want ONE object, prop, statue, building or decoration to exist in the world ("a lighthouse", "put a dragon statue here", "make a treehouse"). Vibey sketches it in seconds and they place it. Cheapest; prefer it whenever a single static thing would satisfy them.
@@ -781,11 +782,42 @@ route:
 ${CLARIFY_RULES}
 - "too_big": a rewrite of the whole Vibe Verse or several worlds at once, cloning another game, or anything far bigger than the Vibe Circus (one new island with a big top, two rideable animals and one mini game). Offer one smaller piece they could ask for instead.
 
-say: what Vibey says back, one to three short warm sentences, plain words, no markdown, never an em dash. For chat, actually answer. For thing or code, say briefly what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece.
+say: what Vibey says back, plain words, no markdown, never an em dash. For thing or code, one or two short warm sentences on what you are about to do. For too_big, explain the limit kindly and suggest a Circus-sized piece. For chat, actually answer, as a friend who knows every corner of the Vibe Verse would: specific and useful first (where it is, how to get there, which key or button, what to do), warm second, up to five sentences when the question needs them.
+go: only for chat, when the answer is about a place they could go: one link from the notes that puts them there, else leave it out. In the notes "?spawn=a|b|c" under a part of Vibe City means "/city?spawn=a", "/city?spawn=b" and so on each drop you at that spot; a world's own route ("/glowtide") or a What's New "(go: ...)" path are links too. Never make one up.
+notes: the message comes with notes about the Vibe Verse picked for this question (the builders' own notes on every world and island, the world list, the latest What's New). They are the truth: answer from them, not from guesses. They are written for developers, so turn them into player words: no file names, code, function names, coordinates or test hooks, and say "E" or "the jump button" rather than a variable. If the notes do not cover it, say plainly you are not sure rather than inventing a place, a key or a feature, and say where they could look (the map with M, What's New). "What's new" means the newest What's New entries, the ones for the world they are on first, with dates in words ("yesterday", "this week").
 options and recommended: only for clarify; leave them out otherwise.
 prompt: for thing or code, the request rewritten as one clear instruction for the tool (keep their details, drop chatter). Otherwise "".
 where: they_are_on is the page they are on, then "| at:" the world's own words for which part of it they are in (a mode, a boss phase, the nearest place in Vibe City), then "| on screen:" words visible on the page (a victory card, a menu, a HUD). A screenshot of what they were looking at may be attached. "Here", "this", "that boss" and "this level" mean exactly that place, so name it in your answer and, for thing or code, write it into the prompt ("in VibeQuest's Metal Mechanics fight, phase 2, the furnace: ..."), so the builder starts in the right spot. Never ask them where they are when this tells you.
 photos: if the message says they attached photos, those go to a code build only (a sketched thing cannot see them), so a request that leans on the photos ("make this", "like the picture") is code. Keep "the photo" or "the attached photos" in the prompt so the builder knows to look.`;
+
+// What Vibey knows: CLAUDE.md and the MCP catalog from main, cut into
+// chunks once and kept for ten minutes (knowledge.ts says why and how).
+let known: { at: number; chunks: Chunk[] } | null = null;
+async function mainFile(path: string): Promise<string | null> {
+  try {
+    if (Deno.env.get("BUILD_GITHUB_TOKEN")) return await ghFile("main", path);
+  } catch {
+    /* then the public copy */
+  }
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/${path}`, { signal: AbortSignal.timeout(5000) })
+    .catch(() => null);
+  return r?.ok ? await r.text() : null;
+}
+async function knowledge(): Promise<Chunk[]> {
+  if (known && Date.now() - known.at < 10 * 60_000) return known.chunks;
+  const [md, cat] = await Promise.all([mainFile("CLAUDE.md"), mainFile("public/mcp/catalog.json")]);
+  let catalog = {};
+  try {
+    catalog = cat ? JSON.parse(cat) : {};
+  } catch {
+    /* no catalog, then */
+  }
+  const chunks = [...(md ? notesChunks(md) : []), ...catalogChunks(catalog)];
+  // A failed fetch is retried in a minute, not kept for ten.
+  if (chunks.length) known = { at: Date.now(), chunks };
+  else if (known) known.at = Date.now() - 9 * 60_000;
+  return chunks.length ? chunks : known?.chunks ?? [];
+}
 
 async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const unlimited = who.admin && body.unlimited === true;
@@ -816,17 +848,26 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
   const photos = Math.max(0, Math.min(MAX_PHOTOS, Math.floor(Number(body.photos) || 0)));
 
   // The cheap guard runs first and needs no model.
-  let out: { route: string; say: string; prompt: string; clarify?: Clarify } | null = !unlimited && tooBig(text)
+  let out: { route: string; say: string; prompt: string; go?: string; clarify?: Clarify } | null = !unlimited && tooBig(text)
     ? { route: "too_big", say: TOO_BIG_SAY, prompt: "" }
     : null;
   let model = out ? "rule" : "";
+  let notes = "";
   if (!out) {
     const key = Deno.env.get("OPENAI_API_KEY");
     if (!key && !Deno.env.get("OPENROUTER_API_KEY")) {
       out = { route: "code", say: "On it.", prompt: text };
       model = "none";
     } else {
-      const user = JSON.stringify({ they_are_on: here, earlier: history || undefined, message: text, attached_photos: photos || undefined });
+      // The last thing they said comes along, so "and how do I get there?"
+      // still finds the place it is about.
+      const lastSaid = (Array.isArray(body.history) ? body.history : []).filter((m: { who?: string }) => m.who !== "vibey")
+        .slice(-1).map((m: { text?: string }) => String(m.text ?? "").slice(0, 300)).join(" ");
+      notes = notesText(pick(await knowledge().catch(() => []), `${text} ${lastSaid}`, here, 14000));
+      const user = JSON.stringify({
+        they_are_on: here, earlier: history || undefined, message: text, attached_photos: photos || undefined,
+        notes: notes || "(the notes could not be loaded this time, so do not guess at details)",
+      });
       const content = screen
         ? [
           { type: "text", text: user },
@@ -875,9 +916,11 @@ async function ask(supabase: Supa, who: Who, body: Record<string, unknown>) {
           // A question without at least two options to tap is just a chat.
           const clarify = route === "clarify" ? cleanClarify(parsed.options, parsed.recommended) : null;
           if (route === "clarify" && !clarify) route = "chat";
+          const go = route === "chat" ? cleanGo(parsed.go, notes) : undefined;
           out = {
             route,
-            say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 600),
+            say: String(parsed.say ?? "").replace(/\s*[\u2014\u2013]\s*/g, ", ").slice(0, 900),
+            ...(go ? { go } : {}),
             prompt: String(parsed.prompt ?? "").slice(0, unlimited ? MAX_PROMPT_UNLIMITED : MAX_PROMPT) || text,
             ...(clarify ? { clarify } : {}),
           };
