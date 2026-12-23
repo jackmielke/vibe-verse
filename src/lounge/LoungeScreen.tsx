@@ -50,11 +50,12 @@ export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = fal
       )}
       {!bare && ready && !failed && (
         <>
-          <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>
+          {/* On its own page the site's Home pill is the way out. */}
+          {over && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>}
           <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", right: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}>
-            <Btn title="Golden hour or blue hour (T)" onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? "Golden hour" : "Blue hour"}</Btn>
-            <Btn title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
-            <Btn title="A slow look round (C)" onClick={() => eng.current?.cinema(true)}>Take it in</Btn>
+            <Btn tight={phone} title="Golden hour or blue hour (T)" onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? "Golden hour" : "Blue hour"}</Btn>
+            <Btn tight={phone} title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{phone ? "Lamps" : lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
+            <Btn tight={phone} title="A slow look round (C)" onClick={() => eng.current?.cinema(true)}>Take it in</Btn>
           </div>
           {film && <button type="button" aria-label="Back to walking" className="absolute inset-0 cursor-pointer" onClick={() => eng.current?.cinema(false)} style={{ background: "transparent" }} />}
           {hud?.line && <div role="status" className="absolute left-1/2 text-center" style={{ transform: "translateX(-50%)", bottom: phone ? 214 : 118, width: "min(560px, 86vw)", color: "#f4ead6", fontFamily: SERIF, fontSize: phone ? 20 : 25, lineHeight: 1.25, textShadow: "0 1px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6)", textWrap: "balance" }}>{hud.line}</div>}
@@ -67,10 +68,10 @@ export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = fal
   );
 }
 
-function Btn({ children, onClick, strong, title }: { children: React.ReactNode; onClick(): void; strong?: boolean; title?: string }) {
+function Btn({ children, onClick, strong, tight, title }: { children: React.ReactNode; onClick(): void; strong?: boolean; tight?: boolean; title?: string }) {
   return (
     <button type="button" title={title} onClick={onClick} className="inline-flex items-center rounded-full text-sm font-medium whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d9b26a] active:scale-[.98]"
-      style={{ minHeight: 40, padding: strong ? "0 20px" : "0 15px", color: strong ? "#1c130a" : "#f4ead6", background: strong ? "#ead2a0" : "rgba(18,12,8,.5)", border: strong ? "0" : "1px solid rgba(244,234,214,.2)", backdropFilter: strong ? undefined : "blur(10px)", WebkitBackdropFilter: strong ? undefined : "blur(10px)", transition: "transform .12s, background .2s" }}>
+      style={{ minHeight: 40, padding: strong ? "0 20px" : tight ? "0 11px" : "0 15px", color: strong ? "#1c130a" : "#f4ead6", background: strong ? "#ead2a0" : "rgba(18,12,8,.5)", border: strong ? "0" : "1px solid rgba(244,234,214,.2)", backdropFilter: strong ? undefined : "blur(10px)", WebkitBackdropFilter: strong ? undefined : "blur(10px)", transition: "transform .12s, background .2s" }}>
       {children}
     </button>
   );

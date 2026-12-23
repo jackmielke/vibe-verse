@@ -919,7 +919,7 @@ const WORLDS_RAW: WorldEntry[] = [
     aliases: ["/lounge"],
     name: "The Owner's Lounge",
     emoji: "🥃",
-    kind: "place",
+    kind: "hangout",
     blurb:
       "One room, made as real as we can make it. The Owner's Lounge aboard The World: walnut and brass, glass along the bar, a grand piano that plays itself, and the sun going down over the ocean. Walk round it, sit down, dim the lamps, stay for blue hour.",
     status: "New: golden hour and blue hour",

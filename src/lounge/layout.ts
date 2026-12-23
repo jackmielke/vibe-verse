@@ -21,7 +21,7 @@ export const SOLIDS: Solid[] = [
   { x: -3.55, z: 2.35, r: 0.8 }, { x: -3.0, z: 2.6, r: 0.8 }, { x: -2.35, z: 2.75, r: 0.35 },   // the piano and its bench
   { box: [5.62, -2.4, 6, 2.4] },                // books
   { box: [0.55, 4.05, 2.65, 4.5] },             // the console
-  { x: 3.35, z: 2.95, r: 0.2 }, { x: -4.95, z: -1.75, r: 0.36 }, { x: 4.75, z: -2.9, r: 0.42 }, { box: [5.0, 3.6, 6, 4.5] }, { x: 4.75, z: 0.2, r: 0.4 },
+  { x: 3.35, z: 2.95, r: 0.2 }, { x: -4.95, z: -1.75, r: 0.36 }, { x: 4.75, z: -2.9, r: 0.42 }, { box: [5.0, 3.6, 7, 5.5] }, { x: 4.75, z: 0.2, r: 0.4 },
   { x: -1.75, z: -1.8, r: 0.2 }, { x: -0.75, z: -1.8, r: 0.2 }, { x: 0.25, z: -1.8, r: 0.2 }, { x: 1.25, z: -1.8, r: 0.2 },   // stools
 ];
 
@@ -63,6 +63,14 @@ export const SPOTS: Spot[] = [
   { id: "painting", kind: "read", x: 1.6, z: 3.5, r: 1.1, verb: "Look at the painting", look: [1.6, 1.7, 4.5], lines: ["The harbour at first light, painted from this window the winter the ship stayed.", "Up close it is only strokes. Three steps back, it is morning."] },
   { id: "chart", kind: "read", x: 5.0, z: 1.2, r: 1.0, verb: "Pull out a book", look: [6, 1.4, 1.2], lines: ["The Voyages of The World, volume nine. The last page is blank and a pencil is tucked into it.", "A tide table from 1987 with a pressed flower at the fourth of June."] },
 ];
+/** What the bar sends over. Mocktails only aboard The World. */
+export const BAR_LINES = [
+  "A sparkling yuzu with a twist, compliments of the Purser.",
+  "The house float: vanilla, cold brew, a gold leaf you are allowed to eat.",
+  "Coconut water, served in the coconut, served on a silver tray.",
+  "A Pemberton Special. He will not tell anybody what is in it. Tastes of summer.",
+  "Hot cocoa with a marshmallow shaped like the ship. Biscuit gets the leftovers.",
+];
 export function nearSpot(x: number, z: number, yaw: number): Spot | null {
   const f = facing(yaw); let best: Spot | null = null, top = 0;
   for (const s of SPOTS) {
@@ -92,5 +100,5 @@ export const SUN_E = [31.0, 18.2, 8.0] as const;
 /** The evening: 0 is golden hour, 1 the blue hour. Weights are already exposed for the eye. */
 export function mixFor(t: number, lamp: number): { golden: number; blue: number; lamps: number } {
   const g = Math.pow(1 - t, 1.6), b = t * t * (3 - 2 * t);
-  return { golden: 0.2 * g, blue: 6.2 * b * t, lamps: lamp * (0.9 + 5.4 * b) };
+  return { golden: 0.2 * g, blue: 6.2 * b * t, lamps: lamp * (0.9 + 6.2 * b) };
 }

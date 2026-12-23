@@ -40,4 +40,7 @@ def setup(sc, work, look):
     if j:
         j.visible_shadow = False
         with bpy.data.libraries.load(f"{work}/lounge.blend") as (f, t): t.objects = ["sheerL", "sheerR"]
-        for o in t.objects: sc.collection.objects.link(o); o.visible_camera = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False
+        for o in t.objects:
+            sc.collection.objects.link(o)
+            if "atlas" in o: del o["atlas"]   # a shadow only, never baked into
+            o.visible_camera = o.visible_diffuse = o.visible_glossy = o.visible_transmission = False

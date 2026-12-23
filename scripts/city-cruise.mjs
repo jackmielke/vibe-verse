@@ -4,7 +4,7 @@
  * and World Landing, stand on every deck and check nobody falls through,
  * ride the tender out and back and fly the helicopter tour. Dev server on 5184.
  *
- *     node scripts/city-cruise.mjs <outDir> [views|night|decks|ride|phone]
+ *     node scripts/city-cruise.mjs <outDir> [views|night|decks|ride|lounge|phone]
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). Rides are clocks, so `__cityCruise.skip(s)` stands in
@@ -24,7 +24,7 @@ let errors = 0;
 let fails = 0;
 page.on("pageerror", (e) => { errors++; console.log("pageerror", String(e).slice(0, 400)); });
 page.on("console", (m) => { if (m.type() === "error" && /cruise|world|shader|THREE|WebGL/i.test(m.text())) { errors++; console.log("console", m.text().slice(0, 400)); } });
-await page.goto("http://127.0.0.1:5184/city?spawn=theworld&holiday=off", { waitUntil: "domcontentloaded" });
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 5184}/city?spawn=${modes.join() === "lounge" ? "lounge" : "theworld"}&holiday=off`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => !!window.__cityCruise && !!window.__cityDebug?.snapshot && !!window.__cityLandmarks, null, { polling: 1000 });
 await page.waitForTimeout(8000);
 const snap = async (name) => { const url = await page.evaluate(() => window.__cityDebug.snapshot()); writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(",")[1], "base64")); console.log("→", name); };
@@ -151,6 +151,31 @@ if (want("ride")) {
   });
   console.log("heli clearance", JSON.stringify(clear));
   if (clear.gap < 2) fails++;
+}
+if (want("lounge")) {
+  // Through the lounge's doors into the real room (src/lounge), and back on deck.
+  await page.evaluate(() => window.__cityCruise.go("lounge"));
+  await page.waitForTimeout(3000);
+  const near = await page.evaluate(() => window.__cityCruise.ui().near?.verb);
+  const before = await page.evaluate(() => window.__cityDebug.player());
+  console.log("near", near);
+  if (!/lounge/i.test(near ?? "")) fails++;
+  await page.evaluate(() => window.__cityCruise.act());
+  await page.waitForSelector("[data-lounge=ready]", { timeout: 120000 });
+  const url = await page.evaluate(() => window.__lounge.shot(2));
+  writeFileSync(`${OUT}/lounge-inside.jpg`, Buffer.from(url.split(",")[1], "base64"));
+  await page.keyboard.down("w");
+  await page.waitForTimeout(2500);
+  await page.keyboard.up("w");
+  console.log("inside", JSON.stringify(await page.evaluate(() => window.__lounge.state().at)));
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("[data-lounge]", { state: "detached" });
+  await page.waitForTimeout(3000);
+  const after = await page.evaluate(() => window.__cityDebug.player());
+  const moved = Math.hypot(after[0] - before[0], after[2] - before[2]);
+  console.log("back on deck, city moved us", moved.toFixed(2), "hook gone", await page.evaluate(() => !window.__lounge));
+  if (moved > 1) fails++;
+  await snap("lounge-back");
 }
 console.log("errors", errors, "fails", fails);
 await browser.close();

@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { loadRoom, LOOKS, type Mat, type RoomData } from "./room";
 import { BLEND_FRAG, DOWN_FRAG, FLAT_VERT, GLASS_FRAG, LENS_FRAG, OUTSIDE_FRAG, OUTSIDE_VERT, PANE_FRAG, SETTLE_FRAG, SURFACE_FRAG, SURFACE_VERT, UP_FRAG } from "./shaders";
-import { EYE, PROBES, SHOTS, SPOTS, START, SUN, SUN_E, WALK, clear, facing, mixFor, nearSpot, settleAt, yawTo, type Spot } from "./layout";
+import { BAR_LINES, EYE, PROBES, SHOTS, SPOTS, START, SUN, SUN_E, WALK, clear, facing, mixFor, nearSpot, settleAt, yawTo, type Spot } from "./layout";
 import { createLoungeAudio, type LoungeAudio } from "./audio";
 
 export interface LoungeHud { spot: { id: string; verb: string } | null; seated: boolean; cinema: boolean; playing: boolean; blue: number; lamp: number; line: string | null }
@@ -154,7 +154,7 @@ export function createLounge(o: LoungeOptions): Lounge {
   }
 
   // ---- You.
-  const at = { x: START.x, y: EYE, z: START.z, yaw: START.yaw, pitch: START.pitch }; const vel = { x: 0, z: 0 }; const look = { yaw: at.yaw, pitch: at.pitch }; let bob = 0, bobK = 0;
+  const at = { x: START.x, y: EYE, z: START.z, yaw: phone ? START.yaw - 0.16 : START.yaw, pitch: START.pitch }; const vel = { x: 0, z: 0 }; const look = { yaw: at.yaw, pitch: at.pitch }; let bob = 0, bobK = 0;
   const keys = new Set<string>(); const stick = { x: 0, y: 0 }; let seat: Spot | null = null, spot: Spot | null = null, walkTo: { x: number; z: number; then?: Spot } | null = null; let line: string | null = null, lineUntil = 0; const said: Record<string, number> = {};
   let film: { i: number; t: number } | null = null; let arrive = o.bare ? 1 : 0; let paused = false; let still = 0; let fov = 52;
   let audio: LoungeAudio | null = null; const sound = () => (audio ??= createLoungeAudio());
@@ -167,7 +167,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     if (s.kind === "door") { o.onDoor(); return; }
     if (s.kind === "piano") { sound().toggle(); return; }
     if (s.kind === "sit") { seat = s; walkTo = null; if (s.seat) look.yaw = near(at.yaw, s.seat.yaw), look.pitch = -0.02; return; }
-    if (s.kind === "bar") { void import("@/city/cruise/layout").then((m) => { const i = (said.bar = (said.bar ?? -1) + 1); say(m.BAR_LINES[i % m.BAR_LINES.length]); }); sound().ice(); return; }
+    if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); say(BAR_LINES[i % BAR_LINES.length]); sound().ice(); return; }
     if (s.lines) { const i = (said[s.id] = (said[s.id] ?? -1) + 1); say(s.lines[i % s.lines.length]); }
   }
   const near = (from: number, to: number) => { let d = (to - from) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return from + d; };
@@ -216,7 +216,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     let from: THREE.Texture = pic, fw = W, fh = H; blooms.forEach((b, i) => { down.uniforms.t.value = from; down.uniforms.px.value.set(1 / fw, 1 / fh); down.uniforms.first.value = i ? 0 : 1; blit(down, b); from = b.texture; fw = b.width; fh = b.height; });
     for (let i = blooms.length - 2; i >= 0; i--) { up.uniforms.t.value = from; up.uniforms.big.value = blooms[i].texture; up.uniforms.px.value.set(1 / fw, 1 / fh); blit(up, ups[i]); from = ups[i].texture; fw = ups[i].width; fh = ups[i].height; }
     // The eye closes a little towards the window, and opens again in the corners.
-    const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); const want = lerp(1.12, lerp(0.7, 0.92, blue), sea); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
+    const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); const want = lerp(1.38, lerp(0.8, 1.08, blue), sea); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
     const l = lens.uniforms; l.t.value = pic; l.glow.value = from; l.size.value.set(W, H); l.uExposure.value = exposure; l.uFade.value = o.bare ? 1 : ease(arrive); blit(lens, null);
   }
 
