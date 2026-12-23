@@ -278,6 +278,8 @@ export interface AskReply {
   prompt: string;
   /** With `clarify`: the choices to tap and the one Vibey would pick. */
   clarify?: { options: Choice[]; recommended: number };
+  /** With `chat`: a path into the site the answer is about ("/city?spawn=commandcenter"). */
+  go?: string;
   credits?: Credits;
 }
 export interface AskTurn {
@@ -285,6 +287,8 @@ export interface AskTurn {
   text: string;
   /** A question Vibey asked, with buttons, until one is tapped. */
   clarify?: { options: Choice[]; recommended: number };
+  /** A place the answer is about, offered as "Take me there". */
+  go?: string;
 }
 
 export const askVibey = (text: string, history: AskTurn[], route: string, photos = 0, screen: string | null = null, unlimited = false) => {

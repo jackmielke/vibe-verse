@@ -196,6 +196,16 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   `clarify` with options before any build (`clarify.ts`). The repo is public,
   so transcripts are too (secrets are scrubbed, like the build-photos
   branches). Neither kind of branch is ever cleaned up.
+- **Vibey answers from the notes** (Jack, Dec 23 2026: it said the Life
+  Star's red button was in The Grove). Every `ask` carries about 14 KB picked
+  for the question from this file and `public/mcp/catalog.json` on main
+  (`knowledge.ts`, keyword scoring, cached 10 min, tested in
+  `src/test/vibeyKnowledge.test.ts`). So **this file is what Vibey knows**:
+  a new place's section, its "where it is" opening paragraph and its
+  `?spawn=` list are how players get correct answers about it. Sections
+  about working on the code (`DEV_ONLY`) are left out. A chat answer about a
+  place can carry `go`, a "Take me there" link the function only lets
+  through if the notes name it (`cleanGo`).
 - **Make a thing** (what the router's `thing` opens) is not a build: it asks
   `vibe-wizard` (`action: "design"`) for ONE Wizard thing, shows it on a
   turntable (`ThingPreview.tsx`, its own small WebGL context), and stores
