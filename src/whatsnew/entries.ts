@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-23-the-world-inside",
+    date: "2026-12-23",
+    emoji: "🚁",
+    title: "Fly The World's helicopter, and walk inside the ship",
+    image: "/whatsnew/2026-12-23-the-world-inside.jpg",
+    body: "The helicopter on The World's bow is yours now: press E on the helipad and fly it anywhere, then land wherever you like. It finds its own way home if you leave it far away. Inside the main deck, walk through the Galley, the Atrium with its golden globe, the Cove with a wall of fish, and the Spa.",
+    tag: "update",
+    route: "/city?spawn=theworld",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-23-angels-turn-up",
     date: "2026-12-23",
     emoji: "✈️",
@@ -109,7 +120,7 @@ export const ENTRIES: WhatsNewEntry[] = [
     emoji: "🛳️",
     title: "The World: a residence ship anchored off Vibe City",
     image: "/whatsnew/2026-12-22-the-world.jpg",
-    body: "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter tour round the city.",
+    body: "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter up yourself.",
     tag: "new",
     route: "/city?spawn=worldlanding",
     world: "Vibe City",

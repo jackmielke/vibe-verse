@@ -3166,7 +3166,9 @@ export default function City() {
     pierRef.current = pier;
     // The World, a residence ship at anchor south of downtown, and World
     // Landing, its jetty off the foot of the x = 60 street.
-    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`) }, { lowDetail: smallScreen });
+    /** E on The World's helipad takes the controls (wired once the mounts exist). */
+    let cruiseFly: (() => void) | null = null;
+    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.() }, { lowDetail: smallScreen });
     scene.add(cruise.group);
     district.boxes.push(...cruise.boxes);
     cruiseRef.current = cruise;
@@ -4360,19 +4362,33 @@ export default function City() {
     const HELI_REST = { x: -9, y: 0.6, z: -9, yaw: Math.PI / 4 };
     const heli = buildHelicopter(HELI_REST);
     scene.add(heli.group);
+    /*
+     * There are two helicopters, the plaza's and The World's (Jack, Dec 23
+     * 2026: "something that we can actually ride around with on this
+     * yacht"). Both are the "helicopter" mount; `flyingHeli` is whichever
+     * one you got into, and each remembers being parked away from home.
+     */
+    const yachtHeli = cruise.heliMount;
+    const helis = [heli, yachtHeli];
+    let flyingHeli: PegasusWorld = heli;
     const mountsInReach = (): Array<[MountKind, PegasusWorld]> => [
-      ["pegasus", pegasus], ["dragon", dragon], ["helicopter", heli],
+      ["pegasus", pegasus], ["dragon", dragon], ["helicopter", heli], ["helicopter", yachtHeli],
       ...(thanksRef.current ? [["turkey", turkey] as [MountKind, PegasusWorld]] : []),
     ];
     const nearestMount = (p: THREE.Vector3): MountKind | null => {
-      for (const [k, c] of mountsInReach()) if (p.distanceTo(c.body.position) < 7) return k;
+      for (const [k, c] of mountsInReach()) {
+        if (p.distanceTo(c.body.position) < 7) {
+          if (k === "helicopter" && !activeMountRef.current) flyingHeli = c;
+          return k;
+        }
+      }
       return null;
     };
     const creatureOf = (k: MountKind) =>
-      k === "dragon" ? dragon : k === "turkey" ? turkey : k === "helicopter" ? heli : pegasus;
+      k === "dragon" ? dragon : k === "turkey" ? turkey : k === "helicopter" ? flyingHeli : pegasus;
     let mountFlight: FlightState | null = null;
-    /** The helicopter has been landed away from its pad and holds that pose. */
-    let parkedHeli = false;
+    /** Helicopters landed away from their pads, holding that pose. */
+    const parkedHelis = new Set<PegasusWorld>();
     let toldHeli = false;
 
     // ---- Sky-island mini games: one per island, paid in $VIBE --------
@@ -8643,8 +8659,8 @@ export default function City() {
           const floor = Math.max(0, supportHeightAt(f.x, f.z, f.y));
           activeMountRef.current = null; setMountKind(null);
           mountFlight = null; skyTagRef.current = false; setSkyTagOn(false);
-          heli.pose = { x: f.x, y: floor + 0.6, z: f.z, yaw: f.yaw, bank: 0, flap: false };
-          parkedHeli = true;
+          flyingHeli.pose = { x: f.x, y: floor + 0.6, z: f.z, yaw: f.yaw, bank: 0, flap: false };
+          parkedHelis.add(flyingHeli);
           vel.set(0, 0, 0);
           player.position.set(f.x + Math.cos(f.yaw) * 2.6, floor + 0.1, f.z - Math.sin(f.yaw) * 2.6);
           peakY = player.position.y; camSnap = true;
@@ -8685,7 +8701,7 @@ export default function City() {
       // The dragon visiting the carrier takes off from the deck, not the island's height.
       const fromDeck = kind === "dragon" && near && dragonWhere === "carrier";
       const startY = kind === "turkey" || kind === "helicopter" || fromDeck ? base.y + (fromDeck ? 2 : 0) : Math.max(base.y, ISLAND_TOP + 2.5);
-      const startYaw = kind === "helicopter" ? (heli.pose?.yaw ?? HELI_REST.yaw) : camYaw + Math.PI;
+      const startYaw = kind === "helicopter" ? (flyingHeli.pose?.yaw ?? flyingHeli.body.rotation.y) : camYaw + Math.PI;
       mountFlight={x:base.x,y:startY,z:base.z,yaw:startYaw,speed:kind === "turkey" ? 10 : kind === "helicopter" ? 0 : 22,lift:0,bank:0};
       if (kind === "helicopter" && !toldHeli) {
         toldHeli = true;
@@ -8695,6 +8711,11 @@ export default function City() {
       activeMountRef.current=kind; setMountKind(kind);
       player.position.set(mountFlight.x,mountFlight.y+MOUNT_SEAT,mountFlight.z);
       camDist=Math.max(camDist,12); camPitch=0.18; camSnap=true; vel.set(0,0,0);
+    };
+    cruiseFly = () => {
+      if (activeMountRef.current) return;
+      flyingHeli = yachtHeli;
+      mountActionRef.current?.("helicopter");
     };
     // Cloud Kingdom: launches and cloud-trampoline bounces briefly lift
     // the vertical speed cap so you can actually reach the sky.
@@ -10065,7 +10086,23 @@ export default function City() {
       act: () => cruiseActRef.current?.(),
       ui: () => cruise.ui(),
       debug: () => cruise.debug(),
-      board: (k: "tender" | "tender-back" | "heli") => cruise.board(k),
+      board: (k: "tender" | "tender-back") => cruise.board(k),
+      /** Take the yacht's helicopter, then steer it with `heliSim`. */
+      fly: () => cruiseFly?.(),
+      heli: () => ({ flying: activeMountRef.current === "helicopter" && flyingHeli === yachtHeli, parked: parkedHelis.has(yachtHeli), flight: mountFlight ? { ...mountFlight } : null, at: yachtHeli.body.position.toArray() }),
+      /** Step the flight `s` seconds at 30 Hz with a held input, no frames. */
+      heliSim: (input: { throttle?: number; steer?: number; flap?: boolean; dive?: boolean }, s: number) => {
+        if (!mountFlight || activeMountRef.current !== "helicopter") return null;
+        const c = { throttle: input.throttle ?? 0, steer: input.steer ?? 0, flap: !!input.flap, dive: !!input.dive };
+        for (let t = 0; t < s; t += 1 / 30) {
+          const floor = supportHeightAt(mountFlight.x, mountFlight.z, mountFlight.y);
+          stepMount(mountFlight, c, 1 / 30, Math.max(0, floor), "helicopter");
+        }
+        flyingHeli.pose = { x: mountFlight.x, y: mountFlight.y, z: mountFlight.z, yaw: mountFlight.yaw, bank: 0, flap: c.flap };
+        player.position.set(mountFlight.x, mountFlight.y + MOUNT_SEAT, mountFlight.z);
+        return { ...mountFlight };
+      },
+      land: () => mountActionRef.current?.(null),
       skip: (s: number) => cruise.skip(s),
       horn: () => cruise.horn(),
       boxes: () => cruise.boxes,
@@ -12474,7 +12511,13 @@ export default function City() {
         }
       }
       dragon.update(dt, now);
-      if (activeMountRef.current !== "helicopter" && !parkedHeli) heli.pose = null;
+      for (const h of helis) {
+        const flying = activeMountRef.current === "helicopter" && flyingHeli === h;
+        // The yacht's chopper, left somewhere far off, is flown home by its
+        // crew once you are well away from it.
+        if (!flying && h === yachtHeli && parkedHelis.has(h) && h.pose && Math.hypot(player.position.x - h.pose.x, player.position.z - h.pose.z) > 400) parkedHelis.delete(h);
+        if (!flying && !parkedHelis.has(h)) h.pose = null;
+      }
       heli.update(dt, now);
       if (turkey.group.visible) turkey.update(dt, now);
       thanks.update(dt, now, camera);

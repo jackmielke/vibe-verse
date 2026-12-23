@@ -17,8 +17,9 @@
  *  - World Landing, a jetty off the foot of the x = 60 street, with a red
  *    carpet and a pavilion.
  *  - Two tenders that run you between the landing and the stern, and a
- *    helicopter that takes you round the city and back. Both are pure
- *    functions of their own clock (`tenderAt`, `heliAt`).
+ *    helicopter on the bow, which you fly yourself (it is one of the
+ *    city's mounts: `heliMount` hands it to the same flight code as the
+ *    plaza's chopper). The tender is a pure function of its clock.
  *  - The horn (synthesised), a steam puff from the funnel, and a few lines at
  *    the bar, the piano, the pool and the telescope.
  *
@@ -32,6 +33,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
+import { buildCruiseInterior } from "./interior";
+import type { PegasusWorld } from "@/components/city/pegasus";
 import { softDot } from "@/city/softDot";
 import {
   BAR_LINES,
@@ -43,8 +46,11 @@ import {
   HALF_B,
   HALF_L,
   HELIPAD,
-  HELI_T,
   HORN_LINES,
+  GALLEY_LINES,
+  CONCIERGE_LINES,
+  AQUARIUM_LINES,
+  SPA_LINES,
   JETTY,
   KEEL,
   LOUNGE,
@@ -72,7 +78,6 @@ import {
   aboard,
   deckName,
   halfBeam,
-  heliAt,
   onLanding,
   shipBoxes,
   tenderAt,
@@ -86,6 +91,8 @@ export { SHIP } from "./layout";
 
 export interface CruiseHost {
   say(text: string, emoji: string): void;
+  /** E on the helipad: take the controls. */
+  fly?(): void;
 }
 
 export interface CruiseUi {
@@ -94,7 +101,7 @@ export interface CruiseUi {
   here: boolean;
   deck: string | null;
   near: { id: Spot["id"]; name: string; emoji: string; verb: string } | null;
-  riding: "tender" | "heli" | null;
+  riding: "tender" | null;
   /** Seconds left on a ride. */
   left: number;
   card: { title: string; lines: string[] } | null;
@@ -118,13 +125,15 @@ export interface Cruise {
   /** E: whatever is in reach. True if something happened. */
   act(p: THREE.Vector3): boolean;
   canAct(p: THREE.Vector3): boolean;
-  riding(): "tender" | "heli" | null;
+  riding(): "tender" | null;
   ride(dt: number): CruiseRideState | null;
   ui(): CruiseUi;
   update(dt: number, player: THREE.Vector3, o: { night: boolean }): void;
   spot(k: CruiseSpot): { pos: THREE.Vector3; yaw: number };
   /** Start a ride straight away (dev hook and spawns). */
-  board(kind: "tender" | "tender-back" | "heli"): void;
+  board(kind: "tender" | "tender-back"): void;
+  /** The helicopter as a city mount: pose null sits it on the pad. */
+  heliMount: PegasusWorld;
   horn(): void;
   /** Jump a running ride forward (SwiftShader runs at a frame a second). */
   skip(seconds: number): void;
@@ -1237,10 +1246,37 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     rotor.position.set(0, 2.8, 0);
     heli.add(rotor);
   }
-  const heliHome = { x: wx(HELIPAD.x), y: MAIN + 0.02, z: wz(HELIPAD.z), yaw: -Math.PI / 2 };
-  heli.position.set(heliHome.x, heliHome.y, heliHome.z);
-  heli.rotation.y = heliHome.yaw;
-  group.add(heli);
+  // The mount's origin sits 0.6 m over the skids, like the plaza's chopper,
+  // so the flight code's ground gap puts the skids on the deck.
+  const HELI_GAP = 0.6;
+  const heliHome = { x: wx(HELIPAD.x), y: MAIN + 0.02 + HELI_GAP, z: wz(HELIPAD.z), yaw: -Math.PI / 2 };
+  const heliBody = new THREE.Group();
+  heliBody.name = "the-world-helicopter-mount";
+  heli.position.set(0, -HELI_GAP, 0);
+  heliBody.add(heli);
+  heliBody.position.set(heliHome.x, heliHome.y, heliHome.z);
+  heliBody.rotation.y = heliHome.yaw;
+  group.add(heliBody);
+  let heliSpin = 0;
+  const heliMount: PegasusWorld = {
+    group: new THREE.Group(),
+    body: heliBody,
+    pose: null,
+    update(dt) {
+      const pose = this.pose;
+      if (pose) {
+        heliBody.position.set(pose.x, pose.y, pose.z);
+        heliBody.rotation.set(pose.flap ? -0.05 : 0.04, pose.yaw, pose.bank * 0.6, "YXZ");
+        heliSpin = Math.min(30, heliSpin + dt * 24);
+      } else {
+        heliBody.position.set(heliHome.x, heliHome.y, heliHome.z);
+        heliBody.rotation.set(0, heliHome.yaw, 0);
+        heliSpin = Math.max(0.4, heliSpin - dt * 8);
+      }
+      rotor.rotation.y += heliSpin * dt;
+    },
+    dispose() {},
+  };
 
   // ---- Steam from the funnel when the horn sounds.
   const puffTex = dot;
@@ -1326,11 +1362,15 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     puffs.forEach((p, i) => (p.t = -i * 0.35));
   };
 
+  // ---- The rooms inside (the Galley, the Atrium, the Cove, the Spa).
+  const interior = buildCruiseInterior({ lowDetail: low });
+  group.add(interior.group);
+
   // ---- State.
   const boxes = shipBoxes();
   let nightK = 0;
   let night = false;
-  let ride: null | { kind: "tender"; tm: (typeof tenders)[number]; outbound: boolean; t: number } | { kind: "heli"; t: number } = null;
+  let ride: null | { kind: "tender"; tm: (typeof tenders)[number]; outbound: boolean; t: number } = null;
   let card: CruiseUi["card"] = null;
   let cardAt: THREE.Vector3 | null = null;
   const lineIdx: Record<string, number> = {};
@@ -1369,13 +1409,6 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     host.say(outbound ? "Pemberton's tender casts off for The World. Sit back." : "Back to Vibe City. Mind the wake.", "🛥️");
     return true;
   };
-  const startHeli = () => {
-    if (ride) return false;
-    ride = { kind: "heli", t: 0 };
-    host.say("Doors closed. A loop of Vibe City, then back to the pad.", "🚁");
-    return true;
-  };
-
   const act = (p: THREE.Vector3) => {
     if (ride) return false;
     const s = nearSpot(p);
@@ -1386,7 +1419,9 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       case "tender-ship":
         return startTender(false) || true;
       case "heli":
-        return startHeli();
+        if (!host.fly) return false;
+        host.fly();
+        return true;
       case "helm":
         horn();
         host.say(nextLine("horn", HORN_LINES), "📯");
@@ -1397,6 +1432,18 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       case "piano":
         chord();
         host.say(nextLine("piano", PIANO_LINES), "🎹");
+        return true;
+      case "galley":
+        host.say(nextLine("galley", GALLEY_LINES), "🍳");
+        return true;
+      case "concierge":
+        host.say(nextLine("concierge", CONCIERGE_LINES), "🛎️");
+        return true;
+      case "aquarium":
+        host.say(nextLine("aquarium", AQUARIUM_LINES), "🐠");
+        return true;
+      case "spa":
+        host.say(nextLine("spa", SPA_LINES), "🧖");
         return true;
       case "pool":
         host.say(nextLine("pool", POOL_LINES), "🏊");
@@ -1418,7 +1465,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
 
   const rideState = (): CruiseRideState | null => {
     if (!ride) return null;
-    if (ride.kind === "tender") {
+    {
       const a = tenderAt(ride.t, ride.outbound);
       // Sit on the aft bench, facing forward.
       const sx = Math.sin(a.yaw);
@@ -1426,10 +1473,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       const bob = Math.sin(clock * 1.3) * 0.06;
       return { x: a.x - sx * 2.5, y: 1.17 + bob, z: a.z - sz * 2.5, yaw: a.yaw, pose: "rest-bench", done: a.done };
     }
-    const h = heliAt(ride.t);
-    const sx = Math.sin(h.yaw);
-    const sz = Math.cos(h.yaw);
-    return { x: h.x + sx * 0.6, y: h.y + 0.9, z: h.z + sz * 0.6, yaw: h.yaw, pose: "rest-bench", done: h.done };
+    return null;
   };
 
   const spot = (k: CruiseSpot) => {
@@ -1455,7 +1499,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
   const finishRide = (): CruiseRideState | null => {
     if (!ride) return null;
     let out: CruiseRideState;
-    if (ride.kind === "tender") {
+    {
       const r = ride;
       r.tm.run = null;
       r.tm.atShip = r.outbound;
@@ -1464,12 +1508,6 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       if (!r.outbound) s.pos.set(JETTY.x, JETTY.top + 0.05, JETTY.z1 - 7);
       out = { x: s.pos.x, y: s.pos.y, z: s.pos.z, yaw: r.outbound ? Math.PI / 2 : Math.PI, pose: "rest-bench", done: true };
       host.say(r.outbound ? "Welcome aboard The World. Up the Grand Stair to the decks." : "World Landing. The tender will wait for you.", r.outbound ? "🌐" : "🛥️");
-    } else {
-      const s = spot("helipad");
-      out = { x: s.pos.x, y: s.pos.y, z: s.pos.z, yaw: s.yaw, pose: "rest-bench", done: true };
-      heli.position.set(heliHome.x, heliHome.y, heliHome.z);
-      heli.rotation.set(0, heliHome.yaw, 0);
-      host.say("Back on the pad. The pilot asks you to sign the logbook.", "🚁");
     }
     ride = null;
     return out;
@@ -1522,15 +1560,8 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       const a = tenderAt(ride.t, ride.outbound);
       placeTender(ride.tm, a.x, a.z, a.yaw, Math.sin(clock * 1.3) * 0.06);
     }
-    if (ride?.kind === "heli") {
-      const h = heliAt(ride.t);
-      heli.position.set(h.x, h.y, h.z);
-      // Lean into the turn a little and nose down when it moves.
-      const ahead = heliAt(ride.t + 1);
-      const turn = Math.atan2(Math.sin(ahead.yaw - h.yaw), Math.cos(ahead.yaw - h.yaw));
-      heli.rotation.set(0.08, h.yaw, -turn * 0.6, "YXZ");
-      rotor.rotation.y += dt * 28;
-    } else if (!far) rotor.rotation.y += dt * 0.4;
+    heliMount.update(dt, 0);
+    interior.update(dt, p, nightK);
     // Steam puffs.
     const fx = wx((FUNNEL.x0 + FUNNEL.x1) / 2);
     for (const pf of puffs) {
@@ -1577,16 +1608,16 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
         deck: here && !onLanding(player.x, player.z) ? deckName(player.x, player.z, player.y) : here ? "World Landing" : null,
         near: s ? { id: s.id, name: s.name, emoji: s.emoji, verb: s.verb } : null,
         riding: ride?.kind ?? null,
-        left: ride ? Math.max(0, Math.ceil((ride.kind === "heli" ? HELI_T : TENDER_T) - ride.t)) : 0,
+        left: ride ? Math.max(0, Math.ceil(TENDER_T - ride.t)) : 0,
         card,
       };
     },
     update,
     spot,
     board: (kind) => {
-      if (kind === "heli") startHeli();
-      else startTender(kind === "tender");
+      startTender(kind === "tender");
     },
+    heliMount,
     horn,
     skip: (seconds) => {
       if (ride) ride.t += seconds;
@@ -1594,11 +1625,12 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     debug: () => ({
       ride: ride ? { kind: ride.kind, t: ride.t } : null,
       tenders: tenders.map((t) => ({ atShip: t.atShip, run: t.run, x: t.mesh.position.x, z: t.mesh.position.z })),
-      heli: heli.position.toArray(),
+      heli: heliBody.position.toArray(),
       night: nightK,
       boxes: boxes.length,
     }),
     dispose: () => {
+      interior.dispose();
       for (const t of trash) t.dispose();
       for (const p of puffs) (p.s.material as THREE.Material).dispose();
       void ac?.close();

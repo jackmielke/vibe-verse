@@ -165,7 +165,7 @@ export const WORLD_FOLK: FolkDef[] = [
     face: E,
     kind: "local",
     lines: [
-      "The helicopter's fuelled and the pilot's bored. Press E on the pad for a loop of the city.",
+      "The helicopter's fuelled and the pilot's off today. Press E on the pad and she's yours. Bring her back in one piece.",
       "From up there you can see the whole of Vibe City, the Wilds and the Life Star. Wave at the Burj.",
       "I keep this deck so clean the gulls check their reflections in it.",
       "Two crew for every resident. I am the one who actually knows where the life jackets are.",
