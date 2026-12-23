@@ -195,9 +195,9 @@ if (mode === "slide") {
   await frames(2);
   const st = await B(() => window.__cityBlueprint.state());
   check(st.travel === "slide" && st.t > 4 && st.t < 10, `and starts from there (${st.t?.toFixed(1)} s in)`);
-  const view = () => page.evaluate(() => document.querySelector("[data-testid=view-switch]")?.dataset.view ?? null);
+  const view = () => B(() => window.__cityView());
   await page.waitForTimeout(400);
-  check((await view()) === "first", "the ride opens in first person, and the switch says so");
+  check((await view()) === "first", "the ride opens in first person, and says so");
   await at("eyes", 8.4, 7);
   await at("eyes-jump", 9.75, 9);
   await at("eyes-drop", 12, 7);
@@ -205,7 +205,7 @@ if (mode === "slide") {
   for (const t of [16.6, 17]) await at(`eyes-${t}`, t, 4);
   await at("eyes-fly", 19, 5);
   await page.keyboard.press("v");
-  await page.waitForFunction(() => document.querySelector("[data-testid=view-switch]")?.dataset.view === "third", null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => window.__cityView() === "third", null, { timeout: 8000 }).catch(() => {});
   check((await view()) === "third", "V switches to third person");
   await at("rapids", 8.4, 7);
   await at("jump", 9.75, 9);

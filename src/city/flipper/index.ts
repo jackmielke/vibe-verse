@@ -75,7 +75,7 @@ export type FlipperEvent =
   | { type: "trick"; text: string; clean: boolean }
   | { type: "leave" };
 
-export interface FlipperShot { eye: THREE.Vector3; look: THREE.Vector3; fov: number }
+export interface FlipperShot { eye: THREE.Vector3; look: THREE.Vector3; fov: number; first?: boolean }
 
 export interface Flipper {
   group: THREE.Group;
@@ -99,7 +99,8 @@ export interface Flipper {
   /** Set once, the frame you climb off: where to stand (in the water). */
   exitPoint(): THREE.Vector3 | null;
   events(): FlipperEvent[];
-  cameraShot(aspect: number): FlipperShot | null;
+  /** `first`: from the saddle. The transform keeps its own camera. */
+  cameraShot(aspect: number, first?: boolean): FlipperShot | null;
   dev: Record<string, unknown>;
   dispose(): void;
 }
@@ -688,7 +689,7 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
       evs = [];
       return e;
     },
-    cameraShot(aspect) {
+    cameraShot(aspect, first) {
       if (phase === "idle") return null;
       const narrow = aspect < 0.8 ? 1.35 : 1;
       if (phase === "transform") {
@@ -709,6 +710,15 @@ export function buildFlipper(o: { world: FlipperWorld; lowDetail: boolean; night
       const r = rider!;
       const fx = Math.sin(r.h), fz = Math.cos(r.h);
       const p = holder.position;
+      if (first) {
+        // Your own eyes on the saddle, over the animal's head; level, not rolling with the flips.
+        seat.getWorldPosition(camEye);
+        // A little back and up, so the head and the fin stay in the picture.
+        camEye.set(camEye.x - fx * 0.9, camEye.y + 1.9, camEye.z - fz * 0.9);
+        camLook.set(camEye.x + fx * 10, camEye.y - 3.4 + 8 * Math.max(-1, Math.min(1, r.vy / Math.max(6, r.speed))), camEye.z + fz * 10);
+        camInit = false;
+        return { eye: camEye, look: camLook, fov: r.boosting ? 76 : 70, first: true };
+      }
       let eye: THREE.Vector3;
       let look: THREE.Vector3;
       if (cine === "breach" && r.air) {

@@ -129,7 +129,8 @@ export interface AngelJets {
   toggleSmoke(): void;
   flying(): boolean;
   ui(player: THREE.Vector3): JetUi;
-  cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
+  /** `first`: from the cockpit, rolling with the jet. */
+  cameraShot(first?: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; up: THREE.Vector3 } | null;
   events(): JetEvent[];
   /**
    * Put the player in a jet that is already in the air: `yaw` is its heading
@@ -1195,8 +1196,17 @@ export function buildAngelJets(opts: JetOptions): AngelJets {
       };
     },
 
-    cameraShot() {
+    cameraShot(first) {
       if (!state) return null;
+      if (first) {
+        // Just over the canopy, so the nose is in the picture.
+        shot.up.set(0, 1, 0).applyQuaternion(state.q);
+        shot.look.set(0, 0, 1).applyQuaternion(state.q);
+        shot.eye.copy(state.pos).addScaledVector(shot.up, 1.5).addScaledVector(shot.look, 1.8);
+        shot.look.multiplyScalar(30).add(shot.eye).addScaledVector(shot.up, -1.5);
+        shot.fov = camFov + 8;
+        return shot;
+      }
       shot.eye.copy(camEye);
       shot.look.copy(camLook);
       shot.up.copy(camUp);

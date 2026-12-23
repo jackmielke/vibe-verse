@@ -306,15 +306,25 @@ a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
 
-## First or third person (one switch, always there)
+## First or third person (V, everywhere)
 
-`ViewSwitch.tsx`, the 1st / 3rd pill under the minimap on every device, and V
-(Jack, Dec 22 2026: "there should always be a button"). It flips `camMode`
-between first and the last third person used. A ride with two views of its own
-answers it instead (`readView` / `flipView` in City.tsx: the lily pad, the
-coaster), and it hides while a ride or game with one fixed view has the camera.
-A new ride with a first person view goes in those two functions, never a new
-button.
+V always changes the perspective, and the same switch is a chip in the More
+menu (`ViewOption.tsx`; ⋯ on a phone). There is deliberately nothing on the
+screen for it: the pill under the minimap was taken off (Jack, Dec 23 2026).
+
+- It flips `camMode` between first and the last third person used. The jets,
+  the Volt Roadster, the sea animals and the Sky Jump take that as `first` in
+  their `cameraShot`; walking, swimming, karts and the flying animals use
+  City's own first person block. The lily pad and the coaster keep a view of
+  their own (`readView` / `flipView` in City.tsx).
+- **A new ride needs a first person view.** Give its `cameraShot` a `first`
+  argument and add it to `twoViews`, or V answers "This one has a single view",
+  which is only right for a game or a film with a fixed camera.
+- `node scripts/city-view.mjs <dir>` gets into each one and presses V.
+- **The near plane follows how far the camera really is** (`orbit`), not how
+  far you scrolled out: indoors and on Planet Blueprint the camera is held at
+  8 m whatever the wheel says, and a near plane for 220 m sliced the walls
+  open, so solid stone looked like a way in.
 
 ## Round solids (you cannot fly through the Moon)
 
@@ -1849,6 +1859,9 @@ what happens, `BlueprintHud.tsx`). It is not the Life Star; they share nothing.
   feet out of a stair, and `keep` ends every frame by putting anybody inside
   the stone back in open air (`solid.ts`). `src/test/cityBlueprintFalls.test.ts`
   runs, hops and jetpacks at 60 to 20 fps; it fails without either.
+- **Nobody gets stuck** (Jack, Dec 23 2026: "it's blocking me"): `glance` slides
+  a body along a curved wall instead of stopping it, walking at a garden wall
+  hops up it (`ledge`), and `wayOut` eases out a body with a shoulder in stone.
 - **Ways up**: jetpack, the Long Vine (Vibe Pier's end bollard, or the raft
   under the planet), or a jet or the Volt Roadster (`catches`, then `dock`).
   Vine, slide and swing are clock functions and go to friends as ride tags

@@ -94,7 +94,7 @@ import { sharedWeatherRow, weatherExpiresIn, weatherFromRow } from "@/city/share
 import { putWorldSetting } from "@/city/worldSettings";
 import { buildChristmas } from "@/city/christmas";
 import { buildParade, PARADE_ROUTE, type UnitKind } from "@/city/parade";
-import { CAM_MODES, flipCamMode, loadCamMode, nextCamMode, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
+import { CAM_MODES, flipCamMode, loadCamMode, nextThird, saveCamMode, chaseYawStep, type CamMode } from "@/city/camMode";
 import { buildTurkey } from "@/city/turkey";
 import {
   buildOcean,
@@ -199,7 +199,7 @@ import { LifeStarHud } from "@/city/lifestar/LifeStarHud";
 import { buildBlueprint, type Blueprint, type BlueprintSpawn } from "@/city/blueprint";
 import { CENTER as BLUEPRINT_AT, R as BLUEPRINT_R } from "@/city/blueprint/layout";
 import { BlueprintHud } from "@/city/blueprint/BlueprintHud";
-import { ViewSwitch, type ViewNow } from "@/components/city/ViewSwitch";
+import { ViewOption, type ViewNow } from "@/components/city/ViewOption";
 import { buildJungle, type Jungle } from "@/city/jungle";
 import { CENTER as JUNGLE_AT, R as JUNGLE_R, type JungleSpawn } from "@/city/jungle/layout";
 import { JungleHud } from "@/city/jungle/JungleHud";
@@ -1051,18 +1051,21 @@ export default function City() {
   if (camMode !== "first") thirdRef.current = camMode;
   /** A ride or a game has the camera and only one view of it (set by the frame loop). */
   const camOwnedRef = useRef(false);
-  /** The 1st / 3rd switch under the minimap, and V. On a ride with two views it is that ride's. */
+  /** V, and the view chip in More. On a ride with two views of its own it is that ride's. */
   const readView = useCallback((): ViewNow | null => {
     const bp = blueprintRef.current, park = parkRef.current;
-    if (bp?.riding() === "slide") return { first: bp.slideFirst(), ride: true };
-    if (park?.riding() === "coaster") return { first: park.ui().view === "pov", ride: true };
-    return camOwnedRef.current ? null : { first: camModeRef.current === "first", ride: false };
+    if (bp?.riding() === "slide") return { first: bp.slideFirst() };
+    if (park?.riding() === "coaster") return { first: park.ui().view === "pov" };
+    return camOwnedRef.current ? null : { first: camModeRef.current === "first" };
   }, []);
   const flipView = useCallback(() => {
     const bp = blueprintRef.current, park = parkRef.current;
     if (bp?.riding() === "slide") return bp.toggleView();
     if (park?.riding() === "coaster") return park.toggleView();
-    if (camOwnedRef.current) return;
+    if (camOwnedRef.current) {
+      toast("This one has a single view", { id: "one-view", duration: 1600 });
+      return;
+    }
     const next = flipCamMode(camModeRef.current, thirdRef.current);
     camModeRef.current = next;
     setCamMode(next);
@@ -7043,6 +7046,11 @@ export default function City() {
         quit: () => golf.quit(),
         entrance: () => golf.entrance.toArray(),
       };
+      // "first", "third", or null while something with a single view has the camera.
+      (window as unknown as Record<string, unknown>).__cityView = () => {
+        const v = readView();
+        return v ? (v.first ? "first" : "third") : null;
+      };
       (window as unknown as Record<string, unknown>).__cityJets = {
         ...angelJets.dev,
         ui: () => angelJets.ui(player.position),
@@ -12064,7 +12072,7 @@ export default function City() {
       const nx = THREE.MathUtils.clamp(pos.x + vel.x * dt, Math.min(-CITY_HALF - 40, TJS_X - 120), MARS_X + 120);
       // South far enough for the Vibe Angels' carrier, whose stern is at 800.
       const nz = THREE.MathUtils.clamp(pos.z + vel.z * dt, MARS_Z - 120, Math.max(CITY_HALF + 40, TJS_Z + 120, 840));
-      collision.slide(pos, vel, nx, nz);
+      collision.slide(pos, vel, nx, nz, thrusting ? undefined : intent);
 
       // Soft personal-space buffer: if someone is still overlapping us,
       // keep a tiny fallback nudge so characters do not get stuck together.
@@ -14812,14 +14820,16 @@ export default function City() {
           const blueShot = starShot ? null : blueprint.cameraShot(camera.aspect);
           const lifeShot = starShot ?? blueShot;
           const rideUp = blueShot?.up;
+          /** V: these rides are flown from your own eyes too. */
+          const own = camModeRef.current === "first" && !xrPresenting;
           const golfShot = golf.cameraShot();
           const launchShot = launch.cameraShot() ?? spaceport.cameraShot();
           const airShot = airport.cameraShot();
-          const jetShot = angelJets.cameraShot();
-          const carShot = roadster.cameraShot();
-          const flipShot = flipper.cameraShot(camera.aspect);
+          const jetShot = angelJets.cameraShot(own);
+          const carShot = roadster.cameraShot(own);
+          const flipShot = flipper.cameraShot(camera.aspect, own);
           const parkShot = park.cameraShot(camera.aspect);
-          const burjShot = parkShot ? null : burj.cameraShot(camera.aspect) ?? wilds.cameraShot(camera.aspect);
+          const burjShot = parkShot ? null : burj.cameraShot(camera.aspect, own) ?? wilds.cameraShot(camera.aspect);
           const flyId = flyoverRef.current;
           flyActive = !enteredRef.current && !xrPresenting && !!flyId && flyId !== "classic";
           const flyShot = flyActive && flyId && flyId !== "classic" ? flyoverShot(flyId, now * 0.001) : null;
@@ -14835,7 +14845,8 @@ export default function City() {
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
           const shot = devS ?? lifeShot ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
-          camOwnedRef.current = !!shot || !!activeMountRef.current || swimming || ridingBad !== null;
+          const twoViews = !!shot && ((shot === jetShot && angelJets.flying()) || shot === carShot || (shot === flipShot && flipper.riding()) || (shot === burjShot && burj.busy()));
+          camOwnedRef.current = (!!shot && !twoViews) || ridingBad !== null;
           if (shot) {
             camera.position.copy(shot.eye);
             // A jet's camera leans into the bank; everything else is upright.
@@ -14846,7 +14857,7 @@ export default function City() {
             camera.lookAt(shot.look);
             camera.up.set(0, 1, 0);
             // On the green you can see yourself holding the putter.
-            if (!(lifeShot && shot === lifeShot && !lifeShot.hideBody) && !golfShot && !(flipShot && shot === flipShot) && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
+            if (!(lifeShot && shot === lifeShot && !lifeShot.hideBody) && !golfShot && !(flipShot && shot === flipShot && !flipShot.first) && !dev?.player && !storyShot?.player && !(shot === metroShot && metroShot?.player) && !(dudeShot && shot === dudeShot) && !(circusShot && ballpark.batting() && shot === circusShot) && !(burjShot && shot === burjShot && !("hideBody" in burjShot && burjShot.hideBody))) modelHolder.visible = false;
           } else if (ridingBad !== null && gunner) {
             // First person from the back seat, looking where you aim.
             const dx = -Math.sin(camYaw);
@@ -14859,7 +14870,7 @@ export default function City() {
               pos.z + dz * Math.cos(pitch) * 10,
             );
             modelHolder.visible = false;
-          } else if (camModeRef.current === "first" && arrivalStart === 0 && !activeMountRef.current && !swimming) {
+          } else if (camModeRef.current === "first" && arrivalStart === 0) {
             // First person (world controls): your own eyes, or the driver's
             // seat. Look with a drag; the guns follow the look.
             const di = drivingKartRef.current;
@@ -14878,10 +14889,12 @@ export default function City() {
             } else {
               const dx = -Math.sin(camYaw);
               const dz = -Math.cos(camYaw);
-              camera.position.set(pos.x + dx * 0.25, pos.y + 1.62, pos.z + dz * 0.25);
+              // Swimming flat out, your head is out in front rather than up on top.
+              const eyeUp = swimming ? THREE.MathUtils.lerp(1.62, 0.55, swimProne) : 1.62;
+              camera.position.set(pos.x + dx * 0.25, pos.y + eyeUp, pos.z + dz * 0.25);
               camera.lookAt(
                 pos.x + dx * Math.cos(pitch) * 10,
-                pos.y + 1.62 - Math.sin(pitch) * 10,
+                pos.y + eyeUp - Math.sin(pitch) * 10,
                 pos.z + dz * Math.cos(pitch) * 10,
               );
               modelHolder.visible = false;
@@ -14963,7 +14976,12 @@ export default function City() {
         // Out of your own eyes the zoom you left behind means nothing: a pad or
         // a doorway is an arm's length away.
         const ownEyes = blueprint.riding() === "slide" || (camModeRef.current === "first" && !camOwnedRef.current);
-        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(camDist * 0.02, 0.12, 6);
+        // How far off the camera really is, not how far out you scrolled: a room
+        // or a wall holds it close, and 2% of a god view is then a slice out of
+        // everything in front of you. On Planet Blueprint that drew solid walls
+        // as openings you could not walk into (Jack, Dec 23 2026).
+        const orbit = Math.min(camDist, camera.position.distanceTo(player.position));
+        const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(orbit * 0.02, 0.12, 6);
         if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
           camera.near = wantNear;
           camera.updateProjectionMatrix();
@@ -16387,7 +16405,6 @@ export default function City() {
           hidden={!!cabinetGame || cinemaFull || !!royaleHud}
         />
       )}
-      {entered && !isLive && <ViewSwitch read={readView} onToggle={flipView} isTouch={isTouch} hidden={!!cabinetGame || cinemaFull || !!royaleHud} />}
 
       {/* World controls: day/night toggle + character picker. The
           blur() calls keep focus off the buttons so Space stays on
@@ -16518,15 +16535,16 @@ export default function City() {
             >
               📖 Story
             </button>
+            <ViewOption read={readView} onToggle={flipView} isTouch={isTouch} className={deskMoreCls} />
             <button
               onClick={(e) => {
-                const next = nextCamMode(camMode);
+                const next = nextThird(camMode);
                 setCamMode(next);
                 saveCamMode(next);
                 e.currentTarget.blur();
               }}
-              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "default" ? "" : "text-sky-300"} ${deskMoreCls}`}
-              title="Camera: Default (drag to look), Chase (follows where you face) or First person"
+              className={`glass-panel rounded-full px-3.5 py-2 text-xs transition-colors hover:bg-muted/50 ${camMode === "chase" ? "text-sky-300" : ""} ${camMode === "first" ? "hidden" : deskMoreCls}`}
+              title="Third person camera: Default (drag to look) or Chase (follows where you face)"
               data-testid="camera-mode-toggle"
             >
               {CAM_MODES[camMode].emoji} {CAM_MODES[camMode].label}
@@ -16911,7 +16929,7 @@ export default function City() {
                 e.currentTarget.blur();
               }}
               className="hidden md:inline-block glass-panel rounded-full px-3.5 py-2 text-xs hover:bg-muted/50 transition-colors"
-              title={deskMore ? "Fewer buttons" : "Camera, Can die, Stickers, jetpack, fall damage and the Wizard"}
+              title={deskMore ? "Fewer buttons" : "First or third person, camera, Can die, Stickers, jetpack, fall damage and the Wizard"}
               aria-expanded={deskMore}
               data-testid="hud-more"
             >

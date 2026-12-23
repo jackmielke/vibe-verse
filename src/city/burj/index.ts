@@ -93,7 +93,8 @@ export interface Burj {
   busy(): boolean;
   airborne(): boolean;
   heading(): number;
-  cameraShot(aspect: number): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
+  /** `first`: your own eyes, in the capsule (null, City has you there) and on the jump. */
+  cameraShot(aspect: number, first?: boolean): { eye: THREE.Vector3; look: THREE.Vector3; fov: number; hideBody?: boolean } | null;
   steer(s: number): void;
   brake(on: boolean): void;
   pull(): void;
@@ -1188,8 +1189,16 @@ vec3 burjHue(float h) {
     heading() {
       return jumper ? jumper.heading : rideYaw;
     },
-    cameraShot(aspect) {
+    cameraShot(aspect, first) {
       const wide = aspect < 0.9;
+      if (first) {
+        if (!jumper) return null;
+        const j = jumper, hx = Math.sin(j.heading), hz = Math.cos(j.heading);
+        camEye.set(j.x + hx * 0.3, j.y + 1.62, j.z + hz * 0.3);
+        camLook.set(camEye.x + hx * 6, camEye.y - (j.phase === "fall" ? 6 : 3), camEye.z + hz * 6);
+        camInit = false;
+        return { eye: camEye, look: camLook, fov: wide ? 82 : 72, hideBody: true };
+      }
       if (ride) {
         // Outside the glass, swinging round as the city drops away.
         const u = Math.min(1, ride.t / RIDE.secs);

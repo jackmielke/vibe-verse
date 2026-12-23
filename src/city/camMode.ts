@@ -24,14 +24,14 @@ export const CAM_MODES: Record<CamMode, { label: string; emoji: string }> = {
   first: { label: "First person", emoji: "👀" },
 };
 
-const ORDER: CamMode[] = ["default", "chase", "first"];
 const KEY = "city.camMode";
 
-export function nextCamMode(m: CamMode): CamMode {
-  return ORDER[(ORDER.indexOf(m) + 1) % ORDER.length];
+/** The two third person cameras, for the chip beside the view one in More. */
+export function nextThird(m: CamMode): CamMode {
+  return m === "chase" ? "default" : "chase";
 }
 
-/** The 1st / 3rd switch and V: into your own eyes, or back to the third person you use. */
+/** V, and the view chip in More: into your own eyes, or back to the third person you use. */
 export function flipCamMode(m: CamMode, third: CamMode = "default"): CamMode {
   return m === "first" ? (third === "first" ? "default" : third) : "first";
 }

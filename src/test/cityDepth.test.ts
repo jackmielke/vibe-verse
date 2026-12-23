@@ -24,9 +24,11 @@ const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf8")
 describe("the city's depth budget", () => {
   it("scales the camera's near plane with the zoom", () => {
     const src = read("src", "pages", "City.tsx");
-    // A constant near plane is the bug. It has to come from camDist, because
-    // camDist is precisely how far away the thing being looked at is.
-    expect(src).toMatch(/wantNear\s*=\s*THREE\.MathUtils\.clamp\(\s*camDist\s*\*/);
+    // A constant near plane is the bug. It comes from how far the camera really
+    // is: camDist is only the zoom asked for, and somewhere that holds the
+    // camera close (Planet Blueprint) a near plane for camDist slices the walls.
+    expect(src).toMatch(/orbit = Math\.min\(camDist, camera\.position\.distanceTo\(player\.position\)\)/);
+    expect(src).toMatch(/wantNear = .*THREE\.MathUtils\.clamp\(orbit \* 0\.02/);
     expect(src).toContain("camera.updateProjectionMatrix()");
     // And VR has to get the tight one back, or a headset entered from a
     // god-view zoom clips away the room you are standing in.
