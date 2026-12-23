@@ -166,14 +166,37 @@ def veins(n, seed, f, warp, sharp, octv):
                 a *= 0.72; p *= 2
             out[j, i] = m
     return out
+@nb.njit(parallel=True, fastmath=True)
+def cracks(wx, wy, c, seed):
+    """Broken stone: how far each point is from the nearest crack (metres/c), which piece it is in, and a number for that crack."""
+    h, w = wx.shape; d = np.empty((h, w), np.float32); pid = np.empty((h, w), np.float32); eid = np.empty((h, w), np.float32)
+    for j in nb.prange(h):
+        for i in range(w):
+            x = (i/w+wx[j, i])*c; y = (j/h+wy[j, i])*c; ix = int(math.floor(x)); iy = int(math.floor(y)); b = 9.0; bx = by = 0.0; bk = 0.0
+            for q in range(iy-2, iy+3):
+                for p in range(ix-2, ix+3):
+                    u = p+h2(p % c, q % c, seed)-x; v = q+h2(p % c, q % c, seed+7)-y; e = u*u+v*v
+                    if e < b: b = e; bx = u; by = v; bk = h2(p % c, q % c, seed+3)
+            m = 9.0; mk = 0.0
+            for q in range(iy-3, iy+4):
+                for p in range(ix-3, ix+4):
+                    u = p+h2(p % c, q % c, seed)-x; v = q+h2(p % c, q % c, seed+7)-y; du = u-bx; dv = v-by; L = math.sqrt(du*du+dv*dv)
+                    if L < 1e-5: continue
+                    e = ((u+bx)*du+(v+by)*dv)*0.5/L
+                    if e < m: m = e; mk = h2(p % c, q % c, seed+3)
+            d[j, i] = m; pid[j, i] = bk; eid[j, i] = (bk+mk) % 1.0
+    return d, pid, eid
 if want("verde"):
-    n = 2048
-    v1 = veins(n, 5, 2, 0.34, 26, 4); v2 = veins(n, 77, 5, 0.22, 14, 4)
-    cloud = fbm(n, n, 4, 4, 7, 9, 0.62); cl2 = fbm(n, n, 9, 9, 6, 19, 0.6)
-    c = mix(rgb("0b1a14"), rgb("2c4a3a"), np.clip((cloud-0.36)*2.3, 0, 1)**1.4)
-    c = mix(c, rgb("06100c")*np.ones_like(c), np.clip((cl2-0.52)*3.4, 0, 0.85))
-    c = mix(c, rgb("7f9a86")*np.ones_like(c), np.clip(v2*0.55, 0, 1))
-    c = mix(c, rgb("e6e4d6")*np.ones_like(c), np.clip(v1*1.1-0.08, 0, 1)*0.9)
+    # Verde Alpi: dark serpentine, broken and healed with calcite. Hard edged veins, a few wide ones.
+    n = 2048; f = lambda c, o, k, g=0.55: fbm(n, n, c, c, o, k, g)-0.5
+    wx, wy = f(5, 6, 31)*0.16+f(40, 4, 51)*0.012, f(5, 6, 41)*0.16+f(40, 4, 61)*0.012; grain = f(48, 5, 71, 0.75); cloud = f(5, 7, 9, 0.62); patch = f(3, 4, 23)
+    c = mix(rgb("0c1c15"), rgb("23402f"), np.clip(0.42+cloud*2.0+grain*1.1, 0, 1)); pale = np.zeros((n, n), np.float32)
+    for k, (cells, wide, keep, lum) in enumerate(((4, 0.020, 0.62, 0.95), (9, 0.022, 0.42, 0.72), (23, 0.030, 0.34, 0.40))):
+        d, pid, eid = cracks(wx*(1+k*0.12), wy*(1-k*0.1), cells, 100+k*17)
+        c = c*(1+(pid-0.5)*(0.55, 0.42, 0.25)[k])[..., None]
+        w = wide*np.clip((keep-eid)/keep, 0, 1)**1.6*np.clip(0.75+f(14, 4, 81+k)*3.2+patch*1.2, 0, 2.2); px = cells/n
+        pale = np.maximum(pale, np.clip((w-d)/(px*1.3)+0.5, 0, 1)*(w > px*0.3)*lum)
+    vein = mix(rgb("9db3a0"), rgb("e4e6da"), np.clip(0.55+f(30, 5, 91)*2.6, 0, 1)); c = mix(np.clip(c, 0, 1), vein, pale*np.clip(0.82+grain*1.6, 0, 1))
     save("verde_c", c)
 if want("calacatta"):
     n = 2048
