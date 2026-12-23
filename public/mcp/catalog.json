@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T02:41:58.519Z",
+ "generated": "2026-12-23T03:09:12.401Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4510,6 +4510,14 @@
  "whatsNew": [
   {
    "date": "2026-12-23",
+   "emoji": "👀",
+   "title": "V changes your view in everything",
+   "body": "Press V in Vibe City to switch between first and third person, now in the jets, the flying car, on the sea animals, the dragon and the Sky Jump too. It is also in the More menu, and the switch under the map is gone. On Planet Blueprint, walls no longer look like openings when you are zoomed out, you no longer catch on them, and you can walk straight up the garden terraces.",
+   "route": "/city?spawn=blueprint",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-23",
    "emoji": "🚁",
    "title": "Fly The World's helicopter, and walk inside the ship",
    "body": "The helicopter on The World's bow is yours now: press E on the helipad and fly it anywhere, then land wherever you like. It finds its own way home if you leave it far away. Inside the main deck, walk through the Galley, the Atrium with its golden globe, the Cove with a wall of fish, and the Spa.",
@@ -4544,7 +4552,7 @@
    "date": "2026-12-22",
    "emoji": "👀",
    "title": "First person, one tap away",
-   "body": "There is a 1st and 3rd person switch right under the map in Vibe City now, on phones too. V does the same on a keyboard. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
+   "body": "Press V in Vibe City to switch between first and third person, or find it in the More menu. The lily pad ride on Planet Blueprint opens in first person, so you go over the drops with your own eyes. Drag to look around on the way down.",
    "route": "/city?spawn=thepour",
    "world": "Vibe City"
   },
@@ -4978,14 +4986,6 @@
    "title": "Vibe City: other players now show their whole jet when flying",
    "body": "When someone flies a Vibe Angels jet, everybody else now sees that jet, in the same type and paint, banking and pitching as they fly, with the engine flames lighting when they hit the burner. The pilot's little character is hidden while they sit in the cockpit.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-15",
-   "emoji": "🎢",
-   "title": "Vibe Park: a whole theme park island",
-   "body": "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
-   "route": "/city?spawn=park",
    "world": "Vibe City"
   }
  ]
