@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T02:28:41.821Z",
+ "generated": "2026-12-23T02:41:58.519Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4510,6 +4510,14 @@
  "whatsNew": [
   {
    "date": "2026-12-23",
+   "emoji": "🚁",
+   "title": "Fly The World's helicopter, and walk inside the ship",
+   "body": "The helicopter on The World's bow is yours now: press E on the helipad and fly it anywhere, then land wherever you like. It finds its own way home if you leave it far away. Inside the main deck, walk through the Galley, the Atrium with its golden globe, the Cove with a wall of fish, and the Spa.",
+   "route": "/city?spawn=theworld",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-23",
    "emoji": "✈️",
    "title": "Clearer skies, and Angels on the deck",
    "body": "The Sky Rings only show up once you are flying a jet, so the bay is clear from the ground. The ground crew on the carrier now swaps a jet every few minutes, so a Vibe Angel turns up often and the rare Golden Angel every so often. Keep checking the flight line.",
@@ -4560,7 +4568,7 @@
    "date": "2026-12-22",
    "emoji": "🛳️",
    "title": "The World: a residence ship anchored off Vibe City",
-   "body": "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter tour round the city.",
+   "body": "A 210 metre ship of private homes has dropped anchor off the south shore, wintering here after the residents voted 82 to 81 (Biscuit the pug broke the tie). Take the tender from the red carpet jetty, climb the Grand Stair past five terrace decks to the infinity pool, and visit the Owner's Lounge and the bridge. Read the voyage board, sound the horn, or take the helicopter up yourself.",
    "route": "/city?spawn=worldlanding",
    "world": "Vibe City"
   },
@@ -4978,14 +4986,6 @@
    "title": "Vibe Park: a whole theme park island",
    "body": "The coaster moved to its own island south-east of the city and grew up. Hypernova climbs 54 m, drops at 64 degrees, then runs a vertical loop, a zero-g roll, a camelback and a banked helix, and you ride it from the front seat (V switches to a chase view). Sky Drop lifts you 60 m and lets go, and Star Swing flings you out over the water. Walk the boardwalk off the Wilds Bridge, or use ?spawn=park.",
    "route": "/city?spawn=park",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-14",
-   "emoji": "📱",
-   "title": "Vibe City loads on phones again",
-   "body": "On some phones Vibe City sat on its loading screen forever. The city now uses far less memory on a phone while it builds, so it gets through the loading screen to Choose Your Character.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
