@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Joystick } from "@/magician/ui/Joystick";
 import { GuestList, Talk } from "./Company";
 import { createLounge, type Lounge, type LoungeHud } from "./engine";
+import { LOUNGE } from "./lounge";
+import type { RoomDef } from "./def";
 
 export function isPhone(): boolean {
   try { return window.matchMedia("(max-width: 640px)").matches || (window.matchMedia("(pointer: coarse)").matches && Math.min(window.innerWidth, window.innerHeight) < 900); } catch { return false; }
@@ -14,20 +16,20 @@ export function isPhone(): boolean {
 const SERIF = "'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
 const BODY = "Manrope, system-ui, sans-serif";
 
-export interface LoungeScreenProps { onLeave(): void; leaveLabel: string; /** 0 golden hour, 1 blue hour. */ blue?: number; over?: boolean; bare?: boolean }
+export interface LoungeScreenProps { /** Another room to run with the same doors and buttons. */ def?: RoomDef; onLeave(): void; leaveLabel: string; /** 0 golden hour, 1 blue hour. */ blue?: number; over?: boolean; bare?: boolean }
 
-export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = false, bare = false }: LoungeScreenProps) {
+export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = false, bare = false, def = LOUNGE }: LoungeScreenProps) {
   const host = useRef<HTMLDivElement>(null); const eng = useRef<Lounge | null>(null); const leave = useRef(onLeave); leave.current = onLeave;
   const [phone] = useState(isPhone); const [f, setF] = useState(0); const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [hud, setHud] = useState<LoungeHud | null>(null); const [hint, setHint] = useState(true); const [run, setRun] = useState(0); const [list, setList] = useState(false);
 
   useEffect(() => {
     if (!host.current) return; setReady(false); setFailed(false); setF(0);
     let e: Lounge | null = null;
-    try { e = createLounge({ container: host.current, phone, blue, bare, swallowKeys: over, onProgress: setF, onReady: () => setReady(true), onHud: setHud, onDoor: () => leave.current(), onError: (x) => { console.error("[lounge]", x); setFailed(true); } }); eng.current = e; } catch (x) { console.error("[lounge]", x); setFailed(true); }
+    try { e = createLounge({ def, container: host.current, phone, blue, bare, swallowKeys: over, onProgress: setF, onReady: () => setReady(true), onHud: setHud, onDoor: () => leave.current(), onError: (x) => { console.error("[lounge]", x); setFailed(true); } }); eng.current = e; } catch (x) { console.error("[lounge]", x); setFailed(true); }
     return () => { eng.current = null; e?.dispose(); };
     // The evening you arrive in is the one you came through the door with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, over, bare, run]);
+  }, [phone, over, bare, run, def]);
   useEffect(() => { if (!ready) return; const t = window.setTimeout(() => setHint(false), 9000); return () => clearTimeout(t); }, [ready]);
   useEffect(() => { const h = (ev: KeyboardEvent) => { if (ev.key === "Escape" && !hud?.cinema && !hud?.talk && !list) leave.current(); }; if (!over) return; document.addEventListener("keydown", h, true); return () => document.removeEventListener("keydown", h, true); }, [over, hud?.cinema, hud?.talk, list]);
   // Two familiar faces are already up here, so the room is never empty the first time.
@@ -40,14 +42,14 @@ export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = fal
       <div ref={host} className="absolute inset-0" />
       {!bare && !ready && !failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8" style={{ color: "#e9dcc3" }}>
-          <div style={{ fontFamily: SERIF, fontSize: phone ? 38 : 56, lineHeight: 1.02, letterSpacing: "-.01em" }}>The Owner's Lounge</div>
-          <div className="mt-3 text-sm" style={{ color: "#a08f76" }}>On the sun deck of The World</div>
-          <div className="mt-9 h-px overflow-hidden" style={{ width: 180, background: "rgba(233,220,195,.18)" }} role="progressbar" aria-label="Opening the lounge" aria-valuenow={Math.round(f * 100)}><div className="h-full" style={{ width: `${Math.max(3, f * 100)}%`, background: "#d9b26a", transition: "width .35s ease-out" }} /></div>
+          <div style={{ fontFamily: SERIF, fontSize: phone ? 38 : 56, lineHeight: 1.02, letterSpacing: "-.01em" }}>{def.words.title}</div>
+          <div className="mt-3 text-sm" style={{ color: "#a08f76" }}>{def.words.place}</div>
+          <div className="mt-9 h-px overflow-hidden" style={{ width: 180, background: "rgba(233,220,195,.18)" }} role="progressbar" aria-label={def.words.opening} aria-valuenow={Math.round(f * 100)}><div className="h-full" style={{ width: `${Math.max(3, f * 100)}%`, background: "#d9b26a", transition: "width .35s ease-out" }} /></div>
         </div>
       )}
       {failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8 gap-5" style={{ color: "#e9dcc3" }}>
-          <div style={{ fontFamily: SERIF, fontSize: 34 }}>The lounge could not open on this device.</div>
+          <div style={{ fontFamily: SERIF, fontSize: 34 }}>This room could not open on this device.</div>
           <div className="flex gap-3"><Btn onClick={() => setRun((n) => n + 1)}>Try again</Btn><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>
         </div>
       )}
@@ -56,13 +58,13 @@ export default function LoungeScreen({ onLeave, leaveLabel, blue = 0, over = fal
           {/* On its own page the site's Home pill is the way out. */}
           {over && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>}
           <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", right: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}>
-            <Btn tight={phone} title="Golden hour or blue hour (T)" onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{phone ? (late ? "Golden" : "Blue") : late ? "Golden hour" : "Blue hour"}</Btn>
+            <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? (phone ? def.words.dayShort : def.words.day) : phone ? def.words.nightShort : def.words.night}</Btn>
             <Btn tight={phone} title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{phone ? "Lamps" : lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
             <Btn tight={phone} title="Who is here" onClick={() => setList((v) => !v)}>Guests</Btn>
             <Btn tight={phone} title="A slow look round (C)" onClick={() => eng.current?.cinema(true)}>{phone ? "View" : "Take it in"}</Btn>
           </div>
           {list && !film && <GuestList phone={phone} guests={hud?.guests ?? []} full={!!hud?.full} onInvite={(id) => { eng.current?.invite(id); setHint(false); }} onHome={(k) => eng.current?.sendHome(k)} onEverybodyHome={() => eng.current?.allHome()} onClose={() => setList(false)} />}
-          {talk && !film && <Talk key={talk.key} phone={phone} who={talk} look={late ? "night" : "sunset"} onClose={() => eng.current?.hush()} />}
+          {talk && !film && <Talk key={talk.key} room={def.words.chat} phone={phone} who={talk} look={late ? def.words.nightLook : def.words.dayLook} onClose={() => eng.current?.hush()} />}
           {film && <button type="button" aria-label="Back to walking" className="absolute inset-0 cursor-pointer" onClick={() => eng.current?.cinema(false)} style={{ background: "transparent" }} />}
           {hud?.line && <div role="status" className="absolute left-1/2 text-center" style={{ transform: "translateX(-50%)", bottom: phone ? 214 : 118, width: "min(560px, 86vw)", color: "#f4ead6", fontFamily: SERIF, fontSize: phone ? 20 : 25, lineHeight: 1.25, textShadow: "0 1px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6)", textWrap: "balance" }}>{hud.line}</div>}
           {!film && !talk && !(phone && list) && (hud?.spot || hud?.seated) && <div className="absolute left-1/2" style={{ transform: "translateX(-50%)", bottom: phone ? 158 : 54 }}><Btn strong onClick={() => eng.current?.act()}>{!phone && <kbd className="mr-2 rounded px-1.5 py-0.5 text-xs" style={{ background: "rgba(20,14,8,.16)", fontFamily: BODY }}>E</kbd>}{hud.seated ? "Get up" : hud.spot!.verb}</Btn></div>}

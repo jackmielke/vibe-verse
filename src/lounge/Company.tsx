@@ -58,13 +58,13 @@ type Line = { role: "user" | "assistant"; content: string };
 const said = new Map<string, Line[]>();
 const SHY = ["Ask me again in a minute. I am watching the light.", "I had a very good answer to that and the sea took it.", "Let us just listen to the room for a bit."];
 
-export function Talk({ phone, who, look, onClose }: { phone: boolean; who: { id: string; label: string; hello: string }; look: "sunset" | "night"; onClose(): void }) {
+export function Talk({ phone, who, look, room, onClose }: { phone: boolean; room: string; who: { id: string; label: string; hello: string }; look: "sunset" | "night"; onClose(): void }) {
   const [lines, setLines] = useState<Line[]>(() => said.get(who.id) ?? [{ role: "assistant", content: who.hello }]); const [draft, setDraft] = useState(""); const [busy, setBusy] = useState(false); const input = useRef<HTMLInputElement>(null); const alive = useRef(true);
   useEffect(() => { alive.current = true; if (!phone) input.current?.focus(); return () => { alive.current = false; }; }, [phone]);
   useEffect(() => { said.set(who.id, lines); }, [who.id, lines]);
   const send = async () => {
     const text = draft.trim().slice(0, 300); if (!text || busy) return; setDraft(""); setBusy(true); const next: Line[] = [...lines, { role: "user", content: text }]; setLines(next); let reply = "";
-    try { const { data, error } = await supabase.functions.invoke("folk-chat", { body: { id: `lg:${who.id}`, messages: next.slice(-10), look } }); if (!error && typeof (data as { reply?: unknown } | null)?.reply === "string") reply = (data as { reply: string }).reply; } catch { /* they go quiet instead */ }
+    try { const { data, error } = await supabase.functions.invoke("folk-chat", { body: { id: `${room}:${who.id}`, messages: next.slice(-10), look } }); if (!error && typeof (data as { reply?: unknown } | null)?.reply === "string") reply = (data as { reply: string }).reply; } catch { /* they go quiet instead */ }
     if (!alive.current) { said.set(who.id, [...next, { role: "assistant", content: reply || SHY[0] }]); return; }
     setLines([...next, { role: "assistant", content: reply || SHY[next.length % SHY.length] }]); setBusy(false);
   };

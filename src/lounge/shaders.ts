@@ -1,5 +1,5 @@
 /**
- * Everything the lounge draws with. The light itself was computed offline
+ * Everything a photoreal room draws with (what differs between rooms is in def.ts). The light itself was computed offline
  * (scripts/lounge), so nothing here is a light source to three: surfaces read
  * what reached them from a lightmap and what they mirror from blurred
  * pictures of the room, and the shaders' job is to put those together
@@ -8,7 +8,9 @@
  * World axes: +x the back wall, -x the glass and the sea, y up, -z the bar.
  */
 
-/** Shared by every surface: the room's reflections, the sky and the sea. */
+import type { RoomDef } from "./def";
+
+/** Shared by every surface: the room's reflections, and the room's own code. */
 export const COMMON = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -17,15 +19,10 @@ uniform sampler2D tProbes;
 uniform vec4 uLevel[7];      // width, height, first texel row, roughness
 uniform vec4 uAtlas;         // atlas width, height, pad, scale of the sizes above
 uniform vec3 uProbeAt[3];
-uniform sampler2D tSkyA;     // golden hour
-uniform sampler2D tSkyB;     // blue hour
-uniform sampler2D tWaves;    // slopes of a patch of sea
-uniform vec4 uSkyMix;        // golden weight, blue weight, their k
 uniform vec3 uSun;           // towards the sun
 uniform vec3 uSunE;          // its light on a surface facing it, exposed
 uniform float uTime;
 uniform vec3 uEye;
-uniform float uRoll;
 uniform float uFrame;
 float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 float sq(float x) { return x * x; }
@@ -44,14 +41,10 @@ vec3 blurred(int probe, vec3 d, float r) {
   return mix(level(a, probe, uv), level(a + 1, probe, uv), t);
 }
 vec3 even(int probe, vec3 d) { return level(6, probe, lonlat(d)); }
-/** Which of the three pictures to believe, by where you are in the room. */
-vec3 whichProbe(vec3 p) {
-  float bar = smoothstep(-.7, -1.7, p.z), piano = smoothstep(-1.3, -2.3, p.x) * smoothstep(-.9, .1, p.z);
-  return vec3((1. - bar) * (1. - piano), bar, (1. - bar) * piano);
-}
+//ROOM
 /** Where a ray from p leaves the room, seen from a probe. */
 vec3 toWall(vec3 p, vec3 d, vec3 at) {
-  vec3 lo = vec3(-6.04, 0., -4.5), hi = vec3(6., 3.04, 4.5);
+  vec3 lo = ROOM_LO, hi = ROOM_HI;
   vec3 q = clamp(p, lo + .01, hi - .01), t = (mix(lo, hi, step(0., d)) - q) / (d + sign(d) * 1e-5 + 1e-6);
   return q + d * min(t.x, min(t.y, t.z)) - at;
 }
@@ -65,18 +58,13 @@ vec3 evenly(vec3 d, vec3 w) {
   for (int i = 0; i < 3; i++) if (w[i] > .004) c += w[i] * even(i, d);
   return c;
 }
-vec3 undo(vec3 e, float k) { e = min(e * e, vec3(.9965)); return k * e / (1. - e); }
-/** The sky, as if you stood on deck. b blurs it (in mips). */
-vec3 sky(vec3 d, float b) {
-  float a = atan(-d.z, -d.x), el = degrees(asin(clamp(d.y, -1., 1.)));
-  vec2 uv = vec2(.5 + degrees(a) / 190., (el + 1.) / 63.);
-  uv = clamp(uv, vec2(.002, .0165), vec2(.998));
-  vec3 c = vec3(0.);
-  if (uSkyMix.x > 0.) c += uSkyMix.x * undo(textureLod(tSkyA, uv, b).rgb, uSkyMix.z);
-  if (uSkyMix.y > 0.) c += uSkyMix.y * undo(textureLod(tSkyB, uv, b).rgb, uSkyMix.w);
-  return c;
-}
 `;
+
+/** A shader for one room: its numbers and its own code go in where COMMON left a place for them. */
+export function forRoom(src: string, r: Pick<RoomDef, "lo" | "hi" | "air" | "glsl">): string {
+  const v = (a: readonly number[]) => `vec3(${a.map((x) => x.toFixed(4)).join(", ")})`;
+  return src.replace("//ROOM\n", () => `const vec3 ROOM_LO = ${v(r.lo)}, ROOM_HI = ${v(r.hi)}, AT0 = ${v(r.air.lo)}, AT1 = ${v(r.air.hi)}, GRID = ${v(r.air.n)};\n${r.glsl}`);
+}
 
 /** What living things do to the light: the sun they block, and the dark under and beside them. */
 const PEOPLE = /* glsl */ `
@@ -171,7 +159,9 @@ void main() {
 #ifdef TINT
   base *= vT;
 #endif
-#ifdef COLORMAP
+#ifdef SCREEN
+  base *= .02;
+#elif defined(COLORMAP)
   base *= texture2D(tC, uv).rgb;
 #endif
   float r = uRough;
@@ -227,8 +217,7 @@ void main() {
     float nl = dot(N, uSun);
     if (nl > 0. && uSunE.r > 0.) {
 #ifndef LIGHTMAP
-      float t = (-6.04 - vP.x) / min(uSun.x, -1e-3); vec3 o = vP + uSun * t; float bay = abs(fract((o.z + 4.5) / 1.8) - .5) * 1.8;
-      sunny = smoothstep(.05, .12, o.y) * smoothstep(2.78, 2.7, o.y) * smoothstep(4.1, 3.9, abs(o.z)) * smoothstep(.87, .84, bay) * .7;
+      sunny = sunIn(vP) * .7;
 #endif
       vec3 H = normalize(V + uSun); float g = ggx(max(dot(N, H), 0.), nv, nl, max(r, .09)); vec3 F = f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.);
       c += min(g * nl, 60.) * F * uSunE * sunny;
@@ -240,6 +229,9 @@ void main() {
     c = c * (1. - F) + mirrored(vP, r1, uCoat < .9 ? .16 : .03, w) * F * mix(clamp(occ * 2.5 + .15, 0., 1.), 1., .3); }
 #endif
   c += uGlow.rgb;
+#ifdef SCREEN
+  c += uGlow.w * texture2D(tC, uv).rgb;   // a display: the picture is the light
+#endif
 #ifdef SHADEGLOW
   c += uGlow.w * base * vec3(1., .60, .30) * (.55 + .45 * nv);
 #endif
@@ -291,10 +283,9 @@ varying vec3 vC;
 #endif
 uniform sampler2D tAir, tRoom, tMap, tEmit;
 uniform vec3 uColor, uEmit; uniform float uEmitK, uRough, uMetal, uOpacity, uCut, uCoat, uFloor, uTall, uBorn;
-const vec3 AT0 = vec3(-5.75, .08, -4.25), AT1 = vec3(5.75, 2.28, 4.25), GRID = vec3(30., 6., 22.);
 /** The baked light in the air: what arrives at g from one of six sides (scripts/lounge/bake.py, air). */
 vec3 side(float s, vec3 g) {
-  float y0 = floor(g.y); vec2 a = vec2(s * 30. + g.x + .5, y0 * 22. + g.z + .5), b = a + vec2(0., y0 < GRID.y - 1.5 ? 22. : 0.), k = 1. / vec2(180., 132.);
+  float y0 = floor(g.y); vec2 a = vec2(s * GRID.x + g.x + .5, y0 * GRID.z + g.z + .5), b = a + vec2(0., y0 < GRID.y - 1.5 ? GRID.z : 0.), k = 1. / vec2(GRID.x * 6., GRID.y * GRID.z);
   a *= k; b *= k; return mix(textureLod(tAir, vec2(a.x, 1. - a.y), 0.).rgb, textureLod(tAir, vec2(b.x, 1. - b.y), 0.).rgb, g.y - y0);
 }
 vec3 air(vec3 p, vec3 n) {
@@ -323,7 +314,7 @@ void main() {
   float occ = clamp(lum(E) / max(lum(all), 1e-5), 0., 1.2) * ao; vec3 c = base * (1. - uMetal) * E * many, f0 = mix(vec3(.04), base, uMetal);
   float nl = dot(N, uSun), sun = 0.;
   if (uSunE.r > .001) {
-    if (nl > -.15) { vec3 o = vP + uSun * ((-6.04 - vP.x) / min(uSun.x, -1e-3)); sun = smoothstep(.05, .12, o.y) * smoothstep(2.78, 2.7, o.y) * smoothstep(4.4, 4.3, abs(o.z)); if (sun > 0.) { vec3 p = vP + N * .014; sun *= past(tRoom, p); if (sun > 0.) sun *= past(tPeople, p); } }
+    if (nl > -.15) { sun = sunInWide(vP); if (sun > 0.) { vec3 p = vP + N * .014; sun *= past(tRoom, p); if (sun > 0.) sun *= past(tPeople, p); } }
     vec3 wrap = clamp((nl + vec3(.12, .06, .04)) / (1. + vec3(.12, .06, .04)), 0., 1.); c += base * (1. - uMetal) * uSunE / PI * wrap * sun * .9 * mix(ao, 1., .6);
   }
   vec4 x = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); vec2 ab = vec2(-1.04, 1.04) * (min(x.x * x.x, exp2(-9.28 * nv)) * x.x + x.y) + x.zw;
@@ -374,8 +365,7 @@ void main() {
   float edge = pow(1. - nv, 2.2), solid = 1. - min(min(body.r, body.g), body.b);
   float a = clamp(max(solid, .06 + edge * .85), 0., 1.);
   float nl = max(dot(N, uSun), 0.); vec3 H = normalize(V + uSun); float d = pow(max(dot(N, H), 0.), 900.);
-  float t = (-6.04 - vP.x) / min(uSun.x, -1e-3); vec3 o = vP + uSun * t; float bay = abs(fract((o.z + 4.5) / 1.8) - .5) * 1.8;
-  float sun = smoothstep(.05, .12, o.y) * smoothstep(2.78, 2.7, o.y) * smoothstep(4.1, 3.9, abs(o.z)) * smoothstep(.87, .84, bay);
+  float sun = sunIn(vP);
   vec3 c = through * a * (1. - F) * mix(.8, 1., nv) + back * F * mix(1., .6, uBack) + uSunE * d * 5. * sun;
   gl_FragColor = vec4(c, clamp(a * (1. - F) + F, 0., 1.) * mix(1., .8, uBack));
 }
@@ -386,65 +376,19 @@ export const PANE_FRAG = COMMON + /* glsl */ `
 varying vec3 vP, vN, vT;
 varying vec2 vUv, vLm;
 void main() {
-  vec3 V = normalize(uEye - vP); float nv = abs(V.x), F = .075 + .92 * pow(1. - nv, 5.); if (uEye.x < vP.x) discard;
-  vec3 R = vec3(-V.x, V.yz) * vec3(-1., -1., -1.); R = reflect(-V, vec3(1., 0., 0.));
-  vec3 c = mirrored(vP + vec3(.05, 0., 0.), R, .0, whichProbe(uEye));
+  vec3 V = normalize(uEye - vP), N = paneNormal(normalize(vN)); float nv = abs(dot(V, N)), F = .075 + .92 * pow(1. - nv, 5.); if (dot(uEye - vP, N) < 0.) discard;
+  vec3 c = mirrored(vP + N * .05, reflect(-V, N), .0, whichProbe(uEye));
   gl_FragColor = vec4(c * F, F);
 }
 `;
 
-/** Sky, sea and horizon, on one big dome. */
+/** Whatever is outside, on one big dome. The fragment half is the room's own (`RoomDef.outside`). */
 export const OUTSIDE_VERT = /* glsl */ `
 precision highp float;
 varying vec3 vD;
 uniform vec3 uEye;
 void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position * 60. + uEye, 1.); gl_Position = p; }
 `;
-export const OUTSIDE_FRAG = COMMON + /* glsl */ `
-varying vec3 vD;
-uniform float uHeight;
-uniform float uCity;
-vec3 deepC() { return uSkyMix.x * vec3(.10, .16, .17) + uSkyMix.y * vec3(.0010, .0022, .0034); }
-vec2 slope(vec2 p, float d) {
-  vec2 s = vec2(0.); float t = uTime;
-  s += (texture2D(tWaves, p / 97. + vec2(.012, .007) * t * .5).xy - .5) * 1.15;
-  s += (texture2D(tWaves, (mat2(.8, .6, -.6, .8) * p) / 41. + vec2(-.017, .021) * t * .6).xy - .5) * 1.;
-  s += (texture2D(tWaves, (mat2(.28, -.96, .96, .28) * p) / 13. + vec2(.05, .03) * t).xy - .5) * .9;
-  return s * .42;
-}
-void main() {
-  vec3 d = normalize(vD); float c0 = cos(uRoll), s0 = sin(uRoll); d.yz = mat2(c0, s0, -s0, c0) * d.yz;
-  float dip = -.0026; vec3 c;
-  if (d.y > dip) { c = sky(vec3(d.x, max(d.y, 0.), d.z), 0.); }
-  else {
-    float t = min(uHeight / (-d.y - .0021), 26000.); vec2 p = d.xz * t; vec2 s = slope(p, t);
-    vec3 n = normalize(vec3(-s.x, 1., -s.y)), v = -d;
-    // Far off you only see the sides of waves that lean your way.
-    float far = smoothstep(60., 1800., t); float lost = .012 + .03 * far;
-    n = normalize(n + vec3(v.x, 0., v.z) * (.035 + .09 * far));
-    float nv = max(dot(n, v), .015), F = .02 + .98 * pow(1. - nv, 5.) / (1. + 9. * lost);
-    vec3 r = reflect(d, n); r.y = abs(r.y); vec3 rs = vec3(0.);
-    for (int i = 0; i < 4; i++) { float o = (float(i) - 1.2) * lost * 1.6; rs += sky(normalize(vec3(r.x, max(r.y + o, .004), r.z)), 2. + far * 1.5) * .25; }
-    c = mix(deepC() * (1. + 1.4 * max(s.x * 1.5, 0.)), rs, clamp(F, 0., 1.));
-    vec3 h = normalize(v + uSun); vec2 hs = -h.xz / h.y, ds = hs - s * .9; float v2 = .0045 + .012 * far;
-    float glint = exp(-dot(ds, ds) / (2. * v2)) / (2. * PI * v2); float Fs = .02 + .98 * pow(1. - max(dot(v, h), 0.), 5.);
-    c += uSunE * glint * Fs / max(4. * pow(h.y, 4.) * max(nv, .05), .02) * .010;
-    float haze = 1. - exp(-t / 15000.); vec3 hz = sky(normalize(vec3(d.x, .006, d.z)), 1.5); c = mix(c, hz, haze * .92);
-    c = mix(c, hz, smoothstep(-.0052, dip, d.y) * .75);
-  }
-  // Vibe City, a string of lights where the shore is.
-  if (uCity > 0.) {
-    float a = degrees(atan(-d.z, -d.x)); float y = degrees(d.y); float in_ = smoothstep(20., 26., a) * smoothstep(66., 52., a);
-    if (in_ > 0. && y > -.35 && y < 1.9) {
-      float col = floor(a * 7.), top = .10 + .75 * pow(hash(vec2(col, 3.)), 3.) * (1. - abs(a - 43.) / 26.); top += col == 296. ? 1.1 : 0.;
-      if (y > -.15 && y < top) { c *= .55; vec2 cell = floor(vec2(a * 28., y * 24.)); vec2 f = fract(vec2(a * 28., y * 24.)) - .5; float on = step(.62, hash(cell)); c += uCity * on * exp(-dot(f, f) * 9.) * mix(vec3(1., .62, .3), vec3(.7, .85, 1.), step(.8, hash(cell + 7.))) * in_; }
-      else if (y <= -.15) c += uCity * .22 * in_ * step(.5, hash(vec2(floor(a * 28.), 1.))) * vec3(1., .6, .3) * exp((y + .15) * 14.) * (.6 + .4 * sin(uTime * 2. + a * 90.));
-    }
-  }
-  gl_FragColor = vec4(min(c, vec3(120.)), 3.);
-}
-`;
-
 export const FLAT_VERT = /* glsl */ `varying vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 
 /** Three lights in, one evening out. Also rubs out the 8 bit steps. */

@@ -1,5 +1,5 @@
 /**
- * The Owner's Lounge, running: loads the room, mixes its light for the evening,
+ * A photoreal room, running: loads it, mixes its light for the evening,
  * draws it through a camera, and lets you walk about in it.
  *
  * A frame is: the room mirrored in the floor (half size), the room itself
@@ -8,13 +8,16 @@
  */
 import * as THREE from "three";
 import { loadRoom, LOOKS, type Mat, type RoomData } from "./room";
-import { BLEND_FRAG, DOWN_FRAG, FLAT_VERT, GLASS_FRAG, LENS_FRAG, OUTSIDE_FRAG, OUTSIDE_VERT, PANE_FRAG, ROOM_DEPTH_FRAG, SETTLE_FRAG, SURFACE_FRAG, SURFACE_VERT, UP_FRAG } from "./shaders";
-import { BAR_LINES, EYE, PROBES, SHOTS, SPOTS, START, SUN, SUN_E, WALK, clear, facing, mixFor, nearSpot, settleAt, yawTo, type Spot } from "./layout";
+import { BLEND_FRAG, COMMON, DOWN_FRAG, FLAT_VERT, GLASS_FRAG, LENS_FRAG, OUTSIDE_VERT, PANE_FRAG, ROOM_DEPTH_FRAG, SETTLE_FRAG, SURFACE_FRAG, SURFACE_VERT, UP_FRAG, forRoom } from "./shaders";
+import { facing, yawTo, type Spot } from "./nav";
+import type { Live, RoomDef, Shared } from "./def";
 import { createLoungeAudio, type LoungeAudio } from "./audio";
-import { SUN_BOX, createGuests, sunCamera, type GuestInfo, type Guests } from "./guests";
+import { createGuests, sunCamera, type GuestInfo, type Guests } from "./guests";
 
 export interface LoungeHud { spot: { id: string; verb: string } | null; seated: boolean; cinema: boolean; playing: boolean; blue: number; lamp: number; line: string | null; guests: GuestInfo[]; full: boolean; /** Who you are talking to. */ talk: { key: number; id: string; label: string; hello: string } | null }
 export interface LoungeOptions {
+  /** Which room (lounge.ts is the Owner's Lounge). */
+  def: RoomDef;
   container: HTMLElement; phone: boolean;
   /** 0 is golden hour, 1 the blue hour. */
   blue: number;
@@ -38,7 +41,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 const RM: Record<string, number> = { brass_r: 0.27, leather_r: 0.392, oak_r: 0.437, smudge_r: 0.435, travertine_r: 0.452, walnut_r: 0.417 };
 
 export function createLounge(o: LoungeOptions): Lounge {
-  const { container, phone } = o;
+  const { container, phone, def } = o; const { eye: EYE, walk: WALK, start: START, shots: SHOTS, spots: SPOTS } = def; const { settleAt, clear, nearSpot } = def.nav; const SURFACE = forRoom(SURFACE_FRAG, def), GLASS = forRoom(GLASS_FRAG, def), PANE = forRoom(PANE_FRAG, def);
   const canvas = document.createElement("canvas"); canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none"; container.appendChild(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" });
   renderer.autoClear = false; renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -48,12 +51,13 @@ export function createLounge(o: LoungeOptions): Lounge {
 
   // ---- What every shader shares.
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); blank.needsUpdate = true; trash.push(blank);
-  const U = {
+  const U: Shared = {
     tProbes: { value: blank as THREE.Texture }, uLevel: { value: Array.from({ length: 7 }, () => new THREE.Vector4()) }, uAtlas: { value: new THREE.Vector4() },
-    uProbeAt: { value: PROBES.map((p) => new THREE.Vector3(...p)) }, tSkyA: { value: blank as THREE.Texture }, tSkyB: { value: blank as THREE.Texture }, tWaves: { value: blank as THREE.Texture },
-    uSkyMix: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(...SUN) }, uSunE: { value: new THREE.Vector3() }, uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uRoll: { value: 0 }, uFrame: { value: 0 },
-    tFloor: { value: blank as THREE.Texture }, uFloorM: { value: new THREE.Matrix4() }, uFloorSize: { value: new THREE.Vector2(1, 1) }, uDip: { value: new Float32Array(88) }, uCity: { value: 0 },
-    tPeople: { value: blank as THREE.Texture }, uSunM: { value: new THREE.Matrix4() }, uSunBox: { value: new THREE.Vector4(1 / SUN_BOX.w, 1 / SUN_BOX.h, SUN_BOX.d, 0) }, uBlobs: { value: 0 }, uBlob: { value: Array.from({ length: 30 }, () => new THREE.Vector4()) },
+    uProbeAt: { value: def.probes.map((p) => new THREE.Vector3(...p)) },
+    uSun: { value: new THREE.Vector3(...def.sun) }, uSunE: { value: new THREE.Vector3() }, uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFrame: { value: 0 },
+    tFloor: { value: blank as THREE.Texture }, uFloorM: { value: new THREE.Matrix4() }, uFloorSize: { value: new THREE.Vector2(1, 1) }, uDip: { value: new Float32Array(88) },
+    tPeople: { value: blank as THREE.Texture }, uSunM: { value: new THREE.Matrix4() }, uSunBox: { value: new THREE.Vector4(1 / def.sunBox.w, 1 / def.sunBox.h, def.sunBox.d, 0) }, uBlobs: { value: 0 }, uBlob: { value: Array.from({ length: 30 }, () => new THREE.Vector4()) },
+    ...def.uniforms(blank),
   };
 
   // ---- The camera's own passes.
@@ -83,18 +87,18 @@ export function createLounge(o: LoungeOptions): Lounge {
 
   // ---- The room.
   const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; const cam = new THREE.PerspectiveCamera(52, 1, 0.03, 100); const under = new THREE.PerspectiveCamera();
-  const floorMats: THREE.ShaderMaterial[] = []; const hideInFloor: THREE.Object3D[] = []; const glows: { u: THREE.Vector4; k: number }[] = [];
+  const floorMats: THREE.ShaderMaterial[] = []; const hideInFloor: THREE.Object3D[] = []; const glows: { u: THREE.Vector4; k: number; p: number }[] = [];
   let data: RoomData | null = null; const maps: Record<string, THREE.WebGLRenderTarget> = {}; let sheer: THREE.IUniform<number> = { value: 1 };
-  const outside = new THREE.ShaderMaterial({ vertexShader: OUTSIDE_VERT, fragmentShader: OUTSIDE_FRAG, side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uHeight: { value: 33 } } }); trash.push(outside);
+  const outside = new THREE.ShaderMaterial({ vertexShader: OUTSIDE_VERT, fragmentShader: forRoom(COMMON, def) + "varying vec3 vD;\n" + def.outside, side: THREE.BackSide, depthWrite: false, uniforms: { ...U } }); trash.push(outside);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), outside); dome.frustumCulled = false; dome.renderOrder = 1; scene.add(dome); trash.push(dome.geometry);
   const over = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 
   function surface(name: string, m: Mat, atlas: string, tint: boolean): THREE.ShaderMaterial {
     const t = data!.tex; const d: Record<string, number> = {}; const lm = atlas !== "none" && maps[atlas];
-    if (m.tex) d.COLORMAP = 1; if (m.nrm) d.NORMALMAP = 1; if (m.rmap) d.ROUGHMAP = 1; if (lm) d.LIGHTMAP = 1; if (tint) d.TINT = 1; if (m.fuzz) d.FUZZ = 1; if (m.coat) d.COAT = 1; if (m.alpha) { d.SHEER = 1; d.SWAY = 1; } if (m.glow === 1) d.SHADEGLOW = 1; if (name.startsWith("key")) d.KEYS = 1;
-    const nt = m.ntile ? [1 / m.ntile[0], 1 / m.ntile[1]] : m.tile; const glow = new THREE.Vector4(); if (m.glow) glows.push({ u: glow, k: m.glow });
+    if (m.tex) d.COLORMAP = 1; if (m.nrm) d.NORMALMAP = 1; if (m.rmap) d.ROUGHMAP = 1; if (lm) d.LIGHTMAP = 1; if (tint) d.TINT = 1; if (m.fuzz) d.FUZZ = 1; if (m.coat) d.COAT = 1; if (m.alpha) { d.SHEER = 1; d.SWAY = 1; } if (m.glow === 1) d.SHADEGLOW = 1; if (m.glow === 5) d.SCREEN = 1; if (name.startsWith("key")) d.KEYS = 1;
+    const nt = m.ntile ? [1 / m.ntile[0], 1 / m.ntile[1]] : m.tile; const glow = new THREE.Vector4(); if (m.glow) glows.push({ u: glow, k: m.glow, p: m.power ?? 1 });
     const mat = new THREE.ShaderMaterial({
-      vertexShader: SURFACE_VERT, fragmentShader: SURFACE_FRAG, defines: d, side: m.thin || ["chart", "painting", "paper"].includes(name) ? THREE.DoubleSide : THREE.FrontSide,
+      vertexShader: SURFACE_VERT, fragmentShader: SURFACE, defines: d, side: m.thin || def.twoSided.includes(name) ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
         ...U, uColor: { value: new THREE.Vector3(...m.color) }, uRough: { value: m.rough }, uMetal: { value: m.metal }, uCoat: { value: m.coat ?? 0 }, uFuzz: { value: m.fuzz ?? 0 }, uNs: { value: m.ns }, uAlpha: { value: m.alpha ?? 1 }, uRm: { value: m.rmap ? 1 / (RM[m.rmap] ?? 0.5) : 1 },
         uGlow: { value: glow }, tC: { value: m.tex ? t[m.tex] : blank }, tN: { value: m.nrm ? t[m.nrm] : blank }, tR: { value: m.rmap ? t[m.rmap] : blank }, tLm: { value: lm ? lm.texture : blank }, uLmSize: { value: lm ? lm.width : 1 }, uTile: { value: new THREE.Vector2(...m.tile) }, uNTile: { value: new THREE.Vector2(nt[0], nt[1]) }, uSway: { value: 1 },
@@ -122,30 +126,30 @@ export function createLounge(o: LoungeOptions): Lounge {
   function build(d: RoomData): void {
     data = d; const n = phone ? 1024 : 2048; const L = d.light;
     for (const a of ["shell", "things"]) { maps[a] = rt(n, n, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); trash.push(maps[a]); }
-    const k = phone ? 0.5 : 1; maps.probes = rt(L.probeW * k, L.probeH * k); trash.push(maps.probes); maps.air = rt(180, 132); trash.push(maps.air); U.tProbes.value = maps.probes.texture; U.uAtlas.value.set(L.probeW, L.probeH, L.pad, 1);
+    const k = phone ? 0.5 : 1; maps.probes = rt(L.probeW * k, L.probeH * k); trash.push(maps.probes); maps.air = rt(def.air.n[0] * 6, def.air.n[1] * def.air.n[2]); trash.push(maps.air); U.tProbes.value = maps.probes.texture; U.uAtlas.value.set(L.probeW, L.probeH, L.pad, 1);
     L.levels.forEach(([w, r, y], i) => U.uLevel.value[i].set(w, w / 2, y, r));
-    U.tSkyA.value = d.tex.sky_golden; U.tSkyB.value = d.tex.sky_blue; U.tWaves.value = d.tex.waves; lens.uniforms.tFilm.value = d.tex.film;
+    def.bind?.(U, d); lens.uniforms.tFilm.value = d.tex.film;
     for (const { piece, geo } of d.pieces) {
       trash.push(geo); const m = d.mats[piece.mat]; const add = (mat: THREE.ShaderMaterial, order: number) => { PLACE(mat, piece.p, piece.u); const o3 = new THREE.Mesh(geo, mat); o3.frustumCulled = false; o3.matrixAutoUpdate = false; o3.renderOrder = order; o3.name = piece.name; scene.add(o3); return o3; };
-      if (piece.name === "window") { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: PANE_FRAG, uniforms: { ...U, uSway: { value: 0 } }, side: THREE.DoubleSide, ...over }); trash.push(mat); hideInFloor.push(add(mat, 2)); continue; }
+      if (piece.name.startsWith("window")) { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: PANE, uniforms: { ...U, uSway: { value: 0 } }, side: THREE.DoubleSide, ...over }); trash.push(mat); hideInFloor.push(add(mat, 2)); continue; }
       if (m.kind === "glass") {
         const deep = piece.mat === "glass" ? 0.6 : piece.mat === "ice" ? 0.5 : piece.mat === "amber" ? 1 : 0.8;
-        for (const back of phone ? [0] : [1, 0]) { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: GLASS_FRAG, side: back ? THREE.BackSide : THREE.FrontSide, uniforms: { ...U, uSway: { value: 0 }, uColor: { value: new THREE.Vector3(...m.color) }, uRough: { value: m.rough }, uIor: { value: m.ior ?? 1.5 }, uThick: { value: deep }, uBack: { value: back } }, ...over }); trash.push(mat); const g3 = add(mat, (piece.mat === "amber" || piece.mat === "ice" ? 4 : 5) + (back ? 0 : 0.5)); if (back) hideInFloor.push(g3); }
+        for (const back of phone ? [0] : [1, 0]) { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: GLASS, side: back ? THREE.BackSide : THREE.FrontSide, uniforms: { ...U, uSway: { value: 0 }, uColor: { value: new THREE.Vector3(...m.color) }, uRough: { value: m.rough }, uIor: { value: m.ior ?? 1.5 }, uThick: { value: deep }, uBack: { value: back } }, ...over }); trash.push(mat); const g3 = add(mat, (piece.mat === "amber" || piece.mat === "ice" ? 4 : 5) + (back ? 0 : 0.5)); if (back) hideInFloor.push(g3); }
         continue;
       }
       if (piece.key) findKeys(geo, piece.p, piece.name === "keyblack");
       const mat = surface(piece.name, m, piece.atlas, !!piece.c); const o3 = add(mat, m.alpha ? 3 : 0); if (m.alpha) sheer = mat.uniforms.uSway as THREE.IUniform<number>;
-      if (piece.name === "floor") floorMats.push(mat); if (["floor", "rug", "deck", "led", "chart"].includes(piece.name)) hideInFloor.push(o3);
+      if (piece.name === "floor") floorMats.push(mat); if (def.notInFloor.includes(piece.name)) hideInFloor.push(o3);
     }
-    guests = createGuests({ renderer, scene, U, air: () => maps.air.texture, room: tRoom, max: phone ? 3 : 6, shadow: phone ? [1024, 384] : [2048, 768], onChange: () => { still = 0; hud(); } });
+    live = def.live?.({ scene, U, renderer, data: d, phone, hideInFloor }) ?? null; guests = createGuests({ def, renderer, scene, U, air: () => maps.air.texture, room: tRoom, max: phone ? 3 : 6, shadow: phone ? [1024, 384] : [2048, 768], onChange: () => { still = 0; hud(); } });
   }
 
   // ---- Company. The room's own shadow picture is taken once, when somebody first comes in.
-  let guests: Guests | null = null; const tRoom: THREE.IUniform<THREE.Texture> = { value: blank }; let roomShade: THREE.WebGLRenderTarget | null = null;
+  let live: Live | null = null; let guests: Guests | null = null; const tRoom: THREE.IUniform<THREE.Texture> = { value: blank }; let roomShade: THREE.WebGLRenderTarget | null = null;
   function shadeRoom(): void {
-    if (roomShade || !data) return; const [w, h] = phone ? [1536, 576] : [3072, 1152]; const c = sunCamera(); U.uSunM.value.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    if (roomShade || !data) return; const [w, h] = phone ? [1536, 576] : [3072, 1152]; const c = sunCamera(def); U.uSunM.value.copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     roomShade = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }); const only = new THREE.Scene(); const mats: THREE.ShaderMaterial[] = [];
-    for (const { piece, geo } of data.pieces) { const m = data.mats[piece.mat]; if (piece.name === "window" || m.kind === "glass" || m.alpha || piece.name === "deck") continue; const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: ROOM_DEPTH_FRAG, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uSway: { value: 0 } } }); PLACE(mat, piece.p, piece.u); mats.push(mat); const o3 = new THREE.Mesh(geo, mat); o3.frustumCulled = false; only.add(o3); }
+    for (const { piece, geo } of data.pieces) { const m = data.mats[piece.mat]; if (piece.name.startsWith("window") || m.kind === "glass" || m.alpha || piece.name === "deck") continue; const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: ROOM_DEPTH_FRAG, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uSway: { value: 0 } } }); PLACE(mat, piece.p, piece.u); mats.push(mat); const o3 = new THREE.Mesh(geo, mat); o3.frustumCulled = false; only.add(o3); }
     renderer.setRenderTarget(roomShade); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(only, c); renderer.setClearColor(0, 0); renderer.setRenderTarget(null); for (const m of mats) m.dispose(); tRoom.value = roomShade.depthTexture!;
   }
   const invite = (id: string) => { if (!guests) return false; shadeRoom(); return guests.add(id, at); };
@@ -153,17 +157,17 @@ export function createLounge(o: LoungeOptions): Lounge {
   // ---- The evening.
   let blue = o.blue, wantBlue = o.blue, lamp = 1, wantLamp = 1, mixed = "";
   function mixLight(force = false): void {
-    if (!data) return; const w = mixFor(blue, lamp); const key = `${w.golden.toFixed(4)} ${w.blue.toFixed(3)} ${w.lamps.toFixed(3)}`; if (key === mixed && !force) return; mixed = key; still = 0;
+    if (!data) return; const w = def.mix(blue, lamp); const key = `${w.golden.toFixed(4)} ${w.blue.toFixed(3)} ${w.lamps.toFixed(3)}`; if (key === mixed && !force) return; mixed = key; still = 0;
     const range = (n: string) => data!.light[n] as [number, number]; const b = blend.uniforms;
     for (const [a, out] of [["lm_shell", maps.shell], ["lm_things", maps.things], ["probes", maps.probes], ["air", maps.air]] as const) {
       LOOKS.forEach((l, i) => { const n = `${a}_${l}`; b[`t${i}`].value = data!.tex[n]; b[`r${i}`].value.fromArray(range(n)); }); b.px.value.set(1 / out.width, 1 / out.height); b.uPlain.value = a === "probes" || a === "air" ? 1 : 0;
       const e = 1; b.w.value.set(w.golden * e, w.blue * e, w.lamps * e); blit(blend, out);
     }
-    U.uSkyMix.value.set(w.golden, w.blue, data.light.skyk.golden, data.light.skyk.blue); U.uSunE.value.fromArray(SUN_E).multiplyScalar(w.golden); U.uCity.value = blue * 1.6;
+    U.uSunE.value.fromArray(def.sunE).multiplyScalar(w.golden); def.evening?.(U, w, blue, data);
   }
   function glowNow(t: number): void {
-    const w = mixFor(blue, lamp).lamps; const fl = 0.86 + 0.09 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 17.9 + 1.3) + 0.05 * Math.sin(t * 5.1);
-    for (const { u, k } of glows) { const e = w * (k === 2 ? 1.1 : k === 3 ? 0.9 : k === 4 ? 4 * fl : 0); u.set(e, e * (k === 4 ? 0.5 : 0.66), e * (k === 4 ? 0.16 : 0.36), k === 1 ? w * 0.16 : 0); }
+    const all = def.mix(blue, lamp), w = all.lamps, scr = def.screens?.(all) ?? 1; const fl = 0.86 + 0.09 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 17.9 + 1.3) + 0.05 * Math.sin(t * 5.1);
+    for (const { u, k, p } of glows) { if (k === 5) { u.set(0, 0, 0, p * scr); continue; } const e = w * (k === 2 ? 1.1 : k === 3 ? 0.9 : k === 4 ? 4 * fl : 0); u.set(e, e * (k === 4 ? 0.5 : 0.66), e * (k === 4 ? 0.16 : 0.36), k === 1 ? w * 0.16 : 0); }
   }
 
   // ---- You.
@@ -180,7 +184,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     if (s.kind === "door") { o.onDoor(); return; }
     if (s.kind === "piano") { sound().toggle(); return; }
     if (s.kind === "sit") { seat = s; walkTo = null; if (s.seat) look.yaw = near(at.yaw, s.seat.yaw), look.pitch = -0.02; return; }
-    if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); say(BAR_LINES[i % BAR_LINES.length]); sound().ice(); return; }
+    if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); const L = def.barLines ?? s.lines ?? []; if (L.length) say(L[i % L.length]); sound().ice(); return; }
     if (s.lines) { const i = (said[s.id] = (said[s.id] ?? -1) + 1); say(s.lines[i % s.lines.length]); }
   }
   const near = (from: number, to: number) => { let d = (to - from) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return from + d; };
@@ -229,8 +233,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     if (hist.length) { settle.uniforms.now.value = pic; settle.uniforms.before.value = hist[1].texture; settle.uniforms.uAlive.value = company ? 1 : 0; settle.uniforms.px.value.set(1 / W, 1 / H); settle.uniforms.k.value = still < 2 ? 1 : Math.max(1 / still, 0.085); blit(settle, hist[0]); pic = hist[0].texture; hist.reverse(); }
     let from: THREE.Texture = pic, fw = W, fh = H; blooms.forEach((b, i) => { down.uniforms.t.value = from; down.uniforms.px.value.set(1 / fw, 1 / fh); down.uniforms.first.value = i ? 0 : 1; blit(down, b); from = b.texture; fw = b.width; fh = b.height; });
     for (let i = blooms.length - 2; i >= 0; i--) { up.uniforms.t.value = from; up.uniforms.big.value = blooms[i].texture; up.uniforms.px.value.set(1 / fw, 1 / fh); blit(up, ups[i]); from = ups[i].texture; fw = ups[i].width; fh = ups[i].height; }
-    // The eye closes a little towards the window, and opens again in the corners.
-    const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); const want = lerp(lerp(1.38, 1.7, blue), lerp(0.8, 1.45, blue), sea); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
+    const want = def.exposure(blue, f, at); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
     const l = lens.uniforms; l.t.value = pic; l.glow.value = from; l.size.value.set(W, H); l.uExposure.value = exposure; l.uFade.value = o.bare ? 1 : ease(arrive); blit(lens, null);
   }
 
@@ -241,7 +244,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     const moving = step(dt, time); draw(moving, dt); hud();
     if (!fixed && !navigator.webdriver && document.visibilityState === "visible" && ++seen > 40) { acc += real; if (seen % 60 === 0) { const ms = (acc / 60) * 1000; acc = 0; if (ms > 26) { if (++slow >= 2 && rung < RUNGS.length - 1) { rung += ms > 45 && rung < RUNGS.length - 2 ? 2 : 1; slow = 0; seen = 0; size(); } } else slow = 0; } }
   };
-  function tickWorld(dt: number): void { guests?.update(dt, { x: at.x, z: at.z, seated: !!seat }, !!audio?.playing()); U.uTime.value = time; U.uRoll.value = Math.sin(time * 0.42) * 0.0026 + Math.sin(time * 0.27 + 1) * 0.0018; glowNow(time); sheer.value = 1; const d = audio?.keys(); const k = U.uDip.value; for (let i = 0; i < 88; i++) { const w = d ? d[i] : 0; k[i] += (w - k[i]) * Math.min(1, dt * (w > k[i] ? 40 : 14)); } }
+  function tickWorld(dt: number): void { guests?.update(dt, { x: at.x, z: at.z, seated: !!seat }, !!audio?.playing()); U.uTime.value = time; def.tick?.(U, time, dt); live?.update(dt, time); glowNow(time); sheer.value = 1; const d = audio?.keys(); const k = U.uDip.value; for (let i = 0; i < 88; i++) { const w = d ? d[i] : 0; k[i] += (w - k[i]) * Math.min(1, dt * (w > k[i] ? 40 : 14)); } }
 
   // ---- Hands.
   let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number } | null = null;
@@ -268,7 +271,7 @@ export function createLounge(o: LoungeOptions): Lounge {
   const onLost = (e: Event) => { e.preventDefault(); if (!dead) o.onError(new Error("context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
 
   if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) queueMicrotask(() => o.onError(new Error("no half float targets")));
-  void loadRoom(phone, Math.min(phone ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), o.onProgress, abort.signal).then(async (d) => {
+  void loadRoom(def, phone, Math.min(phone ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), o.onProgress, abort.signal).then(async (d) => {
     if (dead) return; build(d); size(); mixLight(true); await new Promise((r) => setTimeout(r, 0)); if (dead) return;
     try { await renderer.compileAsync(scene, cam); } catch { /* it compiles on first draw instead */ } if (dead) return;
     if (!hold) { draw(true, 0.016); last = performance.now(); raf = requestAnimationFrame(frame); } o.onReady(); hud();
@@ -282,7 +285,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     look(eye: number[], to: number[], f = 50) { film = null; seat = null; at.x = eye[0]; at.y = eye[1]; at.z = eye[2]; at.yaw = look.yaw = yawTo(eye[0], eye[2], to[0], to[2]); at.pitch = look.pitch = Math.atan2(to[1] - eye[1], Math.hypot(to[0] - eye[0], to[2] - eye[2])); fov = f; bobK = 0; },
     /** Steps the world without drawing. */ settle(s: number) { for (let i = 0; i < s * 30; i++) { time += 1 / 30; tickWorld(1 / 30); step(1 / 30, time); } hud(); return hook.state(); },
     /** Draws n settling frames and hands back a JPEG. */ shot(n = 6, q = 0.93) { arrive = 1; glowNow(time); renderer.info.reset(); for (let i = 0; i < n; i++) draw(i === 0, 1); return canvas.toDataURL("image/jpeg", q); },
-    invite, place: (key: number, x: number, z: number, yaw: number) => guests?.place(key, x, z, yaw), seatIn: (key: number, s: string) => guests?.seatIn(key, s), home: () => guests?.clearAll(), move(x: number, y: number) { stick.x = x; stick.y = y; }, act, go(x: number, z: number, yaw = at.yaw) { at.x = x; at.z = z; at.yaw = look.yaw = yaw; }, spots: SPOTS, film(i: number, t: number) { film = { i, t }; step(1e-6, time); }, debug(n: number) { scene.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.fragmentShader === SURFACE_FRAG) { if (n) m.defines.DEBUG = n; else delete m.defines.DEBUG; m.needsUpdate = true; } }); }, scene, U, blend, maps, renderer,
+    invite, place: (key: number, x: number, z: number, yaw: number) => guests?.place(key, x, z, yaw), seatIn: (key: number, s: string) => guests?.seatIn(key, s), home: () => guests?.clearAll(), move(x: number, y: number) { stick.x = x; stick.y = y; }, act, go(x: number, z: number, yaw = at.yaw) { at.x = x; at.z = z; at.yaw = look.yaw = yaw; }, spots: SPOTS, film(i: number, t: number) { film = { i, t }; step(1e-6, time); }, debug(n: number) { scene.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.fragmentShader === SURFACE) { if (n) m.defines.DEBUG = n; else delete m.defines.DEBUG; m.needsUpdate = true; } }); }, scene, U, blend, maps, renderer,
   };
   (window as unknown as { __lounge?: typeof hook }).__lounge = hook;
 
@@ -291,7 +294,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     pause(on) { paused = on; keys.clear(); }, invite, sendHome: (key) => guests?.remove(key), allHome: () => guests?.clearAll(), hush,
     dispose() {
       if (dead) return; dead = true; abort.abort(); cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown", onKey, true); document.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", onBlur); canvas.removeEventListener("webglcontextlost", onLost);
-      audio?.dispose(); guests?.dispose(); roomShade?.depthTexture?.dispose(); roomShade?.dispose(); freeTargets(); if (data) for (const t of Object.values(data.tex)) t.dispose(); for (const t of trash.reverse()) if (t !== renderer) t.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); const w = window as unknown as { __lounge?: unknown }; if (w.__lounge === hook) delete w.__lounge;
+      audio?.dispose(); live?.dispose(); guests?.dispose(); roomShade?.depthTexture?.dispose(); roomShade?.dispose(); freeTargets(); if (data) for (const t of Object.values(data.tex)) t.dispose(); for (const t of trash.reverse()) if (t !== renderer) t.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); const w = window as unknown as { __lounge?: unknown }; if (w.__lounge === hook) delete w.__lounge;
     },
   };
 }

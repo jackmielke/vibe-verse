@@ -14,8 +14,9 @@ import { loadCharacterRig, refitByRender } from "@/lib/characterRig";
 import { findCharacter, type CharSpec } from "@/lib/characters";
 import { buildProceduralPilot } from "@/components/city/proceduralPilot";
 import { applyDancePose, bindGltfDanceSkeleton, createDancePose, evalDance, evalDanceGrooved, findDance, makeGroove, randomDanceId, setArm, type DanceGroove, type DancePose, type DanceSkeleton } from "@/components/city/dances";
-import { DEPTH_FRAG, DEPTH_VERT, GUEST_FRAG, GUEST_VERT } from "./shaders";
-import { GUEST_SEATS, SUN, placeFor, route, settleAt, strollTo, type GuestSeat } from "./layout";
+import { DEPTH_FRAG, DEPTH_VERT, GUEST_FRAG, GUEST_VERT, forRoom } from "./shaders";
+import type { RoomDef, Shared } from "./def";
+import type { GuestSeat } from "./nav";
 
 /** What they say when you go up to them. */
 const HELLOS = [
@@ -36,7 +37,6 @@ interface Guest {
   x: number; z: number; yaw: number; y: number; speed: number; born: { value: number }; floor: { value: number }; leaving: boolean;
   mode: "idle" | "walk" | "sit" | "dance"; wait: number; path: { x: number; z: number }[]; seat: GuestSeat | null; sit: number; dance: string; pose: number; wave: number; hello: number; held: boolean;
 }
-export interface GuestLight { [k: string]: THREE.IUniform }
 export interface Guests {
   add(id: string, you: { x: number; z: number; yaw: number }): boolean; remove(key: number): void; clearAll(): void; list(): GuestInfo[]; readonly full: boolean;
   /** Who you are standing in front of. */ near(x: number, z: number, yaw: number): { key: number; label: string } | null; /** Somebody is talking to them: they stop, face you and stay. */ talk(key: number | null): { id: string; label: string; hello: string } | null; where(key: number): { x: number; y: number; z: number } | null;
@@ -46,10 +46,9 @@ export interface Guests {
 }
 
 /** The camera the sun would hold: the whole room in one picture. */
-export const SUN_BOX = { w: 12.2, h: 4.6, d: 26 };
-export function sunCamera(): THREE.OrthographicCamera {
-  const c = new THREE.OrthographicCamera(-SUN_BOX.w / 2, SUN_BOX.w / 2, SUN_BOX.h / 2, -SUN_BOX.h / 2, 0, SUN_BOX.d);
-  c.position.set(SUN[0] * 13, 1.5 + SUN[1] * 13, SUN[2] * 13); c.up.set(0, 1, 0); c.lookAt(0, 1.5, 0); c.updateMatrixWorld(true); return c;
+export function sunCamera({ sun, sunBox: b }: Pick<RoomDef, "sun" | "sunBox">): THREE.OrthographicCamera {
+  const c = new THREE.OrthographicCamera(-b.w / 2, b.w / 2, b.h / 2, -b.h / 2, 0, b.d);
+  c.position.set(b.at[0] + sun[0] * b.back, b.at[1] + sun[1] * b.back, b.at[2] + sun[2] * b.back); c.up.set(0, Math.abs(sun[1]) > 0.95 ? 0 : 1, Math.abs(sun[1]) > 0.95 ? 1 : 0); c.lookAt(b.at[0], b.at[1], b.at[2]); c.updateMatrixWorld(true); return c;
 }
 export const GUEST_LAYER = 3;
 
@@ -61,10 +60,10 @@ function looseFeet(root: THREE.Object3D): (k: number) => void {
   return (k) => { for (const { shin, foot, rel } of pairs) { shin.updateWorldMatrix(true, false); foot.parent!.updateWorldMatrix(true, false); m.copy(foot.parent!.matrixWorld).invert().multiply(shin.matrixWorld).multiply(rel).decompose(p, q, s); foot.position.lerp(p, k); foot.quaternion.slerp(q, k); } };
 }
 
-export function createGuests(o: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; U: GuestLight; air: () => THREE.Texture; room: THREE.IUniform; max: number; shadow: [number, number]; onChange(): void }): Guests {
-  const { renderer, scene, U } = o; const guests: Guest[] = []; let keys = 0, talk = Math.floor(Math.random() * HELLOS.length), gone = false;
+export function createGuests(o: { def: RoomDef; renderer: THREE.WebGLRenderer; scene: THREE.Scene; U: Shared; air: () => THREE.Texture; room: THREE.IUniform; max: number; shadow: [number, number]; onChange(): void }): Guests {
+  const { renderer, scene, U, def } = o; const { settleAt, route, placeFor, strollTo } = def.nav, hellos = def.hellos ?? HELLOS; const guests: Guest[] = []; let keys = 0, talk = Math.floor(Math.random() * hellos.length), gone = false;
   const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
-  const sun = sunCamera(); sun.layers.set(GUEST_LAYER);
+  const sun = sunCamera(def); const guestFrag = forRoom(GUEST_FRAG, def); sun.layers.set(GUEST_LAYER);
   const depth = new THREE.ShaderMaterial({ vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide, blending: THREE.NoBlending });
   const seen = new THREE.WebGLRenderTarget(o.shadow[0], o.shadow[1], { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(o.shadow[0], o.shadow[1], THREE.UnsignedIntType) });
   U.tPeople.value = seen.depthTexture;
@@ -77,7 +76,7 @@ export function createGuests(o: { renderer: THREE.WebGLRenderer; scene: THREE.Sc
       if (m.map && !m.map.matrixAutoUpdate) m.map.updateMatrix(); else m.map?.updateMatrix();
       const defines: Record<string, number> = {}; if (m.flatShading) defines.FLAT = 1; if (thru) defines.SEETHROUGH = 1;
       const x = new THREE.ShaderMaterial({
-        vertexShader: GUEST_VERT, fragmentShader: GUEST_FRAG, defines, vertexColors: m.vertexColors, side: m.side, transparent: thru, depthWrite: thru ? false : true,
+        vertexShader: GUEST_VERT, fragmentShader: guestFrag, defines, vertexColors: m.vertexColors, side: m.side, transparent: thru, depthWrite: thru ? false : true,
         ...(thru ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: m.blending === THREE.AdditiveBlending ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const : { blending: THREE.NoBlending }),
         uniforms: {
           ...U, tAir: { value: o.air() }, tRoom: o.room, tMap: { value: m.map ?? white }, tEmit: { value: m.emissiveMap ?? white }, uMapM: { value: m.map?.matrix ?? new THREE.Matrix3() },
@@ -154,7 +153,7 @@ export function createGuests(o: { renderer: THREE.WebGLRenderer; scene: THREE.Sc
   const goTo = (g: Guest, x: number, z: number) => { g.path = route(g.x, g.z, x, z); g.mode = "walk"; };
   function rise(g: Guest): void { if (!g.seat) return; const s = g.seat; g.seat = null; g.x = s.from[0]; g.z = s.from[1]; }
   function choose(g: Guest, music: boolean): void {
-    const free = GUEST_SEATS.filter((s) => !taken(s) && (!s.keys || !music)); const r = Math.random();
+    const free = def.seats.filter((s) => !taken(s) && (!s.keys || !music)); const r = Math.random();
     if (g.body && g.body.hip > 0.5 && free.length && r < 0.4) { const s = free[Math.floor(Math.random() * free.length)]; g.seat = s; goTo(g, s.from[0], s.from[1]); return; }
     if (r < 0.85) { const p = strollTo(Math.random(), Math.random()); goTo(g, p.x, p.z); return; } g.wait = 3 + Math.random() * 5;
   }
@@ -216,13 +215,13 @@ export function createGuests(o: { renderer: THREE.WebGLRenderer; scene: THREE.Sc
     near(x, z, yaw) { let best: Guest | null = null, top = 0.6; for (const g of guests) { if (!g.body || g.leaving) continue; const dx = g.x - x, dz = g.z - z, d = Math.hypot(dx, dz); if (d > 1.9) continue; const c = (dx * -Math.cos(yaw) + dz * -Math.sin(yaw)) / (d || 1); if (c - d * 0.1 > top) { top = c - d * 0.1; best = g; } } return best && { key: best.key, label: best.spec.label }; },
     talk(key) {
       for (const g of guests) g.held = g.key === key; const g = guests.find((q) => q.key === key); if (!g?.body) return null; g.wave = 2.2;
-      if (g.mode === "walk") { g.path = []; g.seat = null; } if (g.mode !== "sit") { g.mode = "idle"; g.wait = 6; } return { id: g.spec.id, label: g.spec.label, hello: HELLOS[talk++ % HELLOS.length] };
+      if (g.mode === "walk") { g.path = []; g.seat = null; } if (g.mode !== "sit") { g.mode = "idle"; g.wait = 6; } return { id: g.spec.id, label: g.spec.label, hello: hellos[talk++ % hellos.length] };
     },
     where(key) { const g = guests.find((q) => q.key === key); return g?.body && !g.leaving ? { x: g.group.position.x, y: g.group.position.y + g.body.tall * 0.86, z: g.group.position.z } : null; },
     update(dt, you, music) { for (const g of [...guests]) { if (!g.body) continue; live(g, dt, you, music); if (g.leaving && g.born.value <= 0) drop(g); } balls(); },
     shade() { const mask = renderer.getRenderTarget(); scene.overrideMaterial = depth; renderer.setRenderTarget(seen); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, sun); scene.overrideMaterial = null; renderer.setClearColor(0, 0); renderer.setRenderTarget(mask); },
     place(key, x, z, yaw) { const g = guests.find((q) => q.key === key); if (g) { g.x = x; g.z = z; g.yaw = yaw; g.seat = null; g.sit = 0; g.mode = "idle"; g.wait = 1e6; g.path = []; } },
-    seatIn(key, seat) { const g = guests.find((q) => q.key === key), s = GUEST_SEATS.find((q) => q.id === seat); if (g && s) { g.seat = s; g.x = s.from[0]; g.z = s.from[1]; g.mode = "sit"; g.path = []; g.wait = 1e6; } },
+    seatIn(key, seat) { const g = guests.find((q) => q.key === key), s = def.seats.find((q) => q.id === seat); if (g && s) { g.seat = s; g.x = s.from[0]; g.z = s.from[1]; g.mode = "sit"; g.path = []; g.wait = 1e6; } },
     dispose() { gone = true; for (const g of [...guests]) drop(g); depth.dispose(); seen.depthTexture?.dispose(); seen.dispose(); white.dispose(); },
   };
 }
