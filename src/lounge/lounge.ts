@@ -1,6 +1,7 @@
 /** The Owner's Lounge as a room the engine can run: golden hour to blue hour over the sea. */
 import * as THREE from "three";
 import type { RoomDef } from "./def";
+import { createHolo } from "./holo";
 import { BAR_LINES, EYE, GUEST_SEATS, NAV, PROBES, ROOM, SHOTS, SOLIDS, SPOTS, START, SUN, SUN_E, WALK, mixFor } from "./layout";
 
 const GLSL = /* glsl */ `
@@ -82,7 +83,7 @@ void main() {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const LOUNGE: RoomDef = {
-  id: "lounge", base: "/lounge/", version: 2, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
+  id: "lounge", base: "/lounge/", version: 3, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
   lo: [-6.04, 0, -4.5], hi: [6, 3.04, 4.5], probes: PROBES, air: { lo: [-5.75, 0.08, -4.25], hi: [5.75, 2.28, 4.25], n: [30, 6, 22] },
   sun: SUN, sunE: SUN_E, sunBox: { w: 12.2, h: 4.6, d: 26, at: [0, 1.5, 0], back: 13 }, mix: mixFor,
   // The eye closes a little towards the window, and opens again in the corners.
@@ -92,6 +93,7 @@ export const LOUNGE: RoomDef = {
   bind(U, d) { U.tSkyA.value = d.tex.sky_golden; U.tSkyB.value = d.tex.sky_blue; U.tWaves.value = d.tex.waves; },
   evening(U, w, t, d) { U.uSkyMix.value.set(w.golden, w.blue, d.light.skyk!.golden, d.light.skyk!.blue); U.uCity.value = t * 1.6; },
   tick(U, time) { U.uRoll.value = Math.sin(time * 0.42) * 0.0026 + Math.sin(time * 0.27 + 1) * 0.0018; },
+  live: createHolo,
   pictures: [{ name: "waves" }, { name: "sky_golden", wrap: false, heavy: true }, { name: "sky_blue", wrap: false, heavy: true }],
   notInFloor: ["floor", "rug", "deck", "led", "chart"], twoSided: ["chart", "painting", "paper"],
   words: { title: "The Owner's Lounge", place: "On the sun deck of The World", opening: "Opening the lounge", day: "Golden hour", night: "Blue hour", dayShort: "Golden", nightShort: "Blue", dayWhat: "Golden hour or blue hour (T)", dayLook: "sunset", nightLook: "night", chat: "lg" },

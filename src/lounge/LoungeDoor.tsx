@@ -5,6 +5,7 @@
  */
 import { Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { hushWorldAudio } from "@/lib/audioSafety";
 import { safeLazy } from "@/lib/safeLazy";
 
@@ -19,7 +20,7 @@ interface Props {
 
 export function LoungeDoor({ openRef, onPause }: Props) {
   const [blue, setBlue] = useState<number | null>(null);
-  const open = blue !== null;
+  const open = blue !== null; const go = useNavigate(); const trips = useRef(0);
   const pause = useRef(onPause);
   pause.current = onPause;
 
@@ -43,10 +44,11 @@ export function LoungeDoor({ openRef, onPause }: Props) {
     };
   }, [open]);
 
+  // The city lands you wherever its address says; the trip number lets the same place be asked for twice.
   if (blue === null) return null;
   return createPortal(
     <Suspense fallback={<div className="fixed inset-0 z-[80]" style={{ background: "#0b0806" }} />}>
-      <LoungeScreen over blue={blue} leaveLabel="Back on deck" onLeave={() => setBlue(null)} />
+      <LoungeScreen over blue={blue} leaveLabel="Back on deck" onLeave={() => setBlue(null)} onTravel={(spawn) => { setBlue(null); go(`/city?spawn=${spawn}&trip=${++trips.current}`); }} />
     </Suspense>,
     document.body,
   );

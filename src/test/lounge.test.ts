@@ -3,6 +3,8 @@ import { GUEST_SEATS, placeFor, route, strollTo, ROOM, SHOTS, SPOTS, START, BODY
 import { CHARACTERS } from "@/lib/characters";
 import { LOUNGE_GUESTS, loungePerson } from "../../supabase/functions/folk-chat/lounge";
 import { score } from "@/lounge/audio";
+import { readFileSync } from "node:fs";
+import { HOLO_PLACES, HOME, findPlaces, placeAt, toCity, toTable, viewOf } from "@/lounge/holoMap";
 
 /** Every point of a 10 cm grid you can walk to from the door. */
 function reachable(): Set<string> {
@@ -104,5 +106,30 @@ describe("the Owner's Lounge", () => {
     expect(loungePerson("lg:vibey")?.name).toBe("Vibey 2.0");
     expect(loungePerson("vibey")).toBeUndefined();
     expect(loungePerson("lg:constructor")?.name).toBeUndefined();
+  });
+});
+
+describe("the map on the table", () => {
+  it("puts a finger back on the spot it came from, however it is turned", () => {
+    const c: [number, number, number] = [0.55, 0.7, 0.95];
+    for (const turn of [0, 0.7, -2.4]) {
+      const v = { ...HOME, turn }, p = toTable([-325, v.y, 128], v, 0.84, c), back = toCity(p[0], p[2], v, 0.84, c);
+      expect(back.x).toBeCloseTo(-325, 6); expect(back.z).toBeCloseTo(128, 6); expect(p[1]).toBeCloseTo(c[1], 6);
+    }
+  });
+  it("only offers places the city can land you at", () => {
+    const city = readFileSync("src/pages/City.tsx", "utf8"), list = city.slice(city.indexOf("const DIRECT_SPAWNS"), city.indexOf("]);", city.indexOf("const DIRECT_SPAWNS")));
+    for (const p of HOLO_PLACES) expect(list, p.id).toContain(`"${p.spawn}"`);
+    expect(new Set(HOLO_PLACES.map((p) => p.id)).size).toBe(HOLO_PLACES.length);
+  });
+  it("finds what people would type", () => {
+    for (const [q, id] of [["burj", "burj"], ["take me to the pyramid", "pyramid"], ["dolphin", "flipper"], ["coaster", "park"], ["zoo", "safari"], ["bus", "bus"], ["flying car", "roadster"]]) expect(findPlaces(q).map((p) => p.id), q).toContain(id);
+    expect(findPlaces("burj")[0].id).toBe("burj"); expect(findPlaces("qqq")).toEqual([]); expect(findPlaces("").length).toBe(HOLO_PLACES.length);
+  });
+  it("keeps moving things on the map, and speaks plainly", () => {
+    for (const p of HOLO_PLACES) {
+      expect(p.name + p.line).not.toMatch(/\u2014|\u2013/);
+      for (const t of [0, 61, 977, 1.79e9]) { const a = placeAt(p, t); expect(a.every(Number.isFinite), p.id).toBe(true); expect(Math.abs(a[0]) < 1200 && Math.abs(a[2]) < 1000, p.id).toBe(true); expect(viewOf(p, t).r).toBe(p.r); }
+    }
   });
 });

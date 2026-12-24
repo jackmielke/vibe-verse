@@ -1986,7 +1986,7 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   `public/lounge/`. Light adds up, so sunset to dusk and the lamp dimmer are
   three weights (`mixFor`). No three.js lights and no three materials here.
 - Lightmaps are log-encoded; the stops are in `light.json`, so an lm or probe
-  file and `light.json` always ship together. Bump `V` in `room.ts` whenever a
+  file and `light.json` always ship together. Bump `version` in `lounge.ts` whenever a
   file in `public/lounge/` changes, or browsers keep the old one.
 - The shaders add what a bake cannot hold: box-projected probe reflections, a
   mirrored floor pass, real glass, the sea and sky, then bloom and Blender's
@@ -2003,6 +2003,17 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   `folk-chat` with id `lg:<character id>`; a new character needs a line in
   `supabase/functions/folk-chat/lounge.ts` (tested) and a deploy.
   `__lounge.{invite, place, seatIn, home}`, and `settle(s)` lets them live.
+- **The map on the coffee table** (Jack, Dec 24 2026: "kind of like Iron Man"):
+  E at the table opens a hologram of the real city: drag spins, wheel or pinch
+  zooms, right drag or two fingers slide, tap a place, or type in Where to
+  (`HoloPanel.tsx`), then Go there lands at its `?spawn=`. `holoMap.ts` is pure
+  (`HOLO_PLACES`, the maths, search), `holo.ts` draws it. The bus, a cable car,
+  the monorail and the coaster train are the city's own clocks. It is a `Desk`
+  (`def.ts`): a live thing that takes the camera and the hands while open.
+  **A new place in /city is one line in `HOLO_PLACES`, and a rescan** so its
+  shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
+  up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
+  `lounge.ts`. `__lounge.map().go(id)`.
 - Dragging right looks right (Jack found the other way inverted).
 - `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
   phone gets half size maps and lighter meshes.
@@ -2014,7 +2025,8 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
 - `node scripts/lounge-shot.mjs <dir> golden mix names=sofa,bar w=1280 n=6`
   photographs it from the places `view.py` path traces, to lay side by side.
   `window.__lounge.{state, evening, look, move, act, go, shot, film}`.
-  `node scripts/city-cruise.mjs <dir> lounge` walks in from the ship and back.
+  `node scripts/city-cruise.mjs <dir> lounge [map]` walks in from the ship and
+  back (`map` opens the table map there and travels by it).
   Tested in `src/test/lounge.test.ts`.
 
 ## Vibe Pier

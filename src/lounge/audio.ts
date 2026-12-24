@@ -6,7 +6,7 @@
 import { trustAudioContext } from "@/lib/audioSafety";
 import { calmSounds } from "@/lib/worldSound";
 
-export interface LoungeAudio { toggle(): void; playing(): boolean; /** How far down each of the 88 keys is. */ keys(): Float32Array; ice(): void; listen(x: number, z: number, yaw: number): void; dispose(): void }
+export interface LoungeAudio { toggle(): void; playing(): boolean; /** How far down each of the 88 keys is. */ keys(): Float32Array; ice(): void; /** The map waking, shutting, finding a place, noticing one. */ desk(what: "open" | "shut" | "pick" | "tick"): void; listen(x: number, z: number, yaw: number): void; dispose(): void }
 
 /**
  * A slow waltz, ours. Each bar: the bass, the chord laid on beats two and
@@ -72,6 +72,13 @@ export function createLoungeAudio(): LoungeAudio {
     playing: () => on,
     keys() { down.fill(0); if (ac && on) for (const s of sounding) if (s.a <= ac.currentTime && s.b > ac.currentTime) { const k = s.n - 21; if (k >= 0 && k < 88) down[k] = 1; } return down; },
     ice() { const c = open(); for (const [dt, f, a] of [[0, 3150, 1], [0.09, 4020, 0.7], [0.15, 3560, 0.5], [0.31, 4480, 0.32]]) for (const [m, g] of [[1, 1], [2.32, 0.5], [3.9, 0.22]]) { const o = c.createOscillator(), e = c.createGain(), t = c.currentTime + 0.02 + dt; o.frequency.value = f * m; e.gain.setValueAtTime(0.028 * a * g, t); e.gain.exponentialRampToValueAtTime(1e-5, t + 0.22 / m); o.connect(e).connect(bus); o.start(t); o.stop(t + 0.3); } },
+    desk(what) {
+      const c = open(), t = c.currentTime + 0.01; const ping = (at: number, f: number, a: number, long: number, to = f) => { const o = c.createOscillator(), e = c.createGain(); o.frequency.setValueAtTime(f, t + at); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + at + long * 0.8); e.gain.setValueAtTime(0, t + at); e.gain.linearRampToValueAtTime(a, t + at + Math.min(0.03, long / 4)); e.gain.exponentialRampToValueAtTime(1e-5, t + at + long); o.connect(e).connect(bus); e.connect(wet); o.start(t + at); o.stop(t + at + long + 0.05); };
+      const air = (from: number, to: number, a: number, long: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), e = c.createGain(); s.buffer = noise(c, long); f.type = "bandpass"; f.Q.value = 2.2; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a, t + long * 0.4); e.gain.linearRampToValueAtTime(0, t + long); s.connect(f).connect(e).connect(bus); s.start(t); };
+      if (what === "open") { ping(0, 62, 0.12, 2.4, 93); air(260, 3400, 0.05, 1.9); [587, 880, 1175, 1760].forEach((f, i) => ping(0.35 + i * 0.16, f, 0.022, 1.5)); }
+      if (what === "shut") { air(2600, 240, 0.035, 0.6); ping(0, 880, 0.018, 0.5, 440); }
+      if (what === "pick") { ping(0, 1175, 0.024, 0.7); ping(0.07, 1760, 0.016, 0.9); } if (what === "tick") ping(0, 2350, 0.006, 0.07);
+    },
     listen(x, z, yaw) {
       if (!ac) return; const dx = -3.4 - x, dz = 2.35 - z, d = Math.hypot(dx, dz); const t = ac.currentTime; piano.gain.setTargetAtTime(Math.min(1, 1.9 / (0.9 + d * 0.55)), t, 0.1); wet.gain.setTargetAtTime(0.26 + Math.min(0.3, d * 0.05), t, 0.1);
       dry.pan.setTargetAtTime(d > 0.3 ? Math.max(-0.7, Math.min(0.7, ((dx * Math.sin(yaw) - dz * Math.cos(yaw)) / d) * 0.7)) : 0, t, 0.08); sea?.gain.setTargetAtTime(0.012 + 0.02 * Math.max(0, (-x - 1) / 5), t, 0.3);

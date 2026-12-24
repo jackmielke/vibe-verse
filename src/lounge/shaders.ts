@@ -83,6 +83,11 @@ float past(sampler2D seen, vec3 p) {
   for (int i = 0; i < 10; i++) { float a = a0 + 1. + float(i) * 2.4, r = sqrt((float(i) + .5) / 10.) * wide; lit += step(h.z - b, textureLod(seen, h.xy + vec2(cos(a), sin(a)) * r * uSunBox.xy, 0.).r); }
   return lit / 10.;
 }
+uniform vec4 uHolo;          // the map over the table: where, how bright
+/** Blue light from the map, as from a small disc hanging there. */
+vec3 holoLight(vec3 p, vec3 n) {
+  vec3 d = uHolo.xyz - p; float r2 = dot(d, d); float c = dot(n, d) * inversesqrt(max(r2, 1e-4)); return vec3(.05, .34, .86) * uHolo.w * .30 * clamp((c + .25) / 1.25, 0., 1.) / (r2 + .5);
+}
 /** How much of the room's soft light bodies leave for a surface at p. */
 float beside(vec3 p, vec3 n) {
   float k = 1.;
@@ -188,6 +193,7 @@ void main() {
   float ks = (max(dot(N, uSun), 0.) + .06) / (max(dot(Ng, uSun), 0.) + .06);
   E *= mix(k, clamp(ks, .2, 2.6), sunny);
 #endif
+  if (uHolo.w > 0.) E += holoLight(vP, N) * mix(.35, 1., occ);
   c += diffuse * E;
 #ifdef FUZZ
   c += uFuzz * mix(base, vec3(lum(base)), .3) * E * pow(1. - nv, 3.) * 1.6 + uFuzz * .02 * E * pow(1. - nv, 4.);
@@ -309,7 +315,7 @@ void main() {
   // Arriving: they settle out of gold dust, feet first.
   float edge = 0.; if (uBorn < 1.) { float h = (vP.y - uFloor) / uTall + (mottle(vP * 38.) - .5) * .22 + (mottle(vP * 9.) - .5) * .16, c = uBorn * 1.5 - .25; if (h > c) discard; edge = smoothstep(.16, 0., c - h) * smoothstep(1., .8, uBorn); }
   vec3 q = fwidth(N); float r = clamp(sqrt(sqrt(sq(uRough * uRough) + min(.18, .35 * dot(q, q)))), .08, 1.), nv = clamp(abs(dot(N, V)), .02, 1.);
-  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.);
+  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.); if (uHolo.w > 0.) E += holoLight(vP, N) * vec3(15., 4.4, 3.1);
   vec3 many = max(vec3(ao), ((ao * (2.0404 * base - .3324) - (4.7951 * base - .6417)) * ao + (2.7552 * base + .6903)) * ao);   // light that bounces inside a crease takes its colour
   float occ = clamp(lum(E) / max(lum(all), 1e-5), 0., 1.2) * ao; vec3 c = base * (1. - uMetal) * E * many, f0 = mix(vec3(.04), base, uMetal);
   float nl = dot(N, uSun), sun = 0.;

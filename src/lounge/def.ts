@@ -13,9 +13,17 @@ export interface Weights { golden: number; blue: number; lamps: number }
 type V3 = readonly [number, number, number];
 /** Everything every shader shares, by name. */
 export type Shared = Record<string, THREE.IUniform>;
-export interface LiveContext { scene: THREE.Scene; U: Shared; renderer: THREE.WebGLRenderer; data: RoomData; phone: boolean; /** Meshes the floor should not mirror. */ hideInFloor: THREE.Object3D[] }
+export interface LiveContext { scene: THREE.Scene; U: Shared; renderer: THREE.WebGLRenderer; data: RoomData; phone: boolean; /** Meshes the floor should not mirror. */ hideInFloor: THREE.Object3D[]; def: RoomDef; /** An empty layer over the picture, for words. */ overlay: HTMLElement; /** How many lines tall the picture is being drawn. */ lines(): number }
 /** Things in a room that are not baked: they move by themselves. */
-export interface Live { update(dt: number, time: number): void; dispose(): void }
+export interface Live { update(dt: number, time: number): void; dispose(): void; /** Something you work with your hands, like the map on the lounge table. */ desk?: Desk }
+export interface DeskInfo { open: boolean; ready: boolean; pick: string | null; /** Showing all of it. */ home: boolean }
+/** A thing that takes over the camera and the pointer while it is open. A spot of kind "desk" opens it. */
+export interface Desk {
+  /** 0 shut to 1 fully open. */ readonly up: number; readonly open: boolean; readonly ready: boolean;
+  /** Fetch what it needs, before anybody asks. */ warm(): void; set(on: boolean): void; aim(aspect: number): { eye: [number, number, number]; to: [number, number, number]; fov: number };
+  /** Pixels moved, the height of the picture, and whether to slide it instead of turning it. */ drag(dx: number, dy: number, h: number, slide: boolean): void; zoom(f: number): void;
+  point(x: number, y: number): boolean; tap(x: number, y: number, ray: THREE.Ray): boolean; go(id: string): void; home(): void; info(): DeskInfo; names(cam: THREE.Camera, w: number, h: number): void;
+}
 
 export interface RoomDef extends RoomShape {
   id: string;

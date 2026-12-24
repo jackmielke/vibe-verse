@@ -7,7 +7,7 @@ export const BODY = 0.24;
 export interface RoomBox { x0: number; x1: number; z0: number; z1: number; h: number }
 /** Things you walk round: boxes [x0, z0, x1, z1], or round ones with r. */
 export type Solid = { box: [number, number, number, number] } | { x: number; z: number; r: number };
-export type SpotKind = "piano" | "bar" | "sit" | "read" | "door" | "lamp";
+export type SpotKind = "piano" | "bar" | "sit" | "read" | "door" | "lamp" | "desk";
 export interface Spot { id: string; kind: SpotKind; x: number; z: number; r: number; verb: string; look?: [number, number, number]; seat?: { x: number; y: number; z: number; yaw: number }; lines?: string[] }
 export interface Shot { a: [number, number, number]; at: [number, number, number]; b: [number, number, number]; bt: [number, number, number]; fov: number; s: number; blue?: number }
 /**

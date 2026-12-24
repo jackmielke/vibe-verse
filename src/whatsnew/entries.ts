@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "lounge-map",
+    date: "2026-12-24",
+    emoji: "🗺️",
+    title: "All of Vibe City, in light, on the coffee table",
+    body: "Walk up to the coffee table in the Owner's Lounge and press Open the map. The whole city rises out of the stone as a hologram you can spin, slide and zoom, with the Party Bus, the cable cars, the monorail and the Hypernova train running on it where they really are right now. Tap a place, or type one into Where to, and press Go there.",
+    tag: "new",
+    route: "/owners-lounge",
+    world: "The World",
+    image: "/whatsnew/lounge-map.jpg",
+  },
+  {
     id: "lounge-company",
     date: "2026-12-24",
     emoji: "🛋️",

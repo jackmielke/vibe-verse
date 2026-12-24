@@ -31,6 +31,7 @@ export const SPOTS: Spot[] = [
   { id: "bar", kind: "bar", x: -0.2, z: -1.75, r: 1.7, verb: "Order something cold", look: [-0.2, 1.1, -2.9] },
   { id: "sofa", kind: "sit", x: 1.95, z: 0.95, r: 0.95, verb: "Sink into the sofa", look: [2.6, 0.5, 0.95], seat: { x: 2.4, y: 1.12, z: 0.95, yaw: 0.0 } },
   { id: "chair", kind: "sit", x: -0.55, z: 0.75, r: 0.8, verb: "Take the armchair", look: [-1.07, 0.5, 0.05], seat: { x: -0.92, y: 1.1, z: 0.06, yaw: 2.65 } },
+  { id: "map", kind: "desk", x: 1.35, z: 0.55, r: 0.75, verb: "Open the map", look: [0.55, 0.45, 0.95] },
   { id: "globe", kind: "read", x: 4.1, z: -2.6, r: 0.9, verb: "Look at the globe", look: [4.75, 0.95, -2.9], lines: ["A small brass pin marks where the ship is tonight. It has been in the same place since the vote: 82 to 81, stay for the winter.", "Every coastline the ship has followed is worn a little paler, from fingers."] },
   { id: "telescope", kind: "read", x: -4.6, z: -1.1, r: 0.9, verb: "Look through the telescope", look: [-4.95, 1.3, -1.75], lines: ["Vibe City, forty times closer. Somebody on the pier is waving at nobody in particular.", "Nothing but water and light. You look for longer than you meant to."] },
   { id: "painting", kind: "read", x: 1.6, z: 3.5, r: 1.1, verb: "Look at the painting", look: [1.6, 1.7, 4.5], lines: ["The harbour at first light, painted from this window the winter the ship stayed.", "Up close it is only strokes. Three steps back, it is morning."] },

@@ -10,11 +10,11 @@ import * as THREE from "three";
 import { loadRoom, LOOKS, type Mat, type RoomData } from "./room";
 import { BLEND_FRAG, COMMON, DOWN_FRAG, FLAT_VERT, GLASS_FRAG, LENS_FRAG, OUTSIDE_VERT, PANE_FRAG, ROOM_DEPTH_FRAG, SETTLE_FRAG, SURFACE_FRAG, SURFACE_VERT, UP_FRAG, forRoom } from "./shaders";
 import { facing, yawTo, type Spot } from "./nav";
-import type { Live, RoomDef, Shared } from "./def";
+import type { DeskInfo, Live, RoomDef, Shared } from "./def";
 import { createLoungeAudio, type LoungeAudio } from "./audio";
 import { createGuests, sunCamera, type GuestInfo, type Guests } from "./guests";
 
-export interface LoungeHud { spot: { id: string; verb: string } | null; seated: boolean; cinema: boolean; playing: boolean; blue: number; lamp: number; line: string | null; guests: GuestInfo[]; full: boolean; /** Who you are talking to. */ talk: { key: number; id: string; label: string; hello: string } | null }
+export interface LoungeHud { spot: { id: string; verb: string } | null; seated: boolean; cinema: boolean; playing: boolean; blue: number; lamp: number; line: string | null; guests: GuestInfo[]; full: boolean; /** Who you are talking to. */ talk: { key: number; id: string; label: string; hello: string } | null; /** The map on the table. */ desk: DeskInfo | null }
 export interface LoungeOptions {
   /** Which room (lounge.ts is the Owner's Lounge). */
   def: RoomDef;
@@ -29,6 +29,7 @@ export interface LoungeOptions {
 }
 export interface Lounge {
   dispose(): void; act(): void; stick(x: number, y: number): void; setBlue(t: number): void; setLamp(k: number): void; cinema(on: boolean): void; stand(): void; pause(on: boolean): void; invite(id: string): boolean; sendHome(key: number): void; allHome(): void; hush(): void;
+  /** The map: open or shut it, find a place on it, show all of it, closer or further. */ desk(on: boolean): void; deskGo(id: string): void; deskHome(): void; deskZoom(f: number): void;
 }
 /** Quality rungs, best first. The first few seconds pick one for the machine. */
 const RUNGS = [
@@ -42,7 +43,7 @@ const RM: Record<string, number> = { brass_r: 0.27, leather_r: 0.392, oak_r: 0.4
 
 export function createLounge(o: LoungeOptions): Lounge {
   const { container, phone, def } = o; const { eye: EYE, walk: WALK, start: START, shots: SHOTS, spots: SPOTS } = def; const { settleAt, clear, nearSpot } = def.nav; const SURFACE = forRoom(SURFACE_FRAG, def), GLASS = forRoom(GLASS_FRAG, def), PANE = forRoom(PANE_FRAG, def);
-  const canvas = document.createElement("canvas"); canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none"; container.appendChild(canvas);
+  const canvas = document.createElement("canvas"); canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none"; container.appendChild(canvas); const overlay = document.createElement("div"); overlay.style.cssText = "position:absolute;inset:0;pointer-events:none"; container.appendChild(overlay);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" });
   renderer.autoClear = false; renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const gl = renderer.getContext(); const abort = new AbortController(); let dead = false;
@@ -57,7 +58,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     uSun: { value: new THREE.Vector3(...def.sun) }, uSunE: { value: new THREE.Vector3() }, uTime: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFrame: { value: 0 },
     tFloor: { value: blank as THREE.Texture }, uFloorM: { value: new THREE.Matrix4() }, uFloorSize: { value: new THREE.Vector2(1, 1) }, uDip: { value: new Float32Array(88) },
     tPeople: { value: blank as THREE.Texture }, uSunM: { value: new THREE.Matrix4() }, uSunBox: { value: new THREE.Vector4(1 / def.sunBox.w, 1 / def.sunBox.h, def.sunBox.d, 0) }, uBlobs: { value: 0 }, uBlob: { value: Array.from({ length: 30 }, () => new THREE.Vector4()) },
-    ...def.uniforms(blank),
+    uHolo: { value: new THREE.Vector4() }, ...def.uniforms(blank),
   };
 
   // ---- The camera's own passes.
@@ -141,7 +142,7 @@ export function createLounge(o: LoungeOptions): Lounge {
       const mat = surface(piece.name, m, piece.atlas, !!piece.c); const o3 = add(mat, m.alpha ? 3 : 0); if (m.alpha) sheer = mat.uniforms.uSway as THREE.IUniform<number>;
       if (piece.name === "floor") floorMats.push(mat); if (def.notInFloor.includes(piece.name)) hideInFloor.push(o3);
     }
-    live = def.live?.({ scene, U, renderer, data: d, phone, hideInFloor }) ?? null; guests = createGuests({ def, renderer, scene, U, air: () => maps.air.texture, room: tRoom, max: phone ? 3 : 6, shadow: phone ? [1024, 384] : [2048, 768], onChange: () => { still = 0; hud(); } });
+    live = def.live?.({ scene, U, renderer, data: d, phone, hideInFloor, def, overlay, lines: () => H }) ?? null; guests = createGuests({ def, renderer, scene, U, air: () => maps.air.texture, room: tRoom, max: phone ? 3 : 6, shadow: phone ? [1024, 384] : [2048, 768], onChange: () => { still = 0; hud(); } });
   }
 
   // ---- Company. The room's own shadow picture is taken once, when somebody first comes in.
@@ -154,6 +155,13 @@ export function createLounge(o: LoungeOptions): Lounge {
   }
   const invite = (id: string) => { if (!guests) return false; shadeRoom(); return guests.add(id, at); };
 
+  // ---- The map on the table takes the camera and the hands while it is open, and draws the evening in round it.
+  let from: { x: number; z: number; yaw: number; pitch: number; blue: number; lamp: number; back: number } | null = null; const deskOpen = () => !!live?.desk?.open;
+  function setDesk(on: boolean): void {
+    const d = live?.desk; if (!d || d.open === on) return; d.set(on); sound().desk(on ? "open" : "shut"); keys.clear(); fingers.clear();
+    if (on) { film = null; hush(); if (seat) stand(); walkTo = null; vel.x = vel.z = 0; if (!from) from = { x: at.x, z: at.z, yaw: at.yaw, pitch: Math.max(-0.2, at.pitch), blue: wantBlue, lamp: wantLamp, back: 0 }; from.back = 0; wantBlue = 1; wantLamp = Math.min(wantLamp, 0.3); }
+    else if (from) { from.back = 1e-3; if (wantBlue === 1) wantBlue = from.blue; if (wantLamp <= 0.3) wantLamp = from.lamp; } hud();
+  }
   // ---- The evening.
   let blue = o.blue, wantBlue = o.blue, lamp = 1, wantLamp = 1, mixed = "";
   function mixLight(force = false): void {
@@ -176,12 +184,13 @@ export function createLounge(o: LoungeOptions): Lounge {
   let film: { i: number; t: number } | null = null; let arrive = o.bare ? 1 : 0; let paused = false; let still = 0; let fov = 52;
   let audio: LoungeAudio | null = null; const sound = () => (audio ??= createLoungeAudio());
   let hudKey = "";
-  const hud = () => { const h: LoungeHud = { spot: friend && !film && !seat ? { id: "guest", verb: `Talk to ${friend.label}` } : spot && !film && !seat ? { id: spot.id, verb: spot.id === "piano" && audio?.playing() ? "Close the lid" : spot.verb } : null, seated: !!seat, cinema: !!film, playing: !!audio?.playing(), blue: wantBlue, lamp: wantLamp, line, guests: guests?.list() ?? [], full: !!guests?.full, talk }; const k = JSON.stringify(h); if (k !== hudKey) { hudKey = k; o.onHud(h); } };
+  const hud = () => { const h: LoungeHud = { spot: deskOpen() ? null : friend && !film && !seat ? { id: "guest", verb: `Talk to ${friend.label}` } : spot && !film && !seat ? { id: spot.id, verb: spot.id === "piano" && audio?.playing() ? "Close the lid" : spot.verb } : null, seated: !!seat, cinema: !!film, playing: !!audio?.playing(), blue: wantBlue, lamp: wantLamp, line, guests: guests?.list() ?? [], full: !!guests?.full, talk, desk: live?.desk?.info() ?? null }; const k = JSON.stringify(h); if (k !== hudKey) { hudKey = k; o.onHud(h); } };
   const say = (s: string) => { line = s; lineUntil = performance.now() + 2600 + s.length * 55; };
   const stand = () => { if (!seat) return; const p = settleAt(seat.x, seat.z); at.x = lerp(at.x, p.x, 1); at.z = p.z; seat = null; };
   function act(): void {
-    if (film) { film = null; return; } if (seat) { stand(); return; } if (talk) return; if (friend) { const t = guests?.talk(friend.key); if (t) { talk = { key: friend.key, ...t }; line = null; hud(); } return; } if (!spot) return; const s = spot;
+    if (deskOpen()) { setDesk(false); return; } if (from) return; if (film) { film = null; return; } if (seat) { stand(); return; } if (talk) return; if (friend) { const t = guests?.talk(friend.key); if (t) { talk = { key: friend.key, ...t }; line = null; hud(); } return; } if (!spot) return; const s = spot;
     if (s.kind === "door") { o.onDoor(); return; }
+    if (s.kind === "desk") { setDesk(true); return; }
     if (s.kind === "piano") { sound().toggle(); return; }
     if (s.kind === "sit") { seat = s; walkTo = null; if (s.seat) look.yaw = near(at.yaw, s.seat.yaw), look.pitch = -0.02; return; }
     if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); const L = def.barLines ?? s.lines ?? []; if (L.length) say(L[i % L.length]); sound().ice(); return; }
@@ -190,10 +199,16 @@ export function createLounge(o: LoungeOptions): Lounge {
   const near = (from: number, to: number) => { let d = (to - from) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return from + d; };
   function step(dt: number, t: number): boolean {
     const p0 = [at.x, at.y, at.z, at.yaw, at.pitch, fov]; if (line && performance.now() > lineUntil) line = null;
-    blue += Math.sign(wantBlue - blue) * Math.min(Math.abs(wantBlue - blue), dt / 7); lamp += Math.sign(wantLamp - lamp) * Math.min(Math.abs(wantLamp - lamp), dt / 0.9);
+    blue += Math.sign(wantBlue - blue) * Math.min(Math.abs(wantBlue - blue), dt / (from ? 2.6 : 7)); lamp += Math.sign(wantLamp - lamp) * Math.min(Math.abs(wantLamp - lamp), dt / 0.9);
     if (film) {
       const s = SHOTS[film.i]; film.t += dt / s.s; if (film.t >= 1) { film = { i: (film.i + 1) % SHOTS.length, t: 0 }; return true; }
       const k = lerp(film.t, ease(film.t), 0.5); const e = s.a.map((v, i) => lerp(v, s.b[i], k)), g = s.at.map((v, i) => lerp(v, s.bt[i], k)); at.x = e[0]; at.y = e[1]; at.z = e[2]; at.yaw = look.yaw = yawTo(e[0], e[2], g[0], g[2]); at.pitch = look.pitch = Math.atan2(g[1] - e[1], Math.hypot(g[0] - e[0], g[2] - e[2])); fov = s.fov; still = 0; return true;
+    }
+    if (from) {
+      const d = live!.desk!, a = d.open ? d.aim(cam.aspect) : null; const x = a ? a.eye[0] : from.x, y = a ? a.eye[1] : EYE, z = a ? a.eye[2] : from.z; const s = 1 - Math.exp(-dt * (a ? 3.2 : 4.6)); at.x += (x - at.x) * s; at.y += (y - at.y) * s; at.z += (z - at.z) * s;
+      const ty = a ? near(at.yaw, yawTo(at.x, at.z, a.to[0], a.to[2])) : near(at.yaw, from.yaw), tp = a ? Math.atan2(a.to[1] - at.y, Math.hypot(a.to[0] - at.x, a.to[2] - at.z)) : from.pitch; at.yaw += (ty - at.yaw) * s; at.pitch += (tp - at.pitch) * s; look.yaw = at.yaw; look.pitch = at.pitch; if (a) fov += (a.fov - fov) * s; bobK = 0; spot = null; friend = null; if (arrive < 1) arrive = Math.min(1, arrive + dt / 2.4);
+      if (a) { const go = dt * 460, turn = (keys.has("KeyQ") ? 1 : 0) - (keys.has("KeyR") ? 1 : 0), sx = (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0), sy = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0); if (sx || sy) d.drag(sx * go, sy * go, 900, true); if (turn) d.drag(turn * go * 0.7, 0, 900, false); }
+      else if ((from.back += dt) > 0.9) { at.x = from.x; at.z = from.z; from = null; } return true;
     }
     if (arrive < 1) arrive = Math.min(1, arrive + dt / 2.4);
     const turn = (keys.has("ArrowLeft") || keys.has("KeyQ") ? -1 : 0) + (keys.has("ArrowRight") ? 1 : 0); look.yaw += turn * dt * 1.5;
@@ -210,7 +225,7 @@ export function createLounge(o: LoungeOptions): Lounge {
       bob += moved * 4.1; bobK += ((moved > 1e-4 ? 1 : 0) - bobK) * (1 - Math.exp(-dt * 6)); at.y += (EYE - at.y) * (1 - Math.exp(-dt * 4)); if (Math.abs(at.y - EYE) < 2e-4) at.y = EYE;
     }
     const wantFov = cam.aspect < 1 ? 68 : cam.aspect < 1.4 ? 58 : 52; fov += (wantFov - fov) * (1 - Math.exp(-dt * 4)); if (Math.abs(fov - wantFov) < 0.01) fov = wantFov;
-    spot = seat ? null : nearSpot(at.x, at.z, at.yaw); friend = seat || spot?.kind === "door" || spot?.id === "piano" ? null : guests?.near(at.x, at.z, at.yaw) ?? null;
+    spot = seat ? null : nearSpot(at.x, at.z, at.yaw); if (spot?.kind === "desk") live?.desk?.warm(); friend = seat || spot?.kind === "desk" || spot?.kind === "door" || spot?.id === "piano" ? null : guests?.near(at.x, at.z, at.yaw) ?? null;
     if (talk) { const g = guests?.where(talk.key); if (!g || Math.hypot(g.x - at.x, g.z - at.z) > 2.7) hush(); else if (!drag) { const k = 1 - Math.exp(-dt * 2.5); let d = yawTo(at.x, at.z, g.x, g.z) - look.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); look.yaw += d * k; look.pitch += (Math.atan2(g.y - 0.12 - at.y, Math.hypot(g.x - at.x, g.z - at.z)) - look.pitch) * k; } } audio?.listen(at.x, at.z, at.yaw); void t;
     return Math.abs(p0[0] - at.x) + Math.abs(p0[1] - at.y) + Math.abs(p0[2] - at.z) + Math.abs(p0[3] - at.yaw) * 2 + Math.abs(p0[4] - at.pitch) * 2 + Math.abs(p0[5] - fov) > 2e-4 || bobK > 0.02;
   }
@@ -234,7 +249,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     let from: THREE.Texture = pic, fw = W, fh = H; blooms.forEach((b, i) => { down.uniforms.t.value = from; down.uniforms.px.value.set(1 / fw, 1 / fh); down.uniforms.first.value = i ? 0 : 1; blit(down, b); from = b.texture; fw = b.width; fh = b.height; });
     for (let i = blooms.length - 2; i >= 0; i--) { up.uniforms.t.value = from; up.uniforms.big.value = blooms[i].texture; up.uniforms.px.value.set(1 / fw, 1 / fh); blit(up, ups[i]); from = ups[i].texture; fw = ups[i].width; fh = ups[i].height; }
     const want = def.exposure(blue, f, at); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));
-    const l = lens.uniforms; l.t.value = pic; l.glow.value = from; l.size.value.set(W, H); l.uExposure.value = exposure; l.uFade.value = o.bare ? 1 : ease(arrive); blit(lens, null);
+    const l = lens.uniforms; l.t.value = pic; l.glow.value = from; l.size.value.set(W, H); l.uExposure.value = exposure; l.uFade.value = o.bare ? 1 : ease(arrive); blit(lens, null); live?.desk?.names(cam, container.clientWidth, container.clientHeight);
   }
 
   // ---- The clock, and finding a rung this machine can hold.
@@ -248,25 +263,42 @@ export function createLounge(o: LoungeOptions): Lounge {
 
   // ---- Hands.
   let drag: { id: number; x: number; y: number; sx: number; sy: number; t: number } | null = null;
-  const onDown = (e: PointerEvent) => { if (drag) return; canvas.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; canvas.focus({ preventScroll: true }); };
+  const fingers = new Map<number, { x: number; y: number }>(); let slid = false;
+  const spotOn = (e: { clientX: number; clientY: number }) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, w: b.width, h: b.height }; };
+  const caster = new THREE.Raycaster(); const deskTap = (e: PointerEvent) => { const p = spotOn(e); caster.setFromCamera(new THREE.Vector2((p.x / p.w) * 2 - 1, 1 - (p.y / p.h) * 2), cam); if (live!.desk!.tap(p.x, p.y, caster.ray)) { sound().desk("pick"); hud(); } };
+  let hot = false;
+  /** True if the map wanted it. */
+  const deskMove = (e: PointerEvent): boolean => {
+    const d = live?.desk; if (!d?.open) return false; const f = fingers.get(e.pointerId); const p = spotOn(e);
+    if (!f) { if (e.pointerType === "mouse") { const h = d.point(p.x, p.y); if (h !== hot) { hot = h; canvas.style.cursor = h ? "pointer" : "grab"; if (h) sound().desk("tick"); } } return true; }
+    const dx = p.x - f.x, dy = p.y - f.y; if (fingers.size > 1) { slid = true; const o = [...fingers].find(([id]) => id !== e.pointerId)![1]; const a = Math.hypot(f.x - o.x, f.y - o.y), b = Math.hypot(p.x - o.x, p.y - o.y); if (a > 8 && b > 8) d.zoom(a / b); d.drag(dx / 2, dy / 2, p.h, true); } else d.drag(dx, dy, p.h, e.shiftKey || (e.buttons & 6) !== 0); f.x = p.x; f.y = p.y; return true;
+  };
+  const onWheel = (e: WheelEvent) => { if (!deskOpen()) return; e.preventDefault(); live!.desk!.zoom(Math.exp(clampTo(e.deltaY, -120, 120) * 0.0022)); };
+  const onMenu = (e: Event) => { if (deskOpen()) e.preventDefault(); };
+  const onDown = (e: PointerEvent) => { if (deskOpen()) { const p = spotOn(e); if (!fingers.size) slid = false; fingers.set(e.pointerId, { x: p.x, y: p.y }); } if (drag) return; canvas.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; canvas.focus({ preventScroll: true }); };
   // Drag right to look right, drag up to look up (Jack, Dec 24 2026: the other way round read as inverted).
-  const onMove = (e: PointerEvent) => { if (!drag || e.pointerId !== drag.id) return; const k = (fov / 52) * (e.pointerType === "mouse" ? 0.0026 : 0.0042); if (!film) { look.yaw += (e.clientX - drag.x) * k; look.pitch = Math.max(-1.1, Math.min(1.0, look.pitch - (e.clientY - drag.y) * k)); } drag.x = e.clientX; drag.y = e.clientY; };
+  const onMove = (e: PointerEvent) => { if (deskMove(e)) return; if (!drag || e.pointerId !== drag.id) return; const k = (fov / 52) * (e.pointerType === "mouse" ? 0.0026 : 0.0042); if (!film) { look.yaw += (e.clientX - drag.x) * k; look.pitch = Math.max(-1.1, Math.min(1.0, look.pitch - (e.clientY - drag.y) * k)); } drag.x = e.clientX; drag.y = e.clientY; };
   const onUp = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
     if (!drag || e.pointerId !== drag.id) return; const tap = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 7 && performance.now() - drag.t < 350; drag = null; if (!tap || e.type === "pointercancel") return;
-    if (film) { film = null; return; }
+    if (deskOpen()) { if (!slid && e.button === 0) deskTap(e); return; } if (from) return; if (film) { film = null; return; }
     // A tap on the floor walks there.
     const b = canvas.getBoundingClientRect(); const v = new THREE.Vector3(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, 0.5).unproject(cam).sub(cam.position).normalize(); if (v.y > -0.05 || seat) return; const t = -cam.position.y / v.y; const x = cam.position.x + v.x * t, z = cam.position.z + v.z * t; if (t < 9 && clear(x, z, 0.12)) walkTo = settleAt(x, z);
   };
+  const clampTo = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
   const MOVES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft"];
   const onKey = (e: KeyboardEvent) => {
     if (paused || (e.target as HTMLElement)?.closest?.("input,textarea,[contenteditable]")) return; if (o.swallowKeys) e.stopPropagation(); if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (deskOpen()) {
+      const d = live!.desk!; if (e.code === "Escape") { e.preventDefault(); if (!e.repeat) setDesk(false); return; } if (e.code === "Equal" || e.code === "NumpadAdd") { d.zoom(0.84); return; } if (e.code === "Minus" || e.code === "NumpadSubtract") { d.zoom(1.19); return; } if (e.code === "Digit0" || e.code === "Home") { d.home(); return; } if (e.code === "KeyR") { keys.add("KeyR"); return; } if (e.code === "KeyC") return;
+    }
     if (MOVES.includes(e.code)) { if (film) film = null; keys.add(e.code); e.preventDefault(); return; }
     if (e.repeat) return; if (e.code === "KeyE" || e.code === "KeyF" || e.code === "Enter" || e.code === "Space") { if ((e.code === "Enter" || e.code === "Space") && (e.target as HTMLElement)?.tagName === "BUTTON") return; e.preventDefault(); act(); }
     if (e.code === "KeyL") wantLamp = wantLamp > 0.6 ? 0.35 : wantLamp > 0.2 ? 0 : 1; if (e.code === "KeyT") wantBlue = wantBlue > 0.5 ? 0 : 1; if (e.code === "KeyC") film = film ? null : { i: 0, t: 0 }; if (e.code === "Escape" && film) film = null;
   };
   const onKeyUp = (e: KeyboardEvent) => { keys.delete(e.code); if (o.swallowKeys) e.stopPropagation(); }; const onBlur = () => keys.clear();
   canvas.tabIndex = 0; canvas.addEventListener("pointerdown", onDown); canvas.addEventListener("pointermove", onMove); canvas.addEventListener("pointerup", onUp); canvas.addEventListener("pointercancel", onUp);
-  document.addEventListener("keydown", onKey, true); document.addEventListener("keyup", onKeyUp, true); window.addEventListener("blur", onBlur);
+  canvas.addEventListener("wheel", onWheel, { passive: false }); canvas.addEventListener("contextmenu", onMenu); document.addEventListener("keydown", onKey, true); document.addEventListener("keyup", onKeyUp, true); window.addEventListener("blur", onBlur);
   const ro = new ResizeObserver(() => { if (!dead && data) size(); }); ro.observe(container);
   const onLost = (e: Event) => { e.preventDefault(); if (!dead) o.onError(new Error("context lost")); }; canvas.addEventListener("webglcontextlost", onLost);
 
@@ -280,21 +312,21 @@ export function createLounge(o: LoungeOptions): Lounge {
   // ---- For scripts: stand anywhere, wait any time, look at a finished frame.
   const hold = new URLSearchParams(location.search).has("hold");
   const hook = {
-    state: () => ({ at: { ...at }, spot: spot?.id ?? null, seat: seat?.id ?? null, blue, lamp, rung, W, H, still, ready: !!data, info: { ...renderer.info.render }, memory: { ...renderer.info.memory }, programs: renderer.info.programs?.length, guests: guests?.list() ?? [], playing: !!audio?.playing() }),
+    state: () => ({ desk: live?.desk ? { ...live.desk.info(), up: live.desk.up } : null, at: { ...at }, spot: spot?.id ?? null, seat: seat?.id ?? null, blue, lamp, rung, W, H, still, ready: !!data, info: { ...renderer.info.render }, memory: { ...renderer.info.memory }, programs: renderer.info.programs?.length, guests: guests?.list() ?? [], playing: !!audio?.playing() }),
     rung(i: number) { rung = i; size(); }, evening(t: number, l = 1) { blue = wantBlue = t; lamp = wantLamp = l; mixLight(true); },
     look(eye: number[], to: number[], f = 50) { film = null; seat = null; at.x = eye[0]; at.y = eye[1]; at.z = eye[2]; at.yaw = look.yaw = yawTo(eye[0], eye[2], to[0], to[2]); at.pitch = look.pitch = Math.atan2(to[1] - eye[1], Math.hypot(to[0] - eye[0], to[2] - eye[2])); fov = f; bobK = 0; },
     /** Steps the world without drawing. */ settle(s: number) { for (let i = 0; i < s * 30; i++) { time += 1 / 30; tickWorld(1 / 30); step(1 / 30, time); } hud(); return hook.state(); },
     /** Draws n settling frames and hands back a JPEG. */ shot(n = 6, q = 0.93) { arrive = 1; glowNow(time); renderer.info.reset(); for (let i = 0; i < n; i++) draw(i === 0, 1); return canvas.toDataURL("image/jpeg", q); },
-    invite, place: (key: number, x: number, z: number, yaw: number) => guests?.place(key, x, z, yaw), seatIn: (key: number, s: string) => guests?.seatIn(key, s), home: () => guests?.clearAll(), move(x: number, y: number) { stick.x = x; stick.y = y; }, act, go(x: number, z: number, yaw = at.yaw) { at.x = x; at.z = z; at.yaw = look.yaw = yaw; }, spots: SPOTS, film(i: number, t: number) { film = { i, t }; step(1e-6, time); }, debug(n: number) { scene.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.fragmentShader === SURFACE) { if (n) m.defines.DEBUG = n; else delete m.defines.DEBUG; m.needsUpdate = true; } }); }, scene, U, blend, maps, renderer,
+    invite, place: (key: number, x: number, z: number, yaw: number) => guests?.place(key, x, z, yaw), seatIn: (key: number, s: string) => guests?.seatIn(key, s), home: () => guests?.clearAll(), move(x: number, y: number) { stick.x = x; stick.y = y; }, act, desk: setDesk, map: () => live?.desk, go(x: number, z: number, yaw = at.yaw) { at.x = x; at.z = z; at.yaw = look.yaw = yaw; }, spots: SPOTS, film(i: number, t: number) { film = { i, t }; step(1e-6, time); }, debug(n: number) { scene.traverse((x) => { const m = (x as THREE.Mesh).material as THREE.ShaderMaterial | undefined; if (m?.fragmentShader === SURFACE) { if (n) m.defines.DEBUG = n; else delete m.defines.DEBUG; m.needsUpdate = true; } }); }, scene, U, blend, maps, renderer,
   };
   (window as unknown as { __lounge?: typeof hook }).__lounge = hook;
 
   return {
-    act, stand, stick(x, y) { stick.x = x; stick.y = y; }, setBlue(t) { wantBlue = t; }, setLamp(k) { wantLamp = k; }, cinema(on) { film = on ? { i: 0, t: 0 } : null; if (!on) { at.y = EYE; const p = settleAt(at.x, at.z); at.x = p.x; at.z = p.z; } },
-    pause(on) { paused = on; keys.clear(); }, invite, sendHome: (key) => guests?.remove(key), allHome: () => guests?.clearAll(), hush,
+    act, stand, stick(x, y) { stick.x = x; stick.y = y; }, setBlue(t) { wantBlue = t; }, setLamp(k) { wantLamp = k; }, cinema(on) { if (on && deskOpen()) setDesk(false); if (from) return; film = on ? { i: 0, t: 0 } : null; if (!on) { at.y = EYE; const p = settleAt(at.x, at.z); at.x = p.x; at.z = p.z; } },
+    pause(on) { paused = on; keys.clear(); }, invite, sendHome: (key) => guests?.remove(key), allHome: () => guests?.clearAll(), hush, desk: setDesk, deskGo(id) { live?.desk?.go(id); sound().desk("pick"); hud(); }, deskHome() { live?.desk?.home(); hud(); }, deskZoom(f) { live?.desk?.zoom(f); },
     dispose() {
       if (dead) return; dead = true; abort.abort(); cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener("keydown", onKey, true); document.removeEventListener("keyup", onKeyUp, true); window.removeEventListener("blur", onBlur); canvas.removeEventListener("webglcontextlost", onLost);
-      audio?.dispose(); live?.dispose(); guests?.dispose(); roomShade?.depthTexture?.dispose(); roomShade?.dispose(); freeTargets(); if (data) for (const t of Object.values(data.tex)) t.dispose(); for (const t of trash.reverse()) if (t !== renderer) t.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); const w = window as unknown as { __lounge?: unknown }; if (w.__lounge === hook) delete w.__lounge;
+      audio?.dispose(); live?.dispose(); guests?.dispose(); roomShade?.depthTexture?.dispose(); roomShade?.dispose(); freeTargets(); if (data) for (const t of Object.values(data.tex)) t.dispose(); for (const t of trash.reverse()) if (t !== renderer) t.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); overlay.remove(); const w = window as unknown as { __lounge?: unknown }; if (w.__lounge === hook) delete w.__lounge;
     },
   };
 }
