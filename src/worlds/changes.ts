@@ -394,9 +394,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "08687746", iso: "2026-08-07T06:58:26+00:00", subject: "🛰️ ORBIT, invite links and a pot: the vibeverse gets something to bet on" },
   ],
   "owners-lounge": [
+    { sha: "6b5406d5", iso: "2026-12-24T21:01:19+00:00", subject: "Owner's Lounge: a holographic map of Vibe City on the coffee table" },
+    { sha: "3a4d24fa", iso: "2026-12-24T20:24:18+00:00", subject: "Notes: how to add another photoreal room" },
+    { sha: "ae1bfa14", iso: "2026-12-24T20:19:00+00:00", subject: "Lounge engine: run any photoreal room from a definition" },
+    { sha: "4e8f3970", iso: "2026-12-24T20:06:42+00:00", subject: "Owner's Lounge: anybody can come up, and the look goes the right way" },
     { sha: "c15a61f1", iso: "2026-12-23T03:05:24+00:00", subject: "Owner's Lounge: final light, room files" },
     { sha: "68418710", iso: "2026-12-23T02:21:12+00:00", subject: "Owner's Lounge: city door, tests, notes" },
-    { sha: "401bf7a3", iso: "2026-12-23T02:12:22+00:00", subject: "Owner's Lounge: work in progress" },
   ],
   "passport": [
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
