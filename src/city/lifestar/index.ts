@@ -18,6 +18,7 @@ import * as THREE from "three";
 import {
   BEAM,
   BEAM_DESK,
+  BRIDGE_DOOR,
   BIRTH,
   BRIDGE_Y,
   BUD_REACH,
@@ -167,6 +168,8 @@ export interface LifeStarDeps {
   fly: (i: number, at: THREE.Vector3, home: THREE.Vector3) => boolean;
   /** In a craft of any kind. */
   flying: () => boolean;
+  /** Open the bridge (src/bridge) over the paused city. */
+  bridge?: () => void;
 }
 
 type Travel =
@@ -630,6 +633,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         }
         if (by(BUTTON, 3.8)) return raid || party > 0 ? null : { id: "button", label: "🔴 Press it anyway" };
         if (by(SCOPE, 3.8)) return { id: "scope", label: "🔭 Look through the Far Eye" };
+        if (deps.bridge && by([BRIDGE_DOOR[0], BRIDGE_Y, BRIDGE_DOOR[2] - 1.5], 3)) return { id: "deck", label: "🌍 Step onto the bridge" };
         break;
       case "hall": {
         let best = -1, bd = 3.1;
@@ -707,6 +711,9 @@ export function buildLifeStar(deps: LifeStarDeps) {
         scope = scope === null ? 0 : (scope + 1) % SIGHTS.length;
         audio.bell(scope + 2, 0.07);
         grant("curiosity");
+        break;
+      case "deck":
+        deps.bridge?.();
         break;
       case "beam":
         fire();

@@ -44,6 +44,7 @@ const ORDER: string[] = [
   "gravity",             // new: Gravity Isles, walk on walls, flip the sky, float with the cows (Jack, Dec 22)
   "glowtide",            // new: ride an orca through a neon night sea, breaches and slow-mo (Jack picked the Neon Abyss look, Dec 22)
   "owners-lounge",       // new: one photoreal room aboard The World, sunset over the sea and a piano (Jack, Dec 23)
+  "life-star-bridge",    // new: the Life Star's bridge, photoreal, sunrise over the Earth from orbit (Jack, Dec 24)
   "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
   "kart",                // …and the racer it runs on, one tap from the front page
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
@@ -926,6 +927,22 @@ const WORLDS_RAW: WorldEntry[] = [
     accent: "#d9b26a",
     backdrop: "#0b0806",
     source: "src/lounge + src/pages/OwnersLounge.tsx",
+    nav: true,
+    chromeless: true,
+  },
+  {
+    key: "life-star-bridge",
+    route: "/life-star-bridge",
+    aliases: ["/bridge"],
+    name: "The Life Star Bridge",
+    emoji: "🌍",
+    kind: "hangout",
+    blurb:
+      "The Life Star's bridge, made as real as we can make it: cherry wood and living moss walls, a glass floor 1,600 km over the night side of the Earth, the cities lit below, and the Sun about to come up over the edge. Walk the deck, read the consoles, and watch the sunrise.",
+    status: "New: watch the sunrise from orbit",
+    accent: "#e8b46a",
+    backdrop: "#04060a",
+    source: "src/bridge + src/pages/LifeStarBridge.tsx",
     nav: true,
     chromeless: true,
   },

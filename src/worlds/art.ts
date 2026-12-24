@@ -41,6 +41,7 @@ import summitArt from "@/assets/worlds/summit.jpg";
 import snowlineArt from "@/assets/worlds/snowline.jpg";
 import glowtideArt from "@/assets/worlds/glowtide.jpg";
 import ownersLoungeArt from "@/assets/worlds/owners-lounge.jpg";
+import lifeStarBridgeArt from "@/assets/worlds/life-star-bridge.jpg";
 import gravityArt from "@/assets/worlds/gravity.jpg";
 import rainbowRoadArt from "@/assets/worlds/rainbow-road.jpg";
 import cannonRunArt from "@/assets/worlds/cannon-run.jpg";
@@ -167,6 +168,7 @@ export const WORLD_ART: Record<string, string> = {
   snowline: snowlineArt,
   glowtide: glowtideArt,
   "owners-lounge": ownersLoungeArt,
+  "life-star-bridge": lifeStarBridgeArt,
   gravity: gravityArt,
   "rainbow-road": rainbowRoadArt,
   "cannon-run": cannonRunArt,

@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "life-star-bridge",
+    date: "2026-12-24",
+    emoji: "🌍",
+    title: "The Life Star has a real bridge",
+    body: "Walk through the wooden door at the back of the Life Star's Command Center onto the bridge: cherry wood, living moss walls, three curved windows and a glass floor 1,600 km over the Earth, with the cities still lit on the night side below. Press Watch the sunrise and see the Sun come up over the edge of the planet, lighting the room as it goes.",
+    tag: "new",
+    route: "/life-star-bridge",
+    world: "Vibe City",
+    image: "/whatsnew/life-star-bridge.jpg",
+  },
+  {
     id: "lounge-map",
     date: "2026-12-24",
     emoji: "🗺️",

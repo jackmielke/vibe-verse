@@ -291,6 +291,8 @@ export function giggleAt(i: number, t: number): V3 {
 }
 export const SCOPE: V3 = [18, BRIDGE_Y, -118];
 export const BEAM_DESK: V3 = [0, BRIDGE_Y, -117];
+/** The door on the Command Center's back wall to the photoreal bridge (src/bridge). */
+export const BRIDGE_DOOR: V3 = [-15, BRIDGE_Y, -60];
 export const BUTTON: V3 = [-18, BRIDGE_Y, -118];
 export const HOLO = { x: 0, z: -98, r: 9 } as const;
 export const CHAIR = { x: 0, z: -78, top: BRIDGE_Y + 1.2 } as const;

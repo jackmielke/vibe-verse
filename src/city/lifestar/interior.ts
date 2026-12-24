@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
   BEAM_DESK,
+  BRIDGE_DOOR,
   BRIDGE_Y,
   BUTTON,
   CHAIR,
@@ -894,6 +895,16 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     k.screen(26, 11, 0, Y + 12.5, r.z1 - 0.3, PI, 0.93, 0.5);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.screen(6, 4.6, s * (18 + (i % 2) * 7), Y + 9.4 + Math.floor(i / 2) * 5.6, r.z1 - 0.3, PI, rand(), 0.3 + rand() * 0.35);
     k.sign(signText(atlas, 1100, 130, "COMMAND CENTER", "we grow things here", "#8fe8ff"), 20, 2.36, 0, Y + 4.7, r.z1 - 0.35, PI);
+    // The door to the bridge (src/bridge): a warm wooden door in the cool wall, lit round its edge.
+    {
+      const [dx, , dz] = BRIDGE_DOOR;
+      k.box(3.4, 4.6, 0.5, dx, Y + 2.3, dz - 0.05, HULL);
+      k.box(2.6, 4.0, 0.2, dx, Y + 2.0, dz - 0.32, 0x9a5c38);
+      for (let i = 0; i < 7; i++) k.box(2.6, 0.02, 0.04, dx, Y + 0.35 + i * 0.58, dz - 0.44, 0x6d3f25);
+      k.box(2.9, 0.07, 0.08, dx, Y + 4.08, dz - 0.4, 0xffd9a0, { mat: "glow", gain: 1.6 });
+      for (const sx of [-1, 1]) k.box(0.07, 4.05, 0.08, dx + sx * 1.42, Y + 2.03, dz - 0.4, 0xffd9a0, { mat: "glow", gain: 1.6 });
+      k.sign(signText(atlas, 420, 110, "THE BRIDGE", "where we steer from", "#ffd9a0"), 3.2, 0.84, dx, Y + 5.2, dz - 0.36, PI);
+    }
     // The captain's chair, on its step.
     k.put(new THREE.CylinderGeometry(2.6, 3, 0.5, 40), 0, Y + 0.25, CHAIR.z, 0x8aa6c4);
     k.put(new THREE.TorusGeometry(2.62, 0.07, 6, 48), 0, Y + 0.5, CHAIR.z, GOLD, { mat: "glow", gain: 1.6 }, [PI / 2, 0, 0]);

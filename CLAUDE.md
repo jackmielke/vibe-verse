@@ -1818,6 +1818,8 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   three waves in the dock, seeds instead of bullets (click, F, or Seeds on a
   phone), flower beds instead of bodies, the Green Hats out of the `SEALED`
   doors, and six endings (localStorage `city.lifestar.raid`). Pays 20 a day.
+- **The bridge**: the wooden door at the back of the Command Center (E) opens
+  the photoreal Life Star Bridge over the paused city (see its own section).
 - **The parked seedships fly**: E beside one flies you out of the mouth and
   hands you to the jets (`seedship` in `src/city/jets/`). `keepCam` in
   `layout.ts` keeps the zoomed-out camera inside the room you are in.
@@ -2028,6 +2030,40 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   `node scripts/city-cruise.mjs <dir> lounge [map]` walks in from the ship and
   back (`map` opens the table map there and travels by it).
   Tested in `src/test/lounge.test.ts`.
+
+## The Life Star Bridge (`/life-star-bridge`, a photoreal room in orbit)
+
+The Life Star's bridge as one room built to look like a photograph (Jack, Dec 24
+2026, concept picture 4): cherry wood, living moss walls, three curved windows
+and a cross of glass floor panels, 1,600 km over the night side of the Earth
+with the Sun just over its edge. In Vibe City it is the wooden door at the back
+of the Command Center (`BRIDGE_DOOR` in `src/city/lifestar/layout.ts`, E opens
+it over the paused city, `BridgeDoor.tsx`). `src/bridge/` (`layout.ts` pure:
+walls, solids, spots, camera moves, the orbit and `mixFor`; `shaders.ts`;
+`room.ts`; `engine.ts`; `BridgeScreen.tsx`) and `scripts/bridge/` (Blender).
+
+- **Made like the Owner's Lounge**, in its own folders so the two never fight:
+  `build.py` models it (`kit.py` holds the lounge's helpers), `sky.py` places
+  the orbit and writes the Earth textures (NASA Blue Marble, night lights,
+  clouds and water masks, public domain), `bake.py` path traces three light
+  groups (golden: the Sun; blue: the daylit Earth; lamps) and three probes
+  (front, mid, back), `encode.py` and `pack.mjs` write `public/bridge/`. It
+  imports only the lounge's generic passes and loads `/lounge/film.png`.
+- **The Sun moves.** `sunAt(theta)` turns the baked Sun round the orbit's axis
+  (`CLIMB`), and the Earth's surface turns with it (`uSpin`), so Watch the
+  sunrise (R) runs the real geometry: the disc comes out from behind the limb,
+  the air's thin shell goes red then blue, and the golden lightmap fades in by
+  how much of the disc is up. Everything outside is computed per pixel in
+  `OUTSIDE_FRAG` (ray to a sphere, lat/long from the station's frame, cities
+  on the night side, the shell of air, glare). Theta 0 is the bake.
+- `?shot&hold`, `?lq=0..4`, `?ev=k`; `window.__bridge.{state, dawn(t, lamp),
+  look, shot, settle, sunrise, go, act, ev, debug}`; `node
+  scripts/bridge-shot.mjs <dir> names=start,window,down dawn=0,0.58,1`.
+- Rebuild order: lounge `textures.py` (walnut oak smudge brass plaster leather
+  linen) into `<work>/tex`, then `textures.py`, `sky.py`, `build.py`,
+  `bake_all.sh` (prep, six maps, three probes; about an hour on four cores),
+  `encode.py` one picture at a time (`ONLY=`), `pack.mjs`. Bump `V` in
+  `room.ts` when `public/bridge/` changes.
 
 ## Vibe Pier
 
