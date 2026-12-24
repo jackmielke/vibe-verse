@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "7951c067", iso: "2026-12-23T03:10:45+00:00", subject: "Merge origin/main" },
+    { sha: "5bb7d1bd", iso: "2026-12-23T03:07:41+00:00", subject: "Merge origin/main; check V in The World's helicopter too" },
+    { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ba5458ba", iso: "2026-12-23T02:41:27+00:00", subject: "Merge origin/main" },
     { sha: "f095a8d2", iso: "2026-12-23T02:39:04+00:00", subject: "The World: fly the helicopter yourself, and walk four rooms inside" },
     { sha: "57328599", iso: "2026-12-23T02:27:14+00:00", subject: "Vibe City: Sky Rings show only while flying; the carrier swaps a jet every 3 min so Angels turn up" },
-    { sha: "401bf7a3", iso: "2026-12-23T02:12:22+00:00", subject: "Owner's Lounge: work in progress" },
-    { sha: "24e93309", iso: "2026-12-22T19:05:07+00:00", subject: "Stop arcade cabinets sending iPhones back to the loading screen" },
-    { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -304,12 +304,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ee1f96cf", iso: "2026-08-02T21:05:51+00:00", subject: "Nothing is spawned. It is drawn." },
   ],
   "island": [
+    { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
     { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
     { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
-    { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
   ],
   "island-2": [
     { sha: "0779cb94", iso: "2026-07-29T16:57:01+00:00", subject: "Island II: hanging roots, rope bridges, and the White Peak" },
@@ -355,12 +355,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f4715e0e", iso: "2026-09-04T09:28:00+00:00", subject: "Mars College: ten weeks in the desert on one wheel, at /mars" },
   ],
   "moon": [
+    { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
     { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
     { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
-    { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
   ],
   "mort-maze": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
@@ -462,12 +462,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fe9bd3e8", iso: "2026-08-07T04:14:36+00:00", subject: "🛍️ Vibecoin buys something you keep: cosmetics move onto the ledger" },
   ],
   "ski": [
+    { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
     { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
     { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
-    { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
   ],
   "snowline": [
     { sha: "c0b45cb3", iso: "2026-12-14T02:58:55+00:00", subject: "Snowline: a ski mountain at /snowline" },
@@ -567,12 +567,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "8a602676", iso: "2026-12-22T07:59:56+00:00", subject: "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down" },
   ],
   "vibestar": [
+    { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
     { sha: "514beb7c", iso: "2026-12-22T09:51:39+00:00", subject: "Vibe City: the Moon is solid (round solids in collision)" },
     { sha: "6fef8937", iso: "2026-12-22T09:12:15+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "ee823c1e", iso: "2026-12-22T09:06:38+00:00", subject: "Vibe City: The Bureau Strikes, an hourly raid, and the Bureau Report living comic" },
     { sha: "e3b2dad2", iso: "2026-12-22T09:00:23+00:00", subject: "Dogfight levels: G calls harder Rascal rounds each win" },
-    { sha: "f40a8246", iso: "2026-12-22T07:52:33+00:00", subject: "Merge origin/main (keep shared weather and Kai's three entries)" },
   ],
   "vibeverse": [
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },

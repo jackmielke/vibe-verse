@@ -1987,10 +1987,23 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   mirrored floor pass, real glass, the sea and sky, then bloom and Blender's
   AgX film as a lookup (`film.png`). A still camera settles into a cleaner
   picture over a few frames.
+- **Guests** (Jack, Dec 24 2026: "spawn the exact characters we have"):
+  `guests.ts` brings in anybody from `characters.ts` (6, or 3 on a phone;
+  Vibey and the Pug come by themselves), `Company.tsx` is the guest list and
+  the conversation. Their own rigs in the room's light: `air_*.webp` is a baked
+  grid of the light in the air (six directions a point), the sun is a depth
+  picture of the room and one of the guests, five spheres a body darken what
+  they stand on, and creases are measured once as they arrive. They walk by
+  `route`, sit on `GUEST_SEATS`, dance when the piano plays. Talking is
+  `folk-chat` with id `lg:<character id>`; a new character needs a line in
+  `supabase/functions/folk-chat/lounge.ts` (tested) and a deploy.
+  `__lounge.{invite, place, seatIn, home}`, and `settle(s)` lets them live.
+- Dragging right looks right (Jack found the other way inverted).
 - `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
   phone gets half size maps and lighter meshes.
 - **Rebuild order**: `skybase.py`, `sky.py`, `textures.py`, `art.py`,
-  `build.py`, `prep.py`, `bake.py`, `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
+  `build.py`, `prep.py`, `pillows.py` (drops the
+  cushions onto the sofa), `bake.py` (also `air`), `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
   into one work folder. Moving a piece of furniture means baking again (about
   an hour on four cores) and changing `SOLIDS` in `layout.ts`.
 - `node scripts/lounge-shot.mjs <dir> golden mix names=sofa,bar w=1280 n=6`

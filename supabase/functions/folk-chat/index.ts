@@ -10,7 +10,8 @@
 // through OpenRouter, the same key agent-reply uses.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { ALL_PEOPLE } from "./people.ts";
+import { LOUNGE_ROOM, loungePerson } from "./lounge.ts";
+import { ALL_PEOPLE, type Person } from "./people.ts";
 
 const MODEL = "anthropic/claude-haiku-4.5";
 
@@ -79,7 +80,8 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const { id, messages, look } = body as { id?: string; messages?: Array<{ role: string; content: string }>; look?: string };
-    const who = id ? PEOPLE[id] : undefined;
+    const guest = typeof id === "string" ? loungePerson(id) : undefined;
+    const who: Person | undefined = guest ?? (id ? PEOPLE[id] : undefined);
     if (!who) return json({ error: "unknown person" }, 400);
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
     if (limited(ip)) return json({ reply: `${who.name} needs a breather. Try again in a minute.`, limited: true });
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
         : who.kind === "local"
           ? "\n\nYou are an ordinary local with a life of your own. Be specific and a little funny, and now and then mention something fun to do or find in the city."
           : "";
-    const system = `${CITY}${sky}\n\nYou are ${who.name}. ${who.persona}${extra}\n\nA visitor has walked up to you in the street. Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
+    const system = `${guest ? LOUNGE_ROOM : CITY}${sky}\n\nYou are ${who.name}. ${who.persona}${extra}\n\n${guest ? "The visitor has come over to talk to you." : "A visitor has walked up to you in the street."} Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
 
     const spendCode = await overBudget(req);
     if (spendCode) return json({ reply: `${who.name} has talked enough for today. Come back tomorrow.`, limited: true, code: spendCode });

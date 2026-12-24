@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ROOM, SHOTS, SPOTS, START, BODY, clear, facing, mixFor, nearSpot, settleAt, yawTo } from "@/lounge/layout";
+import { GUEST_SEATS, placeFor, route, strollTo, ROOM, SHOTS, SPOTS, START, BODY, clear, facing, mixFor, nearSpot, settleAt, yawTo } from "@/lounge/layout";
+import { CHARACTERS } from "@/lib/characters";
+import { LOUNGE_GUESTS, loungePerson } from "../../supabase/functions/folk-chat/lounge";
 import { score } from "@/lounge/audio";
 
 /** Every point of a 10 cm grid you can walk to from the door. */
@@ -78,5 +80,29 @@ describe("the Owner's Lounge", () => {
       expect(n.n).toBeLessThanOrEqual(108);
       expect(n.t + n.d).toBeLessThan(length + 1);
     }
+  });
+
+  it("lets a guest walk to every seat, and round the furniture on the way", () => {
+    for (const g of GUEST_SEATS) {
+      expect(clear(g.from[0], g.from[1], 0.05), g.id).toBe(true);
+      expect(Math.hypot(g.from[0] - g.x, g.from[1] - g.z), g.id).toBeLessThan(1.1);
+      const path = route(START.x, START.z, g.from[0], g.from[1]); const end = path[path.length - 1];
+      expect(Math.hypot(end.x - g.from[0], end.z - g.from[1]), g.id).toBeLessThan(0.25);
+      let a = { x: START.x, z: START.z };
+      for (const b of path) { for (let t = 0; t <= 1; t += 0.05) expect(clear(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 0.02), `${g.id} at ${b.x}, ${b.z}`).toBe(true); a = b; }
+    }
+  });
+
+  it("brings guests in on open floor, apart from each other", () => {
+    const others: { x: number; z: number }[] = [];
+    for (let i = 0; i < 6; i++) { const p = placeFor(START.x, START.z, START.yaw, others); expect(clear(p.x, p.z, 0.05)).toBe(true); for (const o of others) expect(Math.hypot(o.x - p.x, o.z - p.z)).toBeGreaterThan(0.6); others.push(p); }
+    for (let i = 0; i < 30; i++) { const p = strollTo(i / 30, (i * 0.37) % 1); expect(clear(p.x, p.z, 0.05)).toBe(true); }
+  });
+
+  it("knows everybody who can be invited", () => {
+    for (const c of CHARACTERS) expect(LOUNGE_GUESTS[c.id], c.id).toBeTruthy();
+    expect(loungePerson("lg:vibey")?.name).toBe("Vibey 2.0");
+    expect(loungePerson("vibey")).toBeUndefined();
+    expect(loungePerson("lg:constructor")?.name).toBeUndefined();
   });
 });

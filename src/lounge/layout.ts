@@ -102,3 +102,56 @@ export function mixFor(t: number, lamp: number): { golden: number; blue: number;
   const g = Math.pow(1 - t, 1.6), b = t * t * (3 - 2 * t);
   return { golden: 0.2 * g, blue: 6.2 * b * t, lamps: lamp * (0.9 + 6.2 * b) };
 }
+
+/**
+ * Where a guest may sit: the hips' place, the seat's top, which way they face
+ * (as x, z) and where they stand to sit down. The middle of the sofa and the
+ * near armchair are yours, so nobody is ever sitting on you.
+ */
+export interface GuestSeat { id: string; x: number; z: number; top: number; to: [number, number]; from: [number, number]; keys?: boolean }
+export const GUEST_SEATS: GuestSeat[] = [
+  { id: "sofa1", x: 2.5, z: 0.26, top: 0.47, to: [-1, 0.12], from: [1.75, 0.5] },
+  { id: "sofa2", x: 2.5, z: 1.5, top: 0.47, to: [-1, -0.1], from: [1.7, 1.45] },
+  { id: "tub", x: -1.0, z: 1.9, top: 0.43, to: [0.913, -0.408], from: [-0.25, 1.75] },
+  { id: "stool1", x: -1.75, z: -1.8, top: 0.76, to: [0.12, -1], from: [-1.75, -1.2] },
+  { id: "stool3", x: 0.25, z: -1.8, top: 0.76, to: [0.05, -1], from: [0.25, -1.2] },
+  { id: "stool4", x: 1.25, z: -1.8, top: 0.76, to: [0.5, -1], from: [1.25, -1.2] },
+  { id: "bench", x: -2.38, z: 2.6, top: 0.5, to: [-1, -0.04], from: [-1.8, 2.75], keys: true },
+];
+
+const CELL = 0.2, NX = Math.round((ROOM.x1 - ROOM.x0) / CELL), NZ = Math.round((ROOM.z1 - ROOM.z0) / CELL);
+const cellOf = (x: number, z: number) => Math.max(0, Math.min(NX, Math.round((x - ROOM.x0) / CELL))) + Math.max(0, Math.min(NZ, Math.round((z - ROOM.z0) / CELL))) * (NX + 1);
+const spotOf = (c: number) => ({ x: ROOM.x0 + (c % (NX + 1)) * CELL, z: ROOM.z0 + Math.floor(c / (NX + 1)) * CELL });
+let walkable: Uint8Array | null = null;
+/** The floor you can get to from the door, on a 20 cm grid. */
+function floorGrid(): Uint8Array {
+  if (walkable) return walkable; const g = new Uint8Array((NX + 1) * (NZ + 1)); const q = [cellOf(START.x, START.z)]; g[q[0]] = 1;
+  while (q.length) { const c = q.pop()!; for (const n of around(c)) { const p = spotOf(n); if (!g[n] && clear(p.x, p.z)) { g[n] = 1; q.push(n); } } }
+  return (walkable = g);
+}
+function around(c: number): number[] { const i = c % (NX + 1), j = Math.floor(c / (NX + 1)); const o: number[] = []; if (i > 0) o.push(c - 1); if (i < NX) o.push(c + 1); if (j > 0) o.push(c - NX - 1); if (j < NZ) o.push(c + NX + 1); return o; }
+const nearestFloor = (x: number, z: number): number => { const g = floorGrid(); let best = -1, d = Infinity; for (let c = 0; c < g.length; c++) if (g[c]) { const p = spotOf(c), e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < d) { d = e; best = c; } } return best; };
+const seen = (ax: number, az: number, bx: number, bz: number): boolean => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.08); for (let i = 1; i < n; i++) if (!clear(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false; return true; };
+/** A way round the furniture, corners only. Empty when there is none. */
+export function route(ax: number, az: number, bx: number, bz: number): { x: number; z: number }[] {
+  const g = floorGrid(), a = nearestFloor(ax, az), b = nearestFloor(bx, bz); const from = new Int32Array(g.length).fill(-1); from[b] = b; let edge = [b];
+  while (edge.length && from[a] < 0) { const next: number[] = []; for (const c of edge) for (const n of around(c)) if (g[n] && from[n] < 0) { from[n] = c; next.push(n); } edge = next; }
+  if (from[a] < 0) return []; const path = [spotOf(a)]; for (let c = a; c !== b; ) { c = from[c]; path.push(spotOf(c)); }
+  const out: { x: number; z: number }[] = []; let i = 0; while (i < path.length - 1) { let j = path.length - 1; while (j > i + 1 && !seen(path[i].x, path[i].z, path[j].x, path[j].z)) j--; out.push(path[j]); i = j; }
+  if (!out.length) out.push(path[0]); return out;
+}
+/** Where somebody should appear so that you see it happen: ahead of you, on open floor, not on top of anybody. */
+export function placeFor(x: number, z: number, yaw: number, others: { x: number; z: number }[]): { x: number; z: number } {
+  const g = floorGrid(), f = facing(yaw); let best = { x: START.x, z: START.z }, low = Infinity;
+  for (let c = 0; c < g.length; c++) {
+    if (!g[c]) continue; const p = spotOf(c); if (!clear(p.x, p.z, -0.1)) continue; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < 1.2) continue;
+    const off = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dz * f.z) / d))); let s = Math.abs(d - 2.5) * 0.7 + off * 2.2; for (const o of others) { const e = Math.hypot(p.x - o.x, p.z - o.z); if (e < 1.1) s += (1.1 - e) * 6; }
+    if (s < low) { low = s; best = p; }
+  }
+  return best;
+}
+/** Open floor to wander to: roll is two numbers from 0 to 1. */
+export function strollTo(r1: number, r2: number): { x: number; z: number } {
+  const g = floorGrid(); const open: number[] = []; for (let c = 0; c < g.length; c++) if (g[c]) { const p = spotOf(c); if (clear(p.x, p.z, -0.16) && p.x < 4.6) open.push(c); }
+  const p = spotOf(open[Math.min(open.length - 1, Math.floor(r1 * open.length))]); return { x: p.x + (r2 - 0.5) * 0.1, z: p.z };
+}

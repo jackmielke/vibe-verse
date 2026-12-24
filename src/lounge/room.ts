@@ -23,7 +23,7 @@ export type Look = "golden" | "blue" | "lamps";
 export const LOOKS: Look[] = ["golden", "blue", "lamps"];
 
 /** Bumped by hand when the files under public/lounge change, so nobody keeps an old half. */
-const V = "?v=1";
+const V = "?v=2";
 export const BASE = "/lounge/";
 
 export async function loadRoom(phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
@@ -60,7 +60,7 @@ export async function loadRoom(phone: boolean, aniso: number, onProgress: (f: nu
   jobs.push(tick(1, texture("waves", { mips: true })), tick(1, texture("film", { wrap: false })));
   for (const l of LOOKS) {
     jobs.push(tick(4, texture(`lm_shell_${l}`, { wrap: false, k: phone ? 0.5 : 1 })), tick(4, texture(`lm_things_${l}`, { wrap: false, k: phone ? 0.5 : 1 })));
-    jobs.push(tick(1, texture(`probes_${l}`, { wrap: false, k: phone ? 0.5 : 1 })));
+    jobs.push(tick(1, texture(`probes_${l}`, { wrap: false, k: phone ? 0.5 : 1 })), tick(1, texture(`air_${l}`, { wrap: false })));
   }
   for (const l of ["golden", "blue"]) jobs.push(tick(1, texture(`sky_${l}`, { wrap: false, mips: true, k: phone ? 0.5 : 1 })));
 

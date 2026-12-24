@@ -78,6 +78,34 @@ vec3 sky(vec3 d, float b) {
 }
 `;
 
+/** What living things do to the light: the sun they block, and the dark under and beside them. */
+const PEOPLE = /* glsl */ `
+uniform sampler2D tPeople;   // the sun's own view of everybody in the room: how far away they are
+uniform mat4 uSunM;
+uniform vec4 uSunBox;        // one metre in that picture (x, y), its depth in metres, unused
+uniform int uBlobs;
+uniform vec4 uBlob[30];      // everybody as five soft balls: x, y, z, radius
+/** How much of the sun reaches p past whatever is in the picture. Edges soften with distance, as they do. */
+float past(sampler2D seen, vec3 p) {
+  vec3 h = (uSunM * vec4(p, 1.)).xyz; if (min(h.x, h.y) < 0. || max(h.x, h.y) > 1.) return 1.;
+  float a0 = hash(gl_FragCoord.xy + uFrame * 17.) * 6.283, b = .02 / uSunBox.z, near = 0., n = 0.;
+  for (int i = 0; i < 6; i++) { float a = a0 + float(i) * 2.4, r = sqrt((float(i) + .5) / 6.) * .035; float z = textureLod(seen, h.xy + vec2(cos(a), sin(a)) * r * uSunBox.xy, 0.).r; if (z < h.z - b) { near += h.z - z; n += 1.; } }
+  if (n < .5) return 1.;
+  float wide = .0055 * near / n * uSunBox.z + .003, lit = 0.;
+  for (int i = 0; i < 10; i++) { float a = a0 + 1. + float(i) * 2.4, r = sqrt((float(i) + .5) / 10.) * wide; lit += step(h.z - b, textureLod(seen, h.xy + vec2(cos(a), sin(a)) * r * uSunBox.xy, 0.).r); }
+  return lit / 10.;
+}
+/** How much of the room's soft light bodies leave for a surface at p. */
+float beside(vec3 p, vec3 n) {
+  float k = 1.;
+  for (int i = 0; i < 30; i++) {
+    if (i >= uBlobs) break; vec4 b = uBlob[i]; vec3 d = b.xyz - p; float l2 = dot(d, d), r2 = b.w * b.w; if (l2 > r2 * 60.) continue;
+    float l = sqrt(l2), c = dot(n, d) / max(l, 1e-4); k *= 1. - clamp((c * .5 + .5) * max(c + b.w / max(l, b.w), 0.) * .5 * r2 / max(l2, r2 * .8), 0., .9);
+  }
+  return k;
+}
+`;
+
 const VERT = /* glsl */ `
 attribute vec2 lm;
 attribute vec3 tint;
@@ -106,7 +134,7 @@ void main() {
 export const SURFACE_VERT = "precision highp float;\nuniform float uTime;\n" + VERT;
 
 /** Wood, stone, cloth, leather, metal: everything that is not glass. */
-export const SURFACE_FRAG = COMMON + /* glsl */ `
+export const SURFACE_FRAG = COMMON + PEOPLE + /* glsl */ `
 varying vec3 vP, vN, vT;
 varying vec2 vUv, vLm;
 uniform vec3 uColor;
@@ -161,6 +189,10 @@ void main() {
   vec3 E = max(L.rgb, 0.); float e = lum(E);
   float head = dot(Ng, uSun); if (uSunE.r > .001 && head > .01) sunny = smoothstep(.55, 1.05, L.a * PI / (lum(uSunE) * head));   // as bright as sunlight would make it?
   occ = clamp(e / max(lum(all), 1e-5), 0., 1.);
+  if (uBlobs > 0) {
+    float soft = beside(vP, Ng), sh = sunny > .01 ? past(tPeople, vP + Ng * .01) : 1.;
+    vec3 beam = min(uSunE * max(head, 0.) / PI * sunny, E * .97); E = (E - beam) * soft + beam * sh; sunny *= sh; occ *= soft;
+  }
 #ifdef NORMALMAP
   float k = clamp(lum(all) / max(lum(evenly(Ng, w)), 1e-5), .45, 1.7);
   float ks = (max(dot(N, uSun), 0.) + .06) / (max(dot(Ng, uSun), 0.) + .06);
@@ -225,6 +257,104 @@ void main() {
 #endif
 }
 `;
+
+/** Somebody from the Vibe Verse: any rig three can animate, lit by this room and nothing else. */
+export const GUEST_VERT = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <morphtarget_pars_vertex>
+attribute float ao;
+uniform mat3 uMapM;
+varying vec3 vP, vN; varying vec2 vUv; varying float vAo;
+#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
+varying vec3 vC;
+#endif
+void main() {
+  #include <beginnormal_vertex>
+  #include <morphnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  #include <skinning_vertex>
+  vec4 w = modelMatrix * vec4(transformed, 1.); vP = w.xyz; vN = (vec4(normalMatrix * objectNormal, 0.) * viewMatrix).xyz; vUv = (uMapM * vec3(uv, 1.)).xy; vAo = ao;
+#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
+  vC = color.rgb;
+#endif
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+export const GUEST_FRAG = COMMON + PEOPLE + /* glsl */ `
+varying vec3 vP, vN; varying vec2 vUv; varying float vAo;
+#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
+varying vec3 vC;
+#endif
+uniform sampler2D tAir, tRoom, tMap, tEmit;
+uniform vec3 uColor, uEmit; uniform float uEmitK, uRough, uMetal, uOpacity, uCut, uCoat, uFloor, uTall, uBorn;
+const vec3 AT0 = vec3(-5.75, .08, -4.25), AT1 = vec3(5.75, 2.28, 4.25), GRID = vec3(30., 6., 22.);
+/** The baked light in the air: what arrives at g from one of six sides (scripts/lounge/bake.py, air). */
+vec3 side(float s, vec3 g) {
+  float y0 = floor(g.y); vec2 a = vec2(s * 30. + g.x + .5, y0 * 22. + g.z + .5), b = a + vec2(0., y0 < GRID.y - 1.5 ? 22. : 0.), k = 1. / vec2(180., 132.);
+  a *= k; b *= k; return mix(textureLod(tAir, vec2(a.x, 1. - a.y), 0.).rgb, textureLod(tAir, vec2(b.x, 1. - b.y), 0.).rgb, g.y - y0);
+}
+vec3 air(vec3 p, vec3 n) {
+  vec3 g = clamp((p - AT0) / (AT1 - AT0) * (GRID - 1.), vec3(0.), GRID - 1.), q = n * n;
+  return q.x * side(n.x > 0. ? 0. : 1., g) + q.y * side(n.y > 0. ? 2. : 3., g) + q.z * side(n.z > 0. ? 4. : 5., g);
+}
+float mottle(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 o = vec2(0., 1.); vec4 a = vec4(hash(i.xy + i.z * 37.), hash(i.xy + o.yx + i.z * 37.), hash(i.xy + o + i.z * 37.), hash(i.xy + o.yy + i.z * 37.)), b = vec4(hash(i.xy + (i.z + 1.) * 37.), hash(i.xy + o.yx + (i.z + 1.) * 37.), hash(i.xy + o + (i.z + 1.) * 37.), hash(i.xy + o.yy + (i.z + 1.) * 37.)); vec4 m = mix(a, b, f.z); return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y); }
+void main() {
+  vec3 V = normalize(uEye - vP), N = normalize(vN); vec3 dx = dFdx(vP), dy = dFdy(vP);
+#ifdef FLAT
+  N = normalize(cross(dx, dy));
+#endif
+  if (dot(N, V) < 0. && !gl_FrontFacing) N = -N;
+#ifdef FLAT
+  if (dot(N, V) < 0.) N = -N;
+#endif
+  vec4 t = texture2D(tMap, vUv); if (t.a * uOpacity < uCut) discard; vec3 base = uColor * t.rgb;
+#if defined(USE_COLOR_ALPHA) || defined(USE_COLOR)
+  base *= vC;
+#endif
+  // Arriving: they settle out of gold dust, feet first.
+  float edge = 0.; if (uBorn < 1.) { float h = (vP.y - uFloor) / uTall + (mottle(vP * 38.) - .5) * .22 + (mottle(vP * 9.) - .5) * .16, c = uBorn * 1.5 - .25; if (h > c) discard; edge = smoothstep(.16, 0., c - h) * smoothstep(1., .8, uBorn); }
+  vec3 q = fwidth(N); float r = clamp(sqrt(sqrt(sq(uRough * uRough) + min(.18, .35 * dot(q, q)))), .08, 1.), nv = clamp(abs(dot(N, V)), .02, 1.);
+  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.);
+  vec3 many = max(vec3(ao), ((ao * (2.0404 * base - .3324) - (4.7951 * base - .6417)) * ao + (2.7552 * base + .6903)) * ao);   // light that bounces inside a crease takes its colour
+  float occ = clamp(lum(E) / max(lum(all), 1e-5), 0., 1.2) * ao; vec3 c = base * (1. - uMetal) * E * many, f0 = mix(vec3(.04), base, uMetal);
+  float nl = dot(N, uSun), sun = 0.;
+  if (uSunE.r > .001) {
+    if (nl > -.15) { vec3 o = vP + uSun * ((-6.04 - vP.x) / min(uSun.x, -1e-3)); sun = smoothstep(.05, .12, o.y) * smoothstep(2.78, 2.7, o.y) * smoothstep(4.4, 4.3, abs(o.z)); if (sun > 0.) { vec3 p = vP + N * .014; sun *= past(tRoom, p); if (sun > 0.) sun *= past(tPeople, p); } }
+    vec3 wrap = clamp((nl + vec3(.12, .06, .04)) / (1. + vec3(.12, .06, .04)), 0., 1.); c += base * (1. - uMetal) * uSunE / PI * wrap * sun * .9 * mix(ao, 1., .6);
+  }
+  vec4 x = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); vec2 ab = vec2(-1.04, 1.04) * (min(x.x * x.x, exp2(-9.28 * nv)) * x.x + x.y) + x.zw;
+  vec3 R = reflect(-V, N), H = normalize(V + uSun); float so = mix(clamp(occ * 1.8 + .08, 0., 1.), clamp(occ, 0., 1.), r), nh = max(dot(N, H), 0.), a2 = sq(r * r);
+  c += mirrored(vP, normalize(mix(R, N, sq(r) * .6)), r, w) * (f0 * ab.x + ab.y) * so;
+  if (nl > 0.) { float k = r * r * .5, g = a2 / max(PI * sq(nh * nh * (a2 - 1.) + 1.), 1e-7) / (4. * (nv * (1. - k) + k) * (nl * (1. - k) + k)); c += min(g * nl, 40.) * (f0 + (1. - f0) * pow(1. - max(dot(V, H), 0.), 5.)) * uSunE * sun; }
+  if (uCoat > 0.) { float F = (.04 + .96 * pow(1. - nv, 5.)) * uCoat; c = c * (1. - F) + mirrored(vP, R, .12, w) * F * so; }
+  c += uEmit * uEmitK * texture2D(tEmit, vUv).rgb + vec3(5., 2.3, .7) * edge;
+#ifdef SEETHROUGH
+  gl_FragColor = vec4(c * uOpacity, uOpacity);
+#else
+  gl_FragColor = vec4(min(c, vec3(400.)), max(vP.y, 0.));
+#endif
+}
+`;
+/** Only how far away things are: for the sun's picture of the room, and of the guests. */
+export const DEPTH_VERT = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
+#include <morphtarget_pars_vertex>
+varying float vD;
+void main() {
+  #include <skinbase_vertex>
+  #include <begin_vertex>
+  #include <morphtarget_vertex>
+  #include <skinning_vertex>
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(transformed, 1.); vD = gl_Position.z * .5 + .5;
+}
+`;
+export const DEPTH_FRAG = /* glsl */ `varying float vD; void main() { float d = clamp(vD, 0., .9999); gl_FragColor = vec4(floor(d * 255.) / 255., fract(d * 255.), 0., 1.); }`;
+export const ROOM_DEPTH_FRAG = /* glsl */ `precision highp float; void main() { gl_FragColor = vec4(1.); }`;
 
 /** Bottles, tumblers, ice: what is behind bends, the edges go dark and bright. */
 export const GLASS_FRAG = COMMON + /* glsl */ `
@@ -359,8 +489,13 @@ void main() {
 `;
 /** While you stand still the picture keeps settling: each frame is a hair to one side. */
 export const SETTLE_FRAG = /* glsl */ `
-precision highp float; varying vec2 v; uniform sampler2D now, before; uniform float k;
-void main() { vec4 a = texture2D(now, v); gl_FragColor = k >= 1. ? a : mix(texture2D(before, v), min(a, vec4(400.)), k); }
+precision highp float; varying vec2 v; uniform sampler2D now, before; uniform float k, uAlive; uniform vec2 px;
+void main() {
+  vec4 a = texture2D(now, v); if (k >= 1.) { gl_FragColor = a; return; } vec4 b = texture2D(before, v);
+  // With company in the room the old picture may only be believed where it could still be true.
+  if (uAlive > .5) { vec4 lo = a, hi = a; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec4 q = texture2D(now, v + vec2(x, y) * px); lo = min(lo, q); hi = max(hi, q); } b = clamp(b, lo, hi); }
+  gl_FragColor = mix(b, min(a, vec4(400.)), k);
+}
 `;
 
 /** The camera: bloom, exposure, AgX, vignette, grain. */

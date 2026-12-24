@@ -68,13 +68,16 @@ def atlas(a):
     for x in c: out[y:y+x.shape[0]] = x; pos.append(y+PAD); y += x.shape[0]
     return out, pos
 if "light" in WHAT:
-    for p in sorted(glob.glob(f"{WORK}/bake/*_*.npy")):
+    for p in sorted(glob.glob(f"{WORK}/bake/[st]*_*.npy")):
         n = os.path.basename(p)[:-4]
         if ONLY not in "lm_"+n: continue
         a = np.load(p); m = (a[..., 3] > 0).astype(np.float32); c = np.nan_to_num(a[..., :3]); c = np.minimum(c, np.percentile(c[m > 0], 99.99)*1.5); g, gm = grow(c, m, 4); d = np.maximum(denoise(fill(g, gm)), 0); sh = p.replace("things_", "shades_").replace(".npy", ".npz")
         if sh != p.replace(".npy", ".npz") and os.path.exists(sh): z = np.load(sh); d[z["y"], z["x"]] = z["v"]
         lo, hi = span(d[m > 0]); info[f"lm_{n}"] = [lo, hi]; print(n, "cover %.2f" % m.mean(), lo, hi, "median", np.median(d[m > 0], 0)); webp(f"lm_{n}", log8(d, lo, hi), 90)
     for look in ("golden", "blue", "lamps"):
+        q = f"{WORK}/bake/air_{look}.npy"
+        if ONLY in "air_"+look and os.path.exists(q):
+            a = np.load(q); lo, hi = span(a); info[f"air_{look}"] = [lo, hi]; Image.fromarray(log8(a, lo, hi)).save(f"{OUT}/air_{look}.webp", lossless=True, method=6); print("air", look, a.shape, lo, hi)
         f = [f"{WORK}/bake/probe_{n}_{look}.exr" for n in ("seat", "bar", "piano")]
         if ONLY not in "probes_"+look or not all(map(os.path.exists, f)): continue
         cols = []
