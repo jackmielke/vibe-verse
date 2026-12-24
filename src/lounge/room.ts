@@ -18,12 +18,12 @@ export interface Piece { name: string; mat: string; atlas: "shell" | "things" | 
 export interface LightInfo { levels: [number, number, number][]; pad: number; probeW: number; probeH: number; skyk?: { golden: number; blue: number }; [k: string]: unknown }
 export interface RoomData {
   mats: Record<string, Mat>; pieces: { piece: Piece; geo: THREE.BufferGeometry }[];
-  tex: Record<string, THREE.Texture>; light: LightInfo;
+  tex: Record<string, THREE.Texture>; files: Record<string, ArrayBuffer>; light: LightInfo;
 }
 export type Look = "golden" | "blue" | "lamps";
 export const LOOKS: Look[] = ["golden", "blue", "lamps"];
 
-export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures">, phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
+export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures" | "files">, phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
   let done = 0, total = 1;
   const get = async (n: string) => {
     const r = await fetch(`${def.base}${n}?v=${def.version}`, { signal });
@@ -61,6 +61,7 @@ export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures
   }
   for (const p of def.pictures) jobs.push(tick(1, texture(p.name, { wrap: p.wrap, srgb: p.srgb, mips: true, k: phone && p.heavy ? 0.5 : 1 })));
 
+  const files = Promise.all((def.files ?? []).map(async (n) => [n, await tick(2, get(n).then((r) => r.arrayBuffer()))] as const));
   const geo = tick(16, get("room.bin").then((r) => r.arrayBuffer()).then(async (buf) => {
     await MeshoptDecoder.ready;
     const src = (r: [number, number]) => new Uint8Array(buf, r[0], r[1]);
@@ -80,6 +81,6 @@ export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures
       return { piece, geo: g };
     });
   }));
-  const [pieces, tex] = await Promise.all([geo, Promise.all(jobs)]);
-  return { mats: spec.mats, pieces, tex: Object.fromEntries(tex), light };
+  const [pieces, tex, extra] = await Promise.all([geo, Promise.all(jobs), files]);
+  return { mats: spec.mats, pieces, tex: Object.fromEntries(tex), files: Object.fromEntries(extra), light };
 }

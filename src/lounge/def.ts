@@ -6,6 +6,7 @@
  * how the files are made.
  */
 import type * as THREE from "three";
+import type { Music } from "./audio";
 import type { RoomData } from "./room";
 import type { Nav, RoomBox, RoomShape, Shot, GuestSeat } from "./nav";
 
@@ -62,5 +63,10 @@ export interface RoomDef extends RoomShape {
   /** Pieces the floor does not mirror, and pieces seen from both sides. */ notInFloor: string[]; twoSided: string[];
   /** Brightness of emissive screens (glow 5), by the weights. 1 if left out. */ screens?(w: Weights): number;
   live?(c: LiveContext): Live;
-  words: { title: string; place: string; opening: string; day: string; night: string; dayShort: string; nightShort: string; dayWhat: string; /** The evening as the chat function knows it. */ dayLook: "sunset" | "night"; nightLook: "sunset" | "night"; /** Which of folk-chat's rooms the guests are in: `lg` is the lounge (supabase/functions/folk-chat/lounge.ts). */ chat: string };
+  /** Other files `live` needs, whole. */ files?: string[];
+  /** The sunlight comes through moving water: `glsl` also supplies float dapple(vec3 p), what the ripples leave of the sun at p. */ dapple?: boolean;
+  /** What is outside never holds still, so a still camera may not trust old frames for long. */ alive?: boolean;
+  /** Where the music stands (the lounge's piano if left out), and whether it is a record. */ music?: Music;
+  /** Where you stand when you come in from another room, by its id. */ arrive?: Record<string, RoomDef["start"]>;
+  words: { title: string; place: string; opening: string; day: string; night: string; dayShort: string; nightShort: string; dayWhat: string; /** The evening as the chat function knows it. */ dayLook: "sunset" | "night"; nightLook: "sunset" | "night"; /** Which of folk-chat's rooms the guests are in: `lg` is the lounge, `us` the undersea one (supabase/functions/folk-chat/lounge.ts). */ chat: string };
 }

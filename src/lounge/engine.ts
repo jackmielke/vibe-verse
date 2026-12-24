@@ -21,7 +21,7 @@ export interface LoungeOptions {
   container: HTMLElement; phone: boolean;
   /** 0 is golden hour, 1 the blue hour. */
   blue: number;
-  onProgress(f: number): void; onReady(): void; onHud(h: LoungeHud): void; onDoor(): void; onError(e: unknown): void;
+  onProgress(f: number): void; onReady(): void; onHud(h: LoungeHud): void; /** Through a door, to another room or (nothing given) out. */ onDoor(to?: string): void; onError(e: unknown): void;
   /** Opened over another world: take the keyboard before it does. */
   swallowKeys?: boolean;
   /** Reference stills: no grain, no arriving shot. */
@@ -39,7 +39,7 @@ const RUNGS = [
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
 /** Rough average of each roughness picture, so the pictures vary the number and do not replace it. */
-const RM: Record<string, number> = { brass_r: 0.27, leather_r: 0.392, oak_r: 0.437, smudge_r: 0.435, travertine_r: 0.452, walnut_r: 0.417 };
+const RM: Record<string, number> = { brass_r: 0.27, iron_r: 0.477, leather_r: 0.392, oak_r: 0.437, smudge_r: 0.435, travertine_r: 0.452, walnut_r: 0.417 };
 
 export function createLounge(o: LoungeOptions): Lounge {
   const { container, phone, def } = o; const { eye: EYE, walk: WALK, start: START, shots: SHOTS, spots: SPOTS } = def; const { settleAt, clear, nearSpot } = def.nav; const SURFACE = forRoom(SURFACE_FRAG, def), GLASS = forRoom(GLASS_FRAG, def), PANE = forRoom(PANE_FRAG, def);
@@ -96,7 +96,7 @@ export function createLounge(o: LoungeOptions): Lounge {
 
   function surface(name: string, m: Mat, atlas: string, tint: boolean): THREE.ShaderMaterial {
     const t = data!.tex; const d: Record<string, number> = {}; const lm = atlas !== "none" && maps[atlas];
-    if (m.tex) d.COLORMAP = 1; if (m.nrm) d.NORMALMAP = 1; if (m.rmap) d.ROUGHMAP = 1; if (lm) d.LIGHTMAP = 1; if (tint) d.TINT = 1; if (m.fuzz) d.FUZZ = 1; if (m.coat) d.COAT = 1; if (m.alpha) { d.SHEER = 1; d.SWAY = 1; } if (m.glow === 1) d.SHADEGLOW = 1; if (m.glow === 5) d.SCREEN = 1; if (name.startsWith("key")) d.KEYS = 1;
+    if (m.tex) d.COLORMAP = 1; if (m.nrm) d.NORMALMAP = 1; if (m.rmap) d.ROUGHMAP = 1; if (lm) d.LIGHTMAP = 1; if (tint) d.TINT = 1; if (m.fuzz) d.FUZZ = 1; if (m.coat) d.COAT = 1; if (m.alpha) { d.SHEER = 1; d.SWAY = 1; } if (m.glow === 1) d.SHADEGLOW = 1; if (m.glow === 5) d.SCREEN = 1; if (name.startsWith("key")) d.KEYS = 1; if (def.dapple) d.DAPPLE = 1;
     const nt = m.ntile ? [1 / m.ntile[0], 1 / m.ntile[1]] : m.tile; const glow = new THREE.Vector4(); if (m.glow) glows.push({ u: glow, k: m.glow, p: m.power ?? 1 });
     const mat = new THREE.ShaderMaterial({
       vertexShader: SURFACE_VERT, fragmentShader: SURFACE, defines: d, side: m.thin || def.twoSided.includes(name) ? THREE.DoubleSide : THREE.FrontSide,
@@ -134,7 +134,7 @@ export function createLounge(o: LoungeOptions): Lounge {
       trash.push(geo); const m = d.mats[piece.mat]; const add = (mat: THREE.ShaderMaterial, order: number) => { PLACE(mat, piece.p, piece.u); const o3 = new THREE.Mesh(geo, mat); o3.frustumCulled = false; o3.matrixAutoUpdate = false; o3.renderOrder = order; o3.name = piece.name; scene.add(o3); return o3; };
       if (piece.name.startsWith("window")) { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: PANE, uniforms: { ...U, uSway: { value: 0 } }, side: THREE.DoubleSide, ...over }); trash.push(mat); hideInFloor.push(add(mat, 2)); continue; }
       if (m.kind === "glass") {
-        const deep = piece.mat === "glass" ? 0.6 : piece.mat === "ice" ? 0.5 : piece.mat === "amber" ? 1 : 0.8;
+        const deep = piece.mat === "glass" ? 0.6 : piece.mat === "ice" ? 0.5 : piece.mat === "amber" ? 1 : piece.mat === "jar" ? 0.25 : 0.8;
         for (const back of phone ? [0] : [1, 0]) { const mat = new THREE.ShaderMaterial({ vertexShader: SURFACE_VERT, fragmentShader: GLASS, side: back ? THREE.BackSide : THREE.FrontSide, uniforms: { ...U, uSway: { value: 0 }, uColor: { value: new THREE.Vector3(...m.color) }, uRough: { value: m.rough }, uIor: { value: m.ior ?? 1.5 }, uThick: { value: deep }, uBack: { value: back } }, ...over }); trash.push(mat); const g3 = add(mat, (piece.mat === "amber" || piece.mat === "ice" ? 4 : 5) + (back ? 0 : 0.5)); if (back) hideInFloor.push(g3); }
         continue;
       }
@@ -182,16 +182,16 @@ export function createLounge(o: LoungeOptions): Lounge {
   const at = { x: START.x, y: EYE, z: START.z, yaw: phone ? START.yaw - 0.16 : START.yaw, pitch: START.pitch }; const vel = { x: 0, z: 0 }; const look = { yaw: at.yaw, pitch: at.pitch }; let bob = 0, bobK = 0;
   const keys = new Set<string>(); const stick = { x: 0, y: 0 }; let seat: Spot | null = null, spot: Spot | null = null, walkTo: { x: number; z: number; then?: Spot } | null = null; let friend: { key: number; label: string } | null = null; let talk: LoungeHud["talk"] = null; const hush = () => { if (!talk) return; talk = null; guests?.talk(null); hud(); }; let line: string | null = null, lineUntil = 0; const said: Record<string, number> = {};
   let film: { i: number; t: number } | null = null; let arrive = o.bare ? 1 : 0; let paused = false; let still = 0; let fov = 52;
-  let audio: LoungeAudio | null = null; const sound = () => (audio ??= createLoungeAudio());
+  let audio: LoungeAudio | null = null; const sound = () => (audio ??= createLoungeAudio(def.music));
   let hudKey = "";
-  const hud = () => { const h: LoungeHud = { spot: deskOpen() ? null : friend && !film && !seat ? { id: "guest", verb: `Talk to ${friend.label}` } : spot && !film && !seat ? { id: spot.id, verb: spot.id === "piano" && audio?.playing() ? "Close the lid" : spot.verb } : null, seated: !!seat, cinema: !!film, playing: !!audio?.playing(), blue: wantBlue, lamp: wantLamp, line, guests: guests?.list() ?? [], full: !!guests?.full, talk, desk: live?.desk?.info() ?? null }; const k = JSON.stringify(h); if (k !== hudKey) { hudKey = k; o.onHud(h); } };
+  const hud = () => { const h: LoungeHud = { spot: deskOpen() ? null : friend && !film && !seat ? { id: "guest", verb: `Talk to ${friend.label}` } : spot && !film && !seat ? { id: spot.id, verb: (spot.kind === "piano" && audio?.playing() && spot.shut) || spot.verb } : null, seated: !!seat, cinema: !!film, playing: !!audio?.playing(), blue: wantBlue, lamp: wantLamp, line, guests: guests?.list() ?? [], full: !!guests?.full, talk, desk: live?.desk?.info() ?? null }; const k = JSON.stringify(h); if (k !== hudKey) { hudKey = k; o.onHud(h); } };
   const say = (s: string) => { line = s; lineUntil = performance.now() + 2600 + s.length * 55; };
   const stand = () => { if (!seat) return; const p = settleAt(seat.x, seat.z); at.x = lerp(at.x, p.x, 1); at.z = p.z; seat = null; };
   function act(): void {
     if (deskOpen()) { setDesk(false); return; } if (from) return; if (film) { film = null; return; } if (seat) { stand(); return; } if (talk) return; if (friend) { const t = guests?.talk(friend.key); if (t) { talk = { key: friend.key, ...t }; line = null; hud(); } return; } if (!spot) return; const s = spot;
-    if (s.kind === "door") { o.onDoor(); return; }
+    if (s.kind === "door") { o.onDoor(s.to); return; }
     if (s.kind === "desk") { setDesk(true); return; }
-    if (s.kind === "piano") { sound().toggle(); return; }
+    if (s.kind === "piano") { sound().toggle(); return; } if (s.sound) sound()[s.sound]();
     if (s.kind === "sit") { seat = s; walkTo = null; if (s.seat) look.yaw = near(at.yaw, s.seat.yaw), look.pitch = -0.02; return; }
     if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); const L = def.barLines ?? s.lines ?? []; if (L.length) say(L[i % L.length]); sound().ice(); return; }
     if (s.lines) { const i = (said[s.id] = (said[s.id] ?? -1) + 1); say(s.lines[i % s.lines.length]); }
@@ -225,7 +225,7 @@ export function createLounge(o: LoungeOptions): Lounge {
       bob += moved * 4.1; bobK += ((moved > 1e-4 ? 1 : 0) - bobK) * (1 - Math.exp(-dt * 6)); at.y += (EYE - at.y) * (1 - Math.exp(-dt * 4)); if (Math.abs(at.y - EYE) < 2e-4) at.y = EYE;
     }
     const wantFov = cam.aspect < 1 ? 68 : cam.aspect < 1.4 ? 58 : 52; fov += (wantFov - fov) * (1 - Math.exp(-dt * 4)); if (Math.abs(fov - wantFov) < 0.01) fov = wantFov;
-    spot = seat ? null : nearSpot(at.x, at.z, at.yaw); if (spot?.kind === "desk") live?.desk?.warm(); friend = seat || spot?.kind === "desk" || spot?.kind === "door" || spot?.id === "piano" ? null : guests?.near(at.x, at.z, at.yaw) ?? null;
+    spot = seat ? null : nearSpot(at.x, at.z, at.yaw); if (spot?.kind === "desk") live?.desk?.warm(); friend = seat || spot?.kind === "desk" || spot?.kind === "door" || spot?.kind === "piano" ? null : guests?.near(at.x, at.z, at.yaw) ?? null;
     if (talk) { const g = guests?.where(talk.key); if (!g || Math.hypot(g.x - at.x, g.z - at.z) > 2.7) hush(); else if (!drag) { const k = 1 - Math.exp(-dt * 2.5); let d = yawTo(at.x, at.z, g.x, g.z) - look.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); look.yaw += d * k; look.pitch += (Math.atan2(g.y - 0.12 - at.y, Math.hypot(g.x - at.x, g.z - at.z)) - look.pitch) * k; } } audio?.listen(at.x, at.z, at.yaw); void t;
     return Math.abs(p0[0] - at.x) + Math.abs(p0[1] - at.y) + Math.abs(p0[2] - at.z) + Math.abs(p0[3] - at.yaw) * 2 + Math.abs(p0[4] - at.pitch) * 2 + Math.abs(p0[5] - fov) > 2e-4 || bobK > 0.02;
   }
@@ -245,7 +245,7 @@ export function createLounge(o: LoungeOptions): Lounge {
     }
     U.uEye.value.copy(cam.position); renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, cam);
     let pic = main.texture;
-    if (hist.length) { settle.uniforms.now.value = pic; settle.uniforms.before.value = hist[1].texture; settle.uniforms.uAlive.value = company ? 1 : 0; settle.uniforms.px.value.set(1 / W, 1 / H); settle.uniforms.k.value = still < 2 ? 1 : Math.max(1 / still, 0.085); blit(settle, hist[0]); pic = hist[0].texture; hist.reverse(); }
+    if (hist.length) { settle.uniforms.now.value = pic; settle.uniforms.before.value = hist[1].texture; settle.uniforms.uAlive.value = company || def.alive ? 1 : 0; settle.uniforms.px.value.set(1 / W, 1 / H); settle.uniforms.k.value = still < 2 ? 1 : Math.max(1 / still, def.alive ? 0.16 : 0.085); blit(settle, hist[0]); pic = hist[0].texture; hist.reverse(); }
     let from: THREE.Texture = pic, fw = W, fh = H; blooms.forEach((b, i) => { down.uniforms.t.value = from; down.uniforms.px.value.set(1 / fw, 1 / fh); down.uniforms.first.value = i ? 0 : 1; blit(down, b); from = b.texture; fw = b.width; fh = b.height; });
     for (let i = blooms.length - 2; i >= 0; i--) { up.uniforms.t.value = from; up.uniforms.big.value = blooms[i].texture; up.uniforms.px.value.set(1 / fw, 1 / fh); blit(up, ups[i]); from = ups[i].texture; fw = ups[i].width; fh = ups[i].height; }
     const want = def.exposure(blue, f, at); exposure += (want - exposure) * (o.bare ? 1 : 1 - Math.exp(-dt * 1.6));

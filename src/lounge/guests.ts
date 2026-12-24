@@ -74,7 +74,7 @@ export function createGuests(o: { def: RoomDef; renderer: THREE.WebGLRenderer; s
     const one = (m0: THREE.Material): THREE.ShaderMaterial => {
       const had = done.get(m0); if (had) return had; const m = m0 as THREE.MeshStandardMaterial; const flat = (m0 as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial === true; const thru = m.transparent && (m.opacity < 1 || m.blending === THREE.AdditiveBlending);
       if (m.map && !m.map.matrixAutoUpdate) m.map.updateMatrix(); else m.map?.updateMatrix();
-      const defines: Record<string, number> = {}; if (m.flatShading) defines.FLAT = 1; if (thru) defines.SEETHROUGH = 1;
+      const defines: Record<string, number> = {}; if (def.dapple) defines.DAPPLE = 1; if (m.flatShading) defines.FLAT = 1; if (thru) defines.SEETHROUGH = 1;
       const x = new THREE.ShaderMaterial({
         vertexShader: GUEST_VERT, fragmentShader: guestFrag, defines, vertexColors: m.vertexColors, side: m.side, transparent: thru, depthWrite: thru ? false : true,
         ...(thru ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: m.blending === THREE.AdditiveBlending ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const : { blending: THREE.NoBlending }),

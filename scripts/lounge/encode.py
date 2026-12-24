@@ -14,6 +14,7 @@ ONLY = os.environ.get("ONLY", "")   # part of a name, to do one picture at a tim
 import numpy as np, cv2, OpenEXR, pyoidn
 from numba import njit, prange
 from PIL import Image
+from rooms import R
 WORK, OUT = sys.argv[1:3]; WHAT = sys.argv[3:] or ["light", "sky", "tex", "waves"]; os.makedirs(OUT, exist_ok=True)
 SKYK = {"golden": 5.0, "blue": 0.11}
 LEVELS = [(1024, 0.0), (512, 0.10), (256, 0.2), (128, 0.35), (64, 0.5), (64, 0.7), (64, 1.0)]   # width, roughness
@@ -78,7 +79,7 @@ if "light" in WHAT:
         q = f"{WORK}/bake/air_{look}.npy"
         if ONLY in "air_"+look and os.path.exists(q):
             a = np.load(q); lo, hi = span(a); info[f"air_{look}"] = [lo, hi]; Image.fromarray(log8(a, lo, hi)).save(f"{OUT}/air_{look}.webp", lossless=True, method=6); print("air", look, a.shape, lo, hi)
-        f = [f"{WORK}/bake/probe_{n}_{look}.exr" for n in ("seat", "bar", "piano")]
+        f = [f"{WORK}/bake/probe_{n}_{look}.exr" for n in R["probes"]]
         if ONLY not in "probes_"+look or not all(map(os.path.exists, f)): continue
         cols = []
         for q in f: ch = OpenEXR.File(q).channels(); a = np.nan_to_num((ch.get("RGB") or ch.get("RGBA")).pixels[..., :3].astype(np.float32)); a = np.minimum(a, 45 if look == 'golden' else a.max()); o, pos = atlas(a); cols.append(o)
@@ -89,11 +90,12 @@ if "sky" in WHAT:
         if ONLY not in n: continue
         a = np.load(f"{WORK}/skywin_{n}.npy"); k = SKYK[n]; v = np.sqrt(np.maximum(a, 0)/(np.maximum(a, 0)+k)); webp(f"sky_{n}", np.clip(v*255+rng.random(a.shape), 0, 255).astype(np.uint8), 94)
     info["skyk"] = SKYK
-if "tex" in WHAT:
+if "tex" in WHAT:   # what the materials name (prep.py wrote mats.json), and whatever else the room's own code asks for through PLUS=a,b
+    mats = json.load(open(f"{WORK}/mats.json")).values(); used = {m.get(k) for m in mats for k in ("tex", "nrm", "rmap")} | set(os.environ.get("PLUS", "").split(","))
     for p in sorted(glob.glob(f"{WORK}/tex/*.png")):
         n = os.path.basename(p)[:-4]
-        if n == "plaster_c": continue
-        im = Image.open(p).convert("RGB"); im.save(f"{OUT}/{n}.webp", quality=84 if n.endswith("_c") else 86, method=5)
+        if n not in used: continue
+        im = Image.open(p).convert("RGB"); im.save(f"{OUT}/{n}.webp", quality=84 if n.endswith("_c") else 94 if n == "caustics" else 86, method=5)
     print("tex", sum(os.path.getsize(f) for f in glob.glob(f"{OUT}/*_[cnr].webp"))//1024, "KB")
 if "waves" in WHAT:   # the slopes of a patch of sea that tiles, from a wind sea's spectrum
     N = 512; rng = np.random.default_rng(4); k = np.fft.fftfreq(N)*N; kx, ky = np.meshgrid(k, k); K = np.hypot(kx, ky); K[0, 0] = 1; th = np.arctan2(ky, kx)

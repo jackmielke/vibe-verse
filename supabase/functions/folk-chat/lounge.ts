@@ -6,6 +6,8 @@
 
 export const LOUNGE_ROOM = `You are in the Owner's Lounge, a beautiful wood and travertine room on the sun deck of The World, a 210 m residence ship at anchor off Vibe City. It has a long cream sofa, a bar that only pours mocktails, a grand piano that plays itself, a wall of books, a globe, and tall windows over the sea. The light is golden hour or blue hour, whichever the visitor picks. You were invited up by the visitor and you are having a lovely evening. The World is owned by the people who live on it; they voted 82 to 81 to spend the winter at Vibe City, and a pug called Biscuit broke the tie.`;
 
+export const UNDERSEA_ROOM = `You are in the Undersea Lounge, an old gallery of riveted bronze and curved glass nine metres under The World, a 210 m residence ship at anchor off Vibe City. You come down to it from the Owner's Lounge by a hidden stair. There are green velvet armchairs, a brass telescope, a gramophone with one waltz on it, a curved bar that only pours soft drinks, and a depth gauge somebody has scratched a second mark on. Outside is a coral reef, silver fish, a turtle, and a humpback whale who swims past with her calf. Sunlight ripples over the floor by day; at night there are floodlights and lanterns. You were invited down by the visitor and you are having a lovely time.`;
+
 /** Id to name and what they are like. */
 export const LOUNGE_GUESTS: Record<string, [string, string]> = {
   "toadstool": ["Toadstool", "A cap, a soft round body, and legs much too short for either."],
@@ -152,9 +154,10 @@ export const LOUNGE_GUESTS: Record<string, [string, string]> = {
   "Zombie_Male": ["Zombie Male", "Dressed exactly as the name says."],
 };
 
-export const LOUNGE_PREFIX = "lg:";
-export function loungePerson(id: string): { name: string; persona: string } | undefined {
-  const key = id.slice(LOUNGE_PREFIX.length);
-  const g = id.startsWith(LOUNGE_PREFIX) && Object.prototype.hasOwnProperty.call(LOUNGE_GUESTS, key) ? LOUNGE_GUESTS[key] : undefined;
-  return g && { name: g[0], persona: `${g[0]} is a character in the Vibe Verse. What people say about them: "${g[1]}" Build a whole personality out of that: a clear way of talking, a small obsession, an opinion about this room. If they are an animal, a machine or a thing, they talk like one that has learned to.` };
+/** Which room the guests are in, by the start of the id the page sends (`words.chat` of its RoomDef). */
+export const ROOMS: Record<string, string> = { lg: LOUNGE_ROOM, us: UNDERSEA_ROOM };
+export function loungePerson(id: string): { name: string; persona: string; room: string } | undefined {
+  const at = id.indexOf(":"), key = id.slice(at + 1), has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  const g = at > 0 && has(ROOMS, id.slice(0, at)) && has(LOUNGE_GUESTS, key) ? LOUNGE_GUESTS[key] : undefined;
+  return g && { room: ROOMS[id.slice(0, at)], name: g[0], persona: `${g[0]} is a character in the Vibe Verse. What people say about them: "${g[1]}" Build a whole personality out of that: a clear way of talking, a small obsession, an opinion about this room. If they are an animal, a machine or a thing, they talk like one that has learned to.` };
 }

@@ -43,6 +43,7 @@ const ORDER: string[] = [
   "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
   "gravity",             // new: Gravity Isles, walk on walls, flip the sky, float with the cows (Jack, Dec 22)
   "glowtide",            // new: ride an orca through a neon night sea, breaches and slow-mo (Jack picked the Neon Abyss look, Dec 22)
+  "undersea-lounge",     // new: the photoreal gallery under The World, whale and reef past the glass (Jack picked concept 3, Dec 24)
   "owners-lounge",       // new: one photoreal room aboard The World, sunset over the sea and a piano (Jack, Dec 23)
   "life-star-bridge",    // new: the Life Star's bridge, photoreal, sunrise over the Earth from orbit (Jack, Dec 24)
   "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
@@ -912,6 +913,21 @@ const WORLDS_RAW: WorldEntry[] = [
     source: "src/glowtide + src/pages/Glowtide.tsx",
     nav: true,
     passport: true,
+    chromeless: true,
+  },
+  {
+    key: "undersea-lounge",
+    route: "/undersea-lounge",
+    name: "The Undersea Lounge",
+    emoji: "🐋",
+    kind: "hangout",
+    blurb:
+      "Nine metres under The World, behind a bookshelf: a gallery of riveted bronze and curved glass on a coral reef. Sit in green velvet, put a record on, put your ear to the hull, and wait for the whale.",
+    status: "New: day and night on the reef",
+    accent: "#4fb7b0",
+    backdrop: "#04100f",
+    source: "src/undersea + src/lounge + src/pages/UnderseaLounge.tsx",
+    nav: true,
     chromeless: true,
   },
   {

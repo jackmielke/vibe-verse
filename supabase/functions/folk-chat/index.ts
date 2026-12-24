@@ -10,7 +10,7 @@
 // through OpenRouter, the same key agent-reply uses.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { LOUNGE_ROOM, loungePerson } from "./lounge.ts";
+import { loungePerson } from "./lounge.ts";
 import { ALL_PEOPLE, type Person } from "./people.ts";
 
 const MODEL = "anthropic/claude-haiku-4.5";
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
         : who.kind === "local"
           ? "\n\nYou are an ordinary local with a life of your own. Be specific and a little funny, and now and then mention something fun to do or find in the city."
           : "";
-    const system = `${guest ? LOUNGE_ROOM : CITY}${sky}\n\nYou are ${who.name}. ${who.persona}${extra}\n\n${guest ? "The visitor has come over to talk to you." : "A visitor has walked up to you in the street."} Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
+    const system = `${guest ? guest.room : CITY}${sky}\n\nYou are ${who.name}. ${who.persona}${extra}\n\n${guest ? "The visitor has come over to talk to you." : "A visitor has walked up to you in the street."} Stay in character. Reply in one or two short spoken sentences, under 40 words, plain text, no stage directions, no emoji, no em dashes. Keep it friendly and suitable for kids. If asked to do something you cannot, say so in character. Never mention being an AI.`;
 
     const spendCode = await overBudget(req);
     if (spendCode) return json({ reply: `${who.name} has talked enough for today. Come back tomorrow.`, limited: true, code: spendCode });

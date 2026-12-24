@@ -184,6 +184,9 @@ void main() {
   vec3 E = max(L.rgb, 0.); float e = lum(E);
   float head = dot(Ng, uSun); if (uSunE.r > .001 && head > .01) sunny = smoothstep(.55, 1.05, L.a * PI / (lum(uSunE) * head));   // as bright as sunlight would make it?
   occ = clamp(e / max(lum(all), 1e-5), 0., 1.);
+#ifdef DAPPLE
+  if (head > .01 && uSunE.g > .001) { float d1 = dapple(vP) - 1.; vec3 beam = uSunE * head / PI, most = E / max(beam, vec3(1e-4)); beam *= min(clamp(L.a * PI / (lum(uSunE) * head), 0., 1.), min(most.r, min(most.g, most.b)) * .97); E += beam * d1; sunny *= 1. + d1; }
+#endif
   if (uBlobs > 0) {
     float soft = beside(vP, Ng), sh = sunny > .01 ? past(tPeople, vP + Ng * .01) : 1.;
     vec3 beam = min(uSunE * max(head, 0.) / PI * sunny, E * .97); E = (E - beam) * soft + beam * sh; sunny *= sh; occ *= soft;
@@ -321,6 +324,9 @@ void main() {
   float nl = dot(N, uSun), sun = 0.;
   if (uSunE.r > .001) {
     if (nl > -.15) { sun = sunInWide(vP); if (sun > 0.) { vec3 p = vP + N * .014; sun *= past(tRoom, p); if (sun > 0.) sun *= past(tPeople, p); } }
+#ifdef DAPPLE
+    sun *= dapple(vP);
+#endif
     vec3 wrap = clamp((nl + vec3(.12, .06, .04)) / (1. + vec3(.12, .06, .04)), 0., 1.); c += base * (1. - uMetal) * uSunE / PI * wrap * sun * .9 * mix(ao, 1., .6);
   }
   vec4 x = r * vec4(-1., -.0275, -.572, .022) + vec4(1., .0425, 1.04, -.04); vec2 ab = vec2(-1.04, 1.04) * (min(x.x * x.x, exp2(-9.28 * nv)) * x.x + x.y) + x.zw;

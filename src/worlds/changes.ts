@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "f7273d7a", iso: "2026-12-24T21:50:56+00:00", subject: "The Life Star Bridge: a photoreal room in orbit, through the Command Center's back door" },
     { sha: "7951c067", iso: "2026-12-23T03:10:45+00:00", subject: "Merge origin/main" },
     { sha: "5bb7d1bd", iso: "2026-12-23T03:07:41+00:00", subject: "Merge origin/main; check V in The World's helicopter too" },
     { sha: "80b26d6b", iso: "2026-12-23T02:54:54+00:00", subject: "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people" },
     { sha: "ba5458ba", iso: "2026-12-23T02:41:27+00:00", subject: "Merge origin/main" },
     { sha: "f095a8d2", iso: "2026-12-23T02:39:04+00:00", subject: "The World: fly the helicopter yourself, and walk four rooms inside" },
-    { sha: "57328599", iso: "2026-12-23T02:27:14+00:00", subject: "Vibe City: Sky Rings show only while flying; the carrier swaps a jet every 3 min so Angels turn up" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -331,6 +331,9 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
     { sha: "50900813", iso: "2026-08-18T22:28:17+00:00", subject: "Every world now hands its WebGL context back" },
   ],
+  "life-star-bridge": [
+    { sha: "f7273d7a", iso: "2026-12-24T21:50:56+00:00", subject: "The Life Star Bridge: a photoreal room in orbit, through the Command Center's back door" },
+  ],
   "lobby": [
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
     { sha: "50900813", iso: "2026-08-18T22:28:17+00:00", subject: "Every world now hands its WebGL context back" },
@@ -394,12 +397,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "08687746", iso: "2026-08-07T06:58:26+00:00", subject: "🛰️ ORBIT, invite links and a pot: the vibeverse gets something to bet on" },
   ],
   "owners-lounge": [
+    { sha: "c72799f9", iso: "2026-12-24T22:15:58+00:00", subject: "wip undersea" },
     { sha: "6b5406d5", iso: "2026-12-24T21:01:19+00:00", subject: "Owner's Lounge: a holographic map of Vibe City on the coffee table" },
     { sha: "3a4d24fa", iso: "2026-12-24T20:24:18+00:00", subject: "Notes: how to add another photoreal room" },
     { sha: "ae1bfa14", iso: "2026-12-24T20:19:00+00:00", subject: "Lounge engine: run any photoreal room from a definition" },
     { sha: "4e8f3970", iso: "2026-12-24T20:06:42+00:00", subject: "Owner's Lounge: anybody can come up, and the look goes the right way" },
     { sha: "c15a61f1", iso: "2026-12-23T03:05:24+00:00", subject: "Owner's Lounge: final light, room files" },
-    { sha: "68418710", iso: "2026-12-23T02:21:12+00:00", subject: "Owner's Lounge: city door, tests, notes" },
   ],
   "passport": [
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },
@@ -545,6 +548,14 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ceafd63f", iso: "2026-08-02T10:13:31+00:00", subject: "Let go of the trigger between episodes" },
     { sha: "2eed69db", iso: "2026-08-02T10:07:34+00:00", subject: "The bridge talks to itself on a quiet watch" },
     { sha: "fb4e2dc9", iso: "2026-08-02T10:01:00+00:00", subject: "Two ways to end Balance of Terror, and one fewer way to lose unfairly" },
+  ],
+  "undersea-lounge": [
+    { sha: "c72799f9", iso: "2026-12-24T22:15:58+00:00", subject: "wip undersea" },
+    { sha: "6b5406d5", iso: "2026-12-24T21:01:19+00:00", subject: "Owner's Lounge: a holographic map of Vibe City on the coffee table" },
+    { sha: "3a4d24fa", iso: "2026-12-24T20:24:18+00:00", subject: "Notes: how to add another photoreal room" },
+    { sha: "ae1bfa14", iso: "2026-12-24T20:19:00+00:00", subject: "Lounge engine: run any photoreal room from a definition" },
+    { sha: "4e8f3970", iso: "2026-12-24T20:06:42+00:00", subject: "Owner's Lounge: anybody can come up, and the look goes the right way" },
+    { sha: "c15a61f1", iso: "2026-12-23T03:05:24+00:00", subject: "Owner's Lounge: final light, room files" },
   ],
   "venus": [
     { sha: "2a5b64e4", iso: "2026-10-01T16:56:25-07:00", subject: "App Store edition: report/block, terms gate, iOS-only world list, account deletion" },

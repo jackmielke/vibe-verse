@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "undersea-lounge",
+    date: "2026-12-24",
+    emoji: "🐋",
+    title: "There is a secret lounge under The World",
+    body: "In the Owner's Lounge, find the green book on the shelves and pull it. You come out nine metres down, in a gallery of bronze and curved glass on a coral reef, with sunlight rippling over the floor and a humpback whale and her calf swimming past. Sit by the glass, put a record on, press your ear to the hull, invite somebody down, or press Night for lanterns and floodlights.",
+    tag: "new",
+    route: "/undersea-lounge",
+    world: "The World",
+    image: "/whatsnew/undersea-lounge.jpg",
+  },
+  {
     id: "life-star-bridge",
     date: "2026-12-24",
     emoji: "🌍",

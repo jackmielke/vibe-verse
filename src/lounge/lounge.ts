@@ -95,6 +95,7 @@ export const LOUNGE: RoomDef = {
   tick(U, time) { U.uRoll.value = Math.sin(time * 0.42) * 0.0026 + Math.sin(time * 0.27 + 1) * 0.0018; },
   live: createHolo,
   pictures: [{ name: "waves" }, { name: "sky_golden", wrap: false, heavy: true }, { name: "sky_blue", wrap: false, heavy: true }],
+  arrive: { undersea: { x: 5.1, z: -1.45, yaw: 0, pitch: -0.02 } },
   notInFloor: ["floor", "rug", "deck", "led", "chart"], twoSided: ["chart", "painting", "paper"],
   words: { title: "The Owner's Lounge", place: "On the sun deck of The World", opening: "Opening the lounge", day: "Golden hour", night: "Blue hour", dayShort: "Golden", nightShort: "Blue", dayWhat: "Golden hour or blue hour (T)", dayLook: "sunset", nightLook: "night", chat: "lg" },
 };

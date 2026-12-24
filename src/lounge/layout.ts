@@ -27,7 +27,7 @@ export const SOLIDS: Solid[] = [
 
 export const SPOTS: Spot[] = [
   { id: "door", kind: "door", x: 5.6, z: -3.72, r: 0.95, verb: "Back out on deck", look: [6, 1.3, -3.72] },
-  { id: "piano", kind: "piano", x: -2.0, z: 2.2, r: 1.05, verb: "Lift the lid and let it play", look: [-2.95, 0.9, 2.65] },
+  { id: "piano", kind: "piano", x: -2.0, z: 2.2, r: 1.05, verb: "Lift the lid and let it play", shut: "Close the lid", look: [-2.95, 0.9, 2.65] },
   { id: "bar", kind: "bar", x: -0.2, z: -1.75, r: 1.7, verb: "Order something cold", look: [-0.2, 1.1, -2.9] },
   { id: "sofa", kind: "sit", x: 1.95, z: 0.95, r: 0.95, verb: "Sink into the sofa", look: [2.6, 0.5, 0.95], seat: { x: 2.4, y: 1.12, z: 0.95, yaw: 0.0 } },
   { id: "chair", kind: "sit", x: -0.55, z: 0.75, r: 0.8, verb: "Take the armchair", look: [-1.07, 0.5, 0.05], seat: { x: -0.92, y: 1.1, z: 0.06, yaw: 2.65 } },
@@ -35,6 +35,7 @@ export const SPOTS: Spot[] = [
   { id: "globe", kind: "read", x: 4.1, z: -2.6, r: 0.9, verb: "Look at the globe", look: [4.75, 0.95, -2.9], lines: ["A small brass pin marks where the ship is tonight. It has been in the same place since the vote: 82 to 81, stay for the winter.", "Every coastline the ship has followed is worn a little paler, from fingers."] },
   { id: "telescope", kind: "read", x: -4.6, z: -1.1, r: 0.9, verb: "Look through the telescope", look: [-4.95, 1.3, -1.75], lines: ["Vibe City, forty times closer. Somebody on the pier is waving at nobody in particular.", "Nothing but water and light. You look for longer than you meant to."] },
   { id: "painting", kind: "read", x: 1.6, z: 3.5, r: 1.1, verb: "Look at the painting", look: [1.6, 1.7, 4.5], lines: ["The harbour at first light, painted from this window the winter the ship stayed.", "Up close it is only strokes. Three steps back, it is morning."] },
+  { id: "stairs", kind: "door", x: 5.1, z: -1.45, r: 0.8, verb: "Pull the green book", look: [6, 1.4, -1.45], to: "undersea" },
   { id: "chart", kind: "read", x: 5.0, z: 1.2, r: 1.0, verb: "Pull out a book", look: [6, 1.4, 1.2], lines: ["The Voyages of The World, volume nine. The last page is blank and a pencil is tucked into it.", "A tide table from 1987 with a pressed flower at the fourth of June."] },
 ];
 /** What the bar sends over. Mocktails only aboard The World. */

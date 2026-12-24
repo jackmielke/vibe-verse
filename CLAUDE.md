@@ -2031,6 +2031,35 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   back (`map` opens the table map there and travels by it).
   Tested in `src/test/lounge.test.ts`.
 
+## The Undersea Lounge (`/undersea-lounge`)
+
+The second photoreal room (Jack, Dec 24 2026, from concept picture 3), nine
+metres under The World: a vaulted gallery of riveted bronze and curved glass on
+a coral reef, with a bar, green velvet chairs, a telescope and a gramophone. The
+way in is a green book on the shelves of the Owner's Lounge (E, "Pull the green
+book") and the hatch at the gallery's near end goes back up; `src/lounge/Rooms.tsx`
+swaps the two. It runs on the lounge's engine: `src/undersea/` (`layout.ts` pure:
+the vault, solids, spots, shots; `sea.ts` the water's shader code; `life.ts` the
+reef, fish, turtle, snow and whales; `undersea.ts` the `RoomDef`).
+
+- **The water is code, the room is baked.** `sea.ts` draws the surface from
+  below, sun shafts, the blue and the floodlights; `dapple(p)` is what the
+  ripples leave of the sun at a point, and the room, guests and reef all ask it.
+  Day and night are the usual three weights (`mixFor`).
+- **Whale song and the record are synthesised** (`src/lounge/audio.ts`: `song`,
+  and `music.horn` in the def plays the lounge's waltz as an old record). The
+  whale comes past every 92 s; both only sound when you ask.
+- Guests talk as `us:<character id>`; their room is `UNDERSEA_ROOM` in
+  `supabase/functions/folk-chat/lounge.ts` (a change there needs a deploy).
+- **Rebuild** with `ROOM=undersea` set, into its own work folder, from
+  `scripts/lounge/`: `undersea/textures.py`, `undersea/sea.py`,
+  `undersea/build.py`, `prep.py`, `bake.py`, `encode.py`, `pack.mjs`, and for the
+  sea life `undersea/life.py` then `pack-life.mjs`. `rooms.py` holds what differs
+  between the rooms; the sun there and `SUN_E` in `layout.ts` must agree.
+- `node scripts/lounge-shot.mjs <dir> golden names=gallery,glass,bar w=1280 n=6
+  t=27 room=undersea` (`mix` is night with the lamps on, `blue` without; t = 27 puts the whale in front of the
+  glass). Tested in `src/test/undersea.test.ts`.
+
 ## The Life Star Bridge (`/life-star-bridge`, a photoreal room in orbit)
 
 The Life Star's bridge as one room built to look like a photograph (Jack, Dec 24

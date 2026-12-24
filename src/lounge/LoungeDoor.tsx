@@ -9,7 +9,7 @@ import { useNavigate } from "react-router-dom";
 import { hushWorldAudio } from "@/lib/audioSafety";
 import { safeLazy } from "@/lib/safeLazy";
 
-const LoungeScreen = safeLazy(() => import("./LoungeScreen"));
+const Rooms = safeLazy(() => import("./Rooms"));
 
 interface Props {
   /** The city calls this to open the room; `night` picks blue hour over sunset. */
@@ -48,7 +48,7 @@ export function LoungeDoor({ openRef, onPause }: Props) {
   if (blue === null) return null;
   return createPortal(
     <Suspense fallback={<div className="fixed inset-0 z-[80]" style={{ background: "#0b0806" }} />}>
-      <LoungeScreen over blue={blue} leaveLabel="Back on deck" onLeave={() => setBlue(null)} onTravel={(spawn) => { setBlue(null); go(`/city?spawn=${spawn}&trip=${++trips.current}`); }} />
+      <Rooms over blue={blue} leaveLabel="Back on deck" onLeave={() => setBlue(null)} onTravel={(spawn) => { setBlue(null); go(`/city?spawn=${spawn}&trip=${++trips.current}`); }} />
     </Suspense>,
     document.body,
   );

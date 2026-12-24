@@ -19,13 +19,13 @@ const read = (i) => { const a = g.accessors[i], v = g.bufferViews[a.bufferView],
 const chunks = []; let size = 0; const put = (u8) => { const at = size; const pad = (4 - (u8.length % 4)) % 4; chunks.push(Buffer.from(u8), Buffer.alloc(pad)); size += u8.length + pad; return [at, u8.length]; };
 const range = (a, k) => { const lo = Array(k).fill(Infinity), hi = Array(k).fill(-Infinity); for (let i = 0; i < a.length; i++) { const j = i % k; if (a[i] < lo[j]) lo[j] = a[i]; if (a[i] > hi[j]) hi[j] = a[i]; } return { lo, d: hi.map((h, j) => Math.max(h - lo[j], 1e-6)) }; };
 const SLAB = { x: 0.55, z: 0.95, r: 0.6, y: 0.299 };
-const FIXED = new Set(["window", "painting", "chart", "floor", "deck", "rug", "sheer", "drape"]);
+const FIXED = new Set(["window", "painting", "chart", "floor", "deck", "rug", "sheer", "drape", "iron", "rivet"]);
 const pieces = []; let full = 0, lite = 0;
 for (const m of g.meshes) {
   const [t, atlas, key] = m.name.split("__"); const p = m.primitives[0]; const at = p.attributes;
   const pos = read(at.POSITION), nor = read(at.NORMAL), uv = read(at.TEXCOORD_0), lm = at.TEXCOORD_1 !== undefined ? read(at.TEXCOORD_1) : null, col = at.COLOR_0 !== undefined ? read(at.COLOR_0) : null;
   const n = pos.n; let idx = Uint32Array.from(read(p.indices).a);
-  const mat = MATS[t] ? t : { floor: "oak", deck: "teak", window: "glass", rug: "rug" }[t]; if (!mat) throw new Error("no material for " + t);
+  const mat = MATS[t] ? t : { floor: MATS.deck ? "deck" : "oak", deck: "teak", window: "glass", rug: "rug" }[t]; if (!mat) throw new Error("no material for " + t);
   // v grows upwards in here, as it does in the textures
   const flip = (u) => { const a = new Float32Array(u.a); for (let i = 1; i < a.length; i += 2) a[i] = 1 - a[i]; return a; };
   const UV = flip(uv), LM = lm && flip(lm);

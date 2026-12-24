@@ -16,13 +16,14 @@ a = sys.argv[sys.argv.index("bake.py")+1 if "bake.py" in sys.argv else 1:]
 WORK, KIND, LOOK = a[0], a[1], a[2]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from light import setup
-PROBES = {"seat": (0.1, -0.75, 1.30), "bar": (-0.3, 1.75, 1.45), "piano": (-2.6, -1.2, 1.45)}
+from rooms import R as ROOM
+PROBES = ROOM["probes"]
 bpy.ops.wm.open_mainfile(filepath=f"{WORK}/baked.blend"); sc = bpy.context.scene; setup(sc, WORK, LOOK); T0 = time.time()
 if KIND == "map":
     AT, N = a[3], int(a[4]); RES = 2048
     sc.cycles.samples = N; sc.cycles.use_denoising = False; sc.cycles.use_adaptive_sampling = False
     im = bpy.data.images.new("lm", RES, RES, alpha=True, float_buffer=True); im.generated_color = (0, 0, 0, 0); im.colorspace_settings.name = "Non-Color"
-    os_ = [o for o in sc.objects if o.type == "MESH" and o.get("atlas") == AT]; ONLY = [n for n in os.environ.get("ONLY", "").split(",") if n]
+    os_ = [o for o in sc.objects if o.type == "MESH" and o.get("atlas") == AT and not o.get("stuck")]; ONLY = [n for n in os.environ.get("ONLY", "").split(",") if n]
     if ONLY: os_ = [o for o in os_ if o.name.split("__")[0] in ONLY]
     bpy.ops.object.select_all(action="DESELECT")
     for o in os_:
@@ -39,7 +40,7 @@ if KIND == "map":
 elif KIND == "air":
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    NX, NY, NZ = 30, 6, 22; LO, HI = (-5.75, .08, -4.25), (5.75, 2.28, 4.25); D = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]   # the browser's axes, y up
+    (NX, NY, NZ), LO, HI = ROOM["air"]; D = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]   # the browser's axes, y up
     W_, H_ = NX*6, NZ*NY; bl = lambda p: Vector((p[0], -p[2], p[1])); room = [o for o in sc.objects if o.type == "MESH"]; v, f, uv, pts = [], [], [], []
     for iy in range(NY):
         for iz in range(NZ):
@@ -60,7 +61,7 @@ elif KIND == "air":
     # A point inside the furniture sees mostly backs of things: it takes its neighbours' light.
     V_, F_ = [], []
     for q in room:
-        if q.name.split("__")[0] in ("sheer", "drape", "glass", "window", "leaf"): continue
+        if q.name.split("__")[0] in ROOM["sees_through"]: continue
         k = len(V_); V_ += [q.matrix_world @ x.co for x in q.data.vertices]; F_ += [tuple(i+k for i in x.vertices) for x in q.data.polygons]
     T_ = BVHTree.FromPolygons(V_, F_); rays = [Vector((math.cos(g*2.4)*math.sqrt(1-z*z), math.sin(g*2.4)*math.sqrt(1-z*z), z)) for g in range(40) for z in (1-(g+.5)/20,)]
     def lost(c): h = [T_.ray_cast(c, r) for r in rays]; return sum(1 for x, r in zip(h, rays) if x[0] is not None and x[1].dot(r) > 0) > 12

@@ -815,57 +815,61 @@ def dogbed(x, y):
     tube("bone", [(x-.05, y+.05, .098), (x+.05, y+.09, .098)], .010, "paper", 12); 
     for q in ((-.055, .038), (-.045, .062), (.045, .078), (.055, .102)): lathe("boneend", [(.014*math.sin(t), -.014*math.cos(t)) for t in np.linspace(0, PI, 10)], "paper", (x+q[0], y+q[1], .098), 16)
 
-shell(); T("shell"); ceiling_lights(); curtains(); T("curtains"); bookcase(); T("books"); bar(); T("bar")
-CX, CY = .55, -.95
-rug(CX+.25, CY); coffee(CX, CY); sf = sofa(CX+2.05, CY, PI); c1 = chair(CX-1.55, CY-.95, .42); c2 = chair(CX-1.62, CY+.92, -.38)
-piano(-3.05, -2.55, 0.16); console(1.6); frame("painting", 1.6, 1.86, 1.92, 1.08, "painting", .045, .022, fm="brass"); frame("chart", -3.45, 1.55, .92, .532, "chart", wall="x", at=X1-.022, mat_=.07)
-pendant(CX, CY); lamp_floor(3.35, -2.95); telescope(-4.95, 1.75); globe(4.75, 1.55-3.9+4.35 if False else 3.35-.45); plant(5.35, -3.95); dogbed(4.75, -.2)
-T("furniture"); bpy.context.view_layer.update()
-# ---- Sew and drop the soft things.
-SC.gravity = (0, 0, -9.81)
-for o in sf.o:
-    if o.name.startswith(("seat", "back", "arm", "base")): collide(o)
-for o in c1.o+c2.o:
-    if o.name.startswith(("tub", )): collide(o)
-E_ = lambda *a: __import__("mathutils").Euler(a).to_matrix()
-sx = CX+2.05
-pil = [pillow("pilA", .50, "rust", (sx+.10, CY+.98, .712), E_(.06, -1.22, .16), 1), pillow("pilB", .44, "ink", (sx-.05, CY+.74, .685), E_(-.10, -1.10, -.16), 2), pillow("pilC", .50, "ink", (sx+.10, CY-1.02, .712), E_(-.05, -1.22, -.14), 3)]
-cl = [throw("throw", .95, 1.75, (sx+.10, CY-.42, 1.02), PI/2+.06, "camel")]
-if os.environ.get("NOCLOTH") is None:
-    others = [o for o in ALL if o not in cl and not any(m.type == "COLLISION" for m in o.modifiers)]; hard = [o for o in ALL if any(m.type == "COLLISION" for m in o.modifiers)]
-    for o in others+hard+cl: COL.objects.unlink(o)
-    for o in pil: COL.objects.link(o)
-    SC.gravity = (0, 0, 0); settle(pil, 26); T("cushions blown up")
-    for o in pil: rx(o); [setattr(p, "use_smooth", True) for p in o.data.polygons]; bump(o, .004, 9, 2)
-    for o in hard+cl: COL.objects.link(o)
-    SC.gravity = (0, 0, -9.81); settle(cl, 42)
-    for o in others:
-        if o not in pil: COL.objects.link(o)
-    for o in cl: rx(o); [setattr(p, "use_smooth", True) for p in o.data.polygons]
-    o = cl[0]; md = o.modifiers.new("s", "SOLIDIFY"); md.thickness = .006; md.offset = 0; rx(o)
-for o in bpy.data.objects:
-    for m in list(o.modifiers):
-        if m.type == "COLLISION": o.modifiers.remove(m)
-T("sewn")
-# ---- Apply everything, unused data out.
-def apply_all():
-    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); new = [(o, bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)) for o in ALL if o.modifiers]
-    for o, me in new: o.modifiers.clear(); o.data = me
-apply_all()
-for o in ALL:
-    for p in o.data.uv_layers:
-        if p.name != "UVMap": p.name = "UVMap"
-for l in LIGHTS:
-    d = bpy.data.lights.new(l["name"], l["kind"]); d.energy = l["power"]; d.color = l["col"]
-    if l["kind"] == "AREA": d.shape = "RECTANGLE"; d.size = l["sy"]; d.size_y = l["size"]
-    else: d.shadow_soft_size = l["size"]
-    if l["kind"] == "SPOT": d.spot_size = math.radians(l["spot"]); d.spot_blend = l["blend"]
-    o = bpy.data.objects.new(l["name"], d); COL.objects.link(o); o.location = l["at"]
-    if l["to"]:
-        dr = Vector(l["to"])-Vector(l["at"]); q = dr.to_track_quat("-Z", "Y")
-        if l["kind"] == "AREA":   # long side along the shelf
-            z = -dr.normalized(); ax = Vector((0, 1, 0)) if l.get("alongy", abs(l["at"][0]-X1) < .5 and l["at"][1] < 2.4) else Vector((1, 0, 0)); yv = z.cross(ax).normalized(); xv = yv.cross(z); q = Matrix((xv, yv, z)).transposed().to_quaternion()
-        o.rotation_mode = "QUATERNION"; o.rotation_quaternion = q
-json.dump(MATS, open(f"{WORK}/mats.json", "w"))
-print("objects", len(ALL), "tris", sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in ALL))
-bpy.ops.wm.save_as_mainfile(filepath=f"{WORK}/lounge.blend", check_existing=False)
+def main():
+    shell(); T("shell"); ceiling_lights(); curtains(); T("curtains"); bookcase(); T("books"); bar(); T("bar")
+    CX, CY = .55, -.95
+    rug(CX+.25, CY); coffee(CX, CY); sf = sofa(CX+2.05, CY, PI); c1 = chair(CX-1.55, CY-.95, .42); c2 = chair(CX-1.62, CY+.92, -.38)
+    piano(-3.05, -2.55, 0.16); console(1.6); frame("painting", 1.6, 1.86, 1.92, 1.08, "painting", .045, .022, fm="brass"); frame("chart", -3.45, 1.55, .92, .532, "chart", wall="x", at=X1-.022, mat_=.07)
+    pendant(CX, CY); lamp_floor(3.35, -2.95); telescope(-4.95, 1.75); globe(4.75, 1.55-3.9+4.35 if False else 3.35-.45); plant(5.35, -3.95); dogbed(4.75, -.2)
+    T("furniture"); bpy.context.view_layer.update()
+    # ---- Sew and drop the soft things.
+    SC.gravity = (0, 0, -9.81)
+    for o in sf.o:
+        if o.name.startswith(("seat", "back", "arm", "base")): collide(o)
+    for o in c1.o+c2.o:
+        if o.name.startswith(("tub", )): collide(o)
+    E_ = lambda *a: __import__("mathutils").Euler(a).to_matrix()
+    sx = CX+2.05
+    pil = [pillow("pilA", .50, "rust", (sx+.10, CY+.98, .712), E_(.06, -1.22, .16), 1), pillow("pilB", .44, "ink", (sx-.05, CY+.74, .685), E_(-.10, -1.10, -.16), 2), pillow("pilC", .50, "ink", (sx+.10, CY-1.02, .712), E_(-.05, -1.22, -.14), 3)]
+    cl = [throw("throw", .95, 1.75, (sx+.10, CY-.42, 1.02), PI/2+.06, "camel")]
+    if os.environ.get("NOCLOTH") is None:
+        others = [o for o in ALL if o not in cl and not any(m.type == "COLLISION" for m in o.modifiers)]; hard = [o for o in ALL if any(m.type == "COLLISION" for m in o.modifiers)]
+        for o in others+hard+cl: COL.objects.unlink(o)
+        for o in pil: COL.objects.link(o)
+        SC.gravity = (0, 0, 0); settle(pil, 26); T("cushions blown up")
+        for o in pil: rx(o); [setattr(p, "use_smooth", True) for p in o.data.polygons]; bump(o, .004, 9, 2)
+        for o in hard+cl: COL.objects.link(o)
+        SC.gravity = (0, 0, -9.81); settle(cl, 42)
+        for o in others:
+            if o not in pil: COL.objects.link(o)
+        for o in cl: rx(o); [setattr(p, "use_smooth", True) for p in o.data.polygons]
+        o = cl[0]; md = o.modifiers.new("s", "SOLIDIFY"); md.thickness = .006; md.offset = 0; rx(o)
+    T("sewn")
+def finish():
+    """Applies everything, places the lamps, saves."""
+    for o in bpy.data.objects:
+        for m in list(o.modifiers):
+            if m.type == "COLLISION": o.modifiers.remove(m)
+    # ---- Apply everything, unused data out.
+    def apply_all():
+        bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); new = [(o, bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)) for o in ALL if o.modifiers]
+        for o, me in new: o.modifiers.clear(); o.data = me
+    apply_all()
+    for o in ALL:
+        for p in o.data.uv_layers:
+            if p.name != "UVMap": p.name = "UVMap"
+    for l in LIGHTS:
+        d = bpy.data.lights.new(l["name"], l["kind"]); d.energy = l["power"]; d.color = l["col"]
+        if l["kind"] == "AREA": d.shape = "RECTANGLE"; d.size = l["sy"]; d.size_y = l["size"]
+        else: d.shadow_soft_size = l["size"]
+        if l["kind"] == "SPOT": d.spot_size = math.radians(l["spot"]); d.spot_blend = l["blend"]
+        o = bpy.data.objects.new(l["name"], d); COL.objects.link(o); o.location = l["at"]
+        if l["to"]:
+            dr = Vector(l["to"])-Vector(l["at"]); q = dr.to_track_quat("-Z", "Y")
+            if l["kind"] == "AREA":   # long side along the shelf
+                z = -dr.normalized(); ax = Vector(l["ax"]) if l.get("ax") else Vector((0, 1, 0)) if l.get("alongy", abs(l["at"][0]-X1) < .5 and l["at"][1] < 2.4) else Vector((1, 0, 0)); yv = z.cross(ax).normalized(); xv = yv.cross(z); q = Matrix((xv, yv, z)).transposed().to_quaternion()
+            o.rotation_mode = "QUATERNION"; o.rotation_quaternion = q
+    json.dump(MATS, open(f"{WORK}/mats.json", "w"))
+    print("objects", len(ALL), "tris", sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in ALL))
+    bpy.ops.wm.save_as_mainfile(filepath=f"{WORK}/lounge.blend", check_existing=False)
+if __name__ == "__main__": main(); finish()
