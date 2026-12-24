@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-24T20:08:12.839Z",
+ "generated": "2026-12-24T21:04:21.634Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4524,6 +4524,14 @@
  "whatsNew": [
   {
    "date": "2026-12-24",
+   "emoji": "🗺️",
+   "title": "All of Vibe City, in light, on the coffee table",
+   "body": "Walk up to the coffee table in the Owner's Lounge and press Open the map. The whole city rises out of the stone as a hologram you can spin, slide and zoom, with the Party Bus, the cable cars, the monorail and the Hypernova train running on it where they really are right now. Tap a place, or type one into Where to, and press Go there.",
+   "route": "/owners-lounge",
+   "world": "The World"
+  },
+  {
+   "date": "2026-12-24",
    "emoji": "🛋️",
    "title": "Anybody can come up to the Owner's Lounge",
    "body": "Press Guests in the Owner's Lounge and invite anybody in the Vibe Verse, up to six at once. They step out of gold dust into the real light of the room, wander about, sit on the sofa and dance when the piano plays. Walk up to one and talk to them. Looking left and right now goes the way you drag, and the pillows sit on the sofa where they belong.",
@@ -4992,14 +5000,6 @@
    "title": "The Colosseum and its chariot race",
    "body": "The Wilds has a Colosseum now, half ruined on its south side the way it really is, with a full crowd and the Emperor's box. Climb into the gold chariot and race three rivals four laps round the spina. Whip on the straights, but the horses tire, and cornering too hard skids you into the wall.",
    "route": "/city?spawn=chariot",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-16",
-   "emoji": "🗿",
-   "title": "Watchers' Coast: walk a stone giant home",
-   "body": "Fourteen carved heads now stand on a long stone platform on the Wilds' north coast, some with red topknots, and the seven that are awake turn slowly to watch you. Up at the quarry, the Last Watcher is waiting: rock her down to the one empty place in the row with two ropes, pulling as she leans, and she turns round and opens her eyes.",
-   "route": "/city?spawn=quarry",
    "world": "Vibe City"
   }
  ]
