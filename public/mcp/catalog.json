@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-24T21:55:09.833Z",
+ "generated": "2026-12-24T22:41:25.187Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -95,6 +95,18 @@
    "status": "New: Tide Run and Free Swim",
    "source": "src/glowtide + src/pages/Glowtide.tsx",
    "url": "https://myvibeverse.com/glowtide"
+  },
+  {
+   "key": "undersea-lounge",
+   "route": "/undersea-lounge",
+   "aliases": [],
+   "name": "The Undersea Lounge",
+   "emoji": "🐋",
+   "kind": "hangout",
+   "blurb": "Nine metres under The World, behind a bookshelf: a gallery of riveted bronze and curved glass on a coral reef. Sit in green velvet, put a record on, put your ear to the hull, and wait for the whale.",
+   "status": "New: day and night on the reef",
+   "source": "src/undersea + src/lounge + src/pages/UnderseaLounge.tsx",
+   "url": "https://myvibeverse.com/undersea-lounge"
   },
   {
    "key": "owners-lounge",
@@ -4538,6 +4550,14 @@
  "whatsNew": [
   {
    "date": "2026-12-24",
+   "emoji": "🐋",
+   "title": "There is a secret lounge under The World",
+   "body": "In the Owner's Lounge, find the green book on the shelves and pull it. You come out nine metres down, in a gallery of bronze and curved glass on a coral reef, with sunlight rippling over the floor and a humpback whale and her calf swimming past. Sit by the glass, put a record on, press your ear to the hull, invite somebody down, or press Night for lanterns and floodlights.",
+   "route": "/undersea-lounge",
+   "world": "The World"
+  },
+  {
+   "date": "2026-12-24",
    "emoji": "🌍",
    "title": "The Life Star has a real bridge",
    "body": "Walk through the wooden door at the back of the Life Star's Command Center onto the bridge: cherry wood, living moss walls, three curved windows and a glass floor 1,600 km over the Earth, with the cities still lit on the night side below. Press Watch the sunrise and see the Sun come up over the edge of the planet, lighting the room as it goes.",
@@ -5006,14 +5026,6 @@
    "title": "Vibe City on a phone: calmer screen, no more surprise restarts",
    "body": "If your phone reloads the page in the middle of a session, you now come straight back as the same character, standing where you were, instead of starting over at the picker. An update no longer restarts the game while you play; a small note offers the reload for later. The flight readout only shows while you fly, your guns fold into one button until you tap it, and toasts stay short.",
    "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-16",
-   "emoji": "🏙️",
-   "title": "Burj Vibe: the tallest tower in the city",
-   "body": "A 242 m glass needle now rises north of the plaza. Ride the glass Sky Elevator up the outside to the Sky Deck at 158 m, then walk off the jump board and fly a parachute down to the target in the fountain lake. Every ten minutes the fountains dance and the tower lights up with them.",
-   "route": "/city?spawn=burj",
    "world": "Vibe City"
   }
  ]
