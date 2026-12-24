@@ -2,7 +2,7 @@
  * What makes one photoreal room different from another. The engine, the guests
  * and the shaders know how to light and walk *a* room; a `RoomDef` says which:
  * its folder of baked files, its numbers, the way its sun gets in, and what is
- * outside. `lounge.ts` is the worked example. scripts/lounge/README.md says
+ * outside. `lounge.ts` is the worked example. CLAUDE.md (The Owner's Lounge) says
  * how the files are made.
  */
 import type * as THREE from "three";

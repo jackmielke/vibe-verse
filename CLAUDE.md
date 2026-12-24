@@ -1974,6 +1974,11 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
 `LoungeDoor.tsx` is City's door, E in the ship's lounge pavilion) and
 `scripts/lounge/` (the offline half, Python with Blender's `bpy`).
 
+- **One engine, many rooms.** `createLounge({ def })` runs a `RoomDef`
+  (`def.ts`): asset folder, numbers, sun, evening mix, the shader code a room
+  owns (`glsl`, `outside`) and `live` things that are not baked. `lounge.ts` is
+  the worked example, `nav.ts` the walking. A new photoreal room is a new def,
+  a new folder in `public/` with the same file names, and `<LoungeScreen def=>`.
 - **The light is baked, the look is live.** `build.py` models the room and
   paints its materials (no downloads, no generated images), `bake.py` path
   traces it once per light group (golden sun, blue hour sky, lamps) into
