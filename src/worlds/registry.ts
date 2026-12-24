@@ -43,7 +43,9 @@ const ORDER: string[] = [
   "vibequest",           // the 2D platformer and boss rush from Jack's own VibeQuest
   "gravity",             // new: Gravity Isles, walk on walls, flip the sky, float with the cows (Jack, Dec 22)
   "glowtide",            // new: ride an orca through a neon night sea, breaches and slow-mo (Jack picked the Neon Abyss look, Dec 22)
+  "undersea-lounge",     // new: the photoreal gallery under The World, whale and reef past the glass (Jack picked concept 3, Dec 24)
   "owners-lounge",       // new: one photoreal room aboard The World, sunset over the sea and a piano (Jack, Dec 23)
+  "life-star-bridge",    // new: the Life Star's bridge, photoreal, sunrise over the Earth from orbit (Jack, Dec 24)
   "snowline",            // new: Snowline, the ski mountain; slalom, downhill, a big air park and a chairlift
   "kart",                // …and the racer it runs on, one tap from the front page
   "rainbow-road",        // new: Vibe Kart's rainbow road in the sky, above Vibe Summit
@@ -914,6 +916,21 @@ const WORLDS_RAW: WorldEntry[] = [
     chromeless: true,
   },
   {
+    key: "undersea-lounge",
+    route: "/undersea-lounge",
+    name: "The Undersea Lounge",
+    emoji: "🐋",
+    kind: "hangout",
+    blurb:
+      "Nine metres under The World, behind a bookshelf: a gallery of riveted bronze and curved glass on a coral reef. Sit in green velvet, put a record on, put your ear to the hull, and wait for the whale.",
+    status: "New: day and night on the reef",
+    accent: "#4fb7b0",
+    backdrop: "#04100f",
+    source: "src/undersea + src/lounge + src/pages/UnderseaLounge.tsx",
+    nav: true,
+    chromeless: true,
+  },
+  {
     key: "owners-lounge",
     route: "/owners-lounge",
     aliases: ["/lounge"],
@@ -926,6 +943,22 @@ const WORLDS_RAW: WorldEntry[] = [
     accent: "#d9b26a",
     backdrop: "#0b0806",
     source: "src/lounge + src/pages/OwnersLounge.tsx",
+    nav: true,
+    chromeless: true,
+  },
+  {
+    key: "life-star-bridge",
+    route: "/life-star-bridge",
+    aliases: ["/bridge"],
+    name: "The Life Star Bridge",
+    emoji: "🌍",
+    kind: "hangout",
+    blurb:
+      "The Life Star's bridge, made as real as we can make it: cherry wood and living moss walls, a glass floor 1,600 km over the night side of the Earth, the cities lit below, and the Sun about to come up over the edge. Walk the deck, read the consoles, and watch the sunrise.",
+    status: "New: watch the sunrise from orbit",
+    accent: "#e8b46a",
+    backdrop: "#04060a",
+    source: "src/bridge + src/pages/LifeStarBridge.tsx",
     nav: true,
     chromeless: true,
   },

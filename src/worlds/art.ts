@@ -40,7 +40,9 @@ import fogCityArt from "@/assets/worlds/fogcity.jpg";
 import summitArt from "@/assets/worlds/summit.jpg";
 import snowlineArt from "@/assets/worlds/snowline.jpg";
 import glowtideArt from "@/assets/worlds/glowtide.jpg";
+import underseaLoungeArt from "@/assets/worlds/undersea-lounge.jpg";
 import ownersLoungeArt from "@/assets/worlds/owners-lounge.jpg";
+import lifeStarBridgeArt from "@/assets/worlds/life-star-bridge.jpg";
 import gravityArt from "@/assets/worlds/gravity.jpg";
 import rainbowRoadArt from "@/assets/worlds/rainbow-road.jpg";
 import cannonRunArt from "@/assets/worlds/cannon-run.jpg";
@@ -166,7 +168,9 @@ export const WORLD_ART: Record<string, string> = {
   summit: summitArt,
   snowline: snowlineArt,
   glowtide: glowtideArt,
+  "undersea-lounge": underseaLoungeArt,
   "owners-lounge": ownersLoungeArt,
+  "life-star-bridge": lifeStarBridgeArt,
   gravity: gravityArt,
   "rainbow-road": rainbowRoadArt,
   "cannon-run": cannonRunArt,

@@ -4,10 +4,10 @@
  */
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import LoungeScreen from "@/lounge/LoungeScreen";
+import Rooms from "@/lounge/Rooms";
 
 export default function OwnersLounge() {
   const go = useNavigate(); const q = new URLSearchParams(window.location.search);
   useEffect(() => { const t = document.title; document.title = "The Owner's Lounge | Vibe Verse"; return () => { document.title = t; }; }, []);
-  return <LoungeScreen onLeave={() => go("/")} leaveLabel="Leave" blue={q.has("blue") ? 1 : 0} bare={q.has("shot")} />;
+  return <Rooms onLeave={() => go("/")} onTravel={(spawn) => go(`/city?spawn=${spawn}`)} leaveLabel="Leave" blue={q.has("blue") ? 1 : 0} bare={q.has("shot")} />;
 }

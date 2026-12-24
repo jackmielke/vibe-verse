@@ -187,6 +187,7 @@ import { PierHud } from "@/city/pier/PierHud";
 import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
 import { CruiseHud } from "@/city/cruise/CruiseHud";
 import { LoungeDoor } from "@/lounge/LoungeDoor";
+import { BridgeDoor } from "@/bridge/BridgeDoor";
 import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
 import { FairHud } from "@/city/fair/FairHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
@@ -1597,6 +1598,7 @@ export default function City() {
   const cruiseActRef = useRef<(() => void) | null>(null);
   const loungeOpenRef = useRef<((night: boolean) => void) | null>(null);
   const loungeUpRef = useRef(false);
+  const bridgeOpenRef = useRef<(() => void) | null>(null);
   // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
   const fairRef = useRef<Fair | null>(null);
   const fairSpawnRef = useRef<((k?: FairSpawn) => void) | null>(null);
@@ -3463,6 +3465,7 @@ export default function City() {
       share: (what) => mpRef.current?.sendPlay({ k: "life", what }),
       flying: () => jetsRef.current?.flying() ?? false,
       fly: (i, at, home) => jetsRef.current?.launch("seedship", i, at, Math.PI, 46, home) ?? false,
+      bridge: () => bridgeOpenRef.current?.(),
     });
     scene.add(lifeStar.group);
     district.boxes.push(...lifeStar.boxes);
@@ -18252,6 +18255,8 @@ export default function City() {
       />
       {/* The Owner's Lounge aboard The World: a room of its own, open over the paused city. */}
       <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
+      {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
+      <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {entered && npcTarget === null && !hush.prompts && (
         /*
          * On a touchscreen the joystick (bottom-left) and the jump button

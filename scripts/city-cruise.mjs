@@ -6,6 +6,7 @@
  * and walk the rooms inside (Galley, Atrium, Cove, Spa). Dev server on 5184.
  *
  *     node scripts/city-cruise.mjs <outDir> [views|night|decks|ride|inside|lounge|phone]
+ *     (lounge map also opens the table map there and travels by it)
  *
  * Frames come through `__cityDebug.snapshot()` (page.screenshot() is blank
  * under SwiftShader). Rides are clocks, so `__cityCruise.skip(s)` stands in
@@ -178,6 +179,16 @@ if (want("lounge")) {
   await page.keyboard.down("w");
   await page.waitForTimeout(2500);
   await page.keyboard.up("w");
+  // Escape shuts the map and leaves you in the room; "Go there" on it lands you in the city.
+  if (modes.includes("map")) {
+    await page.evaluate(() => window.__lounge.desk(true)); await page.waitForFunction(() => window.__lounge.state().desk.open && window.__lounge.state().desk.ready, null, { timeout: 60000 });
+    await page.getByRole("button", { name: "Close the map" }).waitFor({ timeout: 30000 }); await page.keyboard.press("Escape"); await page.waitForTimeout(1500);
+    const still = await page.evaluate(() => !!window.__lounge && !window.__lounge.state().desk.open); console.log("escape shuts only the map", still); if (!still) fails++;
+    await page.evaluate(() => window.__lounge.desk(true)); const field = page.getByRole("combobox"); await field.waitFor({ timeout: 30000 }); await field.fill("pyramid"); await field.press("Enter");
+    await page.getByRole("button", { name: "Go there" }).dispatchEvent("click", {}, { timeout: 60000 }); await page.waitForSelector("[data-lounge]", { state: "detached", timeout: 60000 }); await page.waitForTimeout(6000);
+    const at = await page.evaluate(() => window.__cityDebug.player().slice(0, 3).map(Math.round)); console.log("landed", at.join(" "), page.url()); if (Math.hypot(at[0] - 860, at[2] + 60) > 160) fails++;
+    await browser.close(); process.exit(fails ? 1 : 0);
+  }
   console.log("inside", JSON.stringify(await page.evaluate(() => window.__lounge.state().at)));
   await page.keyboard.press("Escape");
   await page.waitForSelector("[data-lounge]", { state: "detached" });

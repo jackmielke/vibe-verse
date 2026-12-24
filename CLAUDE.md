@@ -1818,6 +1818,8 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   three waves in the dock, seeds instead of bullets (click, F, or Seeds on a
   phone), flower beds instead of bodies, the Green Hats out of the `SEALED`
   doors, and six endings (localStorage `city.lifestar.raid`). Pays 20 a day.
+- **The bridge**: the wooden door at the back of the Command Center (E) opens
+  the photoreal Life Star Bridge over the paused city (see its own section).
 - **The parked seedships fly**: E beside one flies you out of the mouth and
   hands you to the jets (`seedship` in `src/city/jets/`). `keepCam` in
   `layout.ts` keeps the zoomed-out camera inside the room you are in.
@@ -1974,6 +1976,11 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
 `LoungeDoor.tsx` is City's door, E in the ship's lounge pavilion) and
 `scripts/lounge/` (the offline half, Python with Blender's `bpy`).
 
+- **One engine, many rooms.** `createLounge({ def })` runs a `RoomDef`
+  (`def.ts`): asset folder, numbers, sun, evening mix, the shader code a room
+  owns (`glsl`, `outside`) and `live` things that are not baked. `lounge.ts` is
+  the worked example, `nav.ts` the walking. A new photoreal room is a new def,
+  a new folder in `public/` with the same file names, and `<LoungeScreen def=>`.
 - **The light is baked, the look is live.** `build.py` models the room and
   paints its materials (no downloads, no generated images), `bake.py` path
   traces it once per light group (golden sun, blue hour sky, lamps) into
@@ -1981,23 +1988,111 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   `public/lounge/`. Light adds up, so sunset to dusk and the lamp dimmer are
   three weights (`mixFor`). No three.js lights and no three materials here.
 - Lightmaps are log-encoded; the stops are in `light.json`, so an lm or probe
-  file and `light.json` always ship together. Bump `V` in `room.ts` whenever a
+  file and `light.json` always ship together. Bump `version` in `lounge.ts` whenever a
   file in `public/lounge/` changes, or browsers keep the old one.
 - The shaders add what a bake cannot hold: box-projected probe reflections, a
   mirrored floor pass, real glass, the sea and sky, then bloom and Blender's
   AgX film as a lookup (`film.png`). A still camera settles into a cleaner
   picture over a few frames.
+- **Guests** (Jack, Dec 24 2026: "spawn the exact characters we have"):
+  `guests.ts` brings in anybody from `characters.ts` (6, or 3 on a phone;
+  Vibey and the Pug come by themselves), `Company.tsx` is the guest list and
+  the conversation. Their own rigs in the room's light: `air_*.webp` is a baked
+  grid of the light in the air (six directions a point), the sun is a depth
+  picture of the room and one of the guests, five spheres a body darken what
+  they stand on, and creases are measured once as they arrive. They walk by
+  `route`, sit on `GUEST_SEATS`, dance when the piano plays. Talking is
+  `folk-chat` with id `lg:<character id>`; a new character needs a line in
+  `supabase/functions/folk-chat/lounge.ts` (tested) and a deploy.
+  `__lounge.{invite, place, seatIn, home}`, and `settle(s)` lets them live.
+- **The map on the coffee table** (Jack, Dec 24 2026: "kind of like Iron Man"):
+  E at the table opens a hologram of the real city: drag spins, wheel or pinch
+  zooms, right drag or two fingers slide, tap a place, or type in Where to
+  (`HoloPanel.tsx`), then Go there lands at its `?spawn=`. `holoMap.ts` is pure
+  (`HOLO_PLACES`, the maths, search), `holo.ts` draws it. The bus, a cable car,
+  the monorail and the coaster train are the city's own clocks. It is a `Desk`
+  (`def.ts`): a live thing that takes the camera and the hands while open.
+  **A new place in /city is one line in `HOLO_PLACES`, and a rescan** so its
+  shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
+  up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
+  `lounge.ts`. `__lounge.map().go(id)`.
+- Dragging right looks right (Jack found the other way inverted).
 - `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
   phone gets half size maps and lighter meshes.
 - **Rebuild order**: `skybase.py`, `sky.py`, `textures.py`, `art.py`,
-  `build.py`, `prep.py`, `bake.py`, `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
+  `build.py`, `prep.py`, `pillows.py` (drops the
+  cushions onto the sofa), `bake.py` (also `air`), `shades.py`, `encode.py`, `pack.mjs`, `film.py`, all
   into one work folder. Moving a piece of furniture means baking again (about
   an hour on four cores) and changing `SOLIDS` in `layout.ts`.
 - `node scripts/lounge-shot.mjs <dir> golden mix names=sofa,bar w=1280 n=6`
   photographs it from the places `view.py` path traces, to lay side by side.
   `window.__lounge.{state, evening, look, move, act, go, shot, film}`.
-  `node scripts/city-cruise.mjs <dir> lounge` walks in from the ship and back.
+  `node scripts/city-cruise.mjs <dir> lounge [map]` walks in from the ship and
+  back (`map` opens the table map there and travels by it).
   Tested in `src/test/lounge.test.ts`.
+
+## The Undersea Lounge (`/undersea-lounge`)
+
+The second photoreal room (Jack, Dec 24 2026, from concept picture 3), nine
+metres under The World: a vaulted gallery of riveted bronze and curved glass on
+a coral reef, with a bar, green velvet chairs, a telescope and a gramophone. The
+way in is a green book on the shelves of the Owner's Lounge (E, "Pull the green
+book") and the hatch at the gallery's near end goes back up; `src/lounge/Rooms.tsx`
+swaps the two. It runs on the lounge's engine: `src/undersea/` (`layout.ts` pure:
+the vault, solids, spots, shots; `sea.ts` the water's shader code; `life.ts` the
+reef, fish, turtle, snow and whales; `undersea.ts` the `RoomDef`).
+
+- **The water is code, the room is baked.** `sea.ts` draws the surface from
+  below, sun shafts, the blue and the floodlights; `dapple(p)` is what the
+  ripples leave of the sun at a point, and the room, guests and reef all ask it.
+  Day and night are the usual three weights (`mixFor`).
+- **Whale song and the record are synthesised** (`src/lounge/audio.ts`: `song`,
+  and `music.horn` in the def plays the lounge's waltz as an old record). The
+  whale comes past every 92 s; both only sound when you ask.
+- Guests talk as `us:<character id>`; their room is `UNDERSEA_ROOM` in
+  `supabase/functions/folk-chat/lounge.ts` (a change there needs a deploy).
+- **Rebuild** with `ROOM=undersea` set, into its own work folder, from
+  `scripts/lounge/`: `undersea/textures.py`, `undersea/sea.py`,
+  `undersea/build.py`, `prep.py`, `bake.py`, `encode.py`, `pack.mjs`, and for the
+  sea life `undersea/life.py` then `pack-life.mjs`. `rooms.py` holds what differs
+  between the rooms; the sun there and `SUN_E` in `layout.ts` must agree.
+- `node scripts/lounge-shot.mjs <dir> golden names=gallery,glass,bar w=1280 n=6
+  t=27 room=undersea` (`mix` is night with the lamps on, `blue` without; t = 27 puts the whale in front of the
+  glass). Tested in `src/test/undersea.test.ts`.
+
+## The Life Star Bridge (`/life-star-bridge`, a photoreal room in orbit)
+
+The Life Star's bridge as one room built to look like a photograph (Jack, Dec 24
+2026, concept picture 4): cherry wood, living moss walls, three curved windows
+and a cross of glass floor panels, 1,600 km over the night side of the Earth
+with the Sun just over its edge. In Vibe City it is the wooden door at the back
+of the Command Center (`BRIDGE_DOOR` in `src/city/lifestar/layout.ts`, E opens
+it over the paused city, `BridgeDoor.tsx`). `src/bridge/` (`layout.ts` pure:
+walls, solids, spots, camera moves, the orbit and `mixFor`; `shaders.ts`;
+`room.ts`; `engine.ts`; `BridgeScreen.tsx`) and `scripts/bridge/` (Blender).
+
+- **Made like the Owner's Lounge**, in its own folders so the two never fight:
+  `build.py` models it (`kit.py` holds the lounge's helpers), `sky.py` places
+  the orbit and writes the Earth textures (NASA Blue Marble, night lights,
+  clouds and water masks, public domain), `bake.py` path traces three light
+  groups (golden: the Sun; blue: the daylit Earth; lamps) and three probes
+  (front, mid, back), `encode.py` and `pack.mjs` write `public/bridge/`. It
+  imports only the lounge's generic passes and loads `/lounge/film.png`.
+- **The Sun moves.** `sunAt(theta)` turns the baked Sun round the orbit's axis
+  (`CLIMB`), and the Earth's surface turns with it (`uSpin`), so Watch the
+  sunrise (R) runs the real geometry: the disc comes out from behind the limb,
+  the air's thin shell goes red then blue, and the golden lightmap fades in by
+  how much of the disc is up. Everything outside is computed per pixel in
+  `OUTSIDE_FRAG` (ray to a sphere, lat/long from the station's frame, cities
+  on the night side, the shell of air, glare). Theta 0 is the bake.
+- `?shot&hold`, `?lq=0..4`, `?ev=k`; `window.__bridge.{state, dawn(t, lamp),
+  look, shot, settle, sunrise, go, act, ev, debug}`; `node
+  scripts/bridge-shot.mjs <dir> names=start,window,down dawn=0,0.58,1`.
+- Rebuild order: lounge `textures.py` (walnut oak smudge brass plaster leather
+  linen) into `<work>/tex`, then `textures.py`, `sky.py`, `build.py`,
+  `bake_all.sh` (prep, six maps, three probes; about an hour on four cores),
+  `encode.py` one picture at a time (`ONLY=`), `pack.mjs`. Bump `V` in
+  `room.ts` when `public/bridge/` changes.
 
 ## Vibe Pier
 

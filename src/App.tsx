@@ -124,6 +124,8 @@ const Summit = lazy(() => import("./pages/Summit.tsx"));
 const Ski = lazy(() => import("./pages/Ski.tsx"));
 const Glowtide = lazy(() => import("./pages/Glowtide.tsx"));
 const OwnersLounge = lazy(() => import("./pages/OwnersLounge.tsx"));
+const UnderseaLounge = lazy(() => import("./pages/UnderseaLounge.tsx"));
+const LifeStarBridge = lazy(() => import("./pages/LifeStarBridge.tsx"));
 const Gravity = lazy(() => import("./pages/Gravity.tsx"));
 const CannonRun = lazy(() => import("./pages/CannonRun.tsx"));
 const Boxing = lazy(() => import("./pages/Boxing.tsx"));
@@ -533,8 +535,12 @@ const App = () => (
           {["/gravity", "/gravity-isles", "/zero-g", "/upside-down"].map((path) => (
             <Route key={path} path={path} element={<Gravity />} />
           ))}
+          <Route path="/undersea-lounge" element={<UnderseaLounge />} />
           {["/owners-lounge", "/lounge"].map((path) => (
             <Route key={path} path={path} element={<OwnersLounge />} />
+          ))}
+          {["/life-star-bridge", "/bridge"].map((path) => (
+            <Route key={path} path={path} element={<LifeStarBridge />} />
           ))}
           {["/glowtide", "/orca", "/orca-ride"].map((path) => (
             <Route key={path} path={path} element={<Glowtide />} />

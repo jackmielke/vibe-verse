@@ -1,35 +1,32 @@
 /**
- * Loads the lounge: geometry (scripts/lounge/pack.mjs wrote it), textures, the
- * baked light, the sky. Everything is fetched from /lounge/ and counted, so the
- * door can show how far along it is.
+ * Loads a room: geometry (scripts/lounge/pack.mjs wrote it), textures, the
+ * baked light, its own pictures. Everything is fetched from the room's folder
+ * and counted, so the door can show how far along it is.
  */
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import type { RoomDef } from "./def";
 
 export interface Mat {
   color: [number, number, number]; rough: number; metal: number;
   tex: string | null; nrm: string | null; rmap: string | null;
   tile: [number, number]; ntile?: [number, number]; ns: number;
-  coat?: number; fuzz?: number; thin?: number; alpha?: number; glow?: number; kind?: "glass"; ior?: number;
+  coat?: number; fuzz?: number; thin?: number; alpha?: number; glow?: number; /** Of a glowing screen (glow 5). */ power?: number; kind?: "glass"; ior?: number;
 }
 interface Ix { at: [number, number]; n: number; b: 2 | 4 }
 export interface Piece { name: string; mat: string; atlas: "shell" | "things" | "none"; key: number; n: number; v: [number, number]; i: Ix; l: Ix | null; p: number[]; u: number[]; c: number }
-export interface LightInfo { levels: [number, number, number][]; pad: number; probeW: number; probeH: number; skyk: { golden: number; blue: number }; [k: string]: unknown }
+export interface LightInfo { levels: [number, number, number][]; pad: number; probeW: number; probeH: number; skyk?: { golden: number; blue: number }; [k: string]: unknown }
 export interface RoomData {
   mats: Record<string, Mat>; pieces: { piece: Piece; geo: THREE.BufferGeometry }[];
-  tex: Record<string, THREE.Texture>; light: LightInfo;
+  tex: Record<string, THREE.Texture>; files: Record<string, ArrayBuffer>; light: LightInfo;
 }
 export type Look = "golden" | "blue" | "lamps";
 export const LOOKS: Look[] = ["golden", "blue", "lamps"];
 
-/** Bumped by hand when the files under public/lounge change, so nobody keeps an old half. */
-const V = "?v=1";
-export const BASE = "/lounge/";
-
-export async function loadRoom(phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
+export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures" | "files">, phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
   let done = 0, total = 1;
   const get = async (n: string) => {
-    const r = await fetch(BASE + n + V, { signal });
+    const r = await fetch(`${def.base}${n}?v=${def.version}`, { signal });
     if (!r.ok) throw new Error(`${n}: ${r.status}`);
     return r;
   };
@@ -57,13 +54,14 @@ export async function loadRoom(phone: boolean, aniso: number, onProgress: (f: nu
   const jobs: Promise<readonly [string, THREE.Texture]>[] = [];
   const keep = new Set(["chart_c", "books_c", "rug_c"]);
   for (const n of names) jobs.push(tick(1, texture(n, { srgb: n.endsWith("_c"), mips: true, k: phone && !keep.has(n) ? 0.5 : 1 })));
-  jobs.push(tick(1, texture("waves", { mips: true })), tick(1, texture("film", { wrap: false })));
+  jobs.push(tick(1, texture("film", { wrap: false })));
   for (const l of LOOKS) {
     jobs.push(tick(4, texture(`lm_shell_${l}`, { wrap: false, k: phone ? 0.5 : 1 })), tick(4, texture(`lm_things_${l}`, { wrap: false, k: phone ? 0.5 : 1 })));
-    jobs.push(tick(1, texture(`probes_${l}`, { wrap: false, k: phone ? 0.5 : 1 })));
+    jobs.push(tick(1, texture(`probes_${l}`, { wrap: false, k: phone ? 0.5 : 1 })), tick(1, texture(`air_${l}`, { wrap: false })));
   }
-  for (const l of ["golden", "blue"]) jobs.push(tick(1, texture(`sky_${l}`, { wrap: false, mips: true, k: phone ? 0.5 : 1 })));
+  for (const p of def.pictures) jobs.push(tick(1, texture(p.name, { wrap: p.wrap, srgb: p.srgb, mips: true, k: phone && p.heavy ? 0.5 : 1 })));
 
+  const files = Promise.all((def.files ?? []).map(async (n) => [n, await tick(2, get(n).then((r) => r.arrayBuffer()))] as const));
   const geo = tick(16, get("room.bin").then((r) => r.arrayBuffer()).then(async (buf) => {
     await MeshoptDecoder.ready;
     const src = (r: [number, number]) => new Uint8Array(buf, r[0], r[1]);
@@ -83,6 +81,6 @@ export async function loadRoom(phone: boolean, aniso: number, onProgress: (f: nu
       return { piece, geo: g };
     });
   }));
-  const [pieces, tex] = await Promise.all([geo, Promise.all(jobs)]);
-  return { mats: spec.mats, pieces, tex: Object.fromEntries(tex), light };
+  const [pieces, tex, extra] = await Promise.all([geo, Promise.all(jobs), files]);
+  return { mats: spec.mats, pieces, tex: Object.fromEntries(tex), files: Object.fromEntries(extra), light };
 }
