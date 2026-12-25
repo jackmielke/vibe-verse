@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T01:24:44.911Z",
+ "generated": "2026-12-25T06:50:35.942Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4550,6 +4550,14 @@
  "whatsNew": [
   {
    "date": "2026-12-24",
+   "emoji": "🚪",
+   "title": "The lounge door opens onto the deck",
+   "body": "Leaving the Owner's Lounge used to drop you back in the lobby. Now the handle turns, the door swings open on the sunset, and you walk out onto the sun deck of The World with Vibe City across the water.",
+   "route": "/owners-lounge",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-24",
    "emoji": "🥽",
    "title": "Hold the whole city in your hands",
    "body": "The holographic map in the Owner's Lounge now works in a VR headset. Open the room in your headset's browser, press Enter VR and open the map on the coffee table. Take hold of the city to move it, use both hands to stretch it, and pinch a place to go in close.",
@@ -5018,14 +5026,6 @@
    "title": "A brand new Vibe Marina, and The Mielke Way",
    "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is The Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
    "route": "/city?spawn=mielke",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-18",
-   "emoji": "🤫",
-   "title": "A quieter way in",
-   "body": "The music on the front page is softer and fades in slowly. Landing in Vibe City next to people who are dancing no longer starts a dance beat; it plays when you dance yourself or step into the club.",
-   "route": "/city",
    "world": "Vibe City"
   }
  ]
