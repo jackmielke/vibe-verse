@@ -1723,6 +1723,38 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
   leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
   photographs the tower and rides lobby to deck to a show home and back.
 
+## The Build Replay (watch the city get built)
+
+A blueprint kiosk on the west side of Vibe Plaza, (-9, 7), with a little
+wireframe city building itself on top (Jack, Dec 25 2026: "a cool animation of
+everything in the city getting built ... a certain place on the map where we
+could see how everything was built"). E or Watch it empties the city down to
+its streets and the sea, then builds it back in the order it really went in:
+Vibe Island (June), the sky islands, downtown's towers rising out of the
+ground from the plaza outward, then every landmark popping in with its name
+and the day it first went in, to Gravity Gate (Dec 22). About 68 s; Skip or
+Escape ends it. `src/city/buildReplay/` (`layout.ts` pure: `CHAPTERS` with
+dates from `git log --diff-filter=A`, the timeline, the pop and drop curves,
+the orbit; `index.ts` the kiosk, the pieces, sparkles and the camera;
+`BuildReplayHud.tsx`; `audio.ts`).
+
+- **A new place is one line in `CHAPTERS`** (key, name, date) and its group in
+  `replayChapters` in City.tsx. A place built after the replay is made pushes
+  itself in later (`replayChapters.sky.push(skyIslands.group)`).
+- **Nothing is rebuilt and no material changes** (a shader key change would
+  recompile the city). A piece pops by its own scale, or drops from the sky by
+  its position when its pivot is far from what it draws; hidden is a tiny
+  scale, never `visible = false`, because many worlds toggle their own
+  visibility. Every scale and position is put back at the end. Downtown's
+  towers are vertex runs in merged meshes, so they rise through the collapse
+  system (`replayBegin` / `replayPose` / `replayEnd` in `collapse.ts`, drawing
+  only, collision untouched). The clouds are hidden for the whole replay.
+- `?spawn=replay`; a 🏗️ pin on the live map. `window.__cityReplay.{play, stop,
+  seek, film, ui, debug, go, canAct}`; `node scripts/city-replay.mjs <dir>`
+  plays it and photographs moments, `node scripts/city-replay-film.mjs <dir>
+  from=2 to=20 fps=12` films it frame by frame (`film(dt)` holds the clock).
+  Tested in `src/test/cityBuildReplay.test.ts`.
+
 ## The live map (minimap and full map)
 
 A GPS minimap top-left in /city that turns with the camera, and a full map

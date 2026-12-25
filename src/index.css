@@ -557,6 +557,16 @@ body.vibe-circus-knife [data-circus-keep] {
   visibility: visible;
 }
 
+/* Vibe City: the Build Replay (src/city/buildReplay/BuildReplayHud.tsx) is a film
+   of the city being built, so only the world and its caption show. */
+body.vibe-build-replay {
+  visibility: hidden;
+}
+body.vibe-build-replay [data-city-canvas],
+body.vibe-build-replay [data-replay-keep] {
+  visibility: visible;
+}
+
 /* Vibe City: at home in Vibe Heights (src/city/heights/HeightsHud.tsx) the
    loft screen covers everything, so nothing of the city's HUD shows through. */
 body.vibe-heights-home {

@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-build-replay",
+    date: "2026-12-25",
+    emoji: "🏗️",
+    title: "Watch Vibe City get built",
+    body: "A new Build Replay kiosk stands in Vibe Plaza. Press Watch it and the whole city vanishes down to its streets, then builds itself back in the order it really went in: the downtown towers rise out of the ground, and every place pops in with its name and the day it first appeared, from Vibe Island in June to the newest worlds.",
+    tag: "new",
+    route: "/city?spawn=replay",
+    world: "Vibe City",
+    image: "/whatsnew/2026-12-25-build-replay.jpg",
+  },
+  {
     id: "2026-12-25-nightly-show",
     date: "2026-12-25",
     emoji: "🌙",
