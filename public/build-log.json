@@ -1,7 +1,31 @@
 {
-  "generated_at": "2026-12-25T01:14:47.729Z",
+  "generated_at": "2026-12-25T02:16:31.166Z",
   "window_days": 45,
   "commits": [
+    {
+      "sha": "97161dad",
+      "date": "2026-12-25",
+      "subject": "VR hologram: grab a tower anywhere up its height, and never teleport through the open map",
+      "lede": "A pinch or a pointed trigger now finds a tower along its whole height, not only at its label, and a ray that lands on the open map no longer walks you through the table.",
+      "places": [],
+      "files": 3
+    },
+    {
+      "sha": "302978bd",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "ec3763e2",
+      "date": "2026-12-25",
+      "subject": "Stamp",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNV2chvv5HdnFxp7kKJ",
+      "places": [],
+      "files": 3
+    },
     {
       "sha": "d5a2face",
       "date": "2026-12-25",
@@ -1024,32 +1048,6 @@
       "lede": "Start a room, send the link, each person holds a flag and the computer plays the rest. Everybody draws arrows and presses Ready; the host runs the rules and broadcasts the result. Deals between people wait for an answer, allies see each other's plans, a quiet host is replaced, a person who leaves is steered by the computer, latecomers can take over a computer flag, and once half are ready the rest have 60 s.",
       "places": [],
       "files": 8
-    },
-    {
-      "sha": "3b49b96b",
-      "date": "2026-12-22",
-      "subject": "Ask Vibey: Kai gets 1,000 build credits a day, admins get a No limits switch",
-      "lede": "Jack asked for Kai to get 1,000 credits and for a mode where admins are not held to the usual limits. CREDITS_FOR gives a person their own daily number. No limits (admins only) skips the daily credits and the too-big check, takes longer prompts and raises the workflow's diff and spend caps. The fences stay: no database, no deleting existing files.",
-      "places": [
-        "the machinery underneath"
-      ],
-      "files": 5
-    },
-    {
-      "sha": "0c5253fb",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "693c0679",
-      "date": "2026-12-22",
-      "subject": "Stamp Vibey Pinball's card date",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUPSKD3cgTSqB8dkWQ",
-      "places": [],
-      "files": 2
     }
   ]
 }
