@@ -950,6 +950,38 @@ forecourt board; `comic.ts` the comic page) plus
   building goes ON HOLD, guards are knocked over, E rips the tape, the
   report draws). Tested in `src/test/cityBureau.test.ts`.
 
+## The Nightly Show
+
+Once a night everybody in /city is called to one place (Jack, Dec 25 2026:
+"a nightly show ... so people run into each other"). It is at 8:15 PM San
+Francisco time, and the nights take turns by SF date: **The Static Bloom
+live** at the Vibe Bowl (fireworks over the beach behind the stage for the
+last two minutes), the **Big Steel launch** at Cape Vibe (countdown at 8:16,
+fireworks once the tower catches the booster), and **The Big Raid**, which is
+simply the 8:30 Bureau raid with fireworks over the Building Department in
+the wrap. `src/city/nightly/` (`schedule.ts` pure: the clock, the rotation,
+the fireworks plan; `index.ts` the beam and the fireworks) plus
+`src/components/city/NightlyHud.tsx`.
+
+- **No host, no rows, no messages.** Every copy reads SF's wall clock
+  (`nightClock`), so a launch night's flight is `launch.showSync(t)` on every
+  copy at once (no camera grab, a rider aboard is left alone), and the
+  fireworks are one `Points` placed by the vertex shader from the finale
+  clock: a late arrival sees the same sky, and seeking is the same as waiting.
+- Ten minutes before, the call: one chip with Go there and how many people
+  are there already, a coloured beam over the spot city-wide, and a 🌙 pin on
+  the live map. It yields to the Snow War's and the Bureau's chips, "Not now"
+  sticks to that night (sessionStorage `city.nightly.notnow`), and the arrival
+  hush applies. Bangs are distance-gated (380 m with Calm sounds).
+- The hourly events keep their slots (Snow War :00 to :10, Bureau :30 to
+  :37); `src/test/cityNightly.test.ts` holds the shows clear of them, checks
+  daylight saving and that a Bureau night lines up with the raid.
+- `?nightly=call|show|launch|finale|after` pulls it close for one visitor,
+  `?nightlykind=concert|launch|bureau` picks which (a Bureau night still
+  needs `?bureau=` for the raid itself). `window.__cityNightly.{clock, debug,
+  seek(what, kind), go, at}`; `node scripts/city-nightly.mjs <dir>` checks
+  the call, Go there, the launch and the fireworks.
+
 ## The Monolith
 
 A black slab that stands in a different world every day, the same one for

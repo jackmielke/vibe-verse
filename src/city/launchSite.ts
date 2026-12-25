@@ -149,6 +149,12 @@ export interface LaunchSite {
   act(player: THREE.Vector3, ride?: boolean): boolean;
   /** Leave the launch camera (spectators only; riders are committed). */
   freeCam(): void;
+  /**
+   * The Nightly Show's launch: put the flight at `t` seconds on everybody's
+   * copy from the shared clock. No camera grab (nobody pressed anything), and
+   * a rider already aboard is left alone. Returns whether it took the flight.
+   */
+  showSync(t: number): boolean;
   ui(player: THREE.Vector3): LaunchUi;
   cameraShot(): { eye: THREE.Vector3; look: THREE.Vector3; fov: number } | null;
   devSeek(t: number): void;
@@ -922,8 +928,8 @@ export function buildLaunchSite(opts: {
       dt = Math.min(dt, 0.25);
       if (t >= 0) {
         t += dt;
-        // Countdown beeps.
-        if (t < T_IGNITE) {
+        // Countdown beeps, for whoever is at the cape.
+        if (t < T_IGNITE && (riding || Math.hypot(ctx.player.x - cx, ctx.player.z - cz) < 300)) {
           const sec = Math.floor(t);
           if (sec !== lastBeep) {
             lastBeep = sec;
@@ -1047,6 +1053,25 @@ export function buildLaunchSite(opts: {
     },
     freeCam() {
       if (!riding) cine = false;
+    },
+    showSync(tt) {
+      if (riding || tt < 0 || tt >= T_READY) return false;
+      if (t >= 0 && Math.abs(t - tt) < 1.5) return true;
+      // A flight somebody started by hand gives way to the show's.
+      fired.clear();
+      const past: Array<[string, number]> = [["liftoff", T_LIFTOFF], ["stage", T_STAGE], ["catch", T_CATCH], ["landed", T_SHIP_LAND]];
+      for (const [k, at] of past) if (tt >= at) fired.add(k);
+      if (tt >= T_SHIP_LAND) {
+        parkedOnMars = true;
+        parked.ship.visible = true;
+      }
+      ensureAudio();
+      void ac?.resume();
+      t = tt;
+      lastBeep = Math.floor(tt);
+      cine = false;
+      camInit = false;
+      return true;
     },
     ui(player) {
       const dist = Math.hypot(player.x - (cx + CONSOLE.x), player.z - (cz + CONSOLE.z));

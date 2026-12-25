@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-nightly-show",
+    date: "2026-12-25",
+    emoji: "🌙",
+    title: "A show every night in Vibe City",
+    body: "Every night at 8:15 PM San Francisco time, the whole city gets called to one spot: The Static Bloom headlining the Vibe Bowl, Big Steel launching at Cape Vibe, or the Bureau's Big Raid at 8:30. Ten minutes before, a beam of light marks the spot and Go there takes you straight in. Every show ends in fireworks.",
+    tag: "event",
+    route: "/city?spawn=concert",
+    world: "Vibe City",
+    image: "/whatsnew/2026-12-25-nightly-show.jpg",
+  },
+  {
     id: "2026-12-25-watch-it-get-built",
     date: "2026-12-25",
     emoji: "🏗️",

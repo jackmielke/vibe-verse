@@ -127,6 +127,9 @@ import { calmSounds, onWorldSound, worldSound } from "@/lib/worldSound";
 import { SoundControl } from "@/components/city/SoundControl";
 import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
 import { SnowWarHud } from "@/components/city/SnowWarHud";
+import { createNightlyShow, type NightlyShow } from "@/city/nightly";
+import { KINDS as NIGHTLY_KINDS, sfClockLabel, SHOWS as NIGHTLY_SHOWS, type ShowKind as NightlyKind } from "@/city/nightly/schedule";
+import { NightlyHud, type NightlyHudState } from "@/components/city/NightlyHud";
 import { createBureau, type Bureau, type BureauHud as BureauHudState } from "@/city/bureau";
 import { createBuildSites, SITES_KEY, type BuildSites } from "@/city/buildSites";
 import { BUILD_CREATED, BUILDS_SEEN } from "@/build-mode/api";
@@ -154,7 +157,7 @@ const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "ri
 import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@/city/arcade";
 import { GameWallPanel } from "@/components/city/GameWallPanel";
-import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
+import { buildConcert, CONCERT_AT, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
 import { buildGravityGate, GATE_SPAWN_YAW } from "@/city/gravityGate";
@@ -1947,6 +1950,17 @@ export default function City() {
   const bureauRipRef = useRef(false);
   const bureauGoRef = useRef<(() => void) | null>(null);
   const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
+  // The Nightly Show (src/city/nightly): one call a night, one place, everybody.
+  const nightlyRef = useRef<NightlyShow | null>(null);
+  const nightlyGoRef = useRef<(() => void) | null>(null);
+  const [nightlyHud, setNightlyHud] = useState<NightlyHudState | null>(null);
+  const [nightlyNotNow, setNightlyNotNow] = useState<number>(() => {
+    try {
+      return Number(sessionStorage.getItem("city.nightly.notnow")) || 0;
+    } catch {
+      return 0;
+    }
+  });
   const snowWarGoRef = useRef<(() => void) | null>(null);
   const snowWarRideRef = useRef<(() => void) | null>(null);
   // "Not now" on the Snow War chip sticks to that one war (its start in ms).
@@ -3520,6 +3534,31 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // The Nightly Show: tonight's beam and fireworks, at the Bowl, the cape or
+    // the Bureau (src/city/nightly). `?nightly=call|show|launch|finale|after`
+    // pulls it close for one visitor, `?nightlykind=concert|launch|bureau`
+    // picks which.
+    const nightlySpots = {
+      // Over the beach behind the Bowl's stage, which faces west.
+      concert: { fx: CONCERT_AT[0] + 34, fy: 0, fz: CONCERT_AT[1], r: 75 },
+      // Out over the sea past the pad and to the right of it from the
+      // console, so the tower never stands in front of them.
+      launch: { fx: ISLAND_X + 22 + 45, fy: ISLAND_TOP, fz: ISLAND_Z + 106 + 75, r: 140 },
+      bureau: { fx: BUREAU_HQ.x, fy: 0, fz: BUREAU_HQ.z - 20, r: 90 },
+    };
+    const nightly = (() => {
+      const q = new URLSearchParams(window.location.search);
+      const k = q.get("nightlykind");
+      return createNightlyShow({
+        lowDetail: smallScreen,
+        muted: () => mutedRef.current,
+        force: q.has("nightly") ? q.get("nightly") ?? "" : null,
+        forceKind: k && (NIGHTLY_KINDS as string[]).includes(k) ? (k as NightlyKind) : null,
+        spots: nightlySpots,
+      });
+    })();
+    scene.add(nightly.group);
+    nightlyRef.current = nightly;
     // The Vibe Spaceport, off the marina's yacht club: the Starliner flies
     // to Mars and back.
     const spaceport = buildSpaceport({ lowDetail: smallScreen });
@@ -8507,8 +8546,25 @@ export default function City() {
           return { ok: true };
         },
         // The flying car is pinned so nobody has to hunt for it (Jack, Dec 9).
-        pins: () => [{ key: "roadster", icon: "🚗", label: "Flying car", x: TURNTABLE_AT.x, z: TURNTABLE_AT.z }],
+        pins: () => {
+          const out = [{ key: "roadster", icon: "🚗", label: "Flying car", x: TURNTABLE_AT.x, z: TURNTABLE_AT.z }];
+          // Tonight's show, while the call is out and it is on.
+          const nc = nightly.clock();
+          if (nc.phase === "call" || nc.phase === "show") {
+            const sp = nightlySpots[nc.kind];
+            out.push({ key: "nightly", icon: "🌙", label: `Tonight: ${nc.def.title}`, x: sp.fx, z: sp.fz });
+          }
+          return out;
+        },
         goPin: (key) => {
+          if (key === "nightly") {
+            if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current) {
+              return { ok: false, reason: "Hop out of your ride first" };
+            }
+            arrivalStart = 0;
+            nightlyGoRef.current?.();
+            return { ok: true };
+          }
           if (key !== "roadster") return { ok: false };
           if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current || roadster.driving()) {
             return { ok: false, reason: "Hop out of your ride first" };
@@ -9259,6 +9315,7 @@ export default function City() {
     let lastSnowKey = "";
     let lastSnowWarKey = "";
     let lastBureauKey = "";
+    let lastNightlyKey = "";
     let lastFerryKey = "";
     let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
@@ -9325,6 +9382,45 @@ export default function City() {
         if (bk !== lastBureauKey) {
           lastBureauKey = bk;
           setBureauHud(br);
+        }
+      }
+      {
+        // The Nightly Show's chip: the call everywhere in the city, then a
+        // countdown for whoever came. A Bureau night's raid has its own chip.
+        const nc = nightly.clock();
+        const atShow = nightly.at(player.position, nc);
+        let nh: NightlyHudState | null = null;
+        if (nc.phase === "call" || (nc.phase === "show" && nc.kind !== "bureau") || (nc.phase === "after" && atShow)) {
+          const spot = nightlySpots[nc.kind];
+          let here = 0;
+          for (const p of mp.mapPeers()) if (Math.hypot(p.x - spot.fx, p.z - spot.fz) < spot.r) here++;
+          let next: string | null = null;
+          let left = nc.untilStart;
+          if (nc.phase === "show") {
+            if (nc.def.launchAt !== undefined && nc.t < nc.def.launchAt) {
+              next = "countdown in";
+              left = nc.def.launchAt - nc.t;
+            } else if (nc.t < nc.def.finale[0]) {
+              next = "fireworks in";
+              left = nc.def.finale[0] - nc.t;
+            } else left = 0;
+          }
+          nh = {
+            id: nc.id,
+            kind: nc.kind,
+            phase: nc.phase as NightlyHudState["phase"],
+            left: Math.ceil(left),
+            next,
+            at: atShow,
+            here,
+            starts: sfClockLabel(nc.id),
+            tomorrow: nc.next,
+          };
+        }
+        const nk = nh ? JSON.stringify(nh) : "";
+        if (nk !== lastNightlyKey) {
+          lastNightlyKey = nk;
+          setNightlyHud(nh);
         }
       }
       const f = bay.ferry.info(player.position);
@@ -10442,6 +10538,30 @@ export default function City() {
       onGround = false;
       camYaw = 0;
       modelYaw = Math.PI;
+    };
+    nightlyGoRef.current = () => {
+      if (!enteredRef.current || drivingKartRef.current >= 0 || activeMountRef.current) return;
+      const k = nightly.clock().kind;
+      if (k === "concert") concertSpawnRef.current?.();
+      else if (k === "bureau") bureauGoRef.current?.();
+      else {
+        // The console's deck at Cape Vibe, facing the rocket.
+        player.position.copy(launch.entrance).add(new THREE.Vector3(0, 0.4, 0));
+        vel.set(0, 0, 0);
+        onGround = false;
+        camYaw = Math.PI;
+        modelYaw = 0;
+      }
+      camSnap = true;
+      soundsRef.current?.chime(7);
+    };
+    (window as unknown as Record<string, unknown>).__cityNightly = {
+      clock: () => nightly.clock(),
+      debug: () => nightly.debug(),
+      seek: (what: string | null, kind?: NightlyKind | null) => nightly.seek(what, kind),
+      go: () => nightlyGoRef.current?.(),
+      at: () => nightly.at(player.position),
+      shows: NIGHTLY_SHOWS,
     };
     (window as unknown as Record<string, unknown>).__cityBureau = {
       seek: (what: string | null) => bureau.seek(what),
@@ -13655,6 +13775,12 @@ export default function City() {
             if (ob.length || bureauBraking) district.traffic.brakeFor(ob, "bureau");
             bureauBraking = ob.length > 0;
           }
+          {
+            // The Nightly Show: on a launch night Big Steel flies on the
+            // shared clock, the same second on every copy.
+            const nc = nightly.update(Date.now(), player.position);
+            if (nc.kind === "launch" && nc.phase === "show" && nc.def.launchAt !== undefined) launch.showSync(nc.t - nc.def.launchAt);
+          }
           if (touchSnowRef.current) snowThrowRef.current?.();
           hotDogsRef.current?.update(dt, now * 0.001, player.position);
           shopsRef.current?.update(dt, player.position, modelYaw);
@@ -15655,6 +15781,10 @@ export default function City() {
       bureau.dispose();
       bureauRef.current = null;
       bureauGoRef.current = null;
+      nightly.dispose();
+      nightlyRef.current = null;
+      nightlyGoRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityNightly;
       delete (window as unknown as Record<string, unknown>).__cityBureau;
       delete (window as unknown as Record<string, unknown>).__citySnowWar;
       war.dispose();
@@ -18273,6 +18403,22 @@ export default function City() {
           raids={bureauRef.current.ledger().raids}
           draw={(cv, id) => bureauRef.current?.drawInto(cv, id)}
           onClose={() => setBureauReader(false)}
+        />
+      )}
+      {entered && nightlyHud && !(nightlyHud.at && launchUi?.watching) && !(snowWarHud && (snowWarHud.inField || snowWarHud.riding || !(hush.events || snowWarNotNow === snowWarHud.id))) && !(bureauHud && bureauHud.phase !== "quiet" && !(hush.events || bureauNotNow === bureauHud.id)) && (
+        <NightlyHud
+          hud={nightlyHud}
+          muted={!nightlyHud.at && (hush.events || nightlyNotNow === nightlyHud.id)}
+          onGo={() => nightlyGoRef.current?.()}
+          onDismiss={() => {
+            const id = nightlyHud.id;
+            setNightlyNotNow(id);
+            try {
+              sessionStorage.setItem("city.nightly.notnow", String(id));
+            } catch {
+              /* private mode: it still holds for this visit */
+            }
+          }}
         />
       )}
       {entered && snowWarHud && (
