@@ -30,7 +30,7 @@ const next = () => page.evaluate(() => new Promise((k) => requestAnimationFrame(
 const step = async (from, to) => { for (let t = from; t < to; t += 1 / fps) { await pin(t); await next(); await frame(); } };
 if (what === "film") for (let i = 0; i < fps * 0.6; i++) { await next(); await frame(); }
 await page.evaluate(() => window.__cityCruise.act()); await page.waitForFunction(() => window.__threshold.state().phase === "approach");
-if (what === "film") { await pin(0); await page.waitForFunction(() => window.__threshold.state().ready); for (let t = 0; (await phase()) === "approach" && t < 6; t += 1 / fps) { await pin(t); await next(); await frame(); } }
+if (what === "film") { await pin(0); await page.waitForFunction(() => window.__threshold.state().ready); for (let t = 0; (await phase()) === "approach" && t < 6; t += 1 / fps) { await pin(t); await next(); if ((await phase()) === "approach") await frame(); } await pin(0); }
 await page.waitForFunction(() => window.__threshold.state().phase === "in", null, { polling: 100 });
 if (what === "in") for (const t of pins) { await pin(t); await page.waitForTimeout(2500); await both(`${look}-in-${t}`); }
 if (what === "film") await step(0, 3.3);
