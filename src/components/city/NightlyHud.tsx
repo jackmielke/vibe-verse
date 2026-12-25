@@ -2,6 +2,8 @@
  * The on-screen half of the Nightly Show (the show is src/city/nightly):
  * one chip. Ten minutes out it calls everybody, with Go there; at the show it
  * is a small countdown to the next thing; afterwards, one goodbye line.
+ * The ✕ closes it in every state, at the venue too (Jack, Dec 25 2026), for
+ * the rest of that night's show.
  */
 import type { ShowKind } from "@/city/nightly/schedule";
 import { mmss, SHOWS } from "@/city/nightly/schedule";
@@ -37,17 +39,15 @@ export function NightlyHud(props: { hud: NightlyHudState; muted: boolean; onGo: 
           <span className="ml-auto tabular-nums font-semibold text-violet-200 whitespace-nowrap">
             {hud.phase === "call" ? `starts in ${mmss(hud.left)}` : hud.phase === "show" ? (hud.next ? `${hud.next} ${mmss(hud.left)}` : "on now") : ""}
           </span>
-          {!hud.at && (
-            <button
-              data-testid="nightly-dismiss"
-              onClick={props.onDismiss}
-              aria-label="Not now"
-              title="Not now"
-              className="-mr-1.5 shrink-0 grid place-items-center w-6 h-6 rounded-full text-violet-100/70 hover:text-white hover:bg-white/15"
-            >
-              ✕
-            </button>
-          )}
+          <button
+            data-testid="nightly-dismiss"
+            onClick={props.onDismiss}
+            aria-label="Close"
+            title="Close"
+            className="-mr-1.5 shrink-0 grid place-items-center w-6 h-6 rounded-full text-violet-100/70 hover:text-white hover:bg-white/15"
+          >
+            ✕
+          </button>
         </div>
         {hud.phase !== "after" ? (
           <div className="mt-1 text-violet-100/90">

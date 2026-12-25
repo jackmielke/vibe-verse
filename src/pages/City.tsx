@@ -18558,7 +18558,7 @@ export default function City() {
       {entered && nightlyHud && !(nightlyHud.at && launchUi?.watching) && !(snowWarHud && (snowWarHud.inField || snowWarHud.riding || !(hush.events || snowWarNotNow === snowWarHud.id))) && !(bureauHud && bureauHud.phase !== "quiet" && !(hush.events || bureauNotNow === bureauHud.id)) && (
         <NightlyHud
           hud={nightlyHud}
-          muted={!nightlyHud.at && (hush.events || nightlyNotNow === nightlyHud.id)}
+          muted={nightlyNotNow === nightlyHud.id || (!nightlyHud.at && hush.events)}
           onGo={() => nightlyGoRef.current?.()}
           onDismiss={() => {
             const id = nightlyHud.id;
