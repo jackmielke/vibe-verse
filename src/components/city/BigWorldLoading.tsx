@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { coverArt } from "./coverArt";
+import { coverArt, coverLayers, dropBootCover } from "./coverArt";
 
 /**
  * What a phone shows while Vibe City downloads and builds, instead of a black
@@ -61,6 +61,9 @@ export default function BigWorldLoading({ done = false, fixed = false }: { done?
   const [since] = useState(() => Math.max(0, (performance.now() - startedAt()) / 1000));
   const [cover] = useState(coverArt);
   const [gone, setGone] = useState(false);
+  // index.html painted the same picture before the app arrived; this copy
+  // draws the same layers in the same place, so the hand-over is invisible.
+  useEffect(dropBootCover, []);
   useEffect(() => {
     if (!done) return;
     const t = window.setTimeout(() => setGone(true), 900);
@@ -79,7 +82,7 @@ export default function BigWorldLoading({ done = false, fixed = false }: { done?
       <div
         className="absolute inset-0 bg-cover"
         style={{
-          backgroundImage: `url(${cover.url})`,
+          backgroundImage: coverLayers(cover),
           backgroundPosition: cover.position,
           transformOrigin: "42% 75%",
           animation: "bwl-drift 40s ease-out both",

@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import CityLoader from "@/components/city/CityLoader";
 import { carouselRequested, loaderRequested } from "@/city/loader/cast";
 import BigWorldLoading from "@/components/city/BigWorldLoading";
+import { coverShown } from "@/components/city/coverArt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -70,7 +71,10 @@ const Privacy = lazy(() => import("./pages/Legal.tsx").then((m) => ({ default: m
 const SpotifyCallback = lazy(() => import("./pages/SpotifyCallback.tsx"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback.tsx"));
 const MemoryGarden = lazy(() => import("./pages/MemoryGarden.tsx"));
-const City = lazy(() => import("./pages/City.tsx"));
+// Vibe City's build holds the main thread for tens of seconds, so its page
+// waits (up to 3 s) for the cover art to be on screen first; a picture that
+// lands during the build cannot paint until it is over (Jack, Dec 25 2026).
+const City = lazy(() => Promise.all([import("./pages/City.tsx"), coverShown(3000)]).then(([m]) => m));
 const Evolve = lazy(() => import("./pages/Evolve.tsx"));
 const Bestiary = lazy(() => import("./pages/Bestiary.tsx"));
 const Museum = lazy(() => import("./pages/Museum.tsx"));
