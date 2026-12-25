@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T06:50:35.942Z",
+ "generated": "2026-12-25T06:52:43.039Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4549,6 +4549,14 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-25",
+   "emoji": "🔴",
+   "title": "The Starliner flies to Mars now",
+   "body": "Planet Nova is gone from the sky over Vibe City. The Starliner at the Vibe Spaceport now flies you to Mars instead, lands on the red planet's pad among the gremlins, and waits there to fly you home.",
+   "route": "/city?spawn=spaceport",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-24",
    "emoji": "🚪",
    "title": "The lounge door opens onto the deck",
@@ -5018,14 +5026,6 @@
    "title": "Fly to Planet Nova from the Vibe Spaceport",
    "body": "Past the yacht club, a causeway leads to the Vibe Spaceport. Press E at the gate and the Starliner flies you to Planet Nova, a ringed planet with a sky city on top. The ship waits on the pad to fly you home.",
    "route": "/city?spawn=spaceport",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-20",
-   "emoji": "🛥️",
-   "title": "A brand new Vibe Marina, and The Mielke Way",
-   "body": "The marina moved to the big bay north-east of the city and grew: four docks full of boats, a Grand Pier, a yacht club, a superyacht and a lighthouse on the breakwater. Tied up at the Grand Pier is The Mielke Way, a 1983 48 foot Tollycraft you can take out for a cruise.",
-   "route": "/city?spawn=mielke",
    "world": "Vibe City"
   }
  ]

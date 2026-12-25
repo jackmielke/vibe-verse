@@ -198,7 +198,7 @@ export const DREAMS: Record<Dream, { label: string; emoji: string; color: number
   explorer: {
     label: "An explorer", emoji: "🧭", color: 0x5ce1ff, css: "#5ce1ff",
     reply: "An explorer. Good. There is a great deal I have not seen.",
-    lines: ["Vibe City has more lit windows tonight than last night. I would like to know why.", "The sea floor has a shape nobody has drawn yet. I have started.", "From here I can see Pip, Nova and the Moon. I have been to none of them. That is a list."],
+    lines: ["Vibe City has more lit windows tonight than last night. I would like to know why.", "The sea floor has a shape nobody has drawn yet. I have started.", "From here I can see Pip, Mars and the Moon. I have been to none of them. That is a list."],
   },
   artist: {
     label: "An artist", emoji: "🎨", color: 0xff8ad8, css: "#ff8ad8",

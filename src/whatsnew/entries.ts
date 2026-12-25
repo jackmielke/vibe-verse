@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-starliner-mars",
+    date: "2026-12-25",
+    emoji: "🔴",
+    title: "The Starliner flies to Mars now",
+    body: "Planet Nova is gone from the sky over Vibe City. The Starliner at the Vibe Spaceport now flies you to Mars instead, lands on the red planet's pad among the gremlins, and waits there to fly you home.",
+    tag: "update",
+    route: "/city?spawn=spaceport",
+    world: "Vibe City",
+  },
+  {
     id: "lounge-door-to-deck",
     date: "2026-12-24",
     emoji: "🚪",

@@ -83,7 +83,7 @@ void main() {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const LOUNGE: RoomDef = {
-  id: "lounge", base: "/lounge/", version: 3, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
+  id: "lounge", base: "/lounge/", version: 4, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
   lo: [-6.04, 0, -4.5], hi: [6, 3.04, 4.5], probes: PROBES, air: { lo: [-5.75, 0.08, -4.25], hi: [5.75, 2.28, 4.25], n: [30, 6, 22] },
   sun: SUN, sunE: SUN_E, sunBox: { w: 12.2, h: 4.6, d: 26, at: [0, 1.5, 0], back: 13 }, mix: mixFor,
   // The eye closes a little towards the window, and opens again in the corners.

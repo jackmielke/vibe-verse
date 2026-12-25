@@ -1744,7 +1744,7 @@ The marina lives in the north-east bay off the city's north edge street
 `src/city/marina/` (`layout.ts` pure, every number: decks, homes, moored
 boats, the race course, the spaceport and the flight; `harbor.ts` the
 breakwater, lighthouse, yacht club and moored fleet; `tollycraft.ts` the
-Mielke Way; `spaceport.ts` the spaceport, the Starliner and Planet Nova)
+Mielke Way; `spaceport.ts` the spaceport and the Starliner)
 plus `src/city/landmarks/marina.ts` (the boats you drive) and
 `SpaceportHud.tsx`.
 
@@ -1758,15 +1758,15 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   3 ft 8 in), stern-to the Grand Pier with her name in script on the
   transom. Jack will send a photo of the real one for a second pass.
 - **The spaceport** is a platform at y 4 (`PAD_Y`) off the club deck over a
-  stepped causeway. E at the gate flies the Starliner to **Planet Nova**
-  (60, 300, -660), a ringed sky world; E beside the ship there flies home.
-  The flight is a pure function of its clock (`flightAt`), so
-  `__citySpaceport.seek(t)` is the same as waiting.
-- **The Nova Beam** (Kai, Dec 20): a tractor beam from a pad on the
-  platform's north-east corner (`BEAM_PORT`) to Nova's plaza rim
-  (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
-  tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
-  on a pad and rides it.
+  stepped causeway. E at the gate flies the Starliner to **Mars** (`MARS`
+  in layout.ts, City.tsx's MARS_X/Z/TOP), landing on the north-east quarter
+  of Mars's pad, clear of Big Steel and the obelisk; E beside the ship
+  there flies home. The flight is a pure function of its clock
+  (`flightAt`), so `__citySpaceport.seek(t)` is the same as waiting.
+- **Planet Nova is gone** (Jack, Dec 25 2026: "remove nova"). It was a
+  ringed sky city at (60, 300, -660) that the Starliner flew to, and Kai's
+  Nova Beam rode up to it; both went with it. Do not put it back without
+  asking. Its shape was also cut out of the lounge hologram's `holo.bin`.
 - **Boats are solid and every one drives** (Jack, Dec 22 2026). A craft with
   `spec.slabs` (boat-space boxes: `tollySlabs()` in tollycraft.ts,
   `mooredSlabs()` in layout.ts) gets collision boxes that `syncSolid` moves
@@ -1779,8 +1779,9 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   the sheer (`deckY`). The pier pirate is Captain Jack Sparrowophagus.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
-- `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
-  act, seek, go}`; `node scripts/city-marina.mjs <dir> [views|flight|nova]`.
+- `?spawn=marina|mielke|spaceport`; `window.__citySpaceport.{state, ui,
+  act, seek, go}` (`go("mars")` stands you by the ship's spot on Mars);
+  `node scripts/city-marina.mjs <dir> [views|flight|mars]`.
   Tested in `src/test/cityMarina.test.ts`.
 
 ## The Life Star

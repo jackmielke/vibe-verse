@@ -193,7 +193,6 @@ const SIGHTS: Array<{ name: string; text: string; at: V3; fov: number }> = [
   { name: "The Ballpark", text: "An island in the sky, for baseball. Of course.", at: [-420, 66, 330], fov: 30 },
   { name: "The Sunset Wheel", text: "One turn, seventy two seconds. Everybody at the top goes quiet.", at: [-326, 22, -60], fov: 15 },
   { name: "The Great Pyramid", text: "Somebody hid a riddle in it. Somebody always does.", at: [860, 45, -60], fov: 14 },
-  { name: "Planet Nova", text: "It has rings. Pip would like rings.", at: [60, 318, -660], fov: 13 },
   { name: "Pip", text: "A very small moon. A bit dusty. It is waving, probably.", at: [CENTER[0] + PIP.x, CENTER[1] + PIP.y, CENTER[2] + PIP.z], fov: 24 },
 ];
 
