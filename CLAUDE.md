@@ -2016,6 +2016,13 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
   up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
   `lounge.ts`. `__lounge.map().go(id)`.
+- **The way out** (Jack, Dec 24 2026: the door led to the lobby): `door.ts` lifts
+  the baked leaf and handle out of the merged walnut and brass, hangs them on a
+  hinge (`wayOut` on the RoomDef) and draws the deck and sea behind; `uDoor` is
+  the light through the gap. `wayOutAt(t)` is the whole move. `daylight.ts` is the
+  sheet of light that outlives the room; City's `stepOutRef` (also
+  `?spawn=lounge&out`) then walks you onto the sun deck. Escape and the button skip
+  the door, not the light. No photoreal page may leave to `/`.
 - **In a headset** (Jack, Dec 24 2026: the hologram "available in vr"): Enter VR
   shows when the browser can. `vr.ts` talks to WebXR itself, not through
   three's, because the rooms have their own passes: per eye it calls

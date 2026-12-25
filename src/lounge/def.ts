@@ -7,6 +7,7 @@
  */
 import type * as THREE from "three";
 import type { Music } from "./audio";
+import type { WayOut } from "./door";
 import type { RoomData } from "./room";
 import type { Nav, RoomBox, RoomShape, Shot, GuestSeat } from "./nav";
 
@@ -31,6 +32,7 @@ export interface Desk {
 
 export interface RoomDef extends RoomShape {
   id: string;
+  /** The door that really opens, on the way out. */ wayOut?: WayOut;
   /** Where its files are served, with a slash at both ends, and a number bumped whenever they change. */
   base: string; version: number;
   room: RoomBox; nav: Nav; start: { x: number; z: number; yaw: number; pitch: number }; eye: number; walk: number;

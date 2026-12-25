@@ -129,6 +129,8 @@ export interface Cruise {
   ride(dt: number): CruiseRideState | null;
   ui(): CruiseUi;
   update(dt: number, player: THREE.Vector3, o: { night: boolean }): void;
+  /** The walk out of the lounge's aft doors, ending with the city across the water. */
+  stepOut: { from: { x: number; z: number }; path: { x: number; z: number }[]; yaw: number };
   spot(k: CruiseSpot): { pos: THREE.Vector3; yaw: number };
   /** Start a ride straight away (dev hook and spawns). */
   board(kind: "tender" | "tender-back"): void;
@@ -1473,6 +1475,8 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     }
   };
 
+  const stepOut = { from: { x: wx(LOUNGE.x0 + 2.6), z: wz(0) }, path: [{ x: wx(LOUNGE.x0 - 1.6), z: wz(0) }, { x: wx(LOUNGE.x0 - 4.4), z: wz(-3) }, { x: wx(LOUNGE.x0 - 5.2), z: wz(-7) }], yaw: 0.22 };
+
   const finishRide = (): CruiseRideState | null => {
     if (!ride) return null;
     let out: CruiseRideState;
@@ -1591,6 +1595,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     },
     update,
     spot,
+    stepOut,
     board: (kind) => {
       startTender(kind === "tender");
     },

@@ -187,6 +187,7 @@ import { PierHud } from "@/city/pier/PierHud";
 import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
 import { CruiseHud } from "@/city/cruise/CruiseHud";
 import { LoungeDoor } from "@/lounge/LoungeDoor";
+import { clearDaylight } from "@/lounge/daylight";
 import { BridgeDoor } from "@/bridge/BridgeDoor";
 import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
 import { FairHud } from "@/city/fair/FairHud";
@@ -1597,6 +1598,9 @@ export default function City() {
   const cruiseSpawnRef = useRef<((k: CruiseSpot) => void) | null>(null);
   const cruiseActRef = useRef<(() => void) | null>(null);
   const loungeOpenRef = useRef<((night: boolean) => void) | null>(null);
+  /** Walks you out of The World's lounge onto the sun deck; it waits for the loading screen to lift. */
+  const stepOutRef = useRef<(() => void) | null>(null);
+  const cityShownRef = useRef(false);
   const loungeUpRef = useRef(false);
   const bridgeOpenRef = useRef<(() => void) | null>(null);
   // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
@@ -6572,6 +6576,7 @@ export default function City() {
     // Drag-to-orbit camera (no pointer lock — phone-friendlier later).
     let camYaw = Math.PI;
     let camPitch = 0.42;
+    let stepOut: { t: number; leg: number } | null = null;
     let camDist = 9;
     // Vibe Island arrival cinematic: while set, the camera starts far
     // out and swoops down to the lawn over ~4.5s of WALL time. Any
@@ -9905,6 +9910,14 @@ export default function City() {
       peakY = at.pos.y;
       camYaw = at.yaw;
     };
+    stepOutRef.current = () => {
+      cruiseSpawnRef.current?.("lounge");
+      const door = cruise.stepOut;
+      player.position.x = door.from.x;
+      player.position.z = door.from.z;
+      camPitch = 0.2;
+      stepOut = { t: 0, leg: 0 };
+    };
     cruiseActRef.current = () => {
       ensureAudioRef.current?.();
       cruise.act(player.position);
@@ -11222,6 +11235,20 @@ export default function City() {
       // photograph a stroke at speed without simulating a keyboard. Stripped
       // from production — `devForward` is only ever written by a DEV block.
       if (devForward > 0) intent.addScaledVector(fwd, devForward);
+      // Out of the Owner's Lounge: a few steps onto the deck while the view
+      // comes round to the city. Any move of your own takes over.
+      if (stepOut && cityShownRef.current) {
+        stepOut.t += dt;
+        const goal = cruise.stepOut.path[stepOut.leg];
+        if (!goal || intent.lengthSq() > 0 || keys.size > 0 || stepOut.t > 8) stepOut = null;
+        else {
+          const dx = goal.x - player.position.x, dz = goal.z - player.position.z;
+          const far = Math.hypot(dx, dz);
+          if (far < 0.5) stepOut.leg++;
+          else intent.set(dx / far, 0, dz / far);
+          if (stepOut.leg > 0) camYaw += (cruise.stepOut.yaw - camYaw) * (1 - Math.exp(-dt * 1.5));
+        }
+      }
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       // In the batter's box or in a ballpark seat Space does nothing: the swing
@@ -15777,6 +15804,7 @@ export default function City() {
       else if (spawn === "biz") bizSpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
       else if (spawn === "theworld" || spawn === "cruise" || spawn === "ship") cruiseSpawnRef.current?.("ship");
+      else if (spawn === "lounge" && new URLSearchParams(routerLocation.search).has("out")) stepOutRef.current?.();
       else if (spawn === "sundeck" || spawn === "worldlanding" || spawn === "helipad" || spawn === "worldbridge" || spawn === "lounge") cruiseSpawnRef.current?.(spawn === "worldlanding" ? "landing" : spawn === "worldbridge" ? "bridge" : (spawn as CruiseSpot));
       else if (spawn === "fair" || spawn === "worldsfair" || spawn === "vibe64") fairSpawnRef.current?.("fair");
       else if (spawn === "monorail" || spawn === "puppets" || spawn === "spire" || spawn === "pavilions" || spawn === "orbitron") fairSpawnRef.current?.(spawn);
@@ -16047,6 +16075,9 @@ export default function City() {
     [charName, playerName],
   );
   const carouselShown = carouselOn;
+  cityShownRef.current = entered && loadFrames > 0 && warmReady;
+  // Arriving through a photoreal room's door: its light gives way to the city.
+  useEffect(() => clearDaylight(900), []);
   // The in-between loading screen is opt-in now (see loaderRequested).
   const [showLoader] = useState(loaderRequested);
 
@@ -18254,7 +18285,7 @@ export default function City() {
         onPause={(p) => { heightsPausedRef.current = p; }}
       />
       {/* The Owner's Lounge aboard The World: a room of its own, open over the paused city. */}
-      <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
+      <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
       {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
       <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {entered && npcTarget === null && !hush.prompts && (

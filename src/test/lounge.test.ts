@@ -4,6 +4,8 @@ import { CHARACTERS } from "@/lib/characters";
 import { LOUNGE_GUESTS, loungePerson } from "../../supabase/functions/folk-chat/lounge";
 import { score } from "@/lounge/audio";
 import { readFileSync } from "node:fs";
+import { WALK_OUT, wayOutAt } from "@/lounge/door";
+import { LOUNGE } from "@/lounge/lounge";
 import { HOLO_PLACES, HOME, heldTo, findPlaces, placeAt, toCity, toTable, viewOf } from "@/lounge/holoMap";
 
 /** Every point of a 10 cm grid you can walk to from the door. */
@@ -142,5 +144,17 @@ describe("the map on the table", () => {
       // By the rim it turns on the spot: the middle stays, and what is held stays held.
       const v = same([[c[0] + 0.8, 1, c[2]]], [[c[0], 1, c[2] + 0.8]], turn); expect([v.x, v.z]).toEqual([HOME.x, HOME.z]);
     }
+  });
+});
+
+describe("the way out on deck", () => {
+  it("opens before anybody walks into it, and ends outside", () => {
+    let was = wayOutAt(0); expect(was).toEqual({ lever: 0, open: 0, walk: 0, glare: 0 });
+    for (let t = 0; t <= WALK_OUT.end; t += 0.02) { const w = wayOutAt(t); expect(w.open).toBeGreaterThanOrEqual(was.open); expect(w.walk).toBeGreaterThanOrEqual(was.walk); if (w.walk > 0.15) expect(w.open).toBeGreaterThan(0.75); was = w; }
+    expect(was.open).toBeCloseTo(1); expect(was.walk).toBeCloseTo(1); expect(WALK_OUT.flood).toBeLessThan(WALK_OUT.end);
+  });
+  it("has room to swing, and leads into the city rather than the lobby", () => {
+    const way = LOUNGE.wayOut!; expect(clear(way.stand.x, way.stand.z)).toBe(true); expect(way.x - way.stand.x).toBeGreaterThan(way.z1 - way.z0 + 0.3);
+    for (const p of ["OwnersLounge", "UnderseaLounge", "LifeStarBridge"]) { const src = readFileSync(`src/pages/${p}.tsx`, "utf8"); expect(src).toMatch(/onLeave=\{\(\) => go\("\/city\?spawn=/); }
   });
 });

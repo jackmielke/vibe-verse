@@ -88,6 +88,7 @@ export const LOUNGE: RoomDef = {
   sun: SUN, sunE: SUN_E, sunBox: { w: 12.2, h: 4.6, d: 26, at: [0, 1.5, 0], back: 13 }, mix: mixFor,
   // The eye closes a little towards the window, and opens again in the corners.
   exposure(t, f, at) { const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); return lerp(lerp(1.38, 1.7, t), lerp(0.8, 1.45, t), sea); },
+  wayOut: { x: 6, z0: -4.17, z1: -3.27, h: 2.2, stand: { x: 3.9, z: -3.72 } },
   glsl: GLSL, outside: OUTSIDE,
   uniforms: (blank) => ({ tSkyA: { value: blank }, tSkyB: { value: blank }, tWaves: { value: blank }, uSkyMix: { value: new THREE.Vector4() }, uRoll: { value: 0 }, uCity: { value: 0 }, uHeight: { value: 33 } }),
   bind(U, d) { U.tSkyA.value = d.tex.sky_golden; U.tSkyB.value = d.tex.sky_blue; U.tWaves.value = d.tex.waves; },

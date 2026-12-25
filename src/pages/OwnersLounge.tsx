@@ -9,5 +9,5 @@ import Rooms from "@/lounge/Rooms";
 export default function OwnersLounge() {
   const go = useNavigate(); const q = new URLSearchParams(window.location.search);
   useEffect(() => { const t = document.title; document.title = "The Owner's Lounge | Vibe Verse"; return () => { document.title = t; }; }, []);
-  return <Rooms onLeave={() => go("/")} onTravel={(spawn) => go(`/city?spawn=${spawn}`)} leaveLabel="Leave" blue={q.has("blue") ? 1 : 0} bare={q.has("shot")} />;
+  return <Rooms onLeave={() => go("/city?spawn=lounge&out")} onTravel={(spawn) => go(`/city?spawn=${spawn}`)} leaveLabel="Out on deck" blue={q.has("blue") ? 1 : 0} bare={q.has("shot")} />;
 }

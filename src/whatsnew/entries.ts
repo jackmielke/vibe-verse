@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "lounge-door-to-deck",
+    date: "2026-12-24",
+    emoji: "🚪",
+    title: "The lounge door opens onto the deck",
+    body: "Leaving the Owner's Lounge used to drop you back in the lobby. Now the handle turns, the door swings open on the sunset, and you walk out onto the sun deck of The World with Vibe City across the water.",
+    tag: "update",
+    route: "/owners-lounge",
+    world: "Vibe City",
+    image: "/whatsnew/lounge-door-to-deck.jpg",
+  },
+  {
     id: "2026-12-24-hologram-vr",
     date: "2026-12-24",
     emoji: "🥽",

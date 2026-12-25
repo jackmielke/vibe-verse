@@ -33,7 +33,9 @@ export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, bl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, over, bare, run, def]);
   useEffect(() => { if (!ready) return; const t = window.setTimeout(() => setHint(false), 9000); return () => clearTimeout(t); }, [ready]);
-  useEffect(() => { const h = (ev: KeyboardEvent) => { if (ev.key === "Escape" && !hud?.cinema && !hud?.talk && !hud?.desk?.open && !list) leave.current(); }; if (!over) return; document.addEventListener("keydown", h, true); return () => document.removeEventListener("keydown", h, true); }, [over, hud?.cinema, hud?.talk, hud?.desk?.open, list]);
+  /** Out without the walk to the door: the light, then the deck. */
+  const out = () => (eng.current ? eng.current.goOut(true) : leave.current());
+  useEffect(() => { const h = (ev: KeyboardEvent) => { if (ev.key === "Escape" && !hud?.cinema && !hud?.talk && !hud?.desk?.open && !list) out(); }; if (!over) return; document.addEventListener("keydown", h, true); return () => document.removeEventListener("keydown", h, true); }, [over, hud?.cinema, hud?.talk, hud?.desk?.open, list]);
   // Two familiar faces are already up here, so the room is never empty the first time.
   useEffect(() => { if (!ready || bare || navigator.webdriver) return; const t = window.setTimeout(() => { eng.current?.invite("vibey"); if (!phone) eng.current?.invite("Pug"); }, 2600); return () => clearTimeout(t); }, [ready, bare, phone, run]);
   const onStick = useCallback((x: number, y: number) => eng.current?.stick(x, y), []);
@@ -59,7 +61,7 @@ export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, bl
       {!bare && ready && !failed && (
         <>
           {/* On its own page the site's Home pill is the way out. */}
-          {over && !map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>}
+          {over && !map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={out}>{leaveLabel}</Btn></div>}
           {map && <HoloPanel phone={phone} info={hud!.desk!} onPick={(id) => eng.current?.deskGo(id)} onWhole={() => eng.current?.deskHome()} onClose={() => eng.current?.desk(false)} onTravel={onTravel} />}
           {!map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", right: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}>
             <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? (phone ? def.words.dayShort : def.words.day) : phone ? def.words.nightShort : def.words.night}</Btn>

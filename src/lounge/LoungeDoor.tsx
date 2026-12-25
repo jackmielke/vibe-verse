@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { hushWorldAudio } from "@/lib/audioSafety";
 import { safeLazy } from "@/lib/safeLazy";
+import { clearDaylight } from "./daylight";
 
 const Rooms = safeLazy(() => import("./Rooms"));
 
@@ -16,9 +17,11 @@ interface Props {
   openRef: React.MutableRefObject<((night: boolean) => void) | null>;
   /** Hold the city still while the room is open. */
   onPause(paused: boolean): void;
+  /** Out through the door: the city walks you onto the deck. */
+  onOut(): void;
 }
 
-export function LoungeDoor({ openRef, onPause }: Props) {
+export function LoungeDoor({ openRef, onPause, onOut }: Props) {
   const [blue, setBlue] = useState<number | null>(null);
   const open = blue !== null; const go = useNavigate(); const trips = useRef(0);
   const pause = useRef(onPause);
@@ -48,7 +51,7 @@ export function LoungeDoor({ openRef, onPause }: Props) {
   if (blue === null) return null;
   return createPortal(
     <Suspense fallback={<div className="fixed inset-0 z-[80]" style={{ background: "#0b0806" }} />}>
-      <Rooms over blue={blue} leaveLabel="Back on deck" onLeave={() => setBlue(null)} onTravel={(spawn) => { setBlue(null); go(`/city?spawn=${spawn}&trip=${++trips.current}`); }} />
+      <Rooms over blue={blue} leaveLabel="Back on deck" onLeave={() => { onOut(); setBlue(null); window.setTimeout(() => clearDaylight(1300), 200); }} onTravel={(spawn) => { setBlue(null); go(`/city?spawn=${spawn}&trip=${++trips.current}`); }} />
     </Suspense>,
     document.body,
   );

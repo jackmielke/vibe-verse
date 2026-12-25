@@ -190,13 +190,15 @@ if (want("lounge")) {
     await browser.close(); process.exit(fails ? 1 : 0);
   }
   console.log("inside", JSON.stringify(await page.evaluate(() => window.__lounge.state().at)));
-  await page.keyboard.press("Escape");
-  await page.waitForSelector("[data-lounge]", { state: "detached" });
-  await page.waitForTimeout(3000);
+  // Out by the door ("door" as a second mode) or Escape: either way the city walks you out onto the open deck.
+  if (modes.includes("door")) await page.evaluate(() => { window.__lounge.go(5.3, -3.72, Math.PI); window.__lounge.settle(0.1); window.__lounge.act(); window.__lounge.settle(3.7); });
+  else await page.keyboard.press("Escape");
+  await page.waitForSelector("[data-lounge]", { state: "detached", timeout: 60000 });
+  const deck = await page.waitForFunction(() => { const [x, , z] = window.__cityDebug.player(); return x < 74.5 && z < 435 && !document.querySelector("[data-daylight]"); }, null, { timeout: 90000 }).then(() => true, () => false);
   const after = await page.evaluate(() => window.__cityDebug.player());
-  const moved = Math.hypot(after[0] - before[0], after[2] - before[2]);
-  console.log("back on deck, city moved us", moved.toFixed(2), "hook gone", await page.evaluate(() => !window.__lounge));
-  if (moved > 1) fails++;
+  console.log("out on deck", deck, after.slice(0, 3).map((v) => v.toFixed(1)).join(" "), "hook gone", await page.evaluate(() => !window.__lounge));
+  if (!deck || Math.abs(after[1] - before[1]) > 0.3) fails++;
+  await page.waitForTimeout(1500);
   await snap("lounge-back");
 }
 console.log("errors", errors, "fails", fails);

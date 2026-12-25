@@ -88,6 +88,16 @@ uniform vec4 uHolo;          // the map over the table: where, how bright
 vec3 holoLight(vec3 p, vec3 n) {
   vec3 d = uHolo.xyz - p; float r2 = dot(d, d); float c = dot(n, d) * inversesqrt(max(r2, 1e-4)); return vec3(.05, .34, .86) * uHolo.w * .30 * clamp((c + .25) / 1.25, 0., 1.) / (r2 + .5);
 }
+uniform vec4 uDoor, uDoorAt;   // the way out: its light, and the cosine of how far it is open; where the hole is (x, z0, z1, height)
+/** Evening through the open door: soft from the sky, and one long bar of low sun across the floor. */
+vec3 doorLight(vec3 p, vec3 n) {
+  float gap = uDoorAt.z - uDoorAt.y, tip = uDoorAt.y + gap * uDoor.w, wide = uDoorAt.z - tip;
+  vec3 l = vec3(uDoorAt.x + .06, uDoorAt.w * .52, .5 * (tip + uDoorAt.z)) - p; float d2 = max(dot(l, l), .02), A = wide * uDoorAt.w; l *= inversesqrt(d2);
+  vec3 e = uDoor.rgb * clamp((dot(n, l) + .12) / 1.12, 0., 1.) * max(l.x, 0.) * A / (3.14159 * d2 + A);
+  vec3 s = normalize(vec3(-uSun.x, uSun.y, uSun.z)); float t = (uDoorAt.x - p.x) / s.x; vec3 q = p + s * t; float soft = .006 + t * .012;
+  float in_ = smoothstep(tip - soft, tip + soft, q.z) * smoothstep(uDoorAt.z + soft, uDoorAt.z - soft, q.z) * smoothstep(uDoorAt.w + soft, uDoorAt.w - soft, q.y);
+  return e + uSunE * max(dot(n, s), 0.) / 3.14159 * in_ * step(p.x, uDoorAt.x);
+}
 /** How much of the room's soft light bodies leave for a surface at p. */
 float beside(vec3 p, vec3 n) {
   float k = 1.;
@@ -197,6 +207,7 @@ void main() {
   E *= mix(k, clamp(ks, .2, 2.6), sunny);
 #endif
   if (uHolo.w > 0.) E += holoLight(vP, N) * mix(.35, 1., occ);
+  if (uDoor.w < 1.) E += doorLight(vP, N) * mix(.5, 1., occ);
   c += diffuse * E;
 #ifdef FUZZ
   c += uFuzz * mix(base, vec3(lum(base)), .3) * E * pow(1. - nv, 3.) * 1.6 + uFuzz * .02 * E * pow(1. - nv, 4.);
@@ -318,7 +329,7 @@ void main() {
   // Arriving: they settle out of gold dust, feet first.
   float edge = 0.; if (uBorn < 1.) { float h = (vP.y - uFloor) / uTall + (mottle(vP * 38.) - .5) * .22 + (mottle(vP * 9.) - .5) * .16, c = uBorn * 1.5 - .25; if (h > c) discard; edge = smoothstep(.16, 0., c - h) * smoothstep(1., .8, uBorn); }
   vec3 q = fwidth(N); float r = clamp(sqrt(sqrt(sq(uRough * uRough) + min(.18, .35 * dot(q, q)))), .08, 1.), nv = clamp(abs(dot(N, V)), .02, 1.);
-  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.); if (uHolo.w > 0.) E += holoLight(vP, N) * vec3(15., 4.4, 3.1);
+  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.); if (uHolo.w > 0.) E += holoLight(vP, N) * vec3(15., 4.4, 3.1); if (uDoor.w < 1.) E += doorLight(vP, N);
   vec3 many = max(vec3(ao), ((ao * (2.0404 * base - .3324) - (4.7951 * base - .6417)) * ao + (2.7552 * base + .6903)) * ao);   // light that bounces inside a crease takes its colour
   float occ = clamp(lum(E) / max(lum(all), 1e-5), 0., 1.2) * ao; vec3 c = base * (1. - uMetal) * E * many, f0 = mix(vec3(.04), base, uMetal);
   float nl = dot(N, uSun), sun = 0.;

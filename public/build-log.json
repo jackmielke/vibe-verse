@@ -1,7 +1,23 @@
 {
-  "generated_at": "2026-12-25T02:16:31.166Z",
+  "generated_at": "2026-12-25T06:44:44.441Z",
   "window_days": 45,
   "commits": [
+    {
+      "sha": "d0af17d1",
+      "date": "2026-12-25",
+      "subject": "Add the 'a very good coffee table' film so X can fetch it",
+      "lede": "The 33 second hologram demo Jack approved for @vibey_ai.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "0a38b75e",
+      "date": "2026-12-25",
+      "subject": "Stamp",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNV2chvv5HdnFxp7kKJ",
+      "places": [],
+      "files": 3
+    },
     {
       "sha": "97161dad",
       "date": "2026-12-25",
@@ -1032,22 +1048,6 @@
       "lede": "Jack's notes on the Super Fly level: the bolts read pale against the bright sky (additive blending), so they are drawn solid green now, same shape. The Super Fly always spits all three triangles, one straight up, one down right, one down left. And the spilled SUPER GROW grows three flowers (95, 165 and 120 px tall) once the fly has drunk; their heads are one-way floors you can jump onto and shoot from.",
       "places": [],
       "files": 1
-    },
-    {
-      "sha": "5f5f6d5f",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "3861b028",
-      "date": "2026-12-22",
-      "subject": "Flag War: play online with friends (rooms by link, up to six people)",
-      "lede": "Start a room, send the link, each person holds a flag and the computer plays the rest. Everybody draws arrows and presses Ready; the host runs the rules and broadcasts the result. Deals between people wait for an answer, allies see each other's plans, a quiet host is replaced, a person who leaves is steered by the computer, latecomers can take over a computer flag, and once half are ready the rest have 60 s.",
-      "places": [],
-      "files": 8
     }
   ]
 }
