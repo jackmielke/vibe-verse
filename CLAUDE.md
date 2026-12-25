@@ -1914,9 +1914,26 @@ genre with its own design: keep it free of anybody's names, ships or marks.
 - **The parked seedships fly**: E beside one flies you out of the mouth and
   hands you to the jets (`seedship` in `src/city/jets/`). `keepCam` in
   `layout.ts` keeps the zoomed-out camera inside the room you are in.
+- **The museum** (Dec 25 2026: "the entire history of thinking ... like the
+  Computer History Museum, then a creative unknown at the end"). Reading a
+  plinth in the Hall of Firsts opens an exhibit card (`museum/exhibits.ts`
+  is every word and the pure artifacts, `museum/ExhibitPanel.tsx` draws
+  them): the real 1966 ELIZA (`museum/eliza1966.js`, Anthony Hay's CC0
+  recreation, running the DOCTOR script from Weizenbaum's MIT archive, CC0
+  by his estate), Turing's game against it, a perceptron to train, XOR in
+  two layers, Note G's Bernoulli numbers, Deep Blue's game 6. No photos or
+  recordings are copied in: none we checked was clear to use, and the cards
+  say so. Past the Playroom's side door is **the Unknown** (`unknown` in
+  `ROOMS`, weightless): the Star Desk builds an idea from chosen words only
+  (`supabase/functions/vibe-stars/ideas.ts`, ids stored, add never rename)
+  and lets it go as a star (`museum/stars.ts`: yours in localStorage
+  `city.lifestar.ideas`, everybody's from `vibe-stars` when it is deployed).
+  `?spawn=hallofirsts|theunknown`; `node scripts/city-museum.mjs <dir>
+  [hall|unknown|all]`; tested in `src/test/cityLifeStarMuseum.test.ts`.
+  Rooms 1 to 6 of the wider museum (marks to the internet) wait on Jack.
 - The mind is Dawn and it is deliberately not cute: no face (Jack found the
   first one, Wink, cringe). The roots under the planet are gone for good too.
-- `?spawn=lifestar|lifelift|commandcenter|cradle`; `window.__cityLifeStar.{go,
+- `?spawn=lifestar|lifelift|commandcenter|cradle|hallofirsts|theunknown`; `window.__cityLifeStar.{go,
   put, at, act, near, choose, grant, beamAt, liftSeek, settle, state}`;
   `node scripts/city-lifestar.mjs <dir>
   [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [names]` (`play` finishes the

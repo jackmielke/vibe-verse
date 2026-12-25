@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-life-star-museum",
+    date: "2026-12-25",
+    emoji: "🧠",
+    title: "The Hall of Firsts opens up, and the Unknown",
+    body: "Every plinth in the Life Star's Hall of Firsts now opens a real exhibit. Talk to the actual 1966 ELIZA, teach a perceptron, play Turing's imitation game and step through Deep Blue's last game against Kasparov. Then float past the Playroom into the Unknown and leave your own idea as a star.",
+    tag: "new",
+    route: "/city?spawn=hallofirsts",
+    world: "Vibe City",
+    image: "/whatsnew/2026-12-25-life-star-museum.jpg",
+  },
+  {
     id: "2026-12-25-first-drawing",
     date: "2026-12-25",
     emoji: "🖍️",

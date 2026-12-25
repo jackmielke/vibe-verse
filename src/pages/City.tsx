@@ -682,6 +682,8 @@ const DIRECT_SPAWNS = new Set([
   "lifelift",
   "commandcenter",
   "cradle",
+  "hallofirsts",
+  "theunknown",
   "blueprint",
   "bluecanyons",
   "longsteps",
@@ -10313,6 +10315,7 @@ export default function City() {
       zoom: (d: number) => (camDist = d),
       eye: () => lifeStar.dev.local(camera.position),
       calls: () => renderer.info.render.calls,
+      closeExhibit: () => lifeStar.closeExhibit(),
     };
     // /city?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine.
     blueprintSpawnRef.current = (where) => {
@@ -16168,6 +16171,8 @@ export default function City() {
       else if (spawn === "lifelift") lifeStarSpawnRef.current?.("shore");
       else if (spawn === "commandcenter") lifeStarSpawnRef.current?.("bridge");
       else if (spawn === "cradle") lifeStarSpawnRef.current?.("cradle");
+      else if (spawn === "hallofirsts") lifeStarSpawnRef.current?.("hall");
+      else if (spawn === "theunknown") lifeStarSpawnRef.current?.("unknown");
       else if (spawn === "blueprint" || spawn === "bluecanyons") blueprintSpawnRef.current?.("door");
       else if (spawn === "longsteps") blueprintSpawnRef.current?.("steps");
       else if (spawn === "lanterncut") blueprintSpawnRef.current?.("cut");

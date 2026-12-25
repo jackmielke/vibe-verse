@@ -17,6 +17,10 @@ import {
   CRATES,
   DECK,
   DESKS,
+  doorBase,
+  STAR_DESK,
+  UNKNOWN_DOOR_Z,
+  UNKNOWN_SKY,
   DOCK_SPOT,
   DOOR,
   DOORS,
@@ -61,7 +65,8 @@ export const NEIGHBOURS: Record<RoomId, RoomId[]> = {
   cradle: ["cradle", "hall", "grove", "archive", "zero"],
   grove: ["grove", "cradle", "archive"],
   archive: ["archive", "cradle", "grove"],
-  zero: ["zero", "cradle", "hall"],
+  zero: ["zero", "cradle", "hall", "unknown"],
+  unknown: ["unknown", "zero"],
   bridge: ["bridge"],
 };
 
@@ -127,7 +132,7 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       };
       let u = a0;
       for (const d of DOORS.filter((q) => q.room === id && q.side === side)) {
-        const base = id === "zero" ? DECK : r.y0;
+        const base = doorBase(id);
         wall(u, d.at - d.half, r.y0, r.y1);
         wall(d.at - d.half, d.at + d.half, base + d.h, r.y1);
         if (base > r.y0) wall(d.at - d.half, d.at + d.half, r.y0, base);
@@ -760,7 +765,7 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
       const y = r.y0 + 5 + j * 7.4, z = r.z0 + 6 + i * 8.6;
       button(r.x0, y, z, [0, 0, -PI / 2], i + j);
-      button(r.x1, y, z, [0, 0, PI / 2], i + j + 2);
+      if (!(Math.abs(z - UNKNOWN_DOOR_Z) < DOOR.half + 2.6 && y > DECK - 3 && y < DECK + DOOR.h + 3)) button(r.x1, y, z, [0, 0, PI / 2], i + j + 2);
       if (i < 7) button(-25.5 + i * 8.5, y, r.z1, [-PI / 2, 0, 0], i + j + 1);
       if (i < 7) {
         button(-25.5 + i * 8.5, r.y0, r.z0 + 6 + j * 8.6, [0, 0, 0], i + j);
@@ -774,6 +779,10 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       k.put(new THREE.TorusGeometry(3.74, 0.1, 6, 48), x, y, z, c, { mat: "glow", gain: 1.8 }, [0, a, 0]);
     });
     frame(k, 0, r.z0 + 0.3, true, DOOR.half, DOOR.h, 1, PINK);
+    // The side door to the Unknown, and a step to stand on in front of it.
+    frame(k, r.x1 - 0.3, UNKNOWN_DOOR_Z, false, DOOR.half, DOOR.h, 1, 0xb79bff);
+    k.box(6, 0.6, DOOR.half * 2 + 2, r.x1 - 3, DECK - 0.3, UNKNOWN_DOOR_Z, 0xe6d8f4, { mat: "panel" });
+    k.sign(signText(atlas, 520, 110, "THE UNKNOWN", "leave an idea as a star", "#c9b6ff"), 6.4, 1.36, r.x1 - 0.5, DECK + DOOR.h + 2.1, UNKNOWN_DOOR_Z, -PI / 2);
     k.finish("zero");
     // Somebody's tea party, still going.
     const amb = { up: 0xd8c8f0, down: 0x7a78b0, i: 0.7 };
@@ -823,6 +832,47 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     giggles = new THREE.InstancedMesh(gg, gm, GIGGLES);
     giggles.frustumCulled = false;
     rooms.zero.add(giggles);
+  }
+
+  // ==== The Unknown ======================================================================================
+  // The end of the museum: a dark room with no floor to speak of, where every
+  // visitor's idea hangs as a star (index.ts draws the stars).
+  {
+    const r = ROOMS.unknown;
+    const S = UNKNOWN_SKY;
+    const k = kit("unknown", [
+      { at: [STAR_DESK[0] + 2, DECK + 4, STAR_DESK[2]], color: 0xffe2b0, i: 1.4, r: 10 },
+      { at: [S.x, S.y, S.z], color: 0x7a6cff, i: 1.0, r: 30 },
+      { at: [S.x + 20, -20, S.z + 24], color: 0x3fb8ff, i: 0.7, r: 22 },
+    ], { up: 0x2a2a5c, down: 0x0c0c22, i: 0.3 });
+    shell(k, "unknown", { floor: 0x0b0a22, wall: 0x0e0d28, ceil: 0x09081c });
+    frame(k, r.x0 + 0.3, UNKNOWN_DOOR_Z, false, DOOR.half, DOOR.h, 1, 0xb79bff);
+    // A landing inside the door, so the desk has somewhere to float over.
+    k.box(7, 0.6, DOOR.half * 2 + 2, r.x0 + 3.5, DECK - 0.3, UNKNOWN_DOOR_Z, 0x2a2650, { mat: "panel" });
+    k.box(0.12, 0.08, DOOR.half * 2 + 2, r.x0 + 7, DECK + 0.03, UNKNOWN_DOOR_Z, 0xb79bff, { mat: "glow", gain: 1.4 });
+    // The Star Desk: a lectern of dark glass with a lit top.
+    const [dx, , dz] = STAR_DESK;
+    k.put(new THREE.CylinderGeometry(0.35, 0.6, 1.1, 10), dx, DECK + 0.55, dz, 0x2f2a5a);
+    k.put(new RoundedBoxGeometry(1.6, 0.14, 1.1, 2, 0.05), dx, DECK + 1.18, dz, 0xffe9a8, { mat: "glow", gain: 1.3 }, [0, 0, 0.25]);
+    k.sign(signText(atlas, 520, 120, "THE STAR DESK", "make an idea, let it go", "#ffe9a8"), 3.2, 0.74, dx + 0.6, DECK + 2.4, dz + 2.2, -PI / 2);
+    // Faint rings round the middle of the sky, like the orbits of things not yet found.
+    ([[S.r + 3, 0.3, 0.2], [S.r + 7, -0.5, 1.1], [S.r - 6, 1.2, -0.4]] as const).forEach(([rr, ax, ay], i) => {
+      k.put(new THREE.TorusGeometry(rr, 0.07, 6, 120), S.x, S.y, S.z, [0xb79bff, 0x5ce1ff, 0xffd166][i], { mat: "glow", gain: 0.8 }, [ax, ay, 0]);
+    });
+    k.sign(signText(atlas, 760, 140, "THE UNKNOWN", "Everything in the Hall began as an idea nobody had yet", "#c9b6ff"), 14, 2.6, r.x1 - 0.6, 14, S.z, -PI / 2);
+    k.finish("unknown");
+    // Far dust, so the dark has depth.
+    const dust = new Float32Array(1400 * 3);
+    for (let i = 0; i < 1400; i++) {
+      dust[i * 3] = r.x0 + 1 + rand() * (r.x1 - r.x0 - 2);
+      dust[i * 3 + 1] = r.y0 + 1 + rand() * (r.y1 - r.y0 - 2);
+      dust[i * 3 + 2] = r.z0 + 1 + rand() * (r.z1 - r.z0 - 2);
+    }
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute("position", new THREE.BufferAttribute(dust, 3));
+    const dm = new THREE.PointsMaterial({ size: 0.12, color: 0x9fa8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
+    trash.push(dg, dm);
+    rooms.unknown.add(new THREE.Points(dg, dm));
   }
 
   // ==== The Command Center ================================================================================

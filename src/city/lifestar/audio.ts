@@ -41,6 +41,7 @@ const TONE: Record<RoomId, [number, number, number]> = {
   grove: [-17, -10, 900],
   archive: [-21, -14, 560],
   zero: [-12, -5, 800],
+  unknown: [-29, -17, 300],
   bridge: [-24, -17, 520],
 };
 

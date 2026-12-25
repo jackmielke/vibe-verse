@@ -48,6 +48,8 @@ import {
   PIP,
   R,
   READ_FOR_SPARK,
+  STAR_DESK,
+  starSpot,
   SEALED,
   ROOMS,
   ROOM_IDS,
@@ -76,6 +78,8 @@ import {
   type V3,
 } from "./layout";
 import { Kit, buildMats } from "./kit";
+import { leaveStar, myStars, seedStars, sharedStars, type IdeaStar } from "./museum/stars";
+import { ideaText, type Idea } from "../../../supabase/functions/vibe-stars/ideas.ts";
 import { buildExterior, type SkyLook } from "./exterior";
 import { NEIGHBOURS, buildInterior } from "./interior";
 import { MIND_Y, buildMind } from "./mind";
@@ -132,6 +136,12 @@ export interface StarUi {
   scope: { name: string; text: string } | null;
   floating: boolean;
   raid: RaidUi | null;
+  /** An exhibit card open in the Hall of Firsts. */
+  exhibit: string | null;
+  /** The Star Desk's word board is open. */
+  ideaDesk: boolean;
+  /** How many stars hang in the Unknown, when you are in it. */
+  stars: number | null;
 }
 export interface RaidUi {
   phase: "coming" | "fight" | "over";
@@ -152,7 +162,7 @@ export interface RaidUi {
   end: { name: string; text: string; css: string; won: boolean; found: number; of: number; fresh: boolean; mine: number; shots: number; hits: number } | null;
 }
 
-export type StarSpawn = "dock" | "bridge" | "cradle" | "hall" | "grove" | "archive" | "zero" | "canteen" | "vent" | "shore";
+export type StarSpawn = "dock" | "bridge" | "cradle" | "hall" | "grove" | "archive" | "zero" | "unknown" | "canteen" | "vent" | "shore";
 
 export interface LifeStarDeps {
   lowDetail: boolean;
@@ -216,6 +226,68 @@ export function buildLifeStar(deps: LifeStarDeps) {
   }
   const mind = buildMind(low);
   int.rooms.cradle.add(mind.group);
+
+  // ---- The Unknown: idea stars -------------------------------------------------------------
+  const MAX_STARS = 600;
+  let ideaStars: IdeaStar[] = [...seedStars(), ...myStars()];
+  let starsFetched = -1e9;
+  /** The newest star you let go: it flies from the desk to its place. */
+  let flying: { id: string; t: number } | null = null;
+  const starPos = new Float32Array(MAX_STARS * 3);
+  const starCol = new Float32Array(MAX_STARS * 3);
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+  starGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(60, 0, 84), 60);
+  const starTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.18, "rgba(255,250,230,0.9)");
+    r.addColorStop(0.45, "rgba(255,230,170,0.25)");
+    r.addColorStop(1, "rgba(255,220,150,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const starMat = new THREE.PointsMaterial({ size: 3.2, map: starTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: true });
+  const starPoints = new THREE.Points(starGeo, starMat);
+  starPoints.frustumCulled = false;
+  int.rooms.unknown.add(starPoints);
+  const starColor = new THREE.Color();
+  const spotOf = (s: IdeaStar, i: number): V3 => (s.seed ? starSpot(s.id, 40 + i * 79) : starSpot(s.id));
+  const placeStars = () => {
+    const n = Math.min(MAX_STARS, ideaStars.length);
+    for (let i = 0; i < n; i++) {
+      const st = ideaStars[i];
+      const p = spotOf(st, i);
+      starPos.set(p, i * 3);
+      starColor.set(st.mine ? 0xffd166 : st.seed ? 0xbfe6ff : 0xfff3dc);
+      starCol.set([starColor.r, starColor.g, starColor.b], i * 3);
+    }
+    starGeo.setDrawRange(0, n);
+    starGeo.attributes.position.needsUpdate = true;
+    starGeo.attributes.color.needsUpdate = true;
+  };
+  placeStars();
+  const fetchStars = () => {
+    starsFetched = clock;
+    void sharedStars().then((shared) => {
+      if (!shared.length) return;
+      const mine = myStars();
+      const seen = new Set<string>();
+      ideaStars = [...seedStars(), ...mine, ...shared].filter((s) => {
+        const k = s.mine ? s.id : `${s.idea.join(".")}|${s.id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0, MAX_STARS);
+      placeStars();
+    });
+  };
+
   const audio = createStarAudio();
   const fx = buildRaidFx(low);
   ext.group.add(fx.group);
@@ -349,6 +421,10 @@ export function buildLifeStar(deps: LifeStarDeps) {
   let party = 0;
   let partyK = 0;
   let card: (StarCard & { until: number; at: V3 | null }) | null = null;
+  /** The exhibit card open in the Hall of Firsts, by the first's id. */
+  let exhibit: string | null = null;
+  /** The Star Desk's word board is open. */
+  let ideaDesk = false;
   let got: { id: SparkId; until: number } | null = null;
   let birth: number | null = null;
   let birthStep = 0;
@@ -650,6 +726,17 @@ export function buildLifeStar(deps: LifeStarDeps) {
       case "archive":
         if (!song && by([MEMORY.x, DECK, MEMORY.z], 3)) return { id: "song", label: "🎵 Start the song of lights" };
         break;
+      case "unknown": {
+        if (Math.hypot(x - STAR_DESK[0], y - STAR_DESK[1], z - STAR_DESK[2]) < 5) return { id: "desk", label: "✨ Leave an idea as a star" };
+        let best = -1, bd = 3.4;
+        const n = Math.min(MAX_STARS, ideaStars.length);
+        for (let i = 0; i < n; i++) {
+          const d = Math.hypot(x - starPos[i * 3], y + 1 - starPos[i * 3 + 1], z - starPos[i * 3 + 2]);
+          if (d < bd) (bd = d), (best = i);
+        }
+        if (best >= 0) return { id: `star-${best}`, label: ideaStars[best].mine ? "⭐ Read your star" : "⭐ Read this star" };
+        break;
+      }
       case "grove":
         for (let i = 0; i < FLOWERS.length; i++) if (!watered[i] && by([FLOWERS[i][0], DECK, FLOWERS[i][1]], 3)) return { id: `flower-${i}`, label: "💧 Give it some water" };
         break;
@@ -696,6 +783,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         const f = FIRSTS[arg];
         const p = firstAt(arg);
         say(f.title, f.body, "#ffd166", [p.x, DECK, p.z], 30, f.year);
+        exhibit = f.id;
         audio.bell(arg % 6, 0.08);
         if (!save.read.includes(f.id)) {
           save = { ...save, read: [...save.read, f.id] };
@@ -746,6 +834,17 @@ export function buildLifeStar(deps: LifeStarDeps) {
         card = null;
         audio.birth();
         break;
+      case "desk":
+        ideaDesk = true;
+        card = null;
+        break;
+      case "star": {
+        const st = ideaStars[arg];
+        if (!st) break;
+        say(st.mine ? "Your star" : st.by ? `A star from ${st.by}` : "A star", ideaText(st.idea), st.mine ? "#ffd166" : "#fff3dc", [starPos[arg * 3], starPos[arg * 3 + 1], starPos[arg * 3 + 2]], 10);
+        audio.bell(arg % 6, 0.06);
+        break;
+      }
       case "listen": {
         const left = SPARKS.filter((s) => !has(s.id));
         const s = left[mindLine++ % left.length];
@@ -1039,6 +1138,24 @@ export function buildLifeStar(deps: LifeStarDeps) {
         bloom[i] += ((watered[i] ? 1 : 0) - bloom[i]) * Math.min(1, dt * 1.6);
         int.setFlower(i, bloom[i] + (bloom[i] > 0.9 ? 0.05 * Math.sin(clock * 2 + i) : 0));
       });
+      if (show.has("unknown")) {
+        if (clock - starsFetched > 120) fetchStars();
+        if (flying) {
+          flying.t += dt;
+          const i = ideaStars.findIndex((s) => s.id === flying!.id);
+          if (i < 0 || flying.t > 3) {
+            if (i >= 0) starPos.set(spotOf(ideaStars[i], i), i * 3);
+            flying = null;
+          } else {
+            const to = spotOf(ideaStars[i], i);
+            const e = smooth(flying.t / 3);
+            const from: V3 = [STAR_DESK[0] + 1, STAR_DESK[1] + 2, STAR_DESK[2]];
+            for (let a = 0; a < 3; a++) starPos[i * 3 + a] = from[a] + (to[a] - from[a]) * e + (a === 1 ? Math.sin(e * Math.PI) * 6 : 0);
+          }
+          starGeo.attributes.position.needsUpdate = true;
+        }
+        starMat.size = 3.2 + Math.sin(clock * 1.3) * 0.3;
+      }
       if (show.has("zero")) {
         int.floaters.forEach((f, i) => {
           const h = f.userData.home as THREE.Vector3;
@@ -1198,7 +1315,10 @@ export function buildLifeStar(deps: LifeStarDeps) {
         song: song && song.phase !== "won" ? { phase: song.phase, round: song.round + 1, step: song.step, len: song.notes.length } : null,
         giggles: room === "zero" ? caught.filter(Boolean).length : null,
         scope: scope !== null ? { name: SIGHTS[scope].name, text: SIGHTS[scope].text } : null,
-        floating: room === "zero" && api.zeroG(p),
+        floating: (room === "zero" || room === "unknown") && api.zeroG(p),
+        exhibit: exhibit && FIRSTS.findIndex((f) => f.id === exhibit) >= 0 && nearAt(p)?.id === `first-${FIRSTS.findIndex((f) => f.id === exhibit)}` ? exhibit : (exhibit = null),
+        ideaDesk: ideaDesk && nearAt(p)?.id === "desk" ? true : (ideaDesk = false),
+        stars: room === "unknown" ? ideaStars.length : null,
         raid: raidUi(),
       };
     },
@@ -1302,6 +1422,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         grove: [48, DECK, 0, -Math.PI / 2],
         archive: [-48, DECK, 0, Math.PI / 2],
         zero: [0, DECK, 45, Math.PI],
+        unknown: [STAR_DESK[0] + 2, DECK, STAR_DESK[2] - 3, -Math.PI / 2],
         canteen: [43, DECK, -103, -Math.PI / 2],
         vent: [-43, DECK, -103, Math.PI / 2],
       };
@@ -1369,7 +1490,27 @@ export function buildLifeStar(deps: LifeStarDeps) {
       podOut: () => podOut,
     },
 
+    /** Close the exhibit card. */
+    closeExhibit() {
+      exhibit = null;
+    },
+    closeDesk() {
+      ideaDesk = false;
+    },
+    /** Let an idea go from the Star Desk. */
+    leaveIdea(idea: Idea) {
+      const st = leaveStar(idea);
+      ideaStars = [...ideaStars.filter((s) => s.id !== st.id), st].slice(-MAX_STARS);
+      placeStars();
+      flying = { id: st.id, t: 0 };
+      ideaDesk = false;
+      audio.spark();
+      say("Your star", ideaText(idea), "#ffd166", null, 8);
+    },
     dispose() {
+      starGeo.dispose();
+      starMat.dispose();
+      starTex.dispose();
       audio.dispose();
       mind.dispose();
       int.dispose();
