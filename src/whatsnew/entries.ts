@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-24-hologram-vr",
+    date: "2026-12-24",
+    emoji: "🥽",
+    title: "Hold the whole city in your hands",
+    body: "The holographic map in the Owner's Lounge now works in a VR headset. Open the room in your headset's browser, press Enter VR and open the map on the coffee table. Take hold of the city to move it, use both hands to stretch it, and pinch a place to go in close.",
+    tag: "new",
+    route: "/owners-lounge",
+    world: "The World",
+    image: "/whatsnew/2026-12-24-hologram-vr.jpg",
+  },
+  {
     id: "undersea-lounge",
     date: "2026-12-24",
     emoji: "🐋",

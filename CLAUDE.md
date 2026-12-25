@@ -2016,6 +2016,20 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
   up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
   `lounge.ts`. `__lounge.map().go(id)`.
+- **In a headset** (Jack, Dec 24 2026: the hologram "available in vr"): Enter VR
+  shows when the browser can. `vr.ts` talks to WebXR itself, not through
+  three's, because the rooms have their own passes: per eye it calls
+  `develop(cam, target, fade, false)`, with no floor mirror, settling, grain or
+  vignette. The map does not take the camera there; it rises to standing hands
+  (`lift`), and hands move it through `heldTo` (pure, tested). Pinch or grip in
+  the map holds it, two hands stretch and turn it, a quick pinch or a pointed
+  trigger picks a place, the card's Go there leaves VR for its `?spawn=`.
+  Trigger at the floor steps there, right stick turns, A or X opens and closes
+  the map. No sitting, doors or guest talk (they need the page). Picture size
+  steps down by frame time (`SCALES`); Quest's own browser gets the phone maps.
+  Never run on a real headset from here: test with the `iwer` emulator (npm,
+  not a dependency), an init script with `installRuntime({ forceInstall: true })`,
+  then `__lounge.enterVr()`.
 - Dragging right looks right (Jack found the other way inverted).
 - `RUNGS` in `engine.ts` steps quality by frame time; `?lq=0..4` pins it. A
   phone gets half size maps and lighter meshes.

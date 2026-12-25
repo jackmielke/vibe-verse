@@ -24,6 +24,9 @@ export interface Desk {
   /** Fetch what it needs, before anybody asks. */ warm(): void; set(on: boolean): void; aim(aspect: number): { eye: [number, number, number]; to: [number, number, number]; fov: number };
   /** Pixels moved, the height of the picture, and whether to slide it instead of turning it. */ drag(dx: number, dy: number, h: number, slide: boolean): void; zoom(f: number): void;
   point(x: number, y: number): boolean; tap(x: number, y: number, ray: THREE.Ray): boolean; go(id: string): void; home(): void; info(): DeskInfo; names(cam: THREE.Camera, w: number, h: number): void;
+  // For a headset, where there is no camera to take over and hands can reach in.
+  /** Up to where a standing person's hands are, or back. */ lift(on: boolean): void; /** Its middle and how far it reaches. */ middle(): [number, number, number, number]; within(p: V3): boolean; /** Hands holding it moved from here to there. */ hold(from: V3[], to: V3[]): void;
+  /** The place a hand points at, and how far off. */ aimed(ray: THREE.Ray): { id: string; d: number } | null; /** The place by a hand that is in it. */ closest(p: V3): string | null; hover(id: string | null): void; /** The names `names` chose to show. */ labels(): { id: string; name: string; at: V3; strong: boolean }[];
 }
 
 export interface RoomDef extends RoomShape {

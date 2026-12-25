@@ -74,6 +74,22 @@ export function toTable(p: V3, v: View, reach: number, c: V3): V3 {
 export function toCity(x: number, z: number, v: View, reach: number, c: V3): { x: number; z: number } {
   const k = v.r / reach, u = x - c[0], w = z - c[2], a = Math.cos(v.turn), b = Math.sin(v.turn); return { x: v.x + (u * a - w * b) * k, z: v.z + (u * b + w * a) * k };
 }
+/**
+ * Hands on it. What was under each hand stays under it: one hand slides the
+ * city, or turns it when it has hold of the rim, two also stretch and turn it.
+ * Changes `v`; `from` and `to` are the hands a frame ago and now.
+ */
+export function heldTo(v: View, from: readonly (readonly [number, number, number])[], to: readonly (readonly [number, number, number])[], reach: number, c: V3): void {
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)); const angle = (x: number, z: number) => Math.atan2(z, x);
+  if (!from.length || from.length !== to.length) return;
+  if (from.length === 1) {
+    const [a] = from, [b] = to; if (Math.hypot(a[0] - c[0], a[2] - c[2]) > reach * 0.86) { v.turn -= wrap(angle(b[0] - c[0], b[2] - c[2]) - angle(a[0] - c[0], a[2] - c[2])); return; }
+    const p = toCity(a[0], a[2], v, reach, c), q = toCity(b[0], b[2], v, reach, c); v.x += p.x - q.x; v.z += p.z - q.z; return;
+  }
+  const [a, b] = from, [d, e] = to; const m = toCity((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, v, reach, c); const was = Math.hypot(b[0] - a[0], b[2] - a[2]), is = Math.hypot(e[0] - d[0], e[2] - d[2]);
+  if (was > 0.04 && is > 0.04) { v.r = Math.max(NEAR, Math.min(FAR, (v.r * was) / is)); v.turn -= wrap(angle(e[0] - d[0], e[2] - d[2]) - angle(b[0] - a[0], b[2] - a[2])); }
+  const n = toCity((d[0] + e[0]) / 2, (d[2] + e[2]) / 2, v, reach, c); v.x += m.x - n.x; v.z += m.z - n.z;
+}
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "");
 /** Places whose name or line has every word of the question, best first. */
 export function findPlaces(q: string): HoloPlace[] {

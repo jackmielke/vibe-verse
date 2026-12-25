@@ -4,7 +4,7 @@ import { CHARACTERS } from "@/lib/characters";
 import { LOUNGE_GUESTS, loungePerson } from "../../supabase/functions/folk-chat/lounge";
 import { score } from "@/lounge/audio";
 import { readFileSync } from "node:fs";
-import { HOLO_PLACES, HOME, findPlaces, placeAt, toCity, toTable, viewOf } from "@/lounge/holoMap";
+import { HOLO_PLACES, HOME, heldTo, findPlaces, placeAt, toCity, toTable, viewOf } from "@/lounge/holoMap";
 
 /** Every point of a 10 cm grid you can walk to from the door. */
 function reachable(): Set<string> {
@@ -130,6 +130,17 @@ describe("the map on the table", () => {
     for (const p of HOLO_PLACES) {
       expect(p.name + p.line).not.toMatch(/\u2014|\u2013/);
       for (const t of [0, 61, 977, 1.79e9]) { const a = placeAt(p, t); expect(a.every(Number.isFinite), p.id).toBe(true); expect(Math.abs(a[0]) < 1200 && Math.abs(a[2]) < 1000, p.id).toBe(true); expect(viewOf(p, t).r).toBe(p.r); }
+    }
+  });
+  it("keeps what a hand took hold of under that hand", () => {
+    const c: [number, number, number] = [0.55, 0.98, 0.95], R = 0.84; type P = [number, number, number];
+    const same = (from: P[], to: P[], turn: number) => { const v = { ...HOME, turn }; const was = from.map((p) => toCity(p[0], p[2], v, R, c)); heldTo(v, from, to, R, c); to.forEach((p, i) => { const q = toCity(p[0], p[2], v, R, c); expect(q.x).toBeCloseTo(was[i].x, 4); expect(q.z).toBeCloseTo(was[i].z, 4); }); return v; };
+    for (const turn of [0, 0.7, -2.4]) {
+      same([[0.4, 1, 0.8]], [[0.55, 1.1, 0.95]], turn);
+      expect(same([[0.35, 1, 0.9], [0.75, 1, 0.9]], [[0.15, 1, 0.9], [0.95, 1, 0.9]], turn).r).toBeCloseTo(HOME.r / 2, 4);
+      expect(same([[0.35, 1, 0.9], [0.75, 1, 0.9]], [[0.55, 1, 0.7], [0.55, 1, 1.1]], turn).turn).not.toBeCloseTo(turn, 2);
+      // By the rim it turns on the spot: the middle stays, and what is held stays held.
+      const v = same([[c[0] + 0.8, 1, c[2]]], [[c[0], 1, c[2] + 0.8]], turn); expect([v.x, v.z]).toEqual([HOME.x, HOME.z]);
     }
   });
 });
