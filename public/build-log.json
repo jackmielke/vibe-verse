@@ -1,7 +1,141 @@
 {
-  "generated_at": "2026-12-23T03:09:10.846Z",
+  "generated_at": "2026-12-25T01:14:47.729Z",
   "window_days": 45,
   "commits": [
+    {
+      "sha": "d5a2face",
+      "date": "2026-12-25",
+      "subject": "Lounge: the holographic map works in a VR headset",
+      "lede": "Enter VR in the photoreal rooms. Hands or controllers hold the city, stretch it, turn it and pick places. Two new Desk moves (lift, hold) and a pure heldTo.",
+      "places": [],
+      "files": 11
+    },
+    {
+      "sha": "212ecd7e",
+      "date": "2026-12-25",
+      "subject": "Add the 'hidden inside a cartoon' film so X can fetch it",
+      "lede": "The 33 second demo of the photoreal rooms Jack asked to post to @vibey_ai.",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "31209f2f",
+      "date": "2026-12-24",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "773c44a1",
+      "date": "2026-12-24",
+      "subject": "Add the Undersea Lounge, a photoreal room under The World",
+      "lede": "A riveted bronze and curved glass gallery on a coral reef, reached by pulling the green book on the Owner's Lounge shelves or at /undersea-lounge. Light is path traced offline for day, night and lamps; the sea, sun shafts, reef, fish and the whale are live. Guests, gramophone, telescope and whale song work down there. The lounge engine now runs any RoomDef.",
+      "places": [
+        "the machinery underneath"
+      ],
+      "files": 79
+    },
+    {
+      "sha": "3b7b165f",
+      "date": "2026-12-24",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "f7273d7a",
+      "date": "2026-12-24",
+      "subject": "The Life Star Bridge: a photoreal room in orbit, through the Command Center's back door",
+      "lede": "Concept picture 4 as a real walkable room built like the Owner's Lounge: cherry wood, living moss walls, three curved windows and a cross of glass floor panels, 1,600 km over the night side of the Earth with the Sun just over its edge. Modelled and path traced in Blender (golden, blue, lamps, three probes), mixed live in the browser; the Earth, its air and the Sun are computed per pixel, and Watch the sunrise turns t",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 60
+    },
+    {
+      "sha": "7d22d235",
+      "date": "2026-12-24",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "a62a42c2",
+      "date": "2026-12-24",
+      "subject": "Stamp worlds",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNV2chvv5HdnFxp7kKJ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "6b5406d5",
+      "date": "2026-12-24",
+      "subject": "Owner's Lounge: a holographic map of Vibe City on the coffee table",
+      "lede": "Open the map at the table and the real city rises out of the stone in light: spin, slide, zoom, tap a place or type one, then Go there. The Party Bus, a cable car, the monorail and the Hypernova train run on it live. The table's stone is now one slab without a seam, and guests are lit by the map.",
+      "places": [],
+      "files": 25
+    },
+    {
+      "sha": "3a4d24fa",
+      "date": "2026-12-24",
+      "subject": "Notes: how to add another photoreal room",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNV2chvv5HdnFxp7kKJ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "ae1bfa14",
+      "date": "2026-12-24",
+      "subject": "Lounge engine: run any photoreal room from a definition",
+      "lede": "The rooms' numbers, assets, sun, sky and shader code now come from a RoomDef (def.ts), with walking rules in nav.ts. lounge.ts is the Owner's Lounge, which renders pixel for pixel as before. Adds screens (glow 5) and panes that may face any way, for the Life Star bridge and the undersea lounge.",
+      "places": [],
+      "files": 10
+    },
+    {
+      "sha": "c89d577d",
+      "date": "2026-12-24",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "4e8f3970",
+      "date": "2026-12-24",
+      "subject": "Owner's Lounge: anybody can come up, and the look goes the right way",
+      "lede": "Guests from the whole roster walk, sit, dance and talk in the lounge, lit by the room's own baked light, with real shadows. Dragging right now looks right, and the pillows are dropped onto the sofa and re-baked instead of floating.",
+      "places": [
+        "the machinery underneath"
+      ],
+      "files": 27
+    },
+    {
+      "sha": "f1bd3e50",
+      "date": "2026-12-23",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "6e4d3b29",
+      "date": "2026-12-23",
+      "subject": "Stamp world dates",
+      "lede": "",
+      "places": [],
+      "files": 3
+    },
+    {
+      "sha": "3a044a9b",
+      "date": "2026-12-23",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
     {
       "sha": "c15a61f1",
       "date": "2026-12-23",
@@ -9,6 +143,16 @@
       "lede": "",
       "places": [],
       "files": 47
+    },
+    {
+      "sha": "80b26d6b",
+      "date": "2026-12-23",
+      "subject": "Vibe City: V changes the view in everything, and Planet Blueprint stops blocking people",
+      "lede": "The near plane follows how far the camera really is, so walls near you are no longer sliced open when you had scrolled far out. On Planet Blueprint people slide along curved walls, hop up garden walls and are eased out of stone. V now works in the jets, the Volt Roadster, the sea animals, flying animals, swimming and the Sky Jump. The 1st / 3rd pill under the map is gone; the switch is a chip in the More menu.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 18
     },
     {
       "sha": "9e17e281",
@@ -904,150 +1048,6 @@
       "date": "2026-12-22",
       "subject": "Stamp Vibey Pinball's card date",
       "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUPSKD3cgTSqB8dkWQ",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "9d18880c",
-      "date": "2026-12-22",
-      "subject": "Add Vibey Pinball: a robot pinball table with Vibey as the centre target",
-      "lede": "Jack and Kai's 1970s pinball photo, remade as an original Vibe Verse table at /pinball: V I B E top lanes, three pop bumpers, double and triple bonus targets, Vibey's charge meter as the bonus ladder, kickbacks, extra balls, five balls for one to four players, and VIBEY BOOST two-ball multiball. Pure physics and rules with an autopilot test, canvas 2D, synth sound.",
-      "places": [],
-      "files": 11
-    },
-    {
-      "sha": "d3cecb82",
-      "date": "2026-12-22",
-      "subject": "Garden Guard: Metal Mechanics' blaster and a health bar",
-      "lede": "Jack asked for the exact same bullets as the Metal Mechanic fight, the same damage, and a health bar. Bolts are now the green straight streaks at 780 px/s every 0.22 s with the same muzzle flecks and smoke, 5 damage a hit. Hearts are gone: you have 100 HP on a bar drawn like Metal Mechanics' (slam 30, tongue 15, fly 15, triangle 10, +25 between phases), and the boss bar matches too. Since bolts no longer aim, the liz",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "1f85f339",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "f7ff163e",
-      "date": "2026-12-22",
-      "subject": "Front page: who's online instead of the $VIBE price; edit your name in Settings",
-      "lede": "Jack asked to drop the VibeCoin market cap box, show a little indicator of who is online (and who), and make the name editable from Settings.",
-      "places": [],
-      "files": 8
-    },
-    {
-      "sha": "c6ccd0f7",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "3648d68e",
-      "date": "2026-12-22",
-      "subject": "Garden Guard replaces the Root Pack boss rush",
-      "lede": "Jack asked for the single-player Boss Rush to become a three-phase garden fight: Big Dig the Shovel slams one side (run to the other, shoot it till it snaps), Lenny the Lizard whose tongue follows the shape the flies trace (triangle, circle or square), and a Super Fly that drank super fertilizer and spits three triangles in random straight directions. All drawn in code with intros, deaths and a painted garden; __gard",
-      "places": [],
-      "files": 6
-    },
-    {
-      "sha": "c6a0faed",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "bdab6e3e",
-      "date": "2026-12-22",
-      "subject": "Vibe Quest: synthesised goofy sound kit for every mode",
-      "lede": "Jack asked for state-of-the-art, slightly goofy sound design for Sky Explorer, starting with the Metal Mechanic's two levels.",
-      "places": [],
-      "files": 12
-    },
-    {
-      "sha": "90f7676f",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "bf0639a0",
-      "date": "2026-12-22",
-      "subject": "Cinema: add The Six-Flag War, Part 34 (Looking for an Opening)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "1e6c819a",
-      "date": "2026-12-22",
-      "subject": "Glowtide: ride an orca through a neon night sea",
-      "lede": "New world at /glowtide (also /orca): your character rides an orca or a dolphin across a black sea that glows where you swim, under an aurora and a giant moon. Hold dive and let go to breach, hop, spin and flip, land clean. Tide Run (rings keep the clock alive) and Free Swim. Director cameras cut between chase, a slow-motion side shot on big breaches, a look back through the ring and a skim along the water. Jack picke",
-      "places": [],
-      "files": 19
-    },
-    {
-      "sha": "aecc2a03",
-      "date": "2026-12-22",
-      "subject": "Cinema: add The Six-Flag War, Part 33 (The Price of Losing)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "c4379379",
-      "date": "2026-12-22",
-      "subject": "Cinema: add The Six-Flag War, Part 32 (The Nine-Flag War)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "50fb0bad",
-      "date": "2026-12-22",
-      "subject": "Metal Mechanics: a much bigger furnace blow-up",
-      "lede": "Jack (Dec 22): make the furnace's end animation look better. The camera leans in while it dies; steam screams out of the seams and rivets pop; the door and stacks blow off; the boiler swells red-hot, then one huge blast with shock rings breaks it into nine glowing plates that tumble into the fire. A pillar of fire, a burning wreck and a smoke column follow, and FURNACE DESTROYED! slams in with a subtitle. 5.4 s in al",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "d47e4d8c",
-      "date": "2026-12-22",
-      "subject": "Cinema: add The Six-Flag War, Part 31 (Choosing Sides)",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNUAb9Ke5QXY2vT63uT",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 3
-    },
-    {
-      "sha": "556ba42a",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "0ad3285e",
-      "date": "2026-12-22",
-      "subject": "Metal Mechanics: furnace smoke rolls dead straight across the room",
-      "lede": "Jack (Dec 22): the smoke clouds should not aim at you or follow a jump; each one leaves the firebox door flat and flies straight until it is off the screen, so you jump it.",
       "places": [],
       "files": 2
     }
