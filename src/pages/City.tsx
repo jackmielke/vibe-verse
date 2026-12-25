@@ -128,6 +128,8 @@ import { SoundControl } from "@/components/city/SoundControl";
 import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
 import { SnowWarHud } from "@/components/city/SnowWarHud";
 import { createBureau, type Bureau, type BureauHud as BureauHudState } from "@/city/bureau";
+import { createBuildSites, SITES_KEY, type BuildSites } from "@/city/buildSites";
+import { BUILD_CREATED, BUILDS_SEEN } from "@/build-mode/api";
 import { HQ as BUREAU_HQ, LEDGER_KEY as BUREAU_LEDGER } from "@/city/bureau/layout";
 import { BureauHud, BureauReader } from "@/components/city/BureauHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
@@ -1938,6 +1940,7 @@ export default function City() {
   const snowWarRef = useRef<SnowWar | null>(null);
   // The Bureau Strikes: src/city/bureau.
   const bureauRef = useRef<Bureau | null>(null);
+  const buildSitesRef = useRef<BuildSites | null>(null);
   const [bureauHud, setBureauHud] = useState<BureauHudState | null>(null);
   const [bureauNotNow, setBureauNotNow] = useState(0);
   const [bureauReader, setBureauReader] = useState(false);
@@ -3348,6 +3351,76 @@ export default function City() {
       .eq("key", BUREAU_LEDGER)
       .maybeSingle()
       .then(({ data }) => { if (data?.value) bureau.absorb(data.value); });
+    // ---- 🏗️ Build sites: everybody here watches an Ask Vibey build go up
+    // (src/city/buildSites). Same shape as the Bureau's ledger: a `play`
+    // message for whoever is here, one world_settings row for later arrivals.
+    let sitesSaveTimer = 0;
+    const buildSites = createBuildSites({
+      lowDetail: smallScreen,
+      send: (ev) => mpRef.current?.sendPlay(ev as unknown as { k: string }),
+      cheer: () => soundsRef.current?.fanfare?.(),
+      save: () => {
+        window.clearTimeout(sitesSaveTimer);
+        sitesSaveTimer = window.setTimeout(() => {
+          void supabase
+            .from("world_settings")
+            .select("value")
+            .eq("key", SITES_KEY)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data?.value) buildSites.absorb(data.value);
+              void putWorldSetting(SITES_KEY, buildSites.value());
+            });
+        }, 800 + Math.random() * 1500);
+      },
+    });
+    scene.add(buildSites.group);
+    buildSitesRef.current = buildSites;
+    void supabase
+      .from("world_settings")
+      .select("value")
+      .eq("key", SITES_KEY)
+      .maybeSingle()
+      .then(({ data }) => { if (data?.value) buildSites.absorb(data.value); });
+    const siteLook = new THREE.Vector3();
+    const onBuildCreated = (e: Event) => {
+      const b = (e as CustomEvent).detail;
+      if (!b?.id) return;
+      camera.getWorldDirection(siteLook);
+      buildSites.created(
+        b,
+        { x: player.position.x, z: player.position.z },
+        { x: siteLook.x, z: siteLook.z },
+        (x, z) => Math.max(0, supportHeightAt(x, z, player.position.y + 0.3)),
+      );
+    };
+    const onBuildsSeen = (e: Event) => {
+      const list = (e as CustomEvent).detail;
+      if (Array.isArray(list)) buildSites.seen(list);
+    };
+    window.addEventListener(BUILD_CREATED, onBuildCreated);
+    window.addEventListener(BUILDS_SEEN, onBuildsSeen);
+    (window as unknown as Record<string, unknown>).__cityBuildSites = {
+      list: () => buildSites.sites(),
+      debug: () => buildSites.debug(),
+      arrive: (id: string) => buildSites.arrive(id),
+      /** Pretend this page started a build: `fake("a giant rubber duck")`. */
+      fake: (prompt = "a giant rubber duck on the plaza", by = "Jack") => {
+        const id = crypto.randomUUID();
+        onBuildCreated(new CustomEvent(BUILD_CREATED, { detail: { id, status: "running", step: "Claude is coding", requester_name: by, prompt } }));
+        return id;
+      },
+      /** Move a site on: `set(id, "shipped")`. */
+      set: (id: string, status: string, step?: string) => {
+        const s = buildSites.sites().find((x) => x.id === id);
+        if (s) buildSites.seen([{ id, status, step: step ?? null, requester_name: s.by, prompt: s.what }]);
+      },
+      /** Shift a site's start back, to see it further along. */
+      age: (id: string, minutes: number) => {
+        const s = buildSites.sites().find((x) => x.id === id);
+        if (s) buildSites.absorb([{ ...s, at: s.at - minutes * 60_000, u: s.u + 1 }]);
+      },
+    };
     const gallery = buildGallery({ lowDetail: smallScreen, live: bureau.pageTexture });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
@@ -5179,6 +5252,10 @@ export default function City() {
         }
         if (ev.k === "life") {
           lifeStar.onShare(String(ev.what ?? ""));
+          return;
+        }
+        if (ev.k === "site") {
+          buildSitesRef.current?.onPlay(ev);
           return;
         }
         if (ev.k === "bureau") bureauRef.current?.onPlay(ev);
@@ -13566,6 +13643,7 @@ export default function City() {
             });
             snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
           }
+          buildSites.update(dt, camera.position);
           bureau.update(dt, {
             me: player.position,
             nowMs: Date.now(),
@@ -15567,6 +15645,12 @@ export default function City() {
       snowPlayRef.current = null;
       snowWar.dispose();
       snowWarRef.current = null;
+      window.clearTimeout(sitesSaveTimer);
+      window.removeEventListener(BUILD_CREATED, onBuildCreated);
+      window.removeEventListener(BUILDS_SEEN, onBuildsSeen);
+      buildSites.dispose();
+      buildSitesRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBuildSites;
       window.clearTimeout(bureauSaveTimer);
       bureau.dispose();
       bureauRef.current = null;

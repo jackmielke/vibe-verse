@@ -218,6 +218,32 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   which way and how big, but never what. `?wizard=local` answers from
   `samples.ts`; `node scripts/make-a-thing-shot.mjs <dir>` drives the lot.
 
+## Build sites (watch it get built)
+
+Everybody in /city sees an Ask Vibey build happen (Jack, Dec 25 2026):
+`src/city/buildSites/` (`layout.ts` pure: the record, merging, progress,
+the sign's words; `index.ts` the drawing). A build is code and reaches the
+live site only after it ships and deploys, so the site is a stand-in: a
+blueprint disc a few metres ahead of where the builder stood, a scaffold
+that rises with the build, blocks that fly in, an additive beam and a sign
+("Kai is building", what they asked, the agent's step). Gold when shipped;
+it fades once this page's bundle has the build's What's New file
+(`arrivedIn`, by the id8 in the file name).
+
+- **Nothing new on the server.** `createBuild` and `listBuilds` in
+  `src/build-mode/api.ts` fire `vibe-build-created` / `vibe-builds-seen`
+  window events. City makes the site on the first (only if the builder is
+  in /city; follow-ups make none) and passes status changes on from the
+  second, so any builder's page that polls (panel or profile glow) keeps
+  it current. Sites travel as one `play` message `{ k: "site", s }` and the
+  `build_sites` row of `world_settings` (read, merged, written back), like
+  the Bureau's ledger. Merges never move a status backward.
+- No real lights. Nothing past `DRAW_RANGE` is drawn.
+- `window.__cityBuildSites.{list, debug, fake(prompt, by), set(id, status,
+  step), age(id, min), arrive(id)}`; `node scripts/city-build-sites.mjs
+  <dir>` runs two players on `?net=local`. Tested in
+  `src/test/cityBuildSites.test.ts`.
+
 ## Vibey Coins (one wallet)
 
 Every coin is a row in `vibe_balances`, moved only by edge functions

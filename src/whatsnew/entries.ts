@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-watch-it-get-built",
+    date: "2026-12-25",
+    emoji: "🏗️",
+    title: "Watch builds go up in Vibe City",
+    body: "When a builder asks Vibey for something while standing in Vibe City, everybody there now sees it happen: a glowing build site appears in front of them, scaffolding rises and blocks fly in while Vibey works, and a sign shows who is building, what they asked for and what Vibey is doing. When it ships the site turns gold, and once the real thing arrives the stand-in fades away.",
+    tag: "new",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-25-starliner-mars",
     date: "2026-12-25",
     emoji: "🔴",

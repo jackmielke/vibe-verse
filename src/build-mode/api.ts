@@ -213,7 +213,11 @@ export const createBuild = (input: {
   /** Reply to this build: its conversation is resumed and built on. */
   parent?: string;
   unlimited?: boolean;
-}) => call<{ build: Build }>("create", input);
+}) => call<{ build: Build }>("create", input).then((r) => {
+  // A follow-up carries on an earlier build where it was asked; no new site.
+  if (!input.parent) window.dispatchEvent(new CustomEvent(BUILD_CREATED, { detail: r.build }));
+  return r;
+});
 
 /** One choice in a multiple-choice question, from Vibey or from a build. */
 export interface Choice {
@@ -249,8 +253,17 @@ export const buildActivity = (id: string) => call<{ activity: BuildActivity | nu
 let buildsLast: { builds: Build[]; total: number } | null = null;
 export const cachedBuilds = () => buildsLast;
 
+/**
+ * Window events Vibe City listens to, so everybody there can watch a build go
+ * up (src/city/buildSites): one when this page starts a build, and one every
+ * time any part of this page reads the build list.
+ */
+export const BUILD_CREATED = "vibe-build-created";
+export const BUILDS_SEEN = "vibe-builds-seen";
+
 export const listBuilds = async (limit = 20, offset = 0) => {
   const r = await call<{ builds: Build[]; total: number }>("list", { limit, offset });
+  window.dispatchEvent(new CustomEvent(BUILDS_SEEN, { detail: r.builds }));
   if (offset === 0 && (!buildsLast || r.builds.length >= buildsLast.builds.length || limit >= 20)) buildsLast = r;
   return r;
 };
