@@ -34,6 +34,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { buildCruiseInterior } from "./interior";
+import { buildPavilion, type Hour, type Pavilion } from "./pavilion";
 import type { PegasusWorld } from "@/components/city/pegasus";
 import { softDot } from "@/city/softDot";
 import {
@@ -53,6 +54,7 @@ import {
   JETTY,
   KEEL,
   LOUNGE,
+  offLounge,
   MAIN,
   PLAQUE,
   PLATFORM,
@@ -128,8 +130,10 @@ export interface Cruise {
   riding(): "tender" | null;
   ride(dt: number): CruiseRideState | null;
   ui(): CruiseUi;
-  update(dt: number, player: THREE.Vector3, o: { night: boolean }): void;
-  /** The walk out of the lounge's aft doors, ending with the city across the water. */
+  update(dt: number, player: THREE.Vector3, o: { night: boolean; hour?: Hour }): void;
+  /** The Owner's Lounge from outside (pavilion.ts). */
+  pavilion: Pavilion;
+  /** A few steps from the lounge's door, ending with the city across the water. */
   stepOut: { from: { x: number; z: number }; path: { x: number; z: number }[]; yaw: number };
   spot(k: CruiseSpot): { pos: THREE.Vector3; yaw: number };
   /** Start a ride straight away (dev hook and spawns). */
@@ -860,57 +864,9 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     add(sbox(mid - 0.03, mid + 0.03, SUN, SUN + 0.88, -COURT.hz - 0.3, COURT.hz + 0.3), 0xeeeeee);
     for (const x of [COURT.x0, COURT.x1]) addGlass(sbox(x - 0.03, x + 0.03, SUN, SUN + 3, -COURT.hz, COURT.hz));
   }
-  // ---- The Owner's Lounge.
-  {
-    const { x0, x1, hz, h, door } = LOUNGE;
-    const y = SUN;
-    addGlass(sbox(x0, x1, y, y + h, -hz - 0.04, -hz + 0.04));
-    addGlass(sbox(x0, x1, y, y + h, hz - 0.04, hz + 0.04));
-    for (const x of [x0, x1]) {
-      addGlass(sbox(x - 0.04, x + 0.04, y, y + h, -hz, -door));
-      addGlass(sbox(x - 0.04, x + 0.04, y, y + h, door, hz));
-    }
-    add(sbox(x0 - 0.6, x1 + 0.6, y + h, y + h + 0.35, -hz - 0.6, hz + 0.6), 0xf8f6f0);
-    gold(sbox(x0 - 0.62, x1 + 0.62, y + h + 0.1, y + h + 0.2, -hz - 0.62, hz + 0.62));
-    for (const [px, pz] of [[x0, -hz], [x1, -hz], [x0, hz], [x1, hz], [x0, -door], [x0, door], [x1, -door], [x1, door]]) gold(sbox(px - 0.08, px + 0.08, y, y + h, pz - 0.08, pz + 0.08));
-    // A cream carpet, the bar (walnut and gold), the grand piano, sofas.
-    add(sbox(x0 + 0.2, x1 - 0.2, y, y + 0.02, -hz + 0.2, hz - 0.2), 0xc9b48e);
-    add(sbox(x0 + 0.3, x1 - 0.3, y + h - 0.02, y + h, -hz + 0.3, hz - 0.3), 0xf3e6c8);
-    // A warm cove light round the ceiling.
-    for (const sz of [1, -1]) glow(sbox(x0 + 0.5, x1 - 0.5, y + h - 0.14, y + h - 0.04, sz * (hz - 0.6), sz * (hz - 0.45)));
-    for (const sx of [x0 + 0.5, x1 - 0.5]) glow(sbox(sx - 0.075, sx + 0.075, y + h - 0.14, y + h - 0.04, -hz + 0.6, hz - 0.6));
-    add(sbox(x0 + 1.4, x0 + 6.6, y, y + 1.1, -hz + 0.6, -hz + 1.4), 0x5b3a22);
-    gold(sbox(x0 + 1.35, x0 + 6.65, y + 1.1, y + 1.16, -hz + 0.55, -hz + 1.45));
-    add(sbox(x0 + 1.2, x0 + 6.8, y + 1.9, y + 2.0, -hz + 0.12, -hz + 0.5), 0x5b3a22);
-    for (let i = 0; i < 6; i++) glow(sbox(x0 + 1.6 + i * 0.85, x0 + 1.8 + i * 0.85, y + 2.0, y + 2.3, -hz + 0.2, -hz + 0.4));
-    {
-      const px = x1 - 4;
-      const pz = hz - 3;
-      add(sbox(px - 0.75, px + 0.75, y + 0.7, y + 1.0, pz - 1.2, pz + 1.0), 0x0b0b10);
-      add(sbox(px - 0.7, px + 0.7, y + 1.0, y + 1.05, pz - 1.15, pz + 0.95), 0x111118);
-      add(sbox(px - 0.72, px + 0.72, y + 0.98, y + 1.02, pz - 1.4, pz - 1.2), 0xf8f8f8);
-      add(sbox(px - 0.05, px + 0.05, y + 1.0, y + 1.9, pz + 0.1, pz + 0.2), 0x0b0b10);
-      for (const [dx, dz] of [[-0.6, -1.0], [0.6, -1.0], [0, 0.8]]) gold(sbox(px + dx - 0.06, px + dx + 0.06, y, y + 0.7, pz + dz - 0.06, pz + dz + 0.06));
-      add(sbox(px - 0.5, px + 0.5, y, y + 0.5, pz - 2.2, pz - 1.8), 0x0b0b10);
-    }
-    for (const s of [1, -1]) {
-      const sx = (x0 + x1) / 2 - 1.5;
-      add(sbox(sx - 1.8, sx + 1.8, y, y + 0.45, s * 2.2 - 0.5, s * 2.2 + 0.5), 0xf1ead8);
-      add(sbox(sx - 1.8, sx + 1.8, y + 0.45, y + 0.95, s * 2.2 + s * 0.35, s * 2.2 + s * 0.55), 0xf1ead8);
-    }
-    add(sbox((x0 + x1) / 2 - 2.2, (x0 + x1) / 2 - 0.8, y, y + 0.4, -0.6, 0.6), 0x5b3a22);
-    // The chandelier: a ring of glowing drops under the roof.
-    const cx = wx((x0 + x1) / 2);
-    const cz = wz(0);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const r = i % 2 ? 1.1 : 0.7;
-      const gg = new THREE.SphereGeometry(0.1, 6, 4);
-      gg.translate(cx + Math.cos(a) * r, y + h - 0.9 - (i % 3) * 0.12, cz + Math.sin(a) * r);
-      glow(gg);
-    }
-    gold(rod(new THREE.Vector3(cx, y + h, cz), new THREE.Vector3(cx, y + h - 0.7, cz), 0.05));
-  }
+  // ---- The Owner's Lounge: the photoreal room from outside.
+  const pavilion = keep(buildPavilion({ lowDetail: low }));
+  group.add(pavilion.group);
   // ---- The bridge and its wings, the mast and the radar dome.
   {
     const { x0, x1, hz, h, door, wingX0, wingX1, wingHz } = BRIDGE;
@@ -1369,7 +1325,8 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     let bd = Infinity;
     for (const s of SPOTS) {
       if (Math.abs(p.y - s.y) > 2.2) continue;
-      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      // The lounge answers from anywhere round its walls: you are walked to the door.
+      const d = s.id === "lounge" ? offLounge(p.x, p.z) : Math.hypot(p.x - s.x, p.z - s.z);
       if (d < (s.reach ?? REACH) && d < bd) {
         bd = d;
         best = s;
@@ -1467,7 +1424,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
       case "helipad":
         return { pos: V(wx(HELIPAD.x - 10), MAIN, wz(-4)), yaw: Math.PI / 2 };
       case "lounge":
-        return { pos: V(wx(LOUNGE.x0 + 4), SUN, wz(0)), yaw: Math.PI / 2 };
+        return { pos: V(wx(LOUNGE.x + LOUNGE.x1 + 1.9), SUN, wz(-3.3)), yaw: Math.PI / 2 };
       case "platform":
         return { pos: V(wx(PLATFORM.x0 + 3), PLATFORM.top, wz(0)), yaw: Math.PI / 2 };
       default:
@@ -1475,7 +1432,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     }
   };
 
-  const stepOut = { from: { x: wx(LOUNGE.x0 + 2.6), z: wz(0) }, path: [{ x: wx(LOUNGE.x0 - 1.6), z: wz(0) }, { x: wx(LOUNGE.x0 - 4.4), z: wz(-3) }, { x: wx(LOUNGE.x0 - 5.2), z: wz(-7) }], yaw: 0.22 };
+  const stepOut = { from: { x: wx(LOUNGE.x + 9.4), z: wz(-4.2) }, path: [{ x: wx(LOUNGE.x + 9.7), z: wz(-6) }, { x: wx(LOUNGE.x + 9.9), z: wz(-8.6) }], yaw: 0.305 };
 
   const finishRide = (): CruiseRideState | null => {
     if (!ride) return null;
@@ -1494,7 +1451,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     return out;
   };
 
-  const update = (dt: number, p: THREE.Vector3, o: { night: boolean }) => {
+  const update = (dt: number, p: THREE.Vector3, o: { night: boolean; hour?: Hour }) => {
     clock += dt;
     player = p;
     hornCool = Math.max(0, hornCool - dt);
@@ -1543,6 +1500,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     }
     heliMount.update(dt, 0);
     interior.update(dt, p, nightK);
+    pavilion.update(dt, p, o.hour ?? (o.night ? "night" : "noon"), nightK);
     // Steam puffs.
     const fx = wx((FUNNEL.x0 + FUNNEL.x1) / 2);
     for (const pf of puffs) {
@@ -1596,6 +1554,7 @@ export function buildCruise(host: CruiseHost, opts: { lowDetail?: boolean } = {}
     update,
     spot,
     stepOut,
+    pavilion,
     board: (kind) => {
       startTender(kind === "tender");
     },

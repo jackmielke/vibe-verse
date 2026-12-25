@@ -2107,6 +2107,20 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
   up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
   `lounge.ts`. `__lounge.map().go(id)`.
+- **One door, one walk** (Jack, Dec 25 2026: "it feels like you're actually
+  stepping into the room"). The pavilion on the sun deck (`cruise/pavilion.ts`)
+  is the same room in size, door and walnut, with a print of the baked room
+  standing behind its glass. E at the forward door and `threshold.ts` moves the
+  city's camera along `crossing.ts` (pure, tested) while the room draws the same
+  view from the same spot over it, cut to the doorway (`uCut`), so there is no
+  cut either way. `LoungeDoor.tsx` builds the room as you come near; less
+  motion or a canvas that is not the full window gets the old cut and
+  `daylight.ts`. The hour inside is the sky's: noon (`evening` -1), sunset 0,
+  night 1. `node scripts/lounge-walk.mjs <dir> [day|sunset|night] [in|out|film]`
+  looks at it; `window.__threshold.{state, phase, pin(t)}`. Moving the door
+  means `door` in `cruise/layout.ts` and `wayOut` in `lounge.ts` together.
+  The print is `scripts/lounge/window.mjs` then `window-print.py` into
+  `public/lounge/window*`; bump `V` in `pavilion.ts` after.
 - **The way out** (Jack, Dec 24 2026: the door led to the lobby): `door.ts` lifts
   the baked leaf and handle out of the merged walnut and brass, hangs them on a
   hinge (`wayOut` on the RoomDef) and draws the deck and sea behind; `uDoor` is

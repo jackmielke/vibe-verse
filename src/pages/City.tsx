@@ -193,8 +193,10 @@ import { BuildReplayHud } from "@/city/buildReplay/BuildReplayHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
 import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
+import { fromRoom } from "@/city/cruise/layout";
 import { CruiseHud } from "@/city/cruise/CruiseHud";
-import { LoungeDoor } from "@/lounge/LoungeDoor";
+import { LoungeDoor, loungeHour, loungeTime } from "@/lounge/LoungeDoor";
+import { createThreshold, type Threshold } from "@/lounge/threshold";
 import { clearDaylight } from "@/lounge/daylight";
 import { BridgeDoor } from "@/bridge/BridgeDoor";
 import { FirstDoor } from "@/mystery/FirstDoor";
@@ -1607,7 +1609,8 @@ export default function City() {
   const cruiseRef = useRef<Cruise | null>(null);
   const cruiseSpawnRef = useRef<((k: CruiseSpot) => void) | null>(null);
   const cruiseActRef = useRef<(() => void) | null>(null);
-  const loungeOpenRef = useRef<((night: boolean) => void) | null>(null);
+  const loungeOpenRef = useRef<((hour: number) => void) | null>(null);
+  const loungeThresholdRef = useRef<Threshold | null>(null);
   /** Walks you out of The World's lounge onto the sun deck; it waits for the loading screen to lift. */
   const stepOutRef = useRef<(() => void) | null>(null);
   const cityShownRef = useRef(false);
@@ -3209,10 +3212,13 @@ export default function City() {
     // Landing, its jetty off the foot of the x = 60 street.
     /** E on The World's helipad takes the controls (wired once the mounts exist). */
     let cruiseFly: (() => void) | null = null;
-    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(!isDayLook(citySky.get())) }, { lowDetail: smallScreen });
+    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(loungeTime(citySky.get())) }, { lowDetail: smallScreen });
     scene.add(cruise.group);
     district.boxes.push(...cruise.boxes);
     cruiseRef.current = cruise;
+    // Through its lounge's door the camera walks into the photoreal room (src/lounge).
+    const threshold = createThreshold(camera, new THREE.Vector3(...fromRoom(0, 0, 0)), cruise.pavilion);
+    loungeThresholdRef.current = threshold;
     // Vibe Park, the theme park island south-east of the city.
     const park = buildPark({
       say: (text, emoji) => toast(`${emoji} ${text}`),
@@ -10195,6 +10201,7 @@ export default function City() {
       const door = cruise.stepOut;
       player.position.x = door.from.x;
       player.position.z = door.from.z;
+      camYaw = door.yaw;
       camPitch = 0.2;
       stepOut = { t: 0, leg: 0 };
     };
@@ -11563,11 +11570,13 @@ export default function City() {
           if (stepOut.leg > 0) camYaw += (cruise.stepOut.yaw - camYaw) * (1 - Math.exp(-dt * 1.5));
         }
       }
+      // On the way through the lounge's door your feet are spoken for.
+      if (threshold.holds()) { intent.set(0, 0, 0); keys.clear(); }
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       // In the batter's box or in a ballpark seat Space does nothing: the swing
       // is E (Jack, Dec 22 2026: Space used to fly you up out of the box).
-      const jetInput = enteredRef.current && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
+      const jetInput = enteredRef.current && !threshold.holds() && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
       // A Space still held from before the ride must not hop you straight off.
       if (!zoo.riding()) zooSpaceHeld = jetInput;
       else if (!jetInput) zooSpaceHeld = false;
@@ -13011,7 +13020,7 @@ export default function City() {
           vel.set(0, 0, 0);
         }
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
-        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()), hour: loungeHour(citySky.get()) });
         fair.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
         {
@@ -15272,6 +15281,9 @@ export default function City() {
           }
         }
 
+        // Last word on where the eye is: the walk through the lounge's door.
+        if (threshold.frame(dt) && threshold.hides()) modelHolder.visible = false;
+
         // Zoomed way out, the fog backs off so the diorama stays visible.
         const fogNow = scene.fog as THREE.Fog;
         if (weatherKindRef.current === "fog") {
@@ -15345,8 +15357,8 @@ export default function City() {
         // as openings you could not walk into (Jack, Dec 23 2026).
         const orbit = Math.min(camDist, camera.position.distanceTo(player.position));
         const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(orbit * 0.02, 0.12, 6);
-        if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
-          camera.near = wantNear;
+        if (Math.abs(camera.near - (threshold.busy() ? 0.12 : wantNear)) > wantNear * 0.04) {
+          camera.near = threshold.busy() ? 0.12 : wantNear;
           camera.updateProjectionMatrix();
         }
       }
@@ -15806,6 +15818,8 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityFair;
       pier.dispose();
       pierRef.current = null;
+      threshold.dispose();
+      loungeThresholdRef.current = null;
       cruise.dispose();
       cruiseRef.current = null;
       cruiseSpawnRef.current = null;
@@ -18655,7 +18669,7 @@ export default function City() {
         onPause={(p) => { heightsPausedRef.current = p; }}
       />
       {/* The Owner's Lounge aboard The World: a room of its own, open over the paused city. */}
-      <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
+      <LoungeDoor openRef={loungeOpenRef} threshold={loungeThresholdRef} player={heightsPlayerRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
       {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
       <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {/* The round door on Vibe Island: The Attic, once the First Drawing is whole. */}

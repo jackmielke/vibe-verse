@@ -171,9 +171,9 @@ if (want("lounge")) {
   const near = await page.evaluate(() => window.__cityCruise.ui().near?.verb);
   const before = await page.evaluate(() => window.__cityDebug.player());
   console.log("near", near);
-  if (!/lounge/i.test(near ?? "")) fails++;
+  if (!/open the door/i.test(near ?? "")) fails++;
   await page.evaluate(() => window.__cityCruise.act());
-  await page.waitForSelector("[data-lounge=ready]", { timeout: 120000 });
+  await page.waitForSelector("[data-lounge=ready]", { timeout: 240000 });
   const url = await page.evaluate(() => window.__lounge.shot(2));
   writeFileSync(`${OUT}/lounge-inside.jpg`, Buffer.from(url.split(",")[1], "base64"));
   await page.keyboard.down("w");
@@ -191,10 +191,10 @@ if (want("lounge")) {
   }
   console.log("inside", JSON.stringify(await page.evaluate(() => window.__lounge.state().at)));
   // Out by the door ("door" as a second mode) or Escape: either way the city walks you out onto the open deck.
-  if (modes.includes("door")) await page.evaluate(() => { window.__lounge.go(5.3, -3.72, Math.PI); window.__lounge.settle(0.1); window.__lounge.act(); window.__lounge.settle(3.7); });
+  if (modes.includes("door")) await page.evaluate(() => { window.__lounge.go(5.3, -3.72, Math.PI); window.__lounge.settle(0.1); window.__lounge.act(); });
   else await page.keyboard.press("Escape");
-  await page.waitForSelector("[data-lounge]", { state: "detached", timeout: 60000 });
-  const deck = await page.waitForFunction(() => { const [x, , z] = window.__cityDebug.player(); return x < 74.5 && z < 435 && !document.querySelector("[data-daylight]"); }, null, { timeout: 90000 }).then(() => true, () => false);
+  await page.waitForSelector("[data-lounge]", { state: "detached", timeout: 240000 });
+  const deck = await page.waitForFunction(() => { const [x, , z] = window.__cityDebug.player(); return x > 92 && x < 97 && z < 435 && !document.querySelector("[data-daylight]"); }, null, { timeout: 90000 }).then(() => true, () => false);
   const after = await page.evaluate(() => window.__cityDebug.player());
   console.log("out on deck", deck, after.slice(0, 3).map((v) => v.toFixed(1)).join(" "), "hook gone", await page.evaluate(() => !window.__lounge));
   if (!deck || Math.abs(after[1] - before[1]) > 0.3) fails++;

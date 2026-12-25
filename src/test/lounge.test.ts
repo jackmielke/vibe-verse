@@ -5,6 +5,9 @@ import { LOUNGE_GUESTS, loungePerson } from "../../supabase/functions/folk-chat/
 import { score } from "@/lounge/audio";
 import { readFileSync } from "node:fs";
 import { WALK_OUT, wayOutAt } from "@/lounge/door";
+import { AFTER, approach, approachTime, EYE, goingIn, goingOut, IN, INSIDE, OUT, WALL, wayRound, type Pose } from "@/lounge/crossing";
+import { LOUNGE as DECK } from "@/city/cruise/layout";
+import { nextHour } from "@/lounge/def";
 import { LOUNGE } from "@/lounge/lounge";
 import { HOLO_PLACES, HOME, heldTo, findPlaces, placeAt, toCity, toTable, viewOf } from "@/lounge/holoMap";
 
@@ -145,6 +148,27 @@ describe("the map on the table", () => {
       const v = same([[c[0] + 0.8, 1, c[2]]], [[c[0], 1, c[2] + 0.8]], turn); expect([v.x, v.z]).toEqual([HOME.x, HOME.z]);
     }
   });
+});
+
+describe("the walk through the door, in one piece", () => {
+  const gap = (a: Pose, b: Pose) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) + Math.abs(a.yaw - b.yaw) + Math.abs(a.fov - b.fov) / 50;
+  const far: Pose = { x: -13, y: 2.6, z: 3.5, yaw: Math.PI - 0.2, pitch: -0.1, fov: 60 };
+  it("comes up to the door from anywhere without going through the walls", () => {
+    for (const [x, z] of [[-13, 3.5], [0, 9], [0, -9], [12, 2], [-9, -8], [9, -9]]) {
+      const way = wayRound(x, z), from = { ...far, x, z }; let was = approach(from, way, 0, 1.7); expect(gap(was, from)).toBeLessThan(1e-6);
+      for (let t = 0; t <= approachTime(way) + 0.1; t += 1 / 60) { const p = approach(from, way, t, 1.7); expect(p.x < 6.4 && p.x > -8.3 && Math.abs(p.z) < 5.7, `${x},${z} at ${t}`).toBe(false); expect(gap(p, was)).toBeLessThan(0.6); was = p; }
+      expect(gap(was, goingIn(0, 1.7).pose)).toBeLessThan(0.01);
+    }
+  });
+  it("never jumps, never meets the leaf, and stops where the room takes over", () => {
+    const way = LOUNGE.wayOut!; const leaf = (p: Pose, open: number) => { const a = open * 1.72, L = way.z1 - way.z0; const tx = way.x - Math.sin(a) * L, tz = way.z0 + Math.cos(a) * L; const k = Math.max(0, Math.min(1, ((p.x - way.x) * (tx - way.x) + (p.z - way.z0) * (tz - way.z0)) / (L * L))); return Math.hypot(p.x - way.x - k * (tx - way.x), p.z - way.z0 - k * (tz - way.z0)); };
+    for (const [end, at] of [[IN.end, (t: number) => goingIn(t, 1.7)], [OUT.end, (t: number) => goingOut({ x: 1, y: EYE, z: 2, yaw: 2.2, pitch: 0, fov: 52 }, way.stand, t, 1.7)]] as const) {
+      let was = at(0); for (let t = 0; t <= end + 1e-9; t += 1 / 60) { const s = at(t); expect(gap(s.pose, was.pose)).toBeLessThan(0.24); expect(leaf(s.pose, s.open), `leaf at ${t}`).toBeGreaterThan(0.25); if (s.pose.x > 5.7 && s.pose.x < 6.5) { expect(s.open).toBeGreaterThan(0.97); expect(Math.abs(s.pose.z - (way.z0 + way.z1) / 2)).toBeLessThan(0.2); } was = s; }
+    }
+    expect(clear(INSIDE.x, INSIDE.z)).toBe(true); expect(goingIn(IN.end, 1.7).pose.x).toBeCloseTo(INSIDE.x); expect(goingOut(far, way.stand, OUT.end, 1.7).pose.x).toBeCloseTo(AFTER.x);
+  });
+  it("is the same door from both sides", () => { const way = LOUNGE.wayOut!; expect([DECK.door.z0, DECK.door.z1, DECK.door.h, DECK.door.leaf]).toEqual([way.z0, way.z1, way.h, way.x]); expect(DECK.x1).toBe(WALL.out); });
+  it("has a noon for a noon outside", () => { const n = mixFor(-1, 1); expect(n.blue).toBeGreaterThan(50); expect(mixFor(0, 1).blue).toBe(0); expect(nextHour(LOUNGE, -1)).toBe(0); expect(nextHour(LOUNGE, 0)).toBe(1); expect(nextHour(LOUNGE, 1)).toBe(-1); });
 });
 
 describe("the way out on deck", () => {

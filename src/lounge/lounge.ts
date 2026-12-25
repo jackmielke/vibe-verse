@@ -11,6 +11,7 @@ uniform sampler2D tWaves;    // slopes of a patch of sea
 uniform vec4 uSkyMix;        // golden weight, blue weight, their k
 uniform float uRoll;
 uniform float uCity;
+uniform float uNoon;         // how much of the middle of the day
 /** Which of the three pictures to believe, by where you are in the room. */
 vec3 whichProbe(vec3 p) {
   float bar = smoothstep(-.7, -1.7, p.z), piano = smoothstep(-1.3, -2.3, p.x) * smoothstep(-.9, .1, p.z);
@@ -30,6 +31,7 @@ vec3 sky(vec3 d, float b) {
   vec2 uv = vec2(.5 + degrees(a) / 190., (el + 1.) / 63.);
   uv = clamp(uv, vec2(.002, .0165), vec2(.998));
   vec3 c = vec3(0.);
+  if (uNoon > 0.) { float h = max(d.y, 0.); c += uNoon * mix(vec3(.12, .29, .62), vec3(.62, .80, .98), exp(-h * 5.5)) * mix(1.5, 1.05, smoothstep(0., .5, h)); }
   if (uSkyMix.x > 0.) c += uSkyMix.x * undo(textureLod(tSkyA, uv, b).rgb, uSkyMix.z);
   if (uSkyMix.y > 0.) c += uSkyMix.y * undo(textureLod(tSkyB, uv, b).rgb, uSkyMix.w);
   return c;
@@ -39,7 +41,13 @@ vec3 sky(vec3 d, float b) {
 /** Sky, sea and horizon. */
 export const OUTSIDE = /* glsl */ `
 uniform float uHeight;
-vec3 deepC() { return uSkyMix.x * vec3(.10, .16, .17) + uSkyMix.y * vec3(.0010, .0022, .0034); }
+vec3 deepC() { return uSkyMix.x * vec3(.10, .16, .17) + uSkyMix.y * vec3(.0010, .0022, .0034) + uNoon * vec3(.010, .085, .13); }
+float puff(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+/** Fair weather: a few clouds a long way up. */
+vec3 clouds(vec3 d, vec3 c) {
+  vec2 p = d.xz / (d.y + .09) * 1.3 + vec2(uTime * .002, 3.7); float n = 0., a = .5; for (int i = 0; i < 5; i++) { n += a * puff(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.; a *= .5; }
+  float k = smoothstep(.50, .80, n) * smoothstep(.0, .10, d.y); return mix(c, vec3(1.55, 1.57, 1.6) * mix(.78, 1.05, smoothstep(.9, .5, n)) * uNoon, k * .85);
+}
 vec2 slope(vec2 p, float d) {
   vec2 s = vec2(0.); float t = uTime;
   s += (texture2D(tWaves, p / 97. + vec2(.012, .007) * t * .5).xy - .5) * 1.15;
@@ -50,7 +58,7 @@ vec2 slope(vec2 p, float d) {
 void main() {
   vec3 d = normalize(vD); float c0 = cos(uRoll), s0 = sin(uRoll); d.yz = mat2(c0, s0, -s0, c0) * d.yz;
   float dip = -.0026; vec3 c;
-  if (d.y > dip) { c = sky(vec3(d.x, max(d.y, 0.), d.z), 0.); }
+  if (d.y > dip) { c = sky(vec3(d.x, max(d.y, 0.), d.z), 0.); if (uNoon > 0.) c = clouds(d, c); }
   else {
     float t = min(uHeight / (-d.y - .0021), 26000.); vec2 p = d.xz * t; vec2 s = slope(p, t);
     vec3 n = normalize(vec3(-s.x, 1., -s.y)), v = -d;
@@ -64,6 +72,7 @@ void main() {
     vec3 h = normalize(v + uSun); vec2 hs = -h.xz / h.y, ds = hs - s * .9; float v2 = .0045 + .012 * far;
     float glint = exp(-dot(ds, ds) / (2. * v2)) / (2. * PI * v2); float Fs = .02 + .98 * pow(1. - max(dot(v, h), 0.), 5.);
     c += uSunE * glint * Fs / max(4. * pow(h.y, 4.) * max(nv, .05), .02) * .010;
+    if (uNoon > 0.) { vec3 hi = normalize(v + vec3(-.35, .82, -.45)); vec2 e = -hi.xz / hi.y - s * 1.15; c += uNoon * vec3(1., .97, .9) * exp(-dot(e, e) / (.012 + .03 * far)) * 1.6; }
     float haze = 1. - exp(-t / 15000.); vec3 hz = sky(normalize(vec3(d.x, .006, d.z)), 1.5); c = mix(c, hz, haze * .92);
     c = mix(c, hz, smoothstep(-.0052, dip, d.y) * .75);
   }
@@ -83,20 +92,20 @@ void main() {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const LOUNGE: RoomDef = {
-  id: "lounge", base: "/lounge/", version: 4, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
+  id: "lounge", noon: true, base: "/lounge/", version: 4, nav: NAV, room: ROOM, start: START, eye: EYE, walk: WALK, solids: SOLIDS, spots: SPOTS, shots: SHOTS, seats: GUEST_SEATS, barLines: BAR_LINES,
   lo: [-6.04, 0, -4.5], hi: [6, 3.04, 4.5], probes: PROBES, air: { lo: [-5.75, 0.08, -4.25], hi: [5.75, 2.28, 4.25], n: [30, 6, 22] },
   sun: SUN, sunE: SUN_E, sunBox: { w: 12.2, h: 4.6, d: 26, at: [0, 1.5, 0], back: 13 }, mix: mixFor,
   // The eye closes a little towards the window, and opens again in the corners.
-  exposure(t, f, at) { const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); return lerp(lerp(1.38, 1.7, t), lerp(0.8, 1.45, t), sea); },
+  exposure(t, f, at) { const sea = Math.max(0, f.x * -1) ** 2 * (at.x < 2 ? 1 : 0.75); if (t < 0) return lerp(1.38, lerp(1.5, 1, sea), -t); return lerp(lerp(1.38, 1.7, t), lerp(0.8, 1.45, t), sea); },
   wayOut: { x: 6, z0: -4.17, z1: -3.27, h: 2.2, stand: { x: 3.9, z: -3.72 } },
   glsl: GLSL, outside: OUTSIDE,
-  uniforms: (blank) => ({ tSkyA: { value: blank }, tSkyB: { value: blank }, tWaves: { value: blank }, uSkyMix: { value: new THREE.Vector4() }, uRoll: { value: 0 }, uCity: { value: 0 }, uHeight: { value: 33 } }),
+  uniforms: (blank) => ({ tSkyA: { value: blank }, tSkyB: { value: blank }, tWaves: { value: blank }, uSkyMix: { value: new THREE.Vector4() }, uRoll: { value: 0 }, uCity: { value: 0 }, uNoon: { value: 0 }, uHeight: { value: 33 } }),
   bind(U, d) { U.tSkyA.value = d.tex.sky_golden; U.tSkyB.value = d.tex.sky_blue; U.tWaves.value = d.tex.waves; },
-  evening(U, w, t, d) { U.uSkyMix.value.set(w.golden, w.blue, d.light.skyk!.golden, d.light.skyk!.blue); U.uCity.value = t * 1.6; },
+  evening(U, w, t, d) { U.uNoon.value = Math.max(0, -t); U.uSkyMix.value.set(w.golden, t < 0 ? 0 : w.blue, d.light.skyk!.golden, d.light.skyk!.blue); U.uCity.value = Math.max(0, t) * 1.6; },
   tick(U, time) { U.uRoll.value = Math.sin(time * 0.42) * 0.0026 + Math.sin(time * 0.27 + 1) * 0.0018; },
   live: createHolo,
   pictures: [{ name: "waves" }, { name: "sky_golden", wrap: false, heavy: true }, { name: "sky_blue", wrap: false, heavy: true }],
   arrive: { undersea: { x: 5.1, z: -1.45, yaw: 0, pitch: -0.02 } },
   notInFloor: ["floor", "rug", "deck", "led", "chart"], twoSided: ["chart", "painting", "paper"],
-  words: { title: "The Owner's Lounge", place: "On the sun deck of The World", opening: "Opening the lounge", day: "Golden hour", night: "Blue hour", dayShort: "Golden", nightShort: "Blue", dayWhat: "Golden hour or blue hour (T)", dayLook: "sunset", nightLook: "night", chat: "lg" },
+  words: { title: "The Owner's Lounge", place: "On the sun deck of The World", opening: "Opening the lounge", noon: "Midday", noonShort: "Midday", day: "Golden hour", night: "Blue hour", dayShort: "Golden", nightShort: "Blue", dayWhat: "Midday, golden hour or blue hour (T)", dayLook: "sunset", nightLook: "night", chat: "lg" },
 };
