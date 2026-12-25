@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-25T17:12:57.498Z",
+ "generated": "2026-12-25T17:33:46.515Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4550,6 +4550,14 @@
  "whatsNew": [
   {
    "date": "2026-12-25",
+   "emoji": "🏗️",
+   "title": "Watch Vibe City get built",
+   "body": "A new Build Replay kiosk stands in Vibe Plaza. Press Watch it and the whole city vanishes down to its streets, then builds itself back in the order it really went in: the downtown towers rise out of the ground, and every place pops in with its name and the day it first appeared, from Vibe Island in June to the newest worlds.",
+   "route": "/city?spawn=replay",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-25",
    "emoji": "🌙",
    "title": "A show every night in Vibe City",
    "body": "Every night at 8:15 PM San Francisco time, the whole city gets called to one spot: The Static Bloom headlining the Vibe Bowl, Big Steel launching at Cape Vibe, or the Bureau's Big Raid at 8:30. Ten minutes before, a beam of light marks the spot and Go there takes you straight in. Every show ends in fireworks.",
@@ -5018,14 +5026,6 @@
    "title": "The Nova Beam: a way up to Planet Nova",
    "body": "A glowing beam now runs from the corner of the Vibe Spaceport straight up to Planet Nova. Stand on the pad and press E to float up, no ship needed, and ride it back down from Nova's plaza. Kai Mielke's idea.",
    "route": "/city?spawn=spaceport",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-21",
-   "emoji": "🎢",
-   "title": "Ride the Hypernova and the Starliner with friends",
-   "body": "On the Hypernova coaster you now sit next to a friend who is already aboard, with music and a little camera shake on the drops. Friends on the Starliner fly in a ship you can see. The cinema no longer jumps back to the start of the saga when a film ends, and lights in the city fade in and out instead of popping. Ideas from Kai and Mike Mielke.",
-   "route": "/city?spawn=coaster",
    "world": "Vibe City"
   }
  ]
