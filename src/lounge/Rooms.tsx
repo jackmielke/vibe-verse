@@ -8,8 +8,8 @@ import type { RoomDef } from "./def";
 import { LOUNGE } from "./lounge";
 import LoungeScreen, { type LoungeScreenProps } from "./LoungeScreen";
 
-export type RoomId = "lounge" | "undersea";
-const ROOMS: Record<RoomId, () => Promise<RoomDef>> = { lounge: () => Promise.resolve(LOUNGE), undersea: () => import("@/undersea/undersea").then((m) => m.UNDERSEA) };
+export type RoomId = "lounge" | "undersea" | "attic";
+const ROOMS: Record<RoomId, () => Promise<RoomDef>> = { lounge: () => Promise.resolve(LOUNGE), undersea: () => import("@/undersea/undersea").then((m) => m.UNDERSEA), attic: () => import("@/attic/attic").then((m) => m.ATTIC) };
 
 export default function Rooms({ first = "lounge", blue = 0, ...rest }: Omit<LoungeScreenProps, "def" | "onRoom"> & { first?: RoomId }) {
   const [at, setAt] = useState<{ id: RoomId; from: string | null; blue: number }>({ id: first, from: null, blue }); const [def, setDef] = useState<RoomDef | null>(first === "lounge" ? LOUNGE : null); const [dark, setDark] = useState(false); const wait = useRef(0);

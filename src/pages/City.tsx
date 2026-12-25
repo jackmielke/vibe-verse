@@ -197,6 +197,8 @@ import { CruiseHud } from "@/city/cruise/CruiseHud";
 import { LoungeDoor } from "@/lounge/LoungeDoor";
 import { clearDaylight } from "@/lounge/daylight";
 import { BridgeDoor } from "@/bridge/BridgeDoor";
+import { FirstDoor } from "@/mystery/FirstDoor";
+import { buildFirstDoor, type FirstDoorWorld } from "@/mystery/islandDoor";
 import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
 import { FairHud } from "@/city/fair/FairHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
@@ -587,6 +589,7 @@ function shortClipName(raw: string) {
  */
 const DIRECT_SPAWNS = new Set([
   "island",
+  "firstdoor",
   "gravity",
   "gravitygate",
   "flipper",
@@ -1610,6 +1613,9 @@ export default function City() {
   const cityShownRef = useRef(false);
   const loungeUpRef = useRef(false);
   const bridgeOpenRef = useRef<(() => void) | null>(null);
+  // The round door from the First Drawing (src/mystery), in Vibe Island's Grove.
+  const firstDoorRef = useRef<FirstDoorWorld | null>(null);
+  const firstDoorSpawnRef = useRef<(() => void) | null>(null);
   // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
   const fairRef = useRef<Fair | null>(null);
   const fairSpawnRef = useRef<((k?: FairSpawn) => void) | null>(null);
@@ -3516,6 +3522,11 @@ export default function City() {
       lowDetail: smallScreen,
     });
     scene.add(island.group);
+    // The round door from the First Drawing, by the Dream Tree (src/mystery).
+    const firstDoor = buildFirstDoor({ cx: ISLAND_X, cz: ISLAND_Z, top: ISLAND_TOP });
+    scene.add(firstDoor.group);
+    district.boxes.push(...firstDoor.boxes);
+    firstDoorRef.current = firstDoor;
     // Let React drive the SnackFe kiosk board; paint the opening state.
     islandSnackRef.current = (g, o, jb) => island.setSnackMenu(g, o, jb);
     island.setSnackMenu(Math.max(0, Math.round(vibeBalanceRef.current)), {});
@@ -10260,6 +10271,16 @@ export default function City() {
       rideAt: (t: string) => park.rideAt(t),
     };
     // /city?spawn=lifestar|commandcenter|cradle|lifelift.
+    firstDoorSpawnRef.current = () => {
+      const at = firstDoorRef.current?.spawn();
+      if (!at) return;
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
     lifeStarSpawnRef.current = (where) => {
       const at = lifeStar.spawn(where);
       player.position.copy(at.pos);
@@ -15763,6 +15784,9 @@ export default function City() {
       lifeStarRef.current = null;
       lifeStarActRef.current = null;
       lifeStarSpawnRef.current = null;
+      firstDoorSpawnRef.current = null;
+      firstDoorRef.current?.dispose();
+      firstDoorRef.current = null;
       lifeStarUiRef.current = null;
       delete (window as unknown as Record<string, unknown>).__cityLifeStar;
       burjRef.current = null;
@@ -16140,6 +16164,7 @@ export default function City() {
       else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport") spaceportSpawnRef.current?.(spawn);
       else if (spawn === "park" || spawn === "vibepark" || spawn === "themepark") parkSpawnRef.current?.();
       else if (spawn === "lifestar") lifeStarSpawnRef.current?.("dock");
+      else if (spawn === "firstdoor") firstDoorSpawnRef.current?.();
       else if (spawn === "lifelift") lifeStarSpawnRef.current?.("shore");
       else if (spawn === "commandcenter") lifeStarSpawnRef.current?.("bridge");
       else if (spawn === "cradle") lifeStarSpawnRef.current?.("cradle");
@@ -18633,6 +18658,8 @@ export default function City() {
       <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
       {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
       <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
+      {/* The round door on Vibe Island: The Attic, once the First Drawing is whole. */}
+      <FirstDoor world={firstDoorRef} player={heightsPlayerRef} show={entered} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {entered && npcTarget === null && !hush.prompts && (
         /*
          * On a touchscreen the joystick (bottom-left) and the jump button

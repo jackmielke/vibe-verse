@@ -6,6 +6,7 @@
  * (half float, multisampled), the settling pass while you stand still, bloom,
  * and the lens. The light is mixed only when the evening changes.
  */
+import { findPiece, type PieceId } from "@/mystery/firstDrawing";
 import * as THREE from "three";
 import { loadRoom, LOOKS, type Mat, type RoomData } from "./room";
 import { BLEND_FRAG, COMMON, DOWN_FRAG, FLAT_VERT, GLASS_FRAG, LENS_FRAG, OUTSIDE_VERT, PANE_FRAG, ROOM_DEPTH_FRAG, SETTLE_FRAG, SURFACE_FRAG, SURFACE_VERT, UP_FRAG, forRoom } from "./shaders";
@@ -203,6 +204,8 @@ export function createLounge(o: LoungeOptions): Lounge {
     if (s.kind === "piano") { sound().toggle(); return; } if (s.sound) sound()[s.sound]();
     if (s.kind === "sit") { seat = s; walkTo = null; if (s.seat) look.yaw = near(at.yaw, s.seat.yaw), look.pitch = -0.02; return; }
     if (s.kind === "bar") { const i = (said.bar = (said.bar ?? -1) + 1); const L = def.barLines ?? s.lines ?? []; if (L.length) say(L[i % L.length]); sound().ice(); return; }
+    // A piece of the First Drawing, hidden here (src/mystery): found once, then the spot is itself again.
+    if (s.piece && findPiece(s.piece as PieceId)) { if (s.pieceLine) say(s.pieceLine); return; }
     if (s.lines) { const i = (said[s.id] = (said[s.id] ?? -1) + 1); say(s.lines[i % s.lines.length]); }
   }
   // ---- Out on deck: a hand on the lever, the evening comes in, and you walk into it.

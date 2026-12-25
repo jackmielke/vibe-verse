@@ -8,7 +8,7 @@ export interface RoomBox { x0: number; x1: number; z0: number; z1: number; h: nu
 /** Things you walk round: boxes [x0, z0, x1, z1], or round ones with r. */
 export type Solid = { box: [number, number, number, number] } | { x: number; z: number; r: number };
 export type SpotKind = "piano" | "bar" | "sit" | "read" | "door" | "lamp" | "desk";
-export interface Spot { id: string; kind: SpotKind; x: number; z: number; r: number; verb: string; /** What the same key does while the music plays. */ shut?: string; /** What you hear when you use it. */ sound?: "song"; /** Of a door: the room behind it, or out if left out. */ to?: string; look?: [number, number, number]; seat?: { x: number; y: number; z: number; yaw: number }; lines?: string[] }
+export interface Spot { id: string; kind: SpotKind; x: number; z: number; r: number; verb: string; /** What the same key does while the music plays. */ shut?: string; /** What you hear when you use it. */ sound?: "song"; /** Of a door: the room behind it, or out if left out. */ to?: string; look?: [number, number, number]; /** A piece of the First Drawing hidden here (src/mystery), and what you see as you find it. */ piece?: string; pieceLine?: string; seat?: { x: number; y: number; z: number; yaw: number }; lines?: string[] }
 export interface Shot { a: [number, number, number]; at: [number, number, number]; b: [number, number, number]; bt: [number, number, number]; fov: number; s: number; blue?: number }
 /**
  * Where a guest may sit: the hips' place, the seat's top, which way they face

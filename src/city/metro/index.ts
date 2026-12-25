@@ -23,6 +23,7 @@
  *
  * No real lights (the Glitch Guard rule): every glow is emissive or basic.
  */
+import { findPiece, hasPiece } from "@/mystery/firstDrawing";
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import type { Bench } from "../seats";
@@ -74,7 +75,8 @@ export type MetroAction =
   | "clock"
   | "watch"
   | "cruiser"
-  | "coin";
+  | "coin"
+  | "scrap";
 
 export interface MetroUi {
   /** Under the city (anywhere in the metro or The Hollow). */
@@ -1351,7 +1353,8 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
 
   type Act = { kind: MetroAction; emoji: string; label: string };
   const actionAt = (p: THREE.Vector3): Act | null => {
-    if (riding) return null;
+    // The First Drawing: on the Ghost Line, something is taped under a seat (src/mystery).
+    if (riding) return riding.line.id === "ghost" && !hasPiece("ghost") ? { kind: "scrap", emoji: "🖍️", label: "Look under the seat" } : null;
     if (watching) return { kind: "watch", emoji: "📺", label: watching.index < CAMS.length - 1 ? "Next camera" : "Stand up" };
     if (atStairs(p, KIOSK_PLAZA, 2)) return { kind: "down-plaza", emoji: "🚇", label: "Take the stairs down to the Vibe Metro" };
     if (atStairs(p, KIOSK_PIER, 3)) return { kind: "down-pier", emoji: "🚇", label: "Take the stairs down to the Vibe Metro" };
@@ -1636,6 +1639,10 @@ export function buildMetro(opts: { lowDetail?: boolean; boxes?: WorldBox[] } = {
           say(line.id === "ghost" ? "The doors close by themselves. Nobody else gets on." : `Vibe Line to ${line.stops[s.at === 0 ? 1 : 0].name}. Stand clear of the doors.`);
           return null;
         }
+        case "scrap":
+          say("Somebody taped something under the seat. Nobody else would ever have found it.", 5);
+          findPiece("ghost");
+          return null;
         case "clock":
           hollowOpen = true;
           try {

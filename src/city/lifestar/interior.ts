@@ -36,6 +36,7 @@ import {
   SEALED,
   STACKS,
   firstAt,
+  DRAWING_FRAME,
   memoryPad,
   type RoomId,
 } from "./layout";
@@ -403,6 +404,13 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       k.sign(uv, 3.6, 1.44, p.side * 10.75, -8.2, p.z, yaw);
     });
     k.sign(signText(atlas, 700, 110, "THE CRADLE", "please bring sparks", "#7dffc8"), 9, 1.4, 0, DECK + 10.3, r.z1 - 0.7, PI);
+    // The one exhibit that is not about machines: an empty frame by the dock door (src/mystery, the First Drawing).
+    {
+      const [fx, fy, fz] = DRAWING_FRAME;
+      k.box(2.3, 1.75, 0.06, fx, fy, fz + 0.03, 0x14161f);
+      for (const [w, h, dx, dy] of [[2.6, 0.16, 0, 0.95], [2.6, 0.16, 0, -0.95], [0.16, 2.06, 1.22, 0], [0.16, 2.06, -1.22, 0]] as const) k.box(w, h, 0.12, fx + dx, fy + dy, fz + 0.06, GOLD, { mat: "glow", gain: 0.9 });
+      k.sign(signText(atlas, 420, 110, "THE FIRST DRAWING", "on loan. never returned", "#ffd166"), 2.7, 0.7, fx, fy - 1.55, fz + 0.04, 0);
+    }
     k.finish("hall");
   }
 

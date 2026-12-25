@@ -37,7 +37,7 @@ vec3 sky(vec3 d, float b) {
 `;
 
 /** Sky, sea and horizon. */
-const OUTSIDE = /* glsl */ `
+export const OUTSIDE = /* glsl */ `
 uniform float uHeight;
 vec3 deepC() { return uSkyMix.x * vec3(.10, .16, .17) + uSkyMix.y * vec3(.0010, .0022, .0034); }
 vec2 slope(vec2 p, float d) {

@@ -36,7 +36,7 @@ export interface RoomDef extends RoomShape {
   /** Where its files are served, with a slash at both ends, and a number bumped whenever they change. */
   base: string; version: number;
   room: RoomBox; nav: Nav; start: { x: number; z: number; yaw: number; pitch: number }; eye: number; walk: number;
-  shots: Shot[]; seats: GuestSeat[]; barLines?: string[]; hellos?: string[];
+  shots: Shot[]; seats: GuestSeat[]; /** false: nobody can be invited in (no Guests button). */ guests?: false; barLines?: string[]; hellos?: string[];
   /** The inside of the box reflections are bent to, and the three places they were taken from. */
   lo: V3; hi: V3; probes: V3[];
   /** The baked light in the air (bake.py, air): corners and counts. */

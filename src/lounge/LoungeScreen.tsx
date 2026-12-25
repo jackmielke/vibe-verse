@@ -66,7 +66,7 @@ export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, bl
           {!map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", right: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}>
             <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? (phone ? def.words.dayShort : def.words.day) : phone ? def.words.nightShort : def.words.night}</Btn>
             <Btn tight={phone} title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{phone ? "Lamps" : lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
-            <Btn tight={phone} title="Who is here" onClick={() => setList((v) => !v)}>Guests</Btn>
+            {def.guests !== false && <Btn tight={phone} title="Who is here" onClick={() => setList((v) => !v)}>Guests</Btn>}
             {hud?.vr !== "no" && hud?.vr && <Btn tight={phone} strong title="Step in with your headset" onClick={() => eng.current?.vr()}>{hud.vr === "on" ? "Leave VR" : "Enter VR"}</Btn>}
             <Btn tight={phone} title="A slow look round (C)" onClick={() => eng.current?.cinema(true)}>{phone ? "View" : "Take it in"}</Btn>
           </div>}

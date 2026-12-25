@@ -45,6 +45,17 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-25-first-drawing",
+    date: "2026-12-25",
+    emoji: "🖍️",
+    title: "A mystery: The First Drawing",
+    body: "The first thing ever drawn in the Vibe Verse was torn in four and hidden across four worlds. Each piece you find tells you where the next one is, and your journal keeps track in the profile menu. Put it back together and a door opens somewhere nobody has been. Start deep inside the Great Pyramid.",
+    tag: "new",
+    route: "/city?spawn=pyramid",
+    world: "Vibe City",
+    image: "/whatsnew/2026-12-25-first-drawing.jpg",
+  },
+  {
     id: "2026-12-25-build-replay",
     date: "2026-12-25",
     emoji: "🏗️",

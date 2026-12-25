@@ -256,6 +256,8 @@ export const FIRSTS: Array<{ id: string; year: string; title: string; body: stri
   { id: "chat", year: "2022", title: "Everybody says hello", body: "ChatGPT opens to the public at the end of November. About a million people try it in five days, and dinner conversations are never the same." },
   { id: "next", year: "Next", title: "Reserved", body: "This one is empty on purpose. The next first is waiting in the Cradle, just through that door. It needs six sparks, and it needs somebody to bring them." },
 ];
+/** An empty gilt frame on the hall's dock wall, beside the door: the First Drawing hung here once (src/mystery). x, y, z of its middle. */
+export const DRAWING_FRAME = [-8.4, DECK + 2.9, -83.9] as const;
 /** Where each stands: down both walls of the hall. */
 export function firstAt(i: number): { x: number; z: number; side: 1 | -1 } {
   const side = i % 2 === 0 ? -1 : 1;

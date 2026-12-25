@@ -36,7 +36,7 @@ export const SPOTS: Spot[] = [
   { id: "bar", kind: "bar", x: 4.98, z: 0.33, r: 1.35, verb: "Order something cold", look: [5.5, 1.1, 1.0] },
   { id: "chair", kind: "sit", x: -0.75, z: -0.95, r: 0.7, verb: "Sit by the glass", look: [-0.75, 0.6, -1.72], seat: { x: -0.8, y: 1.12, z: -1.72, yaw: 1.05 } },
   { id: "chair2", kind: "sit", x: 1.35, z: -1.0, r: 0.7, verb: "Sit by the glass", look: [1.35, 0.6, -1.78], seat: { x: 1.4, y: 1.12, z: -1.78, yaw: 2.2 } },
-  { id: "hatch", kind: "read", x: 6.3, z: -1.35, r: 0.7, verb: "Try the hatch", look: [7, 1.2, -1.35], lines: ["The wheel gives a quarter turn and stops. Through the little window, another gallery, dark, with dust sheets on the chairs.", "A card in the frame says Back Soon. The ink has faded to the colour of tea."] },
+  { id: "hatch", kind: "read", x: 6.3, z: -1.35, r: 0.7, verb: "Try the hatch", look: [7, 1.2, -1.35], piece: "undersea", pieceLine: "Something is tucked behind the Back Soon card.", lines: ["The wheel gives a quarter turn and stops. Through the little window, another gallery, dark, with dust sheets on the chairs.", "A card in the frame says Back Soon. The ink has faded to the colour of tea."] },
 ];
 export const BAR_LINES = [
   "A Tide Pool: lime, cucumber, sea salt on the rim. The ice is shaped like a whale. Of course it is.",

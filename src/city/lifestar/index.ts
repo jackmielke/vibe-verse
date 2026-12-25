@@ -14,6 +14,7 @@
  * City gives it the player's feet each frame; when `update` returns a point,
  * the station is carrying you and your feet go there.
  */
+import { findPiece, hasPiece } from "@/mystery/firstDrawing";
 import * as THREE from "three";
 import {
   BEAM,
@@ -58,6 +59,7 @@ import {
   dockPath,
   dockable,
   firstAt,
+  DRAWING_FRAME,
   giggleAt,
   hullPush,
   keepCam,
@@ -635,6 +637,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (deps.bridge && by([BRIDGE_DOOR[0], BRIDGE_Y, BRIDGE_DOOR[2] - 1.5], 3)) return { id: "deck", label: "🌍 Step onto the bridge" };
         break;
       case "hall": {
+        if (by([DRAWING_FRAME[0], DECK, DRAWING_FRAME[2] + 1.2], 2.6)) return { id: "frame", label: hasPiece("lifestar") ? "🖼️ The First Drawing (on loan)" : "🖼️ Look behind the empty frame" };
         let best = -1, bd = 3.1;
         FIRSTS.forEach((_, i) => {
           const f = firstAt(i);
@@ -685,6 +688,10 @@ export function buildLifeStar(deps: LifeStarDeps) {
         audio.blip();
         break;
       }
+      case "frame":
+        if (findPiece("lifestar")) audio.bell(5, 0.1);
+        else say("The First Drawing", "On loan from a private collection. It was meant to come back in a week. The frame has waited ever since.", "#ffd166", [DRAWING_FRAME[0], DECK, DRAWING_FRAME[2]], 12);
+        break;
       case "first": {
         const f = FIRSTS[arg];
         const p = firstAt(arg);

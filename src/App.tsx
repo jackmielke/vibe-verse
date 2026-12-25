@@ -15,6 +15,7 @@ import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
 import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
+import MysteryHost from "./mystery/MysteryHost";
 import ChatHost from "./chat/ChatHost";
 import DailyHost from "./whatsnew/DailyHost";
 import InviteResume from "./lib/inviteResume.tsx";
@@ -129,6 +130,7 @@ const Ski = lazy(() => import("./pages/Ski.tsx"));
 const Glowtide = lazy(() => import("./pages/Glowtide.tsx"));
 const OwnersLounge = lazy(() => import("./pages/OwnersLounge.tsx"));
 const UnderseaLounge = lazy(() => import("./pages/UnderseaLounge.tsx"));
+const TheAttic = lazy(() => import("./pages/TheAttic.tsx"));
 const LifeStarBridge = lazy(() => import("./pages/LifeStarBridge.tsx"));
 const Gravity = lazy(() => import("./pages/Gravity.tsx"));
 const CannonRun = lazy(() => import("./pages/CannonRun.tsx"));
@@ -203,7 +205,7 @@ const IN_CABINET = (() => {
     world: a clean broadcast with no UI at all. */
 /* /beyond is the Monolith's secret world: not in the registry on purpose,
     so it is listed here by hand. */
-const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond", "/chats"]);
+const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond", "/chats", "/the-attic"]);
 
 const AppChrome = () => {
   const { pathname, search } = useLocation();
@@ -325,6 +327,8 @@ const App = () => (
           <WhatsNewHost />
           {/* Vibe Chat (the Lobby and direct messages, chosen words only) as a sheet over any page. See src/chat. */}
           <ChatHost />
+          {/* The First Drawing: four torn pieces hidden across the worlds, and the journal that puts them together. See src/mystery. */}
+          <MysteryHost />
           {/* The Daily: a short film of what changed. It stays closed until
               somebody opens New, or arrives with `?daily`. See src/whatsnew/daily.ts. */}
           <DailyHost />
@@ -540,6 +544,7 @@ const App = () => (
             <Route key={path} path={path} element={<Gravity />} />
           ))}
           <Route path="/undersea-lounge" element={<UnderseaLounge />} />
+          <Route path="/the-attic" element={<TheAttic />} />
           {["/owners-lounge", "/lounge"].map((path) => (
             <Route key={path} path={path} element={<OwnersLounge />} />
           ))}

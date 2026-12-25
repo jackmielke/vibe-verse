@@ -2174,6 +2174,47 @@ reef, fish, turtle, snow and whales; `undersea.ts` the `RoomDef`).
   t=27 room=undersea` (`mix` is night with the lamps on, `blue` without; t = 27 puts the whale in front of the
   glass). Tested in `src/test/undersea.test.ts`.
 
+## The First Drawing (one mystery across the worlds)
+
+The first thing ever drawn in the Vibe Verse ("me and Vibey", a chick beside a
+cardboard house with a round door, under a red DENIED stamp) was torn in four
+and hidden in four worlds (Jack, Dec 25 2026: "one big mystery"). Each piece's
+back, in the Grand Inspector's hand, says where the next one is; the four make
+a loop, so any piece can be found first. Whole, it opens the round door on Vibe
+Island and The Attic behind it. `src/mystery/` (`firstDrawing.ts` pure: pieces,
+lines, state; `Drawing.tsx` the SVG; `MysteryHost.tsx` the found card and the
+journal, mounted once in App; `islandDoor.ts` the house; `FirstDoor.tsx` its
+button and E) plus `src/attic/` (the room).
+
+- **Where the pieces are**: the Great Pyramid (by the sarcophagus in the King's
+  Chamber once the lid is off, `src/city/wilds`), the Ghost Line (riding it, Look
+  under the seat, `src/city/metro`), the Life Star (the empty frame in the Hall
+  of Firsts, `DRAWING_FRAME`, `src/city/lifestar`), the Undersea Lounge (the
+  hatch spot's `piece`, `src/undersea/layout.ts`; any photoreal room spot can
+  carry one, `engine.ts` act).
+- **This device only**: localStorage `vv.firstDrawing` (`found`, `visited`). No
+  coins, no database, no voices. `findPiece(id)` fires `vv:first-drawing`, which
+  MysteryHost turns into the card; the profile menu shows the journal once a
+  piece is found.
+- **The round door** is a cardboard house in the Grove between Trader Joe's and
+  the Dream Tree (`FIRST_DOOR`, island coordinates). Crayon on the wall until
+  the drawing is whole, then a blue door with a warm seam and halo (emissive,
+  no lights). `?spawn=firstdoor` stands you at it. `/the-attic` is the room on
+  its own, deliberately not in the registry.
+- **The Attic** is a third photoreal room on the lounge's engine (`ATTIC` in
+  `src/attic/attic.ts`, files in `public/attic/`): rafters, a round window over
+  the sea at the lounge's sunset, the cardboard city on a rug, the drawing taped
+  back together with a green YES, the chick's first clipboard. `guests: false`
+  hides the Guests button there. Rebuild: lounge `skybase.py`, `sky.py`,
+  `textures.py` into `<work>/tex`, then `npx vite-node
+  scripts/lounge/attic/drawing.mts <work>/tex/drawing_raw.png`,
+  `attic/textures.py <work>/tex`, `attic/bake_all.sh <work>` (build, prep,
+  maps, probes, air; about an hour), then with `ROOM=attic` `encode.py <work>
+  public/attic` (one picture at a time with `ONLY=`) and `pack.mjs <work>
+  public/attic`. Bump `version` in `attic.ts` when `public/attic/` changes.
+- Check: `node scripts/mystery-check.mjs <dir>` finds all four through
+  `window.__mystery` (`state`, `find`, `reset`, `journal`) and opens the door.
+
 ## The Life Star Bridge (`/life-star-bridge`, a photoreal room in orbit)
 
 The Life Star's bridge as one room built to look like a photograph (Jack, Dec 24
