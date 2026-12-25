@@ -10840,7 +10840,7 @@ export default function City() {
           hearts: number; bossHp: number; boss: string; bossDist: number;
           bossAt: [number, number, number];
         };
-        snapshot: (near?: number) => string;
+        snapshot: (near?: number, type?: string) => string;
         census: () => unknown;
         memory: () => unknown;
         indoorsAt: (x: number, y: number, z: number) => string | null;
@@ -11099,14 +11099,14 @@ export default function City() {
         heavy.sort((a, b) => b[1] - a[1]);
         return { guard: glitchGuard.stats(), info, point, pointVisible, spot, casters, meshes, pixelRatio: renderer.getPixelRatio(), top, heavy: heavy.slice(0, 20) };
       },
-      snapshot: (near?: number) => {
+      snapshot: (near?: number, type = "image/png") => {
         const prev = camera.near;
         if (near !== undefined) {
           camera.near = near;
           camera.updateProjectionMatrix();
         }
         renderer.render(scene, camera);
-        const url = canvas.toDataURL("image/png");
+        const url = canvas.toDataURL(type, 0.92);
         if (near !== undefined) {
           camera.near = prev;
           camera.updateProjectionMatrix();
@@ -11150,6 +11150,9 @@ export default function City() {
       },
       camPose: () => ({
         near: camera.near,
+        far: camera.far,
+        fogNear: (scene.fog as THREE.Fog | null)?.near,
+        fogFar: (scene.fog as THREE.Fog | null)?.far,
         dist: camDist,
         pitch: camPitch,
         yaw: camYaw,

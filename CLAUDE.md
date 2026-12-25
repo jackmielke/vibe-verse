@@ -1751,9 +1751,16 @@ the orbit; `index.ts` the kiosk, the pieces, sparkles and the camera;
   only, collision untouched). The clouds are hidden for the whole replay.
 - `?spawn=replay`; a 🏗️ pin on the live map. `window.__cityReplay.{play, stop,
   seek, film, ui, debug, go, canAct}`; `node scripts/city-replay.mjs <dir>`
-  plays it and photographs moments, `node scripts/city-replay-film.mjs <dir>
-  from=2 to=20 fps=12` films it frame by frame (`film(dt)` holds the clock).
-  Tested in `src/test/cityBuildReplay.test.ts`.
+  plays it and photographs moments. **Filming it**: `node
+  scripts/city-replay-film.mjs <dir> [from=0] [to=end] [fps=24]` takes over
+  the page's clock (`performance.now`, `Date.now`, `requestAnimationFrame`)
+  and steps the whole city exactly 1/fps per frame, so water, cars and clouds
+  move as smoothly as the replay (filming in real time under SwiftShader made
+  them jump seconds a frame: Jack found the first clip glitchy). About 2 s a
+  frame at 960x540, so the whole replay is about an hour. Then
+  `python3 scripts/city-replay-cut.py <dir> out.mp4` draws the HUD's
+  captions back on from the `ui.json` it wrote. The same clock trick works
+  for filming anything in /city. Tested in `src/test/cityBuildReplay.test.ts`.
 
 ## The live map (minimap and full map)
 
