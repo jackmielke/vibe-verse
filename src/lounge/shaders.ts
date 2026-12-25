@@ -460,7 +460,7 @@ precision highp float;
 varying vec2 v;
 uniform sampler2D t, glow;
 uniform vec2 size;
-uniform float uExposure, uTime, uGrain, uFade, uBloom;
+uniform float uExposure, uTime, uGrain, uFade, uBloom, uVig;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 uniform sampler2D tFilm;
 /** Blender's AgX with a medium high contrast look, asked for 32 x 32 x 32 colours (scripts/lounge/film.py). */
@@ -471,7 +471,7 @@ vec3 film(vec3 c) {
 void main() {
   vec2 px = 1. / size; vec3 c = texture2D(t, v).rgb;
   vec3 b = texture2D(glow, v).rgb; c = mix(c, b, uBloom);
-  vec2 q = (v - .5) * vec2(size.x / size.y, 1.); float vig = 1. / pow(1. + dot(q, q) * .32, 2.); c *= vig * uExposure;
+  vec2 q = (v - .5) * vec2(size.x / size.y, 1.); float vig = 1. / pow(1. + dot(q, q) * .32 * uVig, 2.); c *= vig * uExposure;
   c = film(c); float g = hash(gl_FragCoord.xy + fract(uTime * 7.13) * 311.) + hash(gl_FragCoord.yx + fract(uTime * 3.7) * 173.) - 1.;
   c += g * uGrain * (1. - .6 * abs(2. * dot(c, vec3(.333)) - 1.)); c += (hash(gl_FragCoord.xy + 5.) - .5) / 255.;
   gl_FragColor = vec4(c * uFade, 1.);

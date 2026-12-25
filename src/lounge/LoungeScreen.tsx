@@ -21,13 +21,13 @@ const BODY = "Manrope, system-ui, sans-serif";
 export interface LoungeScreenProps { /** Another room to run with the same doors and buttons. */ def?: RoomDef; onLeave(): void; /** Off to a place in Vibe City, by its `?spawn=`. */ onTravel?(spawn: string): void; /** Through a door to another of the rooms, at this hour. */ onRoom?(to: string, blue: number): void; leaveLabel: string; /** 0 golden hour, 1 blue hour. */ blue?: number; over?: boolean; bare?: boolean }
 
 export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, blue = 0, over = false, bare = false, def = LOUNGE }: LoungeScreenProps) {
-  const host = useRef<HTMLDivElement>(null); const eng = useRef<Lounge | null>(null); const leave = useRef(onLeave); leave.current = onLeave; const room = useRef(onRoom); room.current = onRoom; const hour = useRef(blue);
+  const host = useRef<HTMLDivElement>(null); const eng = useRef<Lounge | null>(null); const leave = useRef(onLeave); leave.current = onLeave; const travel = useRef(onTravel); travel.current = onTravel; const room = useRef(onRoom); room.current = onRoom; const hour = useRef(blue);
   const [phone] = useState(isPhone); const [f, setF] = useState(0); const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [hud, setHud] = useState<LoungeHud | null>(null); const [hint, setHint] = useState(true); const [run, setRun] = useState(0); const [list, setList] = useState(false);
 
   useEffect(() => {
     if (!host.current) return; setReady(false); setFailed(false); setF(0);
     let e: Lounge | null = null;
-    try { e = createLounge({ def, container: host.current, phone, blue, bare, swallowKeys: over, onProgress: setF, onReady: () => setReady(true), onHud: (h) => { hour.current = h.blue; setHud(h); }, onDoor: (to) => (to && room.current ? room.current(to, hour.current) : leave.current()), onError: (x) => { console.error("[lounge]", x); setFailed(true); } }); eng.current = e; } catch (x) { console.error("[lounge]", x); setFailed(true); }
+    try { e = createLounge({ def, container: host.current, phone, blue, bare, swallowKeys: over, onProgress: setF, onReady: () => setReady(true), onHud: (h) => { hour.current = h.blue; setHud(h); }, onTravel: travel.current ? (s) => travel.current?.(s) : undefined, onDoor: (to) => (to && room.current ? room.current(to, hour.current) : leave.current()), onError: (x) => { console.error("[lounge]", x); setFailed(true); } }); eng.current = e; } catch (x) { console.error("[lounge]", x); setFailed(true); }
     return () => { eng.current = null; e?.dispose(); };
     // The evening you arrive in is the one you came through the door with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,6 +65,7 @@ export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, bl
             <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? (phone ? def.words.dayShort : def.words.day) : phone ? def.words.nightShort : def.words.night}</Btn>
             <Btn tight={phone} title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{phone ? "Lamps" : lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
             <Btn tight={phone} title="Who is here" onClick={() => setList((v) => !v)}>Guests</Btn>
+            {hud?.vr !== "no" && hud?.vr && <Btn tight={phone} strong title="Step in with your headset" onClick={() => eng.current?.vr()}>{hud.vr === "on" ? "Leave VR" : "Enter VR"}</Btn>}
             <Btn tight={phone} title="A slow look round (C)" onClick={() => eng.current?.cinema(true)}>{phone ? "View" : "Take it in"}</Btn>
           </div>}
           {list && !film && <GuestList phone={phone} guests={hud?.guests ?? []} full={!!hud?.full} onInvite={(id) => { eng.current?.invite(id); setHint(false); }} onHome={(k) => eng.current?.sendHome(k)} onEverybodyHome={() => eng.current?.allHome()} onClose={() => setList(false)} />}

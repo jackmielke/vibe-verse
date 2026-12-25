@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import type { Desk, DeskInfo, Live, LiveContext } from "./def";
 import { CARS, buildTrack, carIndex, headIndex, lapClock } from "@/city/park/track";
-import { FAR, HOLO_PLACES, HOME, NEAR, placeAt, toCity, toTable, viewOf, type HoloPlace, type V3, type View } from "./holoMap";
+import { FAR, HOLO_PLACES, HOME, NEAR, heldTo, placeAt, toCity, toTable, viewOf, type HoloPlace, type V3, type View } from "./holoMap";
 
 const FILE = "holo.bin";
 const LO: V3 = [-1200, -64, -1000], HI: V3 = [1200, 704, 1000];
@@ -121,7 +121,7 @@ export function createHolo(c: LiveContext): Live {
   const { scene, U, phone } = c; const group = new THREE.Group(); group.visible = false; scene.add(group); const trash: { dispose(): void }[] = [];
   let reach = 0.84; const mid: V3 = [TABLE.x, 0.7, TABLE.z];
   const view: View = { x: HOME.x, y: HOME.y, z: HOME.z, r: HOME.r, turn: 0.55 }, want: View = { ...view };
-  let open = false, up = 0, cap = 0.56, spin = 0, touched = false, tilt = 0.32, wantTilt = 0.32, hover: string | null = null, pick: HoloPlace | null = null, pickK = 0, loaded = false, loading: Promise<void> | null = null, dead = false;
+  let open = false, up = 0, cap = 0.56, spin = 0, touched = false, tilt = 0.32, wantTilt = 0.32, hover: string | null = null, pick: HoloPlace | null = null, pickK = 0, loaded = false, loading: Promise<void> | null = null, dead = false, lifted = false;
   const coaster = buildTrack();
   const S = { uMap: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Vector2(1, 0) }, uDisc: { value: new THREE.Vector4(mid[0], mid[1], mid[2], reach) }, uUp: { value: 0 }, uCap: { value: 0.56 }, uTime: U.uTime, uPick: { value: new THREE.Vector4(0, 0, 1, 0) }, uEye: U.uEye };
   const add = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
@@ -210,11 +210,21 @@ export function createHolo(c: LiveContext): Live {
     go(id) { const p = HOLO_PLACES.find((q) => q.id === id); if (p) goto(p); }, home() { home(); wantTilt = 0.32; },
     info(): DeskInfo { return { open, ready: loaded, pick: pick?.id ?? null, home: !pick && Math.abs(want.r - HOME.r) < 2 && Math.abs(want.x - HOME.x) < 2 }; },
     names,
+    lift(on) { lifted = on; reach = 0.84; }, middle: () => [mid[0], mid[1], mid[2], reach],
+    within: (p) => Math.hypot(p[0] - mid[0], p[2] - mid[2]) < reach * 1.12 && p[1] > mid[1] - 0.22 && p[1] < mid[1] + reach * 0.75,
+    hold(a, b) {
+      touched = true; spin = 0; pick = null; heldTo(view, a, b, reach, mid); view.x = clampTo(view.x, -760, 1050); view.z = clampTo(view.z, -760, 640); view.r = clampTo(view.r, NEAR, FAR); Object.assign(want, { x: view.x, z: view.z, r: view.r, y: view.y, turn: view.turn });
+    },
+    aimed(ray) {
+      let best: { id: string; d: number } | null = null, k = 0.05; const t = now(); for (const p of HOLO_PLACES) { const q = toTable(placeAt(p, t), view, reach, mid); if (Math.hypot(q[0] - mid[0], q[2] - mid[2]) > reach * 0.93 || q[1] > mid[1] + reach * (cap + 0.06)) continue; v3.set(...q); const d = v3.distanceTo(ray.origin); if (d < 0.05) continue; const a = ray.distanceToPoint(v3) / d; if (a < k) { k = a; best = { id: p.id, d }; } } return best;
+    },
+    closest(p) { let best: string | null = null, k = 0.13; const t = now(); for (const e of HOLO_PLACES) { const q = toTable(placeAt(e, t), view, reach, mid); const d = Math.hypot(q[0] - p[0], (q[1] - p[1]) * 0.6, q[2] - p[2]); if (d < k && Math.hypot(q[0] - mid[0], q[2] - mid[2]) < reach * 0.93) { k = d; best = e.id; } } return best; },
+    hover(id) { hover = id; }, labels: () => tags.filter((l) => l.shown).map((l) => ({ id: l.p.id, name: l.p.name, at: toTable(placeAt(l.p, now()), view, reach, mid), strong: l.p === pick || l.p.id === hover })),
   };
   return {
     desk,
     update(dt) {
-      const goal = open && loaded ? 1 : 0; up += Math.sign(goal - up) * Math.min(Math.abs(goal - up), dt / (goal ? 2.1 : 0.55)); group.visible = up > 0 || open; U.uHolo.value.w = 0; if (!group.visible) { if (layer.style.display !== "none") layer.style.display = "none"; return; } layer.style.display = "";
+      mid[1] += ((lifted ? 0.98 : 0.7) - mid[1]) * (1 - Math.exp(-dt * 5)); (beam.material as THREE.ShaderMaterial).uniforms.uSpanY.value.y = mid[1]; const goal = open && loaded ? 1 : 0; up += Math.sign(goal - up) * Math.min(Math.abs(goal - up), dt / (goal ? 2.1 : 0.55)); group.visible = up > 0 || open; U.uHolo.value.w = 0; if (!group.visible) { if (layer.style.display !== "none") layer.style.display = "none"; return; } layer.style.display = "";
       if (pick?.now) { const a = placeAt(pick, now()); want.x = a[0]; want.z = a[2]; }
       const s = 1 - Math.exp(-dt * 3.4); for (const k of ["x", "y", "z"] as const) view[k] += (want[k] - view[k]) * s; view.r *= Math.pow(want.r / view.r, s); spin *= Math.exp(-dt * 3); view.turn += (spin + (touched && !pick ? 0 : 0.055)) * dt; tilt += (wantTilt - tilt) * (1 - Math.exp(-dt * 7));
       const k = reach / view.r; S.uMap.value.set(view.x, view.y, view.z, k); S.uTurn.value.set(Math.cos(view.turn), Math.sin(view.turn)); S.uDisc.value.set(mid[0], mid[1], mid[2], reach); S.uUp.value = up; cap = view.r > 330 ? 0.56 : Math.min(1.5, 0.56 + (330 - view.r) * 0.02); S.uCap.value = cap; zoom.value = 1 - Math.log(view.r / NEAR) / Math.log(FAR / NEAR);
