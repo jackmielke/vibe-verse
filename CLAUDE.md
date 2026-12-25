@@ -2027,6 +2027,8 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   Trigger at the floor steps there, right stick turns, A or X opens and closes
   the map. No sitting, doors or guest talk (they need the page). Picture size
   steps down by frame time (`SCALES`); Quest's own browser gets the phone maps.
+  A tower answers a hand all the way up, not only at its label (`body` in
+  `holo.ts`), and a ray that lands on the open map never walks you.
   Never run on a real headset from here: test with the `iwer` emulator (npm,
   not a dependency), an init script with `installRuntime({ forceInstall: true })`,
   then `__lounge.enterVr()`.

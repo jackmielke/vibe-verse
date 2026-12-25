@@ -186,6 +186,11 @@ export function createHolo(c: LiveContext): Live {
     for (let i = n; i < N; i++) pipC.setXYZW(i, 0, 0, 0, 0); pipAt.needsUpdate = pipC.needsUpdate = true; pipG.setDrawRange(0, n);
   }
 
+  /** Where a hand can touch a place: all the way up a tower, not only the top its name hangs from. */
+  function body(p: HoloPlace, t: number): V3[] {
+    const a = placeAt(p, t), n = p.sky || p.now ? 1 : 5; const out: V3[] = []; for (let i = 0; i < n; i++) { const q = toTable([a[0], a[1] * (1 - i / 5), a[2]], view, reach, mid); if (Math.hypot(q[0] - mid[0], q[2] - mid[2]) < reach * 0.93 && q[1] < mid[1] + reach * (cap + 0.06)) out.push(q); } return out;
+  }
+
   const desk: Desk = {
     get up() { return up; }, get open() { return open; }, get ready() { return loaded; },
     warm() { void ready(); },
@@ -216,9 +221,9 @@ export function createHolo(c: LiveContext): Live {
       touched = true; spin = 0; pick = null; heldTo(view, a, b, reach, mid); view.x = clampTo(view.x, -760, 1050); view.z = clampTo(view.z, -760, 640); view.r = clampTo(view.r, NEAR, FAR); Object.assign(want, { x: view.x, z: view.z, r: view.r, y: view.y, turn: view.turn });
     },
     aimed(ray) {
-      let best: { id: string; d: number } | null = null, k = 0.05; const t = now(); for (const p of HOLO_PLACES) { const q = toTable(placeAt(p, t), view, reach, mid); if (Math.hypot(q[0] - mid[0], q[2] - mid[2]) > reach * 0.93 || q[1] > mid[1] + reach * (cap + 0.06)) continue; v3.set(...q); const d = v3.distanceTo(ray.origin); if (d < 0.05) continue; const a = ray.distanceToPoint(v3) / d; if (a < k) { k = a; best = { id: p.id, d }; } } return best;
+      let best: { id: string; d: number } | null = null, k = 0.05; const t = now(); for (const p of HOLO_PLACES) for (const q of body(p, t)) { v3.set(...q); const d = v3.distanceTo(ray.origin); if (d < 0.05) continue; const a = ray.distanceToPoint(v3) / d; if (a < k) { k = a; best = { id: p.id, d }; } } return best;
     },
-    closest(p) { let best: string | null = null, k = 0.13; const t = now(); for (const e of HOLO_PLACES) { const q = toTable(placeAt(e, t), view, reach, mid); const d = Math.hypot(q[0] - p[0], (q[1] - p[1]) * 0.6, q[2] - p[2]); if (d < k && Math.hypot(q[0] - mid[0], q[2] - mid[2]) < reach * 0.93) { k = d; best = e.id; } } return best; },
+    closest(p) { let best: string | null = null, k = 0.13; const t = now(); for (const e of HOLO_PLACES) for (const q of body(e, t)) { const d = Math.hypot(q[0] - p[0], (q[1] - p[1]) * 0.6, q[2] - p[2]); if (d < k) { k = d; best = e.id; } } return best; },
     hover(id) { hover = id; }, labels: () => tags.filter((l) => l.shown).map((l) => ({ id: l.p.id, name: l.p.name, at: toTable(placeAt(l.p, now()), view, reach, mid), strong: l.p === pick || l.p.id === hover })),
   };
   return {

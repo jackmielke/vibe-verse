@@ -146,6 +146,9 @@ export function createVr(h: VrHost): Vr {
   function aimedSpot(r: THREE.Ray): Spot | null { let best: Spot | null = null, d = 0.34; for (const s of h.spots) { if (!canUse(s)) continue; const l = s.look ?? [s.x, 1, s.z]; v3.set(l[0], l[1], l[2]); if (v3.distanceTo(r.origin) > (s.kind === "desk" ? 5 : 2.6)) continue; const e = r.distanceToPoint(v3); if (e < d) { d = e; best = s; } } return best; }
   function floorAt(r: THREE.Ray): { x: number; z: number } | null { if (r.direction.y > -0.08) return null; const t = -r.origin.y / r.direction.y, x = r.origin.x + r.direction.x * t, z = r.origin.z + r.direction.z * t; return t < 8 && h.nav.clear(x, z, 0.1) ? h.nav.settleAt(x, z) : null; }
 
+  /** A ray that lands on the open map stops there, or a pinch that missed a place would walk you through the table. */
+  function acrossMap(r: THREE.Ray, d: Desk): boolean { const m = d.middle(); flat.normal.set(0, 1, 0); flat.constant = -m[1]; return !!r.intersectPlane(flat, hit) && Math.hypot(hit.x - m[0], hit.z - m[2]) < m[3]; }
+
   function work(dt: number): void {
     const desk = h.desk(), open = !!desk?.open && desk.up > 0.5; ring.visible = false; let hot: string | null = null, look: string | null = null; const shown = new Set<Spot>(); const near = h.nav.nearSpot(head.x, head.z, at.yaw); if (near && canUse(near)) shown.add(near); const holding: Hand[] = [];
     for (const q of hands.values()) {
@@ -157,6 +160,7 @@ export function createVr(h: VrHost): Vr {
       else {
         const p = open ? desk!.aimed(q.ray) : null; const s = p ? null : aimedSpot(q.ray); if (p) { far = p.d; warm = true; look = p.id; if (q.over !== p.id) h.tick("tick"); if (press) { desk!.go(p.id); h.tick("pick"); } }
         else if (s) { const l = s.look ?? [s.x, 1, s.z]; far = v3.set(l[0], l[1], l[2]).distanceTo(q.ray.origin); warm = true; shown.add(s); if (press) h.use(s); }
+        else if (open && acrossMap(q.ray, desk!)) far = hit.distanceTo(q.ray.origin);
         else { floor = floorAt(q.ray); if (floor) { far = -q.ray.origin.y / q.ray.direction.y; ring.visible = true; ring.position.set(floor.x, 0.012, floor.z); uni(ring).uK.value = q.pull ? 1.2 : 0.5; if (let_go && !blink) { jump = floor; blink = 1e-3; } } }
         q.over = p?.id ?? null;
       }
