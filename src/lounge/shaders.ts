@@ -420,7 +420,7 @@ precision highp float;
 varying vec2 v;
 uniform sampler2D t0, t1, t2;
 uniform vec2 r0, r1, r2;
-uniform vec3 w;
+uniform vec3 w, tint;
 uniform vec2 px;
 uniform float uPlain;
 vec3 smoothed(sampler2D t, vec2 r) {
@@ -432,7 +432,7 @@ vec3 smoothed(sampler2D t, vec2 r) {
 }
 void main() {
   vec3 a = w.x > 0. ? smoothed(t0, r0) * w.x : vec3(0.), c = a;
-  if (w.y > 0.) c += smoothed(t1, r1) * w.y;
+  if (w.y > 0.) c += smoothed(t1, r1) * w.y * tint;
   if (w.z > 0.) c += smoothed(t2, r2) * w.z;
   gl_FragColor = vec4(c, dot(a, vec3(.2126, .7152, .0722)) );
 }
@@ -472,6 +472,16 @@ varying vec2 v;
 uniform sampler2D t, glow;
 uniform vec2 size;
 uniform float uExposure, uTime, uGrain, uFade, uBloom, uVig;
+// Walking through the door the page is the city's as well (threshold.ts). 0: all ours; 1: ours only through the doorway; 2: theirs where the open door is marked.
+uniform float uCut, uShow;
+uniform mat3 uRay;
+uniform vec3 uFrom;
+uniform vec4 uDoorAt;
+float hole(vec3 d, float x) {
+  if (uFrom.x <= x) return 1.; if (d.x > -1e-4) return 0.;
+  vec3 p = uFrom + d * ((x - uFrom.x) / d.x); vec2 w = vec2(length(vec2(dFdx(p.z), dFdy(p.z))), length(vec2(dFdx(p.y), dFdy(p.y)))) + 1e-5;
+  vec2 a = clamp(vec2(p.z - uDoorAt.y, p.y) / w + .5, 0., 1.), b = clamp(vec2(uDoorAt.z - p.z, uDoorAt.w - p.y) / w + .5, 0., 1.); return a.x * a.y * b.x * b.y;
+}
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 uniform sampler2D tFilm;
 /** Blender's AgX with a medium high contrast look, asked for 32 x 32 x 32 colours (scripts/lounge/film.py). */
@@ -485,6 +495,7 @@ void main() {
   vec2 q = (v - .5) * vec2(size.x / size.y, 1.); float vig = 1. / pow(1. + dot(q, q) * .32 * uVig, 2.); c *= vig * uExposure;
   c = film(c); float g = hash(gl_FragCoord.xy + fract(uTime * 7.13) * 311.) + hash(gl_FragCoord.yx + fract(uTime * 3.7) * 173.) - 1.;
   c += g * uGrain * (1. - .6 * abs(2. * dot(c, vec3(.333)) - 1.)); c += (hash(gl_FragCoord.xy + 5.) - .5) / 255.;
-  gl_FragColor = vec4(c * uFade, 1.);
+  float a = uShow; if (uCut > 1.5) a *= 1. - clamp(-texture2D(t, v).a / 60., 0., 1.); else if (uCut > .5) { vec3 d = uRay * vec3(v * 2. - 1., 1.); a *= hole(d, uDoorAt.x) * hole(d, uDoorAt.x + .25); }
+  gl_FragColor = vec4(c * uFade * a, a);
 }
 `;

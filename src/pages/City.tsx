@@ -193,8 +193,10 @@ import { BuildReplayHud } from "@/city/buildReplay/BuildReplayHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
 import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
+import { fromRoom } from "@/city/cruise/layout";
 import { CruiseHud } from "@/city/cruise/CruiseHud";
-import { LoungeDoor } from "@/lounge/LoungeDoor";
+import { LoungeDoor, loungeHour, loungeTime } from "@/lounge/LoungeDoor";
+import { createThreshold, type Threshold } from "@/lounge/threshold";
 import { clearDaylight } from "@/lounge/daylight";
 import { BridgeDoor } from "@/bridge/BridgeDoor";
 import { FirstDoor } from "@/mystery/FirstDoor";
@@ -1609,7 +1611,8 @@ export default function City() {
   const cruiseRef = useRef<Cruise | null>(null);
   const cruiseSpawnRef = useRef<((k: CruiseSpot) => void) | null>(null);
   const cruiseActRef = useRef<(() => void) | null>(null);
-  const loungeOpenRef = useRef<((night: boolean) => void) | null>(null);
+  const loungeOpenRef = useRef<((hour: number) => void) | null>(null);
+  const loungeThresholdRef = useRef<Threshold | null>(null);
   /** Walks you out of The World's lounge onto the sun deck; it waits for the loading screen to lift. */
   const stepOutRef = useRef<(() => void) | null>(null);
   const cityShownRef = useRef(false);
@@ -3211,10 +3214,13 @@ export default function City() {
     // Landing, its jetty off the foot of the x = 60 street.
     /** E on The World's helipad takes the controls (wired once the mounts exist). */
     let cruiseFly: (() => void) | null = null;
-    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(!isDayLook(citySky.get())) }, { lowDetail: smallScreen });
+    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(loungeTime(citySky.get())) }, { lowDetail: smallScreen });
     scene.add(cruise.group);
     district.boxes.push(...cruise.boxes);
     cruiseRef.current = cruise;
+    // Through its lounge's door the camera walks into the photoreal room (src/lounge).
+    const threshold = createThreshold(camera, new THREE.Vector3(...fromRoom(0, 0, 0)), cruise.pavilion);
+    loungeThresholdRef.current = threshold;
     // Vibe Park, the theme park island south-east of the city.
     const park = buildPark({
       say: (text, emoji) => toast(`${emoji} ${text}`),
@@ -4552,7 +4558,7 @@ export default function City() {
     const christmas = buildChristmas({ island: new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), lowDetail: smallScreen });
     scene.add(christmas.group);
     // A gift under the plaza tree, one a day. See src/city/gifts.ts.
-    const gift = buildGift({ x: -6.6, z: 6.6 });
+    const gift = buildGift({ x: -6.3, z: 13 }); // by the town tree, off the arrival view
     scene.add(gift.group);
     giftRef.current = gift;
     const paradeWorld = buildParade({ lowDetail: smallScreen });
@@ -4584,7 +4590,9 @@ export default function City() {
      * city, because a thing that flies is most fun where there is something
      * to fly between. It is a mount, so it flies on `stepMount`.
      */
-    const HELI_REST = { x: -9, y: 0.6, z: -9, yaw: Math.PI / 4 };
+    // Atomic Acres' north-east corner, across the street from the plaza: off
+    // the arrival view, which looks north over the plaza at Burj Vibe.
+    const HELI_REST = { x: -30, y: 0.6, z: -10.5, yaw: Math.PI / 4 };
     const heli = buildHelicopter(HELI_REST);
     scene.add(heli.group);
     /*
@@ -4738,9 +4746,11 @@ export default function City() {
     });
     vehicle("kart", 10, 0, 20, Math.PI * 0.75, buildKart("#ff6b6b"));
     vehicle("kart", ISLAND_X + SITE.karts.x, ISLAND_TOP, ISLAND_Z + SITE.karts.z, 2.4, buildKart("#46e88c"));
-    // The monster truck, on the plaza, nose to the street. Not at (-7, 8):
-    // that is under the Christmas town tree, which swallowed it whole.
-    vehicle("monster", -1.5, 0, 10.5, 0, buildMonsterTruck());
+    // The monster truck, across the street from the plaza on Atomic Acres'
+    // south-east corner, nose to the plaza. It used to stand right in front
+    // of the arrival spot (Jack, Dec 25 2026: the plaza was too busy to
+    // arrive in), and before that under the Christmas town tree at (-7, 8).
+    vehicle("monster", -30.5, 0, 10.5, Math.PI / 2, buildMonsterTruck());
     /*
      * The Comet. Somewhere different every visit, under a gold beam; `?comet`
      * parks it on the plaza for a demo or a harness.
@@ -6790,8 +6800,11 @@ export default function City() {
     window.addEventListener("keydown", onTypeEgg);
 
     // Drag-to-orbit camera (no pointer lock — phone-friendlier later).
-    let camYaw = Math.PI;
-    let camPitch = 0.42;
+    // Arriving at the plaza (no ?spawn=), the camera sits south of you, low,
+    // looking north over the open plaza at Burj Vibe and the sky islands
+    // (Jack, Dec 25 2026). Every named spawn sets its own view.
+    let camYaw = firstSpawn ? Math.PI : 0;
+    let camPitch = firstSpawn ? 0.42 : 0.1;
     let stepOut: { t: number; leg: number } | null = null;
     let camDist = 9;
     // Vibe Island arrival cinematic: while set, the camera starts far
@@ -8044,7 +8057,8 @@ export default function City() {
       pitch: BLOCK + STREET,
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
-      stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
+      // On the lawn across the south street, behind the arrival view.
+      stallSpots: [[5.8, 0, 27.6], [-4.2, 0, 27.6], [6, 0, -6], [-6, 0, -6], [9, 0, 0]],
       // Dude Heaven's secret: the cops chill out there and have a root beer.
       haven: HAVEN,
       onHaven: () => toast("😎 The cops are chill at Dude Heaven", { description: "Heat's off. Grab a root beer with them." }),
@@ -10197,6 +10211,7 @@ export default function City() {
       const door = cruise.stepOut;
       player.position.x = door.from.x;
       player.position.z = door.from.z;
+      camYaw = door.yaw;
       camPitch = 0.2;
       stepOut = { t: 0, leg: 0 };
     };
@@ -10836,7 +10851,7 @@ export default function City() {
           hearts: number; bossHp: number; boss: string; bossDist: number;
           bossAt: [number, number, number];
         };
-        snapshot: (near?: number) => string;
+        snapshot: (near?: number, type?: string) => string;
         census: () => unknown;
         memory: () => unknown;
         indoorsAt: (x: number, y: number, z: number) => string | null;
@@ -11095,14 +11110,14 @@ export default function City() {
         heavy.sort((a, b) => b[1] - a[1]);
         return { guard: glitchGuard.stats(), info, point, pointVisible, spot, casters, meshes, pixelRatio: renderer.getPixelRatio(), top, heavy: heavy.slice(0, 20) };
       },
-      snapshot: (near?: number) => {
+      snapshot: (near?: number, type = "image/png") => {
         const prev = camera.near;
         if (near !== undefined) {
           camera.near = near;
           camera.updateProjectionMatrix();
         }
         renderer.render(scene, camera);
-        const url = canvas.toDataURL("image/png");
+        const url = canvas.toDataURL(type, 0.92);
         if (near !== undefined) {
           camera.near = prev;
           camera.updateProjectionMatrix();
@@ -11146,6 +11161,9 @@ export default function City() {
       },
       camPose: () => ({
         near: camera.near,
+        far: camera.far,
+        fogNear: (scene.fog as THREE.Fog | null)?.near,
+        fogFar: (scene.fog as THREE.Fog | null)?.far,
         dist: camDist,
         pitch: camPitch,
         yaw: camYaw,
@@ -11566,11 +11584,13 @@ export default function City() {
           if (stepOut.leg > 0) camYaw += (cruise.stepOut.yaw - camYaw) * (1 - Math.exp(-dt * 1.5));
         }
       }
+      // On the way through the lounge's door your feet are spoken for.
+      if (threshold.holds()) { intent.set(0, 0, 0); keys.clear(); }
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       // In the batter's box or in a ballpark seat Space does nothing: the swing
       // is E (Jack, Dec 22 2026: Space used to fly you up out of the box).
-      const jetInput = enteredRef.current && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
+      const jetInput = enteredRef.current && !threshold.holds() && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
       // A Space still held from before the ride must not hop you straight off.
       if (!zoo.riding()) zooSpaceHeld = jetInput;
       else if (!jetInput) zooSpaceHeld = false;
@@ -13014,7 +13034,7 @@ export default function City() {
           vel.set(0, 0, 0);
         }
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
-        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()), hour: loungeHour(citySky.get()) });
         fair.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
         {
@@ -15275,6 +15295,9 @@ export default function City() {
           }
         }
 
+        // Last word on where the eye is: the walk through the lounge's door.
+        if (threshold.frame(dt) && threshold.hides()) modelHolder.visible = false;
+
         // Zoomed way out, the fog backs off so the diorama stays visible.
         const fogNow = scene.fog as THREE.Fog;
         if (weatherKindRef.current === "fog") {
@@ -15348,8 +15371,8 @@ export default function City() {
         // as openings you could not walk into (Jack, Dec 23 2026).
         const orbit = Math.min(camDist, camera.position.distanceTo(player.position));
         const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(orbit * 0.02, 0.12, 6);
-        if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
-          camera.near = wantNear;
+        if (Math.abs(camera.near - (threshold.busy() ? 0.12 : wantNear)) > wantNear * 0.04) {
+          camera.near = threshold.busy() ? 0.12 : wantNear;
           camera.updateProjectionMatrix();
         }
       }
@@ -15809,6 +15832,8 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityFair;
       pier.dispose();
       pierRef.current = null;
+      threshold.dispose();
+      loungeThresholdRef.current = null;
       cruise.dispose();
       cruiseRef.current = null;
       cruiseSpawnRef.current = null;
@@ -18660,7 +18685,7 @@ export default function City() {
         onPause={(p) => { heightsPausedRef.current = p; }}
       />
       {/* The Owner's Lounge aboard The World: a room of its own, open over the paused city. */}
-      <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
+      <LoungeDoor openRef={loungeOpenRef} threshold={loungeThresholdRef} player={heightsPlayerRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
       {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
       <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {/* The round door on Vibe Island: The Attic, once the First Drawing is whole. */}

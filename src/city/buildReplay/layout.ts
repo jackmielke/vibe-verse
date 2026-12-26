@@ -191,6 +191,7 @@ export function orbitEye(t: number, look: [number, number, number], radius: numb
 }
 
 /** The kiosk in Vibe Plaza where you watch it from. */
-export const KIOSK: [number, number, number] = [-9, 0, 7];
+// The plaza's west edge, beside the arrival view rather than in it.
+export const KIOSK: [number, number, number] = [-12.6, 0, 4.4];
 /** How near the kiosk counts as at it. */
 export const KIOSK_REACH = 4.2;

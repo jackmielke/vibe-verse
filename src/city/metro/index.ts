@@ -55,7 +55,8 @@ const LIFT = { x: -310, z: 34 };
 const CLOCK = { x: -252, y: 2.6, z: 26.85 };
 
 /** Surface: the kiosks and the hatch, world coordinates. */
-const KIOSK_PLAZA = { x: 8, y: 0, z: 8 };
+// In the plaza's south-east corner, off the arrival view (it was at 8, 8).
+const KIOSK_PLAZA = { x: 10, y: 0, z: 10.8 };
 const KIOSK_PIER = { x: -184, y: 0.9, z: -164 };
 const HATCH = { x: -336, y: 4.2, z: -289 };
 

@@ -1,7 +1,153 @@
 {
-  "generated_at": "2026-12-25T06:44:44.441Z",
+  "generated_at": "2026-12-25T20:34:56.473Z",
   "window_days": 45,
   "commits": [
+    {
+      "sha": "0f642007",
+      "date": "2026-12-25",
+      "subject": "wip2",
+      "lede": "",
+      "places": [],
+      "files": 4
+    },
+    {
+      "sha": "3d54d1b3",
+      "date": "2026-12-25",
+      "subject": "wip",
+      "lede": "",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 39
+    },
+    {
+      "sha": "d5a84960",
+      "date": "2026-12-25",
+      "subject": "Nightly Show card: the close button works in every state",
+      "lede": "Jack could not close the card at the venue during the show. The X now shows in every phase and closes the card for the rest of that night's show.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 2
+    },
+    {
+      "sha": "640bfa0e",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "06cee017",
+      "date": "2026-12-25",
+      "subject": "Add The First Drawing: one mystery across four worlds, and The Attic",
+      "lede": "The first thing ever drawn in the Vibe Verse is torn in four and hidden in the Great Pyramid (sarcophagus), on the Ghost Line (under the seat), in the Life Star's Hall of Firsts (the empty frame) and in the Undersea Lounge (the hatch). Each piece's back says where the next one is, so any piece can be found first; a journal in the profile menu keeps track. Whole, it turns the crayon round door on Vibe Island's Grove i",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 71
+    },
+    {
+      "sha": "62192b7e",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "fc11604e",
+      "date": "2026-12-25",
+      "subject": "Vibe City: Build Replay, watch the whole city get built",
+      "lede": "A blueprint kiosk in Vibe Plaza (-9, 7) empties the city down to its streets and the sea, then builds it back in the order it really went in (dates from each place's first commit): Vibe Island, the sky islands, downtown's towers rising out of the ground from the plaza outward, then 36 more places popping in with their name and date, to Gravity Gate. About 68 s, Skip or Escape ends it.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 13
+    },
+    {
+      "sha": "ccc1d554",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "1bcfe24f",
+      "date": "2026-12-25",
+      "subject": "Add the Nightly Show to Vibe City",
+      "lede": "Once a night at 8:15 PM San Francisco time everybody in /city is called to one spot, so people run into each other. Nights take turns by SF date: The Static Bloom headline the Vibe Bowl, Big Steel launches at Cape Vibe on the shared clock, or the 8:30 Bureau raid is the Big Raid. Ten minutes before: one chip with Go there and a head count, a beam over the spot, a map pin. Every show ends in fireworks drawn by a verte",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 10
+    },
+    {
+      "sha": "2c76b6b8",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "f244d60a",
+      "date": "2026-12-25",
+      "subject": "Vibe City: watch Ask Vibey builds go up live",
+      "lede": "When a builder starts a build while standing in /city, everybody there sees a stand-in build site appear in front of them: a blueprint disc, scaffolding that rises with the build, blocks flying in, and a sign with the builder's name, what they asked for and what the agent is doing. It turns gold when the build ships and fades once the real change is in the page's bundle.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 8
+    },
+    {
+      "sha": "7a4ac7fd",
+      "date": "2026-12-25",
+      "subject": "Vibe City: cover art from the first byte, never a dark blue wait",
+      "lede": "Jack (Dec 25 2026): the cover photo sometimes took ages and he waited on a dark blue screen. Measured on a throttled 4 Mbps line: the page sat on the app's navy background until the 1.3 MB app script ran, then on the cover's flat placeholder colour while the picture downloaded alongside the 4.4 MB city chunk, and if the city chunk won, its 25 s+ synchronous build blocked the picture from ever painting until loading e",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 15
+    },
+    {
+      "sha": "70166ade",
+      "date": "2026-12-25",
+      "subject": "Remove Planet Nova from Vibe City; the Starliner flies to Mars",
+      "lede": "Jack asked to remove Nova (the ringed sky city north of the marina). The planet, its plaza, rings, moons and Kai's Nova Beam are gone. The Vibe Spaceport's Starliner now flies to Mars and lands on the north-east quarter of its pad, clear of Big Steel's spot and the obelisk, then flies home from there. Nova is also out of the place list, the lounge hologram (holo.bin cut, version bumped), the Life Star's telescope, cl",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 15
+    },
+    {
+      "sha": "f5d8e86e",
+      "date": "2026-12-25",
+      "subject": "MCP catalog: refresh from the registry, cast and episodes",
+      "lede": "",
+      "places": [],
+      "files": 1
+    },
+    {
+      "sha": "be059113",
+      "date": "2026-12-25",
+      "subject": "Stamp worlds",
+      "lede": "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNV2chvv5HdnFxp7kKJ",
+      "places": [],
+      "files": 2
+    },
+    {
+      "sha": "c3b88c2d",
+      "date": "2026-12-25",
+      "subject": "Lounge door opens onto the ship's deck instead of the lobby",
+      "lede": "Leaving the standalone lounge, undersea and Life Star rooms went to the front page. They now lead into Vibe City. The lounge door really opens: the handle turns, it swings in on the evening, and you walk out onto The World's sun deck facing the skyline.",
+      "places": [
+        "Vibe Island"
+      ],
+      "files": 20
+    },
     {
       "sha": "d0af17d1",
       "date": "2026-12-25",
@@ -910,144 +1056,6 @@
         "Vibe Island"
       ],
       "files": 9
-    },
-    {
-      "sha": "c6255394",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "8a602676",
-      "date": "2026-12-22",
-      "subject": "Garden Guard: shovel sometimes slams at random, rogue hammer can be shot down",
-      "lede": "Jack: the shovel should not always come for you, and you should be able to damage the hammer until its head gets knocked off. A third of the shovel's single slams now land anywhere. The hammer takes 4 bolts (20 HP); the head flies off with X eyes and bounces, the headless body stumbles, tips over and fades, +50 score.",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "3897814d",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "a00b36f3",
-      "date": "2026-12-22",
-      "subject": "city-arcade check: stand at the Phosphor 77 cabinet like the other uprights",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXj5bCT6NwKmQ6fetU",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "1ea30cc2",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "1f56f410",
-      "date": "2026-12-22",
-      "subject": "Stamp Phosphor 77's date on its card",
-      "lede": "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com> Claude-Session: https://claude.ai/code/session_012b7fNXj5bCT6NwKmQ6fetU",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "c1760faa",
-      "date": "2026-12-22",
-      "subject": "Phosphor 77: a woodgrain console of twelve original late-70s style games",
-      "lede": "A tribute to the consoles and arcades of the late 1970s (Jack, Dec 22). Every cartridge is our own game in a genre of the period: Blip (paddles), Chisel (creeping brick wall), Drift (splitting rocks), Jelly Armada, Starfall (burst falling stars), Glowworm (garden maze, dark levels), Duck Crossing, Treads (tank duel, bouncing shells), Vine Dash (jungle screens), Midnight Mile (night road), Moon Hopper (lander) and Buc",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 25
-    },
-    {
-      "sha": "e84feae7",
-      "date": "2026-12-22",
-      "subject": "Garden Guard: walking legs for Big Dig, Lenny and Super Fly",
-      "lede": "Kai's idea from the Dec 21 pinball recording ('give all of these things walking animation'). A walk phase per boss runs with how fast it moves: Big Dig runs on two little legs and tucks them before a slam (none in the dirt), Lenny's legs scuttle while he walks on and off his rock, and Super Fly's hanging legs pedal faster the faster he flies.",
-      "places": [],
-      "files": 2
-    },
-    {
-      "sha": "ccdf206b",
-      "date": "2026-12-22",
-      "subject": "Garden Guard: half-size shovel that sometimes sticks, and a rogue hammer",
-      "lede": "Jack's notes on the shovel level. Big Dig is drawn at half size (scaled about the blade tip, so the same death animation plays, smaller) and now aims at where you stand instead of a whole half of the garden. About half its slams bury the blade: it strains, rocking harder, and tears out in a spray of dirt; the rest bounce straight back up. A little rogue hammer with feet (as tall as you) now and then sprints left to r",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "b86febc4",
-      "date": "2026-12-22",
-      "subject": "Vibe City: make God mode weather and sky really shared, add Fog and Snack Storm",
-      "lede": "Every sky, weather and holiday pick was written with void supabase...upsert(), and a supabase-js builder sends nothing until it is then'd, so no pick ever left the picker's page (the time_mode row was last written in June). All three now go through putWorldSetting, which awaits and logs. Also fixes the player name sync to users, which had the same bug.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 9
-    },
-    {
-      "sha": "f1875a12",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "05398b02",
-      "date": "2026-12-22",
-      "subject": "Samurai squad for everybody, and a dunk tank for Vibey Pinball",
-      "lede": "Two of Kai's ideas from the Dec 21 recordings.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 10
-    },
-    {
-      "sha": "91314fff",
-      "date": "2026-12-22",
-      "subject": "Flipper: other players see your sea animal live",
-      "lede": "While riding, the position broadcast carries the animal and its orientation (sea: {k, q}); every other client draws that animal under the rider's ghost, which already sits on the seat. No extra messages. Checked with two players on the local transport (scripts/city-flipper-two.mjs).",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 6
-    },
-    {
-      "sha": "85112289",
-      "date": "2026-12-22",
-      "subject": "MCP catalog: refresh from the registry, cast and episodes",
-      "lede": "",
-      "places": [],
-      "files": 1
-    },
-    {
-      "sha": "5648f41a",
-      "date": "2026-12-22",
-      "subject": "Add Flipper sea animal rides to Vibe City and Big Air to Glowtide",
-      "lede": "Flipper: a portal in the surf on /city's south beach opens a picker of five animals (dolphin, orca, great white, swordfish, sea otter). Picking one plays a rise, swirl and leap transform, then you ride it through the city's seas with Glowtide's physics on the real sea surface, a shore guard that turns you back to deep water, flips, breach camera and slow motion. E climbs off.",
-      "places": [
-        "Vibe Island"
-      ],
-      "files": 16
-    },
-    {
-      "sha": "800900dc",
-      "date": "2026-12-22",
-      "subject": "Garden Guard: green bolts, fixed triangle spread, flowers to stand on",
-      "lede": "Jack's notes on the Super Fly level: the bolts read pale against the bright sky (additive blending), so they are drawn solid green now, same shape. The Super Fly always spits all three triangles, one straight up, one down right, one down left. And the spilled SUPER GROW grows three flowers (95, 165 and 120 px tall) once the fly has drunk; their heads are one-way floors you can jump onto and shoot from.",
-      "places": [],
-      "files": 1
     }
   ]
 }

@@ -7,7 +7,7 @@
 import { trustAudioContext } from "@/lib/audioSafety";
 import { calmSounds } from "@/lib/worldSound";
 
-export interface LoungeAudio { toggle(): void; playing(): boolean; /** How far down each of the 88 keys is. */ keys(): Float32Array; ice(): void; /** A whale, heard through iron. */ song(): void; /** A heavy door: the latch, the hinge, and the evening air behind it. */ door(): void; /** The map waking, shutting, finding a place, noticing one. */ desk(what: "open" | "shut" | "pick" | "tick"): void; listen(x: number, z: number, yaw: number): void; dispose(): void }
+export interface LoungeAudio { toggle(): void; playing(): boolean; /** How far down each of the 88 keys is. */ keys(): Float32Array; ice(): void; /** A whale, heard through iron. */ song(): void; /** A heavy door: the latch, the hinge, and the evening air behind it (not if you are out in it already). `lead` skips the reach for the lever. */ door(lead?: number, air?: boolean): void; /** It falls to behind you. */ shut(): void; /** The map waking, shutting, finding a place, noticing one. */ desk(what: "open" | "shut" | "pick" | "tick"): void; listen(x: number, z: number, yaw: number): void; dispose(): void }
 
 /**
  * A slow waltz, ours. Each bar: the bass, the chord laid on beats two and
@@ -104,11 +104,15 @@ export function createLoungeAudio(music: Music = { at: [-3.4, 2.35] }): LoungeAu
       if (what === "shut") { air(2600, 240, 0.035, 0.6); ping(0, 880, 0.018, 0.5, 440); }
       if (what === "pick") { ping(0, 1175, 0.024, 0.7); ping(0.07, 1760, 0.016, 0.9); } if (what === "tick") ping(0, 2350, 0.006, 0.07);
     },
-    door() {
-      const c = open(), t = c.currentTime + 0.01; const f = (type: BiquadFilterType, hz: number, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = hz; n.Q.value = q; return n; };
+    shut() {
+      const c = open(), t = c.currentTime + 0.01; for (const [at, hz, q, a, long] of [[0, 105, 1, 0.7, 0.2], [0.03, 620, 3, 0.2, 0.07], [0.09, 2300, 6, 0.08, 0.05]]) { const s = c.createBufferSource(), e = c.createGain(), n = c.createBiquadFilter(); n.type = "bandpass"; n.frequency.value = hz; n.Q.value = q; s.buffer = noise(c, long); e.gain.setValueAtTime(a, t + at); e.gain.exponentialRampToValueAtTime(1e-4, t + at + long); s.connect(n).connect(e).connect(bus); s.start(t + at); }
+    },
+    door(lead = 0, air = true) {
+      const c = open(), t = c.currentTime + 0.01 - Math.min(lead, 0.5); const f = (type: BiquadFilterType, hz: number, q = 0.7) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = hz; n.Q.value = q; return n; };
       const hit = (at: number, hz: number, q: number, a: number, long: number) => { const s = c.createBufferSource(), e = c.createGain(); s.buffer = noise(c, long); e.gain.setValueAtTime(a, t + at); e.gain.exponentialRampToValueAtTime(1e-4, t + at + long); s.connect(f("bandpass", hz, q)).connect(e).connect(bus); s.start(t + at); };
       // Brass lever, the bolt drawing back, the seal letting go.
       hit(0.5, 2100, 5, 0.22, 0.05); hit(0.62, 900, 3, 0.35, 0.08); hit(0.68, 3300, 8, 0.1, 0.12); hit(0.95, 130, 1.2, 0.8, 0.22);
+      if (!air) return;
       // Air and water, opening up as the gap does.
       const s = c.createBufferSource(), lp = f("lowpass", 240), hp = f("highpass", 90), e = c.createGain(); s.buffer = noise(c, 4); lp.frequency.setValueAtTime(240, t + 0.9); lp.frequency.exponentialRampToValueAtTime(3800, t + 2.7); e.gain.setValueAtTime(0, t + 0.9); e.gain.linearRampToValueAtTime(0.075, t + 2.5); e.gain.linearRampToValueAtTime(0.09, t + 3.4); e.gain.linearRampToValueAtTime(0, t + 3.9); s.connect(hp).connect(lp).connect(e).connect(bus); s.start(t + 0.9); s.stop(t + 4);
       // One gull, a long way off.

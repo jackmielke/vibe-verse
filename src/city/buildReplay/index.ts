@@ -78,6 +78,9 @@ interface Piece {
   /** Where the sparkles go, world space. */
   top: THREE.Vector3;
   size: number;
+  /** World bounds at rest, and the world pivot a pop scales about. */
+  rest: THREE.Box3;
+  pivot: THREE.Vector3;
   burst: boolean;
   done: boolean;
 }
@@ -124,7 +127,7 @@ export interface BuildReplay {
   spawn: THREE.Vector3;
   spawnYaw: number;
   entrance: THREE.Vector3;
-  debug(): { t: number; total: number; chapters: Array<{ key: string; pieces: number; towers: number; start: number }> };
+  debug(): { t: number; total: number; chapters: Array<{ key: string; pieces: number; towers: number; start: number; center: number[]; radius: number }> };
   dispose(): void;
 }
 
@@ -264,6 +267,8 @@ export function createBuildReplay(opts: {
   const v = new THREE.Vector3();
   const v2 = new THREE.Vector3();
   const sz = new THREE.Vector3();
+  const moving = new THREE.Box3();
+  const nv = new THREE.Vector3();
 
   /** The pieces a chapter's roots split into: groups too big to pop as one are opened up. */
   const splitPieces = (roots: THREE.Object3D[]): THREE.Object3D[] => {
@@ -327,15 +332,21 @@ export function createBuildReplay(opts: {
         });
       }
       const objs = splitPieces(roots);
-      const raw: Array<{ o: THREE.Object3D; c: THREE.Vector3; size: number; top: THREE.Vector3 }> = [];
+      const raw: Array<{ o: THREE.Object3D; c: THREE.Vector3; size: number; top: THREE.Vector3; box: THREE.Box3 }> = [];
       for (const o of objs) {
         o.updateWorldMatrix(true, true);
         box.setFromObject(o);
         if (box.isEmpty()) continue;
-        all.union(box);
+        // Something parked far off (a backdrop, a sky prop kilometres out)
+        // still animates, but must not drag the camera after it: the World's
+        // Spaceport once sent the shot 5 km out to sea, and something the Circus
+        // keeps 5 km underground took the camera under the water.
+        box.getSize(sz);
+        const far = Math.hypot(box.getCenter(v2).x - CITY_CENTER[0], v2.z - CITY_CENTER[2]) > 1600 || Math.abs(v2.y) > 900 || Math.max(sz.x, sz.z) > 1600;
+        if (!far) all.union(box);
         const c = box.getCenter(new THREE.Vector3());
         box.getSize(sz);
-        raw.push({ o, c, size: Math.max(sz.x, sz.y, sz.z), top: new THREE.Vector3(c.x, box.max.y, c.z) });
+        raw.push({ o, c, size: Math.max(sz.x, sz.y, sz.z), top: new THREE.Vector3(c.x, box.max.y, c.z), box: box.clone() });
       }
       if (all.isEmpty()) all.setFromCenterAndSize(new THREE.Vector3(...CITY_CENTER), new THREE.Vector3(100, 40, 100));
       all.getCenter(b.center);
@@ -367,6 +378,8 @@ export function createBuildReplay(opts: {
           lift,
           top: r.top,
           size: r.size,
+          rest: r.box,
+          pivot: v.clone(),
           burst: false,
           done: false,
         });
@@ -439,13 +452,28 @@ export function createBuildReplay(opts: {
           restore(p);
           p.done = true;
         } else if (p.mode === "pop") {
-          p.obj.scale.copy(p.scale).multiplyScalar(Math.max(1e-4, popScale(k)));
-          p.obj.position.copy(p.pos);
-          touch(p.obj);
+          const sc = Math.max(1e-4, popScale(k));
+          // A piece on its way in that would swallow the camera fills the
+          // whole frame with the inside of a wall: it waits off screen.
+          moving.copy(p.rest).translate(nv.copy(p.pivot).negate());
+          moving.min.multiplyScalar(sc);
+          moving.max.multiplyScalar(sc);
+          moving.translate(p.pivot).expandByScalar(3);
+          if (camInit && moving.containsPoint(camEye)) hide(p);
+          else {
+            p.obj.scale.copy(p.scale).multiplyScalar(sc);
+            p.obj.position.copy(p.pos);
+            touch(p.obj);
+          }
         } else {
-          p.obj.scale.copy(p.scale);
-          p.obj.position.copy(p.pos).addScaledVector(p.up, dropLift(k, p.lift));
-          touch(p.obj);
+          const lift = dropLift(k, p.lift);
+          moving.copy(p.rest).translate(nv.set(0, lift, 0)).expandByScalar(3);
+          if (camInit && moving.containsPoint(camEye)) hide(p);
+          else {
+            p.obj.scale.copy(p.scale);
+            p.obj.position.copy(p.pos).addScaledVector(p.up, lift);
+            touch(p.obj);
+          }
         }
         if (live && !p.burst && k >= (p.mode === "pop" ? 0.35 : 0.72)) {
           p.burst = true;
@@ -465,6 +493,9 @@ export function createBuildReplay(opts: {
   let atKiosk = false;
   let filming = false;
   let filmDt = 0;
+  // The replay time the last update moved, so the camera eases by time and
+  // not by frame (a slow or uneven frame rate used to make it lurch).
+  let shotDt = 1 / 60;
 
   return {
     group,
@@ -506,6 +537,7 @@ export function createBuildReplay(opts: {
     update(realDt, player) {
       const dt = filming ? filmDt : realDt;
       filmDt = 0;
+      shotDt = dt;
       holoT.t += dt;
       // The little city on the plinth builds itself over and over.
       const cyc = (holoT.t % 6) / 6;
@@ -585,9 +617,9 @@ export function createBuildReplay(opts: {
         tr = THREE.MathUtils.lerp(CITY_RADIUS * 0.6, CITY_RADIUS * 0.95, k * k * (3 - 2 * k));
       } else if (si >= 0) {
         const b = built[si];
-        const w = b.slot.key === "downtown" ? 1 : 0.6;
+        const w = b.slot.key === "downtown" ? 1 : 0.5;
         tx = THREE.MathUtils.lerp(CITY_CENTER[0], b.center.x, w);
-        ty = THREE.MathUtils.lerp(0, b.center.y * 0.5, w);
+        ty = THREE.MathUtils.clamp(THREE.MathUtils.lerp(0, b.center.y * 0.5, w), 0, 300);
         tz = THREE.MathUtils.lerp(CITY_CENTER[2], b.center.z, w);
         const reach = Math.hypot(b.center.x - tx, b.center.z - tz) + b.radius;
         tr = b.slot.key === "downtown" ? Math.max(170, b.radius * 0.9) : Math.max(CITY_RADIUS * 0.4, reach * 1.05);
@@ -598,7 +630,10 @@ export function createBuildReplay(opts: {
         camInit = true;
       }
       // Smoothed on the clock the shot is a function of, so seek lands smooth.
-      const ease = filming ? 0.08 : 0.045;
+      // About a second to settle on each new place: quicker whips the camera
+      // across the bay every time a chapter opens far away.
+      const ease = 1 - Math.pow(1 - 0.016, Math.min(shotDt, 0.25) * 60);
+      shotDt = 0;
       focus.x += (tx - focus.x) * ease;
       focus.y += (ty - focus.y) * ease;
       focus.z += (tz - focus.z) * ease;
@@ -633,7 +668,7 @@ export function createBuildReplay(opts: {
       return {
         t,
         total,
-        chapters: built.map((b) => ({ key: b.slot.key, pieces: b.pieces.length, towers: b.towers.length, start: b.slot.start })),
+        chapters: built.map((b) => ({ key: b.slot.key, pieces: b.pieces.length, towers: b.towers.length, start: b.slot.start, center: [Math.round(b.center.x), Math.round(b.center.y), Math.round(b.center.z)], radius: Math.round(b.radius) })),
       };
     },
     dispose() {

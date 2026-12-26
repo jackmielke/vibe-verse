@@ -86,10 +86,10 @@ const CORE: FolkDef[] = [
       "My secret is the mustard. And the relish. And I sing to the buns.",
     ],
     routine: [
-      // By the rink's way in, on its west side.
-      { to: [2.6, 9.5], wait: 14, emote: "🌭" },
-      { to: [2.2, 6.4], wait: 4 },
-      { to: [2.6, 9.5], wait: 18, emote: "🎵" },
+      // The rink's east side, out of the arrival view.
+      { to: [13.3, 12.6], wait: 14, emote: "🌭" },
+      { to: [13.3, 9.4], wait: 4 },
+      { to: [13.3, 12.6], wait: 18, emote: "🎵" },
     ],
   },
   {
@@ -119,9 +119,10 @@ const CORE: FolkDef[] = [
       "On a rainy night the street is a second sky. I paint that one too.",
     ],
     routine: [
-      { to: [-9, -10], wait: 25, emote: "🎨" },
-      { to: [-4, -11], wait: 6 },
-      { to: [-9, -10], wait: 25, emote: "🖌️" },
+      // The plaza's south edge, easel facing the skyline she paints.
+      { to: [4, 13.3], wait: 25, emote: "🎨" },
+      { to: [5.8, 13.3], wait: 6 },
+      { to: [4, 13.3], wait: 25, emote: "🖌️" },
     ],
   },
   {
@@ -137,9 +138,10 @@ const CORE: FolkDef[] = [
       "Forty years on this plaza. Used to be a parking lot, you know.",
     ],
     routine: [
-      { to: [2, -5], wait: 20, emote: "🐦" },
-      { to: [-3, -2], wait: 15, emote: "🍞" },
-      { to: [4, 1], wait: 15 },
+      // The plaza's south edge by the town tree, out of the arrival view.
+      { to: [-3.6, 13.1], wait: 20, emote: "🐦" },
+      { to: [-2.6, 13.4], wait: 15, emote: "🍞" },
+      { to: [-3.8, 12.6], wait: 15 },
     ],
   },
   {

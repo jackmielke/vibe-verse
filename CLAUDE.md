@@ -332,6 +332,21 @@ a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
 
+## Arriving in the plaza (keep the view clear)
+
+A visitor with no `?spawn=` lands at (0, 0, 6) in Vibe Plaza with the camera
+south of them, low, looking north over the open plaza at Burj Vibe and the sky
+islands (`camYaw` 0, `camPitch` 0.1; Jack, Dec 25 2026: the old arrival was "too
+hectic and just not that cool"). So the plaza's north half and middle stay
+empty. The monster truck and the red chopper are across the west street on
+Atomic Acres' corners, Vibe Arms on the lawn across the south street, the metro
+kiosk in the south-east corner (10, 10.8), Odd Jobs on the west edge, Granny on
+the east edge, the Build Replay kiosk on the west edge, the Christmas town
+tree and the plaza gift in the south-west corner, and Rosa, Lou
+and Marisol stand along the south and east edges. Before putting anything new
+in the plaza, check it is outside that view (about 45 degrees either side of
+north from the camera at (0, 13.6) on a 16:9 screen).
+
 ## First or third person (V, everywhere)
 
 V always changes the perspective, and the same switch is a chip in the More
@@ -1725,7 +1740,7 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
 
 ## The Build Replay (watch the city get built)
 
-A blueprint kiosk on the west side of Vibe Plaza, (-9, 7), with a little
+A blueprint kiosk on the west side of Vibe Plaza, (-12.6, 4.4), with a little
 wireframe city building itself on top (Jack, Dec 25 2026: "a cool animation of
 everything in the city getting built ... a certain place on the map where we
 could see how everything was built"). E or Watch it empties the city down to
@@ -1751,9 +1766,16 @@ the orbit; `index.ts` the kiosk, the pieces, sparkles and the camera;
   only, collision untouched). The clouds are hidden for the whole replay.
 - `?spawn=replay`; a 🏗️ pin on the live map. `window.__cityReplay.{play, stop,
   seek, film, ui, debug, go, canAct}`; `node scripts/city-replay.mjs <dir>`
-  plays it and photographs moments, `node scripts/city-replay-film.mjs <dir>
-  from=2 to=20 fps=12` films it frame by frame (`film(dt)` holds the clock).
-  Tested in `src/test/cityBuildReplay.test.ts`.
+  plays it and photographs moments. **Filming it**: `node
+  scripts/city-replay-film.mjs <dir> [from=0] [to=end] [fps=24]` takes over
+  the page's clock (`performance.now`, `Date.now`, `requestAnimationFrame`)
+  and steps the whole city exactly 1/fps per frame, so water, cars and clouds
+  move as smoothly as the replay (filming in real time under SwiftShader made
+  them jump seconds a frame: Jack found the first clip glitchy). About 2 s a
+  frame at 960x540, so the whole replay is about an hour. Then
+  `python3 scripts/city-replay-cut.py <dir> out.mp4` draws the HUD's
+  captions back on from the `ui.json` it wrote. The same clock trick works
+  for filming anything in /city. Tested in `src/test/cityBuildReplay.test.ts`.
 
 ## The live map (minimap and full map)
 
@@ -2124,6 +2146,20 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
   up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
   `lounge.ts`. `__lounge.map().go(id)`.
+- **One door, one walk** (Jack, Dec 25 2026: "it feels like you're actually
+  stepping into the room"). The pavilion on the sun deck (`cruise/pavilion.ts`)
+  is the same room in size, door and walnut, with a print of the baked room
+  standing behind its glass. E at the forward door and `threshold.ts` moves the
+  city's camera along `crossing.ts` (pure, tested) while the room draws the same
+  view from the same spot over it, cut to the doorway (`uCut`), so there is no
+  cut either way. `LoungeDoor.tsx` builds the room as you come near; less
+  motion or a canvas that is not the full window gets the old cut and
+  `daylight.ts`. The hour inside is the sky's: noon (`evening` -1), sunset 0,
+  night 1. `node scripts/lounge-walk.mjs <dir> [day|sunset|night] [in|out|film]`
+  looks at it; `window.__threshold.{state, phase, pin(t)}`. Moving the door
+  means `door` in `cruise/layout.ts` and `wayOut` in `lounge.ts` together.
+  The print is `scripts/lounge/window.mjs` then `window-print.py` into
+  `public/lounge/window*`; bump `V` in `pavilion.ts` after.
 - **The way out** (Jack, Dec 24 2026: the door led to the lobby): `door.ts` lifts
   the baked leaf and handle out of the merged walnut and brass, hangs them on a
   hinge (`wayOut` on the RoomDef) and draws the deck and sea behind; `uDoor` is

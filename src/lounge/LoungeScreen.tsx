@@ -9,62 +9,64 @@ import { GuestList, Talk } from "./Company";
 import { createLounge, type Lounge, type LoungeHud } from "./engine";
 import { HoloPanel } from "./HoloPanel";
 import { LOUNGE } from "./lounge";
-import type { RoomDef } from "./def";
+import { nextHour, type RoomDef } from "./def";
+import { isPhone } from "./phone";
 import { Btn } from "./ui";
+import type { Pose } from "./crossing";
+import type { RoomLink } from "./threshold";
 
-export function isPhone(): boolean {
-  try { return window.matchMedia("(max-width: 640px)").matches || (window.matchMedia("(pointer: coarse)").matches && Math.min(window.innerWidth, window.innerHeight) < 900); } catch { return false; }
-}
 const SERIF = "'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
 const BODY = "Manrope, system-ui, sans-serif";
 
-export interface LoungeScreenProps { /** Another room to run with the same doors and buttons. */ def?: RoomDef; onLeave(): void; /** Off to a place in Vibe City, by its `?spawn=`. */ onTravel?(spawn: string): void; /** Through a door to another of the rooms, at this hour. */ onRoom?(to: string, blue: number): void; leaveLabel: string; /** 0 golden hour, 1 blue hour. */ blue?: number; over?: boolean; bare?: boolean }
+const hourName = ({ words: w }: RoomDef, t: number, short: boolean) => (t < -0.5 ? (short ? w.noonShort : w.noon) : t > 0.5 ? (short ? w.nightShort : w.night) : short ? w.dayShort : w.day);
 
-export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, blue = 0, over = false, bare = false, def = LOUNGE }: LoungeScreenProps) {
-  const host = useRef<HTMLDivElement>(null); const eng = useRef<Lounge | null>(null); const leave = useRef(onLeave); leave.current = onLeave; const travel = useRef(onTravel); travel.current = onTravel; const room = useRef(onRoom); room.current = onRoom; const hour = useRef(blue);
+export interface LoungeScreenProps { /** Another room to run with the same doors and buttons. */ def?: RoomDef; onLeave(): void; /** Off to a place in Vibe City, by its `?spawn=`. */ onTravel?(spawn: string): void; /** Through a door to another of the rooms, at this hour. */ onRoom?(to: string, blue: number): void; leaveLabel: string; /** 0 golden hour, 1 blue hour. */ blue?: number; over?: boolean; bare?: boolean; /** Seen only through its door, by somebody still outside: no buttons, no card, no hands. */ quiet?: boolean; /** Do not draw until the walk in (threshold.ts) says so. */ wait?: boolean; /** Take the walk out through the door; false if nobody can. */ onWalkOut?(from: Pose, link: RoomLink): boolean; onLink?(l: RoomLink | null): void; onFail?(): void }
+
+export default function LoungeScreen({ onLeave, onTravel, onRoom, leaveLabel, blue = 0, over = false, bare = false, def = LOUNGE, quiet = false, wait = false, onWalkOut, onLink, onFail }: LoungeScreenProps) {
+  const host = useRef<HTMLDivElement>(null); const eng = useRef<Lounge | null>(null); const leave = useRef(onLeave); leave.current = onLeave; const travel = useRef(onTravel); travel.current = onTravel; const room = useRef(onRoom); room.current = onRoom; const hour = useRef(blue); const walk = useRef(onWalkOut); walk.current = onWalkOut; const linked = useRef(onLink); linked.current = onLink; const fail = useRef(onFail); fail.current = onFail;
   const [phone] = useState(isPhone); const [f, setF] = useState(0); const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [hud, setHud] = useState<LoungeHud | null>(null); const [hint, setHint] = useState(true); const [run, setRun] = useState(0); const [list, setList] = useState(false);
 
   useEffect(() => {
     if (!host.current) return; setReady(false); setFailed(false); setF(0);
     let e: Lounge | null = null;
-    try { e = createLounge({ def, container: host.current, phone, blue, bare, swallowKeys: over, onProgress: setF, onReady: () => setReady(true), onHud: (h) => { hour.current = h.blue; setHud(h); }, onTravel: travel.current ? (s) => travel.current?.(s) : undefined, onDoor: (to) => (to && room.current ? room.current(to, hour.current) : leave.current()), onError: (x) => { console.error("[lounge]", x); setFailed(true); } }); eng.current = e; } catch (x) { console.error("[lounge]", x); setFailed(true); }
-    return () => { eng.current = null; e?.dispose(); };
+    try { e = createLounge({ def, container: host.current, phone, blue, bare, swallowKeys: over, wait, walkOut: (from) => (eng.current && walk.current ? walk.current(from, eng.current.link) : false), onProgress: setF, onReady: () => setReady(true), onHud: (h) => { hour.current = h.blue; setHud(h); }, onTravel: travel.current ? (s) => travel.current?.(s) : undefined, onDoor: (to) => (to && room.current ? room.current(to, hour.current) : leave.current()), onError: (x) => { console.error("[lounge]", x); setFailed(true); fail.current?.(); } }); eng.current = e; linked.current?.(e.link); } catch (x) { console.error("[lounge]", x); setFailed(true); fail.current?.(); }
+    return () => { eng.current = null; linked.current?.(null); e?.dispose(); };
     // The evening you arrive in is the one you came through the door with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, over, bare, run, def]);
-  useEffect(() => { if (!ready) return; const t = window.setTimeout(() => setHint(false), 9000); return () => clearTimeout(t); }, [ready]);
+  useEffect(() => { if (!ready || quiet) return; const t = window.setTimeout(() => setHint(false), 9000); return () => clearTimeout(t); }, [ready, quiet]);
   /** Out without the walk to the door: the light, then the deck. */
   const out = () => (eng.current ? eng.current.goOut(true) : leave.current());
-  useEffect(() => { const h = (ev: KeyboardEvent) => { if (ev.key === "Escape" && !hud?.cinema && !hud?.talk && !hud?.desk?.open && !list) out(); }; if (!over) return; document.addEventListener("keydown", h, true); return () => document.removeEventListener("keydown", h, true); }, [over, hud?.cinema, hud?.talk, hud?.desk?.open, list]);
+  useEffect(() => { const h = (ev: KeyboardEvent) => { if (ev.key === "Escape" && !quiet && !hud?.cinema && !hud?.talk && !hud?.desk?.open && !list) out(); }; if (!over) return; document.addEventListener("keydown", h, true); return () => document.removeEventListener("keydown", h, true); }, [over, quiet, hud?.cinema, hud?.talk, hud?.desk?.open, list]);
   // Two familiar faces are already up here, so the room is never empty the first time.
-  useEffect(() => { if (!ready || bare || navigator.webdriver) return; const t = window.setTimeout(() => { eng.current?.invite("vibey"); if (!phone) eng.current?.invite("Pug"); }, 2600); return () => clearTimeout(t); }, [ready, bare, phone, run]);
+  useEffect(() => { if (!ready || quiet || bare || navigator.webdriver) return; const t = window.setTimeout(() => { eng.current?.invite("vibey"); if (!phone) eng.current?.invite("Pug"); }, 2600); return () => clearTimeout(t); }, [ready, quiet, bare, phone, run]);
   const onStick = useCallback((x: number, y: number) => eng.current?.stick(x, y), []);
-  const late = (hud?.blue ?? blue) > 0.5; const lamp = hud?.lamp ?? 1; const film = !!hud?.cinema; const talk = hud?.talk ?? null; const map = !!hud?.desk?.open;
+  const late = (hud?.blue ?? blue) > 0.5; const next = nextHour(def, hud?.blue ?? blue); const lamp = hud?.lamp ?? 1; const film = !!hud?.cinema; const talk = hud?.talk ?? null; const map = !!hud?.desk?.open;
   useEffect(() => { if (map) { setList(false); setHint(false); } }, [map]);
 
   return (
-    <div className="fixed inset-0 overflow-hidden select-none" style={{ zIndex: over ? 80 : 0, background: "#0b0806", fontFamily: BODY, WebkitUserSelect: "none" }} data-lounge={ready ? "ready" : "loading"}>
+    <div className="fixed inset-0 overflow-hidden select-none" style={{ zIndex: over ? 80 : 0, background: quiet ? "transparent" : "#0b0806", pointerEvents: quiet ? "none" : undefined, fontFamily: BODY, WebkitUserSelect: "none" }} data-lounge={quiet ? "door" : ready ? "ready" : "loading"} aria-hidden={quiet || undefined}>
       <div ref={host} className="absolute inset-0" />
-      {!bare && !ready && !failed && (
+      {!bare && !quiet && !ready && !failed && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8" style={{ color: "#e9dcc3" }}>
           <div style={{ fontFamily: SERIF, fontSize: phone ? 38 : 56, lineHeight: 1.02, letterSpacing: "-.01em" }}>{def.words.title}</div>
           <div className="mt-3 text-sm" style={{ color: "#a08f76" }}>{def.words.place}</div>
           <div className="mt-9 h-px overflow-hidden" style={{ width: 180, background: "rgba(233,220,195,.18)" }} role="progressbar" aria-label={def.words.opening} aria-valuenow={Math.round(f * 100)}><div className="h-full" style={{ width: `${Math.max(3, f * 100)}%`, background: "#d9b26a", transition: "width .35s ease-out" }} /></div>
         </div>
       )}
-      {failed && (
+      {failed && !quiet && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-8 gap-5" style={{ color: "#e9dcc3" }}>
           <div style={{ fontFamily: SERIF, fontSize: 34 }}>This room could not open on this device.</div>
           <div className="flex gap-3"><Btn onClick={() => setRun((n) => n + 1)}>Try again</Btn><Btn onClick={() => leave.current()}>{leaveLabel}</Btn></div>
         </div>
       )}
-      {!bare && ready && !failed && (
+      {!bare && !quiet && ready && !failed && (
         <>
           {/* On its own page the site's Home pill is the way out. */}
           {over && !map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", left: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}><Btn onClick={out}>{leaveLabel}</Btn></div>}
           {map && <HoloPanel phone={phone} info={hud!.desk!} onPick={(id) => eng.current?.deskGo(id)} onWhole={() => eng.current?.deskHome()} onClose={() => eng.current?.desk(false)} onTravel={onTravel} />}
           {!map && <div className="absolute flex items-center gap-2" style={{ top: "max(14px, env(safe-area-inset-top))", right: 14, opacity: film ? 0 : 1, transition: "opacity .5s", pointerEvents: film ? "none" : "auto" }}>
-            <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(late ? 0 : 1)}>{late ? (phone ? def.words.dayShort : def.words.day) : phone ? def.words.nightShort : def.words.night}</Btn>
+            <Btn tight={phone} title={def.words.dayWhat} onClick={() => eng.current?.setBlue(next)}>{hourName(def, next, phone)}</Btn>
             <Btn tight={phone} title="Lamps (L)" onClick={() => eng.current?.setLamp(lamp > 0.6 ? 0.35 : lamp > 0.2 ? 0 : 1)}>{phone ? "Lamps" : lamp > 0.6 ? "Dim the lamps" : lamp > 0.2 ? "Lamps off" : "Lamps on"}</Btn>
             {def.guests !== false && <Btn tight={phone} title="Who is here" onClick={() => setList((v) => !v)}>Guests</Btn>}
             {hud?.vr !== "no" && hud?.vr && <Btn tight={phone} strong title="Step in with your headset" onClick={() => eng.current?.vr()}>{hud.vr === "on" ? "Leave VR" : "Enter VR"}</Btn>}

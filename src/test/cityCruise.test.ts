@@ -85,10 +85,14 @@ describe("The World", () => {
       expect(w.p.y, `level ${s.k}`).toBeCloseTo(s.to, 3);
     }
     expect(w.p.y).toBeCloseTo(SUN, 3);
-    // Round the pool, then through the lounge, fore door to aft door, and into the bridge.
+    // Round the pool, down the side of the lounge between its hedge and the rail, past its door and into the bridge.
     expect(w.goTo(wx(-30), w.p.z)).toBe(true);
-    expect(w.goTo(wx(LOUNGE.x0 - 2), wz(0))).toBe(true);
-    expect(w.goTo(wx(LOUNGE.x1 + 2), wz(0))).toBe(true);
+    expect(w.goTo(wx(LOUNGE.x + LOUNGE.roof.x0 - 2), wz(-9))).toBe(true);
+    expect(w.goTo(wx(LOUNGE.x + LOUNGE.x1 + 2), wz(-9))).toBe(true);
+    expect(w.goTo(wx(LOUNGE.x + LOUNGE.x1 + 1.2), wz(-3.72))).toBe(true);
+    // The door is opened, not walked through: out here the room is solid.
+    expect(w.goTo(wx(LOUNGE.x), wz(-3.72))).toBe(false);
+    expect(w.goTo(wx(LOUNGE.x + 9.5), wz(0))).toBe(true);
     expect(w.goTo(wx(BRIDGE.x0 + 3), wz(0))).toBe(true);
     expect(w.goTo(wx(65), wz(HALF_B - 1))).toBe(true);
     expect(w.p.y).toBeCloseTo(SUN, 3);

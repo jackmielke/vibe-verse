@@ -549,6 +549,16 @@ body.vibe-bp-prompt [data-folk-pill] {
   display: none;
 }
 
+/* Walking through the door of The World's lounge (src/lounge/LoungeDoor.tsx):
+   nothing on the page but the two worlds. */
+body.vibe-lounge-walk {
+  visibility: hidden;
+}
+body.vibe-lounge-walk [data-city-canvas],
+body.vibe-lounge-walk [data-lounge-keep] {
+  visibility: visible;
+}
+
 body.vibe-circus-knife {
   visibility: hidden;
 }

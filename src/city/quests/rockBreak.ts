@@ -262,6 +262,9 @@ export function buildRockBreak(host: QuestHost): RockBreakQuest {
     }
     stars.visible = false;
     w.group.add(stars);
+    // On the Rock from the start: `update` only moves guards while you are
+    // near, and one left at its birth position stood in Vibe Plaza.
+    w.group.position.set(x, r.roof ? CELL.roof : TOP, z);
     return {
       w,
       route: r.route,

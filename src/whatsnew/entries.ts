@@ -56,6 +56,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     image: "/whatsnew/2026-12-25-life-star-museum.jpg",
   },
   {
+    id: "lounge-front-door",
+    date: "2026-12-25",
+    emoji: "🚪",
+    title: "Walk into the Owner's Lounge",
+    body: "The lounge on The World's sun deck now looks like the room inside it, walnut walls, glass front and all. Go round to its door and open it: you walk straight in with no cut, and walk back out onto the deck the same way. The hour inside matches the sky outside, so there is a daytime in there now.",
+    tag: "update",
+    route: "/city?spawn=lounge",
+    world: "Vibe City",
+    image: "/whatsnew/lounge-front-door.jpg",
+  },
+  {
     id: "2026-12-25-first-drawing",
     date: "2026-12-25",
     emoji: "🖍️",
