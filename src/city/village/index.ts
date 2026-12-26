@@ -832,7 +832,12 @@ export function buildPlacida(opts: { lowDetail?: boolean } = {}): Placida {
       u.position.set(0.28, 0, 0.05);
       pilot.group.add(u);
       group.add(pilot.group);
-      walkers.push({ pilot, r: route.r, cx: route.cx, cz: route.cz, a: (i * 2.39) % (Math.PI * 2), dir: i % 2 ? 1 : -1, speed: 0.9 + ((i * 37) % 10) / 20, yaw: 0 });
+      const a = (i * 2.39) % (Math.PI * 2);
+      walkers.push({ pilot, r: route.r, cx: route.cx, cz: route.cz, a, dir: i % 2 ? 1 : -1, speed: 0.9 + ((i * 37) % 10) / 20, yaw: 0 });
+      // Stand on the loop from the start. `update` skips the walkers until you
+      // are near Placida, and a pilot left at its birth position stood under
+      // its umbrella in the middle of Vibe Plaza (the world origin) all day.
+      pilot.group.position.set(VX + route.cx + Math.cos(a) * route.r, TOP, VZ + route.cz + Math.sin(a) * route.r);
     }
   }
 

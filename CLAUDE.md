@@ -332,6 +332,21 @@ a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
 
+## Arriving in the plaza (keep the view clear)
+
+A visitor with no `?spawn=` lands at (0, 0, 6) in Vibe Plaza with the camera
+south of them, low, looking north over the open plaza at Burj Vibe and the sky
+islands (`camYaw` 0, `camPitch` 0.1; Jack, Dec 25 2026: the old arrival was "too
+hectic and just not that cool"). So the plaza's north half and middle stay
+empty. The monster truck and the red chopper are across the west street on
+Atomic Acres' corners, Vibe Arms on the lawn across the south street, the metro
+kiosk in the south-east corner (10, 10.8), Odd Jobs on the west edge, Granny on
+the east edge, the Build Replay kiosk on the west edge, the Christmas town
+tree and the plaza gift in the south-west corner, and Rosa, Lou
+and Marisol stand along the south and east edges. Before putting anything new
+in the plaza, check it is outside that view (about 45 degrees either side of
+north from the camera at (0, 13.6) on a 16:9 screen).
+
 ## First or third person (V, everywhere)
 
 V always changes the perspective, and the same switch is a chip in the More
@@ -1725,7 +1740,7 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
 
 ## The Build Replay (watch the city get built)
 
-A blueprint kiosk on the west side of Vibe Plaza, (-9, 7), with a little
+A blueprint kiosk on the west side of Vibe Plaza, (-12.6, 4.4), with a little
 wireframe city building itself on top (Jack, Dec 25 2026: "a cool animation of
 everything in the city getting built ... a certain place on the map where we
 could see how everything was built"). E or Watch it empties the city down to

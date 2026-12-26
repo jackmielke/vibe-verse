@@ -4556,7 +4556,7 @@ export default function City() {
     const christmas = buildChristmas({ island: new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), lowDetail: smallScreen });
     scene.add(christmas.group);
     // A gift under the plaza tree, one a day. See src/city/gifts.ts.
-    const gift = buildGift({ x: -6.6, z: 6.6 });
+    const gift = buildGift({ x: -6.3, z: 13 }); // by the town tree, off the arrival view
     scene.add(gift.group);
     giftRef.current = gift;
     const paradeWorld = buildParade({ lowDetail: smallScreen });
@@ -4588,7 +4588,9 @@ export default function City() {
      * city, because a thing that flies is most fun where there is something
      * to fly between. It is a mount, so it flies on `stepMount`.
      */
-    const HELI_REST = { x: -9, y: 0.6, z: -9, yaw: Math.PI / 4 };
+    // Atomic Acres' north-east corner, across the street from the plaza: off
+    // the arrival view, which looks north over the plaza at Burj Vibe.
+    const HELI_REST = { x: -30, y: 0.6, z: -10.5, yaw: Math.PI / 4 };
     const heli = buildHelicopter(HELI_REST);
     scene.add(heli.group);
     /*
@@ -4742,9 +4744,11 @@ export default function City() {
     });
     vehicle("kart", 10, 0, 20, Math.PI * 0.75, buildKart("#ff6b6b"));
     vehicle("kart", ISLAND_X + SITE.karts.x, ISLAND_TOP, ISLAND_Z + SITE.karts.z, 2.4, buildKart("#46e88c"));
-    // The monster truck, on the plaza, nose to the street. Not at (-7, 8):
-    // that is under the Christmas town tree, which swallowed it whole.
-    vehicle("monster", -1.5, 0, 10.5, 0, buildMonsterTruck());
+    // The monster truck, across the street from the plaza on Atomic Acres'
+    // south-east corner, nose to the plaza. It used to stand right in front
+    // of the arrival spot (Jack, Dec 25 2026: the plaza was too busy to
+    // arrive in), and before that under the Christmas town tree at (-7, 8).
+    vehicle("monster", -30.5, 0, 10.5, Math.PI / 2, buildMonsterTruck());
     /*
      * The Comet. Somewhere different every visit, under a gold beam; `?comet`
      * parks it on the plaza for a demo or a harness.
@@ -6794,8 +6798,11 @@ export default function City() {
     window.addEventListener("keydown", onTypeEgg);
 
     // Drag-to-orbit camera (no pointer lock — phone-friendlier later).
-    let camYaw = Math.PI;
-    let camPitch = 0.42;
+    // Arriving at the plaza (no ?spawn=), the camera sits south of you, low,
+    // looking north over the open plaza at Burj Vibe and the sky islands
+    // (Jack, Dec 25 2026). Every named spawn sets its own view.
+    let camYaw = firstSpawn ? Math.PI : 0;
+    let camPitch = firstSpawn ? 0.42 : 0.1;
     let stepOut: { t: number; leg: number } | null = null;
     let camDist = 9;
     // Vibe Island arrival cinematic: while set, the camera starts far
@@ -8048,7 +8055,8 @@ export default function City() {
       pitch: BLOCK + STREET,
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
-      stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
+      // On the lawn across the south street, behind the arrival view.
+      stallSpots: [[5.8, 0, 27.6], [-4.2, 0, 27.6], [6, 0, -6], [-6, 0, -6], [9, 0, 0]],
       // Dude Heaven's secret: the cops chill out there and have a root beer.
       haven: HAVEN,
       onHaven: () => toast("😎 The cops are chill at Dude Heaven", { description: "Heat's off. Grab a root beer with them." }),
