@@ -1949,7 +1949,7 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   `ROOMS`, weightless): the Star Desk builds an idea from chosen words only
   (`supabase/functions/vibe-stars/ideas.ts`, ids stored, add never rename)
   and lets it go as a star (`museum/stars.ts`: yours in localStorage
-  `city.lifestar.ideas`, everybody's from `vibe-stars` when it is deployed).
+  `city.lifestar.ideas`, everybody's from `vibe-stars`, deployed Dec 26 2026, table `vibe_idea_stars`).
   `?spawn=hallofirsts|theunknown`; `node scripts/city-museum.mjs <dir>
   [hall|unknown|all]`; tested in `src/test/cityLifeStarMuseum.test.ts`.
   Rooms 1 to 6 of the wider museum (marks to the internet) wait on Jack.
