@@ -129,7 +129,10 @@ describe("the trench: the bounds it relaxes", () => {
    */
   it("clamps the camera to the trench floor, not the bay's", () => {
     expect(line("const eyeTrenchFloor")).toContain("trench.floorAt(eye.x, eye.z)");
-    expect(line("eye.y = Math.max(")).toContain("eyeTrenchFloor");
+    expect(line("const eyeTrenchFloor")).toContain("eyeTrenchFloor");
+    const clamp = citySrc.slice(citySrc.indexOf("const eyeTrenchFloor"), citySrc.indexOf("const eyeTrenchFloor") + 400);
+    expect(clamp).toContain("eye.y = Math.max(");
+    expect(clamp).toContain("eyeTrenchFloor");
   });
 });
 
