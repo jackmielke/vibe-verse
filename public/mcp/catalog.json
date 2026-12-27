@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-26T16:14:50.304Z",
+ "generated": "2026-12-27T20:46:53.853Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4549,6 +4549,30 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-27",
+   "emoji": "💀",
+   "title": "The skeleton raid has a hard mode",
+   "body": "Beside the big red button in the Life Star's Command Center there is now a black one. Press it and the skeletons have learned to aim, bring more friends and drain the bar faster. The Green Hats are worse shots in every raid now too, so the dock needs you. Ideas by Kai and Jack.",
+   "route": "/city?spawn=commandcenter",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-27",
+   "emoji": "🧊",
+   "title": "Captain Chill freezes bad vibes solid",
+   "body": "In That's a Thing, every cool wave Captain Chill blows has a 1 in 4 chance to freeze one bad vibe in a block of ice for five seconds. Bosses thaw in half the time. An idea by Kai Mielke.",
+   "route": "/thats-a-thing",
+   "world": "That's a Thing"
+  },
+  {
+   "date": "2026-12-27",
+   "emoji": "📻",
+   "title": "Vibe FM says Kai's name right",
+   "body": "Vibey now says Kai Mielke properly when he plugs The Six-Flag War. And the Daily Vibe no longer reads the same potholes every few songs: you hear the news once, and again only when there is a new story.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-25",
    "emoji": "🧠",
    "title": "The Hall of Firsts opens up, and the Unknown",
@@ -5003,30 +5027,6 @@
    "body": "Jack's notes on the Metal Mechanic: Level 1 is the arena fight, Level 2 is his furnace. In Level 1 the archers are gone: daggermen walk right up to you and stab for 10 (only from the front, so get behind them), and go down in three shots. The Metal Mechanic now has 230 health. In the furnace the floor is real fire, so stay on four evenly spaced platforms bolted to the wall. One big lump of coal drops into the gaps between them and bursts into eight flaming pieces. One smoke cloud at a time that rolls straight across the room (jump it), a short breather between his attacks, and your blaster does 5 a hit in both levels. Beat the furnace and it blows itself apart.",
    "route": "/vibequest",
    "world": "Vibe Quest"
-  },
-  {
-   "date": "2026-12-22",
-   "emoji": "🧈",
-   "title": "Vibe City runs smoother on everyday laptops",
-   "body": "A small stutter that hit every thirty seconds is gone, the subway is no longer drawn while you are up in the city, the concert crowd rests when you are far away, and on the Low quality settings cars stop casting shadows.",
-   "route": "/city",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-22",
-   "emoji": "⚾",
-   "title": "Vibe Ballpark: swing with E, real ball flight, and team games",
-   "body": "At the plate, hold E to load and let go to swing, and Space no longer launches you out of the box. Hitting is easier, Robo-Ace really winds up and throws, and the ball now carries, bounces off the wall and rolls like a real one. Every 20 minutes the Column Killers play the Vibe Signs, and you can grab a seat in the stands to watch.",
-   "route": "/city?spawn=ballpark",
-   "world": "Vibe City"
-  },
-  {
-   "date": "2026-12-22",
-   "emoji": "🔊",
-   "title": "A real Sound button, and a calmer city",
-   "body": "Tap 🔊 Sound in Vibe City to mute everything at once, or turn game sounds and music up and down on their own. It remembers your choice. Calm sounds is on by default, so droids no longer beep to themselves, the Snow War stays on its street and somebody else's storm thunders less.",
-   "route": "/city",
-   "world": "Vibe City"
   }
  ]
 }
