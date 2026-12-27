@@ -45,6 +45,36 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-27-life-star-hard-mode",
+    date: "2026-12-27",
+    emoji: "💀",
+    title: "The skeleton raid has a hard mode",
+    body: "Beside the big red button in the Life Star's Command Center there is now a black one. Press it and the skeletons have learned to aim, bring more friends and drain the bar faster. The Green Hats are worse shots in every raid now too, so the dock needs you. Ideas by Kai and Jack.",
+    tag: "update",
+    route: "/city?spawn=commandcenter",
+    world: "Vibe City",
+  },
+  {
+    id: "2026-12-27-captain-chill-freeze",
+    date: "2026-12-27",
+    emoji: "🧊",
+    title: "Captain Chill freezes bad vibes solid",
+    body: "In That's a Thing, every cool wave Captain Chill blows has a 1 in 4 chance to freeze one bad vibe in a block of ice for five seconds. Bosses thaw in half the time. An idea by Kai Mielke.",
+    tag: "update",
+    route: "/thats-a-thing",
+    world: "That's a Thing",
+  },
+  {
+    id: "2026-12-27-vibe-fm-fixes",
+    date: "2026-12-27",
+    emoji: "📻",
+    title: "Vibe FM says Kai's name right",
+    body: "Vibey now says Kai Mielke properly when he plugs The Six-Flag War. And the Daily Vibe no longer reads the same potholes every few songs: you hear the news once, and again only when there is a new story.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-25-life-star-museum",
     date: "2026-12-25",
     emoji: "🧠",

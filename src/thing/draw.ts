@@ -89,6 +89,9 @@ export function absorb(fx: Fx, events: GameEvent[], groundY = 0) {
     } else if (e.k === "rise") {
       for (let i = 0; i < 8; i++) fx.parts.push({ x: e.x, y: 20, vx: (Math.random() - 0.5) * 160, vy: 80 + Math.random() * 80, life: 0, max: 0.6, color: "#ece6d6", r: 2.5, kind: "dot" });
       fx.parts.push({ x: e.x, y: 70, vx: 0, vy: 40, life: 0, max: 0.9, color: "#ece6d6", r: 0, kind: "text", text: "RATTLE!" });
+    } else if (e.k === "freeze") {
+      for (let i = 0; i < 10; i++) fx.parts.push({ x: e.x, y: 30 + Math.random() * 30, vx: (Math.random() - 0.5) * 120, vy: 40 + Math.random() * 90, life: 0, max: 0.7, color: i % 2 ? "#ffffff" : "#9ae6ff", r: 2 + Math.random() * 2, kind: "dot" });
+      fx.parts.push({ x: e.x, y: 80, vx: 0, vy: 40, life: 0, max: 1, color: "#bdf0ff", r: 0, kind: "text", text: "FROZEN!" });
     } else if (e.k === "rush") {
       fx.banner = { text: "THE GLOOM FORT IS FURIOUS!", t: 0 };
     } else if (e.k === "jar") {
@@ -1110,6 +1113,27 @@ export function drawFrame(x: CanvasRenderingContext2D, v: View, g: Game, fx: Fx,
     x.ellipse(0, 0, r * 0.9, r * 0.22, 0, 0, Math.PI * 2);
     x.fill();
     drawUnit(x, u.kind, r, u.side === "good" ? -1 : 1, poseOf(u), u.boss);
+    // Frozen by Captain Chill: a block of ice round it, going clear as it thaws.
+    if (u.frozen && u.frozen > 0 && u.state !== "dead") {
+      const a = Math.min(1, u.frozen / 1.2);
+      const h = r * 2.5, w = r * 2.1;
+      x.globalAlpha = 0.45 * a;
+      x.fillStyle = "#bdf0ff";
+      x.beginPath();
+      x.roundRect(-w / 2, -h, w, h, r * 0.3);
+      x.fill();
+      x.globalAlpha = 0.9 * a;
+      x.strokeStyle = "#ffffff";
+      x.lineWidth = 2;
+      x.stroke();
+      x.beginPath();
+      x.moveTo(-w * 0.3, -h * 0.85);
+      x.lineTo(-w * 0.1, -h * 0.55);
+      x.moveTo(w * 0.22, -h * 0.7);
+      x.lineTo(w * 0.32, -h * 0.4);
+      x.stroke();
+      x.globalAlpha = 1;
+    }
     // Health bar once hurt.
     if (u.state !== "dead" && u.hp < u.maxHp) {
       const bw = r * 1.8;

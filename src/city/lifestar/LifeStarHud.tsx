@@ -227,6 +227,7 @@ function RaidHud({ raid, isTouch, onFire }: { raid: RaidUi; isTouch: boolean; on
         : raid.boss
           ? "The Captain is here"
           : `Wave ${raid.wave} of ${raid.waves}, ${raid.left} to go`;
+  const shown = raid.hard ? `Hard mode. ${line}` : line;
   return (
     <>
       {ouch > 0 && <div key={ouch} ref={fade} className="pointer-events-none fixed inset-0 z-20" style={{ background: "radial-gradient(circle, transparent 45%, rgba(170,80,255,0.55))" }} />}
@@ -239,7 +240,7 @@ function RaidHud({ raid, isTouch, onFire }: { raid: RaidUi; isTouch: boolean; on
           <span className="text-[#c9a2ff]">Death</span>
         </div>
         <div className="rounded-full px-3 py-1 text-sm" style={glass}>
-          {line}
+          {shown}
           {raid.crew > 0 && raid.awake < raid.crew ? `. ${raid.crew - raid.awake} Green Hat${raid.crew - raid.awake === 1 ? "" : "s"} napping` : ""}
         </div>
         {raid.armed && !isTouch && raid.wave === 1 && (

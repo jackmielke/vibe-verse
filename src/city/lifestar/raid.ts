@@ -36,9 +36,9 @@ export const RAID = {
   seedSpeed: 38,
   reload: 0.2,
   bossHp: 22,
-  /** A Green Hat: seconds between seeds, and the share that land. */
+  /** A Green Hat: seconds between seeds, and the share that land (Kai, Dec 27 2026: they were too good a shot). */
   botEvery: 3,
-  botAim: 0.5,
+  botAim: 0.36,
   /** After the end: how long before the dock is as it was. */
   after: 34,
 } as const;
@@ -50,6 +50,25 @@ export const WAVES: Kind[][] = [
   ["captain", "grunt", "pot", "grunt", "grunt", "pot", "grunt", "pot", "grunt", "grunt"],
 ];
 const AT_ONCE = [5, 6, 6];
+
+/**
+ * Hard mode, the black button beside the red one (Jack, Dec 27 2026: "this is
+ * too easy, we need a harder mode"). The skeletons have had a lesson in
+ * aiming, bring friends and come faster; the Green Hats are no better a shot.
+ * Everybody in the dock plays the same one: the mode travels in the share.
+ */
+export const HARD = {
+  luck: 0.06,
+  luckBot: 0.2,
+  /** Wave one is no longer a free one. */
+  luckFirst: 0.04,
+  botAim: 0.26,
+  drain: 1.25,
+  hit: 0.05,
+  extra: 1,
+  bossHp: 34,
+  more: [["grunt", "pot", "grunt"], ["pot", "grunt", "grunt", "pot"], ["grunt", "pot", "grunt", "grunt"]] as Kind[][],
+} as const;
 
 /** One a raid. What it is, you find out. */
 export type Twist = "none" | "bonk" | "nightshift" | "blackout" | "danceoff" | "soup" | "wrong";
@@ -219,10 +238,12 @@ const CREW = 8;
 
 const turnTo = (a: number, want: number, k: number) => a + Math.atan2(Math.sin(want - a), Math.cos(want - a)) * Math.min(1, k);
 
-export function createBattle(seed: number) {
+export function createBattle(seed: number, hard = false) {
   const rand = rngFrom(seed);
   const twist = twistOf(seed);
-  const waves = WAVES.map((w) => [...w]);
+  const waves = WAVES.map((w, i) => (hard ? [...w, ...HARD.more[i]] : [...w]));
+  const bossHp = hard ? HARD.bossHp : RAID.bossHp;
+  const atOnce = AT_ONCE.map((n) => n + (hard ? HARD.extra : 0));
   // The ship that missed the door had two of them on board.
   if (twist === "bonk") waves[0].splice(-2);
   const list: Skeleton[] = [];
@@ -286,7 +307,7 @@ export function createBattle(seed: number) {
     if (gone.has(id)) return;
     const s: Skeleton = {
       id, kind, x: h.at[0], z: h.at[1], yaw: 0, mode: "arrive", t: 0,
-      hp: kind === "captain" ? RAID.bossHp : kind === "pot" ? 2 : 1,
+      hp: kind === "captain" ? bossHp : kind === "pot" ? 2 : 1,
       to: h.first, volley: 0, mark: -1, next: 0, stride: rand() * 6, kick: 0, hurt: 0,
       scale: kind === "captain" ? 2.15 : 1.12 + rand() * 0.16,
     };
@@ -407,7 +428,7 @@ export function createBattle(seed: number) {
     const left = waves[wave].length - sent;
     const last = wave === waves.length - 1;
     const captainDue = last && sent === 0 && waveT < 5.8;
-    if (left > 0 && list.length < AT_ONCE[wave] && gap <= 0 && !captainDue && !dancing()) {
+    if (left > 0 && list.length < atOnce[wave] && gap <= 0 && !captainDue && !dancing()) {
       send();
       gap = wave === 0 ? 1.4 : 0.95;
     } else if (left === 0 && list.length === 0) {
@@ -426,7 +447,7 @@ export function createBattle(seed: number) {
         events.push({ k: "wave", n: wave });
       }
     }
-    if (!dancing()) life -= RAID.drain * dt * list.filter((s) => s.mode !== "pile").length;
+    if (!dancing()) life -= RAID.drain * (hard ? HARD.drain : 1) * dt * list.filter((s) => s.mode !== "pile").length;
 
     if (twistT >= 0) {
       const was = twistT;
@@ -454,7 +475,7 @@ export function createBattle(seed: number) {
       return;
     } else if (twist === "wrong" && last) {
       const c = list.find((s) => s.kind === "captain");
-      if (c && c.hp < RAID.bossHp * 0.45) {
+      if (c && c.hp < bossHp * 0.45) {
         finish("wrong");
         return;
       }
@@ -496,11 +517,11 @@ export function createBattle(seed: number) {
       s.next -= dt;
       if (s.next <= 0 && phase === "fight") {
         if (s.volley > 0) {
-          if (captain && s.volley === 6 && s.hp < RAID.bossHp * 0.6) {
+          if (captain && s.volley === 6 && s.hp < bossHp * 0.6) {
             // Everything he has, in a perfect outline of his target.
             for (let i = 0; i < 14; i++) shoot(s, at, 0, (i / 14) * Math.PI * 2);
             s.volley = 1;
-          } else shoot(s, at, dark() ? 0 : b ? RAID.luckBot : wave === 0 ? 0 : RAID.luck);
+          } else shoot(s, at, dark() ? 0 : b ? (hard ? HARD.luckBot : RAID.luckBot) : wave === 0 ? (hard ? HARD.luckFirst : 0) : hard ? HARD.luck : RAID.luck);
           events.push({ k: "shoot", s });
           s.volley--;
           s.next = s.volley > 0 ? 0.24 + rand() * 0.12 : 0.6 + rand() * 0.7;
@@ -543,7 +564,7 @@ export function createBattle(seed: number) {
     b.next = RAID.botEvery * (0.7 + rand() * 0.6);
     b.kick = 1;
     const c = chest(s);
-    const on = rand() < RAID.botAim;
+    const on = rand() < (hard ? HARD.botAim : RAID.botAim);
     if (!on) {
       c[0] += (rand() < 0.5 ? -1 : 1) * (1 + rand() * 2);
       c[1] += rand() * 1.6;
@@ -567,7 +588,7 @@ export function createBattle(seed: number) {
         if (d < 0.6 && dy > 0 && dy < 1.9) {
           if (safe <= 0) {
             hits++;
-            life = Math.max(0, life - RAID.hit);
+            life = Math.max(0, life - (hard ? HARD.hit : RAID.hit));
             safe = 0.7;
             events.push({ k: "ouch", s: b.who });
           }
@@ -636,6 +657,7 @@ export function createBattle(seed: number) {
 
   return {
     twist,
+    hard,
     list,
     bots,
     bolts,

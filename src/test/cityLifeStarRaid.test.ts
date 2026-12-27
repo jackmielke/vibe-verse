@@ -3,8 +3,8 @@ import { DECK, MOUTH, R, SEALED, type V3 } from "@/city/lifestar/layout";
 import { BERTHS, ENDINGS, RAID, bonkAt, createBattle, inMouthAt, offHull, shipAt, twistOf, type Ending, type Ev } from "@/city/lifestar/raid";
 
 /** Play one to the end. A player strafes behind the line; `rate` is how often a shot is on somebody. */
-function play(seed: number, player: "none" | "watch" | "fight", rate = 0.35) {
-  const b = createBattle(seed);
+function play(seed: number, player: "none" | "watch" | "fight", rate = 0.35, hard = false) {
+  const b = createBattle(seed, hard);
   const all: Ev[] = [];
   let r = seed % 997;
   const rand = () => (r = (r * 16807 + 11) % 2147483647) / 2147483647;
@@ -100,6 +100,26 @@ describe("the raid on the Life Star", () => {
     b.friendBloom(id);
     b.friendBloom(1.5);
     expect(b.state().blooms).toBe(1);
+  });
+
+  it("has a hard mode that is really harder", () => {
+    const tally = (hard: boolean) => {
+      let lost = 0, hits = 0;
+      for (const s of SEEDS.slice(0, 30)) {
+        const r = play(s, "fight", 0.35, hard);
+        expect(r.end.phase).toBe("over");
+        if (r.end.how === "lost") lost++;
+        hits += r.end.hits;
+      }
+      return { lost, hits };
+    };
+    const easy = tally(false);
+    const hard = tally(true);
+    if (process.env.RAID) console.log(JSON.stringify({ easy, hard }));
+    expect(hard.hits).toBeGreaterThan(easy.hits * 2);
+    expect(hard.lost).toBeGreaterThan(easy.lost);
+    // Harder, not hopeless: somebody fighting still wins most of them.
+    expect(hard.lost).toBeLessThan(30 * 0.6);
   });
 
   it("deals every twist", () => {

@@ -13,6 +13,7 @@ import {
   BRIDGE_DOOR,
   BRIDGE_Y,
   BUTTON,
+  HARD_BUTTON,
   CHAIR,
   CRATES,
   DECK,
@@ -90,6 +91,8 @@ export interface Interior {
   chairY: number;
   holoAt: THREE.Vector3;
   button: THREE.Mesh;
+  /** The black one beside it: hard mode. */
+  hardButton: THREE.Mesh;
   scope: THREE.Object3D;
   tubes: THREE.Mesh[];
   dispose(): void;
@@ -877,6 +880,7 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
 
   // ==== The Command Center ================================================================================
   let button: THREE.Mesh;
+  let hardButton: THREE.Mesh;
   let scope: THREE.Object3D;
   {
     const r = ROOMS.bridge;
@@ -996,6 +1000,16 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       button = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.4, 28), new THREE.MeshBasicMaterial({ color: 0xff3b30, fog: false }));
       button.position.set(x, Y + 1.46, z);
       trash.push(button.geometry, button.material as THREE.Material);
+      // Hard mode: smaller, black, a skull-purple ring, and a sign that means it more.
+      {
+        const [hx, , hz] = HARD_BUTTON;
+        k.put(new THREE.CylinderGeometry(0.6, 0.85, 1.2, 20), hx, Y + 0.6, hz, 0x3a3f52);
+        k.put(new THREE.TorusGeometry(0.5, 0.07, 6, 28), hx, Y + 1.24, hz, 0xb37cff, { mat: "glow", gain: 1.6 }, [PI / 2, 0, 0]);
+        k.sign(signText(atlas, 340, 90, "REALLY DO NOT PRESS", "(they learned to aim)", "#c9a2ff"), 2.4, 0.64, hx, Y + 0.7, hz + 0.98, 0, 0.2);
+        hardButton = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0x15151c, fog: false }));
+        hardButton.position.set(hx, Y + 1.38, hz);
+        trash.push(hardButton.geometry, hardButton.material as THREE.Material);
+      }
       const [sx, , sz] = SCOPE;
       k.put(new THREE.CylinderGeometry(0.5, 1.1, 1.1, 20), sx, Y + 0.55, sz, 0x9fb8d6);
       k.sign(signText(atlas, 340, 90, "THE FAR EYE", "have a look, go on", "#8fe8ff"), 2.7, 0.72, sx, Y + 2.9, sz + 0.6, 0);
@@ -1014,7 +1028,7 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
       k.put(new THREE.TorusGeometry(2.5, 0.16, 6, 40), l.x, 57, l.z, MINT, { mat: "glow", gain: 1.6 }, [PI / 2, 0, 0]);
     }
     k.finish("bridge");
-    rooms.bridge.add(button, scope);
+    rooms.bridge.add(button, hardButton, scope);
   }
 
   // The light tubes themselves, seen from both ends.
@@ -1057,6 +1071,7 @@ export function buildInterior(mats: Mats, low: boolean): Interior {
     chairY: BRIDGE_Y,
     holoAt: new THREE.Vector3(HOLO.x, BRIDGE_Y + 1.1, HOLO.z),
     button,
+    hardButton,
     scope,
     tubes,
     dispose() {

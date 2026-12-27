@@ -49,6 +49,8 @@ const IDENTS: LineId[] = ["id-robot", "id-where", "id-creative", "id-beep", "id-
 const PROMOS: LineId[] = ["promo-cinema", "promo-arcade", "promo-ashram", "promo-build", "promo-wizard"];
 const INTROS: LineId[] = ["song-1", "song-2", "song-3"];
 const BACKS: LineId[] = ["back-1", "back-2"];
+/** The Daily Vibe's own furniture: the intro, the sign-off, the busiest place. Not news. */
+const NEWS_FRAME = new Set<string>(["news-in", "news-in2", "news-out", "news-out2"]);
 
 /** Song files that have their own intro. */
 const SONG_INTROS: Record<string, LineId> = {
@@ -86,8 +88,12 @@ export function planBreak(ctx: BreakContext): Break {
   if (n > 0 && !ctx.studio) {
     const slot = n % 3;
     if (slot === 1) {
-      if (ctx.today?.live) lines.push(...newsLines(ctx.today, { variant: Math.floor(n / 3) }));
-      else lines.push(rotate(IDENTS, n, heard));
+      // The Daily Vibe once, then again only when there is a story nobody has
+      // heard yet (Jack, Dec 27 2026: the same potholes three times in ten minutes).
+      const news = ctx.today?.live ? newsLines(ctx.today, { variant: Math.floor(n / 3) }) : [];
+      const fresh = news.some((id) => !NEWS_FRAME.has(id) && !heard?.has(id));
+      if (fresh) lines.push(...news);
+      else lines.push(rotate(IDENTS, n, heard), rotate(PROMOS, n + 2, heard));
     } else if (slot === 2) {
       // The station's own launch counts as news only while its entry is recent.
       const recent = ctx.recent ?? [];

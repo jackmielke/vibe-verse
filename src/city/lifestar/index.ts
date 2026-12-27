@@ -25,6 +25,7 @@ import {
   BUD_REACH,
   BUDS,
   BUTTON,
+  HARD_BUTTON,
   CENTER,
   CHAIR,
   DECK,
@@ -159,6 +160,8 @@ export interface RaidUi {
   armed: boolean;
   /** Bolts that have found you: the screen blinks when it goes up. */
   hits: number;
+  /** The black button's raid: they can aim. */
+  hard: boolean;
   end: { name: string; text: string; css: string; won: boolean; found: number; of: number; fresh: boolean; mine: number; shots: number; hits: number } | null;
 }
 
@@ -434,6 +437,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
   let scope: number | null = null;
   let muted = false;
   let buttonK = 0;
+  let hardK = 0;
   const watered = FLOWERS.map(() => has("kindness"));
   const bloom = FLOWERS.map(() => (has("kindness") ? 1 : 0));
   const caught = new Array<boolean>(GIGGLES).fill(false);
@@ -490,8 +494,8 @@ export function buildLifeStar(deps: LifeStarDeps) {
     if (raid && room && (raid.mine || raid.fought || !calmSounds())) audio.raid(what);
   };
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-  const startRaid = (start: number, mine: boolean) => {
-    raid = { start, b: createBattle(Math.floor(start / 1000)), mine, fought: false, fresh: false, quiet: 0, tip: 0 };
+  const startRaid = (start: number, mine: boolean, hard = false) => {
+    raid = { start, b: createBattle(Math.floor(start / 1000), hard), mine, fought: false, fresh: false, quiet: 0, tip: 0 };
     fx.clear();
     landed.fill(false);
     doorsTill = 0;
@@ -708,6 +712,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
           const t = beamT();
           return t !== null && t < BEAM.grown + 3 ? null : { id: "beam", label: "🌸 Fire the Life Beam at Pip" };
         }
+        if (by(HARD_BUTTON, 3)) return raid || party > 0 ? null : { id: "hardbutton", label: "💀 Hard mode: they can aim" };
         if (by(BUTTON, 3.8)) return raid || party > 0 ? null : { id: "button", label: "🔴 Press it anyway" };
         if (by(SCOPE, 3.8)) return { id: "scope", label: "🔭 Look through the Far Eye" };
         if (deps.bridge && by([BRIDGE_DOOR[0], BRIDGE_Y, BRIDGE_DOOR[2] - 1.5], 3)) return { id: "deck", label: "🌍 Step onto the bridge" };
@@ -818,6 +823,11 @@ export function buildLifeStar(deps: LifeStarDeps) {
         buttonK = 1;
         startRaid(Date.now(), true);
         deps.share(`raid:${raid!.start}`);
+        break;
+      case "hardbutton":
+        hardK = 1;
+        startRaid(Date.now(), true, true);
+        deps.share(`raid:${raid!.start}:hard`);
         break;
       case "pod":
         travel = { kind: "pod", i: arg, t: 0 };
@@ -1036,7 +1046,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
     if (e && (s.endT < 1.2 || s.endT > 15 || (room !== "dock" && !raid.fought))) return null;
     return {
       phase: s.phase, life: Math.round(s.life * 100) / 100, wave: s.wave + 1, waves: 3, left: s.left, awake: s.awake, crew: s.crew, boss: s.boss !== null, dark: s.dark, dancing: s.dancing,
-      armed: api.armed(), hits: s.hits,
+      armed: api.armed(), hits: s.hits, hard: raid.b.hard,
       end: e ? { name: e.name, text: e.text, css: e.css, won: e.won, found: seen.found.length, of: ENDING_IDS.length, fresh: raid.fresh, mine: s.mine, shots: s.shots, hits: s.hits } : null,
     };
   };
@@ -1097,6 +1107,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
       partyK += ((party > 0 ? 1 : 0) - partyK) * Math.min(1, dt * 4);
       mats.uParty.value = partyK < 0.01 ? 0 : partyK;
       buttonK = Math.max(0, buttonK - dt * 1.4);
+      hardK = Math.max(0, hardK - dt * 1.4);
       surge = Math.max(0, surge - dt * (birth !== null ? 0.45 : 0.9));
       audio.set(room, muted);
       if (card && (clock > card.until || (card.at && Math.hypot(local.x - card.at[0], local.z - card.at[2]) > (card.at[0] === 0 && card.at[2] === 0 ? 13 : 7)))) card = null;
@@ -1186,6 +1197,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (!holoCity) buildHolo();
         holo.rotation.y = Math.sin(clock * 0.05) * 0.5;
         int.button.position.y = BRIDGE_Y + 1.46 - Math.sin(Math.min(1, buttonK) * Math.PI) * 0.22;
+        int.hardButton.position.y = BRIDGE_Y + 1.38 - Math.sin(Math.min(1, hardK) * Math.PI) * 0.16;
         int.scope.rotation.y = scope !== null ? 0 : Math.sin(clock * 0.3) * 0.5;
         let n = 0;
         const dot = (x: number, y: number, z: number, me: boolean) => {
@@ -1265,12 +1277,12 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (room === "bridge") audio.beam();
         return;
       }
-      const m = /^(raid|bloom):(\d{1,14})$/.exec(what);
+      const m = /^(raid|bloom):(\d{1,14})(:hard)?$/.exec(what);
       if (!m) return;
       const n = Number(m[2]);
       if (m[1] === "bloom") raid?.b.friendBloom(n);
       // Two buttons pressed at once: the later one is the raid, for everybody.
-      else if (Math.abs(Date.now() - n) < 30000 && (!raid || (n > raid.start && n - raid.start < 5000))) startRaid(n, false);
+      else if (Math.abs(Date.now() - n) < 30000 && (!raid || (n > raid.start && n - raid.start < 5000))) startRaid(n, false, m[3] === ":hard");
     },
     /** The trigger is held, on the dock, in a raid. */
     armed: () => raid !== null && room === "dock" && !travel && raid.b.state().phase === "fight",
@@ -1466,9 +1478,9 @@ export function buildLifeStar(deps: LifeStarDeps) {
       giggle: (i: number) => giggleAt(i, clock),
       /** The raid, for scripts: call one, wind its clock on, look at it, end it. */
       raid: {
-        start(seed?: number, mine = false) {
-          startRaid(Date.now(), mine);
-          if (seed !== undefined) raid!.b = createBattle(seed);
+        start(seed?: number, mine = false, hard = false) {
+          startRaid(Date.now(), mine, hard);
+          if (seed !== undefined) raid!.b = createBattle(seed, hard);
           travel = mine ? travel : null;
         },
         hold(on: boolean) {

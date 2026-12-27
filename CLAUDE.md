@@ -1931,6 +1931,10 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   three waves in the dock, seeds instead of bullets (click, F, or Seeds on a
   phone), flower beds instead of bodies, the Green Hats out of the `SEALED`
   doors, and six endings (localStorage `city.lifestar.raid`). Pays 20 a day.
+  The black button beside it is **hard mode** (Jack, Dec 27 2026: "too
+  easy"): `HARD` in `raid.ts`, shared as `raid:<ms>:hard`, so every copy
+  plays the same one. `createBattle(seed, hard)`; the test holds hard to
+  more hits and more losses than normal, but winnable.
 - **The bridge**: the wooden door at the back of the Command Center (E) opens
   the photoreal Life Star Bridge over the paused city (see its own section).
 - **The parked seedships fly**: E beside one flies you out of the mouth and
