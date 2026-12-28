@@ -11247,6 +11247,31 @@ export default function City() {
     let flyDprDropped = false;
     let flyFrames = 0;
     let loadFramesN = 0;
+    /*
+     * The first draw used to compile every shader in the city (~260 programs)
+     * in one go, inside `render`, and the tab froze for seconds behind the
+     * loading screen: a tap on New or anything else in the top bar did nothing
+     * until it was over (Jack, Dec 28 2026). So nothing is drawn until
+     * `glitchGuard.warm()` has handed them to the browser and they have linked,
+     * which a browser with KHR_parallel_shader_compile (desktop Chrome, Safari)
+     * does off the main thread while the page keeps answering. Capped, so a
+     * stuck link can only hold the first frame back, never the city. Without
+     * the extension every program reports ready at once and nothing changes.
+     */
+    let firstDraw: "idle" | "compiling" | "go" = "idle";
+    const holdFirstDraw = (): boolean => {
+      if (firstDraw === "go") return false;
+      if (firstDraw === "idle") {
+        firstDraw = "compiling";
+        const release = () => {
+          window.clearTimeout(cap);
+          firstDraw = "go";
+        };
+        const cap = window.setTimeout(release, smallScreen ? 8000 : 5000);
+        glitchGuard.warm().then(release, release);
+      }
+      return (firstDraw as string) !== "go";
+    };
     // The loading screen opens on the last frame this device saw, so every
     // half minute outdoors in the city a small copy of the frame is kept.
     let lastSnapAt = performance.now();
@@ -15587,13 +15612,14 @@ export default function City() {
         );
       }
 
-      if (!devSkipRender) {
+      const holding = !devSkipRender && holdFirstDraw();
+      if (!devSkipRender && !holding) {
         glitchGuard.begin(camera, canvas.clientHeight);
         renderer.render(scene, camera);
         glitchGuard.end();
       }
-      if (flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
-      if (!devSkipRender && !warmReveal.ready) warmReveal.frame(now, frameMs);
+      if (!holding && flyActive && flyFrames < 12 && ++flyFrames === 12) setFlyReady(true);
+      if (!devSkipRender && !holding && !warmReveal.ready) warmReveal.frame(now, frameMs);
       if (enteredRef.current && !flyActive && now - lastResumeAt > 4000) {
         lastResumeAt = now;
         const pp = player.position;
@@ -15610,7 +15636,9 @@ export default function City() {
           !snapIndoors(pp);
         markResume(ordinary ? { x: pp.x, y: pp.y, z: pp.z } : undefined);
       }
-      if (loadFramesN < 12) setLoadFrames(++loadFramesN);
+      if (holding) {
+        /* nothing drawn yet: the loading screen stays up */
+      } else if (loadFramesN < 12) setLoadFrames(++loadFramesN);
       else if (
         keepsLastFrame &&
         !devSkipRender &&

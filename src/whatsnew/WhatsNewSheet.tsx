@@ -57,8 +57,8 @@ export default function WhatsNewSheet({ onClose }: { onClose: () => void }) {
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto overscroll-contain px-5 pb-6 pt-3">
-          <WhatsNewList compact onNavigate={onClose} />
+        <div className="overflow-y-auto overscroll-contain px-5 pb-6">
+          <WhatsNewList compact edge onNavigate={onClose} />
           <div className="mt-6 text-center">
             <Link to="/whats-new" onClick={onClose} className="text-[12px] text-white/55 underline-offset-2 hover:text-white hover:underline">
               Open the full page

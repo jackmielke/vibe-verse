@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-27T20:46:53.853Z",
+ "generated": "2026-12-28T04:10:42.220Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4549,6 +4549,14 @@
  ],
  "whatsNew": [
   {
+   "date": "2026-12-28",
+   "emoji": "⚡",
+   "title": "Vibe City's loading screen answers taps",
+   "body": "The city now gets its graphics ready in the background before it draws, so the loading screen no longer freezes for a few seconds and New, Search and the rest of the top bar open as soon as you tap them. What's New also scrolls cleaner, with each day's heading sitting flush under the title.",
+   "route": "/city",
+   "world": "Vibe City"
+  },
+  {
    "date": "2026-12-27",
    "emoji": "💀",
    "title": "The skeleton raid has a hard mode",
@@ -5019,14 +5027,6 @@
    "body": "Ask Vibey now shows exactly where you are under its name, down to the part of the game: the mode you picked, which round of a boss fight, or the nearest place in Vibe City. It sends that, the words on your screen and a screenshot of what you were looking at with every ask, so \"make this boss explode\" lands in the right spot. Tap the camera to stop the screenshot, or the arrow to take it again.",
    "route": null,
    "world": null
-  },
-  {
-   "date": "2026-12-22",
-   "emoji": "🔥",
-   "title": "The furnace fights back harder",
-   "body": "Jack's notes on the Metal Mechanic: Level 1 is the arena fight, Level 2 is his furnace. In Level 1 the archers are gone: daggermen walk right up to you and stab for 10 (only from the front, so get behind them), and go down in three shots. The Metal Mechanic now has 230 health. In the furnace the floor is real fire, so stay on four evenly spaced platforms bolted to the wall. One big lump of coal drops into the gaps between them and bursts into eight flaming pieces. One smoke cloud at a time that rolls straight across the room (jump it), a short breather between his attacks, and your blaster does 5 a hit in both levels. Beat the furnace and it blows itself apart.",
-   "route": "/vibequest",
-   "world": "Vibe Quest"
   }
  ]
 }

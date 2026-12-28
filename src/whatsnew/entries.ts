@@ -55,6 +55,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "The Empyrean",
   },
   {
+    id: "2026-12-28-snappier-city-loading",
+    date: "2026-12-28",
+    emoji: "⚡",
+    title: "Vibe City's loading screen answers taps",
+    body: "The city now gets its graphics ready in the background before it draws, so the loading screen no longer freezes for a few seconds and New, Search and the rest of the top bar open as soon as you tap them. What's New also scrolls cleaner, with each day's heading sitting flush under the title.",
+    tag: "fix",
+    route: "/city",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-27-life-star-hard-mode",
     date: "2026-12-27",
     emoji: "💀",
