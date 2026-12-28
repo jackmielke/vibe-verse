@@ -55,6 +55,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "The Empyrean",
   },
   {
+    id: "2026-12-28-vibe-biz-tycoon",
+    date: "2026-12-28",
+    emoji: "📈",
+    title: "Vibe Biz grows up: carts across the city, the Business News, and a market",
+    body: "Four carts are for sale out in Vibe City now: a hot dog cart on Vibe Pier, churros at Vibe Park, gelato at the Vibe '64 Fair and surf rentals at the marina. Every six hours the Business News brings luck and trouble (heat waves, viral videos, raccoons, Bureau inspections), your shops earn stars when you look after them and lose them when you don't, prices move every day so you can buy low and sell high, and insurance covers the worst of it. Tap My businesses on any shop's card to see your whole empire.",
+    tag: "new",
+    route: "/city?spawn=biz",
+    world: "Vibe City",
+    image: "/whatsnew/2026-12-28-vibe-biz-tycoon.jpg",
+  },
+  {
     id: "2026-12-28-snappier-city-loading",
     date: "2026-12-28",
     emoji: "⚡",

@@ -875,24 +875,49 @@ and the water hide it as before. It follows the camera at about 2 km.
 ## Vibe Biz Row (own a business)
 
 Four storefronts for sale on block (4, 3), across the parade street from the
-plaza: `src/city/biz/` (`layout.ts` every number and rule, pure and tested in
-`src/test/cityBiz.test.ts`; `index.ts` the row; `BizHud.tsx` the card).
-Lemonade Stand 25, Taco Window 120, Boba Bar 300, Dog Spa 600.
+plaza, and four carts out in the city: `src/city/biz/` (`layout.ts` every
+number and rule, pure; `news.ts` the Business News, pure; both tested in
+`src/test/cityBiz.test.ts`; `index.ts` the row and the carts; `BizHud.tsx`
+the card and the My businesses panel). Lemonade Stand 25, Taco Window 120,
+Boba Bar 300, Dog Spa 600; Hot Dog Cart 60 (Vibe Pier), Churro Cart 90 (Vibe
+Park), Gelato Cart 180 (the Vibe '64 Fair), Surf Rentals 450 (the marina).
+Those are list prices: what you pay is today's market price.
 
-- **The till is the wall clock.** It fills at the shop's hourly rate while you
-  are anywhere or offline, up to four hours, and E or Collect empties it.
-  Behind the counter (the gap at its east end) E serves the front of the line
-  for a tip. Levels: Just you, Hired help (a helper serves the line when you
-  are not there, 2x), Famous (neon, faster line, 3.5x).
-- **A prototype on purpose: ownership is this device's** (localStorage
-  `city.biz`), so other players see the shops For Sale. Coins go through the
-  city jar mirror like every city payout, capped at `DAY_CAP` (250) a UTC day
-  from businesses; what the cap holds back stays in the till.
+- **The till is the wall clock.** It fills while you are anywhere or offline,
+  up to four hours of the base rate, and E or Collect empties it. Behind a row
+  counter (the gap at its east end) E serves the front of the line for a tip;
+  carts have no counter. Levels: Just you, Hired help (2x), Famous (3.5x).
+- **The Business News** (Jack, Dec 28 2026: "consequences and downsides ...
+  some luck"): six-hour UTC shifts, each with weather, maybe a city happening
+  and maybe trouble or luck aimed at one business, picked from the shift
+  number (`newsFor`), so every device reads the same paper. Events touch
+  businesses by tag, place or id and multiply the takings. An inspection puts a
+  shop under three stars ON HOLD for the shift; raccoons, burst pipes and power
+  cuts do nothing to an insured shop. `till()` walks the shifts since the till
+  started, so a heat wave fills it faster and an ON HOLD shift not at all.
+  A new shift that touches something you own is one toast.
+- **Stars** (1 to 5, start 3) scale the takings (0.6x to 1.4x). They slip one
+  a day after 12 hours of nobody collecting, serving, upgrading or insuring,
+  and come back with care (`tend`). Anything that changes the rate settles the
+  till into `bank` first, so the past is never re-priced.
+- **The market** (`marketIdx`): each business's price wanders about 0.7x to
+  1.3x by UTC day, the same for everybody. Selling (two presses) pays the
+  value (market price plus half the upgrades, scaled by stars) plus the till.
+  Insurance is 12% of list for three days, stacking to a week.
+- **Still per device** (localStorage `city.biz`, old saves load as three stars,
+  uninsured), so other players see everything For Sale. Coins go through the
+  city jar mirror, capped at `DAY_CAP` (400) a UTC day from tills and tips;
+  sales are not capped here but the server's daily city cap still applies. A
+  shared economy needs a table and a function, and Jack's OK.
+- Carts stand where City says (`sites` in `buildBiz`, a few metres from each
+  place's arrival spot via `cartSite`; camYaw looks along -sin, -cos) and
+  settle onto the floor once collision exists (`host.floor`).
 - No real lights (night is emissive plus an additive wash), the four
   buildings are one vertex-coloured mesh, customers are a small pool.
 - `?spawn=biz`; `window.__cityBiz.{ui, act, buy, collect, serve, upgrade,
-  rename, age(h), reset, debug, coins(n)}`; `node scripts/city-biz.mjs <dir>`
-  buys, collects, serves and shoots it by day and night.
+  sell, insure, portfolio, carts, cart(id), rename, age(h), reset, debug,
+  coins(n)}`; `node scripts/city-biz.mjs <dir>` runs the row,
+  `node scripts/city-biz-carts.mjs <dir> [ids]` the carts and the panel.
 
 ## The Night Market
 

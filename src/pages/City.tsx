@@ -1656,6 +1656,7 @@ export default function City() {
   const marketSpawnRef = useRef<(() => void) | null>(null);
   // Vibe Biz Row (src/city/biz): four shops for sale across from the plaza.
   const bizRef = useRef<Biz | null>(null);
+  const bizFloorRef = useRef<((x: number, z: number, y: number) => number) | null>(null);
   const bizSpawnRef = useRef<(() => void) | null>(null);
   // The Build Replay (src/city/buildReplay): watch the whole city get built.
   const replayRef = useRef<BuildReplay | null>(null);
@@ -3247,7 +3248,22 @@ export default function City() {
     let marketNightPin: () => boolean | null = () => null;
     let marketNightSeen = false;
     // Vibe Biz Row, block (4, 3) across the parade street from the plaza: buy a
-    // shop, the till fills on the wall clock, serve the line for tips.
+    // shop, the till fills on the wall clock, serve the line for tips. Its carts
+    // stand out in the city, a few steps ahead of each place's arrival spot,
+    // facing back at you: the pier, Vibe Park, the Vibe '64 Fair and the marina.
+    // camYaw looks along (-sin, -cos); a cart's front faces (sin, cos) of its own yaw.
+    const cartSite = (pos: { x: number; y: number; z: number }, yaw: number, ahead: number, side: number, floorY: number) => {
+      const fx = -Math.sin(yaw);
+      const fz = -Math.cos(yaw);
+      return { x: pos.x + fx * ahead - fz * side, y: floorY, z: pos.z + fz * ahead + fx * side, yaw };
+    };
+    const fairGate = fair.spot("fair");
+    const bizSites = {
+      hotdog: cartSite(pier.spawn, pier.spawnYaw, 7, -4, pier.spawn.y - 0.5),
+      churros: cartSite(park.spawn, park.spawnYaw, 7, -2.5, park.spawn.y - 0.5),
+      gelato: cartSite(fairGate.pos, fairGate.yaw, 8, 4, fairGate.pos.y - 0.5),
+      surf: cartSite({ x: 184, y: 1.6, z: -200 }, -0.35, 7, 3.5, 1.1),
+    };
     const biz = buildBiz({
       balance: () => vibeBalanceRef.current,
       spend: (n) => {
@@ -3271,7 +3287,8 @@ export default function City() {
         else if (k === "coin") snd.chime(5);
         else snd.chime(2);
       },
-    }, { lowDetail: smallScreen });
+      floor: (x, z, y) => bizFloorRef.current?.(x, z, y) ?? null,
+    }, { lowDetail: smallScreen, sites: bizSites });
     scene.add(biz.group);
     district.boxes.push(...biz.boxes);
     bizRef.current = biz;
@@ -4968,6 +4985,7 @@ export default function City() {
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
       reg("build-replay", "Build Replay (watch the whole city get built)", "Vibe City", replay.entrance.clone(), ["build replay", "replay", "how it was built", "how the city was built", "watch it built", "watch the city get built", "city history", "history", "time lapse", "timelapse", "construction", "blueprint kiosk"]);
+      for (const c of biz.kioskSpots()) reg(`biz-cart-${c.id}`, `${c.kind} (for sale, Vibe Biz)`, "Vibe City", c.pos.clone(), [c.kind.toLowerCase(), `buy a ${c.kind.toLowerCase()}`, "cart for sale", "business for sale", "vibe biz"]);
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
@@ -8028,6 +8046,7 @@ export default function City() {
     };
     // Snack Storm's food lands on whatever is under it: street, roof or car.
     weather.setGround((x, z, y) => collision.supportAt(x, z, y).height);
+    bizFloorRef.current = (x, z, y) => collision.supportAt(x, z, y).height;
 
     // ---- GTA Junior: guns, fire, police ---------------------------------
     // See `src/city/mayhem.ts`. The callbacks reach back into the vehicle
@@ -10158,6 +10177,20 @@ export default function City() {
       debug: () => biz.debug(),
       owned: () => biz.owned(),
       go: () => bizSpawnRef.current?.(),
+      sell: (id: Parameters<typeof biz.sell>[0]) => biz.sell(id, true),
+      insure: (id: Parameters<typeof biz.insure>[0]) => biz.insure(id),
+      portfolio: () => biz.portfolio(),
+      carts: () => biz.kioskSpots(),
+      // Stand in front of a cart, looking at it.
+      cart: (id: string) => {
+        const k = biz.kioskSpots().find((c) => c.id === id);
+        if (!k) return false;
+        player.position.set(k.pos.x + Math.sin(k.yaw) * 3.2, k.pos.y + 1, k.pos.z + Math.cos(k.yaw) * 3.2);
+        vel.set(0, 0, 0);
+        onGround = false;
+        camYaw = k.yaw;
+        return true;
+      },
       coins: (n: number) => {
         vibeBalanceRef.current = n;
         setVibeBalanceTick((k) => k + 1);
