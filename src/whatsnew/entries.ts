@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-28-lantern-silhouette",
+    date: "2026-12-28",
+    emoji: "🏮",
+    title: "Lanterns that read as paper from the street",
+    body: "Empyrean gratitude lanterns keep their bamboo ribs and pinched paper shape even when they have climbed. The Quiet Rim beacon is a deep rose column that holds against the sunset. Horizon Garden's pond lanterns follow the same paper curve, with a small inner flame.",
+    tag: "update",
+    route: "/empyrean",
+    world: "The Empyrean",
+  },
+  {
     id: "2026-12-27-life-star-hard-mode",
     date: "2026-12-27",
     emoji: "💀",

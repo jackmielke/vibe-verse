@@ -1173,7 +1173,7 @@ function drawArchiveGallery(g, v, ctx) {
  * Exported so `passport.test.ts` can assert against the drawing code's real
  * limit instead of a number copied into the test and left behind.
  */
-export const PASSPORT_ROWS = 60;
+export const PASSPORT_ROWS = 66;
 
 function drawArchivePassport(g, v, ctx) {
   const { w, h } = g;
@@ -1255,7 +1255,9 @@ function drawArchivePassport(g, v, ctx) {
 
      Mort's Maze made fifty-five against a cap of fifty-four. Sixty is twenty
      rows at three columns, still above the 21 px pitch where the type steps
-     down on a 720 px window, so it is room rather than a squeeze. */
+     down on a 720 px window, so it is room rather than a squeeze. Sixty-two
+     passport worlds landed later; sixty-six is twenty-two rows, still inside
+     that same pitch on a 720 px window. */
   const TOP = 196;
   const BOTTOM = h - 76;
   const shown = rows.slice(0, PASSPORT_ROWS);

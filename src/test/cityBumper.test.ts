@@ -141,7 +141,7 @@ describe("getting in and out", () => {
     // car, and getting out was that button or Space — which is also the
     // jetpack, so leaving a kart and firing your jetpack were one keystroke.
     expect(citySrc).toMatch(/if \(e\.code === "KeyF"(?: && !e\.repeat)?\) \{/);
-    const f = citySrc.slice(citySrc.indexOf('if (e.code === "KeyF"')).slice(0, 800);
+    const f = citySrc.slice(citySrc.indexOf('if (e.code === "KeyF"')).slice(0, 1400);
     expect(f).toContain("exitKartRef");
     expect(f).toContain("enterKartRef");
     expect(f).toContain("enterRideRef");

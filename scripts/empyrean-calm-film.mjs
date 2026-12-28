@@ -88,6 +88,7 @@ mkdirSync(dirname(OUT), { recursive: true });
 mkdirSync(STILLS, { recursive: true });
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.setDefaultTimeout(180000);
 page.on("pageerror", (e) => console.log("PAGEERROR", e.message));
 await page.goto(`${BASE}/empyrean`, { waitUntil: "domcontentloaded", timeout: 180000 });
 
@@ -208,9 +209,9 @@ for (const shot of shots) {
   if (firstShot) await page.waitForTimeout(1500);
   firstShot = false;
   const file = `${FRAMES}/${String(n).padStart(2, "0")}.jpg`;
-  await page.screenshot({ path: file, type: "jpeg", quality: 82 });
+  await page.screenshot({ path: file, type: "jpeg", quality: 82, timeout: 180000 });
   if (shot.still) {
-    await page.screenshot({ path: `${STILLS}/${shot.still}`, type: "jpeg", quality: 86 });
+    await page.screenshot({ path: `${STILLS}/${shot.still}`, type: "jpeg", quality: 86, timeout: 180000 });
     console.log("still", shot.still);
   }
   console.log(shot.name, file);
@@ -239,9 +240,9 @@ if (wantHorizon) {
     for (let i = 0; i < 6; i++) {
       await page.waitForTimeout(700);
       const file = `${FRAMES}/${String(n).padStart(2, "0")}.jpg`;
-      await page.screenshot({ path: file, type: "jpeg", quality: 82 });
+      await page.screenshot({ path: file, type: "jpeg", quality: 82, timeout: 180000 });
       if (i === 2) {
-        await page.screenshot({ path: `${STILLS}/horizon-lanterns.jpg`, type: "jpeg", quality: 86 });
+        await page.screenshot({ path: `${STILLS}/horizon-lanterns.jpg`, type: "jpeg", quality: 86, timeout: 180000 });
         console.log("still horizon-lanterns.jpg");
       }
       console.log(`horizon-${String(i).padStart(2, "0")}`, file);

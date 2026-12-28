@@ -59,10 +59,10 @@ function rimLantern(): THREE.Group {
     new THREE.MeshStandardMaterial({
       color: 0xfff1dc,
       emissive: 0xff8a4a,
-      emissiveIntensity: 1.7,
+      emissiveIntensity: 1.15,
       roughness: 0.72,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.7,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -94,7 +94,7 @@ function rimLantern(): THREE.Group {
   const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.22, 7), bamboo);
   cap.position.y = lanternProfile(1).y + 0.14;
   g.add(belly, paper, collar, cap);
-  g.scale.setScalar(0.48);
+  g.scale.setScalar(0.78);
   return g;
 }
 
@@ -254,7 +254,7 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
 
   const head = rimLantern();
   // Crown at QUIET_RIM_BEACON. The shell's mouth lands on the mast.
-  head.position.set(-0.35, ISLAND_Y + QUIET_RIM_BEACON - 0.7, 0.55);
+  head.position.set(-0.35, ISLAND_Y + QUIET_RIM_BEACON - 0.55, 0.55);
   rim.add(head);
   const headPaper = head.children.find((c) => c.name === "quiet-rim-lantern") as THREE.Mesh;
 
@@ -263,14 +263,14 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
   const twilight = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: haloMap,
-      color: 0xff7a9a,
+      color: 0xc43a68,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      opacity: 0.55,
+      blending: THREE.NormalBlending,
+      opacity: 0.42,
     }),
   );
-  twilight.scale.set(4.6, 5.4, 1);
+  twilight.scale.set(3.4, 4.1, 1);
   twilight.position.set(-0.35, ISLAND_Y + QUIET_RIM_BEACON - 0.35, 0.55);
   twilight.name = "quiet-rim-halo";
   rim.add(twilight);
@@ -293,24 +293,41 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
   groundRingInner.position.y = ISLAND_Y + 0.08;
   rim.add(groundRingInner);
 
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xff8a62,
+  // A dark rose sheath, not an additive wash. Additive pink plus a gold
+  // sunset is a pale column; a saturated edge holds against the brightest sky.
+  const sheathMat = new THREE.MeshBasicMaterial({
+    color: 0x6a1834,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.5,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
   });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.62, 11.5, 16, 1, true), beamMat);
-  beam.position.set(-0.35, ISLAND_Y + 6.2, 0.55);
-  beam.renderOrder = 1;
+  const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.78, 11.5, 16, 1, true), sheathMat);
+  sheath.position.set(-0.35, ISLAND_Y + 6.2, 0.55);
+  sheath.renderOrder = 1;
+  sheath.name = "quiet-rim-sheath";
+  rim.add(sheath);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xd4456a,
+    transparent: true,
+    opacity: 0.46,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.48, 11.5, 16, 1, true), beamMat);
+  beam.position.copy(sheath.position);
+  beam.renderOrder = 2;
   rim.add(beam);
-  const coreMat = beamMat.clone();
-  coreMat.color.setHex(0xffe0c4);
-  coreMat.opacity = 0.34;
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 11.5, 8, 1, true), coreMat);
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: 0xffd0b8,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.07, 11.5, 8, 1, true), coreMat);
   core.position.copy(beam.position);
-  core.renderOrder = 2;
+  core.renderOrder = 3;
   rim.add(core);
 
   let cycleTime = 0;
@@ -368,7 +385,7 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
       ring.scale.setScalar(radius);
       ring.position.y = water.position.y + 0.035 + slot * 0.012;
       const fade = Math.sin(u * Math.PI);
-      (ring.material as THREE.MeshBasicMaterial).opacity = fade * (0.22 + v * 0.42);
+      (ring.material as THREE.MeshBasicMaterial).opacity = fade * (0.28 + v * 0.5);
     }
 
     for (const mote of motes) {
@@ -380,7 +397,7 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
       mote.position.y = water.position.y + mistHeight(v, lift);
       const s = 0.55 + v * 0.85 + lift * 0.18;
       mote.scale.set(s, s * 1.35, 1);
-      (mote.material as THREE.SpriteMaterial).opacity = 0.12 + v * 0.58;
+      (mote.material as THREE.SpriteMaterial).opacity = 0.16 + v * 0.64;
     }
   }
 
@@ -397,9 +414,10 @@ export function buildBreathingPool(_ctx: BuildContext): BreathingPoolSystem {
     }
     groundMat.emissiveIntensity = 0.85 + pulse * 2.2;
     (groundRingInner.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.6 + pulse * 1.8;
-    beamMat.opacity = 0.07 + pulse * 0.16;
-    coreMat.opacity = 0.2 + pulse * 0.28;
-    (twilight.material as THREE.SpriteMaterial).opacity = 0.38 + pulse * 0.28;
+    sheathMat.opacity = 0.4 + pulse * 0.16;
+    beamMat.opacity = 0.36 + pulse * 0.16;
+    coreMat.opacity = 0.42 + pulse * 0.2;
+    (twilight.material as THREE.SpriteMaterial).opacity = 0.32 + pulse * 0.16;
     head.rotation.y = cycleTime * 0.15;
 
     const near = inProximity(ctx.player.position.x, ctx.player.position.z, ctx.player.position.y);

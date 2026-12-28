@@ -9,7 +9,9 @@
  * itself is already six hundred metres up.
  *
  * The halo stays just outside the paper. A halo many times the shell reads
- * as a glowing orb and hides the ribs.
+ * as a glowing orb and hides the ribs. Far from the camera the paper thickens,
+ * the glow drops and the ribs darken, so a climbed lantern still reads as a
+ * shell rather than a warm ball.
  */
 
 import * as THREE from "three";
@@ -17,9 +19,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BuildContext, FrameContext, InteractiveSystem, Interactable } from "./types";
 import {
   LANTERN_COLLAR,
+  LANTERN_RIB_FAR,
   LANTERN_RIB_HALF,
   LANTERN_RIBS,
   LANTERN_RISE,
+  lanternLod,
   lanternOpacity,
   lanternProfile,
 } from "./wellbeing";
@@ -92,16 +96,17 @@ function makeShellGeometry(): THREE.LatheGeometry {
   for (let i = 0; i < pos.count; i++) {
     const yn = (pos.getY(i) - yMin) / span;
     const belly = Math.sin(yn * Math.PI);
-    colors[i * 3] = 1;
-    colors[i * 3 + 1] = 0.78 + belly * 0.16;
-    colors[i * 3 + 2] = 0.48 + belly * 0.28;
+    const pinch = 1 - belly;
+    colors[i * 3] = 1 - pinch * 0.12;
+    colors[i * 3 + 1] = 0.78 + belly * 0.16 - pinch * 0.1;
+    colors[i * 3 + 2] = 0.48 + belly * 0.28 - pinch * 0.08;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return geo;
 }
 
 /** Hairline bamboo ribs, a warm collar, a crown and a silk tassel. Shared by every lantern. */
-function makeFrameGeometry(): THREE.BufferGeometry {
+function makeFrameGeometry(ribHalf = LANTERN_RIB_HALF): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const samples = 16;
   const positions: number[] = [];
@@ -112,7 +117,7 @@ function makeFrameGeometry(): THREE.BufferGeometry {
     const sa = Math.sin(a);
     const sx = -sa;
     const sz = ca;
-    const hw = LANTERN_RIB_HALF;
+    const hw = ribHalf;
     const base = positions.length / 3;
     for (let k = 0; k <= samples; k++) {
       const p = lanternProfile(k / samples);
@@ -179,7 +184,8 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
   const shells: THREE.Object3D[] = [];
 
   const shellGeo = makeShellGeometry();
-  const frameGeo = makeFrameGeometry();
+  const frameGeo = makeFrameGeometry(LANTERN_RIB_HALF);
+  const frameFarGeo = makeFrameGeometry(LANTERN_RIB_FAR);
   const shellMat = new THREE.MeshStandardMaterial({
     color: 0xfff6e8,
     emissive: 0xffb86a,
@@ -206,14 +212,14 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     blending: THREE.AdditiveBlending,
   });
   const frameMat = new THREE.MeshStandardMaterial({
-    color: 0xd4a66a,
-    emissive: 0xb07838,
-    emissiveIntensity: 0.38,
-    roughness: 0.58,
-    metalness: 0.18,
+    color: 0xb8884e,
+    emissive: 0x8a5428,
+    emissiveIntensity: 0.28,
+    roughness: 0.62,
+    metalness: 0.12,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.88,
   });
 
   const haloMap = new THREE.CanvasTexture(haloCanvas());
@@ -224,7 +230,7 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    opacity: 0.4,
+    opacity: 0.28,
   });
 
   function spawn(data: LanternData, age: number): void {
@@ -253,7 +259,7 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
 
     const halo = new THREE.Sprite(haloMat.clone());
     // Just outside the paper. A halo of many metres hides the shell.
-    halo.scale.set(3.1, 3.1, 1);
+    halo.scale.set(2.6, 2.6, 1);
     halo.position.y = 0.15;
     halo.renderOrder = 0;
 
@@ -322,19 +328,26 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
         0.88 +
         Math.sin(lantern.age * 6.4 + lantern.data.seed * 12) * 0.08 +
         Math.sin(lantern.age * 11.2 + lantern.data.seed * 5) * 0.04;
+      const dist = ctx.camera.position.distanceTo(lantern.group.position);
+      const lod = lanternLod(dist);
+      lantern.frame.geometry = lod > 0.45 ? frameFarGeo : frameGeo;
       const paper = lantern.shell.material as THREE.MeshStandardMaterial;
-      paper.opacity = 0.26 + opacity * 0.24;
-      paper.emissiveIntensity = (0.5 + opacity * 0.85) * flicker;
-      (lantern.belly.material as THREE.MeshBasicMaterial).opacity = opacity * 0.82;
+      paper.opacity = (0.26 + opacity * 0.24) * (1 - lod) + (0.58 + opacity * 0.28) * lod;
+      paper.emissiveIntensity = ((0.5 + opacity * 0.85) * (1 - lod) + (0.22 + opacity * 0.28) * lod) * flicker;
+      (lantern.belly.material as THREE.MeshBasicMaterial).opacity = opacity * (0.82 * (1 - lod) + 0.28 * lod);
       (lantern.belly.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.94 * flicker, 0.74 * flicker);
       const flame = lantern.flame.material as THREE.MeshBasicMaterial;
-      flame.opacity = opacity * (0.7 + flicker * 0.25);
+      flame.opacity = opacity * (0.7 + flicker * 0.25) * (1 - lod * 0.45);
       flame.color.setRGB(1, 0.86 * flicker, 0.48 * flicker);
       lantern.flame.scale.set(0.92 + flicker * 0.1, 1.55 + flicker * 0.22, 0.92 + flicker * 0.1);
-      (lantern.frame.material as THREE.MeshStandardMaterial).opacity = Math.max(0.08, opacity * 0.78);
-      (lantern.halo.material as THREE.SpriteMaterial).opacity = opacity * 0.38 * flicker;
+      const frame = lantern.frame.material as THREE.MeshStandardMaterial;
+      frame.opacity = Math.max(0.08, opacity * (0.78 + lod * 0.18));
+      frame.color.setRGB(0.83 - lod * 0.38, 0.65 - lod * 0.32, 0.42 - lod * 0.22);
+      frame.emissiveIntensity = 0.38 * (1 - lod) + 0.08 * lod;
+      (lantern.halo.material as THREE.SpriteMaterial).opacity = opacity * (0.38 * (1 - lod) + 0.12 * lod) * flicker;
       const pulse = 1 + Math.sin(lantern.age * 2.2 + lantern.data.seed * 6) * 0.06;
-      lantern.halo.scale.set(3.1 * pulse, 3.1 * pulse, 1);
+      const halo = (3.1 * (1 - lod) + 1.85 * lod) * pulse;
+      lantern.halo.scale.set(halo, halo, 1);
 
       sync(lantern);
 
@@ -407,6 +420,7 @@ export function buildLanterns(_ctx: BuildContext): LanternsSystem {
     while (lanterns.length) retire(0);
     shellGeo.dispose();
     frameGeo.dispose();
+    frameFarGeo.dispose();
     shellMat.dispose();
     bellyMat.dispose();
     flameMat.dispose();

@@ -18,8 +18,17 @@ export const LANTERN_RIBS = 8;
  * Last week's 0.042 read as a cage at a glance; this stays a hairline.
  */
 export const LANTERN_RIB_HALF = 0.011;
+/**
+ * Rib half-width once a lantern is small on screen.
+ * Hairlines vanish into the bloom; this is still thinner than a cage.
+ */
+export const LANTERN_RIB_FAR = 0.024;
 /** Tube radius of the warm collar at the mouth. A hoop, not a black band. */
 export const LANTERN_COLLAR = 0.016;
+/** Metres from the camera where a lantern starts trading glow for silhouette. */
+export const LANTERN_LOD_NEAR = 18;
+/** Metres from the camera where the far paper, ribs and halo have fully taken over. */
+export const LANTERN_LOD_FAR = 42;
 
 /**
  * Paper-lantern profile, in the shell's own metres.
@@ -55,6 +64,18 @@ export const QUIET_RIM_BEACON = 7.6;
 
 const BANNED =
   /\b(fuck|fuk|shit|bitch|asshole|cunt|nigg\w*|fag\w*|slut|whore|dick|piss|cock|bastard)\b/i;
+
+/**
+ * 0 close up, 1 once the lantern is a small paper in the sky.
+ * Bloom eats hairline ribs and turns a translucent shell into a round glow,
+ * so the far look keeps the silhouette and spends less light.
+ */
+export function lanternLod(distance: number): number {
+  if (distance <= LANTERN_LOD_NEAR) return 0;
+  if (distance >= LANTERN_LOD_FAR) return 1;
+  const u = (distance - LANTERN_LOD_NEAR) / (LANTERN_LOD_FAR - LANTERN_LOD_NEAR);
+  return u * u * (3 - 2 * u);
+}
 
 /** 0..1. A lantern at or past `LANTERN_RISE` is fully gone. */
 export function lanternOpacity(risen: number): number {

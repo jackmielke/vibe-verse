@@ -16,12 +16,16 @@ import {
   BREATH_RISE,
   LANTERN_COLLAR,
   LANTERN_FADE,
+  LANTERN_LOD_FAR,
+  LANTERN_LOD_NEAR,
+  LANTERN_RIB_FAR,
   LANTERN_RIB_HALF,
   LANTERN_RIBS,
   LANTERN_RISE,
   QUIET_RIM_BEACON,
   breathAt,
   facingOffset,
+  lanternLod,
   lanternOpacity,
   lanternProfile,
   mistHeight,
@@ -68,7 +72,18 @@ describe("gratitude lanterns", () => {
     expect(crown.y).toBeGreaterThan(belly.y);
     expect(LANTERN_RIBS).toBeGreaterThanOrEqual(6);
     expect(LANTERN_RIB_HALF).toBeLessThan(0.02);
+    expect(LANTERN_RIB_FAR).toBeGreaterThan(LANTERN_RIB_HALF);
+    expect(LANTERN_RIB_FAR).toBeLessThan(0.03);
     expect(LANTERN_COLLAR).toBeLessThan(0.03);
+  });
+
+  it("keeps a close lantern as paper and a far one as a silhouette", () => {
+    expect(lanternLod(8)).toBe(0);
+    expect(lanternLod(LANTERN_LOD_NEAR)).toBe(0);
+    expect(lanternLod((LANTERN_LOD_NEAR + LANTERN_LOD_FAR) / 2)).toBeGreaterThan(0.3);
+    expect(lanternLod((LANTERN_LOD_NEAR + LANTERN_LOD_FAR) / 2)).toBeLessThan(0.7);
+    expect(lanternLod(LANTERN_LOD_FAR)).toBe(1);
+    expect(lanternLod(80)).toBe(1);
   });
 });
 

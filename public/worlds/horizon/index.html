@@ -1606,42 +1606,59 @@ function cleanThanks(raw){
   if(/\b(fuck|shit|bitch|asshole|cunt|nigg\w*|fag\w*|slut|whore)\b/i.test(text)) return null;
   return text;
 }
+function gardenProfile(t){
+  const y=(t-0.42)*1.55;
+  const belly=Math.pow(Math.sin(t*Math.PI),0.72);
+  const gather=Math.pow(Math.abs(t-0.5)*2, 2.4);
+  return { y, r: Math.max(0.1, 0.12+belly*0.5-gather*0.06) };
+}
 const gardenPaperGeo = (()=>{
   const pts = [];
   for(let i=0;i<=16;i++){
-    const t=i/16, y=(t-0.42)*1.55;
-    const belly=Math.pow(Math.sin(t*Math.PI),0.72);
-    const gather=Math.pow(Math.abs(t-0.5)*2, 2.4);
-    pts.push(new THREE.Vector2(Math.max(0.1, 0.12+belly*0.5-gather*0.06), y));
+    const p = gardenProfile(i/16);
+    pts.push(new THREE.Vector2(p.r, p.y));
   }
-  return new THREE.LatheGeometry(pts, 12);
+  return new THREE.LatheGeometry(pts, 14);
 })();
+function gardenRib(a, wood){
+  const pts = [];
+  for(let k=0;k<=12;k++){
+    const p = gardenProfile(k/12);
+    pts.push(new THREE.Vector3(Math.cos(a)*(p.r+0.012), p.y, Math.sin(a)*(p.r+0.012)));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.011, 5, false), wood);
+}
 function makeGardenLantern(message){
   const g = new THREE.Group();
   const paper = new THREE.Mesh(gardenPaperGeo, new THREE.MeshStandardMaterial({
-    color:0xfff3d8, emissive:0xffb15c, emissiveIntensity:1.05,
-    roughness:0.78, metalness:0, transparent:true, opacity:0.5, side:THREE.DoubleSide, depthWrite:false
+    color:0xfff1d4, emissive:0xffb15c, emissiveIntensity:0.72,
+    roughness:0.8, metalness:0, transparent:true, opacity:0.62, side:THREE.DoubleSide, depthWrite:false
   }));
   paper.userData.message = message || "";
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({color:0xfff7dc}));
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({
+    color:0xfff4d4, transparent:true, opacity:0.55, depthWrite:false
+  }));
   belly.scale.set(1, 1.35, 1); belly.position.y = 0.06;
-  const wood = new THREE.MeshStandardMaterial({color:0xd4a66a, emissive:0xb07838, emissiveIntensity:0.28, roughness:0.55, metalness:0.12});
-  for(let i=0;i<6;i++){
-    const a=i/6*Math.PI*2;
-    const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.28, 5), wood);
-    rib.position.set(Math.cos(a)*0.55, 0.06, Math.sin(a)*0.55);
-    g.add(rib);
-  }
-  const cap=new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.2, 6), wood);
-  cap.position.y=0.98;
-  const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.014, 6, 16), wood);
-  hoop.rotation.x=Math.PI/2; hoop.position.y=0.08;
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({
+    color:0xffe2a0, transparent:true, opacity:0.88, depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  flame.scale.set(0.9, 1.55, 0.9); flame.position.y = 0.04;
+  const wood = new THREE.MeshStandardMaterial({color:0xb8884e, emissive:0x8a5428, emissiveIntensity:0.22, roughness:0.58, metalness:0.1});
+  for(let i=0;i<8;i++) g.add(gardenRib(i/8*Math.PI*2, wood));
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 7), wood);
+  cap.position.y=gardenProfile(1).y + 0.1;
+  const hoop=new THREE.Mesh(new THREE.TorusGeometry(gardenProfile(0.08).r + 0.01, 0.012, 6, 16), wood);
+  hoop.rotation.x=Math.PI/2; hoop.position.y=gardenProfile(0.08).y;
+  const crown=new THREE.Mesh(new THREE.TorusGeometry(gardenProfile(0.94).r + 0.008, 0.009, 5, 14), wood);
+  crown.rotation.x=Math.PI/2; crown.position.y=gardenProfile(0.94).y;
   const tassel=new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.016, 0.34, 4), wood);
-  tassel.position.y=-0.95;
-  g.add(belly, paper, cap, hoop, tassel);
+  tassel.position.y=gardenProfile(0).y - 0.28;
+  g.add(belly, flame, paper, cap, hoop, crown, tassel);
   g.scale.setScalar(1.85);
   g.userData.paper = paper;
-  const shine = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshBasicMaterial({color:0xffc070, transparent:true, opacity:0.32, depthWrite:false, blending:THREE.AdditiveBlending}));
+  g.userData.flame = flame;
+  const shine = new THREE.Mesh(new THREE.CircleGeometry(0.95, 16), new THREE.MeshBasicMaterial({color:0xffb45a, transparent:true, opacity:0.38, depthWrite:false, blending:THREE.AdditiveBlending}));
   shine.rotation.x = -Math.PI/2;
   shine.position.y = 0.04;
   scene.add(shine);
@@ -1691,13 +1708,18 @@ function tickLanterns(t, dt){
     }
     if(g.position.y - g.userData.born > 8.5) g.position.y = g.userData.born;
     const flick = 0.86 + Math.sin(t*3.2+s)*0.14;
-    g.userData.paper.material.emissiveIntensity = 0.85 * flick;
+    g.userData.paper.material.emissiveIntensity = 0.62 * flick;
+    const flame = g.userData.flame;
+    if(flame){
+      flame.material.opacity = 0.7 + flick * 0.22;
+      flame.scale.set(0.88 + flick*0.08, 1.45 + flick*0.18, 0.88 + flick*0.08);
+    }
     const shine = g.userData.shine;
     if(shine){
       shine.position.x = g.position.x;
       shine.position.z = g.position.z;
-      shine.material.opacity = 0.18 + flick * 0.16;
-      const k = 0.7 + Math.max(0, 5.2 - g.position.y) * 0.12;
+      shine.material.opacity = 0.22 + flick * 0.18;
+      const k = 0.78 + Math.max(0, 5.2 - g.position.y) * 0.14;
       shine.scale.setScalar(k);
     }
   }

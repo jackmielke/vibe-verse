@@ -291,14 +291,17 @@ const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", 
  * a second copy of a fact that nobody remembers to update — so there should not
  * be a spelled number anywhere in this directory that is not this function.
  *
- * Falls back to the numeral above ninety-nine, by which point a headline saying
- * "one hundred and forty-two worlds" has other problems.
+ * Falls back to the numeral above one hundred and ninety-nine.
  */
 export function spellCount(n: number, cap = false): string {
   let out: string;
-  if (n < 0 || n > 99 || !Number.isInteger(n)) out = String(n);
+  if (n < 0 || n > 199 || !Number.isInteger(n)) out = String(n);
   else if (n < 20) out = ONES[n];
-  else out = TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : "");
+  else if (n < 100) out = TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : "");
+  else {
+    const rest = n - 100;
+    out = rest === 0 ? "one hundred" : `one hundred and ${spellCount(rest)}`;
+  }
   return cap ? out[0].toUpperCase() + out.slice(1) : out;
 }
 
