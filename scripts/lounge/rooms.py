@@ -11,4 +11,8 @@ UNDERSEA = dict(
     sun=(math.radians(55), math.radians(58)), sunE=(12.4, 11.8, 9.8), soft=5.0, portals=[], lamp=0.075,   # daylight nine metres down: waves have softened it; still warm next to the blue outside, as a camera set for the room would have it
     probes={"seat": (-2.6, .3, 1.45), "bar": (3.2, .2, 1.5), "gate": (-5.6, -.3, 1.5)},
     air=((36, 6, 16), (-6.7, .08, -2.9), (6.7, 2.5, 2.9)), sees_through=("window", "glass", "jar"))
-R = {"lounge": LOUNGE, "undersea": UNDERSEA}[os.environ.get("ROOM", "lounge")]; NAME = os.environ.get("ROOM", "lounge")
+ATTIC = dict(   # the lounge's sun, low over the sea, coming in by one round window
+    sun=(math.pi-math.radians(16), math.radians(6)), sunE=(31.0, 18.2, 8.0), soft=0.53, portals=[(1.15, 1.15, (-3.70, 0, 1.55), (math.pi/2, 0, -math.pi/2))], lamp=0.06,
+    probes={"middle": (0.2, 0.0, 1.45), "window": (-2.6, 0.0, 1.35), "door": (2.6, 0.0, 1.45)},
+    air=((24, 6, 16), (-3.4, .08, -2.2), (3.4, 2.5, 2.2)), sees_through=("window", "glass", "led", "rubber"))
+R = {"lounge": LOUNGE, "undersea": UNDERSEA, "attic": ATTIC}[os.environ.get("ROOM", "lounge")]; NAME = os.environ.get("ROOM", "lounge")

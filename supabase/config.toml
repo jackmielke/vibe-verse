@@ -79,3 +79,6 @@ verify_jwt = false
 
 [functions.vibe-chat]
 verify_jwt = false
+
+[functions.vibe-stars]
+verify_jwt = false

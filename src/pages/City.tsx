@@ -127,7 +127,12 @@ import { calmSounds, onWorldSound, worldSound } from "@/lib/worldSound";
 import { SoundControl } from "@/components/city/SoundControl";
 import { FIELD as SNOW_WAR_FIELD } from "@/city/snowwar/schedule";
 import { SnowWarHud } from "@/components/city/SnowWarHud";
+import { createNightlyShow, type NightlyShow } from "@/city/nightly";
+import { KINDS as NIGHTLY_KINDS, sfClockLabel, SHOWS as NIGHTLY_SHOWS, type ShowKind as NightlyKind } from "@/city/nightly/schedule";
+import { NightlyHud, type NightlyHudState } from "@/components/city/NightlyHud";
 import { createBureau, type Bureau, type BureauHud as BureauHudState } from "@/city/bureau";
+import { createBuildSites, SITES_KEY, type BuildSites } from "@/city/buildSites";
+import { BUILD_CREATED, BUILDS_SEEN } from "@/build-mode/api";
 import { HQ as BUREAU_HQ, LEDGER_KEY as BUREAU_LEDGER } from "@/city/bureau/layout";
 import { BureauHud, BureauReader } from "@/components/city/BureauHud";
 import { createRoyale, type Royale, type RoyaleHud as RoyaleHudState } from "@/city/royale/royale";
@@ -152,7 +157,7 @@ const GUN_SLOTS: readonly GunKind[] = ["glock", "water", "paint", "blaster", "ri
 import { buildHideouts } from "@/city/hideouts";
 import { buildArcade, ARCADE_RESERVE, gameWallList, type ArcadeStation } from "@/city/arcade";
 import { GameWallPanel } from "@/components/city/GameWallPanel";
-import { buildConcert, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
+import { buildConcert, CONCERT_AT, CONCERT_RESERVE, type NowPlaying } from "@/city/concert";
 import { buildGallery, GALLERY_RESERVE } from "@/city/gallery";
 import { buildPhysicsCenter, PHYSICS_RESERVE } from "@/city/physics";
 import { buildGravityGate, GATE_SPAWN_YAW } from "@/city/gravityGate";
@@ -182,12 +187,20 @@ import { MARKET_RESERVE } from "@/city/nightMarket/layout";
 import { MarketHud } from "@/city/nightMarket/MarketHud";
 import { buildBiz, BIZ_RESERVE, type Biz } from "@/city/biz";
 import { BizHud } from "@/city/biz/BizHud";
+import { createBuildReplay, type BuildReplay } from "@/city/buildReplay";
+import { createReplayAudio } from "@/city/buildReplay/audio";
+import { BuildReplayHud } from "@/city/buildReplay/BuildReplayHud";
 import { buildPier, type Pier } from "@/city/pier";
 import { PierHud } from "@/city/pier/PierHud";
 import { buildCruise, type Cruise, type CruiseSpot } from "@/city/cruise";
+import { fromRoom } from "@/city/cruise/layout";
 import { CruiseHud } from "@/city/cruise/CruiseHud";
-import { LoungeDoor } from "@/lounge/LoungeDoor";
+import { LoungeDoor, loungeHour, loungeTime } from "@/lounge/LoungeDoor";
+import { createThreshold, type Threshold } from "@/lounge/threshold";
+import { clearDaylight } from "@/lounge/daylight";
 import { BridgeDoor } from "@/bridge/BridgeDoor";
+import { FirstDoor } from "@/mystery/FirstDoor";
+import { buildFirstDoor, type FirstDoorWorld } from "@/mystery/islandDoor";
 import { buildFair, type Fair, type FairSpawn } from "@/city/fair";
 import { FairHud } from "@/city/fair/FairHud";
 import { buildPark, type Park, type RideKind as ParkRide } from "@/city/park";
@@ -224,7 +237,6 @@ import { MiniGolfHud } from "@/components/city/MiniGolfHud";
 import { buildLaunchSite, type LaunchSite, type LaunchUi } from "@/city/launchSite";
 import { LaunchHud } from "@/components/city/LaunchHud";
 import { buildSpaceport, type Spaceport, type SpaceportUi } from "@/city/marina/spaceport";
-import { BEAM_NOVA, BEAM_PORT, NOVA } from "@/city/marina/layout";
 import { SpaceportHud } from "@/components/city/SpaceportHud";
 import { buildAirport, DESTINATIONS as AIR_DESTINATIONS, type Airport, type AirportUi } from "@/city/airport";
 import { dutyFreeShop } from "@/city/airport/dutyFree";
@@ -579,6 +591,7 @@ function shortClipName(raw: string) {
  */
 const DIRECT_SPAWNS = new Set([
   "island",
+  "firstdoor",
   "gravity",
   "gravitygate",
   "flipper",
@@ -606,6 +619,7 @@ const DIRECT_SPAWNS = new Set([
   "roadster",
   "market",
   "biz",
+  "replay",
   "pier",
   "theworld",
   "cruise",
@@ -666,11 +680,12 @@ const DIRECT_SPAWNS = new Set([
   "marina",
   "mielke",
   "spaceport",
-  "nova",
   "lifestar",
   "lifelift",
   "commandcenter",
   "cradle",
+  "hallofirsts",
+  "theunknown",
   "blueprint",
   "bluecanyons",
   "longsteps",
@@ -1596,9 +1611,16 @@ export default function City() {
   const cruiseRef = useRef<Cruise | null>(null);
   const cruiseSpawnRef = useRef<((k: CruiseSpot) => void) | null>(null);
   const cruiseActRef = useRef<(() => void) | null>(null);
-  const loungeOpenRef = useRef<((night: boolean) => void) | null>(null);
+  const loungeOpenRef = useRef<((hour: number) => void) | null>(null);
+  const loungeThresholdRef = useRef<Threshold | null>(null);
+  /** Walks you out of The World's lounge onto the sun deck; it waits for the loading screen to lift. */
+  const stepOutRef = useRef<(() => void) | null>(null);
+  const cityShownRef = useRef(false);
   const loungeUpRef = useRef(false);
   const bridgeOpenRef = useRef<(() => void) | null>(null);
+  // The round door from the First Drawing (src/mystery), in Vibe Island's Grove.
+  const firstDoorRef = useRef<FirstDoorWorld | null>(null);
+  const firstDoorSpawnRef = useRef<(() => void) | null>(null);
   // Vibe '64 (src/city/fair): the World's Fair on The Wilds' south-west corner.
   const fairRef = useRef<Fair | null>(null);
   const fairSpawnRef = useRef<((k?: FairSpawn) => void) | null>(null);
@@ -1635,6 +1657,10 @@ export default function City() {
   // Vibe Biz Row (src/city/biz): four shops for sale across from the plaza.
   const bizRef = useRef<Biz | null>(null);
   const bizSpawnRef = useRef<(() => void) | null>(null);
+  // The Build Replay (src/city/buildReplay): watch the whole city get built.
+  const replayRef = useRef<BuildReplay | null>(null);
+  const replaySpawnRef = useRef<(() => void) | null>(null);
+  const replayPlayRef = useRef<(() => void) | null>(null);
   const marketActRef = useRef<(() => void) | null>(null);
   // Vibe Heights (src/city/heights): the apartment tower, its elevator and your home.
   const heightsRef = useRef<Heights | null>(null);
@@ -1887,7 +1913,7 @@ export default function City() {
   const launchRef = useRef<LaunchSite | null>(null);
   const launchActRef = useRef<((ride: boolean) => boolean) | null>(null);
   const [launchUi, setLaunchUi] = useState<LaunchUi | null>(null);
-  // The Vibe Spaceport off the marina, and Planet Nova (src/city/marina/spaceport.ts).
+  // The Vibe Spaceport off the marina, flights to Mars (src/city/marina/spaceport.ts).
   const spaceportRef = useRef<Spaceport | null>(null);
   const spaceportActRef = useRef<(() => boolean) | null>(null);
   const spaceportSpawnRef = useRef<((where: string) => void) | null>(null);
@@ -1936,12 +1962,24 @@ export default function City() {
   const snowWarRef = useRef<SnowWar | null>(null);
   // The Bureau Strikes: src/city/bureau.
   const bureauRef = useRef<Bureau | null>(null);
+  const buildSitesRef = useRef<BuildSites | null>(null);
   const [bureauHud, setBureauHud] = useState<BureauHudState | null>(null);
   const [bureauNotNow, setBureauNotNow] = useState(0);
   const [bureauReader, setBureauReader] = useState(false);
   const bureauRipRef = useRef(false);
   const bureauGoRef = useRef<(() => void) | null>(null);
   const [snowWarHud, setSnowWarHud] = useState<SnowWarHudState | null>(null);
+  // The Nightly Show (src/city/nightly): one call a night, one place, everybody.
+  const nightlyRef = useRef<NightlyShow | null>(null);
+  const nightlyGoRef = useRef<(() => void) | null>(null);
+  const [nightlyHud, setNightlyHud] = useState<NightlyHudState | null>(null);
+  const [nightlyNotNow, setNightlyNotNow] = useState<number>(() => {
+    try {
+      return Number(sessionStorage.getItem("city.nightly.notnow")) || 0;
+    } catch {
+      return 0;
+    }
+  });
   const snowWarGoRef = useRef<(() => void) | null>(null);
   const snowWarRideRef = useRef<(() => void) | null>(null);
   // "Not now" on the Snow War chip sticks to that one war (its start in ms).
@@ -3176,10 +3214,13 @@ export default function City() {
     // Landing, its jetty off the foot of the x = 60 street.
     /** E on The World's helipad takes the controls (wired once the mounts exist). */
     let cruiseFly: (() => void) | null = null;
-    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(!isDayLook(citySky.get())) }, { lowDetail: smallScreen });
+    const cruise = buildCruise({ say: (text, emoji) => toast(`${emoji} ${text}`), fly: () => cruiseFly?.(), lounge: () => loungeOpenRef.current?.(loungeTime(citySky.get())) }, { lowDetail: smallScreen });
     scene.add(cruise.group);
     district.boxes.push(...cruise.boxes);
     cruiseRef.current = cruise;
+    // Through its lounge's door the camera walks into the photoreal room (src/lounge).
+    const threshold = createThreshold(camera, new THREE.Vector3(...fromRoom(0, 0, 0)), cruise.pavilion);
+    loungeThresholdRef.current = threshold;
     // Vibe Park, the theme park island south-east of the city.
     const park = buildPark({
       say: (text, emoji) => toast(`${emoji} ${text}`),
@@ -3346,6 +3387,76 @@ export default function City() {
       .eq("key", BUREAU_LEDGER)
       .maybeSingle()
       .then(({ data }) => { if (data?.value) bureau.absorb(data.value); });
+    // ---- 🏗️ Build sites: everybody here watches an Ask Vibey build go up
+    // (src/city/buildSites). Same shape as the Bureau's ledger: a `play`
+    // message for whoever is here, one world_settings row for later arrivals.
+    let sitesSaveTimer = 0;
+    const buildSites = createBuildSites({
+      lowDetail: smallScreen,
+      send: (ev) => mpRef.current?.sendPlay(ev as unknown as { k: string }),
+      cheer: () => soundsRef.current?.fanfare?.(),
+      save: () => {
+        window.clearTimeout(sitesSaveTimer);
+        sitesSaveTimer = window.setTimeout(() => {
+          void supabase
+            .from("world_settings")
+            .select("value")
+            .eq("key", SITES_KEY)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data?.value) buildSites.absorb(data.value);
+              void putWorldSetting(SITES_KEY, buildSites.value());
+            });
+        }, 800 + Math.random() * 1500);
+      },
+    });
+    scene.add(buildSites.group);
+    buildSitesRef.current = buildSites;
+    void supabase
+      .from("world_settings")
+      .select("value")
+      .eq("key", SITES_KEY)
+      .maybeSingle()
+      .then(({ data }) => { if (data?.value) buildSites.absorb(data.value); });
+    const siteLook = new THREE.Vector3();
+    const onBuildCreated = (e: Event) => {
+      const b = (e as CustomEvent).detail;
+      if (!b?.id) return;
+      camera.getWorldDirection(siteLook);
+      buildSites.created(
+        b,
+        { x: player.position.x, z: player.position.z },
+        { x: siteLook.x, z: siteLook.z },
+        (x, z) => Math.max(0, supportHeightAt(x, z, player.position.y + 0.3)),
+      );
+    };
+    const onBuildsSeen = (e: Event) => {
+      const list = (e as CustomEvent).detail;
+      if (Array.isArray(list)) buildSites.seen(list);
+    };
+    window.addEventListener(BUILD_CREATED, onBuildCreated);
+    window.addEventListener(BUILDS_SEEN, onBuildsSeen);
+    (window as unknown as Record<string, unknown>).__cityBuildSites = {
+      list: () => buildSites.sites(),
+      debug: () => buildSites.debug(),
+      arrive: (id: string) => buildSites.arrive(id),
+      /** Pretend this page started a build: `fake("a giant rubber duck")`. */
+      fake: (prompt = "a giant rubber duck on the plaza", by = "Jack") => {
+        const id = crypto.randomUUID();
+        onBuildCreated(new CustomEvent(BUILD_CREATED, { detail: { id, status: "running", step: "Claude is coding", requester_name: by, prompt } }));
+        return id;
+      },
+      /** Move a site on: `set(id, "shipped")`. */
+      set: (id: string, status: string, step?: string) => {
+        const s = buildSites.sites().find((x) => x.id === id);
+        if (s) buildSites.seen([{ id, status, step: step ?? null, requester_name: s.by, prompt: s.what }]);
+      },
+      /** Shift a site's start back, to see it further along. */
+      age: (id: string, minutes: number) => {
+        const s = buildSites.sites().find((x) => x.id === id);
+        if (s) buildSites.absorb([{ ...s, at: s.at - minutes * 60_000, u: s.u + 1 }]);
+      },
+    };
     const gallery = buildGallery({ lowDetail: smallScreen, live: bureau.pageTexture });
     scene.add(gallery.group);
     district.boxes.push(...gallery.boxes);
@@ -3419,6 +3530,11 @@ export default function City() {
       lowDetail: smallScreen,
     });
     scene.add(island.group);
+    // The round door from the First Drawing, by the Dream Tree (src/mystery).
+    const firstDoor = buildFirstDoor({ cx: ISLAND_X, cz: ISLAND_Z, top: ISLAND_TOP });
+    scene.add(firstDoor.group);
+    district.boxes.push(...firstDoor.boxes);
+    firstDoorRef.current = firstDoor;
     // Let React drive the SnackFe kiosk board; paint the opening state.
     islandSnackRef.current = (g, o, jb) => island.setSnackMenu(g, o, jb);
     island.setSnackMenu(Math.max(0, Math.round(vibeBalanceRef.current)), {});
@@ -3445,8 +3561,33 @@ export default function City() {
     district.boxes.push(...launch.boxes);
     launchRef.current = launch;
     launchActRef.current = (ride) => launch.act(player.position, ride);
+    // The Nightly Show: tonight's beam and fireworks, at the Bowl, the cape or
+    // the Bureau (src/city/nightly). `?nightly=call|show|launch|finale|after`
+    // pulls it close for one visitor, `?nightlykind=concert|launch|bureau`
+    // picks which.
+    const nightlySpots = {
+      // Over the beach behind the Bowl's stage, which faces west.
+      concert: { fx: CONCERT_AT[0] + 34, fy: 0, fz: CONCERT_AT[1], r: 75 },
+      // Out over the sea past the pad and to the right of it from the
+      // console, so the tower never stands in front of them.
+      launch: { fx: ISLAND_X + 22 + 45, fy: ISLAND_TOP, fz: ISLAND_Z + 106 + 75, r: 140 },
+      bureau: { fx: BUREAU_HQ.x, fy: 0, fz: BUREAU_HQ.z - 20, r: 90 },
+    };
+    const nightly = (() => {
+      const q = new URLSearchParams(window.location.search);
+      const k = q.get("nightlykind");
+      return createNightlyShow({
+        lowDetail: smallScreen,
+        muted: () => mutedRef.current,
+        force: q.has("nightly") ? q.get("nightly") ?? "" : null,
+        forceKind: k && (NIGHTLY_KINDS as string[]).includes(k) ? (k as NightlyKind) : null,
+        spots: nightlySpots,
+      });
+    })();
+    scene.add(nightly.group);
+    nightlyRef.current = nightly;
     // The Vibe Spaceport, off the marina's yacht club: the Starliner flies
-    // to Planet Nova, a ringed planet with a sky city on top, and back.
+    // to Mars and back.
     const spaceport = buildSpaceport({ lowDetail: smallScreen });
     scene.add(spaceport.group);
     district.boxes.push(...spaceport.boxes);
@@ -3938,6 +4079,86 @@ export default function City() {
     // arc through low gravity, sink the glowing hole in few strokes.
     const moonGolf = buildMoonGolf({ cx: MOON_X, cz: MOON_Z, topY: MOON_TOP, padHalf: 14 });
     scene.add(moonGolf.group);
+
+    // ---- The Build Replay (src/city/buildReplay): a kiosk in the plaza that
+    // empties the city to its streets and builds it back, every place in the
+    // order it really went in. Each chapter is the object(s) that place adds.
+    const replayAudio = createReplayAudio();
+    /** Things built further down join their chapter later (it is read when a replay starts). */
+    const replayChapters: Record<string, THREE.Object3D[]> = {
+        island: [island.group],
+        sky: [cloudKingdom.group, moonGolf.group, skiWorld.group],
+        downtown: [neon.group],
+        landmarks: [landmarks.group],
+        hideouts: [hideouts.group],
+        bay: [bay.group],
+        arcade: [arcade.group],
+        golf: [golf.group],
+        concert: [concert.group],
+        launch: [launch.group],
+        cinema: [cinema.group],
+        opera: [opera.group],
+        gallery: [gallery.group],
+        physics: [physics.group],
+        ashram: [ashram.group],
+        placida: [placida.group],
+        radio: [radioStation.group],
+        airport: [airport.group],
+        zoo: [zoo.group],
+        circus: [circus.group],
+        heights: [heights.group],
+        chinatown: [chinatown.group],
+        market: [market.group],
+        roadster: [roadster.group],
+        dude: [dude.group],
+        pier: [pier.group],
+        biz: [biz.group],
+        hill: [vibeHill.group],
+        ballpark: [ballpark.group],
+        wilds: [wilds.group],
+        park: [park.group],
+        burj: [burj.group],
+        spaceport: [spaceport.group],
+        fair: [fair.group],
+        cruise: [cruise.group],
+        jungle: [jungle.group],
+        blueprint: [blueprint.group],
+        lifestar: [lifeStar.group],
+        gravity: [gravityGate.group],
+    };
+    /** Hidden for the whole replay (the clouds sit right where the camera flies). */
+    const replayHide: THREE.Object3D[] = [];
+    const replay = createBuildReplay({
+      collapse: district.collapse,
+      sound: (kind, strength) => replayAudio.play(kind, strength),
+      chapters: replayChapters,
+      hide: replayHide,
+    });
+    scene.add(replay.group);
+    replayRef.current = replay;
+    /** Where you stood when it started: you watch from the kiosk. */
+    const replayHold = new THREE.Vector3();
+    replayPlayRef.current = () => {
+      if (drivingKartRef.current >= 0 || activeMountRef.current) return;
+      replayHold.copy(player.position);
+      replay.play();
+    };
+    replaySpawnRef.current = () => {
+      player.position.copy(replay.spawn);
+      vel.set(0, 0, 0);
+      onGround = false;
+      camYaw = replay.spawnYaw;
+    };
+    (window as unknown as Record<string, unknown>).__cityReplay = {
+      play: () => replayPlayRef.current?.(),
+      stop: () => replay.stop(),
+      seek: (t: number) => replay.seek(t),
+      film: (dt: number | null) => replay.film(dt),
+      ui: () => replay.ui(),
+      debug: () => replay.debug(),
+      go: () => replaySpawnRef.current?.(),
+      canAct: () => replay.canAct(player.position),
+    };
     moonGolf.onKick = () => soundsRef.current?.thud?.(0.25);
     moonGolf.onOut = () => {
       toast("🌑 Into the void…", { description: "The ball drifted off the pad. +1 stroke, back to the tee." });
@@ -4295,6 +4516,7 @@ export default function City() {
     // circling the city. All landable via the shared collision boxes.
     const skyIslands = buildSkyIslands({ boxes });
     scene.add(skyIslands.group);
+    replayChapters.sky.push(skyIslands.group);
     const pegasus = buildPegasus(new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z));
     scene.add(pegasus.group);
     const dragon = buildPegasus(new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), "dragon");
@@ -4336,7 +4558,7 @@ export default function City() {
     const christmas = buildChristmas({ island: new THREE.Vector3(ISLAND_X, ISLAND_TOP, ISLAND_Z), lowDetail: smallScreen });
     scene.add(christmas.group);
     // A gift under the plaza tree, one a day. See src/city/gifts.ts.
-    const gift = buildGift({ x: -6.6, z: 6.6 });
+    const gift = buildGift({ x: -6.3, z: 13 }); // by the town tree, off the arrival view
     scene.add(gift.group);
     giftRef.current = gift;
     const paradeWorld = buildParade({ lowDetail: smallScreen });
@@ -4368,7 +4590,9 @@ export default function City() {
      * city, because a thing that flies is most fun where there is something
      * to fly between. It is a mount, so it flies on `stepMount`.
      */
-    const HELI_REST = { x: -9, y: 0.6, z: -9, yaw: Math.PI / 4 };
+    // Atomic Acres' north-east corner, across the street from the plaza: off
+    // the arrival view, which looks north over the plaza at Burj Vibe.
+    const HELI_REST = { x: -30, y: 0.6, z: -10.5, yaw: Math.PI / 4 };
     const heli = buildHelicopter(HELI_REST);
     scene.add(heli.group);
     /*
@@ -4522,9 +4746,11 @@ export default function City() {
     });
     vehicle("kart", 10, 0, 20, Math.PI * 0.75, buildKart("#ff6b6b"));
     vehicle("kart", ISLAND_X + SITE.karts.x, ISLAND_TOP, ISLAND_Z + SITE.karts.z, 2.4, buildKart("#46e88c"));
-    // The monster truck, on the plaza, nose to the street. Not at (-7, 8):
-    // that is under the Christmas town tree, which swallowed it whole.
-    vehicle("monster", -1.5, 0, 10.5, 0, buildMonsterTruck());
+    // The monster truck, across the street from the plaza on Atomic Acres'
+    // south-east corner, nose to the plaza. It used to stand right in front
+    // of the arrival spot (Jack, Dec 25 2026: the plaza was too busy to
+    // arrive in), and before that under the Christmas town tree at (-7, 8).
+    vehicle("monster", -30.5, 0, 10.5, Math.PI / 2, buildMonsterTruck());
     /*
      * The Comet. Somewhere different every visit, under a gold beam; `?comet`
      * parks it on the plaza for a demo or a harness.
@@ -4714,8 +4940,7 @@ export default function City() {
       reg("vibe-links", "Vibe Links mini golf", "Vibe Island", golf.entrance.clone(), ["mini golf", "minigolf", "golf", "putt putt", "vibe links", "putting"]);
       reg("vibe-airport", "Vibe Airport", "Vibe City", airport.entrance.clone(), ["vibe airport", "airport", "vibe air", "terminal", "flights", "flight", "departures", "duty free", "runway", "control tower", "fly somewhere", "plane ticket", "tickets", "airline", "airliner"]);
       reg("cape-vibe", "Cape Vibe launch site", "Vibe Island", launch.entrance.clone(), ["cape vibe", "launch site", "launch pad", "rocket", "rockets", "starship", "spaceport", "big steel", "launch tower", "spacex"]);
-      reg("vibe-spaceport", "Vibe Spaceport (flights to Planet Nova)", "Vibe City", spaceport.entrance.clone(), ["vibe spaceport", "space port", "starliner", "rocket ship", "spaceship", "space ship", "fly to space", "another planet", "different planet", "new planet", "other planet"]);
-      reg("planet-nova", "Planet Nova", "Space", spaceport.novaSpawn.clone(), ["planet nova", "nova", "ringed planet", "sky city", "jetsons", "skypad"]);
+      reg("vibe-spaceport", "Vibe Spaceport (flights to Mars)", "Vibe City", spaceport.entrance.clone(), ["vibe spaceport", "space port", "starliner", "rocket ship", "spaceship", "space ship", "fly to space", "another planet", "different planet", "new planet", "other planet"]);
       reg("atomic-acres", "Atomic Acres", "Vibe City", new THREE.Vector3(RETRO_AT[0] + 10, 0.3, RETRO_AT[1]), ["atomic acres", "rivet", "robot", "the robot", "saucer", "flying saucer", "ufo", "replicator", "retro", "sci-fi", "forbidden planet", "robby"]);
       reg("angel-field", "Tender dock (boat to the carrier)", "Vibe City", angelJets.entrance.clone(), ["tender", "dock", "jetty", "boat to the carrier", "angel field"]);
       reg("vvs-daybreak", "VVS Daybreak (the carrier, where the jets are)", "Vibe City", angelJets.carrier.clone(), ["carrier", "aircraft carrier", "top gun", "ship", "warship", "vvs daybreak", "daybreak", "navy", "vibe angels", "blue angels", "jets", "jet", "fighter jet", "planes", "plane", "airplane", "star fighter", "starwing", "lancer", "skylark", "air show", "airshow", "fly"]);
@@ -4742,6 +4967,7 @@ export default function City() {
       reg("chinatown", "Chinatown (the dragon gate)", "Vibe City", chinatown.entrance.clone(), ["chinatown", "china town", "dragon gate", "the gate", "dim sum", "dumplings", "jade lantern", "fortune cookie", "fortune cookies", "fortune", "dragon dance", "lion dance", "lanterns", "pagoda", "xiangqi", "chinese chess", "egg tarts", "tea shop", "grant avenue"]);
       reg("dude-heaven", "Dude Heaven (bar, gym, courts, barber, VR)", "Vibe City", dude.entrance.clone(), ["dude heaven", "dude", "dudes", "hangout", "hang out", "guys", "bar", "the bar", "nightclub", "stage", "live music", "concert stage", "gym", "workout", "weights", "bench press", "squat", "basketball", "courts", "rooftop court", "ping pong", "table tennis", "pool table", "billiards", "barber", "barbershop", "haircut", "fade", "vr", "virtual reality", "haptic", "vr room"]);
       reg("vibe-heights", "Vibe Heights (the apartment tower)", "Vibe City", heights.entrance.clone(), ["vibe heights", "heights", "apartment tower", "apartment building", "apartments", "my apartment", "my home", "home", "penthouse", "studio apartment", "the loft", "sky deck", "condo", "condos", "residences"]);
+      reg("build-replay", "Build Replay (watch the whole city get built)", "Vibe City", replay.entrance.clone(), ["build replay", "replay", "how it was built", "how the city was built", "watch it built", "watch the city get built", "city history", "history", "time lapse", "timelapse", "construction", "blueprint kiosk"]);
       reg("vibe-biz-row", "Vibe Biz Row (own a shop)", "Vibe City", biz.entrance.clone(), ["vibe biz row", "biz row", "business", "businesses", "my business", "my shop", "own a shop", "own a business", "buy a shop", "buy a business", "shops for sale", "for sale", "lemonade", "lemonade stand", "tacos", "taco window", "taco shop", "boba bar", "dog spa", "dog groomer", "main street"]);
       reg("life-star", "The Life Star (command center, the Cradle)", "Space", lifeStar.entrance.clone(), ["life star", "the life star", "lifestar", "command center", "death star", "space station", "blue planet", "the cradle", "dawn", "skeleton raid", "birth of ai", "life beam", "zero gravity", "zero g", "the playroom", "hall of firsts"]);
       reg("life-lift", "Life Lift (up to the Life Star)", "Vibe City", lifeStar.shore.clone(), ["life lift", "light column", "tractor beam", "beam of light"]);
@@ -5180,6 +5406,10 @@ export default function City() {
           lifeStar.onShare(String(ev.what ?? ""));
           return;
         }
+        if (ev.k === "site") {
+          buildSitesRef.current?.onPlay(ev);
+          return;
+        }
         if (ev.k === "bureau") bureauRef.current?.onPlay(ev);
         else if (ev.k === "royale") royaleRef.current?.onPlay(ev, from);
         else snowPlay.onPlay(ev, from);
@@ -5400,7 +5630,6 @@ export default function City() {
         [MOON2_X, MOON2_Z, 140],
         [MARS_X, MARS_Z, 180],
         [TJS_X, TJS_Z, 180],
-        [NOVA.x, NOVA.z, 260],
       ];
       const r = rng(`${CITY_SEED}-clouds`);
       // Each landable cloud carries a WorldBox so the collision system
@@ -5519,6 +5748,7 @@ export default function City() {
       };
     })();
     scene.add(clouds);
+    replayHide.push(clouds);
 
     // ---- Day / night ------------------------------------------------
     // One function flips the whole atmosphere: sky, fog, lights,
@@ -6570,8 +6800,12 @@ export default function City() {
     window.addEventListener("keydown", onTypeEgg);
 
     // Drag-to-orbit camera (no pointer lock — phone-friendlier later).
-    let camYaw = Math.PI;
-    let camPitch = 0.42;
+    // Arriving at the plaza (no ?spawn=), the camera sits south of you, low,
+    // looking north over the open plaza at Burj Vibe and the sky islands
+    // (Jack, Dec 25 2026). Every named spawn sets its own view.
+    let camYaw = firstSpawn ? Math.PI : 0;
+    let camPitch = firstSpawn ? 0.42 : 0.1;
+    let stepOut: { t: number; leg: number } | null = null;
     let camDist = 9;
     // Vibe Island arrival cinematic: while set, the camera starts far
     // out and swoops down to the lawn over ~4.5s of WALL time. Any
@@ -7104,12 +7338,6 @@ export default function City() {
         rideTag: () => spaceport.rideTag(),
         rideAt: (t: string) => spaceport.rideAt(t),
         go: (where = "spaceport") => spaceportSpawnRef.current?.(where),
-        /** Stand on a Nova Beam pad (the port's, or Nova's with up false) and ride it. */
-        beam: (up = true) => {
-          const e = up ? BEAM_PORT : BEAM_NOVA;
-          player.position.set(e[0], e[1] + 0.05, e[2]);
-          return spaceport.act(player.position);
-        },
       };
       (window as unknown as Record<string, unknown>).__cityLaunch = {
         state: () => launch.devState(),
@@ -7475,6 +7703,10 @@ export default function City() {
         } else if (drivingKartRef.current < 0 && !activeMountRef.current && zooRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && marketRef.current?.act(player.position)) e.preventDefault();
         else if (drivingKartRef.current < 0 && !activeMountRef.current && bizRef.current?.act(player.position)) e.preventDefault();
+        else if (drivingKartRef.current < 0 && !activeMountRef.current && replayRef.current?.canAct(player.position)) {
+          e.preventDefault();
+          replayPlayRef.current?.();
+        }
         else if (questsRef.current?.act()) e.preventDefault();
         else if (marketRef.current && marketRef.current.gloves() !== "none") {
           e.preventDefault();
@@ -7825,7 +8057,8 @@ export default function City() {
       pitch: BLOCK + STREET,
       half: (GRID * (BLOCK + STREET)) / 2,
       hand: modelHolder,
-      stallSpots: [[6, 0, -6], [-6, 0, -6], [6, 0, 6], [0, 0, -9], [9, 0, 0]],
+      // On the lawn across the south street, behind the arrival view.
+      stallSpots: [[5.8, 0, 27.6], [-4.2, 0, 27.6], [6, 0, -6], [-6, 0, -6], [9, 0, 0]],
       // Dude Heaven's secret: the cops chill out there and have a root beer.
       haven: HAVEN,
       onHaven: () => toast("😎 The cops are chill at Dude Heaven", { description: "Heat's off. Grab a root beer with them." }),
@@ -8435,8 +8668,36 @@ export default function City() {
           return { ok: true };
         },
         // The flying car is pinned so nobody has to hunt for it (Jack, Dec 9).
-        pins: () => [{ key: "roadster", icon: "🚗", label: "Flying car", x: TURNTABLE_AT.x, z: TURNTABLE_AT.z }],
+        pins: () => {
+          const out = [
+            { key: "roadster", icon: "🚗", label: "Flying car", x: TURNTABLE_AT.x, z: TURNTABLE_AT.z },
+            { key: "replay", icon: "🏗️", label: "Build Replay", x: replay.entrance.x, z: replay.entrance.z },
+          ];
+          // Tonight's show, while the call is out and it is on.
+          const nc = nightly.clock();
+          if (nc.phase === "call" || nc.phase === "show") {
+            const sp = nightlySpots[nc.kind];
+            out.push({ key: "nightly", icon: "🌙", label: `Tonight: ${nc.def.title}`, x: sp.fx, z: sp.fz });
+          }
+          return out;
+        },
         goPin: (key) => {
+          if (key === "replay") {
+            if (drivingKartRef.current >= 0 || activeMountRef.current) return { ok: false, reason: "Hop out of your ride first" };
+            arrivalStart = 0;
+            replaySpawnRef.current?.();
+            camSnap = true;
+            soundsRef.current?.chime(7);
+            return { ok: true };
+          }
+          if (key === "nightly") {
+            if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current) {
+              return { ok: false, reason: "Hop out of your ride first" };
+            }
+            arrivalStart = 0;
+            nightlyGoRef.current?.();
+            return { ok: true };
+          }
           if (key !== "roadster") return { ok: false };
           if (drivingKartRef.current >= 0 || angelJets.flying() || airport.flying() || activeMountRef.current || roadster.driving()) {
             return { ok: false, reason: "Hop out of your ride first" };
@@ -9187,6 +9448,7 @@ export default function City() {
     let lastSnowKey = "";
     let lastSnowWarKey = "";
     let lastBureauKey = "";
+    let lastNightlyKey = "";
     let lastFerryKey = "";
     let lastRoyaleKey = "";
     const snowTimer = window.setInterval(() => {
@@ -9253,6 +9515,45 @@ export default function City() {
         if (bk !== lastBureauKey) {
           lastBureauKey = bk;
           setBureauHud(br);
+        }
+      }
+      {
+        // The Nightly Show's chip: the call everywhere in the city, then a
+        // countdown for whoever came. A Bureau night's raid has its own chip.
+        const nc = nightly.clock();
+        const atShow = nightly.at(player.position, nc);
+        let nh: NightlyHudState | null = null;
+        if (nc.phase === "call" || (nc.phase === "show" && nc.kind !== "bureau") || (nc.phase === "after" && atShow)) {
+          const spot = nightlySpots[nc.kind];
+          let here = 0;
+          for (const p of mp.mapPeers()) if (Math.hypot(p.x - spot.fx, p.z - spot.fz) < spot.r) here++;
+          let next: string | null = null;
+          let left = nc.untilStart;
+          if (nc.phase === "show") {
+            if (nc.def.launchAt !== undefined && nc.t < nc.def.launchAt) {
+              next = "countdown in";
+              left = nc.def.launchAt - nc.t;
+            } else if (nc.t < nc.def.finale[0]) {
+              next = "fireworks in";
+              left = nc.def.finale[0] - nc.t;
+            } else left = 0;
+          }
+          nh = {
+            id: nc.id,
+            kind: nc.kind,
+            phase: nc.phase as NightlyHudState["phase"],
+            left: Math.ceil(left),
+            next,
+            at: atShow,
+            here,
+            starts: sfClockLabel(nc.id),
+            tomorrow: nc.next,
+          };
+        }
+        const nk = nh ? JSON.stringify(nh) : "";
+        if (nk !== lastNightlyKey) {
+          lastNightlyKey = nk;
+          setNightlyHud(nh);
         }
       }
       const f = bay.ferry.info(player.position);
@@ -9862,13 +10163,13 @@ export default function City() {
         setVibeBalanceTick((k) => k + 1);
       },
     };
-    // ?spawn=marina|mielke|spaceport|nova
+    // ?spawn=marina|mielke|spaceport (go("mars") is the Starliner's spot on Mars)
     spaceportSpawnRef.current = (where) => {
       const at: Record<string, [number, number, number, number]> = {
         marina: [184, 1.6, -200, -0.35],
         mielke: [258, 1.6, -341, Math.PI],
         spaceport: [spaceport.entrance.x, spaceport.entrance.y + 0.1, spaceport.entrance.z, -0.88],
-        nova: [spaceport.novaSpawn.x, spaceport.novaSpawn.y + 0.1, spaceport.novaSpawn.z, 0],
+        mars: [spaceport.marsSpawn.x, spaceport.marsSpawn.y + 0.1, spaceport.marsSpawn.z, 0],
       };
       const a = at[where] ?? at.marina;
       player.position.set(a[0], a[1], a[2]);
@@ -9904,6 +10205,15 @@ export default function City() {
       onGround = false;
       peakY = at.pos.y;
       camYaw = at.yaw;
+    };
+    stepOutRef.current = () => {
+      cruiseSpawnRef.current?.("lounge");
+      const door = cruise.stepOut;
+      player.position.x = door.from.x;
+      player.position.z = door.from.z;
+      camYaw = door.yaw;
+      camPitch = 0.2;
+      stepOut = { t: 0, leg: 0 };
     };
     cruiseActRef.current = () => {
       ensureAudioRef.current?.();
@@ -9978,6 +10288,16 @@ export default function City() {
       rideAt: (t: string) => park.rideAt(t),
     };
     // /city?spawn=lifestar|commandcenter|cradle|lifelift.
+    firstDoorSpawnRef.current = () => {
+      const at = firstDoorRef.current?.spawn();
+      if (!at) return;
+      player.position.copy(at.pos);
+      vel.set(0, 0, 0);
+      onGround = false;
+      peakY = at.pos.y;
+      camYaw = at.yaw;
+      camSnap = true;
+    };
     lifeStarSpawnRef.current = (where) => {
       const at = lifeStar.spawn(where);
       player.position.copy(at.pos);
@@ -10010,6 +10330,7 @@ export default function City() {
       zoom: (d: number) => (camDist = d),
       eye: () => lifeStar.dev.local(camera.position),
       calls: () => renderer.info.render.calls,
+      closeExhibit: () => lifeStar.closeExhibit(),
     };
     // /city?spawn=blueprint|longsteps|lanterncut|thepour|filingroom|firstgarden|longvine.
     blueprintSpawnRef.current = (where) => {
@@ -10363,6 +10684,30 @@ export default function City() {
       camYaw = 0;
       modelYaw = Math.PI;
     };
+    nightlyGoRef.current = () => {
+      if (!enteredRef.current || drivingKartRef.current >= 0 || activeMountRef.current) return;
+      const k = nightly.clock().kind;
+      if (k === "concert") concertSpawnRef.current?.();
+      else if (k === "bureau") bureauGoRef.current?.();
+      else {
+        // The console's deck at Cape Vibe, facing the rocket.
+        player.position.copy(launch.entrance).add(new THREE.Vector3(0, 0.4, 0));
+        vel.set(0, 0, 0);
+        onGround = false;
+        camYaw = Math.PI;
+        modelYaw = 0;
+      }
+      camSnap = true;
+      soundsRef.current?.chime(7);
+    };
+    (window as unknown as Record<string, unknown>).__cityNightly = {
+      clock: () => nightly.clock(),
+      debug: () => nightly.debug(),
+      seek: (what: string | null, kind?: NightlyKind | null) => nightly.seek(what, kind),
+      go: () => nightlyGoRef.current?.(),
+      at: () => nightly.at(player.position),
+      shows: NIGHTLY_SHOWS,
+    };
     (window as unknown as Record<string, unknown>).__cityBureau = {
       seek: (what: string | null) => bureau.seek(what),
       debug: () => bureau.debug(),
@@ -10506,7 +10851,7 @@ export default function City() {
           hearts: number; bossHp: number; boss: string; bossDist: number;
           bossAt: [number, number, number];
         };
-        snapshot: (near?: number) => string;
+        snapshot: (near?: number, type?: string) => string;
         census: () => unknown;
         memory: () => unknown;
         indoorsAt: (x: number, y: number, z: number) => string | null;
@@ -10765,14 +11110,14 @@ export default function City() {
         heavy.sort((a, b) => b[1] - a[1]);
         return { guard: glitchGuard.stats(), info, point, pointVisible, spot, casters, meshes, pixelRatio: renderer.getPixelRatio(), top, heavy: heavy.slice(0, 20) };
       },
-      snapshot: (near?: number) => {
+      snapshot: (near?: number, type = "image/png") => {
         const prev = camera.near;
         if (near !== undefined) {
           camera.near = near;
           camera.updateProjectionMatrix();
         }
         renderer.render(scene, camera);
-        const url = canvas.toDataURL("image/png");
+        const url = canvas.toDataURL(type, 0.92);
         if (near !== undefined) {
           camera.near = prev;
           camera.updateProjectionMatrix();
@@ -10816,6 +11161,9 @@ export default function City() {
       },
       camPose: () => ({
         near: camera.near,
+        far: camera.far,
+        fogNear: (scene.fog as THREE.Fog | null)?.near,
+        fogFar: (scene.fog as THREE.Fog | null)?.far,
         dist: camDist,
         pitch: camPitch,
         yaw: camYaw,
@@ -11222,11 +11570,27 @@ export default function City() {
       // photograph a stroke at speed without simulating a keyboard. Stripped
       // from production — `devForward` is only ever written by a DEV block.
       if (devForward > 0) intent.addScaledVector(fwd, devForward);
+      // Out of the Owner's Lounge: a few steps onto the deck while the view
+      // comes round to the city. Any move of your own takes over.
+      if (stepOut && cityShownRef.current) {
+        stepOut.t += dt;
+        const goal = cruise.stepOut.path[stepOut.leg];
+        if (!goal || intent.lengthSq() > 0 || keys.size > 0 || stepOut.t > 8) stepOut = null;
+        else {
+          const dx = goal.x - player.position.x, dz = goal.z - player.position.z;
+          const far = Math.hypot(dx, dz);
+          if (far < 0.5) stepOut.leg++;
+          else intent.set(dx / far, 0, dz / far);
+          if (stepOut.leg > 0) camYaw += (cruise.stepOut.yaw - camYaw) * (1 - Math.exp(-dt * 1.5));
+        }
+      }
+      // On the way through the lounge's door your feet are spoken for.
+      if (threshold.holds()) { intent.set(0, 0, 0); keys.clear(); }
       // Full thumbstick deflection runs, like holding Shift.
       const running = keys.has("ShiftLeft") || keys.has("ShiftRight") || touchLen > 0.92;
       // In the batter's box or in a ballpark seat Space does nothing: the swing
       // is E (Jack, Dec 22 2026: Space used to fly you up out of the box).
-      const jetInput = enteredRef.current && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
+      const jetInput = enteredRef.current && !threshold.holds() && !piloting && !activeMountRef.current && !ballpark.batting() && !ballpark.seated() && (keys.has("Space") || touchJetRef.current);
       // A Space still held from before the ride must not hop you straight off.
       if (!zoo.riding()) zooSpaceHeld = jetInput;
       else if (!jetInput) zooSpaceHeld = false;
@@ -12663,8 +13027,14 @@ export default function City() {
           }
         }
         biz.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        replay.update(dt, player.position);
+        if (replay.playing()) {
+          // You watch from the kiosk: nobody walks off while the camera is away.
+          player.position.copy(replayHold);
+          vel.set(0, 0, 0);
+        }
         pier.update(dt, player.position, { night: !isDayLook(citySky.get()) });
-        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()) });
+        cruise.update(dt, player.position, { night: !isDayLook(citySky.get()), hour: loungeHour(citySky.get()) });
         fair.update(dt, player.position, { night: !isDayLook(citySky.get()) });
         park.update(dt, player.position, { night: !isDayLook(citySky.get()), muted: mutedRef.current || cinemaSeatedRef.current });
         {
@@ -13204,10 +13574,10 @@ export default function City() {
           for (const ev of spaceport.events()) {
             if (ev.type === "liftoff") {
               soundsRef.current?.chime(5);
-              toast("🚀 Liftoff!", { description: ev.dest === "nova" ? "The Starliner is on its way to Planet Nova." : "Heading home to Vibe Marina." });
+              toast("🚀 Liftoff!", { description: ev.dest === "mars" ? "The Starliner is on its way to Mars." : "Heading home to Vibe Marina." });
             } else if (ev.type === "landed") {
               soundsRef.current?.fanfare?.();
-              if (ev.dest === "nova") toast("🪐 Welcome to Planet Nova", { description: "Walk the sky city. The Starliner waits on the pad to fly you home." });
+              if (ev.dest === "mars") toast("🔴 Welcome to Mars", { description: "Mind the gremlins. The Starliner waits on the pad to fly you home." });
             }
           }
           {
@@ -13549,6 +13919,7 @@ export default function City() {
             });
             snowWar.update(dt, { me: player.position, nowMs: Date.now(), peers });
           }
+          buildSites.update(dt, camera.position);
           bureau.update(dt, {
             me: player.position,
             nowMs: Date.now(),
@@ -13559,6 +13930,12 @@ export default function City() {
             const ob = bureau.obstacles();
             if (ob.length || bureauBraking) district.traffic.brakeFor(ob, "bureau");
             bureauBraking = ob.length > 0;
+          }
+          {
+            // The Nightly Show: on a launch night Big Steel flies on the
+            // shared clock, the same second on every copy.
+            const nc = nightly.update(Date.now(), player.position);
+            if (nc.kind === "launch" && nc.phase === "show" && nc.def.launchAt !== undefined) launch.showSync(nc.t - nc.def.launchAt);
           }
           if (touchSnowRef.current) snowThrowRef.current?.();
           hotDogsRef.current?.update(dt, now * 0.001, player.position);
@@ -14846,7 +15223,8 @@ export default function City() {
           const metroShot = devS || storyShot ? null : metro.cameraShot();
           const circusShot = devS ? null : circus.cameraShot(camYaw, camPitch, camera.aspect) ?? ballpark.cameraShot(camera.aspect);
           const dudeShot = devS ? null : dude.cameraShot(camera.aspect);
-          const shot = devS ?? lifeShot ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
+          const replayShot = devS ? null : replay.cameraShot(camera.aspect);
+          const shot = devS ?? replayShot ?? lifeShot ?? parkShot ?? burjShot ?? circusShot ?? storyShot ?? metroShot ?? golfShot ?? airShot ?? launchShot ?? jetShot ?? carShot ?? flipShot ?? flyShot ?? arcade.cameraShot(performance.now()) ?? cinema.cameraShot(camera.aspect) ?? opera.cameraShot(camera.aspect) ?? ashram.cameraShot(camera.aspect) ?? dudeShot ?? abyss.cameraShot(camYaw, camPitch) ?? landmarks.cameraShot(camYaw, camPitch);
           const fov = shot ? shot.fov : 60;
           const twoViews = !!shot && ((shot === jetShot && angelJets.flying()) || shot === carShot || (shot === flipShot && flipper.riding()) || (shot === burjShot && burj.busy()));
           camOwnedRef.current = (!!shot && !twoViews) || ridingBad !== null;
@@ -14917,6 +15295,9 @@ export default function City() {
           }
         }
 
+        // Last word on where the eye is: the walk through the lounge's door.
+        if (threshold.frame(dt) && threshold.hides()) modelHolder.visible = false;
+
         // Zoomed way out, the fog backs off so the diorama stays visible.
         const fogNow = scene.fog as THREE.Fog;
         if (weatherKindRef.current === "fog") {
@@ -14927,6 +15308,11 @@ export default function City() {
         } else {
           fogNow.near = Math.max(baseFogNear, camDist * 1.2);
           fogNow.far = Math.max(baseFogFar, camDist * 3 + 250);
+        }
+        // The Build Replay watches the whole city from up high.
+        if (replay.playing()) {
+          fogNow.near = Math.max(fogNow.near, 700);
+          fogNow.far = Math.max(fogNow.far, 3200);
         }
         // A flyover sees the whole district from a few hundred metres out.
         if (flyActive) {
@@ -14985,8 +15371,8 @@ export default function City() {
         // as openings you could not walk into (Jack, Dec 23 2026).
         const orbit = Math.min(camDist, camera.position.distanceTo(player.position));
         const wantNear = devNear > 0 ? devNear : flyActive ? 4 : ownEyes ? 0.12 : THREE.MathUtils.clamp(orbit * 0.02, 0.12, 6);
-        if (Math.abs(camera.near - wantNear) > wantNear * 0.04) {
-          camera.near = wantNear;
+        if (Math.abs(camera.near - (threshold.busy() ? 0.12 : wantNear)) > wantNear * 0.04) {
+          camera.near = threshold.busy() ? 0.12 : wantNear;
           camera.updateProjectionMatrix();
         }
       }
@@ -15403,6 +15789,12 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityMarket;
       park.dispose();
       burj.dispose();
+      replay.dispose();
+      replayAudio.dispose();
+      replayRef.current = null;
+      replaySpawnRef.current = null;
+      replayPlayRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityReplay;
       blueprint.dispose();
       jungle.dispose();
       jungleRef.current = null;
@@ -15418,6 +15810,9 @@ export default function City() {
       lifeStarRef.current = null;
       lifeStarActRef.current = null;
       lifeStarSpawnRef.current = null;
+      firstDoorSpawnRef.current = null;
+      firstDoorRef.current?.dispose();
+      firstDoorRef.current = null;
       lifeStarUiRef.current = null;
       delete (window as unknown as Record<string, unknown>).__cityLifeStar;
       burjRef.current = null;
@@ -15437,6 +15832,8 @@ export default function City() {
       delete (window as unknown as Record<string, unknown>).__cityFair;
       pier.dispose();
       pierRef.current = null;
+      threshold.dispose();
+      loungeThresholdRef.current = null;
       cruise.dispose();
       cruiseRef.current = null;
       cruiseSpawnRef.current = null;
@@ -15550,10 +15947,20 @@ export default function City() {
       snowPlayRef.current = null;
       snowWar.dispose();
       snowWarRef.current = null;
+      window.clearTimeout(sitesSaveTimer);
+      window.removeEventListener(BUILD_CREATED, onBuildCreated);
+      window.removeEventListener(BUILDS_SEEN, onBuildsSeen);
+      buildSites.dispose();
+      buildSitesRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityBuildSites;
       window.clearTimeout(bureauSaveTimer);
       bureau.dispose();
       bureauRef.current = null;
       bureauGoRef.current = null;
+      nightly.dispose();
+      nightlyRef.current = null;
+      nightlyGoRef.current = null;
+      delete (window as unknown as Record<string, unknown>).__cityNightly;
       delete (window as unknown as Record<string, unknown>).__cityBureau;
       delete (window as unknown as Record<string, unknown>).__citySnowWar;
       war.dispose();
@@ -15775,17 +16182,22 @@ export default function City() {
       else if (spawn === "gravity" || spawn === "gravitygate") gravitySpawnRef.current?.();
       else if (spawn === "market") marketSpawnRef.current?.();
       else if (spawn === "biz") bizSpawnRef.current?.();
+      else if (spawn === "replay") replaySpawnRef.current?.();
       else if (spawn === "pier") pierSpawnRef.current?.();
       else if (spawn === "theworld" || spawn === "cruise" || spawn === "ship") cruiseSpawnRef.current?.("ship");
+      else if (spawn === "lounge" && new URLSearchParams(routerLocation.search).has("out")) stepOutRef.current?.();
       else if (spawn === "sundeck" || spawn === "worldlanding" || spawn === "helipad" || spawn === "worldbridge" || spawn === "lounge") cruiseSpawnRef.current?.(spawn === "worldlanding" ? "landing" : spawn === "worldbridge" ? "bridge" : (spawn as CruiseSpot));
       else if (spawn === "fair" || spawn === "worldsfair" || spawn === "vibe64") fairSpawnRef.current?.("fair");
       else if (spawn === "monorail" || spawn === "puppets" || spawn === "spire" || spawn === "pavilions" || spawn === "orbitron") fairSpawnRef.current?.(spawn);
-      else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport" || spawn === "nova") spaceportSpawnRef.current?.(spawn);
+      else if (spawn === "marina" || spawn === "mielke" || spawn === "spaceport") spaceportSpawnRef.current?.(spawn);
       else if (spawn === "park" || spawn === "vibepark" || spawn === "themepark") parkSpawnRef.current?.();
       else if (spawn === "lifestar") lifeStarSpawnRef.current?.("dock");
+      else if (spawn === "firstdoor") firstDoorSpawnRef.current?.();
       else if (spawn === "lifelift") lifeStarSpawnRef.current?.("shore");
       else if (spawn === "commandcenter") lifeStarSpawnRef.current?.("bridge");
       else if (spawn === "cradle") lifeStarSpawnRef.current?.("cradle");
+      else if (spawn === "hallofirsts") lifeStarSpawnRef.current?.("hall");
+      else if (spawn === "theunknown") lifeStarSpawnRef.current?.("unknown");
       else if (spawn === "blueprint" || spawn === "bluecanyons") blueprintSpawnRef.current?.("door");
       else if (spawn === "longsteps") blueprintSpawnRef.current?.("steps");
       else if (spawn === "lanterncut") blueprintSpawnRef.current?.("cut");
@@ -16047,6 +16459,9 @@ export default function City() {
     [charName, playerName],
   );
   const carouselShown = carouselOn;
+  cityShownRef.current = entered && loadFrames > 0 && warmReady;
+  // Arriving through a photoreal room's door: its light gives way to the city.
+  useEffect(() => clearDaylight(900), []);
   // The in-between loading screen is opt-in now (see loaderRequested).
   const [showLoader] = useState(loaderRequested);
 
@@ -18170,6 +18585,22 @@ export default function City() {
           onClose={() => setBureauReader(false)}
         />
       )}
+      {entered && nightlyHud && !(nightlyHud.at && launchUi?.watching) && !(snowWarHud && (snowWarHud.inField || snowWarHud.riding || !(hush.events || snowWarNotNow === snowWarHud.id))) && !(bureauHud && bureauHud.phase !== "quiet" && !(hush.events || bureauNotNow === bureauHud.id)) && (
+        <NightlyHud
+          hud={nightlyHud}
+          muted={nightlyNotNow === nightlyHud.id || (!nightlyHud.at && hush.events)}
+          onGo={() => nightlyGoRef.current?.()}
+          onDismiss={() => {
+            const id = nightlyHud.id;
+            setNightlyNotNow(id);
+            try {
+              sessionStorage.setItem("city.nightly.notnow", String(id));
+            } catch {
+              /* private mode: it still holds for this visit */
+            }
+          }}
+        />
+      )}
       {entered && snowWarHud && (
         <SnowWarHud
           hud={snowWarHud}
@@ -18254,9 +18685,11 @@ export default function City() {
         onPause={(p) => { heightsPausedRef.current = p; }}
       />
       {/* The Owner's Lounge aboard The World: a room of its own, open over the paused city. */}
-      <LoungeDoor openRef={loungeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
+      <LoungeDoor openRef={loungeOpenRef} threshold={loungeThresholdRef} player={heightsPlayerRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} onOut={() => stepOutRef.current?.()} />
       {/* The Life Star's bridge: the photoreal room behind the Command Center's wooden door. */}
       <BridgeDoor openRef={bridgeOpenRef} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
+      {/* The round door on Vibe Island: The Attic, once the First Drawing is whole. */}
+      <FirstDoor world={firstDoorRef} player={heightsPlayerRef} show={entered} onPause={(p) => { heightsPausedRef.current = p; loungeUpRef.current = p; }} />
       {entered && npcTarget === null && !hush.prompts && (
         /*
          * On a touchscreen the joystick (bottom-left) and the jump button
@@ -18908,6 +19341,7 @@ export default function City() {
           <MarketHud market={marketRef} isTouch={isTouch} onAct={() => marketActRef.current?.()} />
           <WildsHud wilds={wildsRef} isTouch={isTouch} onAct={() => wildsActRef.current?.()} />
           <BizHud biz={bizRef} isTouch={isTouch} />
+          <BuildReplayHud replay={replayRef} isTouch={isTouch} onPlay={() => replayPlayRef.current?.()} onSkip={() => replayRef.current?.stop()} />
           <LifeStarHud star={lifeStarRef} read={readLifeStar} isTouch={isTouch} onAct={() => lifeStarActRef.current?.()} onFire={(on) => (starFireRef.current = on ? "button" : null)} />
           <BlueprintHud planet={blueprintRef} read={readBlueprint} isTouch={isTouch} onAct={() => blueprintActRef.current?.()} />
           <JungleHud read={readJungle} />

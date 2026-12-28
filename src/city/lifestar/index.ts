@@ -14,6 +14,7 @@
  * City gives it the player's feet each frame; when `update` returns a point,
  * the station is carrying you and your feet go there.
  */
+import { findPiece, hasPiece } from "@/mystery/firstDrawing";
 import * as THREE from "three";
 import {
   BEAM,
@@ -24,6 +25,7 @@ import {
   BUD_REACH,
   BUDS,
   BUTTON,
+  HARD_BUTTON,
   CENTER,
   CHAIR,
   DECK,
@@ -47,6 +49,8 @@ import {
   PIP,
   R,
   READ_FOR_SPARK,
+  STAR_DESK,
+  starSpot,
   SEALED,
   ROOMS,
   ROOM_IDS,
@@ -58,6 +62,7 @@ import {
   dockPath,
   dockable,
   firstAt,
+  DRAWING_FRAME,
   giggleAt,
   hullPush,
   keepCam,
@@ -74,6 +79,8 @@ import {
   type V3,
 } from "./layout";
 import { Kit, buildMats } from "./kit";
+import { leaveStar, myStars, seedStars, sharedStars, type IdeaStar } from "./museum/stars";
+import { ideaText, type Idea } from "../../../supabase/functions/vibe-stars/ideas.ts";
 import { buildExterior, type SkyLook } from "./exterior";
 import { NEIGHBOURS, buildInterior } from "./interior";
 import { MIND_Y, buildMind } from "./mind";
@@ -130,6 +137,12 @@ export interface StarUi {
   scope: { name: string; text: string } | null;
   floating: boolean;
   raid: RaidUi | null;
+  /** An exhibit card open in the Hall of Firsts. */
+  exhibit: string | null;
+  /** The Star Desk's word board is open. */
+  ideaDesk: boolean;
+  /** How many stars hang in the Unknown, when you are in it. */
+  stars: number | null;
 }
 export interface RaidUi {
   phase: "coming" | "fight" | "over";
@@ -147,10 +160,12 @@ export interface RaidUi {
   armed: boolean;
   /** Bolts that have found you: the screen blinks when it goes up. */
   hits: number;
+  /** The black button's raid: they can aim. */
+  hard: boolean;
   end: { name: string; text: string; css: string; won: boolean; found: number; of: number; fresh: boolean; mine: number; shots: number; hits: number } | null;
 }
 
-export type StarSpawn = "dock" | "bridge" | "cradle" | "hall" | "grove" | "archive" | "zero" | "canteen" | "vent" | "shore";
+export type StarSpawn = "dock" | "bridge" | "cradle" | "hall" | "grove" | "archive" | "zero" | "unknown" | "canteen" | "vent" | "shore";
 
 export interface LifeStarDeps {
   lowDetail: boolean;
@@ -193,7 +208,6 @@ const SIGHTS: Array<{ name: string; text: string; at: V3; fov: number }> = [
   { name: "The Ballpark", text: "An island in the sky, for baseball. Of course.", at: [-420, 66, 330], fov: 30 },
   { name: "The Sunset Wheel", text: "One turn, seventy two seconds. Everybody at the top goes quiet.", at: [-326, 22, -60], fov: 15 },
   { name: "The Great Pyramid", text: "Somebody hid a riddle in it. Somebody always does.", at: [860, 45, -60], fov: 14 },
-  { name: "Planet Nova", text: "It has rings. Pip would like rings.", at: [60, 318, -660], fov: 13 },
   { name: "Pip", text: "A very small moon. A bit dusty. It is waving, probably.", at: [CENTER[0] + PIP.x, CENTER[1] + PIP.y, CENTER[2] + PIP.z], fov: 24 },
 ];
 
@@ -215,6 +229,68 @@ export function buildLifeStar(deps: LifeStarDeps) {
   }
   const mind = buildMind(low);
   int.rooms.cradle.add(mind.group);
+
+  // ---- The Unknown: idea stars -------------------------------------------------------------
+  const MAX_STARS = 600;
+  let ideaStars: IdeaStar[] = [...seedStars(), ...myStars()];
+  let starsFetched = -1e9;
+  /** The newest star you let go: it flies from the desk to its place. */
+  let flying: { id: string; t: number } | null = null;
+  const starPos = new Float32Array(MAX_STARS * 3);
+  const starCol = new Float32Array(MAX_STARS * 3);
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+  starGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(60, 0, 84), 60);
+  const starTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.18, "rgba(255,250,230,0.9)");
+    r.addColorStop(0.45, "rgba(255,230,170,0.25)");
+    r.addColorStop(1, "rgba(255,220,150,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const starMat = new THREE.PointsMaterial({ size: 3.2, map: starTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: true });
+  const starPoints = new THREE.Points(starGeo, starMat);
+  starPoints.frustumCulled = false;
+  int.rooms.unknown.add(starPoints);
+  const starColor = new THREE.Color();
+  const spotOf = (s: IdeaStar, i: number): V3 => (s.seed ? starSpot(s.id, 40 + i * 79) : starSpot(s.id));
+  const placeStars = () => {
+    const n = Math.min(MAX_STARS, ideaStars.length);
+    for (let i = 0; i < n; i++) {
+      const st = ideaStars[i];
+      const p = spotOf(st, i);
+      starPos.set(p, i * 3);
+      starColor.set(st.mine ? 0xffd166 : st.seed ? 0xbfe6ff : 0xfff3dc);
+      starCol.set([starColor.r, starColor.g, starColor.b], i * 3);
+    }
+    starGeo.setDrawRange(0, n);
+    starGeo.attributes.position.needsUpdate = true;
+    starGeo.attributes.color.needsUpdate = true;
+  };
+  placeStars();
+  const fetchStars = () => {
+    starsFetched = clock;
+    void sharedStars().then((shared) => {
+      if (!shared.length) return;
+      const mine = myStars();
+      const seen = new Set<string>();
+      ideaStars = [...seedStars(), ...mine, ...shared].filter((s) => {
+        const k = s.mine ? s.id : `${s.idea.join(".")}|${s.id}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0, MAX_STARS);
+      placeStars();
+    });
+  };
+
   const audio = createStarAudio();
   const fx = buildRaidFx(low);
   ext.group.add(fx.group);
@@ -348,6 +424,10 @@ export function buildLifeStar(deps: LifeStarDeps) {
   let party = 0;
   let partyK = 0;
   let card: (StarCard & { until: number; at: V3 | null }) | null = null;
+  /** The exhibit card open in the Hall of Firsts, by the first's id. */
+  let exhibit: string | null = null;
+  /** The Star Desk's word board is open. */
+  let ideaDesk = false;
   let got: { id: SparkId; until: number } | null = null;
   let birth: number | null = null;
   let birthStep = 0;
@@ -357,6 +437,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
   let scope: number | null = null;
   let muted = false;
   let buttonK = 0;
+  let hardK = 0;
   const watered = FLOWERS.map(() => has("kindness"));
   const bloom = FLOWERS.map(() => (has("kindness") ? 1 : 0));
   const caught = new Array<boolean>(GIGGLES).fill(false);
@@ -413,8 +494,8 @@ export function buildLifeStar(deps: LifeStarDeps) {
     if (raid && room && (raid.mine || raid.fought || !calmSounds())) audio.raid(what);
   };
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-  const startRaid = (start: number, mine: boolean) => {
-    raid = { start, b: createBattle(Math.floor(start / 1000)), mine, fought: false, fresh: false, quiet: 0, tip: 0 };
+  const startRaid = (start: number, mine: boolean, hard = false) => {
+    raid = { start, b: createBattle(Math.floor(start / 1000), hard), mine, fought: false, fresh: false, quiet: 0, tip: 0 };
     fx.clear();
     landed.fill(false);
     doorsTill = 0;
@@ -631,11 +712,13 @@ export function buildLifeStar(deps: LifeStarDeps) {
           const t = beamT();
           return t !== null && t < BEAM.grown + 3 ? null : { id: "beam", label: "🌸 Fire the Life Beam at Pip" };
         }
+        if (by(HARD_BUTTON, 3)) return raid || party > 0 ? null : { id: "hardbutton", label: "💀 Hard mode: they can aim" };
         if (by(BUTTON, 3.8)) return raid || party > 0 ? null : { id: "button", label: "🔴 Press it anyway" };
         if (by(SCOPE, 3.8)) return { id: "scope", label: "🔭 Look through the Far Eye" };
         if (deps.bridge && by([BRIDGE_DOOR[0], BRIDGE_Y, BRIDGE_DOOR[2] - 1.5], 3)) return { id: "deck", label: "🌍 Step onto the bridge" };
         break;
       case "hall": {
+        if (by([DRAWING_FRAME[0], DECK, DRAWING_FRAME[2] + 1.2], 2.6)) return { id: "frame", label: hasPiece("lifestar") ? "🖼️ The First Drawing (on loan)" : "🖼️ Look behind the empty frame" };
         let best = -1, bd = 3.1;
         FIRSTS.forEach((_, i) => {
           const f = firstAt(i);
@@ -648,6 +731,17 @@ export function buildLifeStar(deps: LifeStarDeps) {
       case "archive":
         if (!song && by([MEMORY.x, DECK, MEMORY.z], 3)) return { id: "song", label: "🎵 Start the song of lights" };
         break;
+      case "unknown": {
+        if (Math.hypot(x - STAR_DESK[0], y - STAR_DESK[1], z - STAR_DESK[2]) < 5) return { id: "desk", label: "✨ Leave an idea as a star" };
+        let best = -1, bd = 3.4;
+        const n = Math.min(MAX_STARS, ideaStars.length);
+        for (let i = 0; i < n; i++) {
+          const d = Math.hypot(x - starPos[i * 3], y + 1 - starPos[i * 3 + 1], z - starPos[i * 3 + 2]);
+          if (d < bd) (bd = d), (best = i);
+        }
+        if (best >= 0) return { id: `star-${best}`, label: ideaStars[best].mine ? "⭐ Read your star" : "⭐ Read this star" };
+        break;
+      }
       case "grove":
         for (let i = 0; i < FLOWERS.length; i++) if (!watered[i] && by([FLOWERS[i][0], DECK, FLOWERS[i][1]], 3)) return { id: `flower-${i}`, label: "💧 Give it some water" };
         break;
@@ -686,10 +780,15 @@ export function buildLifeStar(deps: LifeStarDeps) {
         audio.blip();
         break;
       }
+      case "frame":
+        if (findPiece("lifestar")) audio.bell(5, 0.1);
+        else say("The First Drawing", "On loan from a private collection. It was meant to come back in a week. The frame has waited ever since.", "#ffd166", [DRAWING_FRAME[0], DECK, DRAWING_FRAME[2]], 12);
+        break;
       case "first": {
         const f = FIRSTS[arg];
         const p = firstAt(arg);
         say(f.title, f.body, "#ffd166", [p.x, DECK, p.z], 30, f.year);
+        exhibit = f.id;
         audio.bell(arg % 6, 0.08);
         if (!save.read.includes(f.id)) {
           save = { ...save, read: [...save.read, f.id] };
@@ -725,6 +824,11 @@ export function buildLifeStar(deps: LifeStarDeps) {
         startRaid(Date.now(), true);
         deps.share(`raid:${raid!.start}`);
         break;
+      case "hardbutton":
+        hardK = 1;
+        startRaid(Date.now(), true, true);
+        deps.share(`raid:${raid!.start}:hard`);
+        break;
       case "pod":
         travel = { kind: "pod", i: arg, t: 0 };
         card = null;
@@ -740,6 +844,17 @@ export function buildLifeStar(deps: LifeStarDeps) {
         card = null;
         audio.birth();
         break;
+      case "desk":
+        ideaDesk = true;
+        card = null;
+        break;
+      case "star": {
+        const st = ideaStars[arg];
+        if (!st) break;
+        say(st.mine ? "Your star" : st.by ? `A star from ${st.by}` : "A star", ideaText(st.idea), st.mine ? "#ffd166" : "#fff3dc", [starPos[arg * 3], starPos[arg * 3 + 1], starPos[arg * 3 + 2]], 10);
+        audio.bell(arg % 6, 0.06);
+        break;
+      }
       case "listen": {
         const left = SPARKS.filter((s) => !has(s.id));
         const s = left[mindLine++ % left.length];
@@ -931,7 +1046,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
     if (e && (s.endT < 1.2 || s.endT > 15 || (room !== "dock" && !raid.fought))) return null;
     return {
       phase: s.phase, life: Math.round(s.life * 100) / 100, wave: s.wave + 1, waves: 3, left: s.left, awake: s.awake, crew: s.crew, boss: s.boss !== null, dark: s.dark, dancing: s.dancing,
-      armed: api.armed(), hits: s.hits,
+      armed: api.armed(), hits: s.hits, hard: raid.b.hard,
       end: e ? { name: e.name, text: e.text, css: e.css, won: e.won, found: seen.found.length, of: ENDING_IDS.length, fresh: raid.fresh, mine: s.mine, shots: s.shots, hits: s.hits } : null,
     };
   };
@@ -992,6 +1107,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
       partyK += ((party > 0 ? 1 : 0) - partyK) * Math.min(1, dt * 4);
       mats.uParty.value = partyK < 0.01 ? 0 : partyK;
       buttonK = Math.max(0, buttonK - dt * 1.4);
+      hardK = Math.max(0, hardK - dt * 1.4);
       surge = Math.max(0, surge - dt * (birth !== null ? 0.45 : 0.9));
       audio.set(room, muted);
       if (card && (clock > card.until || (card.at && Math.hypot(local.x - card.at[0], local.z - card.at[2]) > (card.at[0] === 0 && card.at[2] === 0 ? 13 : 7)))) card = null;
@@ -1033,6 +1149,24 @@ export function buildLifeStar(deps: LifeStarDeps) {
         bloom[i] += ((watered[i] ? 1 : 0) - bloom[i]) * Math.min(1, dt * 1.6);
         int.setFlower(i, bloom[i] + (bloom[i] > 0.9 ? 0.05 * Math.sin(clock * 2 + i) : 0));
       });
+      if (show.has("unknown")) {
+        if (clock - starsFetched > 120) fetchStars();
+        if (flying) {
+          flying.t += dt;
+          const i = ideaStars.findIndex((s) => s.id === flying!.id);
+          if (i < 0 || flying.t > 3) {
+            if (i >= 0) starPos.set(spotOf(ideaStars[i], i), i * 3);
+            flying = null;
+          } else {
+            const to = spotOf(ideaStars[i], i);
+            const e = smooth(flying.t / 3);
+            const from: V3 = [STAR_DESK[0] + 1, STAR_DESK[1] + 2, STAR_DESK[2]];
+            for (let a = 0; a < 3; a++) starPos[i * 3 + a] = from[a] + (to[a] - from[a]) * e + (a === 1 ? Math.sin(e * Math.PI) * 6 : 0);
+          }
+          starGeo.attributes.position.needsUpdate = true;
+        }
+        starMat.size = 3.2 + Math.sin(clock * 1.3) * 0.3;
+      }
       if (show.has("zero")) {
         int.floaters.forEach((f, i) => {
           const h = f.userData.home as THREE.Vector3;
@@ -1063,6 +1197,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (!holoCity) buildHolo();
         holo.rotation.y = Math.sin(clock * 0.05) * 0.5;
         int.button.position.y = BRIDGE_Y + 1.46 - Math.sin(Math.min(1, buttonK) * Math.PI) * 0.22;
+        int.hardButton.position.y = BRIDGE_Y + 1.38 - Math.sin(Math.min(1, hardK) * Math.PI) * 0.16;
         int.scope.rotation.y = scope !== null ? 0 : Math.sin(clock * 0.3) * 0.5;
         let n = 0;
         const dot = (x: number, y: number, z: number, me: boolean) => {
@@ -1142,12 +1277,12 @@ export function buildLifeStar(deps: LifeStarDeps) {
         if (room === "bridge") audio.beam();
         return;
       }
-      const m = /^(raid|bloom):(\d{1,14})$/.exec(what);
+      const m = /^(raid|bloom):(\d{1,14})(:hard)?$/.exec(what);
       if (!m) return;
       const n = Number(m[2]);
       if (m[1] === "bloom") raid?.b.friendBloom(n);
       // Two buttons pressed at once: the later one is the raid, for everybody.
-      else if (Math.abs(Date.now() - n) < 30000 && (!raid || (n > raid.start && n - raid.start < 5000))) startRaid(n, false);
+      else if (Math.abs(Date.now() - n) < 30000 && (!raid || (n > raid.start && n - raid.start < 5000))) startRaid(n, false, m[3] === ":hard");
     },
     /** The trigger is held, on the dock, in a raid. */
     armed: () => raid !== null && room === "dock" && !travel && raid.b.state().phase === "fight",
@@ -1192,7 +1327,10 @@ export function buildLifeStar(deps: LifeStarDeps) {
         song: song && song.phase !== "won" ? { phase: song.phase, round: song.round + 1, step: song.step, len: song.notes.length } : null,
         giggles: room === "zero" ? caught.filter(Boolean).length : null,
         scope: scope !== null ? { name: SIGHTS[scope].name, text: SIGHTS[scope].text } : null,
-        floating: room === "zero" && api.zeroG(p),
+        floating: (room === "zero" || room === "unknown") && api.zeroG(p),
+        exhibit: exhibit && FIRSTS.findIndex((f) => f.id === exhibit) >= 0 && nearAt(p)?.id === `first-${FIRSTS.findIndex((f) => f.id === exhibit)}` ? exhibit : (exhibit = null),
+        ideaDesk: ideaDesk && nearAt(p)?.id === "desk" ? true : (ideaDesk = false),
+        stars: room === "unknown" ? ideaStars.length : null,
         raid: raidUi(),
       };
     },
@@ -1296,6 +1434,7 @@ export function buildLifeStar(deps: LifeStarDeps) {
         grove: [48, DECK, 0, -Math.PI / 2],
         archive: [-48, DECK, 0, Math.PI / 2],
         zero: [0, DECK, 45, Math.PI],
+        unknown: [STAR_DESK[0] + 2, DECK, STAR_DESK[2] - 3, -Math.PI / 2],
         canteen: [43, DECK, -103, -Math.PI / 2],
         vent: [-43, DECK, -103, Math.PI / 2],
       };
@@ -1339,9 +1478,9 @@ export function buildLifeStar(deps: LifeStarDeps) {
       giggle: (i: number) => giggleAt(i, clock),
       /** The raid, for scripts: call one, wind its clock on, look at it, end it. */
       raid: {
-        start(seed?: number, mine = false) {
-          startRaid(Date.now(), mine);
-          if (seed !== undefined) raid!.b = createBattle(seed);
+        start(seed?: number, mine = false, hard = false) {
+          startRaid(Date.now(), mine, hard);
+          if (seed !== undefined) raid!.b = createBattle(seed, hard);
           travel = mine ? travel : null;
         },
         hold(on: boolean) {
@@ -1363,7 +1502,27 @@ export function buildLifeStar(deps: LifeStarDeps) {
       podOut: () => podOut,
     },
 
+    /** Close the exhibit card. */
+    closeExhibit() {
+      exhibit = null;
+    },
+    closeDesk() {
+      ideaDesk = false;
+    },
+    /** Let an idea go from the Star Desk. */
+    leaveIdea(idea: Idea) {
+      const st = leaveStar(idea);
+      ideaStars = [...ideaStars.filter((s) => s.id !== st.id), st].slice(-MAX_STARS);
+      placeStars();
+      flying = { id: st.id, t: 0 };
+      ideaDesk = false;
+      audio.spark();
+      say("Your star", ideaText(idea), "#ffd166", null, 8);
+    },
     dispose() {
+      starGeo.dispose();
+      starMat.dispose();
+      starTex.dispose();
       audio.dispose();
       mind.dispose();
       int.dispose();

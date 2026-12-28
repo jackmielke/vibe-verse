@@ -78,6 +78,15 @@ export interface Collapse {
   canRise(fn: (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => boolean): void;
   /** Bring every gone building back now (debug). */
   rebuildAll(): void;
+  /**
+   * The Build Replay (src/city/buildReplay): every standing building sunk out
+   * of sight, drawing only (collision is untouched). Returns their ids and
+   * where they stand. `replayPose(id, sink)` puts one `sink` metres down, and
+   * `replayEnd()` stands them all back exactly as built.
+   */
+  replayBegin(): Array<{ id: number; cx: number; cz: number; height: number }>;
+  replayPose(id: number, sink: number): void;
+  replayEnd(): void;
   update(dt: number): void;
   debug(): { buildings: number; down: number; falling: number; rising: number; hurt: number };
 }
@@ -234,7 +243,7 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
   };
 
   const topple = (b: B, dx: number, dz: number) => {
-    if (b.state !== "up") return false;
+    if (b.state !== "up" || replaying.has(b)) return false;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d;
     dz /= d;
@@ -253,8 +262,21 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     // Rotating +y about (dz, 0, -dx) by a positive angle swings the top toward (dx, dz).
     b.axis.set(dz, 0, -dx).normalize();
     b.sinkTo = along * 2 + 3;
-    // Snapshot what it looks like standing, so every frame is a fresh
-    // transform of the original rather than an accumulating one.
+    snapshot(b);
+    // Gone from the collision world straight away: the box is shared by
+    // reference with everything that asks what is solid.
+    for (const box of b.boxes) {
+      box.base = -1;
+      box.height = 0.02;
+    }
+    moving.push(b);
+    emit({ kind: "fall", id: b.id, x: b.cx, z: b.cz, height: b.height });
+    return true;
+  };
+
+  /** What it looks like standing, so every frame is a fresh transform of the
+   *  original rather than an accumulating one. */
+  const snapshot = (b: B) => {
     b.orig = b.parts.map((p) => {
       if (p.kind === "geo") {
         const pos = p.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
@@ -273,16 +295,10 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
       const nor = p.mesh.geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
       return nor ? (nor.array as Float32Array).slice(p.start * 3, (p.start + p.count) * 3) : null;
     });
-    // Gone from the collision world straight away: the box is shared by
-    // reference with everything that asks what is solid.
-    for (const box of b.boxes) {
-      box.base = -1;
-      box.height = 0.02;
-    }
-    moving.push(b);
-    emit({ kind: "fall", id: b.id, x: b.cx, z: b.cz, height: b.height });
-    return true;
   };
+
+  /** Sunk for the Build Replay: drawn elsewhere, never damaged or moved. */
+  const replaying = new Set<B>();
 
   const rise = (b: B) => {
     b.state = "rising";
@@ -308,7 +324,7 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
   };
 
   const damage = (b: B, dmg: number, fromX: number, fromZ: number): "none" | "hit" | "topple" => {
-    if (b.state !== "up" || dmg <= 0) return "none";
+    if (b.state !== "up" || dmg <= 0 || replaying.has(b)) return "none";
     b.hp -= dmg;
     b.idle = 0;
     if (b.hp > 0) {
@@ -367,6 +383,28 @@ export function createCollapse(recs: BuildingRec[]): Collapse {
     },
     rebuildAll() {
       for (const b of gone.splice(0)) rise(b);
+    },
+    replayBegin() {
+      const out: Array<{ id: number; cx: number; cz: number; height: number }> = [];
+      for (const b of list) {
+        if (b.state !== "up" || replaying.has(b)) continue;
+        replaying.add(b);
+        b.angle = 0;
+        b.pivot.set(b.cx, 0, b.cz);
+        b.axis.set(0, 1, 0);
+        snapshot(b);
+        pose(b, b.height + 2);
+        out.push({ id: b.id, cx: b.cx, cz: b.cz, height: b.height });
+      }
+      return out;
+    },
+    replayPose(id, sink) {
+      const b = list[id];
+      if (b && replaying.has(b)) pose(b, sink);
+    },
+    replayEnd() {
+      for (const b of replaying) pose(b, 0);
+      replaying.clear();
     },
     update(dt) {
       for (let i = moving.length - 1; i >= 0; i--) {

@@ -257,9 +257,10 @@ export function buildChristmas(opts: {
   const town = new THREE.Group();
   group.add(town);
   town.updateMatrixWorld(true);
-  // The town tree, on the plaza's south-west quarter, 16 m tall.
-  tree(16, town, -8.5, 8.5);
-  for (let i = 0; i < 9; i++) present(town, -8.5 + Math.cos(i * 0.7) * (3.2 + (i % 2)), 8.5 + Math.sin(i * 0.7) * (3.2 + (i % 2)), 0.6 + (i % 3) * 0.2, i);
+  // The town tree, in the plaza's south-west corner, 16 m tall: beside the
+  // arrival view (which looks north from the plaza's south edge), not in it.
+  tree(16, town, -10, 10);
+  for (let i = 0; i < 9; i++) present(town, -10 + Math.cos(i * 0.7) * (3.2 + (i % 2)), 10 + Math.sin(i * 0.7) * (3.2 + (i % 2)), 0.6 + (i % 3) * 0.2, i);
   // Lights along both kerbs of the parade street, lamp to lamp.
   for (const side of [-1, 1]) {
     for (let x = -140; x < 140; x += 10) {

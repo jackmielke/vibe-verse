@@ -23,7 +23,7 @@ p = np.fromfile(f'{src}/points.f32', 'f4').reshape(-1, 3)
 bed = np.fromfile(f'{src}/bed.u8', 'u1')
 
 # What really is up there: centre and reach. Everything else above 150 m is cloud.
-HIGH = [((60, 300, -660), 96), ((0, 200, -80), 60), ((360, 137, -200), 46), ((-520, 130, 120), 91), ((-360, 90, -460), 84), ((820, 210, -640), 54),
+HIGH = [((0, 200, -80), 60), ((360, 137, -200), 46), ((-520, 130, 120), 91), ((-360, 90, -460), 84), ((820, 210, -640), 54),
         ((-260, 205, -240), 34), ((-120, 180, -120), 26), ((-40, 160, -80), 26), ((330, 130, -30), 62), ((406, 125, -30), 34), ((-552, 90, -456), 130)]
 def real(q):
     keep = q[:, 1] < 128
@@ -32,7 +32,7 @@ def real(q):
     for (x, z, y0, y1, r) in [(0, -80, 0, 260, 40), (-120, -120, 0, 260, 24), (-40, -80, 0, 220, 24), (-140, -180, 60, 135, 24)]:
         keep |= (np.hypot(q[:, 0] - x, q[:, 2] - z) < r) & (q[:, 1] > y0) & (q[:, 1] < y1)
     return keep & (q > LO).all(1) & (q < HI).all(1) & (q[:, 1] > -30)
-def smooth_ball(q):   # inside Nova and the others a cloud can still poke through: only their skins are real
+def smooth_ball(q):   # inside Nova (gone since Dec 25 2026) and the others a cloud can still poke through: only their skins are real
     d = np.linalg.norm(q - np.array([60, 300, -660]), axis=1); return (d > 96) | (d > 84)
 p = p[real(p) & smooth_ball(p)]; e = e[real(e[:, 0]) & real(e[:, 1])]
 

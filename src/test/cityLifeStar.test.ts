@@ -94,7 +94,7 @@ describe("the Life Star", () => {
     expect(weightless(0, DECK, 46)).toBe(false);
     expect(weightless(0, DECK, 60)).toBe(true);
     expect(weightless(0, DECK, 0)).toBe(false);
-    expect(DOORS.length).toBe(10);
+    expect(DOORS.length).toBe(12);
   });
 
   it("keeps bodies out of the hull but lets them in at the mouth", () => {

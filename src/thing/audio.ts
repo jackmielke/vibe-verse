@@ -88,6 +88,11 @@ export class ThingAudio {
     if (!this.ctx) return;
     for (const e of events) {
       switch (e.k) {
+        case "freeze":
+          // An icy chime, falling.
+          this.tone("sine", 1760, 1320, 0.35, 0.12);
+          this.tone("triangle", 2640, 1980, 0.3, 0.06, 0.05);
+          break;
         case "spawn":
           if (e.side === "good") {
             const f = e.kind === "sunny" ? 660 : e.kind === "fluff" ? 440 : 520;

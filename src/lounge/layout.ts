@@ -61,8 +61,11 @@ export const PROBES: [number, number, number][] = [[0.1, 1.3, 0.75], [-0.3, 1.45
 export const SUN = (() => { const az = Math.PI - (16 * Math.PI) / 180, el = (6 * Math.PI) / 180; return [Math.cos(el) * Math.cos(az), Math.sin(el), -Math.cos(el) * Math.sin(az)] as [number, number, number]; })();
 export const SUN_E = [31.0, 18.2, 8.0] as const;
 
-/** The evening: 0 is golden hour, 1 the blue hour. Weights are already exposed for the eye. */
-export function mixFor(t: number, lamp: number): { golden: number; blue: number; lamps: number } {
+/** Turns the blue hour's bake, which is only light from a wide open sky, into the light of a sky at noon. */
+export const NOON_TINT: [number, number, number] = [1.52, 1, 0.345];
+/** The hour: -1 is the middle of the day, 0 golden hour, 1 the blue hour. Weights are already exposed for the eye. */
+export function mixFor(t: number, lamp: number): { golden: number; blue: number; lamps: number; tint?: [number, number, number] } {
+  if (t < 0) { const d = Math.min(1, -t), s = d * d * (3 - 2 * d); return { golden: 0.2 * Math.pow(1 - d, 1.6), blue: 165 * s, lamps: lamp * (0.9 + 0.9 * s), tint: NOON_TINT }; }
   const g = Math.pow(1 - t, 1.6), b = t * t * (3 - 2 * t);
   return { golden: 0.2 * g, blue: 6.2 * b * t, lamps: lamp * (0.9 + 6.2 * b) };
 }

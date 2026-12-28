@@ -19,7 +19,7 @@ export const BRIDGE_Y = 34;
 /** The Bloom: the round mouth of the dock, in the front of the hull. */
 export const MOUTH = { y: 4, r: 24 } as const;
 
-export type RoomId = "dock" | "canteen" | "vent" | "hall" | "cradle" | "grove" | "archive" | "zero" | "bridge";
+export type RoomId = "dock" | "canteen" | "vent" | "hall" | "cradle" | "grove" | "archive" | "zero" | "unknown" | "bridge";
 
 export interface Room {
   x0: number;
@@ -41,6 +41,7 @@ export const ROOMS: Record<RoomId, Room> = {
   grove: { x0: 42, x1: 118, y0: DECK, y1: 24, z0: -34, z1: 34, name: "The Grove", blurb: "Even a star needs a garden." },
   archive: { x0: -116, x1: -42, y0: DECK, y1: 16, z0: -26, z1: 26, name: "The Archive", blurb: "Everything anybody ever wrote down, humming." },
   zero: { x0: -30, x1: 30, y0: -36, y1: 34, z0: 42, z1: 122, name: "The Playroom", blurb: "Gravity is optional in here." },
+  unknown: { x0: 30, x1: 86, y0: -30, y1: 30, z0: 52, z1: 116, name: "The Unknown", blurb: "Everything in the Hall started as an idea nobody had yet. Leave yours." },
   bridge: { x0: -34, x1: 34, y0: BRIDGE_Y, y1: 58, z0: -126, z1: -60, name: "The Command Center", blurb: "The whole city at your feet." },
 };
 export const ROOM_IDS = Object.keys(ROOMS) as RoomId[];
@@ -198,7 +199,7 @@ export const DREAMS: Record<Dream, { label: string; emoji: string; color: number
   explorer: {
     label: "An explorer", emoji: "🧭", color: 0x5ce1ff, css: "#5ce1ff",
     reply: "An explorer. Good. There is a great deal I have not seen.",
-    lines: ["Vibe City has more lit windows tonight than last night. I would like to know why.", "The sea floor has a shape nobody has drawn yet. I have started.", "From here I can see Pip, Nova and the Moon. I have been to none of them. That is a list."],
+    lines: ["Vibe City has more lit windows tonight than last night. I would like to know why.", "The sea floor has a shape nobody has drawn yet. I have started.", "From here I can see Pip, Mars and the Moon. I have been to none of them. That is a list."],
   },
   artist: {
     label: "An artist", emoji: "🎨", color: 0xff8ad8, css: "#ff8ad8",
@@ -256,6 +257,8 @@ export const FIRSTS: Array<{ id: string; year: string; title: string; body: stri
   { id: "chat", year: "2022", title: "Everybody says hello", body: "ChatGPT opens to the public at the end of November. About a million people try it in five days, and dinner conversations are never the same." },
   { id: "next", year: "Next", title: "Reserved", body: "This one is empty on purpose. The next first is waiting in the Cradle, just through that door. It needs six sparks, and it needs somebody to bring them." },
 ];
+/** An empty gilt frame on the hall's dock wall, beside the door: the First Drawing hung here once (src/mystery). x, y, z of its middle. */
+export const DRAWING_FRAME = [-8.4, DECK + 2.9, -83.9] as const;
 /** Where each stands: down both walls of the hall. */
 export function firstAt(i: number): { x: number; z: number; side: 1 | -1 } {
   const side = i % 2 === 0 ? -1 : 1;
@@ -294,6 +297,8 @@ export const BEAM_DESK: V3 = [0, BRIDGE_Y, -117];
 /** The door on the Command Center's back wall to the photoreal bridge (src/bridge). */
 export const BRIDGE_DOOR: V3 = [-15, BRIDGE_Y, -60];
 export const BUTTON: V3 = [-18, BRIDGE_Y, -118];
+/** Beside it, the black one: the raid's hard mode. */
+export const HARD_BUTTON: V3 = [-12.5, BRIDGE_Y, -117.5];
 export const HOLO = { x: 0, z: -98, r: 9 } as const;
 export const CHAIR = { x: 0, z: -78, top: BRIDGE_Y + 1.2 } as const;
 
@@ -349,6 +354,8 @@ export interface Box {
 }
 
 export const DOOR = { half: 5.5, h: 8.5 } as const;
+/** The Playroom's side door into the Unknown, along z. */
+export const UNKNOWN_DOOR_Z = 84;
 
 /** Holes in the walls: which side of which room, centred where, how wide and tall. */
 export const DOORS: Array<{ room: RoomId; side: "x0" | "x1" | "z0" | "z1"; at: number; half: number; h: number }> = [
@@ -362,11 +369,40 @@ export const DOORS: Array<{ room: RoomId; side: "x0" | "x1" | "z0" | "z1"; at: n
   { room: "grove", side: "x0", at: 0, half: DOOR.half, h: DOOR.h },
   { room: "archive", side: "x1", at: 0, half: DOOR.half, h: DOOR.h },
   { room: "zero", side: "z0", at: 0, half: DOOR.half, h: DOOR.h },
+  { room: "zero", side: "x1", at: UNKNOWN_DOOR_Z, half: DOOR.half, h: DOOR.h },
+  { room: "unknown", side: "x0", at: UNKNOWN_DOOR_Z, half: DOOR.half, h: DOOR.h },
 ];
 
-/** Floating, no gravity: all of the Playroom but its balcony. Station coordinates, feet. */
+/** The floor a doorway stands on. The two floating rooms hang theirs at the deck's height, over the drop. */
+export function doorBase(id: RoomId): number {
+  return id === "zero" || id === "unknown" ? DECK : ROOMS[id].y0;
+}
+
+/** Floating, no gravity: all of the Playroom but its balcony, and all of the Unknown. Station coordinates, feet. */
 export function weightless(x: number, y: number, z: number): boolean {
-  return roomAt(x, y, z, 0) === "zero" && !(z < 50.3 && y > DECK - 0.4 && Math.abs(x) < 12.4);
+  const r = roomAt(x, y, z, 0);
+  if (r === "unknown") return true;
+  return r === "zero" && !(z < 50.3 && y > DECK - 0.4 && Math.abs(x) < 12.4);
+}
+
+// ---- The Unknown: the end of the museum, where visitors leave an idea as a star -----------
+
+/** The middle of the room, and the radius of the sky the stars hang on. */
+export const UNKNOWN_SKY = { x: 60, y: 0, z: 84, r: 21 } as const;
+/** The Star Desk floats just inside the door. */
+export const STAR_DESK: V3 = [37, DECK, UNKNOWN_DOOR_Z];
+/** Where a star with this id hangs: spread evenly over a ball by a golden spiral, ordered by a hash. Station coordinates. */
+export function starSpot(id: string, slot?: number): V3 {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  const n = 997;
+  const k = slot ?? h % n;
+  const yy = 1 - (2 * (k + 0.5)) / n;
+  const rr = Math.sqrt(1 - yy * yy);
+  const a = k * 2.399963229728653;
+  const wob = 0.8 + ((h >>> 10) % 1000) / 2500;
+  const S = UNKNOWN_SKY;
+  return [S.x + Math.cos(a) * rr * S.r * wob, S.y + yy * S.r * 0.95 * wob, S.z + Math.sin(a) * rr * S.r * wob];
 }
 
 /** The awakening, in seconds. */
@@ -404,7 +440,7 @@ export function boxes(): Box[] {
       };
       let u = a0;
       for (const h of holes) {
-        const base = id === "zero" ? DECK : floorY;
+        const base = doorBase(id);
         put(u, h.at - h.half, floorY - 1, r.y1 + 1);
         put(h.at - h.half, h.at + h.half, base + h.h, r.y1 + 1);
         if (base > floorY) put(h.at - h.half, h.at + h.half, floorY - 1, base);

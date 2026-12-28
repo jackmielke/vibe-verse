@@ -23,6 +23,15 @@ export interface RoomData {
 export type Look = "golden" | "blue" | "lamps";
 export const LOOKS: Look[] = ["golden", "blue", "lamps"];
 
+/** Asks for a room's files so that they are here by the time somebody wants them. */
+export async function prefetchRoom(def: Pick<RoomDef, "base" | "version" | "pictures" | "files">): Promise<void> {
+  const get = (n: string) => fetch(`${def.base}${n}?v=${def.version}`, { priority: "low" } as RequestInit); try {
+    const [spec] = await Promise.all([get("room.json").then((r) => r.json()) as Promise<{ mats: Record<string, Mat>; pieces: Piece[] }>, get("light.json")]); const names = new Set<string>(["film.png", "room.bin", ...(def.files ?? [])]);
+    for (const { mat } of spec.pieces) { const m = spec.mats[mat]; for (const n of [m.tex, m.nrm, m.rmap]) if (n) names.add(n + ".webp"); } for (const l of LOOKS) for (const a of ["lm_shell", "lm_things", "probes", "air"]) names.add(`${a}_${l}.webp`); for (const p of def.pictures) names.add(p.name + ".webp");
+    for (const n of names) await (await get(n)).arrayBuffer();
+  } catch { /* the door asks again, and says so if it cannot */ }
+}
+
 export async function loadRoom(def: Pick<RoomDef, "base" | "version" | "pictures" | "files">, phone: boolean, aniso: number, onProgress: (f: number) => void, signal: AbortSignal): Promise<RoomData> {
   let done = 0, total = 1;
   const get = async (n: string) => {

@@ -1,8 +1,8 @@
 import type { SpaceportUi } from "@/city/marina/spaceport";
 
 /**
- * SpaceportHud: the Vibe Spaceport's gate pill (fly to Planet Nova, or home
- * from Nova) and the flight banner while the Starliner flies. The page polls
+ * SpaceportHud: the Vibe Spaceport's gate pill (fly to Mars, or home from
+ * Mars) and the flight banner while the Starliner flies. The page polls
  * `spaceport.ui()` and hands it here; nothing in this file moves anything.
  */
 export function SpaceportHud({ ui, isTouch, onAct }: { ui: SpaceportUi | null; isTouch: boolean; onAct: () => void }) {
@@ -28,7 +28,7 @@ export function SpaceportHud({ ui, isTouch, onAct }: { ui: SpaceportUi | null; i
         }}
         className="glass-panel rounded-full border-2 border-rose-300/70 px-5 py-2.5 text-sm text-white shadow-[0_0_24px_rgba(255,120,140,0.5)] backdrop-blur-md hover:bg-white/10"
       >
-        {ui.near === "port" ? "🚀 Fly to Planet Nova" : ui.near === "beam-up" ? "✨ Ride the Nova Beam up" : ui.near === "beam-down" ? "✨ Ride the Nova Beam down" : "🏠 Fly home to Vibe Marina"}
+        {ui.near === "port" ? "🚀 Fly to Mars" : "🏠 Fly home to Vibe Marina"}
         {isTouch ? "" : " (E)"}
       </button>
     </div>

@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LifeStar, RaidUi, StarUi } from "./index";
 import { DREAMS, GIGGLES, SPARKS, type Dream } from "./layout";
+import { ExhibitPanel } from "./museum/ExhibitPanel";
+import { IdeaPanel } from "./museum/IdeaPanel";
 
 export function LifeStarHud(props: { star: React.MutableRefObject<LifeStar | null>; read: () => StarUi | null; isTouch: boolean; onAct: () => void; onFire: (on: boolean) => void }) {
   const [ui, setUi] = useState<StarUi | null>(null);
@@ -42,7 +44,7 @@ export function LifeStarHud(props: { star: React.MutableRefObject<LifeStar | nul
   const glass = { background: "rgba(6,18,34,0.78)" };
   const blur = (e: React.SyntheticEvent<HTMLButtonElement>) => e.currentTarget.blur();
   const got = ui.got ? SPARKS.find((s) => s.id === ui.got) : null;
-  const card = ui.scope ? { who: ui.scope.name, text: ui.scope.text, css: "#5ce1ff", year: "The Far Eye" } : ui.card;
+  const card = ui.exhibit ? null : ui.scope ? { who: ui.scope.name, text: ui.scope.text, css: "#5ce1ff", year: "The Far Eye" } : ui.card;
 
   // The names and the sparks hang on the page: the dock these pills sit in is
   // transformed, and "fixed" inside it would mean fixed to the dock.
@@ -98,6 +100,8 @@ export function LifeStarHud(props: { star: React.MutableRefObject<LifeStar | nul
         </div>
       )}
       {ui.raid && !ui.film && <RaidHud raid={ui.raid} isTouch={props.isTouch} onFire={props.onFire} />}
+      {ui.exhibit && !ui.film && <ExhibitPanel key={ui.exhibit} id={ui.exhibit} onClose={() => props.star.current?.closeExhibit()} />}
+      {ui.ideaDesk && !ui.film && <IdeaPanel onLeave={(idea) => props.star.current?.leaveIdea(idea)} onClose={() => props.star.current?.closeDesk()} />}
     </>
   );
   return (
@@ -150,13 +154,19 @@ export function LifeStarHud(props: { star: React.MutableRefObject<LifeStar | nul
             {ui.song.phase === "show" ? `Round ${ui.song.round} of 3. Watch the lights.` : `Your turn: walk the same steps. ${ui.song.step} of ${ui.song.len}`}
           </div>
         )}
+        {ui.stars !== null && !ui.ideaDesk && (
+          <div className="rounded-full border border-violet-200/40 px-4 py-2 text-sm text-white" style={glass} data-star-count>
+            {ui.stars} ideas in the sky
+            {ui.floating ? (props.isTouch ? ". Hold jump to rise, let go to sink." : ". Space rises, C sinks.") : ""}
+          </div>
+        )}
         {ui.giggles !== null && ui.giggles < GIGGLES && (
           <div className="rounded-full border border-pink-200/40 px-4 py-2 text-sm text-white" style={glass}>
             Giggles {ui.giggles} of {GIGGLES}
             {ui.floating ? (props.isTouch ? ". Hold jump to rise, let go to sink." : ". Space rises, C sinks.") : ""}
           </div>
         )}
-        {ui.near && (
+        {ui.near && !ui.exhibit && !ui.ideaDesk && (
           <button
             type="button"
             onClick={(e) => {
@@ -217,6 +227,7 @@ function RaidHud({ raid, isTouch, onFire }: { raid: RaidUi; isTouch: boolean; on
         : raid.boss
           ? "The Captain is here"
           : `Wave ${raid.wave} of ${raid.waves}, ${raid.left} to go`;
+  const shown = raid.hard ? `Hard mode. ${line}` : line;
   return (
     <>
       {ouch > 0 && <div key={ouch} ref={fade} className="pointer-events-none fixed inset-0 z-20" style={{ background: "radial-gradient(circle, transparent 45%, rgba(170,80,255,0.55))" }} />}
@@ -229,7 +240,7 @@ function RaidHud({ raid, isTouch, onFire }: { raid: RaidUi; isTouch: boolean; on
           <span className="text-[#c9a2ff]">Death</span>
         </div>
         <div className="rounded-full px-3 py-1 text-sm" style={glass}>
-          {line}
+          {shown}
           {raid.crew > 0 && raid.awake < raid.crew ? `. ${raid.crew - raid.awake} Green Hat${raid.crew - raid.awake === 1 ? "" : "s"} napping` : ""}
         </div>
         {raid.armed && !isTouch && raid.wave === 1 && (

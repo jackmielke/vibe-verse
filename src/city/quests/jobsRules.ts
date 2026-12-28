@@ -11,7 +11,8 @@
 export type JobKind = "walk" | "pizza" | "taxi";
 
 /** Gigi's kiosk, and which way she faces (toward the middle of the plaza). */
-export const KIOSK = { x: 10.6, z: -11.2 };
+// The plaza's west edge (it was in the north-east corner, in the arrival view).
+export const KIOSK = { x: -11.4, z: 0.2 };
 
 /** Coins a device can earn from odd jobs in one UTC day. */
 export const JOBS_DAILY_CAP = 300;

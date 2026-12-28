@@ -19,8 +19,8 @@
  *   - the hydroplane race dock outside the breakwater and the course of buoy
  *     gates in the open bay south of it,
  *   - and out past the Club, up a causeway, the Vibe Spaceport: an offshore
- *     launch platform whose ship flies to Planet Nova, hanging in the north
- *     sky over the sea.
+ *     launch platform whose ship flies to Mars, the red planet hanging in
+ *     the north-east sky.
  *
  * World axes as everywhere in /city: +x east, -z north, y up, sea level 0.
  */
@@ -67,42 +67,19 @@ export const PLATFORM: Deck = { name: "Vibe Spaceport", x0: 322, x1: 382, z0: -4
 export const CAUSEWAY = { x0: 300, x1: 322, z0: -372, z1: -364, steps: 14 } as const;
 /** The launch pad's centre and radius, on the platform. */
 export const PAD = { x: 364, z: -402, r: 11 } as const;
-/** The departures gate: E here flies you to Nova. */
+/** The departures gate: E here flies you to Mars. */
 export const GATE = { x: 344, z: -386 } as const;
 /** The terminal building (Googie, swoopy roof), solid. */
 export const TERMINAL = { x0: 326, x1: 350, z0: -418, z1: -404, h: 6 } as const;
 
-/** Planet Nova: a small world in the north sky with a flat sky city on top. */
-export const NOVA = {
-  x: 60,
-  z: -660,
-  /** The plaza's floor. */
-  top: 300,
-  /** Plaza radius. */
-  plaza: 46,
-  /** The planet's sphere; its top is cut flat at the plaza. */
-  r: 95,
-  /** Where the ship lands, local to the plaza centre. */
-  pad: { x: 0, z: 24 },
-} as const;
-/** The sphere's centre height: the plaza is the circle where it is cut. */
-export const NOVA_CY = NOVA.top - Math.sqrt(NOVA.r * NOVA.r - NOVA.plaza * NOVA.plaza);
-
-/** Strips of floor (boxes) that cover Nova's round plaza, inside its rim. */
-export function novaFloor(): Rect[] {
-  const out: Rect[] = [];
-  const R = NOVA.plaza - 0.5;
-  const band = 8;
-  for (let z0 = -R; z0 < R - 0.01; z0 += band) {
-    const z1 = Math.min(R, z0 + band);
-    // The narrower end of the band decides the width, so no box overhangs.
-    const zz = Math.max(Math.abs(z0), Math.abs(z1));
-    const hw = Math.sqrt(Math.max(0, R * R - zz * zz));
-    if (hw < 2) continue;
-    out.push({ x0: NOVA.x - hw, x1: NOVA.x + hw, z0: NOVA.z + z0, z1: NOVA.z + z1 });
-  }
-  return out;
-}
+/**
+ * Mars, where the Starliner flies (Planet Nova used to be the destination;
+ * Jack took it out of the sky on Dec 25 2026). These are City.tsx's MARS_X,
+ * MARS_Z and MARS_TOP: the landing pad there is 32 m square round the
+ * centre, Big Steel parks at (+9, +9) and the welcome obelisk stands at
+ * (-9.6, -6.4), so the Starliner sets down on the north-east quarter.
+ */
+export const MARS = { x: 820, z: -640, top: 240, pad: { x: 8, z: -8 } } as const;
 
 // ---- The boats -----------------------------------------------------------------------
 
@@ -263,7 +240,7 @@ export function mooredHelm(m: Moored): [number, number, number] {
   return [0, mooredHullH(m) - 0.4, -m.len * (m.kind === "sail" ? 0.36 : 0.33)];
 }
 
-// ---- The flight to Nova ----------------------------------------------------------------
+// ---- The flight to Mars ----------------------------------------------------------------
 
 /** Seconds into a flight: countdown, climb, cruise, descent, landed. */
 export const FLIGHT = { countdown: 6, climb: 9, cruise: 13, descent: 8 } as const;
@@ -274,7 +251,7 @@ export const DESCENT_H = 110;
 
 export type V3 = [number, number, number];
 export const PORT_PAD: V3 = [PAD.x, PAD_Y, PAD.z];
-export const NOVA_PAD: V3 = [NOVA.x + NOVA.pad.x, NOVA.top, NOVA.z + NOVA.pad.z];
+export const MARS_PAD: V3 = [MARS.x + MARS.pad.x, MARS.top, MARS.z + MARS.pad.z];
 
 export type FlightPhase = "countdown" | "climb" | "cruise" | "descent" | "landed";
 
@@ -323,39 +300,4 @@ export function flightAt(t: number, from: V3, to: V3): { p: V3; phase: FlightPha
     return { p: [to[0], to[1] + DESCENT_H * (1 - k), to[2]], phase: "descent" };
   }
   return { p: [...to], phase: "landed" };
-}
-
-// ---- The Nova Beam: a way up without the ship ------------------------------------------
-
-/**
- * A glowing tractor beam from a pad on the spaceport's north-east corner up to
- * the rim of Nova's plaza (Kai, Dec 20 2026: a way up into Planet Nova). You
- * ride it standing, no seat, no countdown; E on either pad.
- */
-export const BEAM_T = 20;
-export const BEAM_PORT: V3 = [374, PAD_Y, -370];
-/** On Nova's plaza, toward the port, clear of the ship's pad. */
-export const BEAM_NOVA: V3 = (() => {
-  const dx = PORT_PAD[0] - NOVA.x;
-  const dz = PORT_PAD[2] - NOVA.z;
-  const d = Math.hypot(dx, dz);
-  return [NOVA.x + (dx / d) * 36, NOVA.top, NOVA.z + (dz / d) * 36] as V3;
-})();
-
-/** A point on the beam, u from 0 (the port's pad) to 1 (Nova's). */
-export function beamPoint(u: number): V3 {
-  const a = BEAM_PORT;
-  const b = BEAM_NOVA;
-  return [
-    bez(a[0], a[0], b[0], b[0], u),
-    bez(a[1], a[1] + 230, b[1] + 90, b[1], u),
-    bez(a[2], a[2], b[2], b[2], u),
-  ];
-}
-
-/** Where a rider is `t` seconds into a ride, up (to Nova) or down. Eased at both ends. */
-export function beamAt(t: number, up: boolean): V3 {
-  const k = Math.max(0, Math.min(1, t / BEAM_T));
-  const e = k * k * (3 - 2 * k);
-  return beamPoint(up ? e : 1 - e);
 }

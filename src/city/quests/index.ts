@@ -70,8 +70,8 @@ export function buildQuests(host: QuestHost, opts: { pitch: number; lowDetail?: 
   const group = new THREE.Group();
   group.name = "quests";
 
-  // East edge of the plaza, beside the rink rather than on it.
-  const GRANNY = new THREE.Vector3(12.6, 0, -3.2);
+  // East edge of the plaza, just north of the rink, out of the arrival view.
+  const GRANNY = new THREE.Vector3(12.6, 0, 4.2);
   const granny = buildGrannyQuest(host, { at: GRANNY, face: Math.atan2(-GRANNY.x, -GRANNY.z) });
   const fishing = buildFishing(host, {
     // The Grand Pier's south edge at Vibe Marina, casting south into the basin.

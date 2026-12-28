@@ -31,6 +31,7 @@ import { guestNumber } from "@/lib/activity";
 import { openBuildMode, useBuildBridge } from "@/build-mode/bridge";
 import { openChat, useUnreadChats } from "@/chat/api";
 import { NewsDot, openWhatsNewInPlace, useUnseenCount, useUnwatchedDaily } from "@/whatsnew";
+import { load as loadMystery, openJournal, PIECES } from "@/mystery/firstDrawing";
 
 /**
  * The character you are playing as, at avatar size — their actual face.
@@ -304,6 +305,12 @@ function ProfileMenu({
               </span>
             )}
           </DropdownMenuItem>
+
+          {loadMystery().found.length > 0 && (
+            <DropdownMenuItem onSelect={() => openJournal()} className={item} data-testid="menu-first-drawing">
+              <span className={ico} aria-hidden style={{ display: "inline-flex", justifyContent: "center" }}>🖍️</span> The First Drawing<span className={aside}>{loadMystery().found.length} of {PIECES.length}</span>
+            </DropdownMenuItem>
+          )}
 
           {build.allowed && (
             <>

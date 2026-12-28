@@ -32,7 +32,7 @@ k = 0
 for o in [o for o in sc.objects if o.type == "MESH"]:
     if o.get("nobake") and o.name != "window": continue
     if LOUNGE and not o.name.startswith(("floor", "rug", "deck", "book", "pages", "note", "stave")): k += cull(o)
-    if not LOUNGE and o.name not in ("floor", "rivet"): k += cull_vault(o)
+    if NAME == "undersea" and o.name not in ("floor", "rivet"): k += cull_vault(o)
     lm = o["lmw"] > 0 and not o.get("stick"); a = o["atlas"] if lm else "none"; pl = "p" if o.get("planar") else ""; key = "key" if o.get("key") else ""; st = o.get("stick")
     m = o["mat"]; t = o.name if (pl or o.name == "window") else f"{m}"
     at = o.data.attributes.new("lw", "FLOAT", "FACE"); at.data.foreach_set("value", np.full(len(o.data.polygons), max(o["lmw"], .01), np.float32))

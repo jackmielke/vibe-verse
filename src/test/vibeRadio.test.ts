@@ -62,6 +62,19 @@ describe("vibe fm", () => {
     expect(t.busiest).toBe("kart");
   });
 
+  it("reads the Daily Vibe once, not every few songs", () => {
+    const heard = new Set<string>();
+    const first = planBreak({ n: 1, hour: 9, today: busy, heard }).lines;
+    expect(first).toContain("news-in");
+    first.forEach((l) => heard.add(l));
+    const again = planBreak({ n: 4, hour: 9, today: busy, heard }).lines;
+    expect(again.some((l) => l.startsWith("news"))).toBe(false);
+    expect(again.some((l) => l.startsWith("promo-"))).toBe(true);
+    // A new story (the crashes went up a bucket) brings the news back.
+    const later = planBreak({ n: 7, hour: 9, today: { ...busy, crashes: busy.crashes * 20 + 200 }, heard }).lines;
+    expect(later.some((l) => l.startsWith("news-in"))).toBe(true);
+  });
+
   it("opens with hello, then news, what's new and idents in turn", () => {
     const hello = planBreak({ n: 0, hour: 9, today: busy });
     expect(hello.jingle).toBe(true);

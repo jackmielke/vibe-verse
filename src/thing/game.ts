@@ -208,6 +208,12 @@ export const JAR = {
   cost: (l: number) => 120 + 90 * (l - 1),
 };
 export const BLAST = { charge: 22, reach: 520, dmg: 80, push: 70 };
+/**
+ * Captain Chill's cold snap (Kai, Dec 27 2026): every wave he blows has a 1 in
+ * 4 chance to freeze one bad vibe solid where it stands. A boss thaws in half
+ * the time.
+ */
+export const FREEZE = { chance: 0.25, secs: 5 };
 
 export interface Unit {
   id: number;
@@ -228,6 +234,8 @@ export interface Unit {
   age: number;
   /** A skeleton that has already pulled itself back together. */
   revived?: boolean;
+  /** Seconds left frozen solid by Captain Chill: no walking, no hitting. */
+  frozen?: number;
 }
 
 export type GameEvent =
@@ -240,6 +248,7 @@ export type GameEvent =
   | { k: "jar"; level: number }
   | { k: "rush" }
   | { k: "rise"; x: number }
+  | { k: "freeze"; x: number }
   | { k: "over"; won: boolean };
 
 export interface Game {
@@ -483,6 +492,10 @@ export function step(g: Game, dt: number): void {
   for (const u of g.units) {
     u.age += dt;
     const sp = spec(u);
+    if (u.frozen && u.frozen > 0 && u.state !== "dead") {
+      u.frozen = Math.max(0, u.frozen - dt);
+      continue;
+    }
     u.t += dt;
     const dir = u.side === "good" ? -1 : 1;
     switch (u.state) {
@@ -512,9 +525,17 @@ export function step(g: Game, dt: number): void {
         if (u.t >= sp.windup) {
           const t = targets(g, u);
           let any = false;
+          // The one Captain Chill freezes, if this wave is a cold one.
+          const live = t.units.filter((o) => o.side !== u.side);
+          const ice = u.kind === "chill" && live.length && rng(g) < FREEZE.chance ? live[Math.floor(rng(g) * live.length)] : null;
           for (const o of t.units) {
             hurt(g, o, u.dmg, sp.area);
-            if (sp.shove && o.state !== "dead") {
+            if (o === ice && o.state !== "dead") {
+              o.frozen = FREEZE.secs * (o.boss || o.kind === "king" ? 0.5 : 1);
+              o.state = "walk";
+              o.t = 0;
+              g.events.push({ k: "freeze", x: o.x });
+            } else if (sp.shove && o.state !== "dead") {
               o.state = "knock";
               o.t = 0;
             }

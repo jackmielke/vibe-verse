@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import CityLoader from "@/components/city/CityLoader";
 import { carouselRequested, loaderRequested } from "@/city/loader/cast";
 import BigWorldLoading from "@/components/city/BigWorldLoading";
+import { coverShown } from "@/components/city/coverArt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -14,6 +15,7 @@ import BuildModeLauncher from "./build-mode/BuildModeLauncher.tsx";
 import PlacementHud from "./build-mode/PlacementHud";
 import GlobalNav from "./components/GlobalNav.tsx";
 import WhatsNewHost from "./whatsnew/WhatsNewHost";
+import MysteryHost from "./mystery/MysteryHost";
 import ChatHost from "./chat/ChatHost";
 import DailyHost from "./whatsnew/DailyHost";
 import InviteResume from "./lib/inviteResume.tsx";
@@ -70,7 +72,10 @@ const Privacy = lazy(() => import("./pages/Legal.tsx").then((m) => ({ default: m
 const SpotifyCallback = lazy(() => import("./pages/SpotifyCallback.tsx"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback.tsx"));
 const MemoryGarden = lazy(() => import("./pages/MemoryGarden.tsx"));
-const City = lazy(() => import("./pages/City.tsx"));
+// Vibe City's build holds the main thread for tens of seconds, so its page
+// waits (up to 3 s) for the cover art to be on screen first; a picture that
+// lands during the build cannot paint until it is over (Jack, Dec 25 2026).
+const City = lazy(() => Promise.all([import("./pages/City.tsx"), coverShown(3000)]).then(([m]) => m));
 const Evolve = lazy(() => import("./pages/Evolve.tsx"));
 const Bestiary = lazy(() => import("./pages/Bestiary.tsx"));
 const Museum = lazy(() => import("./pages/Museum.tsx"));
@@ -125,6 +130,7 @@ const Ski = lazy(() => import("./pages/Ski.tsx"));
 const Glowtide = lazy(() => import("./pages/Glowtide.tsx"));
 const OwnersLounge = lazy(() => import("./pages/OwnersLounge.tsx"));
 const UnderseaLounge = lazy(() => import("./pages/UnderseaLounge.tsx"));
+const TheAttic = lazy(() => import("./pages/TheAttic.tsx"));
 const LifeStarBridge = lazy(() => import("./pages/LifeStarBridge.tsx"));
 const Gravity = lazy(() => import("./pages/Gravity.tsx"));
 const CannonRun = lazy(() => import("./pages/CannonRun.tsx"));
@@ -199,7 +205,7 @@ const IN_CABINET = (() => {
     world: a clean broadcast with no UI at all. */
 /* /beyond is the Monolith's secret world: not in the registry on purpose,
     so it is listed here by hand. */
-const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond", "/chats"]);
+const CHROMELESS = new Set([...CHROMELESS_ROUTES, "/live", "/beyond", "/chats", "/the-attic"]);
 
 const AppChrome = () => {
   const { pathname, search } = useLocation();
@@ -321,6 +327,8 @@ const App = () => (
           <WhatsNewHost />
           {/* Vibe Chat (the Lobby and direct messages, chosen words only) as a sheet over any page. See src/chat. */}
           <ChatHost />
+          {/* The First Drawing: four torn pieces hidden across the worlds, and the journal that puts them together. See src/mystery. */}
+          <MysteryHost />
           {/* The Daily: a short film of what changed. It stays closed until
               somebody opens New, or arrives with `?daily`. See src/whatsnew/daily.ts. */}
           <DailyHost />
@@ -536,6 +544,7 @@ const App = () => (
             <Route key={path} path={path} element={<Gravity />} />
           ))}
           <Route path="/undersea-lounge" element={<UnderseaLounge />} />
+          <Route path="/the-attic" element={<TheAttic />} />
           {["/owners-lounge", "/lounge"].map((path) => (
             <Route key={path} path={path} element={<OwnersLounge />} />
           ))}

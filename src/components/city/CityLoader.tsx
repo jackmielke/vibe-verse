@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 import { cachedMood, fetchMood, pictureFor, tinyFor, type CityMood } from "@/city/loader/mood";
 import { carouselRequested, loaderCast } from "@/city/loader/cast";
 import LoaderPicker from "@/components/city/LoaderPicker";
+import { dropBootCover } from "@/components/city/coverArt";
 
 export type CityLoadStage = "download" | "build" | "frames" | "spawn";
 
@@ -160,6 +161,7 @@ export default function CityLoader({
   // Once the city is drawing, the picture would only be painted over it: let the live city show.
   const live = choosing && ready;
 
+  useEffect(dropBootCover, []);
   useEffect(() => {
     const f = () => bump((n) => n + 1);
     v.listeners.add(f);

@@ -151,8 +151,8 @@ export const WORLD_FOLK: FolkDef[] = [
       "There are 165 of us and we have agreed on exactly two things: the motto, and the dog.",
     ],
     routine: [
-      { to: [wx(LOUNGE.x0 + 6), wz(4.4)], wait: 24, emote: "🥂" },
-      { to: [wx(LOUNGE.x1 - 6), wz(-1)], wait: 12, emote: "🎹" },
+      { to: [wx(LOUNGE.x + 9.6), wz(1.6)], wait: 24, emote: "🥂" },
+      { to: [wx(LOUNGE.x + 9.2), wz(7.4)], wait: 12, emote: "🎹" },
     ],
   },
   {

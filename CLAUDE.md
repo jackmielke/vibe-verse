@@ -218,6 +218,32 @@ Nothing writes back from the runner: `list` polls the GitHub API.
   which way and how big, but never what. `?wizard=local` answers from
   `samples.ts`; `node scripts/make-a-thing-shot.mjs <dir>` drives the lot.
 
+## Build sites (watch it get built)
+
+Everybody in /city sees an Ask Vibey build happen (Jack, Dec 25 2026):
+`src/city/buildSites/` (`layout.ts` pure: the record, merging, progress,
+the sign's words; `index.ts` the drawing). A build is code and reaches the
+live site only after it ships and deploys, so the site is a stand-in: a
+blueprint disc a few metres ahead of where the builder stood, a scaffold
+that rises with the build, blocks that fly in, an additive beam and a sign
+("Kai is building", what they asked, the agent's step). Gold when shipped;
+it fades once this page's bundle has the build's What's New file
+(`arrivedIn`, by the id8 in the file name).
+
+- **Nothing new on the server.** `createBuild` and `listBuilds` in
+  `src/build-mode/api.ts` fire `vibe-build-created` / `vibe-builds-seen`
+  window events. City makes the site on the first (only if the builder is
+  in /city; follow-ups make none) and passes status changes on from the
+  second, so any builder's page that polls (panel or profile glow) keeps
+  it current. Sites travel as one `play` message `{ k: "site", s }` and the
+  `build_sites` row of `world_settings` (read, merged, written back), like
+  the Bureau's ledger. Merges never move a status backward.
+- No real lights. Nothing past `DRAW_RANGE` is drawn.
+- `window.__cityBuildSites.{list, debug, fake(prompt, by), set(id, status,
+  step), age(id, min), arrive(id)}`; `node scripts/city-build-sites.mjs
+  <dir>` runs two players on `?net=local`. Tested in
+  `src/test/cityBuildSites.test.ts`.
+
 ## Vibey Coins (one wallet)
 
 Every coin is a row in `vibe_balances`, moved only by edge functions
@@ -305,6 +331,21 @@ opening a cabinet sent the iOS app back to the loading screen).
 a star run, the weapon bar is one button until tapped, the pineapple shows only
 with a gun drawn, the snowball button hides while one is. Ask before adding a
 permanent on-screen button on a phone.
+
+## Arriving in the plaza (keep the view clear)
+
+A visitor with no `?spawn=` lands at (0, 0, 6) in Vibe Plaza with the camera
+south of them, low, looking north over the open plaza at Burj Vibe and the sky
+islands (`camYaw` 0, `camPitch` 0.1; Jack, Dec 25 2026: the old arrival was "too
+hectic and just not that cool"). So the plaza's north half and middle stay
+empty. The monster truck and the red chopper are across the west street on
+Atomic Acres' corners, Vibe Arms on the lawn across the south street, the metro
+kiosk in the south-east corner (10, 10.8), Odd Jobs on the west edge, Granny on
+the east edge, the Build Replay kiosk on the west edge, the Christmas town
+tree and the plaza gift in the south-west corner, and Rosa, Lou
+and Marisol stand along the south and east edges. Before putting anything new
+in the plaza, check it is outside that view (about 45 degrees either side of
+north from the camera at (0, 13.6) on a 16:9 screen).
 
 ## First or third person (V, everywhere)
 
@@ -923,6 +964,38 @@ forecourt board; `comic.ts` the comic page) plus
   warp}`; `node scripts/city-bureau.mjs <dir>` plays one (squads leave, a
   building goes ON HOLD, guards are knocked over, E rips the tape, the
   report draws). Tested in `src/test/cityBureau.test.ts`.
+
+## The Nightly Show
+
+Once a night everybody in /city is called to one place (Jack, Dec 25 2026:
+"a nightly show ... so people run into each other"). It is at 8:15 PM San
+Francisco time, and the nights take turns by SF date: **The Static Bloom
+live** at the Vibe Bowl (fireworks over the beach behind the stage for the
+last two minutes), the **Big Steel launch** at Cape Vibe (countdown at 8:16,
+fireworks once the tower catches the booster), and **The Big Raid**, which is
+simply the 8:30 Bureau raid with fireworks over the Building Department in
+the wrap. `src/city/nightly/` (`schedule.ts` pure: the clock, the rotation,
+the fireworks plan; `index.ts` the beam and the fireworks) plus
+`src/components/city/NightlyHud.tsx`.
+
+- **No host, no rows, no messages.** Every copy reads SF's wall clock
+  (`nightClock`), so a launch night's flight is `launch.showSync(t)` on every
+  copy at once (no camera grab, a rider aboard is left alone), and the
+  fireworks are one `Points` placed by the vertex shader from the finale
+  clock: a late arrival sees the same sky, and seeking is the same as waiting.
+- Ten minutes before, the call: one chip with Go there and how many people
+  are there already, a coloured beam over the spot city-wide, and a 🌙 pin on
+  the live map. It yields to the Snow War's and the Bureau's chips, "Not now"
+  sticks to that night (sessionStorage `city.nightly.notnow`), and the arrival
+  hush applies. Bangs are distance-gated (380 m with Calm sounds).
+- The hourly events keep their slots (Snow War :00 to :10, Bureau :30 to
+  :37); `src/test/cityNightly.test.ts` holds the shows clear of them, checks
+  daylight saving and that a Bureau night lines up with the raid.
+- `?nightly=call|show|launch|finale|after` pulls it close for one visitor,
+  `?nightlykind=concert|launch|bureau` picks which (a Bureau night still
+  needs `?bureau=` for the raid itself). `window.__cityNightly.{clock, debug,
+  seek(what, kind), go, at}`; `node scripts/city-nightly.mjs <dir>` checks
+  the call, Go there, the launch and the fireworks.
 
 ## The Monolith
 
@@ -1665,6 +1738,45 @@ is open to everybody. Homes are Vibe Lofts in three sizes.
   leave, state}`; `node scripts/city-heights.mjs <dir> [views|night|ride|home]`
   photographs the tower and rides lobby to deck to a show home and back.
 
+## The Build Replay (watch the city get built)
+
+A blueprint kiosk on the west side of Vibe Plaza, (-12.6, 4.4), with a little
+wireframe city building itself on top (Jack, Dec 25 2026: "a cool animation of
+everything in the city getting built ... a certain place on the map where we
+could see how everything was built"). E or Watch it empties the city down to
+its streets and the sea, then builds it back in the order it really went in:
+Vibe Island (June), the sky islands, downtown's towers rising out of the
+ground from the plaza outward, then every landmark popping in with its name
+and the day it first went in, to Gravity Gate (Dec 22). About 68 s; Skip or
+Escape ends it. `src/city/buildReplay/` (`layout.ts` pure: `CHAPTERS` with
+dates from `git log --diff-filter=A`, the timeline, the pop and drop curves,
+the orbit; `index.ts` the kiosk, the pieces, sparkles and the camera;
+`BuildReplayHud.tsx`; `audio.ts`).
+
+- **A new place is one line in `CHAPTERS`** (key, name, date) and its group in
+  `replayChapters` in City.tsx. A place built after the replay is made pushes
+  itself in later (`replayChapters.sky.push(skyIslands.group)`).
+- **Nothing is rebuilt and no material changes** (a shader key change would
+  recompile the city). A piece pops by its own scale, or drops from the sky by
+  its position when its pivot is far from what it draws; hidden is a tiny
+  scale, never `visible = false`, because many worlds toggle their own
+  visibility. Every scale and position is put back at the end. Downtown's
+  towers are vertex runs in merged meshes, so they rise through the collapse
+  system (`replayBegin` / `replayPose` / `replayEnd` in `collapse.ts`, drawing
+  only, collision untouched). The clouds are hidden for the whole replay.
+- `?spawn=replay`; a 🏗️ pin on the live map. `window.__cityReplay.{play, stop,
+  seek, film, ui, debug, go, canAct}`; `node scripts/city-replay.mjs <dir>`
+  plays it and photographs moments. **Filming it**: `node
+  scripts/city-replay-film.mjs <dir> [from=0] [to=end] [fps=24]` takes over
+  the page's clock (`performance.now`, `Date.now`, `requestAnimationFrame`)
+  and steps the whole city exactly 1/fps per frame, so water, cars and clouds
+  move as smoothly as the replay (filming in real time under SwiftShader made
+  them jump seconds a frame: Jack found the first clip glitchy). About 2 s a
+  frame at 960x540, so the whole replay is about an hour. Then
+  `python3 scripts/city-replay-cut.py <dir> out.mp4` draws the HUD's
+  captions back on from the `ui.json` it wrote. The same clock trick works
+  for filming anything in /city. Tested in `src/test/cityBuildReplay.test.ts`.
+
 ## The live map (minimap and full map)
 
 A GPS minimap top-left in /city that turns with the camera, and a full map
@@ -1744,7 +1856,7 @@ The marina lives in the north-east bay off the city's north edge street
 `src/city/marina/` (`layout.ts` pure, every number: decks, homes, moored
 boats, the race course, the spaceport and the flight; `harbor.ts` the
 breakwater, lighthouse, yacht club and moored fleet; `tollycraft.ts` the
-Mielke Way; `spaceport.ts` the spaceport, the Starliner and Planet Nova)
+Mielke Way; `spaceport.ts` the spaceport and the Starliner)
 plus `src/city/landmarks/marina.ts` (the boats you drive) and
 `SpaceportHud.tsx`.
 
@@ -1758,15 +1870,15 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   3 ft 8 in), stern-to the Grand Pier with her name in script on the
   transom. Jack will send a photo of the real one for a second pass.
 - **The spaceport** is a platform at y 4 (`PAD_Y`) off the club deck over a
-  stepped causeway. E at the gate flies the Starliner to **Planet Nova**
-  (60, 300, -660), a ringed sky world; E beside the ship there flies home.
-  The flight is a pure function of its clock (`flightAt`), so
-  `__citySpaceport.seek(t)` is the same as waiting.
-- **The Nova Beam** (Kai, Dec 20): a tractor beam from a pad on the
-  platform's north-east corner (`BEAM_PORT`) to Nova's plaza rim
-  (`BEAM_NOVA`), 20 s on the wall clock (`beamAt`), E on either pad, ride
-  tag `nbeam:<up|down>:<start ms>`. `__citySpaceport.beam(up)` stands you
-  on a pad and rides it.
+  stepped causeway. E at the gate flies the Starliner to **Mars** (`MARS`
+  in layout.ts, City.tsx's MARS_X/Z/TOP), landing on the north-east quarter
+  of Mars's pad, clear of Big Steel and the obelisk; E beside the ship
+  there flies home. The flight is a pure function of its clock
+  (`flightAt`), so `__citySpaceport.seek(t)` is the same as waiting.
+- **Planet Nova is gone** (Jack, Dec 25 2026: "remove nova"). It was a
+  ringed sky city at (60, 300, -660) that the Starliner flew to, and Kai's
+  Nova Beam rode up to it; both went with it. Do not put it back without
+  asking. Its shape was also cut out of the lounge hologram's `holo.bin`.
 - **Boats are solid and every one drives** (Jack, Dec 22 2026). A craft with
   `spec.slabs` (boat-space boxes: `tollySlabs()` in tollycraft.ts,
   `mooredSlabs()` in layout.ts) gets collision boxes that `syncSolid` moves
@@ -1779,8 +1891,9 @@ plus `src/city/landmarks/marina.ts` (the boats you drive) and
   the sheer (`deckY`). The pier pirate is Captain Jack Sparrowophagus.
 - No real lights: lantern, beam (an additive cone faded by vertex colour),
   windows and kerbs are emissive.
-- `?spawn=marina|mielke|spaceport|nova`; `window.__citySpaceport.{state, ui,
-  act, seek, go}`; `node scripts/city-marina.mjs <dir> [views|flight|nova]`.
+- `?spawn=marina|mielke|spaceport`; `window.__citySpaceport.{state, ui,
+  act, seek, go}` (`go("mars")` stands you by the ship's spot on Mars);
+  `node scripts/city-marina.mjs <dir> [views|flight|mars]`.
   Tested in `src/test/cityMarina.test.ts`.
 
 ## The Life Star
@@ -1818,14 +1931,35 @@ genre with its own design: keep it free of anybody's names, ships or marks.
   three waves in the dock, seeds instead of bullets (click, F, or Seeds on a
   phone), flower beds instead of bodies, the Green Hats out of the `SEALED`
   doors, and six endings (localStorage `city.lifestar.raid`). Pays 20 a day.
+  The black button beside it is **hard mode** (Jack, Dec 27 2026: "too
+  easy"): `HARD` in `raid.ts`, shared as `raid:<ms>:hard`, so every copy
+  plays the same one. `createBattle(seed, hard)`; the test holds hard to
+  more hits and more losses than normal, but winnable.
 - **The bridge**: the wooden door at the back of the Command Center (E) opens
   the photoreal Life Star Bridge over the paused city (see its own section).
 - **The parked seedships fly**: E beside one flies you out of the mouth and
   hands you to the jets (`seedship` in `src/city/jets/`). `keepCam` in
   `layout.ts` keeps the zoomed-out camera inside the room you are in.
+- **The museum** (Dec 25 2026: "the entire history of thinking ... like the
+  Computer History Museum, then a creative unknown at the end"). Reading a
+  plinth in the Hall of Firsts opens an exhibit card (`museum/exhibits.ts`
+  is every word and the pure artifacts, `museum/ExhibitPanel.tsx` draws
+  them): the real 1966 ELIZA (`museum/eliza1966.js`, Anthony Hay's CC0
+  recreation, running the DOCTOR script from Weizenbaum's MIT archive, CC0
+  by his estate), Turing's game against it, a perceptron to train, XOR in
+  two layers, Note G's Bernoulli numbers, Deep Blue's game 6. No photos or
+  recordings are copied in: none we checked was clear to use, and the cards
+  say so. Past the Playroom's side door is **the Unknown** (`unknown` in
+  `ROOMS`, weightless): the Star Desk builds an idea from chosen words only
+  (`supabase/functions/vibe-stars/ideas.ts`, ids stored, add never rename)
+  and lets it go as a star (`museum/stars.ts`: yours in localStorage
+  `city.lifestar.ideas`, everybody's from `vibe-stars`, deployed Dec 26 2026, table `vibe_idea_stars`).
+  `?spawn=hallofirsts|theunknown`; `node scripts/city-museum.mjs <dir>
+  [hall|unknown|all]`; tested in `src/test/cityLifeStarMuseum.test.ts`.
+  Rooms 1 to 6 of the wider museum (marks to the internet) wait on Jack.
 - The mind is Dawn and it is deliberately not cute: no face (Jack found the
   first one, Wink, cringe). The roots under the planet are gone for good too.
-- `?spawn=lifestar|lifelift|commandcenter|cradle`; `window.__cityLifeStar.{go,
+- `?spawn=lifestar|lifelift|commandcenter|cradle|hallofirsts|theunknown`; `window.__cityLifeStar.{go,
   put, at, act, near, choose, grant, beamAt, liftSeek, settle, state}`;
   `node scripts/city-lifestar.mjs <dir>
   [views|rooms|scope|beam|play|fly|birth|raid|raidplay|raidhud|phone] [names]` (`play` finishes the
@@ -2016,6 +2150,27 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   shape is on the map: `node scripts/lounge/holo-scan.mjs <dir>` (dev server
   up), then `holo-pack.py <dir> public/lounge/holo.bin`, then bump `version` in
   `lounge.ts`. `__lounge.map().go(id)`.
+- **One door, one walk** (Jack, Dec 25 2026: "it feels like you're actually
+  stepping into the room"). The pavilion on the sun deck (`cruise/pavilion.ts`)
+  is the same room in size, door and walnut, with a print of the baked room
+  standing behind its glass. E at the forward door and `threshold.ts` moves the
+  city's camera along `crossing.ts` (pure, tested) while the room draws the same
+  view from the same spot over it, cut to the doorway (`uCut`), so there is no
+  cut either way. `LoungeDoor.tsx` builds the room as you come near; less
+  motion or a canvas that is not the full window gets the old cut and
+  `daylight.ts`. The hour inside is the sky's: noon (`evening` -1), sunset 0,
+  night 1. `node scripts/lounge-walk.mjs <dir> [day|sunset|night] [in|out|film]`
+  looks at it; `window.__threshold.{state, phase, pin(t)}`. Moving the door
+  means `door` in `cruise/layout.ts` and `wayOut` in `lounge.ts` together.
+  The print is `scripts/lounge/window.mjs` then `window-print.py` into
+  `public/lounge/window*`; bump `V` in `pavilion.ts` after.
+- **The way out** (Jack, Dec 24 2026: the door led to the lobby): `door.ts` lifts
+  the baked leaf and handle out of the merged walnut and brass, hangs them on a
+  hinge (`wayOut` on the RoomDef) and draws the deck and sea behind; `uDoor` is
+  the light through the gap. `wayOutAt(t)` is the whole move. `daylight.ts` is the
+  sheet of light that outlives the room; City's `stepOutRef` (also
+  `?spawn=lounge&out`) then walks you onto the sun deck. Escape and the button skip
+  the door, not the light. No photoreal page may leave to `/`.
 - **In a headset** (Jack, Dec 24 2026: the hologram "available in vr"): Enter VR
   shows when the browser can. `vr.ts` talks to WebXR itself, not through
   three's, because the rooms have their own passes: per eye it calls
@@ -2027,6 +2182,8 @@ World's sun deck, 12 by 9 m, as a room of its own so the ship keeps its look.
   Trigger at the floor steps there, right stick turns, A or X opens and closes
   the map. No sitting, doors or guest talk (they need the page). Picture size
   steps down by frame time (`SCALES`); Quest's own browser gets the phone maps.
+  A tower answers a hand all the way up, not only at its label (`body` in
+  `holo.ts`), and a ray that lands on the open map never walks you.
   Never run on a real headset from here: test with the `iwer` emulator (npm,
   not a dependency), an init script with `installRuntime({ forceInstall: true })`,
   then `__lounge.enterVr()`.
@@ -2073,6 +2230,47 @@ reef, fish, turtle, snow and whales; `undersea.ts` the `RoomDef`).
 - `node scripts/lounge-shot.mjs <dir> golden names=gallery,glass,bar w=1280 n=6
   t=27 room=undersea` (`mix` is night with the lamps on, `blue` without; t = 27 puts the whale in front of the
   glass). Tested in `src/test/undersea.test.ts`.
+
+## The First Drawing (one mystery across the worlds)
+
+The first thing ever drawn in the Vibe Verse ("me and Vibey", a chick beside a
+cardboard house with a round door, under a red DENIED stamp) was torn in four
+and hidden in four worlds (Jack, Dec 25 2026: "one big mystery"). Each piece's
+back, in the Grand Inspector's hand, says where the next one is; the four make
+a loop, so any piece can be found first. Whole, it opens the round door on Vibe
+Island and The Attic behind it. `src/mystery/` (`firstDrawing.ts` pure: pieces,
+lines, state; `Drawing.tsx` the SVG; `MysteryHost.tsx` the found card and the
+journal, mounted once in App; `islandDoor.ts` the house; `FirstDoor.tsx` its
+button and E) plus `src/attic/` (the room).
+
+- **Where the pieces are**: the Great Pyramid (by the sarcophagus in the King's
+  Chamber once the lid is off, `src/city/wilds`), the Ghost Line (riding it, Look
+  under the seat, `src/city/metro`), the Life Star (the empty frame in the Hall
+  of Firsts, `DRAWING_FRAME`, `src/city/lifestar`), the Undersea Lounge (the
+  hatch spot's `piece`, `src/undersea/layout.ts`; any photoreal room spot can
+  carry one, `engine.ts` act).
+- **This device only**: localStorage `vv.firstDrawing` (`found`, `visited`). No
+  coins, no database, no voices. `findPiece(id)` fires `vv:first-drawing`, which
+  MysteryHost turns into the card; the profile menu shows the journal once a
+  piece is found.
+- **The round door** is a cardboard house in the Grove between Trader Joe's and
+  the Dream Tree (`FIRST_DOOR`, island coordinates). Crayon on the wall until
+  the drawing is whole, then a blue door with a warm seam and halo (emissive,
+  no lights). `?spawn=firstdoor` stands you at it. `/the-attic` is the room on
+  its own, deliberately not in the registry.
+- **The Attic** is a third photoreal room on the lounge's engine (`ATTIC` in
+  `src/attic/attic.ts`, files in `public/attic/`): rafters, a round window over
+  the sea at the lounge's sunset, the cardboard city on a rug, the drawing taped
+  back together with a green YES, the chick's first clipboard. `guests: false`
+  hides the Guests button there. Rebuild: lounge `skybase.py`, `sky.py`,
+  `textures.py` into `<work>/tex`, then `npx vite-node
+  scripts/lounge/attic/drawing.mts <work>/tex/drawing_raw.png`,
+  `attic/textures.py <work>/tex`, `attic/bake_all.sh <work>` (build, prep,
+  maps, probes, air; about an hour), then with `ROOM=attic` `encode.py <work>
+  public/attic` (one picture at a time with `ONLY=`) and `pack.mjs <work>
+  public/attic`. Bump `version` in `attic.ts` when `public/attic/` changes.
+- Check: `node scripts/mystery-check.mjs <dir>` finds all four through
+  `window.__mystery` (`state`, `find`, `reset`, `journal`) and opens the door.
 
 ## The Life Star Bridge (`/life-star-bridge`, a photoreal room in orbit)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autopilot, BADDIES, hurt, make, DEFAULT_SQUAD, drain, FRIENDIES, LEGENDS, levelJar, newGame, send, SQUAD_SIZE, STAGES, step, UNITS, type Game, type Kind } from "@/thing/game";
+import { autopilot, BADDIES, FREEZE, hurt, make, DEFAULT_SQUAD, drain, FRIENDIES, LEGENDS, levelJar, newGame, send, SQUAD_SIZE, STAGES, step, UNITS, type Game, type Kind } from "@/thing/game";
 
 const LEGEND_SQUAD: Kind[] = ["sunny", "fluff", "boombox", "rex", "chill"];
 
@@ -69,6 +69,37 @@ describe("That's a Thing", () => {
     expect(full - gh.hp).toBeCloseTo(20);
     hurt(g, gh, 40, true);
     expect(full - gh.hp).toBeCloseTo(60);
+  });
+
+  it("Captain Chill freezes one bad vibe solid about one wave in four", () => {
+    let waves = 0, freezes = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const g = newGame(2, seed);
+      g.vibes = 5000;
+      for (let i = 0; i < 30 * 240 && !g.over; i++) {
+        if (g.ready.chill === 0) send(g, "chill");
+        step(g, 1 / 30);
+        for (const e of drain(g)) {
+          if (e.k === "hit" && e.kind === "chill") waves++;
+          if (e.k === "freeze") freezes++;
+        }
+        for (const u of g.units) if (u.frozen) expect(u.frozen).toBeLessThanOrEqual(FREEZE.secs);
+      }
+    }
+    expect(waves).toBeGreaterThan(20);
+    expect(freezes / waves).toBeGreaterThan(0.12);
+    expect(freezes / waves).toBeLessThan(0.4);
+    // A frozen grump stays put and does not hit.
+    const g = newGame(0, 1);
+    g.nextSpawn = 999;
+    const m = make(g, "grump");
+    m.frozen = 2;
+    const x = m.x;
+    for (let i = 0; i < 15; i++) step(g, 0.1);
+    expect(m.x).toBe(x);
+    for (let i = 0; i < 10; i++) step(g, 0.1);
+    expect(m.frozen).toBe(0);
+    expect(m.x).not.toBe(x);
   });
 
   it("spending checks the wallet and the cooldown", () => {

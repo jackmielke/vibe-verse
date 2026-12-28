@@ -7,10 +7,11 @@
  */
 import type * as THREE from "three";
 import type { Music } from "./audio";
+import type { WayOut } from "./door";
 import type { RoomData } from "./room";
 import type { Nav, RoomBox, RoomShape, Shot, GuestSeat } from "./nav";
 
-export interface Weights { golden: number; blue: number; lamps: number }
+export interface Weights { golden: number; blue: number; lamps: number; /** Recolours the blue bake. */ tint?: [number, number, number] }
 type V3 = readonly [number, number, number];
 /** Everything every shader shares, by name. */
 export type Shared = Record<string, THREE.IUniform>;
@@ -31,18 +32,20 @@ export interface Desk {
 
 export interface RoomDef extends RoomShape {
   id: string;
+  /** The door that really opens, on the way out. */ wayOut?: WayOut;
   /** Where its files are served, with a slash at both ends, and a number bumped whenever they change. */
   base: string; version: number;
   room: RoomBox; nav: Nav; start: { x: number; z: number; yaw: number; pitch: number }; eye: number; walk: number;
-  shots: Shot[]; seats: GuestSeat[]; barLines?: string[]; hellos?: string[];
+  shots: Shot[]; seats: GuestSeat[]; /** false: nobody can be invited in (no Guests button). */ guests?: false; barLines?: string[]; hellos?: string[];
   /** The inside of the box reflections are bent to, and the three places they were taken from. */
   lo: V3; hi: V3; probes: V3[];
   /** The baked light in the air (bake.py, air): corners and counts. */
   air: { lo: V3; hi: V3; n: V3 };
   /** Towards the sun, its light on a surface facing it, and the box its shadow picture covers: metres wide, high and deep, looking at `at` from `back` away. */
   sun: V3; sunE: V3; sunBox: { w: number; h: number; d: number; at: V3; back: number };
-  /** The evening: how much of each of the three bakes, for a time from 0 to 1 and the lamps. */
+  /** The evening: how much of each of the three bakes, for a time from 0 to 1 (from -1 where the room has a `noon`) and the lamps. */
   mix(t: number, lamp: number): Weights;
+  /** This room also knows the middle of the day, at time -1. */ noon?: boolean;
   /** How wide the eye opens. `f` is where it looks. */
   exposure(t: number, f: { x: number; z: number }, at: { x: number; z: number }): number;
   /**
@@ -71,5 +74,7 @@ export interface RoomDef extends RoomShape {
   /** What is outside never holds still, so a still camera may not trust old frames for long. */ alive?: boolean;
   /** Where the music stands (the lounge's piano if left out), and whether it is a record. */ music?: Music;
   /** Where you stand when you come in from another room, by its id. */ arrive?: Record<string, RoomDef["start"]>;
-  words: { title: string; place: string; opening: string; day: string; night: string; dayShort: string; nightShort: string; dayWhat: string; /** The evening as the chat function knows it. */ dayLook: "sunset" | "night"; nightLook: "sunset" | "night"; /** Which of folk-chat's rooms the guests are in: `lg` is the lounge, `us` the undersea one (supabase/functions/folk-chat/lounge.ts). */ chat: string };
+  words: { title: string; place: string; opening: string; day: string; night: string; dayShort: string; nightShort: string; dayWhat: string; /** The middle of the day, where there is one. */ noon?: string; noonShort?: string; /** The evening as the chat function knows it. */ dayLook: "sunset" | "night"; nightLook: "sunset" | "night"; /** Which of folk-chat's rooms the guests are in: `lg` is the lounge, `us` the undersea one (supabase/functions/folk-chat/lounge.ts). */ chat: string };
 }
+/** What the T key and the button turn the hour to: noon, golden hour, blue hour, round again. */
+export const nextHour = (def: Pick<RoomDef, "noon">, t: number): number => (t < -0.5 ? 0 : t > 0.5 ? (def.noon ? -1 : 0) : 1);

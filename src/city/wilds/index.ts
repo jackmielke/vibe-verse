@@ -18,6 +18,7 @@
  * torch and the capstone glow with additive halo sprites), terrain one
  * mesh, each structure merged per material, trees instanced per kind.
  */
+import { findPiece, hasPiece } from "@/mystery/firstDrawing";
 import * as THREE from "three";
 import type { WorldBox } from "@/components/city/cardboardIsland";
 import { Kit } from "@/city/cableCar/kit";
@@ -1376,6 +1377,13 @@ export function buildWilds(host: WildsHost, opts: { lowDetail?: boolean } = {}):
           card = { title: "Queen Ama-Vibe", text: "Inside, no Queen: a mirror of polished gold, and words round its rim. \"Whoever reads this carries the Vibe now. Keep it loud.\" She left you her gold. Then, behind you, a case in the corner creaks open..." };
           tomb.wake();
           pay("sarcophagus", "Queen Ama-Vibe's gold");
+        } };
+      }
+      // The First Drawing: a piece, folded under the Queen's mirror (src/mystery).
+      if (Math.hypot(lx - SARCOPHAGUS.x, lz - SARCOPHAGUS.z) < 4.5 && lidTaken && !hasPiece("pyramid")) {
+        return { key: "drawing", emoji: "🖍️", verb: "Look under the gold mirror", name: "Something is folded under it", run: () => {
+          host.sound("chime");
+          findPiece("pyramid");
         } };
       }
       if (Math.abs(lx - SHAFT.x) < 2.6 && Math.abs(lz - SHAFT.z) < 2.4) {

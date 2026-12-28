@@ -9,5 +9,5 @@ import BridgeScreen from "@/bridge/BridgeScreen";
 export default function LifeStarBridge() {
   const go = useNavigate(); const q = new URLSearchParams(window.location.search);
   useEffect(() => { const t = document.title; document.title = "The Bridge, aboard the Life Star | Vibe Verse"; return () => { document.title = t; }; }, []);
-  return <BridgeScreen onLeave={() => go("/")} leaveLabel="Leave" bare={q.has("shot")} />;
+  return <BridgeScreen onLeave={() => go("/city?spawn=commandcenter")} leaveLabel="Back to the Command Center" bare={q.has("shot")} />;
 }

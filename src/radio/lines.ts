@@ -88,6 +88,7 @@ export const LINES = {
   "studio-request": { text: "Want a request? Pick up the phone on my desk. I'll play anything on the playlist. That's the only rule. It's a short playlist." },
   "car-in": { text: "Ah, a listener in a car. Buckle up. Hands on the wheel. Eyes on the road. Ears on me." },
 
+  // Recorded as "Kai Mel-kee": spelt Mielke, the voice said "Kaimuki" (Kai, Dec 27 2026). Re-record any line with his name the same way.
   "promo-cinema": { text: "Tonight at the Vibe Cinema: The Six-Flag War, by Kai Mielke. Bring popcorn. Bring two popcorns." },
   "promo-arcade": { text: "The arcade on the plaza is open all night. The high score wall is waiting for your name." },
   "promo-ashram": { text: "Feeling frazzled? The Vibe Ashram, out on the south-east island. Deep breaths. Not you, the car. The car can't breathe." },

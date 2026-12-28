@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * city-marina: photograph Vibe Marina, the Mielke Way, the Vibe Spaceport and
- * Planet Nova, and fly the Starliner there. Dev server on 5184.
+ * city-marina: photograph Vibe Marina, the Mielke Way and the Vibe Spaceport,
+ * and fly the Starliner to Mars. Dev server on 5184.
  *
- *     node scripts/city-marina.mjs <outDir> [views|boat|flight|nova]
+ *     node scripts/city-marina.mjs <outDir> [views|boat|flight|mars]
  *
  * Frames come through `__cityDebug.snapshot()`. The flight is a pure function
  * of its clock, so `__citySpaceport.seek(t)` stands in for waiting.
@@ -34,7 +34,7 @@ const views = [
   ["club", { eye: [250, 8, -320], look: [275, 4, -365], fov: 60 }],
   ["lighthouse", { eye: [320, 8, -210], look: [298, 8, -240], fov: 55 }],
   ["spaceport", { eye: [300, 30, -330], look: [355, 6, -395], fov: 55 }],
-  ["nova-far", { eye: [60, 260, -420], look: [60, 280, -660], fov: 55 }],
+  ["north-sky", { eye: [60, 260, -420], look: [60, 280, -660], fov: 55 }],
 ];
 const sky = async (n) => { await page.evaluate((n) => window.__citySky?.(n), n); await page.waitForTimeout(2500); };
 if (want("views")) {
@@ -68,20 +68,22 @@ if (want("flight")) {
   await page.waitForTimeout(5000);
   console.log("landed", JSON.stringify(await page.evaluate(() => ({ s: window.__citySpaceport.state(), p: window.__cityDebug?.player?.() }))));
 }
-if (want("nova")) {
+if (want("mars")) {
+  // Fly there for real (seeked), so the ship is parked on Mars's pad.
   await shot(null);
-  await page.evaluate(() => window.__citySpaceport.go("nova"));
+  await page.evaluate(() => window.__citySpaceport.go("spaceport"));
   await page.waitForTimeout(3000);
+  await page.evaluate(() => window.__citySpaceport.seek(40));
+  await page.waitForTimeout(5000);
   for (const [name, v] of [
-    ["nova-plaza", { eye: [60, 305, -615], look: [60, 306, -660], fov: 62 }],
-    ["nova-ship", { eye: [40, 310, -650], look: [60, 308, -636], fov: 55 }],
-    ["nova-above", { eye: [180, 380, -560], look: [60, 290, -660], fov: 55 }],
+    ["mars-ship", { eye: [800, 248, -615], look: [828, 246, -648], fov: 55 }],
+    ["mars-above", { eye: [760, 300, -560], look: [820, 240, -640], fov: 55 }],
   ]) {
     await shot(v);
     await page.waitForTimeout(3000);
     await snap(name);
   }
-  console.log("nova player", JSON.stringify(await page.evaluate(() => ({ p: window.__cityDebug?.player?.(), ui: window.__citySpaceport.ui() }))));
+  console.log("mars player", JSON.stringify(await page.evaluate(() => ({ p: window.__cityDebug?.player?.(), ui: window.__citySpaceport.ui() }))));
 }
 console.log("errors", errors);
 await browser.close();

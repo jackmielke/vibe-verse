@@ -549,11 +549,31 @@ body.vibe-bp-prompt [data-folk-pill] {
   display: none;
 }
 
+/* Walking through the door of The World's lounge (src/lounge/LoungeDoor.tsx):
+   nothing on the page but the two worlds. */
+body.vibe-lounge-walk {
+  visibility: hidden;
+}
+body.vibe-lounge-walk [data-city-canvas],
+body.vibe-lounge-walk [data-lounge-keep] {
+  visibility: visible;
+}
+
 body.vibe-circus-knife {
   visibility: hidden;
 }
 body.vibe-circus-knife [data-city-canvas],
 body.vibe-circus-knife [data-circus-keep] {
+  visibility: visible;
+}
+
+/* Vibe City: the Build Replay (src/city/buildReplay/BuildReplayHud.tsx) is a film
+   of the city being built, so only the world and its caption show. */
+body.vibe-build-replay {
+  visibility: hidden;
+}
+body.vibe-build-replay [data-city-canvas],
+body.vibe-build-replay [data-replay-keep] {
   visibility: visible;
 }
 

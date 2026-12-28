@@ -9,8 +9,8 @@ import {
   FLIGHT_T,
   HOMES,
   MOORED,
-  NOVA,
-  NOVA_PAD,
+  MARS,
+  MARS_PAD,
   PAD,
   PLATFORM,
   PORT_PAD,
@@ -22,7 +22,6 @@ import {
   mooredHalfBeam,
   mooredSlabs,
   gateAt,
-  novaFloor,
   COURSE,
   type Rect,
 } from "@/city/marina/layout";
@@ -160,11 +159,11 @@ describe("Vibe Marina", () => {
   });
 });
 
-describe("Flight to Planet Nova", () => {
+describe("Flight to Mars", () => {
   it("starts and ends exactly on the pads", () => {
     for (const [from, to] of [
-      [PORT_PAD, NOVA_PAD],
-      [NOVA_PAD, PORT_PAD],
+      [PORT_PAD, MARS_PAD],
+      [MARS_PAD, PORT_PAD],
     ]) {
       expect(flightAt(0, from, to).p).toEqual(from);
       expect(flightAt(0, from, to).phase).toBe("countdown");
@@ -175,10 +174,10 @@ describe("Flight to Planet Nova", () => {
   });
 
   it("never jumps between frames", () => {
-    let prev = flightAt(0, PORT_PAD, NOVA_PAD).p;
+    let prev = flightAt(0, PORT_PAD, MARS_PAD).p;
     let topSpeed = 0;
     for (let t = 1 / 60; t <= FLIGHT_T + 0.5; t += 1 / 60) {
-      const p = flightAt(t, PORT_PAD, NOVA_PAD).p;
+      const p = flightAt(t, PORT_PAD, MARS_PAD).p;
       const step = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
       topSpeed = Math.max(topSpeed, step * 60);
       prev = p;
@@ -186,49 +185,17 @@ describe("Flight to Planet Nova", () => {
     // Fast (it is a rocket) but continuous: no frame teleports.
     expect(topSpeed).toBeLessThan(200);
     // It really does go somewhere high.
-    const mid = flightAt(FLIGHT.countdown + FLIGHT.climb + FLIGHT.cruise / 2, PORT_PAD, NOVA_PAD).p;
-    expect(mid[1]).toBeGreaterThan(NOVA.top);
+    const mid = flightAt(FLIGHT.countdown + FLIGHT.climb + FLIGHT.cruise / 2, PORT_PAD, MARS_PAD).p;
+    expect(mid[1]).toBeGreaterThan(MARS.top);
   });
 
-  it("puts Nova inside the world's bounds, with a floor that stays on the plaza", () => {
-    expect(NOVA.x - NOVA.r).toBeGreaterThan(-900);
-    expect(NOVA.x + NOVA.r).toBeLessThan(940);
-    expect(NOVA.z - NOVA.r).toBeGreaterThan(-760);
-    for (const r of novaFloor()) {
-      for (const [x, z] of [
-        [r.x0, r.z0],
-        [r.x1, r.z0],
-        [r.x0, r.z1],
-        [r.x1, r.z1],
-      ]) {
-        expect(Math.hypot(x - NOVA.x, z - NOVA.z)).toBeLessThanOrEqual(NOVA.plaza + 0.01);
-      }
-    }
-    expect(Math.hypot(NOVA.pad.x, NOVA.pad.z)).toBeLessThan(NOVA.plaza - 12);
-  });
-});
-
-import { BEAM_NOVA, BEAM_PORT, BEAM_T, beamAt, NOVA as NOVA2, PLATFORM as PLATFORM2, PAD as PAD2, TERMINAL as TERMINAL2, GATE as GATE2 } from "@/city/marina/layout";
-describe("the Nova Beam", () => {
-  it("starts on the spaceport platform, clear of the pad, the gate and the terminal", () => {
-    const [x, , z] = BEAM_PORT;
-    expect(x > PLATFORM2.x0 + 2 && x < PLATFORM2.x1 - 2 && z > PLATFORM2.z0 + 2 && z < PLATFORM2.z1 - 2).toBe(true);
-    expect(Math.hypot(x - PAD2.x, z - PAD2.z)).toBeGreaterThan(PAD2.r + 3);
-    expect(Math.hypot(x - GATE2.x, z - GATE2.z)).toBeGreaterThan(6);
-    expect(x < TERMINAL2.x0 - 2 || x > TERMINAL2.x1 + 2 || z < TERMINAL2.z0 - 2 || z > TERMINAL2.z1 + 2).toBe(true);
-  });
-  it("ends on Nova's plaza, away from the ship", () => {
-    const d = Math.hypot(BEAM_NOVA[0] - NOVA2.x, BEAM_NOVA[2] - NOVA2.z);
-    expect(d).toBeLessThan(NOVA2.plaza - 4);
-    expect(Math.hypot(BEAM_NOVA[0] - (NOVA2.x + NOVA2.pad.x), BEAM_NOVA[2] - (NOVA2.z + NOVA2.pad.z))).toBeGreaterThan(14);
-  });
-  it("rides end to end both ways and never dips under the pad", () => {
-    for (const up of [true, false]) {
-      const a = beamAt(0, up);
-      const b = beamAt(BEAM_T, up);
-      expect(up ? a : b).toEqual(BEAM_PORT);
-      expect(up ? b : a).toEqual(BEAM_NOVA);
-      for (let t = 0; t <= BEAM_T; t += 0.25) expect(beamAt(t, up)[1]).toBeGreaterThanOrEqual(BEAM_PORT[1] - 1e-9);
-    }
+  it("lands on Mars's pad, clear of Big Steel and the obelisk", () => {
+    // mars.ts: the pad is 16 m each side of the centre; Big Steel parks at
+    // (+9, +9) (City.tsx passes it to the launch site), the obelisk at (-9.6, -6.4).
+    const { x, z } = MARS.pad;
+    expect(Math.abs(x) + 3).toBeLessThan(16);
+    expect(Math.abs(z) + 3).toBeLessThan(16);
+    expect(Math.hypot(x - 9, z - 9)).toBeGreaterThan(10);
+    expect(Math.hypot(x + 9.6, z + 6.4)).toBeGreaterThan(10);
   });
 });

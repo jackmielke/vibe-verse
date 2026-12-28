@@ -88,6 +88,16 @@ uniform vec4 uHolo;          // the map over the table: where, how bright
 vec3 holoLight(vec3 p, vec3 n) {
   vec3 d = uHolo.xyz - p; float r2 = dot(d, d); float c = dot(n, d) * inversesqrt(max(r2, 1e-4)); return vec3(.05, .34, .86) * uHolo.w * .30 * clamp((c + .25) / 1.25, 0., 1.) / (r2 + .5);
 }
+uniform vec4 uDoor, uDoorAt;   // the way out: its light, and the cosine of how far it is open; where the hole is (x, z0, z1, height)
+/** Evening through the open door: soft from the sky, and one long bar of low sun across the floor. */
+vec3 doorLight(vec3 p, vec3 n) {
+  float gap = uDoorAt.z - uDoorAt.y, tip = uDoorAt.y + gap * uDoor.w, wide = uDoorAt.z - tip;
+  vec3 l = vec3(uDoorAt.x + .06, uDoorAt.w * .52, .5 * (tip + uDoorAt.z)) - p; float d2 = max(dot(l, l), .02), A = wide * uDoorAt.w; l *= inversesqrt(d2);
+  vec3 e = uDoor.rgb * clamp((dot(n, l) + .12) / 1.12, 0., 1.) * max(l.x, 0.) * A / (3.14159 * d2 + A);
+  vec3 s = normalize(vec3(-uSun.x, uSun.y, uSun.z)); float t = (uDoorAt.x - p.x) / s.x; vec3 q = p + s * t; float soft = .006 + t * .012;
+  float in_ = smoothstep(tip - soft, tip + soft, q.z) * smoothstep(uDoorAt.z + soft, uDoorAt.z - soft, q.z) * smoothstep(uDoorAt.w + soft, uDoorAt.w - soft, q.y);
+  return e + uSunE * max(dot(n, s), 0.) / 3.14159 * in_ * step(p.x, uDoorAt.x);
+}
 /** How much of the room's soft light bodies leave for a surface at p. */
 float beside(vec3 p, vec3 n) {
   float k = 1.;
@@ -197,6 +207,7 @@ void main() {
   E *= mix(k, clamp(ks, .2, 2.6), sunny);
 #endif
   if (uHolo.w > 0.) E += holoLight(vP, N) * mix(.35, 1., occ);
+  if (uDoor.w < 1.) E += doorLight(vP, N) * mix(.5, 1., occ);
   c += diffuse * E;
 #ifdef FUZZ
   c += uFuzz * mix(base, vec3(lum(base)), .3) * E * pow(1. - nv, 3.) * 1.6 + uFuzz * .02 * E * pow(1. - nv, 4.);
@@ -318,7 +329,7 @@ void main() {
   // Arriving: they settle out of gold dust, feet first.
   float edge = 0.; if (uBorn < 1.) { float h = (vP.y - uFloor) / uTall + (mottle(vP * 38.) - .5) * .22 + (mottle(vP * 9.) - .5) * .16, c = uBorn * 1.5 - .25; if (h > c) discard; edge = smoothstep(.16, 0., c - h) * smoothstep(1., .8, uBorn); }
   vec3 q = fwidth(N); float r = clamp(sqrt(sqrt(sq(uRough * uRough) + min(.18, .35 * dot(q, q)))), .08, 1.), nv = clamp(abs(dot(N, V)), .02, 1.);
-  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.); if (uHolo.w > 0.) E += holoLight(vP, N) * vec3(15., 4.4, 3.1);
+  vec3 w = whichProbe(vP), E = air(vP + N * .1, N) * 1.3, all = evenly(N, w); float ao = clamp(vAo, 0., 1.); if (uHolo.w > 0.) E += holoLight(vP, N) * vec3(15., 4.4, 3.1); if (uDoor.w < 1.) E += doorLight(vP, N);
   vec3 many = max(vec3(ao), ((ao * (2.0404 * base - .3324) - (4.7951 * base - .6417)) * ao + (2.7552 * base + .6903)) * ao);   // light that bounces inside a crease takes its colour
   float occ = clamp(lum(E) / max(lum(all), 1e-5), 0., 1.2) * ao; vec3 c = base * (1. - uMetal) * E * many, f0 = mix(vec3(.04), base, uMetal);
   float nl = dot(N, uSun), sun = 0.;
@@ -409,7 +420,7 @@ precision highp float;
 varying vec2 v;
 uniform sampler2D t0, t1, t2;
 uniform vec2 r0, r1, r2;
-uniform vec3 w;
+uniform vec3 w, tint;
 uniform vec2 px;
 uniform float uPlain;
 vec3 smoothed(sampler2D t, vec2 r) {
@@ -421,7 +432,7 @@ vec3 smoothed(sampler2D t, vec2 r) {
 }
 void main() {
   vec3 a = w.x > 0. ? smoothed(t0, r0) * w.x : vec3(0.), c = a;
-  if (w.y > 0.) c += smoothed(t1, r1) * w.y;
+  if (w.y > 0.) c += smoothed(t1, r1) * w.y * tint;
   if (w.z > 0.) c += smoothed(t2, r2) * w.z;
   gl_FragColor = vec4(c, dot(a, vec3(.2126, .7152, .0722)) );
 }
@@ -461,6 +472,16 @@ varying vec2 v;
 uniform sampler2D t, glow;
 uniform vec2 size;
 uniform float uExposure, uTime, uGrain, uFade, uBloom, uVig;
+// Walking through the door the page is the city's as well (threshold.ts). 0: all ours; 1: ours only through the doorway; 2: theirs where the open door is marked.
+uniform float uCut, uShow;
+uniform mat3 uRay;
+uniform vec3 uFrom;
+uniform vec4 uDoorAt;
+float hole(vec3 d, float x) {
+  if (uFrom.x <= x) return 1.; if (d.x > -1e-4) return 0.;
+  vec3 p = uFrom + d * ((x - uFrom.x) / d.x); vec2 w = vec2(length(vec2(dFdx(p.z), dFdy(p.z))), length(vec2(dFdx(p.y), dFdy(p.y)))) + 1e-5;
+  vec2 a = clamp(vec2(p.z - uDoorAt.y, p.y) / w + .5, 0., 1.), b = clamp(vec2(uDoorAt.z - p.z, uDoorAt.w - p.y) / w + .5, 0., 1.); return a.x * a.y * b.x * b.y;
+}
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 uniform sampler2D tFilm;
 /** Blender's AgX with a medium high contrast look, asked for 32 x 32 x 32 colours (scripts/lounge/film.py). */
@@ -474,6 +495,7 @@ void main() {
   vec2 q = (v - .5) * vec2(size.x / size.y, 1.); float vig = 1. / pow(1. + dot(q, q) * .32 * uVig, 2.); c *= vig * uExposure;
   c = film(c); float g = hash(gl_FragCoord.xy + fract(uTime * 7.13) * 311.) + hash(gl_FragCoord.yx + fract(uTime * 3.7) * 173.) - 1.;
   c += g * uGrain * (1. - .6 * abs(2. * dot(c, vec3(.333)) - 1.)); c += (hash(gl_FragCoord.xy + 5.) - .5) / 255.;
-  gl_FragColor = vec4(c * uFade, 1.);
+  float a = uShow; if (uCut > 1.5) a *= 1. - clamp(-texture2D(t, v).a / 60., 0., 1.); else if (uCut > .5) { vec3 d = uRay * vec3(v * 2. - 1., 1.); a *= hole(d, uDoorAt.x) * hole(d, uDoorAt.x + .25); }
+  gl_FragColor = vec4(c * uFade * a, a);
 }
 `;

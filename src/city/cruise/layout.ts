@@ -119,8 +119,22 @@ export const POOL = { x0: SUPER.x0, x1: SUPER.x0 + 14, hz: 8, floor: SUN - 1 } a
 export const FUNNEL = { x0: -14, x1: 0, hz: 4.5, top: SUN + 12 } as const;
 /** The padel court between the funnel and the lounge. */
 export const COURT = { x0: 5, x1: 31, hz: 6 } as const;
-/** The Owner's Lounge: a glass pavilion on the sun deck, doors fore and aft. */
-export const LOUNGE = { x0: 38, x1: 54, hz: 8, h: 4, door: 1.6 } as const;
+/**
+ * The Owner's Lounge: the photoreal room (src/lounge) from outside, wall for
+ * wall. `x` is where the room's own middle stands; every other number is in the
+ * room's metres, so a spot in there is the same spot out here (`fromRoom`).
+ * Glass towards the stern at -6.1, the door in the forward wall.
+ */
+export const LOUNGE = { x: 44.6, x0: -6.1, x1: 6.25, hz: 4.8, h: 3.14, roof: { x0: -8.35, x1: 6.95, hz: 6.2, top: 3.44 }, rail: { x: -8.24, hz: 6.1 }, door: { z0: -4.17, z1: -3.27, h: 2.2, leaf: 6 } } as const;
+/** A point of the photoreal room, in the city. */
+export const fromRoom = (x: number, y: number, z: number): [number, number, number] => [wx(LOUNGE.x + x), SUN + y, wz(z)];
+/** How far (x, z) is from the pavilion's walls, 0 inside them. */
+export function offLounge(x: number, z: number): number {
+  const rx = x - wx(LOUNGE.x), rz = z - SHIP.z;
+  return Math.hypot(Math.max(LOUNGE.rail.x - rx, 0, rx - LOUNGE.x1), Math.max(Math.abs(rz) - LOUNGE.hz, 0));
+}
+/** The hedges down both sides of the lounge, in the room's metres. */
+export const PLANTER = { x0: -5.4, x1: 5.4, z0: 4.95, z1: 5.6, h: 0.95 } as const;
 /** The bridge, forward on the sun deck, with wings out over the sides. */
 export const BRIDGE = { x0: 58, x1: SUPER.x1, hz: SUPER.hz, h: 3.7, door: 1.4, wingX0: 60, wingX1: 70, wingHz: HALF_B + 0.8 } as const;
 /**
@@ -219,7 +233,7 @@ export const SPOTS: Spot[] = [
   { id: "tender-ship", name: "Tender platform", emoji: "🛥️", verb: "Tender back to Vibe City", x: wx(PLATFORM.x0 + 2), y: PLATFORM.top, z: wz(0) },
   { id: "heli", name: "Helipad", emoji: "🚁", verb: "Fly the helicopter", x: wx(HELIPAD.x), y: MAIN, z: wz(HELIPAD.z), reach: 6 },
   { id: "helm", name: "The Bridge", emoji: "📯", verb: "Sound the horn", x: wx(BRIDGE.x1 - 2.4), y: SUN, z: wz(0) },
-  { id: "lounge", name: "The Owner's Lounge", emoji: "🥃", verb: "Step inside the lounge", x: wx((LOUNGE.x0 + LOUNGE.x1) / 2), y: SUN, z: wz(0), reach: LOUNGE.hz + 2 },
+  { id: "lounge", name: "The Owner's Lounge", emoji: "🥃", verb: "Open the door", x: wx(LOUNGE.x + LOUNGE.x1 + 0.9), y: SUN, z: wz(-3.72), reach: 3.4 },
   { id: "plaque", name: "Founders' Plaque", emoji: "🌐", verb: "Read the plaque", x: wx(-97), y: MAIN, z: wz(-7) },
   { id: "board", name: "Voyage Board", emoji: "🗺️", verb: "Read the voyage board", x: wx(-97), y: MAIN, z: wz(7) },
   { id: "pool", name: "The Infinity Pool", emoji: "🏊", verb: "Take a dip", x: wx(POOL.x1 + 1.2), y: SUN, z: wz(0) },
@@ -259,7 +273,7 @@ export function deckName(x: number, z: number, y: number): string {
   if (y >= SUN - 1.3) {
     if (lx < POOL.x1 && y < SUN - 0.3) return "Deck 11 · In the Infinity Pool";
     if (lx > BRIDGE.x0 && y < SUN + 3) return "Deck 11 · The Bridge";
-    if (lx > LOUNGE.x0 && lx < LOUNGE.x1) return "Deck 11 · The Owner's Lounge";
+    if (offLounge(x, z) < 5) return "Deck 11 · The Owner's Lounge";
     return "Deck 11 · Sun Deck";
   }
   const t = TERRACES.find((t) => Math.abs(y - t.top) < 1.2);
@@ -399,15 +413,17 @@ export function shipBoxes(): WorldBox[] {
   out.push(box(FUNNEL.x0, FUNNEL.x1, -FUNNEL.hz, FUNNEL.hz, SUN, FUNNEL.top));
   // ---- The Owner's Lounge: glass walls with doors fore and aft, and a roof.
   {
-    const { x0, x1, hz, h, door } = LOUNGE;
-    const g = 0.12;
-    out.push(box(x0, x1, -hz - g, -hz + g, SUN, SUN + h));
-    out.push(box(x0, x1, hz - g, hz + g, SUN, SUN + h));
-    for (const x of [x0, x1]) {
-      out.push(box(x - g, x + g, -hz, -door, SUN, SUN + h));
-      out.push(box(x - g, x + g, door, hz, SUN, SUN + h));
+    // The room inside is the photoreal one, so out here it is one solid block:
+    // the door is the only way in. The roof can be stood on.
+    const { x, x0, x1, hz, h, roof, rail: r } = LOUNGE;
+    out.push(box(x + x0, x + x1, -hz, hz, SUN, SUN + h));
+    out.push(box(x + roof.x0, x + roof.x1, -roof.hz, roof.hz, SUN + h, SUN + roof.top));
+    rail(out, x + r.x, -r.hz, x + r.x, r.hz, SUN);
+    for (const s of [1, -1]) {
+      rail(out, x + r.x, s * r.hz, x + x0, s * r.hz, SUN);
+      rail(out, x + x0, s * hz, x + x0, s * r.hz, SUN);
+      out.push(box(x + PLANTER.x0, x + PLANTER.x1, s * PLANTER.z0, s * PLANTER.z1, SUN, SUN + PLANTER.h));
     }
-    out.push(box(x0 - 0.6, x1 + 0.6, -hz - 0.6, hz + 0.6, SUN + h, SUN + h + 0.35));
   }
   // ---- The bridge: walls, a door aft, open sides onto the wings, a roof.
   {
