@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-28T04:10:42.220Z",
+ "generated": "2026-12-28T04:49:23.082Z",
  "site": "https://myvibeverse.com",
  "repo": "jackmielke/vibe-verse",
  "worlds": [
@@ -4550,6 +4550,14 @@
  "whatsNew": [
   {
    "date": "2026-12-28",
+   "emoji": "📈",
+   "title": "Vibe Biz grows up: carts across the city, the Business News, and a market",
+   "body": "Four carts are for sale out in Vibe City now: a hot dog cart on Vibe Pier, churros at Vibe Park, gelato at the Vibe '64 Fair and surf rentals at the marina. Every six hours the Business News brings luck and trouble (heat waves, viral videos, raccoons, Bureau inspections), your shops earn stars when you look after them and lose them when you don't, prices move every day so you can buy low and sell high, and insurance covers the worst of it. Tap My businesses on any shop's card to see your whole empire.",
+   "route": "/city?spawn=biz",
+   "world": "Vibe City"
+  },
+  {
+   "date": "2026-12-28",
    "emoji": "⚡",
    "title": "Vibe City's loading screen answers taps",
    "body": "The city now gets its graphics ready in the background before it draws, so the loading screen no longer freezes for a few seconds and New, Search and the rest of the top bar open as soon as you tap them. What's New also scrolls cleaner, with each day's heading sitting flush under the title.",
@@ -5019,14 +5027,6 @@
    "body": "A new game where you ride an orca (or a dolphin) as your own character, across a night sea that glows wherever you swim, under an aurora and a giant moon. Hold dive and let go to breach sky high, spin and flip, land it clean, and swim through rings of light to keep the tide alive. The cameras cut like a film, with slow motion on every big breach.",
    "route": "/glowtide",
    "world": "Glowtide"
-  },
-  {
-   "date": "2026-12-22",
-   "emoji": "📍",
-   "title": "Vibey knows where you are",
-   "body": "Ask Vibey now shows exactly where you are under its name, down to the part of the game: the mode you picked, which round of a boss fight, or the nearest place in Vibe City. It sends that, the words on your screen and a screenshot of what you were looking at with every ask, so \"make this boss explode\" lands in the right spot. Tap the camera to stop the screenshot, or the arrow to take it again.",
-   "route": null,
-   "world": null
   }
  ]
 }
