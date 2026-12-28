@@ -21,6 +21,7 @@ export default function WhatsNewList({
   compact = false,
   fresh: freshOverride,
   days: initialDays = compact ? 3 : Infinity,
+  edge = false,
 }: {
   entries?: WhatsNewEntry[];
   /** Called when a "Try it" link is followed, so a sheet can close itself. */
@@ -30,6 +31,12 @@ export default function WhatsNewList({
   fresh?: Set<string>;
   /** How many days to draw before "Show older updates". */
   days?: number;
+  /**
+   * The day headings run the full width of a scroller with px-5 and no top
+   * padding (the sheet), so a stuck heading meets the sheet's header with no
+   * strip of picture above it or beside it (Jack, Dec 28 2026).
+   */
+  edge?: boolean;
 }) {
   // Read once, before the parent marks everything seen, so the dots stay put
   // for this visit. The film is captured the same way: opening this list is
@@ -49,7 +56,7 @@ export default function WhatsNewList({
   return (
     <>
     {featured && (
-      <div className="mb-7">
+      <div className={edge ? "mb-7 pt-3" : "mb-7"}>
         <h3 className="mb-2 flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-200/90">
           <span
             aria-hidden
@@ -64,7 +71,13 @@ export default function WhatsNewList({
     <ol className="wn-list space-y-7">
       {days.map((day) => (
         <li key={day.date}>
-          <h3 className={`sticky top-0 z-10 -mx-1 mb-3 px-1 py-1 text-[11px] ${compact ? "bg-[#0b0d18]" : "bg-[#0b0f1f]/90 backdrop-blur"} font-heading font-semibold uppercase tracking-[0.14em] text-white/55`}>
+          <h3
+            className={`sticky top-0 z-10 mb-3 text-[11px] ${
+              edge
+                ? "-mx-5 border-b border-white/[0.06] bg-[#0b0f1f] px-5 py-2.5"
+                : `-mx-1 px-1 py-1 ${compact ? "bg-[#0b0d18]" : "bg-[#0b0f1f]/90 backdrop-blur"}`
+            } font-heading font-semibold uppercase tracking-[0.14em] text-white/55`}
+          >
             {dayLabel(day.date, !day.date.startsWith(thisYear))}
           </h3>
           {(() => {
