@@ -82,3 +82,6 @@ verify_jwt = false
 
 [functions.vibe-stars]
 verify_jwt = false
+
+[functions.vibe-biz]
+verify_jwt = false

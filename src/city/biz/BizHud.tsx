@@ -109,7 +109,7 @@ function Portfolio(props: { p: BizPortfolio; onClose: () => void }) {
           <div key={m.id} className="flex justify-between gap-2">
             <span className="truncate">
               {m.emoji} {m.kind}
-              {m.owned ? " ✓" : ""}
+              {m.owned ? " ✓" : m.owner ? ` · ${m.owner}` : ""}
             </span>
             <span className="whitespace-nowrap">
               {m.price} <Trend t={m.trend} />
@@ -185,13 +185,24 @@ export function BizHud(props: { biz: React.MutableRefObject<Biz | null>; isTouch
           <div className="flex-1 min-w-0">
             <div className="font-bold truncate">{ui.name}</div>
             <div className="text-[10px] uppercase tracking-[0.18em] opacity-70">
-              {ui.owned ? `${ui.kind} · ${ui.level}` : `For sale · ${ui.where}`}
+              {ui.owned ? `${ui.kind} · ${ui.level}` : ui.ownerName ? `${ui.kind} · owned by ${ui.ownerName}` : `For sale · ${ui.where}`}
             </div>
           </div>
           <div className="text-xs opacity-80 whitespace-nowrap">{ui.balance} ✦</div>
         </div>
 
-        {!ui.owned ? (
+        {!ui.owned && ui.ownerName ? (
+          <div className="mt-2 text-xs opacity-90">
+            <b>{ui.ownerName}</b> runs this one ({ui.level}, <Stars n={ui.stars} />).{" "}
+            {ui.protectedH > 0 ? (
+              <>They only just bought it: anybody can buy them out in {ui.protectedH}h.</>
+            ) : (
+              <>
+                Buy them out for <b>{ui.buyout} ✦</b>, one and a half times what it's worth. They get paid, you get the business as it stands.
+              </>
+            )}
+          </div>
+        ) : !ui.owned ? (
           <div className="mt-2 text-xs opacity-90">
             Earns about <b>{ui.rate} ✦ an hour</b> while you're away (the till holds 4 hours){ui.kiosk ? "" : ", plus tips if you serve the line yourself"}. Market price today{" "}
             <b>{ui.market} ✦</b> <Trend t={ui.trend} />. The news, the weather and your stars move the takings.
@@ -266,15 +277,19 @@ export function BizHud(props: { biz: React.MutableRefObject<Biz | null>; isTouch
           </form>
         ) : (
           <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-            {!ui.owned && (
+            {!ui.owned && ui.shared && !ui.signedIn && <div className="text-xs opacity-80 text-center w-full">Sign in (profile menu) to own a business. Every one has one owner, for everybody.</div>}
+            {!ui.owned && ui.atMax && <div className="text-xs opacity-80 text-center w-full">You own 3 businesses, the most anybody may. Sell one to buy another.</div>}
+            {!ui.owned && !(ui.shared && !ui.signedIn) && !ui.atMax && !(ui.ownerName && ui.protectedH > 0) && (
               <button
-                className={`${btn} bg-amber-300 text-black border-amber-200`}
+                disabled={ui.busy}
+                className={`${btn} ${ui.confirmBuyout ? "bg-red-400 text-white border-red-300" : "bg-amber-300 text-black border-amber-200"} disabled:opacity-60`}
                 onClick={(e) => {
                   biz?.buy(ui.id);
                   blur(e);
                 }}
               >
-                Buy for {ui.price} ✦{k("E")}
+                {ui.ownerName ? (ui.confirmBuyout ? `Sure? Buy out for ${ui.buyout} ✦` : `Buy out for ${ui.buyout} ✦`) : `Buy for ${ui.price} ✦`}
+                {k("E")}
               </button>
             )}
             {ui.owned && ui.canServe && (

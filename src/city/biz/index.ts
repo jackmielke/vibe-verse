@@ -28,6 +28,9 @@ import type { WorldBox } from "@/components/city/cardboardIsland";
 import { buildCivilian, buildPet, type Pet, type Walker } from "@/city/quests/npc";
 import {
   ACT_R,
+  ALL_IDS,
+  DAY_CAP,
+  tipFor,
   BACK_Z,
   BIZ,
   BIZ_CENTRE,
@@ -78,6 +81,8 @@ import {
   type BizSave,
 } from "./layout";
 import { WHERE_NAME, shiftOf, type BizWhere } from "./news";
+import { localLink, serverLink, takeLocalWinnings, type PublicShop, type TownAct, type TownLink } from "./shared";
+import { MAX_OWNED } from "../../../supabase/functions/vibe-biz/town.ts";
 
 export { BIZ_RESERVE } from "./layout";
 
@@ -124,6 +129,19 @@ export interface BizUi {
   insureCost: number | null;
   /** The sell button was pressed once and is waiting for a second press. */
   confirmSell: boolean;
+  /** One city for everybody (the server answers), or this device only. */
+  shared: boolean;
+  signedIn: boolean;
+  /** Somebody else owns it: their name, what it costs to buy them out, and hours until you may. */
+  ownerName: string | null;
+  buyout: number;
+  protectedH: number;
+  /** The buy button was pressed once on somebody else's business and waits for a second press. */
+  confirmBuyout: boolean;
+  /** Waiting on the server. */
+  busy: boolean;
+  /** You own as many as anybody may. */
+  atMax: boolean;
 }
 
 export interface BizPortfolio {
@@ -139,7 +157,8 @@ export interface BizPortfolio {
   /** Minutes until the next shift's paper. */
   nextIn: number;
   /** Every business in town, owned or not, for the market list. */
-  market: Array<{ id: BizId; emoji: string; kind: string; where: string; price: number; trend: number; owned: boolean }>;
+  market: Array<{ id: BizId; emoji: string; kind: string; where: string; price: number; trend: number; owned: boolean; owner: string | null }>;
+  shared: boolean;
 }
 
 /** Where a cart stands in the world. City supplies them, since it knows the places. */
@@ -162,6 +181,8 @@ export interface BizHost {
   sound?(k: "coin" | "buy" | "pop"): void;
   /** The walkable floor under a point (null until the world's collision exists). Carts settle onto it. */
   floor?(x: number, z: number, y: number): number | null;
+  /** The wallet moved on the server (shared city): fold it into the mirror. */
+  refresh?(): void;
 }
 
 export const KIOSK_R = 3.4;
@@ -195,6 +216,10 @@ export interface Biz {
   age(hours: number): void;
   /** Dev: forget everything you own. */
   reset(): void;
+  /** Ask the shared city again now. */
+  sync(): Promise<void>;
+  /** "shared" once the server (or ?biz=local) answers, else "device". */
+  mode(): "shared" | "device";
   dispose(): void;
 }
 
@@ -437,7 +462,30 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       return sanitize(null, Date.now());
     }
   })();
+  // ---- One city for everybody ---------------------------------------------------
+  // Until the server answers, the row is the per-device game it always was. Once
+  // it answers, `save.shops` holds only what is yours (as the server has it),
+  // `others` what somebody else owns, and every action asks the server.
+  const params = new URLSearchParams(typeof location !== "undefined" ? location.search : "");
+  const localAs = params.get("bizas");
+  const link: TownLink | null =
+    params.get("biz") === "device"
+      ? null
+      : params.get("biz") === "local"
+        ? localLink(
+            { ref: `local:${localAs || "me"}`, name: localAs || host.playerName() || "You" },
+            { get: () => host.balance(), add: (n) => (n >= 0 ? host.earn(n, "Vibe Biz") : host.spend(-n)) },
+          )
+        : serverLink();
+  let shared = false;
+  let signedIn = false;
+  let busy = false;
+  let others: Partial<Record<BizId, PublicShop>> = {};
+  let town: Partial<Record<BizId, PublicShop>> = {};
+  const SEEN_KEY = "city.biz.lostSeen";
+
   const persist = () => {
+    if (shared) return;
     try {
       localStorage.setItem(STORE, JSON.stringify(save));
     } catch {
@@ -866,8 +914,15 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     paintBoard(b.g, b.c.width, b.c.height, def, price);
     b.tex.needsUpdate = true;
   };
+  /** Whoever has it, you or somebody else: what the building shows. */
+  const occ = (id: BizId): { name: string; lvl: number } | null => {
+    const m = save.shops[id];
+    if (m) return m;
+    const o = others[id];
+    return o ? { name: o.name ?? defOf(id).kind, lvl: o.lvl } : null;
+  };
   const refresh = (s: ShopVis) => {
-    const own = save.shops[s.def.id];
+    const own = occ(s.def.id);
     const key = own ? `${own.name}|${own.lvl}` : "-";
     if (key !== s.painted) {
       s.painted = key;
@@ -891,7 +946,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     if (s.helper) s.helper.group.visible = wantHelper;
   };
   const refreshKiosk = (k: KioskVis) => {
-    const own = save.shops[k.def.id];
+    const own = occ(k.def.id);
     const key = own ? `${own.name}|${own.lvl}` : "-";
     if (key !== k.painted) {
       k.painted = key;
@@ -925,6 +980,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
   // ---- Actions -----------------------------------------------------------------
   const rowOf = (id: BizId) => shops.find((s) => s.def.id === id);
   const doBuy = (id: BizId): boolean => {
+    if (shared) return sharedBuy(id);
     const def = defOf(id);
     if (!def || save.shops[id]) return false;
     const now = Date.now();
@@ -957,6 +1013,15 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
   const doCollect = (id: BizId): number => {
     const own = save.shops[id];
     if (!own) return 0;
+    if (shared) {
+      const guess = Math.min(Math.floor(till(defOf(id), own, Date.now())), roomToday(save, Date.now()));
+      sharedSimple(id, { kind: "collect" }, (r, name) => {
+        host.sound?.("coin");
+        setFlash(`+${r.pay} ✦ from the till`);
+        void name;
+      });
+      return guess;
+    }
     const now = Date.now();
     if (roomToday(save, now) <= 0) {
       setFlash("Business is capped for today");
@@ -979,6 +1044,15 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     if (!s || !save.shops[id]) return 0;
     const c = serveFront(s);
     if (!c) return 0;
+    if (shared) {
+      const line = `"${s.def.thanks[Math.floor(rnd() * s.def.thanks.length)]}"`;
+      setFlash(line);
+      sharedSimple(id, { kind: "serve" }, (r) => {
+        if (r.pay > 0) host.sound?.("coin");
+        setFlash(`${line}${r.pay > 0 ? `  +${r.pay} ✦` : ""}`);
+      });
+      return tipFor(s.def, save.shops[id]!.lvl);
+    }
     const n = serveTip(save, id, Date.now());
     persist();
     if (n > 0) {
@@ -994,6 +1068,14 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     if (!def || !own) return false;
     const cost = upgradeCost(def, own.lvl);
     if (cost == null) return false;
+    if (shared) {
+      return sharedSimple(id, { kind: "upgrade" }, (_r, name) => {
+        const lv = LEVELS[save.shops[id]?.lvl ?? 0];
+        host.sound?.("buy");
+        host.say(`${def.emoji} ${name}: ${lv.name}`, (save.shops[id]?.lvl ?? 0) === 1 ? "Somebody helps out now. Takings doubled." : "Neon on, five stars on the sign, and the line moves faster.");
+        setFlash(lv.name + "!");
+      });
+    }
     if (!host.spend(cost)) {
       host.say("Not enough coins", `${LEVELS[own.lvl + 1].verb} costs ${cost} ✦.`);
       setFlash(`Need ${cost} ✦`);
@@ -1026,6 +1108,20 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     }
     sellArm = null;
     const name = own.name;
+    if (shared) {
+      const row0 = rowOf(id);
+      return sharedSimple(id, { kind: "sell" }, (r) => {
+        if (row0) {
+          for (const c of row0.queue) c.st = "out";
+          row0.queue.length = 0;
+        }
+        host.sound?.("buy");
+        host.say(`${def.emoji} Sold ${name} for ${r.pay} ✦`, "It's back on the market for anybody to buy.");
+        setFlash(`Sold for ${r.pay} ✦`);
+      })
+        ? 1
+        : 0;
+    }
     const r = sell(save, id, Date.now());
     persist();
     refreshId(id);
@@ -1051,6 +1147,12 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       return false;
     }
     const cost = insureCost(def);
+    if (shared) {
+      return sharedSimple(id, { kind: "insure" }, () => {
+        host.sound?.("pop");
+        setFlash("🛡️ Insured for 3 more days");
+      });
+    }
     if (!host.spend(cost)) {
       host.say("Not enough coins", `Three days of cover costs ${cost} ✦.`);
       setFlash(`Need ${cost} ✦`);
@@ -1060,6 +1162,161 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     persist();
     host.sound?.("pop");
     setFlash("🛡️ Insured for 3 more days");
+    return true;
+  };
+
+  // ---- The shared city's actions -----------------------------------------------
+  /** Fold the server's view of the town in. */
+  const absorb = (list: PublicShop[]) => {
+    const before = new Set(ALL_IDS.filter((id) => !!occ(id)).map((id) => `${id}:${occ(id)!.name}:${occ(id)!.lvl}`));
+    const mine: BizSave["shops"] = {};
+    const theirs: typeof others = {};
+    const all: typeof town = {};
+    for (const p of list) {
+      if (!ALL_IDS.includes(p.id)) continue;
+      all[p.id] = p;
+      if (p.mine && p.s) mine[p.id] = p.s;
+      else if (p.ownerName) theirs[p.id] = p;
+    }
+    save.shops = mine;
+    others = theirs;
+    town = all;
+    for (const id of ALL_IDS) {
+      const o = occ(id);
+      if (!before.has(o ? `${id}:${o.name}:${o.lvl}` : "") || !o) refreshId(id);
+    }
+  };
+  const setRoom = (room: number) => {
+    save.day = new Date().toISOString().slice(0, 10);
+    save.paid = Math.max(0, DAY_CAP - room);
+  };
+  const lostSeen = () => Number(localStorage.getItem(SEEN_KEY) || 0) || Date.now() - 86_400_000;
+  let syncing = false;
+  const sync = async () => {
+    if (!link || syncing) return;
+    syncing = true;
+    try {
+      const v = await link.list(lostSeen());
+      const first = !shared;
+      shared = true;
+      signedIn = v.signedIn;
+      absorb(v.shops);
+      setRoom(v.room);
+      if (first) bringLocalShopsAcross();
+      if (v.lost.length) {
+        localStorage.setItem(SEEN_KEY, String(Date.now()));
+        const total = v.lost.reduce((a, l) => a + l.amount, 0);
+        host.say(`💼 ${v.lost[0].memo}`, v.lost.length > 1 ? `${v.lost.length} buyouts while you were away. You were paid ${total} ✦ in all.` : `You were paid ${total} ✦ for it.`);
+        if (link.kind === "local") {
+          const n = takeLocalWinnings(`local:${localAs || "me"}`);
+          if (n > 0) host.earn(n, "Bought out");
+        } else host.refresh?.();
+      } else if (!localStorage.getItem(SEEN_KEY)) localStorage.setItem(SEEN_KEY, String(Date.now()));
+    } catch {
+      /* not reachable: stay as we are (the device game until it answers) */
+    } finally {
+      syncing = false;
+    }
+  };
+  /**
+   * Shops bought on this device before the city was shared are bought back at
+   * what they cost (through the city's usual jar), once, so nobody is out of
+   * pocket. The businesses themselves are back on the shared market.
+   */
+  const bringLocalShopsAcross = () => {
+    let old: BizSave;
+    try {
+      old = sanitize(JSON.parse(localStorage.getItem(STORE) || "null"), Date.now());
+    } catch {
+      return;
+    }
+    const ids = ALL_IDS.filter((id) => old.shops[id]);
+    if (!ids.length) return;
+    const back = ids.reduce((a, id) => a + (old.shops[id]!.paid + old.shops[id]!.up), 0);
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ ...old, shops: {} }));
+      localStorage.setItem(`${STORE}.moved`, String(Date.now()));
+    } catch {
+      return;
+    }
+    if (back > 0) host.earn(back, "Vibe Biz bought back");
+    host.say("📈 Vibe Biz is one city for everybody now", `Your ${ids.length === 1 ? defOf(ids[0]).kind : `${ids.length} businesses`} went back on the market and you got the ${back} ✦ you paid. Every business has one owner now, and you can buy somebody out.`);
+  };
+  /** One action on the server. Resolves to the result, or null after telling the player why not. */
+  const remote = async (id: BizId, a: TownAct): Promise<{ pay: number; charge: number; msg: string } | null> => {
+    if (!link) return null;
+    if (!signedIn && a.kind === "buy") {
+      host.say("Sign in to own a business", "Vibe Biz is one city for everybody now, so every business belongs to an account. Sign in from the profile menu, then come back.");
+      setFlash("Sign in to buy");
+      return null;
+    }
+    busy = true;
+    try {
+      const r = await link.act(id, a);
+      town[id] = r.shop;
+      if (r.shop.mine && r.shop.s) {
+        save.shops[id] = r.shop.s;
+        delete others[id];
+      } else {
+        delete save.shops[id];
+        if (r.shop.ownerName) others[id] = r.shop;
+        else delete others[id];
+      }
+      setRoom(r.room);
+      refreshId(id);
+      if (link.kind === "server") host.refresh?.();
+      return r;
+    } catch (e) {
+      const why = (e as Error).message || "try again";
+      setFlash(why.charAt(0).toUpperCase() + why.slice(1));
+      host.sound?.("pop");
+      void sync();
+      return null;
+    } finally {
+      busy = false;
+    }
+  };
+  let buyArm: { id: BizId; until: number } | null = null;
+  const sharedBuy = (id: BizId): boolean => {
+    const def = defOf(id);
+    const theirs = others[id];
+    if (theirs) {
+      const now = Date.now();
+      if (theirs.protectedUntil > now) {
+        setFlash(`${theirs.ownerName} only just bought it. Buyouts open in ${Math.ceil((theirs.protectedUntil - now) / 3_600_000)}h`);
+        return false;
+      }
+      const t = performance.now();
+      if (!buyArm || buyArm.id !== id || buyArm.until < t) {
+        buyArm = { id, until: t + 4000 };
+        setFlash(`Press again to buy ${theirs.ownerName} out for ${theirs.buyout} ✦`);
+        return false;
+      }
+      buyArm = null;
+    }
+    setFlash(theirs ? "Making them an offer..." : "Signing the papers...");
+    void remote(id, { kind: "buy" }).then((r) => {
+      if (!r) return;
+      const own = save.shops[id];
+      host.sound?.("buy");
+      host.say(
+        `${def.emoji} ${theirs ? `You bought out ${theirs.ownerName}!` : `You own ${own?.name ?? def.kind}!`}`,
+        theirs
+          ? `It's yours for ${r.charge} ✦, level, stars and all. ${theirs.ownerName} was paid for it. Nobody can buy you out for 24 hours.`
+          : "Everybody in Vibe City sees your name on it now. Keep the stars up, and watch out: after a day, anybody can buy you out for one and a half times what it's worth.",
+      );
+      setFlash(theirs ? "It's yours now." : "SOLD! It's yours.");
+      const row = rowOf(id);
+      if (row && !theirs) {
+        row.nextAt = 0;
+        for (let k = 0; k < QUEUE_MAX; k++) enqueue(row, k < 2);
+      }
+    });
+    return true;
+  };
+  const sharedSimple = (id: BizId, a: TownAct, done: (r: { pay: number; charge: number; msg: string }, name: string) => void): boolean => {
+    const name = save.shops[id]?.name ?? defOf(id).kind;
+    void remote(id, a).then((r) => r && done(r, name));
     return true;
   };
 
@@ -1088,7 +1345,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       kind: def.kind,
       emoji: def.emoji,
       owned: !!own,
-      name: own?.name ?? def.kind,
+      name: own?.name ?? others[def.id]?.name ?? def.kind,
       price: marketPrice(def, now),
       level: LEVELS[lvl].name,
       lvl,
@@ -1115,6 +1372,14 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       insuredH: own && insuredAt(own, now) ? Math.ceil((own.ins - now) / 3_600_000) : 0,
       insureCost: own && canInsure(own, now) ? insureCost(def) : null,
       confirmSell: !!sellArm && sellArm.id === def.id && sellArm.until > performance.now(),
+      shared,
+      signedIn: shared ? signedIn : true,
+      ownerName: others[def.id]?.ownerName ?? null,
+      buyout: others[def.id]?.buyout ?? 0,
+      protectedH: others[def.id] && others[def.id]!.protectedUntil > now ? Math.ceil((others[def.id]!.protectedUntil - now) / 3_600_000) : 0,
+      confirmBuyout: !!buyArm && buyArm.id === def.id && buyArm.until > performance.now(),
+      busy,
+      atMax: shared && Object.keys(save.shops).length >= MAX_OWNED,
     };
   };
 
@@ -1148,7 +1413,8 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       news: shiftNews(sh).map((e) => ({ emoji: e.emoji, headline: e.headline, blurb: e.blurb, good: e.good })),
       forecast: { emoji: next.emoji, headline: next.headline },
       nextIn: Math.ceil(((sh + 1) * (6 * 3_600_000) - now) / 60_000),
-      market: ALL.map((d) => ({ id: d.id, emoji: d.emoji, kind: d.kind, where: WHERE_NAME[d.where as BizWhere], price: marketPrice(d, now), trend: Math.round(marketTrend(d, now) * 1000) / 1000, owned: !!save.shops[d.id] })),
+      market: ALL.map((d) => ({ id: d.id, emoji: d.emoji, kind: d.kind, where: WHERE_NAME[d.where as BizWhere], price: marketPrice(d, now), trend: Math.round(marketTrend(d, now) * 1000) / 1000, owned: !!save.shops[d.id], owner: others[d.id]?.ownerName ?? null })),
+      shared,
     };
   };
 
@@ -1159,6 +1425,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     const id = i >= 0 ? shops[i].def.id : k!.def.id;
     const own = save.shops[id];
     if (!own) return doBuy(id), true;
+    if (busy) return true;
     if (i >= 0 && behindCounter(i, p.x, p.z) && shops[i].queue.some((c) => c.st === "wait" && c.slot === 0)) return doServe(id), true;
     doCollect(id);
     return true;
@@ -1188,9 +1455,18 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
   // ---- Frame -----------------------------------------------------------------
   let night = false;
   let clock = 0;
+  let pollT = 0;
   const update = (dt: number, player: THREE.Vector3, o: { night: boolean }) => {
     playerAt = player;
     if (flashT > 0) flashT -= dt;
+    // The shared city: look again often while near a business, now and then otherwise.
+    pollT -= dt;
+    if (pollT <= 0) {
+      const nearRow = (player.x - BIZ_CENTRE.x) ** 2 + (player.z - BIZ_CENTRE.z) ** 2 < 60 * 60;
+      const nearCart = kiosks.some((k) => (player.x - k.site.x) ** 2 + (player.z - k.site.z) ** 2 < 40 * 40);
+      pollT = !shared ? 60 : nearRow || nearCart ? 20 : 120;
+      void sync();
+    }
     // A new shift's paper, and a new day's prices on the boards.
     const nowMs = Date.now();
     const sh = shiftOf(nowMs);
@@ -1221,7 +1497,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
           k.box.base = h;
         }
       }
-      const own = save.shops[k.def.id];
+      const own = occ(k.def.id);
       k.glow.emissiveIntensity = own ? (o.night ? 2.2 : 0.6) : 0;
       k.sign.mat.emissiveIntensity = own ? (o.night ? 0.6 : 0.1) : 0;
       if (k.vendor?.group.visible) {
@@ -1235,7 +1511,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
     clock += dt;
     if (o.night !== night) night = o.night;
     for (const s of shops) {
-      const own = save.shops[s.def.id];
+      const own = occ(s.def.id);
       // Shutter rolls up into the band over the opening.
       const want = own ? 1 : 0;
       s.open += (want - s.open) * Math.min(1, dt * 1.6);
@@ -1343,6 +1619,7 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       own.name = cleanName(name, own.name);
       persist();
       refreshId(id);
+      if (shared) sharedSimple(id, { kind: "rename", name: own.name }, () => setFlash("Renamed"));
     },
     ui,
     portfolio,
@@ -1352,6 +1629,8 @@ export function buildBiz(host: BizHost, opts: { lowDetail?: boolean; sites?: Par
       return ALL.filter((d) => save.shops[d.id]).map((d) => ({ id: d.id, name: save.shops[d.id]!.name, till: Math.floor(till(d, save.shops[d.id]!, now)) }));
     },
     update,
+    sync: () => sync(),
+    mode: () => (shared ? "shared" : "device"),
     debug: () => ({ save: JSON.parse(JSON.stringify(save)), queues: shops.map((s) => s.queue.length), customers: pool.filter((c) => c.st !== "idle").length, helpers: shops.map((s) => !!s.helper?.group.visible) }),
     age(hours) {
       for (const d of ALL) {

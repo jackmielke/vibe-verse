@@ -904,11 +904,28 @@ Those are list prices: what you pay is today's market price.
   1.3x by UTC day, the same for everybody. Selling (two presses) pays the
   value (market price plus half the upgrades, scaled by stars) plus the till.
   Insurance is 12% of list for three days, stacking to a week.
-- **Still per device** (localStorage `city.biz`, old saves load as three stars,
-  uninsured), so other players see everything For Sale. Coins go through the
-  city jar mirror, capped at `DAY_CAP` (400) a UTC day from tills and tips;
-  sales are not capped here but the server's daily city cap still applies. A
-  shared economy needs a table and a function, and Jack's OK.
+- **One shared city** (Jack, Dec 28 2026: "Shared city, one owner each").
+  Every business has one owner for everybody: the `vibe_biz_shops` table
+  (RLS on, no policies, `ver` for optimistic writes) moved only by the
+  `vibe-biz` edge function (`list`, `act`). The rules are pure and shared by
+  the function and the browser: `supabase/functions/vibe-biz/town.ts` (who may
+  buy, buyouts, caps, what the public sees) on top of `rules.ts` (the economy,
+  re-exported by `src/city/biz/layout.ts`) and `news.ts`. Sign in to own; three
+  businesses each (`MAX_OWNED`); a new owner is safe for 24 h (`PROTECT_H`),
+  then anybody may buy them out at 1.5x value (`BUYOUT_X`), and the old owner is
+  paid price plus till into their wallet even offline, with a toast next
+  visit. Coins move through `vibe_balances` / `vibe_ledger` on the server
+  (reasons `biz_*`; tills, tips and the till part of a sale count toward
+  `DAY_CAP` 400 a UTC day) and the page calls `refreshVibecoin()`, never adds
+  to the mirror. Only the owner sees a shop's books (`publicView`).
+- `src/city/biz/shared.ts` is the client: `serverLink()` by default,
+  `?biz=local&bizas=<name>` runs `town.ts` over localStorage so tabs of one
+  browser share a fake city, `?biz=device` (or an unreachable function) falls
+  back to the old per-device save (`city.biz`). On first contact with the
+  shared city, device-only shops are refunded once and cleared. Polls every
+  20 s near the row or a cart, 120 s elsewhere.
+  `node scripts/city-biz-shared.mjs <dir>` plays a buy, a refused buyout and a
+  buyout between two players; tested in `src/test/bizTown.test.ts`.
 - Carts stand where City says (`sites` in `buildBiz`, a few metres from each
   place's arrival spot via `cartSite`; camYaw looks along -sin, -cos) and
   settle onto the floor once collision exists (`host.floor`).

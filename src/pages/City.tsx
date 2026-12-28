@@ -3288,6 +3288,7 @@ export default function City() {
         else snd.chime(2);
       },
       floor: (x, z, y) => bizFloorRef.current?.(x, z, y) ?? null,
+      refresh: () => void refreshVibecoin(),
     }, { lowDetail: smallScreen, sites: bizSites });
     scene.add(biz.group);
     district.boxes.push(...biz.boxes);
@@ -10181,6 +10182,8 @@ export default function City() {
       insure: (id: Parameters<typeof biz.insure>[0]) => biz.insure(id),
       portfolio: () => biz.portfolio(),
       carts: () => biz.kioskSpots(),
+      sync: () => biz.sync(),
+      mode: () => biz.mode(),
       // Stand in front of a cart, looking at it.
       cart: (id: string) => {
         const k = biz.kioskSpots().find((c) => c.id === id);

@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-28-vibe-biz-shared",
+    date: "2026-12-28",
+    emoji: "🤝",
+    title: "Vibe Biz is one city now: own it, or buy somebody out",
+    body: "Every shop and cart on Vibe Biz Row now has one owner for everybody, with their name over the door. Sign in to buy up to three. A new owner is safe for a day, then anybody can buy them out for one and a half times what the business is worth, and the old owner gets paid even if they are offline.",
+    tag: "new",
+    route: "/city?spawn=biz",
+    world: "Vibe City",
+  },
+  {
     id: "2026-12-28-vibe-biz-tycoon",
     date: "2026-12-28",
     emoji: "📈",
