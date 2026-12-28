@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
-    { sha: "839503c5", iso: "2026-12-25T20:28:59+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
-    { sha: "3d54d1b3", iso: "2026-12-25T20:28:59+00:00", subject: "wip" },
-    { sha: "d5a84960", iso: "2026-12-25T19:35:01+00:00", subject: "Nightly Show card: the close button works in every state" },
-    { sha: "06cee017", iso: "2026-12-25T18:19:31+00:00", subject: "Add The First Drawing: one mystery across four worlds, and The Attic" },
-    { sha: "fc11604e", iso: "2026-12-25T17:30:16+00:00", subject: "Vibe City: Build Replay, watch the whole city get built" },
-    { sha: "1bcfe24f", iso: "2026-12-25T17:11:35+00:00", subject: "Add the Nightly Show to Vibe City" },
+    { sha: "17142033", iso: "2026-12-27T20:45:29+00:00", subject: "Kai's call ideas: raid hard mode, Captain Chill freeze, Vibe FM fixes" },
+    { sha: "3ce38183", iso: "2026-12-26T16:10:02+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
+    { sha: "ad991006", iso: "2026-12-26T00:48:13+00:00", subject: "Vibe City: arrive in a clear plaza facing Burj Vibe" },
+    { sha: "6275fb6f", iso: "2026-12-25T22:15:21+00:00", subject: "Build Replay: smooth camera, no blank frames, a real filmer" },
+    { sha: "2e4aa9c9", iso: "2026-12-25T20:40:00+00:00", subject: "Walk into the Owner's Lounge through one real door" },
+    { sha: "16a9fa52", iso: "2026-12-25T20:07:57+00:00", subject: "Life Star museum: exhibit cards in the Hall of Firsts, and the Unknown" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
@@ -190,12 +190,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "c02b5ca9", iso: "2026-06-17T20:19:43+00:00", subject: "Changes" },
   ],
   "empyrean": [
+    { sha: "4777b600", iso: "2026-12-28T04:29:27+00:00", subject: "Lanterns keep their paper ribs from the street" },
     { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
     { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
     { sha: "7fb2a3d8", iso: "2026-12-08T06:24:50+00:00", subject: "chore: let the flythrough place lanterns that have already climbed" },
     { sha: "13203424", iso: "2026-12-08T06:24:13+00:00", subject: "fix: make gratitude lanterns readable from the street" },
     { sha: "aaf992f6", iso: "2026-12-08T06:13:15+00:00", subject: "feat: make the Still Pool and Quiet Rim actually calm" },
-    { sha: "d0b990d4", iso: "2026-12-08T06:09:04+00:00", subject: "fix: keep gratitude lanterns alive above the city deck" },
   ],
   "evolve": [
     { sha: "9064949f", iso: "2026-07-01T12:12:14-07:00", subject: "Add universal character selector" },
@@ -288,12 +288,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "9c61a2f9", iso: "2026-11-27T08:09:15+00:00", subject: "Vibe Hoops: three-on-three basketball in the Vibe Dome" },
   ],
   "horizon": [
+    { sha: "4777b600", iso: "2026-12-28T04:29:27+00:00", subject: "Lanterns keep their paper ribs from the street" },
     { sha: "340e917b", iso: "2026-12-21T02:51:09+00:00", subject: "fix: soften Empyrean lanterns, breath mist, and Horizon Garden papers" },
     { sha: "ea7925ef", iso: "2026-12-14T02:44:31+00:00", subject: "feat: paper lanterns, a visible breath, and a Quiet Rim beacon" },
     { sha: "3b7e9af8", iso: "2026-10-09T09:22:41-07:00", subject: "Horizon Garden: retire Ten Sports a Year, 22 frontiers" },
     { sha: "bab3a010", iso: "2026-10-06T22:30:29-07:00", subject: "Horizon Garden: films for the last six stations, arrival sweep, generated garden sounds, phone layout fixes" },
     { sha: "33be83f4", iso: "2026-10-06T22:25:22-07:00", subject: "Horizon Garden: live real-sun sky and clock, station films, visitors and notes, other walkers, decluttered labels, smooth mode" },
-    { sha: "8f65a8bd", iso: "2026-10-06T21:50:27-07:00", subject: "Horizon Garden: Vibe Island-style controls (orbit tilt, zoom to bird's-eye map, run, jump, joystick, minimap), fly-around and station videos" },
   ],
   "i-spy": [
     { sha: "e29527aa", iso: "2026-08-18T22:20:14+00:00", subject: "Light the level, and stack it into a Spire" },
@@ -398,7 +398,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "08687746", iso: "2026-08-07T06:58:26+00:00", subject: "🛰️ ORBIT, invite links and a pot: the vibeverse gets something to bet on" },
   ],
   "owners-lounge": [
-    { sha: "3d54d1b3", iso: "2026-12-25T20:28:59+00:00", subject: "wip" },
+    { sha: "2e4aa9c9", iso: "2026-12-25T20:40:00+00:00", subject: "Walk into the Owner's Lounge through one real door" },
     { sha: "06cee017", iso: "2026-12-25T18:19:31+00:00", subject: "Add The First Drawing: one mystery across four worlds, and The Attic" },
     { sha: "70166ade", iso: "2026-12-25T06:52:43+00:00", subject: "Remove Planet Nova from Vibe City; the Starliner flies to Mars" },
     { sha: "c3b88c2d", iso: "2026-12-25T06:47:07+00:00", subject: "Lounge door opens onto the ship's deck instead of the lobby" },
@@ -530,6 +530,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "f6742350", iso: "2026-10-10T19:58:27+00:00", subject: "Thalassa: a Greek harbour town you can walk, swim and visit in VR" },
   ],
   "thing": [
+    { sha: "17142033", iso: "2026-12-27T20:45:29+00:00", subject: "Kai's call ideas: raid hard mode, Captain Chill freeze, Vibe FM fixes" },
     { sha: "2cf991f2", iso: "2026-12-22T19:52:44+00:00", subject: "That's a Thing: graveyard bad vibes Rattles and Boo-Hoo, two new stages" },
     { sha: "c5f530b1", iso: "2026-12-22T19:47:03+00:00", subject: "That's a Thing: five new characters, two legendaries, squad picker, three new stages" },
     { sha: "27955a06", iso: "2026-12-22T18:07:40+00:00", subject: "Add That's a Thing: good vibes versus bad vibes, a lane battle cabinet in the Vibe Arcade" },
@@ -551,7 +552,7 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "fb4e2dc9", iso: "2026-08-02T10:01:00+00:00", subject: "Two ways to end Balance of Terror, and one fewer way to lose unfairly" },
   ],
   "undersea-lounge": [
-    { sha: "3d54d1b3", iso: "2026-12-25T20:28:59+00:00", subject: "wip" },
+    { sha: "2e4aa9c9", iso: "2026-12-25T20:40:00+00:00", subject: "Walk into the Owner's Lounge through one real door" },
     { sha: "06cee017", iso: "2026-12-25T18:19:31+00:00", subject: "Add The First Drawing: one mystery across four worlds, and The Attic" },
     { sha: "70166ade", iso: "2026-12-25T06:52:43+00:00", subject: "Remove Planet Nova from Vibe City; the Starliner flies to Mars" },
     { sha: "c3b88c2d", iso: "2026-12-25T06:47:07+00:00", subject: "Lounge door opens onto the ship's deck instead of the lobby" },
@@ -590,12 +591,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "ae19c1f7", iso: "2026-12-22T18:49:37+00:00", subject: "Vibe City: a 1st / 3rd person switch under the minimap, and the lily pad opens in first person" },
   ],
   "vibeverse": [
+    { sha: "4777b600", iso: "2026-12-28T04:29:27+00:00", subject: "Lanterns keep their paper ribs from the street" },
     { sha: "d06b0315", iso: "2026-11-27T03:19:48+00:00", subject: "Mort's Maze: a maze chase on Vibe Island" },
     { sha: "fc206f2a", iso: "2026-09-30T20:54:00+00:00", subject: "Vibeverse: Venus reads as a pearl from orbit; number keys go to 6" },
     { sha: "d9f2363b", iso: "2026-09-30T20:01:15+00:00", subject: "Venus Rising: walk the deck, neighbours on the wind, and a gauntlet of fixes" },
     { sha: "cae1ead5", iso: "2026-09-09T12:01:53+00:00", subject: "Beck Road: the five elements merged, card art, passport cap" },
     { sha: "da791439", iso: "2026-09-03T19:20:24+00:00", subject: "Card art, stamped dates and a wider passport panel for the four new worlds" },
-    { sha: "207af005", iso: "2026-08-18T22:36:55+00:00", subject: "Passport rows to forty-two, and stop raising it one world at a time" },
   ],
   "village": [
     { sha: "fbba2b4f", iso: "2026-06-12T04:25:29+00:00", subject: "Nav and flow reorganization: hero chips, full gallery, island spawn" },
