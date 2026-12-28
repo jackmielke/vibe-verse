@@ -122,12 +122,12 @@ export const WORLD_CHANGES: Record<string, WorldChange[]> = {
     { sha: "7dad4f4a", iso: "2026-08-14T06:58:33+00:00", subject: "The Chronicle: every world, in the order it appeared" },
   ],
   "city": [
+    { sha: "215ae84b", iso: "2026-12-28T04:08:52+00:00", subject: "Fix the frozen city loading screen and the What's New day banner" },
     { sha: "17142033", iso: "2026-12-27T20:45:29+00:00", subject: "Kai's call ideas: raid hard mode, Captain Chill freeze, Vibe FM fixes" },
     { sha: "3ce38183", iso: "2026-12-26T16:10:02+00:00", subject: "Merge remote-tracking branch 'origin/main'" },
     { sha: "ad991006", iso: "2026-12-26T00:48:13+00:00", subject: "Vibe City: arrive in a clear plaza facing Burj Vibe" },
     { sha: "6275fb6f", iso: "2026-12-25T22:15:21+00:00", subject: "Build Replay: smooth camera, no blank frames, a real filmer" },
     { sha: "2e4aa9c9", iso: "2026-12-25T20:40:00+00:00", subject: "Walk into the Owner's Lounge through one real door" },
-    { sha: "16a9fa52", iso: "2026-12-25T20:07:57+00:00", subject: "Life Star museum: exhibit cards in the Hall of Firsts, and the Unknown" },
   ],
   "coast-road": [
     { sha: "7101a68e", iso: "2026-09-06T21:28:22+00:00", subject: "Coast Road: a longboard down a headland to the sea, in two looks" },
