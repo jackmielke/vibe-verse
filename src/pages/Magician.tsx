@@ -617,7 +617,7 @@ function Magician() {
           <div className="magician-splash__corner magician-splash__corner--top absolute left-5 top-5 h-10 w-10 sm:left-8 sm:top-8" aria-hidden="true" />
           <div className="magician-splash__corner magician-splash__corner--bottom absolute bottom-5 right-5 h-10 w-10 sm:bottom-8 sm:right-8" aria-hidden="true" />
           <a
-            href="https://myvibeverse.com/magician"
+            href="https://vibeverse.fun/magician"
             className="magician-splash__qr absolute bottom-5 left-5 z-20 hidden items-center gap-3 sm:flex sm:bottom-8 sm:left-8 [@media(max-height:820px)]:!hidden"
             aria-label="Open The Magician on another device"
           >

@@ -373,7 +373,7 @@ function InviteSheet({ aptId, tier, apt, owner, onCoop, onClose, onCopyLook }: {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => { void encodeShare(apt).then(setCode); }, [apt]);
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://myvibeverse.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://vibeverse.fun";
   const short = `${origin}/apartment?visit=${aptId}${tier !== "loft" ? `&tier=${tier}` : ""}`;
   const full = code ? `${short}#s=${code}` : short;
   const copy = async () => {

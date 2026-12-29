@@ -20174,7 +20174,7 @@ export default function City() {
           </div>
           <div className="absolute right-4 top-4 z-40">
             <span className="glass-panel rounded-full px-3 py-1.5 text-xs tracking-widest text-muted-foreground">
-              myvibeverse.com
+              vibeverse.fun
             </span>
           </div>
           <div className="absolute bottom-0 left-0 right-0 z-40 border-t border-border/40 bg-background/70 px-4 py-2 backdrop-blur">

@@ -32,7 +32,7 @@ function params() {
 }
 
 function joinUrl(room: string): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://myvibeverse.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://vibeverse.fun";
   return room === "matsuri" ? `${origin}/zombies` : `${origin}/zombies?room=${room}`;
 }
 

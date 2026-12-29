@@ -165,7 +165,7 @@ export async function drawCard(me: Bot, them: Bot, myScore: number, theirScore: 
   g.fillText(`“${champ.catchphrase || champ.win}”`, W / 2, 1140, 960);
   g.fillStyle = "#ffb23f";
   g.font = "700 34px system-ui, sans-serif";
-  g.fillText("Build yours in 30 seconds · myvibeverse.com/bots", W / 2, 1270, 1000);
+  g.fillText("Build yours in 30 seconds · vibeverse.fun/bots", W / 2, 1270, 1000);
 
   return new Promise((res) => cv.toBlob((b) => res(b!), "image/png"));
 }

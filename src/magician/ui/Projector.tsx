@@ -15,7 +15,7 @@ import { QrCode } from "@/oni/ui/QrCode";
 interface FeedLine { id: number; text: string; at: number }
 
 function remoteUrl(room: string): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://myvibeverse.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://vibeverse.fun";
   return room === "hoshimura" ? `${origin}/magician?remote` : `${origin}/magician?remote&room=${room}`;
 }
 

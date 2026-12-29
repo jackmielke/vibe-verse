@@ -1119,7 +1119,7 @@ export default function HubV2() {
           title="Choose your character"
           subtitle="Your character follows you across the VibeVerse. Pick one now, then fall into Vibe Island."
           ctaLabel="Enter Vibe Island"
-          agentInviteUrl="https://myvibeverse.com"
+          agentInviteUrl="https://vibeverse.fun"
           onEnter={commitFreshEntry}
         />
       )}
