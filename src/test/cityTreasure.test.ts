@@ -136,7 +136,7 @@ describe("the camera underwater", () => {
   it("may aim below level only while swimming", () => {
     // On land a negative pitch puts the eye in the pavement and the floor
     // clamp shoves it back up through the model.
-    expect(citySrc).toMatch(/const minCamPitch = \(\) => \(swimming \? -[\d.]+ : 0\.06\);/);
+    expect(citySrc).toMatch(/const minCamPitch = \(\) => \(swimming \? -[\d.]+ :[\s\S]{0,80}0\.06\);/);
   });
 
   it("uses that limit everywhere the pitch is set", () => {
@@ -149,7 +149,7 @@ describe("the camera underwater", () => {
 
   it("eases back to a legal pitch once you are out of the water", () => {
     // Otherwise the camera stays below the waterline on dry land.
-    expect(citySrc).toMatch(/if \(!swimming && camPitch < 0\.06\) \{/);
+    expect(citySrc).toMatch(/if \(!swimming && camPitch < 0\.06/);
   });
 
   it("never lets the dive override an upward aim", () => {

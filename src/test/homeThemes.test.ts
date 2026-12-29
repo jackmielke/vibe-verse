@@ -34,6 +34,8 @@ describe("spellCount", () => {
     expect(spellCount(54)).toBe("fifty-four");
     expect(spellCount(90)).toBe("ninety");
     expect(spellCount(99)).toBe("ninety-nine");
+    expect(spellCount(100)).toBe("one hundred");
+    expect(spellCount(104)).toBe("one hundred and four");
   });
 
   it("capitalises only the first letter, so it can open a sentence", () => {
@@ -42,7 +44,7 @@ describe("spellCount", () => {
   });
 
   it("falls back to the numeral rather than lying", () => {
-    expect(spellCount(100)).toBe("100");
+    expect(spellCount(200)).toBe("200");
     expect(spellCount(-1)).toBe("-1");
     expect(spellCount(4.5)).toBe("4.5");
   });

@@ -45,6 +45,16 @@ export interface WhatsNewEntry {
 
 export const ENTRIES: WhatsNewEntry[] = [
   {
+    id: "2026-12-28-lantern-silhouette",
+    date: "2026-12-28",
+    emoji: "🏮",
+    title: "Lanterns that read as paper from the street",
+    body: "Empyrean gratitude lanterns keep their bamboo ribs and pinched paper shape even when they have climbed. The Quiet Rim beacon is a deep rose column that holds against the sunset. Horizon Garden's pond lanterns follow the same paper curve, with a small inner flame.",
+    tag: "update",
+    route: "/empyrean",
+    world: "The Empyrean",
+  },
+  {
     id: "2026-12-28-vibe-biz-shared",
     date: "2026-12-28",
     emoji: "🤝",
@@ -738,6 +748,16 @@ export const ENTRIES: WhatsNewEntry[] = [
     world: "Vibe City",
   },
   {
+    id: "2026-12-21-lantern-breath",
+    date: "2026-12-21",
+    emoji: "🏮",
+    title: "Softer lanterns and a quieter breath",
+    body: "Empyrean gratitude lanterns are paper now, with thin bamboo ribs and a warm collar, and a few already hang together in the sky. The Still Pool breathes with rings and mist. Horizon Garden's pond lanterns are larger, and the Lantern button is easier to find.",
+    tag: "update",
+    route: "/empyrean",
+    world: "The Empyrean",
+  },
+  {
     id: "2026-12-21-colosseum-games",
     date: "2026-12-21",
     emoji: "🏛️",
@@ -1081,6 +1101,17 @@ export const ENTRIES: WhatsNewEntry[] = [
     tag: "fix",
     route: "/city",
     world: "Vibe City",
+  },
+  {
+    id: "2026-12-08-empyrean-stillness",
+    date: "2026-12-08",
+    emoji: "🏮",
+    title: "Lanterns and a still pool in the Empyrean",
+    body:
+      "In the Empyrean, release a paper gratitude lantern and watch it climb. Click one to read what it says. On the west side of the Halo, the Still Pool breathes in for four seconds and out for six: the water rises, rings spread, and a soft mist lifts and settles. The jetpack eases while you stand there. A warm beacon marks the Quiet Rim on the west edge, where you can name one good thing. Horizon Garden keeps a few of the same lanterns over the pond.",
+    tag: "new",
+    route: "/empyrean",
+    world: "The Empyrean",
   },
   {
     id: "2026-12-07-stamp-book-fits",
